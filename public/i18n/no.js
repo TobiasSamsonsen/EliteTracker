@@ -1060,14 +1060,8 @@ const translationsNo = {
   'season.shape.axis': 'Rating etter hver kamp spilt',
 
   // Footer
-  'consent.text': 'Vi bruker informasjonskapsler (cookies) fra Google Analytics til statistikk, og data om besøket ditt deles med Google. Du kan endre valget når som helst under «Informasjonskapsler» nederst på siden.',
-  'consent.textShort': 'Statistikk med Google Analytics? Data om besøket deles med Google.',
-  'consent.more': 'Les mer',
   'consent.privacy': 'Personvern',
   'footer.predict': 'Predict: tipp kampene',
-  'consent.yes': 'Godta',
-  'consent.no': 'Avvis',
-  'consent.settings': 'Informasjonskapsler',
   'footer.data': 'Resultater til og med {date}.',
   'meta.team.title': '{team} {season}: rating, odds og tabellprognose — EliteTracker',
   'meta.tool.title': '{tool} — {league} {season} — EliteTracker',

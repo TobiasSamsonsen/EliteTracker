@@ -31,7 +31,6 @@ const {
 } = require('../public/app/matches.js');
 const { matchOdds, scoreGrid, topScorelines, blendOdds, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
-const { consentFresh, CONSENT_TERMS_FROM } = require('../public/app/gestures-analytics.js');
 const { expectedFinish, timelineReports } = gridMod;
 const { trendDegree, rivalCopy, rivalResults } = require('../public/app/team.js');
 const { PERF_WINDOW, teamPerformanceRows } = require('../public/app/team-charts.js');
@@ -1978,14 +1977,4 @@ test('overviewOwnRaces filters open bands, drops play-off duplicates, and falls 
   const bOut = overviewOwnRaces(makeReport('obosligaen', 0), bryne);
   assert.deepEqual(bOut.races, []);
   assert.equal(bOut.likeliest, null);
-});
-
-test('analytics consent: a yes from before the 14-month terms is asked again, a no is kept', () => {
-  const day = 24 * 3600 * 1000;
-  const now = CONSENT_TERMS_FROM + 10 * day;
-  assert.equal(consentFresh('yes', CONSENT_TERMS_FROM - day, now), false);
-  assert.equal(consentFresh('yes', CONSENT_TERMS_FROM + day, now), true);
-  assert.equal(consentFresh('no', CONSENT_TERMS_FROM - day, now), true);
-  assert.equal(consentFresh('no', now - 400 * day, now), false);
-  assert.equal(consentFresh('', NaN, now), false);
 });

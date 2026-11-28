@@ -82,7 +82,7 @@ function renderShare(draw, { format = 'wide', theme = 'dark' } = {}) {
    opens straight away (the link), and our own sheet where it has none; with
    one, our sheet opens first, with the picture, to choose between the two.
    `url` shares another address than the page's own (a mini-league's invite). */
-/* GA4's recommended 'share' event; a no-op without analytics consent. */
+/* The 'share' event, with how the reader shared. */
 function shareTrack(method) {
   if (typeof track === 'function') track('share', { method });
 }

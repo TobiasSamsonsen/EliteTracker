@@ -276,10 +276,10 @@ function safeBottom() {
 }
 
 /* The top of whatever is docked at the foot of the screen (the tab bar, What
-   if's bar, the consent banner), or the screen's foot above its inset. */
+   if's bar), or the screen's foot above its inset. */
 function bottomObstacle() {
   let floor = window.innerHeight - safeBottom();
-  for (const node of document.querySelectorAll('#mobilebar, .whatif__bar, #consent')) {
+  for (const node of document.querySelectorAll('#mobilebar, .whatif__bar')) {
     if (node.hidden || node.closest('[hidden]')) continue;
     const rect = node.getBoundingClientRect();
     if (!rect.height || getComputedStyle(node).position !== 'fixed') continue;
@@ -1489,7 +1489,6 @@ async function boot() {
   await ensureLang(currentLang);
   applyTranslations();
   wire();
-  initConsent();
   bootPredict();
 
   // The report draws the page. careers.json (club histories, head-to-heads,

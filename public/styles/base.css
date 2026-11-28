@@ -542,7 +542,7 @@ html { scroll-padding-top: 76px; }
 /* Switching tab: the content slides the way the tabs run and fades, the
    outgoing view leaving as the incoming one arrives a beat behind it, a
    short shared-axis move (switchView sets --view-dir: 1 forward, -1 back).
-   The masthead, the phone's tab bar and the consent bar hold still: only
+   The masthead and the phone's tab bar hold still: only
    #content moves, and the page around it swaps at once. Without view transitions, or with
    reduced motion, the view simply changes. */
 @media (prefers-reduced-motion: no-preference) {
@@ -565,16 +565,12 @@ html { scroll-padding-top: 76px; }
      the new one live (the tab pill slides in it). */
   .masthead { view-transition-name: masthead; }
   .mobilebar { view-transition-name: tabbar; }
-  .consent { view-transition-name: consent; }
   ::view-transition-old(masthead),
-  ::view-transition-old(tabbar),
-  ::view-transition-old(consent) { display: none; }
+  ::view-transition-old(tabbar) { display: none; }
   ::view-transition-group(masthead),
   ::view-transition-group(tabbar),
-  ::view-transition-group(consent),
   ::view-transition-new(masthead),
-  ::view-transition-new(tabbar),
-  ::view-transition-new(consent) { animation: none; }
+  ::view-transition-new(tabbar) { animation: none; }
 }
 @keyframes view-out { to { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * -40px)); } }
 @keyframes view-in { from { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * 40px)); } }

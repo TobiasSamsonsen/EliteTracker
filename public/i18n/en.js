@@ -1063,14 +1063,8 @@ const translationsEn = {
 'season.shape.axis': 'Rating after every match played',
 
   // Footer
-  'consent.text': 'We use Google Analytics cookies for statistics, and data about your visit is shared with Google. You can change your choice at any time under “Cookies” at the bottom of the page.',
-  'consent.textShort': 'Statistics with Google Analytics? Data about your visit is shared with Google.',
-  'consent.more': 'Read more',
   'consent.privacy': 'Privacy',
   'footer.predict': 'Predict: tip the matches',
-  'consent.yes': 'Accept',
-  'consent.no': 'Reject',
-  'consent.settings': 'Cookies',
   'footer.data': 'Results through {date}.',
   'meta.team.title': '{team} {season}: rating, odds and predicted table — EliteTracker',
   'meta.tool.title': '{tool} — {league} {season} — EliteTracker',

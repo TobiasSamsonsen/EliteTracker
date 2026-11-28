@@ -1,19 +1,13 @@
 /* ---------- analytics ----------------------------------------------- */
 
-/* Google Analytics (the Firebase project's GA4 stream) loads only after the
-   reader says yes: Norwegian law wants consent before non-essential cookies.
-   Production only, so local runs and PR previews don't count. Page views come
-   from pageView(), so the stream's "page changes based on browser history
-   events" setting must stay off in GA, or every view counts twice. */
-const GA_ID = 'G-RCMKSGYDSJ';
-
 /* Umami Cloud (EU region): cookieless statistics. It sets no cookie and stores
-   nothing in the browser, so it runs without the consent bar and counts every
-   reader, not only those who said yes to GA. A hosted script, not a bundled
-   dependency: the case for it is in docs/analytics.md. It runs beside GA for a
-   comparison period before GA is removed. Production only, like GA. */
+   nothing in the browser, so it runs for every reader without a consent bar.
+   A hosted script, not a bundled dependency: the case for it is in
+   docs/analytics.md. Production only, so local runs and PR previews don't
+   count. Google Analytics ran here until 2026-11-29. */
 const UMAMI_ID = '6444df2e-3a2c-48db-a0aa-b9ba45de6370';
 const umamiQueue = []; // calls made before the deferred script has loaded
+let booted = false; // boot has rewritten the URL (first render, ?season=, ?asof=)
 
 function umamiSend(...args) {
   if (window.umami) window.umami.track(...args);
@@ -33,12 +27,10 @@ function loadUmami() {
   });
   document.head.append(script);
 }
-let booted = false; // boot has rewritten the URL (first render, ?season=, ?asof=)
 
 /* The owner's own visits: open any page once with ?intern=1 (?intern=0 undoes
-   it) and this browser's hits carry traffic_type=internal, which the GA
-   property's "Internal traffic" data filter drops from reports, and Umami's
-   own switch (umami.disabled) stops it sending anything. */
+   it) and Umami's own switch (umami.disabled) stops this browser sending
+   anything. */
 function internalVisitor() {
   try {
     const flag = new URLSearchParams(location.search).get('intern');
@@ -50,100 +42,46 @@ function internalVisitor() {
     return internal;
   } catch { return false; }
 }
-internalVisitor(); // read ?intern= before boot rewrites the address
-if (typeof location !== 'undefined') loadUmami();
 
-function loadAnalytics() {
-  if (location.hostname !== 'elitetracker.no' || window.gtag) return;
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag() { dataLayer.push(arguments); };
-  // Statistics only, as the consent bar says: no ad cookies, no Google
-  // signals, nothing for ad personalisation, whatever the GA property allows.
-  gtag('consent', 'default', {
-    analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
-  });
-  gtag('js', new Date());
-  gtag('config', GA_ID, {
-    send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
-    ...(internalVisitor() ? { traffic_type: 'internal' } : {}),
-  });
-  pageView();
-  const script = document.createElement('script');
-  script.async = true;
-  script.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
-  document.head.append(script);
+/* Google Analytics is gone: drop the cookies a yes to it left behind, and the
+   stored answer, so nothing of it lingers in a returning reader's browser. */
+function forgetGoogleAnalytics() {
+  try { localStorage.removeItem('elitetracker-analytics'); } catch { /* storage blocked */ }
+  for (const name of document.cookie.split('; ').map((c) => c.split('=')[0]).filter((n) => n.startsWith('_ga'))) {
+    document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname}`;
+    document.cookie = `${name}=; Max-Age=0; path=/`;
+  }
+}
+
+if (typeof location !== 'undefined') {
+  internalVisitor(); // read ?intern= before boot rewrites the address
+  forgetGoogleAnalytics();
+  loadUmami();
 }
 
 /* One page view per view, club, league or season the reader opens, and none
    until boot is done, so a landing counts once, at the address it settles on.
-   ?asof= is left out: a rewind is the 'rewind' event, not a new page.
-   The main views all live at / as ?view=..., and GA's page path drops the
-   query, so the view also goes as content_group (a built-in GA4 dimension,
-   no custom dimension needed) to tell them apart in reports. */
-let lastPage = null; // what Umami last counted
-let lastGaPage = null; // what GA last counted (it may load later, on a yes)
+   The query is kept, so each ?view= is its own page in Umami's reports;
+   ?asof= is left out (a rewind is the 'rewind' event, not a new page) and so
+   is ?intern=. */
+let lastPage = null;
 function pageView() {
   if (!booted) return;
   const url = new URL(location.href);
   url.searchParams.delete('asof');
+  url.searchParams.delete('intern');
   url.hash = '';
-  if (url.href !== lastPage) {
-    lastPage = url.href;
-    // Umami keeps the query, so each ?view= is its own page in its reports.
-    const address = url.pathname + url.search;
-    const title = document.title;
-    umamiSend((props) => ({ ...props, url: address, title }));
-  }
-  if (!window.gtag || url.href === lastGaPage) return;
-  lastGaPage = url.href;
-  gtag('event', 'page_view', {
-    page_location: url.href, page_title: document.title, content_group: state.activeView || 'unknown',
-  });
+  if (url.href === lastPage) return;
+  lastPage = url.href;
+  const address = url.pathname + url.search;
+  const title = document.title;
+  umamiSend((props) => ({ ...props, url: address, title }));
 }
 
-/* Stored as 'yes:<ms>' or 'no:<ms>'; an answer older than a year counts as
-   none, so the reader is asked again (public/personvern.html promises this). */
-/* A yes given before the terms it was given under changed counts as no
-   answer, so the reader is asked again (2026-11-28: GA keeps data 14 months,
-   not 2). A no stays a no. */
-const CONSENT_TERMS_FROM = Date.UTC(2026, 10, 28);
-
-/* Whether a stored answer still holds: under a year old, and a yes not
-   given before CONSENT_TERMS_FROM. */
-function consentFresh(choice, at, now = Date.now()) {
-  if (!(now - Number(at) < 365 * 24 * 3600 * 1000)) return false;
-  return !(choice === 'yes' && Number(at) < CONSENT_TERMS_FROM);
-}
-
-function initConsent() {
-  const bar = $('#consent');
-  const [choice, at] = (localStorage.getItem('elitetracker-analytics') || '').split(':');
-  const fresh = consentFresh(choice, at);
-  if (choice === 'yes' && fresh) loadAnalytics();
-  else if (!fresh) bar.hidden = false;
-  bar.addEventListener('click', (event) => {
-    const answer = event.target.closest('[data-consent]')?.dataset.consent;
-    if (!answer) return;
-    localStorage.setItem('elitetracker-analytics', `${answer}:${Date.now()}`);
-    bar.hidden = true;
-    if (answer === 'yes') return loadAnalytics();
-    // Withdrawn: drop GA's cookies, also those left by a yes that has since
-    // lapsed, and reload if GA is running on this page.
-    for (const name of document.cookie.split('; ').map((c) => c.split('=')[0]).filter((n) => n.startsWith('_ga'))) {
-      document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname}`;
-    }
-    if (window.gtag) location.reload();
-  });
-  $('#consent-open').addEventListener('click', () => { bar.hidden = false; });
-}
-
-/* What a page view can't show: which in-page tools get used. Umami always;
-   GA only after the reader has said yes (its params need a custom dimension
-   in GA to report). */
+/* What a page view can't show: which in-page tools get used. */
 function track(name, params) {
-  const data = { view: state.activeView, ...params };
-  if (location.hostname === 'elitetracker.no') umamiSend(name, data);
-  window.gtag?.('event', name, data);
+  if (location.hostname !== 'elitetracker.no') return;
+  umamiSend(name, { view: state.activeView, ...params });
 }
 
 /* ---------- mobile gestures ----------------------------------------- */
@@ -467,6 +405,3 @@ function handleOrientationChange() {
   // needs no redraw.
 }
 
-if (typeof module !== 'undefined') {
-  module.exports = { consentFresh, CONSENT_TERMS_FROM };
-}
