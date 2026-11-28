@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - 'data/predict/**'
+      - 'data/**'
   workflow_dispatch:
 
 permissions:
