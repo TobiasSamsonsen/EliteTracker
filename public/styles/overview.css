@@ -915,7 +915,8 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
 
   :where(.share-btn, .team-back, .whatif-step__btn, .team-summary__own,
     .whatif-chip, .whatif-tool, .accuracy__division, .races__race, .races__toggle, .table-control-btn,
-    .team-mini__full, .grid-anim-btn, .team-last__item, .overview-match__club) { position: relative; }
+    .team-mini__full, .grid-anim-btn, .team-last__item, .overview-match__club,
+    .played-card__team) { position: relative; }
   :is(.share-btn, .team-back, .whatif-step__btn, .team-summary__own)::before {
     content: "";
     position: absolute;
@@ -923,7 +924,9 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
     border-radius: 999px;
   }
   .team-back::before { inset: -2px; }
-  /* A match card's crest: the club's name button lies over it (36px). */
+  /* A match card's crest: the club's name button lies over it (36px). The
+     card's team is its box (above): on a tablet, wider than the phone rules
+     that position it, the hit area otherwise spanned the whole page. */
   :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name::before {
     content: "";
     position: absolute;

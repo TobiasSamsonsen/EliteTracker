@@ -8,6 +8,19 @@
 const GA_ID = 'G-RCMKSGYDSJ';
 let booted = false; // boot has rewritten the URL (first render, ?season=, ?asof=)
 
+/* The owner's own visits: open any page once with ?intern=1 (?intern=0 undoes
+   it) and this browser's hits carry traffic_type=internal, which the GA
+   property's "Internal traffic" data filter drops from reports. */
+function internalVisitor() {
+  try {
+    const flag = new URLSearchParams(location.search).get('intern');
+    if (flag === '1') localStorage.setItem('elitetracker-internal', '1');
+    if (flag === '0') localStorage.removeItem('elitetracker-internal');
+    return localStorage.getItem('elitetracker-internal') === '1';
+  } catch { return false; }
+}
+internalVisitor(); // read ?intern= before boot rewrites the address
+
 function loadAnalytics() {
   if (location.hostname !== 'elitetracker.no' || window.gtag) return;
   window.dataLayer = window.dataLayer || [];
@@ -20,6 +33,7 @@ function loadAnalytics() {
   gtag('js', new Date());
   gtag('config', GA_ID, {
     send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
+    ...(internalVisitor() ? { traffic_type: 'internal' } : {}),
   });
   pageView();
   const script = document.createElement('script');
@@ -30,7 +44,10 @@ function loadAnalytics() {
 
 /* One page view per view, club, league or season the reader opens, and none
    until boot is done, so a landing counts once, at the address it settles on.
-   ?asof= is left out: a rewind is the 'rewind' event, not a new page. */
+   ?asof= is left out: a rewind is the 'rewind' event, not a new page.
+   The main views all live at / as ?view=..., and GA's page path drops the
+   query, so the view also goes as content_group (a built-in GA4 dimension,
+   no custom dimension needed) to tell them apart in reports. */
 let lastPage = null;
 function pageView() {
   if (!booted || !window.gtag) return;
@@ -39,7 +56,9 @@ function pageView() {
   url.hash = '';
   if (url.href === lastPage) return;
   lastPage = url.href;
-  gtag('event', 'page_view', { page_location: url.href, page_title: document.title });
+  gtag('event', 'page_view', {
+    page_location: url.href, page_title: document.title, content_group: state.activeView || 'unknown',
+  });
 }
 
 /* Stored as 'yes:<ms>' or 'no:<ms>'; an answer older than a year counts as
@@ -69,7 +88,7 @@ function initConsent() {
 /* What a page view can't show: which in-page tools get used. A no-op until
    the reader has said yes. Params need a custom dimension in GA to report. */
 function track(name, params) {
-  window.gtag?.('event', name, params);
+  window.gtag?.('event', name, { view: state.activeView, ...params });
 }
 
 /* ---------- mobile gestures ----------------------------------------- */

@@ -242,6 +242,11 @@
     return accountStart;
   }
 
+  /* Game events for GA (track() lives in app/gestures-analytics.js; a no-op without consent). */
+  function ptrack(name, params) {
+    if (typeof track === 'function') track(name, params);
+  }
+
   async function makeAccount() {
     if (!client.uid) { await client.signUp(); adoptDrafts(); }
     if (S.profile) return;
@@ -252,6 +257,7 @@
       try {
         await client.commit(profileCreateWrites(config, client.uid, { nick, locale: lang() === 'no' ? 'nb' : 'en' }));
         S.profile = { nick, nickLower: nickLower(nick), nickCustom: false, hidden: false };
+        ptrack('sign_up', { method: 'anonymous' });
         return;
       } catch (error) { if (error.code !== 'denied' || attempt === 5) throw error; }
     }
@@ -298,6 +304,7 @@
     try {
       await ensureAccount();
       await client.commit(entryWrites(config, client.uid, key, changed));
+      ptrack('predict_pick', { picks: slots.length });
       const record = S.data[key] || (S.data[key] = {});
       const entry = record.entry || (record.entry = { curve: 1, r: key, p: {} });
       for (const slot of slots) {
@@ -1325,6 +1332,7 @@
       try {
         await ensureAccount();
         await client.commit(tableWrites(config, client.uid, key, sent));
+        ptrack('predict_table');
         if (S.tables[key]) S.tables[key].mine = { ...(S.tables[key].mine || {}), order: sent };
         if (sent.join() === order.join()) {
           saveState = 'saved';
@@ -1810,6 +1818,7 @@
         // One commit: the rules check that the league exists after it, so a failed join leaves no empty league.
         await client.commit([...leagueCreateWrites(config, client.uid, code, name), ...joinWrites(code)]);
         remember(code, name);
+        ptrack('league_create');
         S.leagueNote = t('predict.leagues.created', { code });       // kept across the redraw; the header has the link to share
         render();
       } catch (error) { say(errorText(error)); }
@@ -1824,6 +1833,7 @@
         const found = await client.get(`leagues/${code}`);
         if (!found) { report(t('predict.leagues.nolatest')); return; }
         await client.commit(joinWrites(code));
+        ptrack('league_join');
         remember(code, found.name);
         dropInvite();
         S.leagueNote = t('predict.leagues.joined', { name: found.name });
@@ -2853,6 +2863,7 @@
     async function finish(credential) {
       try {
         await client.linkGoogle(credential, location.origin);
+        ptrack('link_google');
         toast(t('predict.google.done'));
         render();
       } catch (error) {

@@ -82,6 +82,11 @@ function renderShare(draw, { format = 'wide', theme = 'dark' } = {}) {
    opens straight away (the link), and our own sheet where it has none; with
    one, our sheet opens first, with the picture, to choose between the two.
    `url` shares another address than the page's own (a mini-league's invite). */
+/* GA4's recommended 'share' event; a no-op without analytics consent. */
+function shareTrack(method) {
+  if (typeof track === 'function') track('share', { method });
+}
+
 function shareButton({ title, image = null, className = '', url = null, label = null } = {}) {
   const button = el('button', `share-btn ${className}`.trim());
   button.type = 'button';
@@ -91,6 +96,7 @@ function shareButton({ title, image = null, className = '', url = null, label = 
   button.addEventListener('click', (event) => {
     event.stopPropagation();
     const what = { url: url || window.location.href, title: (typeof title === 'function' ? title() : title) || document.title };
+    shareTrack(image ? 'image_sheet' : (navigator.share ? 'native' : 'sheet'));
     if (!image && navigator.share) {
       navigator.share({ title: what.title, url: what.url }).catch(() => {});
       return;
@@ -221,10 +227,11 @@ function openShareSheet({ url, title, image }, opener) {
     panel.append(choices, figure, actions);
     draw();
     shareImage.addEventListener('click', () => {
-      if (file) navigator.share({ files: [file], title, url }).catch(() => {});
+      if (file) { shareTrack('image'); navigator.share({ files: [file], title, url }).catch(() => {}); }
     });
     download.addEventListener('click', () => {
       if (!file) return;
+      shareTrack('download');
       const link = el('a');
       link.href = URL.createObjectURL(file);
       link.download = file.name;
@@ -246,6 +253,7 @@ function openShareSheet({ url, title, image }, opener) {
   copy.type = 'button';
   copy.addEventListener('click', async () => {
     try {
+      shareTrack('copy_link');
       await navigator.clipboard.writeText(url);
     } catch {
       field.select();
