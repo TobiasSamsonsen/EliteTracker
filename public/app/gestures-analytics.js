@@ -63,10 +63,22 @@ function pageView() {
 
 /* Stored as 'yes:<ms>' or 'no:<ms>'; an answer older than a year counts as
    none, so the reader is asked again (public/personvern.html promises this). */
+/* A yes given before the terms it was given under changed counts as no
+   answer, so the reader is asked again (2026-11-28: GA keeps data 14 months,
+   not 2). A no stays a no. */
+const CONSENT_TERMS_FROM = Date.UTC(2026, 10, 28);
+
+/* Whether a stored answer still holds: under a year old, and a yes not
+   given before CONSENT_TERMS_FROM. */
+function consentFresh(choice, at, now = Date.now()) {
+  if (!(now - Number(at) < 365 * 24 * 3600 * 1000)) return false;
+  return !(choice === 'yes' && Number(at) < CONSENT_TERMS_FROM);
+}
+
 function initConsent() {
   const bar = $('#consent');
   const [choice, at] = (localStorage.getItem('elitetracker-analytics') || '').split(':');
-  const fresh = Date.now() - Number(at) < 365 * 24 * 3600 * 1000;
+  const fresh = consentFresh(choice, at);
   if (choice === 'yes' && fresh) loadAnalytics();
   else if (!fresh) bar.hidden = false;
   bar.addEventListener('click', (event) => {
@@ -410,4 +422,8 @@ function handleOrientationChange() {
 
   // The animation bar is a scaleX fraction of its track, so a new width
   // needs no redraw.
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { consentFresh, CONSENT_TERMS_FROM };
 }
