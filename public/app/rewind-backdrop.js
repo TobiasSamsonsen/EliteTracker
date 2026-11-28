@@ -166,12 +166,21 @@ let latestLoad = 0;
 let requestedAsof = null;
 let seasonLoading = false;
 
+function rewindTracked() {
+  try {
+    if (sessionStorage.getItem('elitetracker-rewind-tracked')) return true;
+    sessionStorage.setItem('elitetracker-rewind-tracked', '1');
+  } catch { /* storage blocked: count every rewind rather than none */ }
+  return false;
+}
+
 async function rewindTo(asof) {
   // A new season's timeline replaces this one; the slider waits for it.
   if (seasonLoading || asof === requestedAsof) return;
   requestedAsof = asof;
   // The reader's own rewinds; boot replaying a shared ?asof= link is not one.
-  if (booted) track('rewind', { asof: asof || 'live' });
+  // Once per session: GA should count readers who rewind, not slider steps.
+  if (booted && !rewindTracked()) track('rewind', { asof: asof || 'live' });
   const token = ++latestLoad; // retires any rewind still in flight
   const season = state.season;
   const content = $('#content');
