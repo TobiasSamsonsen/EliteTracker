@@ -6,20 +6,52 @@
    from pageView(), so the stream's "page changes based on browser history
    events" setting must stay off in GA, or every view counts twice. */
 const GA_ID = 'G-RCMKSGYDSJ';
+
+/* Umami Cloud (EU region): cookieless statistics. It sets no cookie and stores
+   nothing in the browser, so it runs without the consent bar and counts every
+   reader, not only those who said yes to GA. A hosted script, not a bundled
+   dependency: the case for it is in docs/analytics.md. It runs beside GA for a
+   comparison period before GA is removed. Production only, like GA. */
+const UMAMI_ID = '6444df2e-3a2c-48db-a0aa-b9ba45de6370';
+const umamiQueue = []; // calls made before the deferred script has loaded
+
+function umamiSend(...args) {
+  if (window.umami) window.umami.track(...args);
+  else umamiQueue.push(args);
+}
+
+function loadUmami() {
+  if (location.hostname !== 'elitetracker.no' || document.querySelector('script[data-website-id]')) return;
+  const script = document.createElement('script');
+  script.defer = true;
+  script.src = 'https://cloud.umami.is/script.js';
+  script.dataset.websiteId = UMAMI_ID;
+  script.dataset.autoTrack = 'false'; // page views come from pageView(), once per page
+  script.dataset.domains = 'elitetracker.no';
+  script.addEventListener('load', () => {
+    for (const args of umamiQueue.splice(0)) window.umami?.track(...args);
+  });
+  document.head.append(script);
+}
 let booted = false; // boot has rewritten the URL (first render, ?season=, ?asof=)
 
 /* The owner's own visits: open any page once with ?intern=1 (?intern=0 undoes
    it) and this browser's hits carry traffic_type=internal, which the GA
-   property's "Internal traffic" data filter drops from reports. */
+   property's "Internal traffic" data filter drops from reports, and Umami's
+   own switch (umami.disabled) stops it sending anything. */
 function internalVisitor() {
   try {
     const flag = new URLSearchParams(location.search).get('intern');
     if (flag === '1') localStorage.setItem('elitetracker-internal', '1');
     if (flag === '0') localStorage.removeItem('elitetracker-internal');
-    return localStorage.getItem('elitetracker-internal') === '1';
+    const internal = localStorage.getItem('elitetracker-internal') === '1';
+    if (internal) localStorage.setItem('umami.disabled', '1');
+    else localStorage.removeItem('umami.disabled');
+    return internal;
   } catch { return false; }
 }
 internalVisitor(); // read ?intern= before boot rewrites the address
+if (typeof location !== 'undefined') loadUmami();
 
 function loadAnalytics() {
   if (location.hostname !== 'elitetracker.no' || window.gtag) return;
@@ -48,14 +80,22 @@ function loadAnalytics() {
    The main views all live at / as ?view=..., and GA's page path drops the
    query, so the view also goes as content_group (a built-in GA4 dimension,
    no custom dimension needed) to tell them apart in reports. */
-let lastPage = null;
+let lastPage = null; // what Umami last counted
+let lastGaPage = null; // what GA last counted (it may load later, on a yes)
 function pageView() {
-  if (!booted || !window.gtag) return;
+  if (!booted) return;
   const url = new URL(location.href);
   url.searchParams.delete('asof');
   url.hash = '';
-  if (url.href === lastPage) return;
-  lastPage = url.href;
+  if (url.href !== lastPage) {
+    lastPage = url.href;
+    // Umami keeps the query, so each ?view= is its own page in its reports.
+    const address = url.pathname + url.search;
+    const title = document.title;
+    umamiSend((props) => ({ ...props, url: address, title }));
+  }
+  if (!window.gtag || url.href === lastGaPage) return;
+  lastGaPage = url.href;
   gtag('event', 'page_view', {
     page_location: url.href, page_title: document.title, content_group: state.activeView || 'unknown',
   });
@@ -97,10 +137,13 @@ function initConsent() {
   $('#consent-open').addEventListener('click', () => { bar.hidden = false; });
 }
 
-/* What a page view can't show: which in-page tools get used. A no-op until
-   the reader has said yes. Params need a custom dimension in GA to report. */
+/* What a page view can't show: which in-page tools get used. Umami always;
+   GA only after the reader has said yes (its params need a custom dimension
+   in GA to report). */
 function track(name, params) {
-  window.gtag?.('event', name, { view: state.activeView, ...params });
+  const data = { view: state.activeView, ...params };
+  if (location.hostname === 'elitetracker.no') umamiSend(name, data);
+  window.gtag?.('event', name, data);
 }
 
 /* ---------- mobile gestures ----------------------------------------- */
