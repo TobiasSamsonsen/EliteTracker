@@ -144,6 +144,32 @@
 .ptut__skip { justify-self: center; background: none; border: 0; box-shadow: none; padding: 0.25rem 0.5rem; color: var(--ink-muted); font-size: 0.8125rem; text-decoration: underline; cursor: pointer; }
 .ptut__google { display: grid; justify-items: start; gap: 0.6rem; }
 .ptut__google .pme__msg { margin: 0; }
+.ptut__legend { display: flex; flex-wrap: wrap; gap: 0.45rem 0.9rem; font-size: 0.8125rem; font-weight: 700; color: var(--ink-muted); }
+.ptut__leg { display: inline-flex; align-items: center; gap: 0.4rem; }
+.ptut__dot { width: 0.7rem; height: 0.7rem; border-radius: 3px; background: var(--draw); }
+.ptut__dot[data-outcome="home"] { background: var(--home); }
+.ptut__dot[data-outcome="away"] { background: var(--away); }
+.ptut__compare { display: grid; gap: 0.45rem; }
+.ptut__examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+.ptut__ex { display: grid; gap: 0.4rem; padding: 0.65rem 0.75rem; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--rule); }
+.ptut__exhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; font-weight: 700; }
+.ptut__expts { font-size: 1rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ptut__ex[data-tone="good"] .ptut__expts { color: var(--outcome-good-ink); }
+.ptut__ex[data-tone="bad"] .ptut__expts { color: var(--outcome-bad-ink); }
+.ptut__ex .pguide__mini { height: 0.75rem; margin: 0; }
+.ptut__exnote { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
+.ptut__cards { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin: 0; padding: 0; }
+.ptut__card { display: grid; justify-items: start; gap: 0.45rem; padding: 0.85rem; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--rule); }
+.ptut__icon { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 8px; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-ink); }
+.ptut__cardbody { display: grid; gap: 0.15rem; line-height: 1.25; }
+.ptut__cardbody strong { font-size: 0.875rem; font-weight: 800; }
+.ptut__cardbody small { font-size: 0.75rem; color: var(--ink-muted); }
+.ptut__account { display: grid; gap: 0.6rem; padding-top: 0.85rem; border-top: 1px solid var(--rule); }
+@media (max-width: 560px) {
+  .ptut__examples { grid-template-columns: 1fr; }
+  .ptut__cards { grid-template-columns: 1fr; }
+  .ptut__card { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.7rem 0.85rem; }
+}
 .pguide__again { justify-self: center; margin-top: -0.5rem; }
 
 /* ---- buttons ---------------------------------------------------------------------------- */
@@ -349,7 +375,7 @@
 /* Each call a scoreline on one grid: label | home | – | away | points. The two sides share the room
    equally, so the dash stands in the same place on both lines; a long name is cut, never the other. */
 .precap__calls { display: grid; gap: 0.7rem; border-top: 1px solid var(--rule); padding-top: 0.75rem; }
-.precap__call { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) auto minmax(0, 1fr) 3.25rem;
+.precap__call { display: grid; grid-template-columns: 6.8rem minmax(0, 1fr) auto minmax(0, 1fr) auto;
   grid-template-areas: "label home dash away vs"; align-items: center; gap: 0.45rem; font-size: 0.9375rem; }
 .precap__calllabel { grid-area: label; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
 .precap__side { display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-weight: 800; }
@@ -357,7 +383,8 @@
 .precap__side--away { grid-area: away; }
 .precap__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .precap__dash { grid-area: dash; color: var(--ink-muted); font-weight: 700; }
-.precap__callvs { grid-area: vs; justify-self: end; font-weight: 800; font-variant-numeric: tabular-nums; }
+.precap__callvs { grid-area: vs; justify-self: end; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.precap__callunit { font-size: 0.75rem; font-weight: 600; color: var(--ink-muted); }
 .precap__call[data-kind="good"] .precap__callvs { color: var(--outcome-good-ink); }
 .precap__call[data-kind="bad"] .precap__callvs { color: var(--outcome-bad-ink); }
 /* A phone: the label and the points on a line over the match, so the names have the whole width. */
@@ -636,6 +663,8 @@
 .pguide__score p { margin: 0 0 0.35rem; }
 .pguide__score .pguide__mini { height: 1.5rem; margin-bottom: 0.6rem; }
 .pguide__big { font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.pguide__big[data-tone="good"] { color: var(--outcome-good-ink); }
+.pguide__big[data-tone="bad"] { color: var(--outcome-bad-ink); }
 .pguide__score .pverdict { margin: 0.25rem 0 0; justify-content: flex-start; }
 .pguide__faq { display: grid; gap: 0.25rem; padding: 1.1rem 1.2rem; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius); }
 #predict-view .pguide__faq h2 { margin: 0 0 0.25rem; }

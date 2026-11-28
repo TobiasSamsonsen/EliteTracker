@@ -620,7 +620,6 @@ body.has-scenario { overflow: hidden; }
 .scenario-match__main { margin: 0; font-size: 0.875rem; font-weight: 700; line-height: 1.3; }
 .scenario-match__odds { display: flex; align-items: center; gap: 0.6rem; }
 .scenario-match__odds .odds { flex: 1; height: 0.75rem; min-width: 0; padding: 0; margin: 0; overflow: visible; }
-.scenario-match__odds .odds__seg { color: transparent; }
 .scenario-match__odds .odds__seg:not(.is-scenario) { opacity: 0.3; }
 .scenario-match__pct { flex: none; min-width: 2.6rem; text-align: right; font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (max-width: 760px) {
