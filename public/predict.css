@@ -726,6 +726,8 @@
 .pbell__axis { stroke: var(--rule); }
 .pbell__mark text { font-size: 10px; fill: var(--ink-muted); font-weight: 700; }
 .pbell__line { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.pbell__mark--model .pbell__line { stroke: var(--ink); stroke-width: 1.75; stroke-dasharray: 4 3; opacity: 0.85; }
+.pbell__mark--model text { fill: var(--ink); font-weight: 800; }
 .pbell__mark--you .pbell__line { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: none; }
 .pbell__mark--you text { fill: var(--accent-ink); font-size: 11px; font-weight: 900; }
 .pbell__mark--you { transition: transform 1100ms var(--ease); }

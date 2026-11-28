@@ -72,6 +72,17 @@ jobs:
           else
             echo "::warning::No current-season release asset -- building from scratch."
           fi
+      - name: Fetch prebuilt public Predict documents
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p public/data/predict
+          if gh release download predict --pattern predict.tar.gz --dir "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/predict.tar.gz" -C public/data/predict
+            echo "predict static: $(find public/data/predict -type f | wc -l) files"
+          else
+            echo "::warning::No predict release asset -- client will read public Predict docs from Firestore."
+          fi
       - name: Build the current season
         run: python -m elitetracker.build_site --only-season "$CURRENT"
       - uses: FirebaseExtended/action-hosting-deploy@v0

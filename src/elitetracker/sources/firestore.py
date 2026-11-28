@@ -203,6 +203,7 @@ class Firestore:
         self.token = token
         self.transport = transport or self._http
         self.root = f"projects/{project}/databases/(default)/documents"
+        self.reads = 0
 
     # -- plumbing
     def _http(self, method: str, url: str, body: Any, headers: dict[str, str]) -> Any:
@@ -230,22 +231,31 @@ class Firestore:
     # -- reads
     def get(self, path: str) -> dict[str, Any] | None:
         try:
-            return decode_document(self._call("GET", self.name(path)))
+            reply = self._call("GET", self.name(path))
+            self.reads += 1
+            return decode_document(reply)
         except FirestoreError as error:
             if error.status == 404:
+                self.reads += 1
                 return None
             raise
 
     def list(self, collection: str, page_size: int = 300) -> Iterator[tuple[str, dict[str, Any]]]:
         """(id, fields) of every document directly in ``collection`` (a path)."""
         token = ""
+        yielded = 0
         while True:
             query = f"?pageSize={page_size}" + (f"&pageToken={urllib.parse.quote(token)}" if token else "")
             reply = self._call("GET", self.name(collection) + query)
-            for document in reply.get("documents", []):
+            docs = reply.get("documents", [])
+            yielded += len(docs)
+            self.reads += len(docs)
+            for document in docs:
                 yield document["name"].rsplit("/", 1)[-1], decode_document(document)
             token = reply.get("nextPageToken", "")
             if not token:
+                if yielded == 0:
+                    self.reads += 1
                 return
 
     def query_group(self, collection_id: str, field: str, equals: Any) -> Iterator[tuple[str, dict[str, Any]]]:
@@ -257,11 +267,24 @@ class Firestore:
             "where": {"fieldFilter": {"field": {"fieldPath": field}, "op": "EQUAL", "value": encode(equals)}},
         }}
         reply = self._call("POST", f"projects/{self.project}/databases/(default)/documents:runQuery", body)
+        docs = [row["document"] for row in (reply if isinstance(reply, list) else []) if row.get("document")]
+        self.reads += max(1, len(docs))
         prefix = self.root + "/"
-        for row in reply if isinstance(reply, list) else []:
-            document = row.get("document")
-            if document:
-                yield document["name"][len(prefix):], decode_document(document)
+        for document in docs:
+            yield document["name"][len(prefix):], decode_document(document)
+
+    def query_after(self, collection: str, field: str, after: datetime | None = None) -> Iterator[tuple[str, dict[str, Any]]]:
+        """(id, fields) of every document directly in ``collection`` whose timestamp ``field``
+        is later than ``after`` (every document that has the field when ``after`` is None), oldest first."""
+        query: dict[str, Any] = {"from": [{"collectionId": collection}],
+                                 "orderBy": [{"field": {"fieldPath": field}, "direction": "ASCENDING"}]}
+        if after is not None:
+            query["where"] = {"fieldFilter": {"field": {"fieldPath": field}, "op": "GREATER_THAN", "value": encode(after)}}
+        reply = self._call("POST", f"projects/{self.project}/databases/(default)/documents:runQuery", {"structuredQuery": query})
+        docs = [row["document"] for row in (reply if isinstance(reply, list) else []) if row.get("document")]
+        self.reads += max(1, len(docs))
+        for document in docs:
+            yield document["name"].rsplit("/", 1)[-1], decode_document(document)
 
     def query_group_after(self, collection_id: str, field: str, after: datetime | None = None) -> Iterator[tuple[str, dict[str, Any]]]:
         """Like ``query_group``, for every document whose timestamp ``field`` is later than ``after``
@@ -272,11 +295,11 @@ class Firestore:
         if after is not None:
             query["where"] = {"fieldFilter": {"field": {"fieldPath": field}, "op": "GREATER_THAN", "value": encode(after)}}
         reply = self._call("POST", f"projects/{self.project}/databases/(default)/documents:runQuery", {"structuredQuery": query})
+        docs = [row["document"] for row in (reply if isinstance(reply, list) else []) if row.get("document")]
+        self.reads += max(1, len(docs))
         prefix = self.root + "/"
-        for row in reply if isinstance(reply, list) else []:
-            document = row.get("document")
-            if document:
-                yield document["name"][len(prefix):], decode_document(document)
+        for document in docs:
+            yield document["name"][len(prefix):], decode_document(document)
 
     # -- writes
     def commit(self, writes: Iterable[Write], batch: int = 400) -> int:

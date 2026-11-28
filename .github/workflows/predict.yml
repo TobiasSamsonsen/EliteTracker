@@ -32,6 +32,7 @@ on:
     - cron: "37 6 * * *"       # once a day, off the top of the hour
 
 permissions:
+  actions: write
   contents: write
   id-token: write   # the OIDC token for Workload Identity
 
@@ -78,14 +79,32 @@ jobs:
             echo "::warning::No current release asset -- no local fallback if elitetracker.no is unreachable."
           fi
 
+      - name: Fetch existing public Predict snapshot
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p public/data/predict
+          if gh release download predict --pattern predict.tar.gz --dir "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/predict.tar.gz" -C public/data/predict
+          fi
+
       - name: Run the job
+        id: predict
         env:
           FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
         run: |
+          sum_dir() {
+            find public/data/predict -type f | sort | xargs -r sha256sum | sha256sum | awk '{print $1}'
+          }
+          before=$(sum_dir)
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.live }}" != "true" ]; then
             python -m elitetracker.predict_sync --dry-run
           else
-            python -m elitetracker.predict_sync
+            python -m elitetracker.predict_sync --static-dir public/data/predict
+            after=$(sum_dir)
+            if [ "$before" != "$after" ] && [ -n "$(find public/data/predict -type f -print -quit)" ]; then
+              echo "static_changed=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Commit the anonymous aggregates
@@ -114,3 +133,16 @@ jobs:
           done
           echo "::error::could not push the Predict aggregates"
           exit 1
+
+      - name: Publish public Predict snapshot and redeploy
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.live) && steps.predict.outputs.static_changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tar -czf predict.tar.gz -C public/data/predict .
+          if gh release view predict > /dev/null 2>&1; then
+            gh release upload predict predict.tar.gz --clobber
+          else
+            gh release create predict predict.tar.gz --title predict --notes "Public Predict JSON snapshot"
+          fi
+          gh workflow run deploy.yml --ref main

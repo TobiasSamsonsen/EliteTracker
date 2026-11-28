@@ -1257,7 +1257,7 @@ const translationsEn = {
   'predict.undo': 'Undo',
   'predict.recap.pts': 'points',
   'predict.wait.update': 'The result and everyone’s odds appear with the next hourly update.',
-  'predict.wait.crowd': 'Fewer than five players tipped this match, so there is no average to show.',
+  'predict.wait.crowd': 'Nobody tipped this match, so there is no average to show.',
   'predict.round.pick': 'Choose a round',
   'predict.pstatus.future': 'upcoming',
   'predict.pstatus.open': 'open',

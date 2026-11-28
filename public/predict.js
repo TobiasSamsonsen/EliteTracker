@@ -164,6 +164,41 @@
     if (Object.keys(draft).length) store.set(draftKey(client.uid, key), JSON.stringify(draft)); else store.remove(draftKey(client.uid, key));
   }
 
+  function fixtureStamp(round) {
+    const ks = (round.ks || []).map((k) => (k instanceof Date ? k.getTime() : new Date(k).getTime())).join(',');
+    const opens = round.opens instanceof Date ? round.opens.getTime() : 0;
+    const closes = round.closes instanceof Date ? round.closes.getTime() : 0;
+    return `${opens}:${closes}:${round.n || 0}:${ks}`;
+  }
+
+  function cachedFixture(round) {
+    const hit = json(store.get(`predict.cache.fix.${round.key}`), null);
+    return hit && hit.v === fixtureStamp(round) && hit.doc ? reviveDates(hit.doc) : null;
+  }
+
+  function cacheFixture(round, fixture) {
+    if (!fixture) return;
+    store.set(`predict.cache.fix.${round.key}`, JSON.stringify({ v: fixtureStamp(round), doc: fixture }));
+  }
+
+  function isSettledReveal(round, fixture, reveal) {
+    if (!fixture || !reveal || !Number.isInteger(round.settled) || !(round.n > 0) || round.settled < round.n) return false;
+    const slots = Object.keys(fixture.slots || {});
+    return slots.length > 0 && slots.every((s) => reveal.matches && reveal.matches[s] && reveal.matches[s].result);
+  }
+
+  function cachedReveal(round) {
+    if (!Number.isInteger(round.settled) || !(round.n > 0) || round.settled < round.n) return null;
+    const hit = json(store.get(`predict.cache.rev.${round.key}`), null);
+    return hit && hit.n === round.settled && hit.doc ? hit.doc : null;
+  }
+
+  function cacheReveal(round, fixture, reveal) {
+    if (isSettledReveal(round, fixture, reveal)) {
+      store.set(`predict.cache.rev.${round.key}`, JSON.stringify({ n: round.settled, doc: reveal }));
+    }
+  }
+
   /* A round's documents: fixture, your entry, and (once something has kicked off) the reveal. */
   function ensureRound(round, force = false) {
     const key = round.key;
@@ -172,11 +207,17 @@
       const entry = { error: null };
       const record = S.data[key] || (S.data[key] = {});
       try {
-        const reads = [client.get(`fixtures/${key}`)];
-        reads.push(client.uid ? client.get(`entries/${client.uid}/rounds/${key}`) : Promise.resolve(null));
+        const cachedFix = record.fixture || (!force ? cachedFixture(round) : null);
         const wantReveal = roundStatus(round, now()) !== 'open' && roundStatus(round, now()) !== 'future';
-        reads.push(wantReveal ? client.get(`reveal/${key}`) : Promise.resolve(null));
+        const cachedRev = wantReveal && !force ? cachedReveal(round) : null;
+        const reads = [
+          cachedFix ? Promise.resolve(cachedFix) : client.get(`fixtures/${key}`),
+          client.uid ? client.get(`entries/${client.uid}/rounds/${key}`) : Promise.resolve(null),
+          !wantReveal ? Promise.resolve(null) : cachedRev ? Promise.resolve(cachedRev) : client.get(`reveal/${key}`),
+        ];
         const [fixture, mine, reveal] = await Promise.all(reads);
+        if (fixture && !cachedFix) cacheFixture(round, fixture);
+        if (reveal && !cachedRev) cacheReveal(round, fixture, reveal);
         Object.assign(record, { fixture, entry: mine, reveal, error: null });
       } catch (error) { entry.error = error; record.error = error; }
       return record;
@@ -1913,6 +1954,7 @@
   }
 
   async function loadHistory() {
+    if (S.stats !== undefined && statsTotalN() === 0) return [];
     const cacheKey = `predict.hist.${client.uid}`;
     const cache = json(store.get(cacheKey), {});
     const entries = await client.list(`entries/${client.uid}/rounds`, 100);
@@ -2197,9 +2239,9 @@
       chart.append(strong);
     }
     chart.append(svg('path', { d: path, class: 'pbell__curve' }), svg('line', { x1: 0, x2: W, y1: base, y2: base, class: 'pbell__axis' }));
-    const tick = (v, label, cls, up) => {
+    const tick = (v, label, cls, up, full = false) => {
       const g = svg('g', { class: `pbell__mark ${cls}` });
-      g.append(svg('line', { x1: x(v), x2: x(v), y1: up ? 10 : y(v), y2: base, class: 'pbell__line' }));
+      g.append(svg('line', { x1: x(v), x2: x(v), y1: up ? 10 : full ? 14 : y(v), y2: base, class: 'pbell__line' }));
       const text = svg('text', { x: Math.min(W - 4, Math.max(4, x(v))), y: up ? 9 : base + 13, 'text-anchor': x(v) < 30 ? 'start' : x(v) > W - 30 ? 'end' : 'middle' });
       text.textContent = label;
       g.append(text);
@@ -2211,7 +2253,7 @@
       // off (the dashed line stays) when it would also sit on yours.
       const nearMedian = Math.abs(x(modelPts) - x(fit.mean)) < 48;
       const nearYou = value !== null && Math.abs(x(modelPts) - x(value)) < 40;
-      const mark = tick(modelPts, nearMedian && nearYou ? '' : t('predict.model'), 'pbell__mark--model', nearMedian);
+      const mark = tick(modelPts, nearMedian && nearYou ? '' : t('predict.model'), 'pbell__mark--model', nearMedian, true);
       chart.append(mark);
     }
     if (value !== null) {

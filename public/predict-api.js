@@ -22,13 +22,13 @@ function predictConfig(where = (typeof location !== 'undefined' ? location : { h
     return {
       emulator: true, project: params.get('project') || 'demo-predict-ui', apiKey: 'fake-api-key',
       authBase: 'http://127.0.0.1:9099/identitytoolkit.googleapis.com', tokenBase: 'http://127.0.0.1:9099/securetoken.googleapis.com',
-      firestoreBase: 'http://127.0.0.1:8085/v1', googleClientId: GOOGLE_CLIENT_ID,
+      firestoreBase: 'http://127.0.0.1:8085/v1', googleClientId: GOOGLE_CLIENT_ID, staticBase: null,
     };
   }
   return {
     emulator: false, project: 'elitetrackerno', apiKey: PREDICT_KEY, authBase: 'https://identitytoolkit.googleapis.com',
     tokenBase: 'https://securetoken.googleapis.com', firestoreBase: 'https://firestore.googleapis.com/v1',
-    googleClientId: GOOGLE_CLIENT_ID,
+    googleClientId: GOOGLE_CLIENT_ID, staticBase: '/data/predict',
   };
 }
 
@@ -134,7 +134,7 @@ function entryWithdrawWrites(config, uid, roundKey, slots) {
 
 /* A new player: the nickname claim and the profile, in one commit. */
 function profileCreateWrites(config, uid, { nick, locale = 'nb', club }) {
-  const profile = { nick, nickLower: predictCoreRef.nickLower(nick), nickCustom: false, nickAt: SERVER_TIME, locale, hidden: false, created: SERVER_TIME };
+  const profile = { nick, nickLower: predictCoreRef.nickLower(nick), nickCustom: false, nickAt: SERVER_TIME, updatedAt: SERVER_TIME, locale, hidden: false, created: SERVER_TIME };
   if (club) profile.club = club;
   return [writeSet(config, `nicknames/${predictCoreRef.nickKey(nick)}`, { uid }), writeSet(config, `users/${uid}`, profile)];
 }
@@ -143,17 +143,18 @@ function profileCreateWrites(config, uid, { nick, locale = 'nb', club }) {
    only (ola_1 to Ola_1) keeps the claim and the 30-day clock: just the spelling is updated. */
 function nicknameChangeWrites(config, uid, oldNick, newNick) {
   if (oldNick && predictCoreRef.nickLower(oldNick) === predictCoreRef.nickLower(newNick)) {
-    return [writeMerge(config, `users/${uid}`, { nick: newNick })];
+    return [writeMerge(config, `users/${uid}`, { nick: newNick, updatedAt: SERVER_TIME })];
   }
   const writes = [writeSet(config, `nicknames/${predictCoreRef.nickKey(newNick)}`, { uid }),
-    writeMerge(config, `users/${uid}`, { nick: newNick, nickLower: predictCoreRef.nickLower(newNick), nickCustom: true, nickAt: SERVER_TIME })];
+    writeMerge(config, `users/${uid}`, { nick: newNick, nickLower: predictCoreRef.nickLower(newNick), nickCustom: true, nickAt: SERVER_TIME, updatedAt: SERVER_TIME })];
   if (oldNick && predictCoreRef.nickKey(oldNick) !== predictCoreRef.nickKey(newNick)) writes.push(writeDelete(config, `nicknames/${predictCoreRef.nickKey(oldNick)}`));
   return writes;
 }
 
 /* Other profile fields change freely: { hidden, club, locale, notify }. */
 function profileUpdateWrites(config, uid, fields) {
-  return [writeMerge(config, `users/${uid}`, fields)];
+  const patch = 'hidden' in fields ? { ...fields, updatedAt: SERVER_TIME } : fields;
+  return [writeMerge(config, `users/${uid}`, patch)];
 }
 
 function tableWrites(config, uid, key, order) {
@@ -282,6 +283,21 @@ const SESSION_KEY = 'predict.session';
 const sessionKey = (config) => (config.project === 'elitetrackerno' ? SESSION_KEY : `${SESSION_KEY}.${config.project}`);
 /* Documents anyone may read: a rejected token must not hide them. */
 const PUBLIC_DOCS = /^(meta\/rounds|meta\/standings|fixtures\/|reveal\/|boards\/|tablegames\/)/;
+/* Public docs served as static JSON on Hosting (never private mini-league boards). */
+const STATIC_DOCS = /^(meta\/rounds|meta\/standings|fixtures\/|reveal\/|tablegames\/|boards\/(?!league_))/;
+const DATE_KEYS = new Set(['opens', 'closes', 'last', 'kickoff']);
+
+function reviveDates(value, key = '') {
+  if (typeof value === 'string' && (DATE_KEYS.has(key) || key === 'ks') && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? value : d;
+  }
+  if (Array.isArray(value)) return value.map((item) => reviveDates(item, key));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, reviveDates(v, k)]));
+  }
+  return value;
+}
 
 function createClient({ config, fetchImpl, storage, now = () => Date.now(), onSessionChange, listen }) {
   const doFetch = fetchImpl || ((...args) => fetch(...args));
@@ -388,6 +404,15 @@ function createClient({ config, fetchImpl, storage, now = () => Date.now(), onSe
 
     /* A document, decoded; null when it does not exist. */
     async get(path) {
+      if (config.staticBase && STATIC_DOCS.test(path)) {
+        try {
+          const reply = await doFetch(`${config.staticBase}/${path}.json`);
+          if (reply && reply.ok) {
+            const parsed = await reply.json();
+            if (parsed && typeof parsed === 'object') return reviveDates(parsed);
+          }
+        } catch (error) { /* fall back to Firestore */ }
+      }
       const name = `projects/${config.project}/databases/(default)/documents/${path}`;
       try {
         return decodeDocument(await authed('GET', name));
@@ -454,5 +479,6 @@ if (typeof module !== 'undefined') {
     writeSet, writeMerge, writeDelete, entryWrites, entryWithdrawWrites, profileCreateWrites, nicknameChangeWrites, profileUpdateWrites, tableWrites,
     reportWrites, reportId, newLeagueCode, isLeagueCode, leagueCreateWrites, leagueJoinWrites, deleteRequestWrites, randomId, PredictError,
     mapError, mapAuthError, refreshFailure, googleLinkRequest, safeStorage, createClient, SESSION_KEY, sessionKey,
+    STATIC_DOCS, reviveDates,
   };
 }

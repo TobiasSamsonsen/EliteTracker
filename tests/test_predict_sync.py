@@ -262,13 +262,14 @@ def test_a_settled_round_is_scored_boards_are_built_and_a_rerun_is_idempotent(tm
     assert again["rounds"] == [] and len(store.writes_to("stats/")) == stats_writes
 
 
-def test_a_match_with_fewer_than_five_players_publishes_no_aggregate(tmp_path):
+def test_a_match_publishes_crowd_aggregate_from_one_player_and_hides_empty(tmp_path):
     store = FakeStore()
     go(store, T0 - timedelta(hours=2), season(), tmp_path)
-    for i in range(4):
-        put_entry(store, f"u{i}", KEY, {"s1": (0, 40, 30, 30)}, T0 - timedelta(days=1))
-    go(store, T0 + timedelta(minutes=30), season(), tmp_path)
-    assert json.loads((tmp_path / "predict" / "crowd.json").read_text())["101"] == {"hidden": True}
+    put_entry(store, "u0", KEY, {"s1": (0, 40, 30, 30)}, T0 - timedelta(days=1))
+    go(store, T0 + timedelta(hours=4), season(), tmp_path)
+    crowd = json.loads((tmp_path / "predict" / "crowd.json").read_text())
+    assert crowd["101"]["n"] == 1 and crowd["101"]["h"] == pytest.approx(40.0)
+    assert crowd["102"] == {"hidden": True}
 
 
 def test_a_played_match_without_a_snapshot_is_reported_not_scored(tmp_path):
@@ -586,3 +587,77 @@ def test_a_player_who_tipped_a_round_that_has_kicked_off_is_on_the_board_before_
     go(store, T0 + timedelta(hours=5), season(played={101: (2, 0)}), tmp_path)
     board = store.docs[f"boards/season_{SEASON}_eliteserien"]
     assert [r["n"] for r in board["rows"] if r["kind"] == "player"] == [1] * 6
+
+
+def test_sync_tracks_reads_dedupes_meta_and_mirrors_nick_without_listing_users(tmp_path):
+    class NoListUsers(FakeStore):
+        def list(self, collection: str, page_size: int = 300):
+            if collection == "users":
+                raise AssertionError("list('users') should not be called during scoring/board rebuilds")
+            return super().list(collection, page_size)
+
+    store = NoListUsers()
+    go(store, T0 - timedelta(hours=2), season(), tmp_path, purge=False)
+    for i in range(6):
+        put_entry(store, f"u{i}", KEY, {"s1": (0, 60, 20, 20)}, T0 - timedelta(days=2))
+        store.docs[f"users/u{i}"] = {"nick": f"Tipper_{i}", "hidden": False, "created": T0 - timedelta(days=30),
+                                    "updatedAt": T0 - timedelta(days=10)}
+    # also score obosligaen in the same run to prove stats/{uid} writes stay unique per commit
+    put_entry(store, "u0", f"{SEASON}_obosligaen_1", {"s1": (0, 60, 20, 20)}, T0 - timedelta(days=2))
+    store.docs["leagues/ABCD2345"] = {"name": "Kontoret", "owner": "u0", "created": T0 - timedelta(days=5)}
+    store.docs["leagues/ABCD2345/members/u0"] = {"joined": T0 - timedelta(days=5)}
+    store.docs["leagues/ABCD2345/members/u_nostats"] = {"joined": T0 - timedelta(days=5)}
+    store.docs["users/u_nostats"] = {"nick": "NoStats", "hidden": False, "created": T0 - timedelta(days=5)}
+    store.docs["stats/u_nostats"] = {"tipped": {KEY: True}}
+
+    summary = go(store, T0 + timedelta(hours=5), season(played={101: (2, 0), 201: (1, 1)}), tmp_path, purge=False)
+    assert summary["reads"] > 0
+    paths = [w.path for w in store.commits[-1]]
+    assert len(paths) == len(set(paths))
+    assert store.docs["stats/u0"]["nick"] == "Tipper_0" and store.docs["stats/u0"]["hidden"] is False
+    league_rows = store.docs["boards/league_ABCD2345"]["rows"]
+    assert any(r["nick"] == "NoStats" for r in league_rows)
+
+    # Nickname/hidden update propagates via updatedAt query without listing users
+    store.docs["users/u0"]["nick"] = "Renamed_0"
+    store.docs["users/u0"]["hidden"] = True
+    store.docs["users/u0"]["updatedAt"] = T0 + timedelta(hours=6)
+    go(store, T0 + timedelta(hours=8), season(played={101: (2, 0), 102: (1, 0), 201: (1, 1)}), tmp_path, purge=False)
+    assert store.docs["stats/u0"]["nick"] == "Renamed_0" and store.docs["stats/u0"]["hidden"] is True
+    board = store.docs[f"boards/season_{SEASON}_eliteserien"]
+    assert all(r["u"] != boards.uid_hash("u0") for r in board["rows"])
+
+    # Pre-fetched meta skips re-reading meta/sync
+    before = store.reads
+    idle = sync.run(store, now=T0 + timedelta(hours=9), matches_by_slug=season(played={101: (2, 0), 102: (1, 0), 201: (1, 1)}),
+                    season=SEASON, report=REPORT, data_dir=tmp_path / "predict", meta=store.docs["meta/sync"], purge=False)
+    assert idle["reads"] == store.reads - before == 1  # only _new_league_members
+
+
+def test_static_export_writes_public_docs_and_skips_private_league_boards(tmp_path):
+    store = FakeStore()
+    static_dir = tmp_path / "static"
+    for i in range(6):
+        put_entry(store, f"u{i}", KEY, {"s1": (0, 60, 20, 20)}, T0 - timedelta(days=2))
+        store.docs[f"users/u{i}"] = {"nick": f"Tipper_{i}", "hidden": False, "created": T0 - timedelta(days=30)}
+    store.docs["leagues/ABCD2345"] = {"name": "Kontoret", "owner": "u0", "created": T0 - timedelta(days=5)}
+    store.docs["leagues/ABCD2345/members/u0"] = {"joined": T0 - timedelta(days=5)}
+    store.docs["boards/season_2026_eliteserien"] = {"scope": "season", "rows": []}
+
+    first = sync.run(store, now=T0 + timedelta(hours=5), matches_by_slug=season(played={101: (2, 0)}),
+                     season=SEASON, report=REPORT, data_dir=tmp_path / "predict", static_dir=static_dir)
+    assert first["static"] > 0
+    rounds_json = json.loads((static_dir / "meta" / "rounds.json").read_text(encoding="utf-8"))
+    assert rounds_json["rounds"][0]["opens"].endswith("Z")
+    assert (static_dir / "meta" / "standings.json").exists()
+    assert (static_dir / "fixtures" / f"{KEY}.json").exists()
+    assert (static_dir / "reveal" / f"{KEY}.json").exists()
+    assert (static_dir / "boards" / f"season_{SEASON}_eliteserien.json").exists()
+    assert (static_dir / "boards" / "season_2026_eliteserien.json").exists()  # bootstrapped
+    assert not (static_dir / "boards" / "league_ABCD2345.json").exists()
+    assert not (static_dir / "boards" / f"league_{SEASON}_ABCD2345.json").exists()
+
+    # Unchanged rerun writes 0 static files
+    second = sync.run(store, now=T0 + timedelta(hours=6), matches_by_slug=season(played={101: (2, 0)}),
+                      season=SEASON, report=REPORT, data_dir=tmp_path / "predict", static_dir=static_dir)
+    assert second["static"] == 0

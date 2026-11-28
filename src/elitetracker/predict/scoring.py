@@ -26,7 +26,7 @@ from elitetracker.model.scores import brier, rps
 
 # A match's three outcomes as the game stores them.
 HOME, DRAW, AWAY = "home_win", "draw", "away_win"
-MIN_CROWD = 5  # a published aggregate needs at least this many players
+MIN_CROWD = 1  # publish the crowd average as soon as at least one player tipped the match
 
 
 def match_points(brier_score: float) -> float:
@@ -54,7 +54,7 @@ def _score(h: float, d: float, a: float, result: str) -> tuple[float, float]:
 
 
 def crowd_odds(picks: Iterable[tuple[int, int, int]]) -> tuple[float, float, float] | None:
-    """The mean forecast of the field as fractions, or None below MIN_CROWD."""
+    """The mean forecast of the field as fractions, or None with fewer than MIN_CROWD picks."""
     rows = list(picks)
     if len(rows) < MIN_CROWD:
         return None

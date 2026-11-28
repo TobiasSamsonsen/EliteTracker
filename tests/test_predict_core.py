@@ -85,7 +85,8 @@ def test_accuracy_is_the_median_of_the_field_and_the_model_minus_yours():
     # the best of the field has the highest accuracy, the worst the lowest
     order = sorted(picks, key=lambda u: -scored["players"][u]["acc_brier"])
     assert order[0] == "b" and order[-1] == "c"
-    assert scored["crowd"] is None   # three players: below the published minimum
+    assert scored["crowd"] is not None   # published from the first player
+    assert scoring.score_match({}, (0.5, 0.25, 0.25), "home_win")["crowd"] is None
 
 
 def test_the_model_is_one_voter_so_a_lone_player_has_a_reference():
@@ -109,9 +110,10 @@ def test_honest_forecasts_win_in_expectation():
     assert honest < bold
 
 
-def test_a_crowd_needs_five_players():
-    assert scoring.crowd_odds([(50, 25, 25)] * 4) is None
-    assert scoring.crowd_odds([(50, 25, 25)] * 5) == pytest.approx((0.5, 0.25, 0.25))
+def test_a_crowd_publishes_from_the_first_player():
+    assert scoring.crowd_odds([]) is None
+    assert scoring.crowd_odds([(50, 25, 25)]) == pytest.approx((0.5, 0.25, 0.25))
+    assert scoring.crowd_odds([(50, 25, 25), (30, 30, 40)]) == pytest.approx((0.4, 0.275, 0.325))
 
 
 def test_score_round_adds_up_the_matches_a_player_tipped_and_skips_the_rest():

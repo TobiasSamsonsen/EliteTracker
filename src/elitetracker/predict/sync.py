@@ -33,7 +33,7 @@ from elitetracker.predict import boards as boards_mod
 from elitetracker.predict import nicknames, tables
 from elitetracker.predict.curve import CURVE_VERSION
 from elitetracker.predict.scoring import MIN_CROWD, outcome, score_round
-from elitetracker.sources.firestore import FirestoreError, Write
+from elitetracker.sources.firestore import FirestoreError, Write, decode_document
 
 LEAGUES = ("eliteserien", "obosligaen")
 MAX_SLOTS = 8                       # the rules know slots s1..s8
@@ -171,6 +171,51 @@ def _save(path: Path, data: Mapping) -> None:
     path.write_text(json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+def _is_static_path(path: str) -> bool:
+    if path in ("meta/rounds", "meta/standings"):
+        return True
+    if path.startswith(("fixtures/", "reveal/", "tablegames/")):
+        return True
+    return path.startswith("boards/") and not path.startswith("boards/league_")
+
+
+def _static_json(value: Any) -> Any:
+    if isinstance(value, datetime):
+        stamp = value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+        return stamp.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+    if isinstance(value, Mapping):
+        return {str(k): _static_json(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_static_json(v) for v in value]
+    return value
+
+
+def _write_static(static_dir: Path, doc_path: str, data: Mapping) -> bool:
+    target = static_dir / f"{doc_path}.json"
+    text = json.dumps(_static_json(data), separators=(",", ":"), sort_keys=True, ensure_ascii=False) + "\n"
+    if target.exists() and target.read_text(encoding="utf-8") == text:
+        return False
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    return True
+
+
+def _merge_stats_update(stats_updates: dict[str, dict[str, Any]], uid: str, patch: Mapping[str, Any]) -> None:
+    dest = stats_updates.setdefault(uid, {})
+    for key, value in patch.items():
+        if isinstance(value, Mapping):
+            existing = dest.get(key)
+            if isinstance(existing, dict):
+                existing.update(value)
+            else:
+                dest[key] = dict(value)
+        elif key == "last" and key in dest and isinstance(dest[key], datetime) and isinstance(value, datetime):
+            if value > dest[key]:
+                dest[key] = value
+        else:
+            dest[key] = value
+
+
 def report_odds(report: Mapping) -> dict[str, dict]:
     """match id -> the model's published odds for every fixture in the report."""
     found: dict[str, dict] = {}
@@ -222,20 +267,23 @@ def _utc(value: Any) -> datetime | None:
 
 def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Match]], season: int,
         report: Mapping, data_dir: Path, purge: bool = True,
-        dry_run: bool = False, publish: bool = True) -> dict:
+        dry_run: bool = False, publish: bool = True,
+        meta: Mapping[str, Any] | None = None, static_dir: Path | None = None) -> dict:
     """One pass. ``publish`` False is for a season that has just ended while the next one's fixtures are
     already in: it finishes scoring that season (rounds, boards, the table game) and leaves what belongs
     to the current one (the round index, the table game's opening, the calendar, deletions) alone."""
+    reads_before = getattr(store, "reads", 0)
     summary: dict[str, Any] = {"fixtures": 0, "snapshots": 0, "shadow": 0, "rounds": [], "scored_players": 0,
-                               "boards": [], "purged": [], "unscorable": [], "warnings": []}
+                               "boards": [], "purged": [], "unscorable": [], "warnings": [], "static": 0, "reads": 0}
     writes: list[Write] = []
-    meta = store.get("meta/sync") or {}
+    meta = dict(meta) if meta is not None else (store.get("meta/sync") or {})
     known = dict(meta.get("fixtures", {}))
     scored = dict(meta.get("scored", {}))
     revealed = dict(meta.get("revealed", {}))
     # Everything this run records in meta/sync goes into this one dict and one write at the end: a commit
     # that names the same document twice is the kind of thing only the real service is strict about.
     meta_updates: dict[str, Any] = {}
+    stats_updates: dict[str, dict[str, Any]] = {}
 
     # 1. what the browser may pick: fixtures and the table game
     docs = build_fixtures(matches_by_slug, season)
@@ -346,7 +394,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
         if new_crowd and len(new_crowd) == len(kicked) and not settled and not scored.get(key):
             for uid, picks in entries.items():
                 if any(s in kicked for s in picks):
-                    writes.append(Write.merge(f"stats/{uid}", {"tipped": {key: True}}))
+                    _merge_stats_update(stats_updates, uid, {"tipped": {key: True}})
                     fresh_tipped.setdefault(uid, {})[key] = True
             changed_scores = changed_scores or bool(fresh_tipped)
 
@@ -374,7 +422,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
                                          "m": len(slots)}}}
                 if latest:
                     data["last"] = latest
-                writes.append(Write.merge(f"stats/{uid}", data))
+                _merge_stats_update(stats_updates, uid, data)
                 fresh.setdefault(uid, {})[key] = data["rounds"][key]
             summary["scored_players"] += len(result["players"])
             meta_updates.setdefault("scored", {})[key] = len(settled)
@@ -419,7 +467,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
                  if sorted(data.get("order", [])) == sorted(truth)}
         plan = tables.bonus_plan(slug, ((report.get(slug) or {}).get("league") or {}).get("bands", []))
         result = tables.score_tables(picks, truth, locked_tables[key], plan)
-        writes += _table_results(store, key, result, now, set(summary["purged"]))
+        writes += _table_results(store, key, result, now, set(summary["purged"]), stats_updates)
         meta_updates.setdefault("tabled", {})[key] = True
         summary["tables"] = summary.get("tables", []) + [key]
 
@@ -428,7 +476,8 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     if changed_scores:
         writes += _boards(store, season, matches_by_slug, rounds_info, model_rounds, crowd_rounds, now, summary,
                           fresh, gone, {key for rounds in fresh.values() for key in rounds}, current=publish,
-                          fresh_tipped=fresh_tipped)
+                          fresh_tipped=fresh_tipped, meta=meta, meta_updates=meta_updates,
+                          stats_updates=stats_updates)
     if publish:
         # a league made or joined since the last run gets its board now, not at the next settled match
         joined, newest = _new_league_members(store, _utc(meta.get("joins")), summary)
@@ -452,6 +501,11 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
             writes += purge_user(store, uid, keep_board_rows=True)
             summary["purged"].append(uid)
 
+    purged_all = set(summary["purged"])
+    for uid, data in stats_updates.items():
+        if uid not in purged_all:
+            writes.append(Write.merge(f"stats/{uid}", data))
+
     if meta_updates:
         writes.append(Write.merge("meta/sync", meta_updates))
 
@@ -464,7 +518,49 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
         _save(data_dir / "crowd.json", crowd_file)
         if locked_tables:
             _save(data_dir / "locked_tables.json", locked_tables)
+        if static_dir is not None:
+            bootstrapping = publish and not (static_dir / "meta" / "rounds.json").exists()
+            static_written = 0
+            written_static_paths: set[str] = set()
+            for w in writes:
+                if "update" in w.body and _is_static_path(w.path):
+                    written_static_paths.add(w.path)
+                    if _write_static(static_dir, w.path, decode_document(w.body["update"])):
+                        static_written += 1
+            if publish:
+                for key, doc in docs.items():
+                    p = f"fixtures/{key}"
+                    if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
+                        if _write_static(static_dir, p, doc):
+                            static_written += 1
+                for key, doc in tablegames.items():
+                    p = f"tablegames/{key}"
+                    if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
+                        if _write_static(static_dir, p, doc):
+                            static_written += 1
+                if "meta/rounds" not in written_static_paths and not (static_dir / "meta" / "rounds.json").exists():
+                    settled_now = {k: scored[k] for k in docs if scored.get(k)}
+                    if _write_static(static_dir, "meta/rounds", rounds_index(docs, season, settled_now)):
+                        static_written += 1
+                if "meta/standings" not in written_static_paths and not (static_dir / "meta" / "standings.json").exists():
+                    if _write_static(static_dir, "meta/standings", standings):
+                        static_written += 1
+                for key, doc in docs.items():
+                    p = f"reveal/{key}"
+                    if (p not in written_static_paths
+                            and any(v["kickoff"] <= now for v in doc["slots"].values())
+                            and not (static_dir / f"{p}.json").exists()):
+                        if _write_static(static_dir, p, reveal_doc(doc, by_id, snaps, crowd_file, now)):
+                            static_written += 1
+            if bootstrapping:
+                for board_id, board in store.list("boards"):
+                    p = f"boards/{board_id}"
+                    if not board_id.startswith("league_") and p not in written_static_paths:
+                        if _write_static(static_dir, p, board):
+                            static_written += 1
+            summary["static"] = static_written
     summary["writes"] = len(writes)
+    summary["reads"] = getattr(store, "reads", 0) - reads_before
     return summary
 
 
@@ -508,21 +604,51 @@ def _shown_by(reports: Mapping[str, set]):
 def _boards(store: Any, season: int, matches_by_slug: Mapping, rounds_info: Mapping[str, list],
             model_rounds: Mapping, crowd_rounds: Mapping, now: datetime, summary: dict,
             fresh: Mapping[str, Mapping], gone: set[str], changed_rounds: Iterable[str] = (),
-            current: bool = True, fresh_tipped: Mapping[str, Mapping] = {}) -> list[Write]:
+            current: bool = True, fresh_tipped: Mapping[str, Mapping] = {},
+            meta: Mapping[str, Any] | None = None, meta_updates: dict[str, Any] | None = None,
+            stats_updates: dict[str, dict[str, Any]] | None = None) -> list[Write]:
     """The writes for this season's boards. ``fresh`` holds the totals scored in
     this run and ``gone`` the players purged in it: neither is in the store yet (nor ``fresh_tipped``, the
     rounds tipped in it: a player who tipped a round that has kicked off, with nothing scored, is *pending*).
     ``changed_rounds`` are the rounds scored in this run: each gets (or keeps) its own board, so
     a past round can be looked at; only those are written, not every round every time.
 
-    Reads scale with the players (every profile and stats document, once per scoring run), which is
-    what keeps a few thousand active players inside the free plan's day (docs/predict.md, Quotas)."""
-    users = {uid: u for uid, u in store.list("users") if uid not in gone}
+    Reads scale with the players (every stats document, once per scoring run; ``nick`` and ``hidden`` are
+    mirrored onto ``stats`` so ``users`` is not listed), which is what keeps a few thousand active players
+    inside the free plan's day (docs/predict.md, Quotas)."""
+    if stats_updates is None:
+        stats_updates = {}
     stats = {uid: s for uid, s in store.list("stats") if uid not in gone}
     for uid, rounds in fresh.items():
-        stats.setdefault(uid, {}).setdefault("rounds", {}).update(rounds)
+        if uid not in gone:
+            stats.setdefault(uid, {}).setdefault("rounds", {}).update(rounds)
     for uid, keys in fresh_tipped.items():
-        stats.setdefault(uid, {}).setdefault("tipped", {}).update(keys)
+        if uid not in gone:
+            stats.setdefault(uid, {}).setdefault("tipped", {}).update(keys)
+    profiles_at = _utc((meta or {}).get("profiles_at"))
+    newest_profile = profiles_at
+    for uid, user in store.query_after("users", "updatedAt", profiles_at):
+        updated_at = _utc(user.get("updatedAt"))
+        if updated_at and (newest_profile is None or updated_at > newest_profile):
+            newest_profile = updated_at
+        if uid in gone or uid not in stats:
+            continue
+        nick = user.get("nick", "")
+        hidden = bool(user.get("hidden"))
+        if stats[uid].get("nick") != nick or bool(stats[uid].get("hidden")) != hidden:
+            stats[uid]["nick"] = nick
+            stats[uid]["hidden"] = hidden
+            _merge_stats_update(stats_updates, uid, {"nick": nick, "hidden": hidden})
+    if meta_updates is not None and newest_profile and newest_profile != profiles_at:
+        meta_updates["profiles_at"] = newest_profile
+    for uid, s in stats.items():
+        if "nick" not in s:
+            user = store.get(f"users/{uid}") or {}
+            nick = user.get("nick", "")
+            hidden = bool(user.get("hidden"))
+            s["nick"] = nick
+            s["hidden"] = hidden
+            _merge_stats_update(stats_updates, uid, {"nick": nick, "hidden": hidden})
     shown = _shown_by(_reports(store))
     updated = now.isoformat(timespec="seconds")
     writes: list[Write] = []
@@ -535,7 +661,7 @@ def _boards(store: Any, season: int, matches_by_slug: Mapping, rounds_info: Mapp
             mine = {k: v for k, v in s.get("rounds", {}).items() if k.startswith(prefix)}
             pending = not mine and any(k.startswith(prefix) for k in s.get("tipped", {}))
             if mine or pending:
-                nick, hidden = shown(users.get(uid, {}))
+                nick, hidden = shown(s)
                 players[uid] = {"nick": nick, "hidden": hidden, "rounds": mine, "pending": pending}
         league_rounds = rounds_info.get(slug, [])
         divisions[slug] = (players, league_rounds)
@@ -556,7 +682,9 @@ def _boards(store: Any, season: int, matches_by_slug: Mapping, rounds_info: Mapp
         writes.append(Write.set(f"boards/season_{season}_all", overall))
         summary["boards"].append(f"season_{season}_all")
 
-    writes += _league_boards(store, season, None, now, summary, gone, lambda uid: users.get(uid),
+    user_cache: dict[str, dict] = {}
+    writes += _league_boards(store, season, None, now, summary, gone,
+                             lambda uid: stats[uid] if uid in stats else user_cache.setdefault(uid, store.get(f"users/{uid}") or {}),
                              lambda uid: stats.get(uid), shown, current=current)
     return writes
 
@@ -617,18 +745,26 @@ def _new_league_members(store: Any, since: datetime | None, summary: dict) -> tu
     return codes, newest
 
 
-def _table_results(store: Any, key: str, result: Mapping, now: datetime, gone: set[str]) -> list[Write]:
+def _table_results(store: Any, key: str, result: Mapping, now: datetime, gone: set[str],
+                   stats_updates: dict[str, dict[str, Any]] | None = None) -> list[Write]:
     """stats/{uid}.tables.{key} for every player and one board: tables_{key}."""
-    users = {uid: u for uid, u in store.list("users") if uid not in gone}
+    if stats_updates is None:
+        stats_updates = {}
+    stats = {uid: s for uid, s in store.list("stats") if uid not in gone}
     writes, rows = [], []
     for uid, score in result["players"].items():
         if uid in gone:
             continue
-        writes.append(Write.merge(f"stats/{uid}", {"tables": {key: {"error": score["error"],
-                                                                  "accuracy": round(score["accuracy"], 4)}}}))
-        user = users.get(uid, {})
-        nick = user.get("nick", "")
-        if nick and not user.get("hidden") and not nicknames.blocked(nick):
+        _merge_stats_update(stats_updates, uid, {"tables": {key: {"error": score["error"],
+                                                                  "accuracy": round(score["accuracy"], 4)}}})
+        s = stats.get(uid)
+        if s is not None and "nick" in s:
+            nick, hidden = s.get("nick", ""), bool(s.get("hidden"))
+        else:
+            user = store.get(f"users/{uid}") or {}
+            nick, hidden = user.get("nick", ""), bool(user.get("hidden"))
+            _merge_stats_update(stats_updates, uid, {"nick": nick, "hidden": hidden})
+        if nick and not hidden and not nicknames.blocked(nick):
             rows.append({"u": boards_mod.uid_hash(uid), "nick": nick, "kind": "player", "error": score["error"],
                          "accuracy": round(score["accuracy"], 4)})
     rows.append({"u": "model", "nick": boards_mod.MODEL_NAME, "kind": "model", "error": result["model"]["error"],

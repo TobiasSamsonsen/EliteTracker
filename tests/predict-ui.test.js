@@ -57,7 +57,7 @@ test('a new profile claims its nickname in the same commit, under the ASCII key 
   assert.equal(fields.nickLower.stringValue, 'øyvind_9');
   assert.equal(fields.nickCustom.booleanValue, false);
   const stamped = writes[1].updateTransforms.map((t) => t.fieldPath).sort();
-  assert.deepEqual(stamped, ['created', 'nickAt']);
+  assert.deepEqual(stamped, ['created', 'nickAt', 'updatedAt']);
 });
 
 test('a nickname change releases the old claim and makes a new one', () => {
@@ -262,9 +262,12 @@ test('a case-only nickname change is just the spelling: no new claim, no new clo
   assert.equal(writes.length, 1);
   assert.match(writes[0].update.name, /users\/u1$/);
   assert.deepEqual(writes[0].updateMask.fieldPaths, ['nick']);
-  assert.equal(writes[0].updateTransforms, undefined);
+  assert.deepEqual(writes[0].updateTransforms, [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }]);
   const other = api.nicknameChangeWrites(local, 'u1', 'ola_1', 'Kari_2');          // a different name still claims and stamps
-  assert.ok(other.length >= 2 && other.some((w) => w.updateTransforms));
+  assert.ok(other.length >= 2 && other.some((w) => w.updateTransforms && w.updateTransforms.some((t) => t.fieldPath === 'nickAt')));
+  assert.deepEqual(api.profileUpdateWrites(local, 'u1', { hidden: true })[0].updateTransforms,
+    [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }]);
+  assert.equal(api.profileUpdateWrites(local, 'u1', { club: 'Brann' })[0].updateTransforms, undefined);
 });
 
 test('a report is one per reporter and name: the id says so', () => {
@@ -759,4 +762,54 @@ test('on an untouched card a finger makes the first pick only by a sideways drag
   const mouse = barHarness({ grabOnly: true });
   mouse.handlers.pointerdown(mouse.ev(300, 20, 'mouse'));
   assert.ok(mouse.log.moves.length >= 1, 'a mouse click on the bar still sets the pick');
+});
+
+test('STATIC_DOCS excludes private league boards and staticBase revives timestamps with Firestore fallback', async () => {
+  for (const path of ['meta/rounds', 'meta/standings', 'fixtures/2027_eliteserien_1',
+    'reveal/2027_eliteserien_1', 'tablegames/2027_eliteserien', 'boards/season_2027_eliteserien']) {
+    assert.ok(api.STATIC_DOCS.test(path), path);
+  }
+  for (const path of ['boards/league_ABCD2345', 'boards/league_2027_ABCD2345', 'users/u1', 'stats/u1']) {
+    assert.ok(!api.STATIC_DOCS.test(path), path);
+  }
+
+  const calls = [];
+  const staticConfig = { ...local, emulator: false, staticBase: '/data/predict' };
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url === '/data/predict/meta/rounds.json') {
+      return { ok: true, json: async () => ({ season: 2027, rounds: [{ key: '2027_eliteserien_1', opens: '2027-03-28T12:00:00Z', closes: '2027-04-04T12:00:00Z', last: '2027-04-05T12:00:00Z', ks: ['2027-04-04T12:00:00Z'] }] }) };
+    }
+    if (url === '/data/predict/boards/season_2027_eliteserien.json') {
+      return { ok: true, json: async () => ({ updated: '2027-04-04T18:00:00Z', rows: [] }) };
+    }
+    if (url === '/data/predict/reveal/2027_eliteserien_1.json') {
+      return { ok: false, status: 404, json: async () => ({}) };
+    }
+    if (url.includes('/documents/reveal/2027_eliteserien_1')) {
+      return { ok: true, json: async () => ({ fields: { season: { integerValue: '2027' } } }) };
+    }
+    if (url.includes('/documents/boards/league_ABCD2345')) {
+      return { ok: true, json: async () => ({ fields: { name: { stringValue: 'Kontoret' } } }) };
+    }
+    return { ok: false, status: 404, json: async () => ({}) };
+  };
+  const client = api.createClient({ config: staticConfig, fetchImpl, storage: { getItem: () => null, setItem() {}, removeItem() {} } });
+
+  const rounds = await client.get('meta/rounds');
+  assert.ok(rounds.rounds[0].opens instanceof Date);
+  assert.ok(rounds.rounds[0].ks[0] instanceof Date);
+  assert.equal(calls.length, 1);
+
+  const board = await client.get('boards/season_2027_eliteserien');
+  assert.equal(typeof board.updated, 'string');
+
+  const reveal = await client.get('reveal/2027_eliteserien_1');
+  assert.deepEqual(reveal, { season: 2027 });
+  assert.equal(calls.filter((u) => u.includes('reveal/2027_eliteserien_1')).length, 2);
+
+  const league = await client.get('boards/league_ABCD2345');
+  assert.deepEqual(league, { name: 'Kontoret' });
+  assert.ok(!calls.some((u) => u.startsWith('/data/predict/boards/league_')));
+  assert.equal(api.predictConfig({ hostname: 'localhost', search: '?emulator=1' }).staticBase, null);
 });

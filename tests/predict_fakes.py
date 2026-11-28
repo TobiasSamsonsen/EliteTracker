@@ -41,22 +41,42 @@ class FakeStore:
         self.docs: dict[str, dict] = {}
         self.clock = clock or datetime(2027, 4, 1, tzinfo=timezone.utc)
         self.commits: list[list[Write]] = []
+        self.reads = 0
 
     # reads
     def get(self, path: str) -> dict | None:
+        self.reads += 1
         return copy.deepcopy(self.docs.get(path))
 
     def list(self, collection: str, page_size: int = 300) -> Iterator[tuple[str, dict]]:
         prefix = collection.strip("/") + "/"
-        for path in sorted(self.docs):
-            if path.startswith(prefix) and "/" not in path[len(prefix):]:
-                yield path[len(prefix):], copy.deepcopy(self.docs[path])
+        found = [path for path in sorted(self.docs) if path.startswith(prefix) and "/" not in path[len(prefix):]]
+        self.reads += max(1, len(found))
+        for path in found:
+            yield path[len(prefix):], copy.deepcopy(self.docs[path])
 
     def query_group(self, collection_id: str, field: str, equals: Any) -> Iterator[tuple[str, dict]]:
+        found = []
         for path in sorted(self.docs):
             parts = path.split("/")
             if len(parts) >= 2 and parts[-2] == collection_id and self.docs[path].get(field) == equals:
-                yield path, copy.deepcopy(self.docs[path])
+                found.append(path)
+        self.reads += max(1, len(found))
+        for path in found:
+            yield path, copy.deepcopy(self.docs[path])
+
+    def query_after(self, collection: str, field: str, after: datetime | None = None) -> Iterator[tuple[str, dict]]:
+        prefix = collection.strip("/") + "/"
+        found = []
+        for path in sorted(self.docs):
+            if path.startswith(prefix) and "/" not in path[len(prefix):]:
+                value = self.docs[path].get(field)
+                if isinstance(value, datetime) and (after is None or value > after):
+                    found.append((value, path[len(prefix):], path))
+        found.sort()
+        self.reads += max(1, len(found))
+        for _, doc_id, path in found:
+            yield doc_id, copy.deepcopy(self.docs[path])
 
     def query_group_after(self, collection_id: str, field: str, after: datetime | None = None) -> Iterator[tuple[str, dict]]:
         found = []
@@ -65,7 +85,9 @@ class FakeStore:
             value = self.docs[path].get(field)
             if len(parts) >= 2 and parts[-2] == collection_id and isinstance(value, datetime) and (after is None or value > after):
                 found.append((value, path))
-        for _, path in sorted(found):
+        found.sort()
+        self.reads += max(1, len(found))
+        for _, path in found:
             yield path, copy.deepcopy(self.docs[path])
 
     # writes

@@ -310,6 +310,17 @@ def test_a_profile_may_list_its_mini_leagues(admin):
     assert denied(lambda: me.commit([Write.merge("users/u1", {"leagues": "ABCD2345"})]))
 
 
+def test_updated_at_is_server_stamped_and_survives_other_profile_edits(admin):
+    me = player("u1")
+    create_profile(me, "u1", "Chosen_2", custom=True, updatedAt=SERVER_TIME)
+    stamped = me.get("users/u1")["updatedAt"]
+    me.commit([Write.merge("users/u1", {"hidden": True, "updatedAt": SERVER_TIME})])
+    assert me.get("users/u1")["updatedAt"] >= stamped
+    me.commit([Write.merge("users/u1", {"club": "Brann"})])
+    assert me.get("users/u1")["club"] == "Brann"
+    assert denied(lambda: me.commit([Write.merge("users/u1", {"hidden": False, "updatedAt": NOW})]))
+
+
 def test_profiles_are_private(admin):
     create_profile(player("u1"), "u1")
     assert denied(lambda: player("u2").get("users/u1"))

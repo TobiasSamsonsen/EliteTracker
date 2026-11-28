@@ -120,7 +120,7 @@ service cloud.firestore {
       return n.lower().replace('Æ', 'æ').replace('Ø', 'ø').replace('Å', 'å');
     }
     function profileFields(nw) {
-      return nw.keys().hasOnly(['nick', 'nickLower', 'nickCustom', 'nickAt', 'club', 'locale',
+      return nw.keys().hasOnly(['nick', 'nickLower', 'nickCustom', 'nickAt', 'updatedAt', 'club', 'locale',
                                  'hidden', 'notify', 'created', 'leagues'])
         && nw.keys().hasAll(['nick', 'nickLower', 'nickCustom', 'nickAt', 'locale', 'hidden', 'created'])
         && nickValid(nw.nick)
@@ -151,11 +151,15 @@ service cloud.firestore {
       allow create: if isOwner(uid) && profileFields(request.resource.data)
         && request.resource.data.created == request.time
         && request.resource.data.nickAt == request.time
+        && (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt == request.time)
         && nickClaimed(uid, request.resource.data.nickLower);
       // A nickname change needs a fresh claim, and (once a chosen name is
       // held) 30 days since the last change. Other fields change freely.
       allow update: if isOwner(uid) && profileFields(request.resource.data)
         && request.resource.data.created == resource.data.created
+        && (!('updatedAt' in request.resource.data)
+            || request.resource.data.updatedAt == request.time
+            || ('updatedAt' in resource.data && request.resource.data.updatedAt == resource.data.updatedAt))
         && (request.resource.data.nickLower == resource.data.nickLower
               ? request.resource.data.nickAt == resource.data.nickAt
               : (nickClaimed(uid, request.resource.data.nickLower)

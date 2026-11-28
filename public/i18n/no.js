@@ -1254,7 +1254,7 @@ const translationsNo = {
   'predict.undo': 'Angre',
   'predict.recap.pts': 'poeng',
   'predict.wait.update': 'Resultatet og alles sannsynligheter vises ved neste timesoppdatering.',
-  'predict.wait.crowd': 'Færre enn fem spillere tippet denne kampen, så det er ikke noe snitt å vise.',
+  'predict.wait.crowd': 'Ingen tippet denne kampen, så det er ikke noe snitt å vise.',
   'predict.round.pick': 'Velg en runde',
   'predict.pstatus.future': 'kommer',
   'predict.pstatus.open': 'åpen',

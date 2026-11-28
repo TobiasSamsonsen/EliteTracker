@@ -79,6 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--project", default=PROJECT)
     parser.add_argument("--report", default=REPORT_URL, help="the published report.json (path or URL)")
     parser.add_argument("--data-dir", type=Path, default=Path("data/predict"))
+    parser.add_argument("--static-dir", type=Path, default=None,
+                        help="write public read-only Predict docs as static JSON for Hosting")
     parser.add_argument("--now", help="override the clock (ISO 8601, for testing)")
     parser.add_argument("--dry-run", action="store_true", help="compute everything, commit and write nothing")
     parser.add_argument("--no-purge", action="store_true", help="skip deletion requests and the 24-month sweep")
@@ -96,16 +98,23 @@ def main(argv: list[str] | None = None) -> int:
     # When the next season's fixtures are already in, the season that just ended may still have rounds to
     # score and its table game to settle: the job would otherwise never look at it again.
     # (Only a season the job has played: its fixtures are in meta/sync. Seasons from before launch are left be.)
-    ran = any(str(k).startswith(f"{season - 1}_") for k in ((store.get("meta/sync") or {}).get("fixtures") or {}))
+    meta = store.get("meta/sync") or {}
+    ran = any(str(k).startswith(f"{season - 1}_") for k in (meta.get("fixtures") or {}))
+    ran_earlier = False
     if ran and season - 1 in available_seasons(NORMALIZED_DIR):
         earlier = {slug: load_matches(NORMALIZED_DIR / f"{slug}_{season - 1}_matches.json") for slug in LEAGUES
                    if (NORMALIZED_DIR / f"{slug}_{season - 1}_matches.json").exists()}
         if earlier:
             results[season - 1] = run(store, now=now, matches_by_slug=earlier, season=season - 1, report=report,
-                                      data_dir=args.data_dir, purge=False, dry_run=args.dry_run, publish=False)
+                                      data_dir=args.data_dir, purge=False, dry_run=args.dry_run, publish=False,
+                                      meta=meta, static_dir=args.static_dir)
+            ran_earlier = True
     matches = {slug: load_matches(NORMALIZED_DIR / f"{slug}_{season}_matches.json") for slug in LEAGUES}
     results[season] = run(store, now=now, matches_by_slug=matches, season=season, report=report,
-                          data_dir=args.data_dir, purge=not args.no_purge, dry_run=args.dry_run)
+                          data_dir=args.data_dir, purge=not args.no_purge, dry_run=args.dry_run,
+                          meta=None if ran_earlier else meta, static_dir=args.static_dir)
+    if len(results) == 1:
+        results[season]["reads"] = store.reads
     if warning:
         for done in results.values():
             done["warnings"].append(warning)
