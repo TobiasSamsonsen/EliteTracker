@@ -941,8 +941,8 @@
     };
     const recap = recapOf(round, record);
     if (recap) {
-      const best = recap.best && recap.best.vs > 0 ? { info: slots[recap.best.slot], vs: recap.best.vs } : null;
-      const worst = recap.worst && recap.worst.vs < 0 ? { info: slots[recap.worst.slot], vs: recap.worst.vs } : null;
+      const best = recap.best && recap.best.vs > 0 && Number(fixed(10 * recap.best.vs, 1)) > 0 ? { info: slots[recap.best.slot], vs: recap.best.vs } : null;
+      const worst = recap.worst && recap.worst.vs < 0 && Number(fixed(Math.abs(10 * recap.worst.vs), 1)) > 0 ? { info: slots[recap.worst.slot], vs: recap.worst.vs } : null;
       const tone = (value) => (value > 0.05 ? 'good' : value < -0.05 ? 'bad' : 'even');
       // The two figures that say how the round went, big; the counts and the calls under them.
       const figure = (value, label, toneOf) => h('div', { class: 'precap__fig', data: { tone: toneOf || 'even' } }, h('strong', {}, value), h('span', {}, label));
@@ -954,7 +954,7 @@
         h('span', { class: 'precap__side precap__side--home' }, h('span', { class: 'precap__name' }, pick.info.home), crest(pick.info.home_id, 20)),
         h('span', { class: 'precap__dash', attrs: { 'aria-hidden': 'true' } }, '–'),
         h('span', { class: 'precap__side precap__side--away' }, crest(pick.info.away_id, 20), h('span', { class: 'precap__name' }, pick.info.away)),
-        h('span', { class: 'precap__callvs' }, ptsText(10 * pick.vs, true)));
+        h('span', { class: 'precap__callvs' }, ptsText(10 * pick.vs, true), ' ', h('small', { class: 'precap__callunit' }, t('predict.recap.vsShort'))));
       out.append(h('section', { class: 'precap', attrs: { 'aria-label': t('predict.recap.title') } },
         h('div', { class: 'precap__head' }, h('h3', {}, t('predict.recap.title')),
           shareButton({ title: () => `${t('predict.title')} · ${t('predict.round', { n: round.round })}`, className: 'precap__share',
@@ -1095,7 +1095,7 @@
         const crest = size * 1.25;
         paintText(ctx, pick.label, panelX + pad, rowTop + m.tag * k * 0.9, { size: m.tag * k, weight: 700, color: SC.muted, label: true });
         const lineMid = rowTop + (m.tag + 10) * k + crest / 2;
-        const valueW = paintText(ctx, ptsText(10 * pick.vs, true), panelX + pad + inner, lineMid + size * 0.35, { size, weight: 800, color: pick.color, align: 'right' });
+        const valueW = paintText(ctx, `${ptsText(10 * pick.vs, true)} ${t('predict.recap.vsShort')}`, panelX + pad + inner, lineMid + size * 0.35, { size, weight: 800, color: pick.color, align: 'right' });
         let x = panelX + pad;
         await shareDrawCrest(ctx, pick.info.home_id, pick.info.home, x, lineMid - crest / 2, crest);
         x += crest + size * 0.3;
@@ -2246,7 +2246,7 @@
   /* The working bar and the scoring demo under it, for the guide and the tutorial; nothing here is saved.
      `flags` records what the player has tried (moved the bar, fine-tuned it, picked a result) and `onFlag`
      hears each the first time. */
-  function guideDemo(onFlag = () => {}) {
+  function guideDemo(onFlag = () => {}, { simple = false } = {}) {
     const info = { home: t('predict.how.home'), away: t('predict.how.away') };
     const even = pickPercentages(0, DRAW_TENTHS.normal);
     const flags = { moved: false, fine: false, picked: false };
@@ -2274,10 +2274,17 @@
       const mini = bar(p);
       mini.dataset.hit = OUTCOME_SIDE[picked];
       mini.classList.add('pguide__mini');
-      score.replaceChildren(mini,
+      score.replaceChildren(...(simple ? [
+        mini,
+        h('p', { class: 'pguide__big', data: { tone: kind } }, t('predict.tut.score.you', { p: ptsText(matchPoints(you.brier), true) })),
+        h('p', { class: 'pmuted' }, t('predict.tut.score.even', { p: ptsText(matchPoints(evenBrier), true) })),
+        h('div', { class: 'pverdict', data: { kind } }, h('strong', { class: 'pverdict__chip' }, t(`predict.how.score.${kind === 'even' ? 'even2' : kind}`))),
+      ] : [
+        mini,
         h('p', { class: 'pguide__big' }, t('predict.how.score.you', { b: avgText(you.brier), p: ptsText(matchPoints(you.brier), true) })),
         h('p', {}, t('predict.how.score.even', { m: avgText(evenBrier), p: ptsText(matchPoints(evenBrier), true) })),
-        h('div', { class: 'pverdict', data: { kind } }, h('strong', { class: 'pverdict__chip' }, t(`predict.how.score.${kind === 'even' ? 'even2' : kind}`))));
+        h('div', { class: 'pverdict', data: { kind } }, h('strong', { class: 'pverdict__chip' }, t(`predict.how.score.${kind === 'even' ? 'even2' : kind}`))),
+      ]));
     }
     const reset = h('button', { type: 'button', class: 'pbtn pbtn--small', hidden: true,
       on: { click: () => { demoSlider.pos = { g: demoSlider.pos.g, k: DRAW_TENTHS.normal }; paint(); } } }, t('predict.fine.reset'));
@@ -2290,7 +2297,7 @@
     });
     const demo = h('div', { class: 'pcard pguide__demo', data: { state: 'tipped' } },
       matchHead(info, t('predict.how.try')), demoSlider.control,
-      h('div', { class: 'pguide__demofoot' }, reading, h('span', { class: 'pcard__acts' }, reset, demoFine)));
+      h('div', { class: 'pguide__demofoot' }, reading, h('span', { class: 'pcard__acts' }, reset, simple ? null : demoFine)));
     const pickRow = h('div', { class: 'pguide__results', attrs: { role: 'group', 'aria-label': t('predict.how.pick') } }, results);
     paint();
     return { demo, pickRow, score, flags };
@@ -2325,17 +2332,12 @@
   /* ---- the tutorial: the first visit, one step at a time, each with something to do ------------------- */
 
   /* Shown in place of the tip, table and guide views until it has been finished once (a player with an
-     account has played before, so is never asked). `need` is what a step waits for: a guideDemo flag. The last step offers Google sign-in (or playing anonymously) to
-     a player with no account yet. */
+     account has played before, so is never asked). `nudge` shows a soft prompt until the user tries the
+     interactive part; Next is never locked. The last step pairs 3 icon cards with Google sign-in. */
   const TUTORIAL = [
-    { id: 'welcome' },
-    { id: 'drag', demo: true, need: 'moved' },
-    { id: 'fine', demo: true, need: 'fine' },
-    { id: 'score', demo: true, results: true, need: 'picked' },
-    { id: 'lock' },
-    { id: 'points' },
-    { id: 'table' },
-    { id: 'account', account: true },
+    { id: 'drag', demo: true, legend: true, nudge: 'moved' },
+    { id: 'score', demo: true, results: true, compare: true, nudge: 'picked' },
+    { id: 'ready', cards: true, account: true },
   ];
   const tutorialDue = () => store.get('predict.intro') !== 'seen' && !client.uid;
   /* The introduction is over (finished or skipped): the game, or, for a player who came by an invite link,
@@ -2353,8 +2355,8 @@
 
   function renderTutorial(root) {
     const T = S.tut || (S.tut = { step: 0, passed: new Set() });
-    const steps = TUTORIAL.filter((s) => !s.account || !client.uid);
-    const demo = guideDemo((flag) => { T.passed.add(flag); if (gate) gate(); });
+    const steps = TUTORIAL;
+    const demo = guideDemo((flag) => { T.passed.add(flag); if (gate) gate(); }, { simple: true });
     const google = googleFlow('signin_with', switchToGoogle);
     const body = h('div', { class: 'ptut__body' });
     const hint = h('p', { class: 'ptut__hint', attrs: { 'aria-live': 'polite' } });
@@ -2367,17 +2369,71 @@
     // A first visit can be skipped: the game opens, and the introduction stays in the guide (Slik spiller du).
     const skip = S.replay ? null : h('button', { type: 'button', class: 'pbtn pbtn--small ptut__skip', on: { click: finishTutorial } }, t('predict.tut.skip'));
 
-    // What the step waits for: the Next button and the line above it. Only these change while the bar is dragged.
+    function legendStrip() {
+      return h('div', { class: 'ptut__legend', attrs: { 'aria-hidden': 'true' } },
+        ['home', 'draw', 'away'].map((outcome) => h('span', { class: 'ptut__leg' },
+          h('i', { class: 'ptut__dot', data: { outcome } }), t(`predict.tut.legend.${outcome}`))));
+    }
+
+    function allInVisual() {
+      const allIn = [96, 2, 2];
+      const hit = matchPoints(scoreOwnPick(allIn, [0.37, 0.26, 0.37], 'home_win').brier);
+      const miss = matchPoints(scoreOwnPick(allIn, [0.37, 0.26, 0.37], 'draw').brier);
+      const card = (side, pts, label, tone) => {
+        const mini = bar(allIn);
+        mini.dataset.hit = side;
+        mini.classList.add('pguide__mini');
+        return h('div', { class: 'ptut__ex', data: { tone } },
+          h('div', { class: 'ptut__exhead' }, h('span', {}, label), h('strong', { class: 'ptut__expts' }, ptsText(pts, true))),
+          mini);
+      };
+      return h('div', { class: 'ptut__compare' },
+        h('div', { class: 'ptut__examples' },
+          card('home', hit, t('predict.tut.ex.hit'), 'good'),
+          card('draw', miss, t('predict.tut.ex.miss'), 'bad')),
+        h('p', { class: 'ptut__exnote' }, t('predict.tut.ex.note')));
+    }
+
+    function tutIcon(path) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '20');
+      svg.setAttribute('height', '20');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = path;
+      return svg;
+    }
+
+    function featureCards() {
+      const items = [
+        { id: 'lock', svg: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>' },
+        { id: 'beat', svg: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM5 6h2M17 6h2"/>' },
+        { id: 'table', svg: '<path d="M4 6h16M4 12h16M4 18h10"/>' },
+      ];
+      return h('ul', { class: 'ptut__cards' }, items.map((item) => h('li', { class: 'ptut__card' },
+        h('span', { class: 'ptut__icon' }, tutIcon(item.svg)),
+        h('div', { class: 'ptut__cardbody' },
+          h('strong', {}, t(`predict.tut.card.${item.id}.title`)),
+          h('small', {}, t(`predict.tut.card.${item.id}.text`))))));
+    }
+
+    // Soft nudge only: Next is never locked so nobody gets stuck.
     function gate() {
       const s = steps[T.step];
-      const waiting = Boolean(s.need) && !T.passed.has(s.need);
-      next.disabled = waiting;
-      hint.dataset.ok = String(!waiting && Boolean(s.need));
-      hint.textContent = !s.need ? '' : waiting ? t(`predict.tut.need.${s.need}`) : t('predict.tut.ok');
+      const done = Boolean(s.nudge) && T.passed.has(s.nudge);
+      next.disabled = false;
+      hint.dataset.ok = String(done);
+      hint.textContent = !s.nudge ? '' : done ? t('predict.tut.ok') : t(`predict.tut.nudge.${s.nudge}`);
     }
     function show(moved) {
       const s = steps[T.step];
       const title = h('h2', { class: 'ptut__title', attrs: { tabindex: '-1' } }, t(`predict.tut.${s.id}.title`));
+      const showAccount = Boolean(s.account) && !client.uid;
       body.replaceChildren(...[
         h('ol', { class: 'ptut__dots', attrs: { 'aria-hidden': 'true' } },
           steps.map((_, i) => h('li', { data: { state: i < T.step ? 'done' : i === T.step ? 'now' : 'todo' } }))),
@@ -2385,16 +2441,20 @@
         h('p', { class: 'ptut__count' }, t('predict.tut.step', { n: T.step + 1, m: steps.length })),
         title,
         h('p', { class: 'ptut__text' }, t(`predict.tut.${s.id}.text`)),
+        s.legend ? legendStrip() : null,
         s.demo ? demo.demo : null,
         s.results ? demo.pickRow : null,
         s.results ? demo.score : null,
-        s.results ? h('p', { class: 'ptut__text' }, t('predict.how.s4.bold')) : null,
-        s.account ? h('div', { class: 'pgoogle ptut__google' }, google.holder, google.message) : null].filter(Boolean));
-      if (s.account) google.mount();
+        s.compare ? allInVisual() : null,
+        s.cards ? featureCards() : null,
+        showAccount ? h('div', { class: 'ptut__account' },
+          h('p', { class: 'ptut__text pmuted' }, t('predict.tut.account.text')),
+          h('div', { class: 'pgoogle ptut__google' }, google.holder, google.message)) : null].filter(Boolean));
+      if (showAccount) google.mount();
       back.hidden = T.step === 0;
       const last = T.step === steps.length - 1;
-      next.textContent = t(s.account ? 'predict.tut.anon' : last ? 'predict.tut.finish' : 'predict.tut.next');
-      next.classList.toggle('pbtn--primary', !s.account);
+      next.textContent = t(showAccount ? 'predict.tut.anon' : last ? 'predict.tut.finish' : 'predict.tut.next');
+      next.classList.toggle('pbtn--primary', !showAccount);
       gate();
       if (moved) title.focus({ preventScroll: true });
     }

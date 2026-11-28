@@ -128,7 +128,7 @@ function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   return block;
 }
 
-function oddsBar(homeName, awayName, entry) {
+function oddsBar(homeName, awayName, entry, { labels = true } = {}) {
   const odds = el('div', 'odds');
   odds.setAttribute('role', 'img');
   odds.setAttribute(
@@ -143,7 +143,7 @@ function oddsBar(homeName, awayName, entry) {
     const segment = el('div', 'odds__seg');
     segment.dataset.outcome = outcome;
     segment.style.flex = `${Math.max(value, 0.001)}`;
-    segment.textContent = value >= 0.12 ? pct(value, 0) : '';
+    segment.textContent = labels && value >= 0.12 ? pct(value, 0) : '';
     segment.addEventListener('pointerenter', (event) => showTooltip(event, `<b>${esc(who)}</b><br>${pct(value, 1)}`));
     segment.addEventListener('pointermove', moveTooltip);
     segment.addEventListener('pointerleave', hideTooltip);

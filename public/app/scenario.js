@@ -253,7 +253,7 @@ function scenarioMatchRow(report, prepared, analysis, f, subject, own = false) {
   const meta = el('p', 'scenario-match__meta');
   meta.append(venueIcon(atHome, { badge: false }), document.createTextNode(` ${t(atHome ? 'scenario.home' : 'scenario.away')} · ${scenarioWhen(game)}`));
   text.append(el('p', 'scenario-match__main', sentence), meta);
-  const bar = oddsBar(report.table[home].team, report.table[away].team, { home_win: analysis.prior[f * 3], draw: analysis.prior[f * 3 + 1], away_win: analysis.prior[f * 3 + 2] });
+  const bar = oddsBar(report.table[home].team, report.table[away].team, { home_win: analysis.prior[f * 3], draw: analysis.prior[f * 3 + 1], away_win: analysis.prior[f * 3 + 2] }, { labels: false });
   const shown = scenarioOutcome(score);
   [...bar.children].forEach((segment, o) => segment.classList.toggle('is-scenario', o === shown));
   // The lit result's chance as a figure beside the bar, as its segment is often too narrow to hold one.
