@@ -101,5 +101,36 @@ def test_build_pages_writes_a_page_per_club_tool_and_division(tmp_path):
     assert "<loc>https://elitetracker.no/predict/</loc>" in sitemap
 
 
+def test_build_pages_links_every_page_marks_it_up_and_dates_the_sitemap(tmp_path):
+    site, data = tmp_path / "public", tmp_path / "public" / "data"
+    data.mkdir(parents=True)
+    template = TEMPLATE.replace("</body>", "<footer><nav><!-- route-links -->old<!-- /route-links --></nav></footer>\n</body>")
+    (site / "index.html").write_text(template, encoding="utf-8")
+    (site / "i18n").mkdir()
+    (site / "i18n" / "no.js").write_text((ROOT / "public" / "i18n" / "no.js").read_text(encoding="utf-8"), encoding="utf-8")
+    row = {"team": "Hamarkameratene", "position": 1, "rating": 1700.0, "position_probabilities": [0.6, 0.4]}
+    body = _table([row], "eliteserien", "Eliteserien")
+    body["league"]["matchdays"] = [{"date": "2026-11-01"}, {"date": "2026-11-22"}]
+    (data / "report.json").write_text(json.dumps({"eliteserien": body}), encoding="utf-8")
+
+    pages.build_pages(site, data)
+
+    front = (site / "index.html").read_text(encoding="utf-8")
+    assert '<a href="/klubb/hamkam/">HamKam</a>' in front and '<a href="/utforsk/hva-om/">' in front
+    assert "old" not in front
+    club = (site / "klubb" / "hamkam" / "index.html").read_text(encoding="utf-8")
+    assert '<a href="/klubb/hamkam/">HamKam</a>' in club
+    ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', club)[1])
+    team = next(node for node in ld["@graph"] if node["@type"] == "SportsTeam")
+    assert team["name"] == "HamKam" and team["alternateName"] == "Hamarkameratene"
+    crumbs = next(node for node in ld["@graph"] if node["@type"] == "BreadcrumbList")
+    assert [item["name"] for item in crumbs["itemListElement"]] == ["EliteTracker", "Eliteserien", "HamKam"]
+    sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<loc>https://elitetracker.no/klubb/hamkam/</loc><lastmod>2026-11-22</lastmod>" in sitemap
+
+    pages.build_pages(site, data)  # a second build leaves the front page as it was
+    assert (site / "index.html").read_text(encoding="utf-8") == front
+
+
 def test_build_pages_does_nothing_without_a_template_or_a_report(tmp_path):
     assert pages.build_pages(tmp_path, tmp_path) == []

@@ -12,7 +12,11 @@ only the head and the `<noscript>` text differ.
     /utforsk/<slug>/       one of the Explore tools
     /predict/              the prediction game
 
-`sitemap.xml` is written from the same list. `SHORT_NAMES`, `club_slug` and
+`sitemap.xml` is written from the same list, with each page's `lastmod` the
+newest matchday, and every page (`index.html` too) gets the same footer of
+plain links to all of them between the `route-links` markers: the app's own
+controls are buttons, which a crawler does not follow. Club, division and tool
+pages also carry JSON-LD (SportsTeam, BreadcrumbList). `SHORT_NAMES`, `club_slug` and
 `EXPLORE` mirror `app.js` (`SHORT_NAMES`, `clubSlug`, `EXPLORE_SLUGS`); the
 tests compare them.
 """
@@ -89,8 +93,32 @@ def _replace_once(template: str, pattern: str, replacement: str, what: str) -> s
     return result
 
 
+LINKS = re.compile(r"<!-- route-links -->.*?<!-- /route-links -->", re.DOTALL)
+
+
+def with_links(page: str, links_html: str) -> str:
+    """`page` with its footer link block replaced; a template without the
+    markers (the tests' minimal one) is left as it is."""
+    block = f"<!-- route-links -->{links_html}<!-- /route-links -->"
+    return LINKS.sub(lambda _: block, page, count=1)
+
+
+def links_block(links: list[list[tuple[str, str]]]) -> str:
+    """Groups of (path, name), one line of links each."""
+    esc = html.escape
+    return "".join(
+        '<p class="footer__routes">' + " · ".join(f'<a href="{esc(path)}">{esc(name)}</a>' for path, name in group) + "</p>"
+        for group in links if group)
+
+
+def breadcrumbs(trail: list[tuple[str, str]]) -> dict[str, Any]:
+    return {"@type": "BreadcrumbList", "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "name": name, "item": f"{SITE}{path}"}
+        for i, (path, name) in enumerate(trail)]}
+
+
 def render_page(template: str, *, path: str, title: str, description: str, route: dict[str, str],
-                heading: str, items: list[str] | None = None) -> str:
+                heading: str, items: list[str] | None = None, jsonld: list[dict[str, Any]] | None = None) -> str:
     """`template` (index.html) with one route's head and noscript text."""
     esc = html.escape
     page = _replace_once(template, r"<title>.*?</title>", f"<title>{esc(title)}</title>", "<title>")
@@ -115,6 +143,9 @@ def render_page(template: str, *, path: str, title: str, description: str, route
         f'<meta name="twitter:description" content="{esc(description, quote=True)}">\n'
         f"<meta name=\"et-route\" content='{html.escape(json.dumps(route, ensure_ascii=False), quote=True)}'>\n"
     )
+    if jsonld:
+        graph = json.dumps({"@context": "https://schema.org", "@graph": jsonld}, ensure_ascii=False)
+        head_extra += '<script type="application/ld+json">' + graph.replace("</", "<\\/") + "</script>\n"
     return _replace_once(page, r"</head>", head_extra + "</head>", "</head>")
 
 
@@ -151,45 +182,74 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     i18n_source = (no_path if no_path.exists() else site_dir / "i18n.js").read_text(encoding="utf-8")
     report = json.loads(report_path.read_text(encoding="utf-8"))
     written: list[str] = []
+    pending: list[tuple[str, dict[str, Any]]] = []
 
     def put(path: str, **page: Any) -> None:
-        target = site_dir / path.strip("/") / "index.html"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_page(template, path=path, **page), encoding="utf-8")
+        pending.append((path, page))
         written.append(path)
 
     season = report["eliteserien"]["league"]["season"]
+    home = ("/", "EliteTracker")
+    league_links: list[tuple[str, str]] = []
+    club_links: list[tuple[str, str]] = []
     for slug, body in report.items():
         league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
+        league_path = "/" if slug == "eliteserien" else f"/{club_slug(league_name)}/"
+        league_links.append((league_path, f"{league_name} {season}"))
         ordered = sorted(body["table"], key=lambda row: row["position"])
         if slug != "eliteserien":  # the first division is the front page, "/"
             title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
             description = (f"ELO-rating og simulert sluttplassering for {league_name} {season}: "
                            "sjansen for opprykk og nedrykk, kampodds og alle sesonger siden 2015.")
             items = [f"{short_name(row['team'])} (Elo {_number(row['rating'])})" for row in ordered]
-            put(f"/{club_slug(league_name)}/", title=title, description=description,
-                route={"league": slug}, heading=f"{league_name} {season}", items=items)
+            put(league_path, title=title, description=description,
+                route={"league": slug}, heading=f"{league_name} {season}", items=items,
+                jsonld=[breadcrumbs([home, (league_path, league_name)])])
         for row in ordered:
             team = short_name(row["team"])
+            path = f"/klubb/{club_slug(team)}/"
+            club_links.append((path, team))
             title, description = _club_copy(row, body, league_name)
-            put(f"/klubb/{club_slug(team)}/", title=title, description=description,
-                route={"league": slug, "view": "team", "team": team}, heading=f"{team} {season}")
+            team_ld = {"@type": "SportsTeam", "name": team, "sport": "Soccer", "url": f"{SITE}{path}",
+                       "memberOf": {"@type": "SportsOrganization", "name": league_name}}
+            if team != row["team"]:
+                team_ld["alternateName"] = row["team"]
+            put(path, title=title, description=description,
+                route={"league": slug, "view": "team", "team": team}, heading=f"{team} {season}",
+                jsonld=[team_ld, breadcrumbs([home, (league_path, league_name), (path, team)])])
     first = report["eliteserien"]
+    tool_links: list[tuple[str, str]] = []
     for item, slug in EXPLORE.items():
         name = norwegian_copy(i18n_source, f"explore.{item}.title")
         description = norwegian_copy(i18n_source, f"explore.{item}.desc")
+        tool_links.append((f"/utforsk/{slug}/", name))
         put(f"/utforsk/{slug}/", title=f"{name} — {first['league']['name']} {season} — EliteTracker",
-            description=description, route={"view": "explore", "viz": item}, heading=name)
+            description=description, route={"view": "explore", "viz": item}, heading=name,
+            jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
 
     # The prediction game is a view of the app like the rest (app.js loads its code when it opens).
     put("/predict/", title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=norwegian_copy(i18n_source, "predict.tagline"), route={"view": "predict"}, heading="Predict")
 
+    links_html = links_block([league_links + [("/predict/", "Predict"), ("/model.html", "Modellen")],
+                              club_links, tool_links])
+    template = with_links(template, links_html)
+    if template != template_path.read_text(encoding="utf-8"):
+        template_path.write_text(template, encoding="utf-8")  # the front page gets the same links
+    for path, page in pending:
+        target = site_dir / path.strip("/") / "index.html"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(render_page(template, path=path, **page), encoding="utf-8")
+
+    # The newest matchday: it changes when the numbers do, not on every build.
+    dates = [m.get("date") for body in report.values() for m in (body["league"].get("matchdays") or [])[-1:]]
+    lastmod = max((d for d in dates if d), default=None)
+    stamp = f"<lastmod>{lastmod}</lastmod>" if lastmod else ""
     urls = [f"{SITE}/"] + [f"{SITE}{path}" for path in written] + [f"{SITE}/model.html"]
     sitemap = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{html.escape(url)}</loc></url>\n" for url in urls)
+        + "".join(f"  <url><loc>{html.escape(url)}</loc>{stamp}</url>\n" for url in urls)
         + "</urlset>\n"
     )
     (site_dir / "sitemap.xml").write_text(sitemap, encoding="utf-8")

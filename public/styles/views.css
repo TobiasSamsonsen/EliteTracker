@@ -1430,6 +1430,11 @@ footer {
 footer a { color: var(--ink); }
 
 .footer__links { margin-top: 0.5rem; }
+/* Plain links to every route page (pages.py fills them): the app's controls are
+   buttons, which crawlers don't follow. Quiet, below everything else. */
+.footer__nav { margin-top: 0.75rem; font-size: 0.75rem; line-height: 1.7; }
+.footer__routes { margin: 0.25rem 0; }
+.footer__routes a { color: inherit; opacity: 0.75; }
 
 /* The cookie settings are a button (they change a setting), so they look like
    one: the same pill as the other secondary buttons, not a text link. */
