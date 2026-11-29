@@ -592,6 +592,9 @@ body[data-viz="mountain"] > footer { display: none; }
   .ref-explain__example { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; row-gap: 0.3rem; }
   .ref-explain__example .ref-dumbbell { grid-column: 2 / -1; grid-row: 2; }
 }
+@media (max-width: 420px) {
+  .ref-switch button { padding-inline: 0.5rem; font-size: 0.76rem; }
+}
 
 /* Prediction scorecard, the pre-season part of the model card's accuracy
    panel: the model's order before the season against final place, the

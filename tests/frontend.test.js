@@ -1769,13 +1769,26 @@ test('referee aggregation computes benefit/drawback, home bias, and fouls per ca
   assert.equal(vClub.cardsAgainst, 2);
   assert.equal(vClub.netCardsPerMatch, -1);
   assert.equal(vClub.netReds, -1);
+  assert.equal(vClub.redsForPerMatch, 0.5);
+  assert.equal(vClub.redsAgainstPerMatch, 0);
+  assert.equal(vClub.netRedsPerMatch, -0.5);
   assert.equal(vClub.homeCardsPerMatch, 2);
   assert.equal(vClub.awayCardsPerMatch, 2);
   assert.equal(vClub.foulsForPerMatch, 10);
   assert.equal(vClub.foulsAgainstPerMatch, 14);
   assert.equal(vClub.netFoulsPerMatch, 4);
-  // m1 had 2 cards for Viking and 10 fouls; m2 had null fouls so its 2 cards must not dilute fpc
+  // m1 had 2 cards for Viking (10 fouls) and 1 opponent card (14 fouls); m2 had null fouls so its cards must not dilute fpc
   assert.equal(vClub.foulsPerCard, 5);
+  assert.equal(vClub.foulsPerCardAgainst, 14);
+  assert.equal(vClub.netFoulsPerCard, -9);
+
+  // Club with 0 opponent cards in foul-tracked matches yields null opponent/net fpc
+  const zeroOppCardClub = clubDisciplineRows([
+    { ...rows[0], home_yellow: 2, home_red: 0, away_yellow: 0, away_red: 0, home_fouls: 10, away_fouls: 12 },
+  ]).find((c) => c.team_id === '1');
+  assert.equal(zeroOppCardClub.foulsPerCard, 5);
+  assert.equal(zeroOppCardClub.foulsPerCardAgainst, null);
+  assert.equal(zeroOppCardClub.netFoulsPerCard, null);
 
   const seasons = seasonDisciplineRows(rows);
   assert.deepEqual(seasons.map((s) => s.season), [2024, 2025]);
@@ -1869,6 +1882,18 @@ test('referee i18n keys exist in both English and Norwegian', () => {
     'referees.clubs.viewChart', 'referees.clubs.viewTable', 'referees.clubs.factBestReds',
     'referees.style.title', 'referees.seasons.title', 'referees.seasons.legendCards', 'referees.seasons.legendReds',
     'referees.feisty.title', 'referees.clubs.scatterTitle', 'referees.clubs.metricReds', 'referees.clubs.netRedsTitle',
+    'referees.clubs.metricFpc', 'referees.clubs.netFpcTitle', 'referees.clubs.netFpcLead', 'referees.clubs.netFpcX',
+    'referees.clubs.scatterFoulsTitle', 'referees.clubs.scatterFoulsLead', 'referees.clubs.scatterFoulsAria',
+    'referees.clubs.foulsX', 'referees.clubs.foulsY',
+    'referees.clubs.foulsQTopLeft', 'referees.clubs.foulsQTopRight', 'referees.clubs.foulsQBotLeft', 'referees.clubs.foulsQBotRight',
+    'referees.clubs.scatterRedsTitle', 'referees.clubs.scatterRedsLead', 'referees.clubs.scatterRedsAria',
+    'referees.clubs.redsX', 'referees.clubs.redsY',
+    'referees.clubs.redsQTopLeft', 'referees.clubs.redsQTopRight', 'referees.clubs.redsQBotLeft', 'referees.clubs.redsQBotRight',
+    'referees.clubs.scatterFpcTitle', 'referees.clubs.scatterFpcLead', 'referees.clubs.scatterFpcAria',
+    'referees.clubs.fpcX', 'referees.clubs.fpcY',
+    'referees.clubs.fpcQTopLeft', 'referees.clubs.fpcQTopRight', 'referees.clubs.fpcQBotLeft', 'referees.clubs.fpcQBotRight',
+    'referees.clubs.tipFoulsNet', 'referees.clubs.tipRedsPerMatch', 'referees.clubs.tipFpc', 'referees.clubs.tipFpcSub',
+    'referees.clubs.col.fpcAgainst', 'referees.clubs.colTip.fpcAgainst',
     'referees.drawer.openClub', 'referees.drawer.openRef', 'referees.drawer.colDiff',
     'referees.teamCard.title', 'referees.teamRecord.title',
     'referees.explain.title', 'referees.explain.actual', 'referees.explain.expected', 'referees.explain.perf',

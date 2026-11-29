@@ -1191,6 +1191,145 @@ function drawSeasonDisciplineChart(wrap, seasons) {
   });
 }
 
+function clubDisciplineMetricMeta(metric) {
+  if (metric === 'fouls') {
+    return {
+      scatterTitle: 'referees.clubs.scatterFoulsTitle',
+      scatterLead: 'referees.clubs.scatterFoulsLead',
+      scatterAria: 'referees.clubs.scatterFoulsAria',
+      xAxis: 'referees.clubs.foulsX',
+      yAxis: 'referees.clubs.foulsY',
+      quads: ['referees.clubs.foulsQTopLeft', 'referees.clubs.foulsQTopRight', 'referees.clubs.foulsQBotLeft', 'referees.clubs.foulsQBotRight'],
+      netTitle: 'referees.clubs.netFoulsTitle',
+      netLead: 'referees.clubs.netFoulsLead',
+      netX: 'referees.clubs.netFoulsX',
+      xVal: (r) => r.foulsForPerMatch,
+      yVal: (r) => r.foulsAgainstPerMatch,
+      netVal: (r) => r.netFoulsPerMatch,
+      digits: 1,
+      minMaxAbs: 1.0,
+      minSpan: 1.0,
+      avg: (rows) => {
+        const tm = rows.reduce((s, c) => s + c.foulsMatches, 0) || 1;
+        return [
+          rows.reduce((s, c) => s + c.foulsFor, 0) / tm,
+          rows.reduce((s, c) => s + c.foulsAgainst, 0) / tm,
+        ];
+      },
+      tipMain: (r) => t('referees.clubs.tipFoulsNet', {
+        ff: num(r.foulsForPerMatch, 1), fa: num(r.foulsAgainstPerMatch, 1), net: signed(r.netFoulsPerMatch, 1), n: r.foulsMatches,
+      }),
+      tipExtra: (r, isScatter) => (isScatter
+        ? `<br><span class="tooltip__muted">${t('referees.clubs.tip', {
+          f: num(r.cardsForPerMatch, 2), a: num(r.cardsAgainstPerMatch, 2), net: signed(r.netCardsPerMatch, 2), n: r.matches,
+        })}</span>`
+        : ''),
+    };
+  }
+  if (metric === 'reds') {
+    return {
+      scatterTitle: 'referees.clubs.scatterRedsTitle',
+      scatterLead: 'referees.clubs.scatterRedsLead',
+      scatterAria: 'referees.clubs.scatterRedsAria',
+      xAxis: 'referees.clubs.redsX',
+      yAxis: 'referees.clubs.redsY',
+      quads: ['referees.clubs.redsQTopLeft', 'referees.clubs.redsQTopRight', 'referees.clubs.redsQBotLeft', 'referees.clubs.redsQBotRight'],
+      netTitle: 'referees.clubs.netRedsTitle',
+      netLead: 'referees.clubs.netRedsLead',
+      netX: 'referees.clubs.netRedsX',
+      xVal: (r) => r.redsForPerMatch,
+      yVal: (r) => r.redsAgainstPerMatch,
+      netVal: (r) => r.netRedsPerMatch,
+      digits: 2,
+      minMaxAbs: 0.04,
+      minSpan: 0.04,
+      avg: (rows) => {
+        const tm = rows.reduce((s, c) => s + c.matches, 0) || 1;
+        return [
+          rows.reduce((s, c) => s + c.redsFor, 0) / tm,
+          rows.reduce((s, c) => s + c.redsAgainst, 0) / tm,
+        ];
+      },
+      tipMain: (r) => t('referees.clubs.tipRedsPerMatch', {
+        rfpm: num(r.redsForPerMatch, 2), rf: r.redsFor, rapm: num(r.redsAgainstPerMatch, 2), ra: r.redsAgainst, net: signed(r.netRedsPerMatch, 2), n: r.matches,
+      }),
+      tipExtra: () => '',
+    };
+  }
+  if (metric === 'fpc') {
+    return {
+      scatterTitle: 'referees.clubs.scatterFpcTitle',
+      scatterLead: 'referees.clubs.scatterFpcLead',
+      scatterAria: 'referees.clubs.scatterFpcAria',
+      xAxis: 'referees.clubs.fpcX',
+      yAxis: 'referees.clubs.fpcY',
+      quads: ['referees.clubs.fpcQTopLeft', 'referees.clubs.fpcQTopRight', 'referees.clubs.fpcQBotLeft', 'referees.clubs.fpcQBotRight'],
+      netTitle: 'referees.clubs.netFpcTitle',
+      netLead: 'referees.clubs.netFpcLead',
+      netX: 'referees.clubs.netFpcX',
+      xVal: (r) => r.foulsPerCard,
+      yVal: (r) => r.foulsPerCardAgainst,
+      netVal: (r) => r.netFoulsPerCard,
+      digits: 1,
+      minMaxAbs: 1.0,
+      minSpan: 1.0,
+      avg: (rows) => {
+        const cf = rows.reduce((s, c) => s + c.cardsForWithFouls, 0) || 1;
+        const ca = rows.reduce((s, c) => s + c.cardsAgainstWithFouls, 0) || 1;
+        return [
+          rows.reduce((s, c) => s + c.foulsFor, 0) / cf,
+          rows.reduce((s, c) => s + c.foulsAgainst, 0) / ca,
+        ];
+      },
+      tipMain: (r) => t('referees.clubs.tipFpc', {
+        own: num(r.foulsPerCard, 1), opp: num(r.foulsPerCardAgainst, 1), net: signed(r.netFoulsPerCard, 1), n: r.foulsMatches,
+      }),
+      tipExtra: (r) => `<br><span class="tooltip__muted">${t('referees.clubs.tipFpcSub', {
+        ff: r.foulsFor, cf: r.cardsForWithFouls, fa: r.foulsAgainst, ca: r.cardsAgainstWithFouls,
+      })}</span>`,
+    };
+  }
+  return {
+    scatterTitle: 'referees.clubs.scatterTitle',
+    scatterLead: 'referees.clubs.scatterLead',
+    scatterAria: 'referees.clubs.scatterAria',
+    xAxis: 'referees.clubs.x',
+    yAxis: 'referees.clubs.y',
+    quads: ['referees.clubs.qTopLeft', 'referees.clubs.qTopRight', 'referees.clubs.qBotLeft', 'referees.clubs.qBotRight'],
+    netTitle: 'referees.clubs.netCardsTitle',
+    netLead: 'referees.clubs.netCardsLead',
+    netX: 'referees.clubs.netCardsX',
+    xVal: (r) => r.cardsForPerMatch,
+    yVal: (r) => r.cardsAgainstPerMatch,
+    netVal: (r) => r.netCardsPerMatch,
+    digits: 2,
+    minMaxAbs: 0.4,
+    minSpan: 0.2,
+    avg: (rows) => {
+      const tm = rows.reduce((s, c) => s + c.matches, 0) || 1;
+      return [
+        rows.reduce((s, c) => s + c.cardsFor, 0) / tm,
+        rows.reduce((s, c) => s + c.cardsAgainst, 0) / tm,
+      ];
+    },
+    tipMain: (r) => t('referees.clubs.tip', {
+      f: num(r.cardsForPerMatch, 2), a: num(r.cardsAgainstPerMatch, 2), net: signed(r.netCardsPerMatch, 2), n: r.matches,
+    }),
+    tipExtra: (r, isScatter) => {
+      if (!isScatter) return '';
+      const tipHomeAway = r.homeCardsPerMatch != null && r.awayCardsPerMatch != null
+        ? `<br><span class="tooltip__muted">${t('referees.clubs.tipHomeAway', { h: num(r.homeCardsPerMatch, 2), a: num(r.awayCardsPerMatch, 2) })}</span>`
+        : '';
+      const tipSub = r.foulsForPerMatch != null
+        ? `<br><span class="tooltip__muted">${t('referees.clubs.tipFouls', {
+          ff: num(r.foulsForPerMatch, 1), fa: num(r.foulsAgainstPerMatch, 1), fpc: r.foulsPerCard != null ? num(r.foulsPerCard, 1) : '–',
+        })}</span>`
+        : '';
+      return `${tipHomeAway}${tipSub}`;
+    },
+  };
+}
+
 function renderClubDisciplineSection(report, wrap, filtered, rerender) {
   const minFloor = state.refereeScope === 'all' ? 10 : 0;
   const clubs = minFloor ? refereeMinFilter(clubDisciplineRows(filtered), minFloor) : clubDisciplineRows(filtered);
@@ -1202,6 +1341,19 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
     state.teamTab = 'referees';
     openTeamView(teamId, teamName);
   };
+  const metric = state.clubDisciplineMetric;
+  const meta = clubDisciplineMetricMeta(metric);
+  const makeMetricSwitch = () => refereeSwitchGroup(
+    t('referees.clubs.metricLabel'),
+    [
+      ['cards', t('referees.clubs.metricCards')],
+      ['reds', t('referees.clubs.metricReds')],
+      ['fouls', t('referees.clubs.metricFouls')],
+      ['fpc', t('referees.clubs.metricFpc')],
+    ],
+    state.clubDisciplineMetric,
+    (val) => { state.clubDisciplineMetric = val; rerender(); },
+  );
 
   // 1. 3-Card Editorial Hero Strip
   const byBooked = [...clubs].sort((a, b) => a.cardsForPerMatch - b.cardsForPerMatch);
@@ -1232,39 +1384,32 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
   ));
   wrap.appendChild(hero);
 
-  // 2. Crest Scatter Plot
+  // 2. Crest Scatter Plot (connected to the net bar chart below)
   const scatterSec = el('section', 'ref-subsection');
-  scatterSec.appendChild(el('h3', 'ref-section-title', t('referees.clubs.scatterTitle')));
-  scatterSec.appendChild(el('p', 'explore-note explore-note--lead', t('referees.clubs.scatterLead')));
+  const scatterHead = el('div', 'ref-section-head');
+  const scatterTitles = el('div', 'ref-section-head__text');
+  scatterTitles.appendChild(el('h3', 'ref-section-title', t(meta.scatterTitle)));
+  scatterTitles.appendChild(el('p', 'explore-note explore-note--lead', t(meta.scatterLead)));
+  scatterHead.appendChild(scatterTitles);
+  const scatterControls = el('div', 'ref-section-head__controls');
+  scatterControls.appendChild(makeMetricSwitch());
+  scatterHead.appendChild(scatterControls);
+  scatterSec.appendChild(scatterHead);
   wrap.appendChild(scatterSec);
-  drawClubDisciplineScatter(scatterSec, clubs, openClub);
+  drawClubDisciplineScatter(scatterSec, clubs, metric, openClub);
 
   // 3. Unified Club Ranking Section (Chart <-> Table Switcher)
   const rankSec = el('section', 'ref-subsection');
   wrap.appendChild(rankSec);
   const rankHead = el('div', 'ref-section-head');
   const rankTitles = el('div', 'ref-section-head__text');
-  const netMeta = state.clubDisciplineMetric === 'fouls'
-    ? ['referees.clubs.netFoulsTitle', 'referees.clubs.netFoulsLead']
-    : state.clubDisciplineMetric === 'reds'
-      ? ['referees.clubs.netRedsTitle', 'referees.clubs.netRedsLead']
-      : ['referees.clubs.netCardsTitle', 'referees.clubs.netCardsLead'];
-  rankTitles.appendChild(el('h3', 'ref-section-title', state.clubDisciplineView === 'table' ? t('referees.clubs.tableTitle') : t(netMeta[0])));
-  rankTitles.appendChild(el('p', 'explore-note explore-note--lead', state.clubDisciplineView === 'table' ? t('referees.clubs.tableLead') : t(netMeta[1])));
+  rankTitles.appendChild(el('h3', 'ref-section-title', state.clubDisciplineView === 'table' ? t('referees.clubs.tableTitle') : t(meta.netTitle)));
+  rankTitles.appendChild(el('p', 'explore-note explore-note--lead', state.clubDisciplineView === 'table' ? t('referees.clubs.tableLead') : t(meta.netLead)));
   rankHead.appendChild(rankTitles);
 
   const rankControls = el('div', 'ref-section-head__controls');
   if (state.clubDisciplineView === 'chart') {
-    rankControls.appendChild(refereeSwitchGroup(
-      t('referees.clubs.metricLabel'),
-      [
-        ['cards', t('referees.clubs.metricCards')],
-        ['fouls', t('referees.clubs.metricFouls')],
-        ['reds', t('referees.clubs.metricReds')],
-      ],
-      state.clubDisciplineMetric,
-      (val) => { state.clubDisciplineMetric = val; rerender(); },
-    ));
+    rankControls.appendChild(makeMetricSwitch());
   }
   rankControls.appendChild(refereeSwitchGroup(
     t('referees.clubs.viewLabel'),
@@ -1276,7 +1421,7 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
   rankSec.appendChild(rankHead);
 
   if (state.clubDisciplineView === 'chart') {
-    drawClubNetChart(rankSec, clubs, state.clubDisciplineMetric, openClub);
+    drawClubNetChart(rankSec, clubs, metric, openClub);
     return;
   }
 
@@ -1294,6 +1439,7 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
     ['foulsFor', 'foulsForPerMatch', true],
     ['foulsAgainst', 'foulsAgainstPerMatch', true],
     ['fpc', 'foulsPerCard', true],
+    ['fpcAgainst', 'foulsPerCardAgainst', true],
   ];
   const tbody = el('tbody');
 
@@ -1340,6 +1486,7 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
       tr.appendChild(el('td', `num${sortedKey === 'foulsForPerMatch' ? ' ref-col--sorted' : ''}`, row.foulsForPerMatch != null ? num(row.foulsForPerMatch, 1) : '–'));
       tr.appendChild(el('td', `num${sortedKey === 'foulsAgainstPerMatch' ? ' ref-col--sorted' : ''}`, row.foulsAgainstPerMatch != null ? num(row.foulsAgainstPerMatch, 1) : '–'));
       tr.appendChild(el('td', `num${sortedKey === 'foulsPerCard' ? ' ref-col--sorted' : ''}`, row.foulsPerCard != null ? num(row.foulsPerCard, 1) : '–'));
+      tr.appendChild(el('td', `num${sortedKey === 'foulsPerCardAgainst' ? ' ref-col--sorted' : ''}`, row.foulsPerCardAgainst != null ? num(row.foulsPerCardAgainst, 1) : '–'));
       tbody.appendChild(tr);
     }
   }
@@ -1375,8 +1522,14 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
   rankSec.appendChild(tableWrap);
 }
 
-function drawClubDisciplineScatter(wrap, clubs, onPickClub) {
-  const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t('referees.clubs.scatterAria') });
+function drawClubDisciplineScatter(wrap, clubs, metric, onPickClub) {
+  const meta = clubDisciplineMetricMeta(metric);
+  const rows = clubs.filter((c) => meta.xVal(c) != null && meta.yVal(c) != null);
+  if (!rows.length) {
+    wrap.appendChild(el('p', 'explore-empty', t('referees.empty')));
+    return;
+  }
+  const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t(meta.scatterAria) });
   wrap.appendChild(svg);
   const box = wrap.getBoundingClientRect().width || 940;
   const narrow = box < SHAPE_NARROW;
@@ -1386,59 +1539,110 @@ function drawClubDisciplineScatter(wrap, clubs, onPickClub) {
   const crest = narrow ? 22 : 26;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
-  const allVals = clubs.flatMap((c) => [c.cardsForPerMatch, c.cardsAgainstPerMatch]);
-  const lo = Math.max(0, Math.floor((Math.min(...allVals) - 0.06) * 10) / 10);
-  const hi = Math.ceil((Math.max(...allVals) + 0.06) * 10) / 10;
+  const xVals = rows.map(meta.xVal);
+  const yVals = rows.map(meta.yVal);
+  const minX = Math.min(...xVals);
+  const maxX = Math.max(...xVals);
+  const minY = Math.min(...yVals);
+  const maxY = Math.max(...yVals);
+  const xSpan = Math.max(maxX - minX, meta.minSpan);
+  const ySpan = Math.max(maxY - minY, meta.minSpan);
+  const axisBounds = (minV, maxV, span) => {
+    const step = refNiceStep(span / (narrow ? 4 : 7));
+    const lo = Math.max(0, Math.floor((minV - span * 0.06) / step + 1e-9) * step);
+    const hi = Math.ceil((maxV + span * 0.06) / step - 1e-9) * step;
+    return { lo, hi: hi > lo ? hi : lo + step, step };
+  };
+  let bx;
+  let by;
+  if (Math.max(xSpan, ySpan) > 1.5 * Math.min(xSpan, ySpan)) {
+    bx = axisBounds(minX, maxX, xSpan);
+    by = axisBounds(minY, maxY, ySpan);
+  } else {
+    const allMin = Math.min(minX, minY);
+    const allMax = Math.max(maxX, maxY);
+    bx = axisBounds(allMin, allMax, Math.max(allMax - allMin, meta.minSpan));
+    by = bx;
+  }
+
   const right = width - pad.right;
   const bottom = height - pad.bottom;
-  const x = (v) => pad.left + ((v - lo) / (hi - lo || 1)) * (right - pad.left);
-  const y = (v) => bottom - ((v - lo) / (hi - lo || 1)) * (bottom - pad.top);
+  const leftEdge = pad.left + (bx.lo === 0 && minX === 0 ? 12 : 0);
+  const bottomEdge = bottom - (by.lo === 0 && minY === 0 ? 12 : 0);
+  const x = (v) => leftEdge + ((v - bx.lo) / (bx.hi - bx.lo || 1)) * (right - leftEdge);
+  const y = (v) => bottomEdge - ((v - by.lo) / (by.hi - by.lo || 1)) * (bottomEdge - pad.top);
+  const stepDigits = (s) => (s < 0.1 ? 2 : s < 1 ? 1 : 0);
+  const xDigits = stepDigits(bx.step);
+  const yDigits = stepDigits(by.step);
 
-  const step = (hi - lo) > 1.0 ? 0.2 : 0.1;
-  for (let v = lo; v <= hi + 1e-9; v += step) {
-    svg.appendChild(svgEl('line', { class: 'grid-line', x1: x(v), x2: x(v), y1: pad.top, y2: bottom }));
-    svg.appendChild(svgEl('text', { class: 'tick', x: x(v), y: bottom + 14, 'text-anchor': 'middle' })).textContent = num(v, 1);
-    svg.appendChild(svgEl('line', { class: 'grid-line', x1: pad.left, x2: right, y1: y(v), y2: y(v) }));
-    svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y(v) + 3.5, 'text-anchor': 'end' })).textContent = num(v, 1);
+  for (let v = bx.lo; v <= bx.hi + 1e-9; v += bx.step) {
+    svg.appendChild(svgEl('line', { class: 'grid-line', x1: x(v), x2: x(v), y1: pad.top, y2: bottomEdge }));
+    svg.appendChild(svgEl('text', { class: 'tick', x: x(v), y: bottom + 14, 'text-anchor': 'middle' })).textContent = num(v, xDigits);
   }
-  svg.appendChild(svgEl('line', { class: 'attack-map__even', x1: x(lo), y1: y(lo), x2: x(hi), y2: y(hi) }));
-  const totalM = clubs.reduce((s, c) => s + c.matches, 0);
-  const avg = clubs.reduce((s, c) => s + c.cardsForPerMatch * c.matches, 0) / (totalM || 1);
-  svg.appendChild(svgEl('line', { class: 'attack-map__band', x1: x(avg), x2: x(avg), y1: pad.top, y2: bottom }));
-  svg.appendChild(svgEl('line', { class: 'attack-map__band', x1: pad.left, x2: right, y1: y(avg), y2: y(avg) }));
+  for (let v = by.lo; v <= by.hi + 1e-9; v += by.step) {
+    svg.appendChild(svgEl('line', { class: 'grid-line', x1: leftEdge, x2: right, y1: y(v), y2: y(v) }));
+    svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y(v) + 3.5, 'text-anchor': 'end' })).textContent = num(v, yDigits);
+  }
+  const d0 = Math.max(bx.lo, by.lo);
+  const d1 = Math.min(bx.hi, by.hi);
+  if (d1 > d0) {
+    svg.appendChild(svgEl('line', { class: 'attack-map__even', x1: x(d0), y1: y(d0), x2: x(d1), y2: y(d1) }));
+  }
+  const [avgX, avgY] = meta.avg(rows);
+  if (avgX >= bx.lo && avgX <= bx.hi) {
+    svg.appendChild(svgEl('line', { class: 'attack-map__band', x1: x(avgX), x2: x(avgX), y1: pad.top, y2: bottomEdge }));
+  }
+  if (avgY >= by.lo && avgY <= by.hi) {
+    svg.appendChild(svgEl('line', { class: 'attack-map__band', x1: leftEdge, x2: right, y1: y(avgY), y2: y(avgY) }));
+  }
 
   const quad = (key, attrs) => {
     const node = svgEl('text', { class: 'attack-map__quad', ...attrs });
     node.textContent = t(key);
     svg.appendChild(node);
   };
-  quad('referees.clubs.qTopLeft', { x: pad.left + 6, y: pad.top + 14 });
-  quad('referees.clubs.qTopRight', { x: right - 6, y: pad.top + 14, 'text-anchor': 'end' });
-  quad('referees.clubs.qBotLeft', { x: pad.left + 6, y: bottom - 8 });
-  quad('referees.clubs.qBotRight', { x: right - 6, y: bottom - 8, 'text-anchor': 'end' });
+  quad(meta.quads[0], { x: leftEdge + 6, y: pad.top + 14 });
+  quad(meta.quads[1], { x: right - 6, y: pad.top + 14, 'text-anchor': 'end' });
+  quad(meta.quads[2], { x: leftEdge + 6, y: bottomEdge - 8 });
+  quad(meta.quads[3], { x: right - 6, y: bottomEdge - 8, 'text-anchor': 'end' });
 
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: right, y: height - 6, 'text-anchor': 'end' })).textContent = t('referees.clubs.x');
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: pad.top - 10 })).textContent = t('referees.clubs.y');
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: right, y: height - 6, 'text-anchor': 'end' })).textContent = t(meta.xAxis);
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: pad.top - 10 })).textContent = t(meta.yAxis);
 
-  for (const row of clubs) {
-    const cx = x(row.cardsForPerMatch);
-    const cy = y(row.cardsAgainstPerMatch);
+  // Spread exact-overlapping crests (e.g., identical red-card counts in a single season).
+  const buckets = new Map();
+  const plotted = rows.map((row) => {
+    const rawCx = x(meta.xVal(row));
+    const rawCy = y(meta.yVal(row));
+    const key = `${Math.round(rawCx * 2)},${Math.round(rawCy * 2)}`;
+    const list = buckets.get(key) || [];
+    list.push(row);
+    buckets.set(key, list);
+    return { row, rawCx, rawCy, key };
+  });
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  for (const pt of plotted) {
+    const { row, rawCx, rawCy, key } = pt;
+    const group = buckets.get(key);
+    let cx = rawCx;
+    let cy = rawCy;
+    if (group.length === 2) {
+      const idx = group.indexOf(row);
+      cx = clamp(rawCx + (idx === 0 ? -1 : 1) * crest * 0.42, pad.left + crest / 2, right - crest / 2);
+    } else if (group.length >= 3) {
+      const idx = group.indexOf(row);
+      const angle = -Math.PI / 2 + (2 * Math.PI * idx) / group.length;
+      cx = clamp(rawCx + Math.cos(angle) * crest * 0.52, pad.left + crest / 2, right - crest / 2);
+      cy = clamp(rawCy + Math.sin(angle) * crest * 0.52, pad.top + crest / 2, bottom - crest / 2);
+    }
     const club = svgEl('g', { class: 'attack-map__club', tabindex: 0, role: 'button' });
     club.appendChild(svgEl('circle', { cx, cy, r: crest / 2 + 2 }));
     club.appendChild(svgEl('image', { href: `/logos/${row.team_id}.webp`, x: cx - crest / 2, y: cy - crest / 2, width: crest, height: crest }));
-    const tipMain = t('referees.clubs.tip', {
-      f: num(row.cardsForPerMatch, 2), a: num(row.cardsAgainstPerMatch, 2), net: signed(row.netCardsPerMatch, 2), n: row.matches,
-    });
-    const tipHomeAway = row.homeCardsPerMatch != null && row.awayCardsPerMatch != null
-      ? `<br><span class="tooltip__muted">${t('referees.clubs.tipHomeAway', { h: num(row.homeCardsPerMatch, 2), a: num(row.awayCardsPerMatch, 2) })}</span>`
-      : '';
-    const tipSub = row.foulsForPerMatch != null
-      ? `<br><span class="tooltip__muted">${t('referees.clubs.tipFouls', {
-        ff: num(row.foulsForPerMatch, 1), fa: num(row.foulsAgainstPerMatch, 1), fpc: num(row.foulsPerCard, 1),
-      })}</span>`
-      : '';
+    const tipMain = meta.tipMain(row);
+    const tipExtra = meta.tipExtra(row, true);
     club.setAttribute('aria-label', `${row.team}: ${tipMain}`);
-    attachTip(club, `<b>${esc(row.team)}</b><br>${tipMain}${tipHomeAway}${tipSub}`);
+    attachTip(club, `<b>${esc(row.team)}</b><br>${tipMain}${tipExtra}`);
     club.addEventListener('pointerenter', () => { svg.appendChild(club); });
     club.addEventListener('focus', () => { svg.appendChild(club); });
     club.addEventListener('click', () => { hideTooltip(); onPickClub(row.team_id, row.team); });
@@ -1453,19 +1657,17 @@ function drawClubDisciplineScatter(wrap, clubs, onPickClub) {
 }
 
 function drawClubNetChart(wrap, clubs, metric, onPickClub) {
-  const isFouls = metric === 'fouls';
-  const isReds = metric === 'reds';
-  const rows = clubs.filter((c) => (!isFouls || c.netFoulsPerMatch != null));
+  const meta = clubDisciplineMetricMeta(metric);
+  const rows = clubs.filter((c) => meta.netVal(c) != null);
   if (!rows.length) {
     wrap.appendChild(el('p', 'explore-empty', t('referees.empty')));
     return;
   }
-  const valueOf = (r) => (isFouls ? r.netFoulsPerMatch : isReds ? r.netReds : r.netCardsPerMatch);
-  const digits = isFouls ? 1 : isReds ? 0 : 2;
+  const valueOf = meta.netVal;
+  const digits = meta.digits;
   const sorted = [...rows].sort((a, b) => valueOf(b) - valueOf(a) || a.team.localeCompare(b.team));
 
-  const ariaKey = isFouls ? 'referees.clubs.netFoulsTitle' : isReds ? 'referees.clubs.netRedsTitle' : 'referees.clubs.netCardsTitle';
-  const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t(ariaKey) });
+  const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t(meta.netTitle) });
   wrap.appendChild(svg);
   const box = wrap.getBoundingClientRect().width || 940;
   const narrow = box < SHAPE_NARROW;
@@ -1475,24 +1677,18 @@ function drawClubNetChart(wrap, clubs, metric, onPickClub) {
   const height = pad.top + sorted.length * rowHeight + pad.bottom;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
-  const maxAbs = Math.max(...sorted.map((r) => Math.abs(valueOf(r))), isFouls ? 1.0 : isReds ? 4 : 0.4);
-  const reach = isFouls
-    ? Math.max(1, Math.ceil(maxAbs))
-    : isReds
-      ? Math.max(4, Math.ceil(maxAbs / 2) * 2)
-      : Math.max(0.5, Math.ceil(maxAbs * 4) / 4);
+  const maxAbs = Math.max(...sorted.map((r) => Math.abs(valueOf(r))), meta.minMaxAbs);
+  const baseStep = refNiceStep(maxAbs / 3);
+  const reach = Math.ceil(maxAbs / baseStep - 1e-9) * baseStep;
   const x = (v) => pad.left + ((v + reach) / (2 * reach)) * (width - pad.left - pad.right);
-  const step = narrow
-    ? (reach / 2)
-    : (isFouls ? (reach > 3 ? 1 : 0.5) : isReds ? (reach > 8 ? 4 : 2) : (reach > 0.8 ? 0.25 : 0.2));
+  const step = narrow ? reach : baseStep;
+  const tDigits = step < 0.1 ? 2 : Math.abs(step - Math.round(step)) > 1e-6 ? 1 : 0;
   for (let v = -reach; v <= reach + 1e-9; v += step) {
     const r = Math.abs(v) < 1e-9 ? 0 : v;
-    const tDigits = (step % 1 !== 0) ? (isFouls ? 1 : 2) : 0;
     svg.appendChild(svgEl('line', { class: r ? 'grid-line' : 'axis-line', x1: x(r), x2: x(r), y1: pad.top - 6, y2: height - pad.bottom }));
     svg.appendChild(svgEl('text', { class: 'tick', x: x(r), y: height - pad.bottom + 14, 'text-anchor': 'middle' })).textContent = r === 0 ? '0' : signed(r, tDigits);
   }
-  const xTitleKey = isFouls ? 'referees.clubs.netFoulsX' : isReds ? 'referees.clubs.netRedsX' : 'referees.clubs.netCardsX';
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: width - pad.right, y: height - 4, 'text-anchor': 'end' })).textContent = t(xTitleKey);
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: width - pad.right, y: height - 4, 'text-anchor': 'end' })).textContent = t(meta.netX);
   svg.appendChild(svgEl('text', { class: 'luck__side', x: x(-reach), y: pad.top - 10 })).textContent = t('referees.clubs.netNeg');
   svg.appendChild(svgEl('text', { class: 'luck__side', x: x(reach), y: pad.top - 10, 'text-anchor': 'end' })).textContent = t('referees.clubs.netPos');
   svg.appendChild(svgEl('text', { class: 'luck__side', x: 18, y: pad.top - 10, 'text-anchor': 'end' })).textContent = t('referees.clubs.col.matches');
@@ -1517,9 +1713,7 @@ function drawClubNetChart(wrap, clubs, metric, onPickClub) {
     const valNode = svgEl('text', { class: 'luck__value', y: top + 17, x: val >= 0 ? b + 5 : b - 5, 'text-anchor': val >= 0 ? 'start' : 'end' });
     valNode.textContent = signed(val, digits);
     g.appendChild(valNode);
-    const tip = isReds
-      ? t('referees.clubs.tipReds', { rf: row.redsFor, ra: row.redsAgainst, net: signed(row.netReds, 0), n: row.matches })
-      : t('referees.clubs.tip', { f: num(row.cardsForPerMatch, 2), a: num(row.cardsAgainstPerMatch, 2), net: signed(row.netCardsPerMatch, 2), n: row.matches });
+    const tip = `${meta.tipMain(row)}${meta.tipExtra(row, false)}`;
     g.setAttribute('aria-label', `${row.team}: ${signed(val, digits)}`);
     attachTip(g, `<b>${esc(row.team)}</b><br>${tip}`);
     g.addEventListener('click', () => { hideTooltip(); onPickClub(row.team_id, row.team); });

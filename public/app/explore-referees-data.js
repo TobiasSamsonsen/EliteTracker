@@ -207,6 +207,7 @@ function clubDisciplineRows(rows) {
         redsFor: 0,
         redsAgainst: 0,
         cardsForWithFouls: 0,
+        cardsAgainstWithFouls: 0,
         foulsFor: 0,
         foulsAgainst: 0,
         foulsMatches: 0,
@@ -223,6 +224,7 @@ function clubDisciplineRows(rows) {
         cur.foulsAgainst += fa;
         cur.foulsMatches += 1;
         cur.cardsForWithFouls += yf + rf;
+        cur.cardsAgainstWithFouls += ya + ra;
       }
       byClub.set(id, cur);
     }
@@ -233,8 +235,12 @@ function clubDisciplineRows(rows) {
       const cardsAgainst = row.yellowsAgainst + row.redsAgainst;
       const cardsForPerMatch = row.matches ? cardsFor / row.matches : 0;
       const cardsAgainstPerMatch = row.matches ? cardsAgainst / row.matches : 0;
+      const redsForPerMatch = row.matches ? row.redsFor / row.matches : 0;
+      const redsAgainstPerMatch = row.matches ? row.redsAgainst / row.matches : 0;
       const foulsForPerMatch = row.foulsMatches ? row.foulsFor / row.foulsMatches : null;
       const foulsAgainstPerMatch = row.foulsMatches ? row.foulsAgainst / row.foulsMatches : null;
+      const foulsPerCard = row.foulsMatches && row.cardsForWithFouls > 0 ? row.foulsFor / row.cardsForWithFouls : null;
+      const foulsPerCardAgainst = row.foulsMatches && row.cardsAgainstWithFouls > 0 ? row.foulsAgainst / row.cardsAgainstWithFouls : null;
       return {
         ...row,
         cardsFor,
@@ -244,12 +250,17 @@ function clubDisciplineRows(rows) {
         homeCardsPerMatch: row.homeMatches ? row.homeCardsFor / row.homeMatches : null,
         awayCardsPerMatch: row.awayMatches ? row.awayCardsFor / row.awayMatches : null,
         netCardsPerMatch: cardsAgainstPerMatch - cardsForPerMatch,
+        redsForPerMatch,
+        redsAgainstPerMatch,
+        netRedsPerMatch: redsAgainstPerMatch - redsForPerMatch,
         netReds: row.redsAgainst - row.redsFor,
         totalCardsPerMatch: cardsForPerMatch + cardsAgainstPerMatch,
         foulsForPerMatch,
         foulsAgainstPerMatch,
         netFoulsPerMatch: row.foulsMatches ? (row.foulsAgainst - row.foulsFor) / row.foulsMatches : null,
-        foulsPerCard: row.foulsMatches && row.cardsForWithFouls > 0 ? row.foulsFor / row.cardsForWithFouls : null,
+        foulsPerCard,
+        foulsPerCardAgainst,
+        netFoulsPerCard: foulsPerCard != null && foulsPerCardAgainst != null ? foulsPerCard - foulsPerCardAgainst : null,
       };
     })
     .sort((a, b) => b.netCardsPerMatch - a.netCardsPerMatch || a.team.localeCompare(b.team));
