@@ -1,7 +1,7 @@
 # EliteTracker
 
 Predictive model for Norwegian men's football: **Eliteserien** (tier 1) and
-**OBOS-ligaen** (tier 2). Uses an ELO rating system (elo-v17.0) to estimate team
+**OBOS-ligaen** (tier 2). Uses an ELO rating system (elo-v19.0) to estimate team
 strength, match probabilities and season outcomes. Fixtures and results come
 from FotMob (xG from FotMob for Eliteserien, Sofascore for OBOS-ligaen);
 benchmark odds from football-data.co.uk, squad values from Transfermarkt.
@@ -256,6 +256,13 @@ Click any club name or crest to open a detailed view:
   away, the opponent, then win/draw/loss odds or the result with xG and rating
   change
 
+## Predict
+
+A free prediction game at `/predict` (`public/predict.html`, backed by
+`src/elitetracker/predict/` and Firebase/Firestore). Players submit match
+probabilities and final-table picks, earn round and season scores, and compete
+on public leaderboards or in private mini-leagues.
+
 ## Key stats explained
 
 **Attack** and **Defence** are the readable form of the model's log-goals
@@ -299,8 +306,8 @@ the season mountain's ground.
 ## Tests
 
 ```bash
-.venv\Scripts\python -m pytest              # Python tests
-node --test tests/frontend.test.js          # Frontend logic tests
+.venv\Scripts\python -m pytest                                                      # Python tests
+node --test tests/frontend.test.js tests/predict.test.js tests/predict-ui.test.js   # Frontend & Predict tests
 ```
 
 ## Backtests
@@ -328,8 +335,8 @@ CI or the hourly refresh.
 ## Project structure
 
 ```
-src/elitetracker/        Python package (model, pipeline, API, normalize, simulation, sources, validation)
-public/                  Frontend (no build step, no framework)
+src/elitetracker/        Python package (model, pipeline, API, normalize, predict, simulation, sources, validation)
+public/                  Frontend (no build step, no framework; includes predict.html & personvern.html)
 public/vendor/three/     three.js r147, vendored; loaded only when the season mountain opens
 data/                    Match data, xG, odds, market values
 tests/                   Python + Node test suites
