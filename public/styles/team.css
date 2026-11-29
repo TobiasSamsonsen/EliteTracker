@@ -1227,16 +1227,6 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 @media (max-width: 360px) {
   .grid-wrap { padding: 0.5rem 0.25rem; }
   .cell { font-size: 0.5rem; letter-spacing: -0.05em; }
-  .ladder__track--list { --scale-w: 38%; }
   .panel__head { padding: 0.75rem 0.875rem; }
   .hero { padding-inline: 0.75rem; }
-
-
-  /* Ladder row height bump for touch */
-  .ladder__track--list .ladder__team { height: 2.75rem; }
-  .ladder__track--list .ladder__rank { font-size: 0.6875rem; }
-  .ladder__track--list .ladder__name { font-size: 0.8125rem; }
-  .ladder__track--list .ladder__rating { font-size: 0.75rem; }
-  .ladder__track--list .ladder__team img { width: 1.125rem; height: 1.125rem; }
-
 }

@@ -1978,3 +1978,113 @@ test('overviewOwnRaces filters open bands, drops play-off duplicates, and falls 
   assert.deepEqual(bOut.races, []);
   assert.equal(bOut.likeliest, null);
 });
+
+const {
+  ladderTeams, ladderStats, ladderTicks, packLadderLanes, layoutLadder,
+} = require('../public/app/ladder.js');
+
+test('ladderTeams sorts descending, computes neighbour gaps, and filters by division', () => {
+  const reports = {
+    eliteserien: {
+      table: [
+        { team: 'Viking', team_id: 2, rating: 1848.6, rating_change: 38, position: 2 },
+        { team: 'Bodø/Glimt', team_id: 1, rating: 1913.1, rating_change: 73, position: 1 },
+        { team: 'Start', team_id: 3, rating: 1497.3, rating_change: 3, position: 16 },
+      ],
+    },
+    obosligaen: {
+      table: [
+        { team: 'Strømsgodset', team_id: 4, rating: 1563.3, rating_change: 107, position: 1 },
+        { team: 'Raufoss', team_id: 5, rating: 1180.6, rating_change: -128, position: 16 },
+      ],
+    },
+  };
+  const all = ladderTeams(reports, 'all');
+  assert.deepEqual(all.map((t) => t.team), ['Bodø/Glimt', 'Viking', 'Strømsgodset', 'Start', 'Raufoss']);
+  assert.equal(all[0]._rank, 1);
+  assert.equal(all[0].gapAbove, null);
+  assert.ok(Math.abs(all[0].gapBelow - 64.5) < 1e-6);
+  assert.equal(all[1].aboveTeam, 'Bodø/Glimt');
+  assert.equal(all[4].gapBelow, null);
+
+  const es = ladderTeams(reports, 'eliteserien');
+  assert.deepEqual(es.map((t) => t.team), ['Bodø/Glimt', 'Viking', 'Start']);
+  assert.equal(es[2]._rank, 3);
+});
+
+test('ladderStats computes averages, overlap, and crossover count', () => {
+  const reports = {
+    eliteserien: { table: [{ team: 'A', team_id: 1, rating: 1700 }, { team: 'B', team_id: 2, rating: 1500 }] },
+    obosligaen: { table: [{ team: 'C', team_id: 3, rating: 1560 }, { team: 'D', team_id: 4, rating: 1300 }] },
+  };
+  const stats = ladderStats(ladderTeams(reports, 'all'));
+  assert.equal(stats.byTier[1].avg, 1600);
+  assert.equal(stats.byTier[2].avg, 1430);
+  assert.equal(stats.overlap, 60);
+  assert.equal(stats.crossoverCount, 1);
+
+  // Zero-overlap case
+  const clean = ladderStats([
+    { team: 'A', teamId: '1', rating: 1700, tier: 1 },
+    { team: 'B', teamId: '2', rating: 1400, tier: 2 },
+  ]);
+  assert.equal(clean.overlap, 0);
+  assert.equal(clean.crossoverCount, 0);
+});
+
+test('packLadderLanes packs tight clusters into compact non-overlapping lanes without staircase cascade', () => {
+  // 2026-like dense mid-table cluster across 1080px (1181..1913)
+  const ratings = [1913, 1849, 1742, 1698, 1691, 1690, 1668, 1604, 1602, 1595, 1588, 1570, 1559, 1545, 1531, 1497];
+  const teams = ratings.map((r, i) => ({ team: `T${i}`, teamId: String(i), rating: r, tier: 1 }));
+  const xOf = (r) => 24 + ((r - 1181) / (1913 - 1181)) * 1032;
+  const minSep = 38;
+  const depth = packLadderLanes(teams, xOf, minSep);
+  assert.ok(depth <= 4, `expected compact <= 4 lanes, got ${depth}`);
+  // Verify zero horizontal overlap within every lane
+  for (let lane = 0; lane < depth; lane += 1) {
+    const xs = teams.filter((t) => t._lane === lane).map((t) => xOf(t.rating)).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i += 1) {
+      assert.ok(xs[i] - xs[i - 1] >= minSep - 1e-6, `overlap in lane ${lane}: ${xs[i - 1]} vs ${xs[i]}`);
+    }
+  }
+});
+
+test('ladderTicks chooses clean monotonic ticks across wide, narrow, and zoomed spans', () => {
+  for (const [low, high, width, compact] of [[1181, 1913, 1100, false], [1181, 1913, 360, true], [1497, 1913, 1100, false]]) {
+    const ticks = ladderTicks(low, high, width, compact);
+    assert.ok(ticks.length >= 2);
+    for (let i = 1; i < ticks.length; i += 1) {
+      assert.ok(ticks[i].value > ticks[i - 1].value);
+    }
+  }
+});
+
+test('layoutLadder produces valid split-axis coordinates, stems, and compact mode', () => {
+  const reports = {
+    eliteserien: {
+      table: [
+        { team: 'Bodø/Glimt', team_id: 1, rating: 1913 },
+        { team: 'Viking', team_id: 2, rating: 1849 },
+        { team: 'Rosenborg', team_id: 3, rating: 1742 },
+        { team: 'Start', team_id: 4, rating: 1497 },
+      ],
+    },
+    obosligaen: {
+      table: [
+        { team: 'Strømsgodset', team_id: 5, rating: 1563 },
+        { team: 'Raufoss', team_id: 6, rating: 1181 },
+      ],
+    },
+  };
+  const teams = ladderTeams(reports, 'all');
+  const wide = layoutLadder(teams, { clientWidth: 1100 });
+  assert.equal(wide.compact, false);
+  assert.equal(wide.split, true);
+  assert.ok(teams.every((t) => t._stemH > 0), 'every club on wide strip has a positive drop-stem');
+  assert.equal(teams.find((t) => t.team === 'Bodø/Glimt')._side, 'above');
+  assert.equal(teams.find((t) => t.team === 'Strømsgodset')._side, 'below');
+
+  const narrow = layoutLadder(teams, { clientWidth: 360 });
+  assert.equal(narrow.compact, true);
+  assert.equal(narrow.heightPx, 78);
+});

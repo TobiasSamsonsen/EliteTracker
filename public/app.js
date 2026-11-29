@@ -1591,6 +1591,11 @@ window.addEventListener('resize', () => {
   // a resize crosses the narrow/desktop split, and not on every pixel.
   clearTimeout(shapeResizeTimer);
   shapeResizeTimer = setTimeout(() => {
+    if (state.activeView === 'ladder' && !anim.playing && state.reports) {
+      const track = $('#ladder-lanes');
+      const w = track?.clientWidth || 0;
+      if (w && Math.abs(w - ladderLastWidth) > 8) renderLadder(state.reports);
+    }
     if (lastTeamChart?.chart.isConnected) {
       const width = lastTeamChart.chart.getBoundingClientRect().width;
       if (width && (width < SHAPE_NARROW) !== lastTeamChart.narrow) drawTeamChart(lastTeamChart.career);

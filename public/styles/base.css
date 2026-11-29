@@ -115,13 +115,12 @@
 
 
 
-  /* Division identity: two categories, so two fixed hues. Eliteserien's
-     violet keeps clear of --outcome-good, which is the blue that reads as
-     "win" on rating changes (this used to be #2a78d6, nearly that blue; dark
-     was #3987e5, exactly it). Light values must clear 4.5:1 as white text on
-     the season row's pill, dark ones as --panel text on it. */
-  --tier-1: #6f38d6;
-  --tier-2: #c94a1c;
+  /* Division identity: brand-derived electric light blue (Eliteserien) and
+     mint-turquoise (OBOS-ligaen), separated cleanly in hue from each other and
+     from --accent (#1f5eff). Light values clear 4.5:1 with white text and on
+     white panels; dark values clear 8:1+ on dark panels and with --paper text. */
+  --tier-1: #0070cc;
+  --tier-2: #0a874d;
 
   /* Reserved status hues for qualification bands. Each ships with a label. */
   --band-champion: #f2c600;   /* yellow, kept clear of the EL orange in hue */
@@ -214,8 +213,8 @@
   --draw: #b5b5ac;
   --glow-draw: #d6d6cd;
 
-  --tier-1: #a78bfa;
-  --tier-2: #d95926;
+  --tier-1: #3da5ff;
+  --tier-2: #34e884;
 
   --band-champion: #facc15;
 

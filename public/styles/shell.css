@@ -343,7 +343,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   .compare__option { min-height: 44px; }
   .compare__swap-center { min-height: 44px; min-width: 44px; }
   .settings-btn { min-height: 44px; min-width: 44px; }
-  .ladder__team { min-height: 44px; min-width: 44px; }
+  .ladder__row { min-height: 44px; }
   .played-card__team-name { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; }
   .grid__team-name { min-height: 44px; min-width: 44px; }
   .sort-btn { min-width: 44px; }

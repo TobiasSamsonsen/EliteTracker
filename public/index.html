@@ -384,7 +384,16 @@
           </div>
         </div>
         <div class="ladder">
+          <div class="ladder__bar">
+            <div class="table-controls ladder__filter" id="ladder-filter" role="group" data-i18n="ladder.filter.label" data-i18n-attr="aria-label" aria-label="Filter by division">
+              <button type="button" class="table-control-btn" data-ladder-filter="all" aria-pressed="true"><span data-i18n="ladder.filter.all">All</span></button>
+              <button type="button" class="table-control-btn" data-ladder-filter="eliteserien" aria-pressed="false">Eliteserien</button>
+              <button type="button" class="table-control-btn" data-ladder-filter="obosligaen" aria-pressed="false">OBOS-ligaen</button>
+            </div>
+            <div class="ladder__summary" id="ladder-summary"></div>
+          </div>
           <div id="ladder-lanes" class="ladder__track"></div>
+          <div id="ladder-list" class="ladder__list"></div>
         </div>
         <div class="legend" id="ladder-legend"></div>
       </div>

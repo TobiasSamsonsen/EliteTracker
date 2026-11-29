@@ -675,6 +675,7 @@ function animStop() {
   if (anim.raf) { cancelAnimationFrame(anim.raf); anim.raf = null; }
   if (anim.gridTable) anim.gridTable.classList.remove('grid-anim');
   anim.gridRows = anim.gridCells = anim.gridTable = anim.gridTableData = null;
+  if (anim.ladder?.listEl) anim.ladder.listEl.classList.remove('is-animating');
   anim.ladder = null;
   animSetPlayButtons(false);
   for (const view of ['grid', 'ladder']) $(`#${view}-anim-controls`).hidden = true;
@@ -695,33 +696,12 @@ function animUpdateSpeedButton() {
 /* ---------- ladder animation --------------------------------------- */
 
 function initLadderAnimDOM(allReports) {
-  const track = $('#ladder-lanes');
-  track.replaceChildren();
-  // Stack depth over every matchday, so the track never resizes mid-animation.
-  let maxStack = 0;
-  for (const [, day] of allReports) {
-    maxStack = Math.max(maxStack, layoutLadder(ladderTeams(day), track).depth - 1);
-  }
-  const teams = ladderTeams(allReports.get(0));
-  ladderAxis(track, layoutLadder(teams, track, maxStack));
-  const els = new Map();
-  for (const team of teams) {
-    const wrap = ladderTeamEl(team);
-    placeLadderTeam(wrap, team);
-    track.appendChild(wrap);
-    els.set(team.teamId, wrap);
-  }
-  anim.ladder = { teams, els, track, maxStack };
+  anim.ladder = initLadderAnimation(allReports);
 }
 
 /* Move every crest to its interpolated rating in place. */
 function updateLadderAnimFrame(reports) {
-  const l = anim.ladder;
-  if (!l) return;
-  const ratings = new Map(ladderTeams(reports).map((team) => [team.teamId, team.rating]));
-  for (const team of l.teams) team.rating = ratings.get(team.teamId) ?? team.rating;
-  ladderAxis(l.track, layoutLadder(l.teams, l.track, l.maxStack));
-  for (const team of l.teams) placeLadderTeam(l.els.get(team.teamId), team);
+  updateLadderAnimationFrame(anim.ladder, reports);
 }
 
 if (typeof module !== 'undefined') {
