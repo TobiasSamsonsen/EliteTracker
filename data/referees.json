@@ -23910,6 +23910,21 @@
 2
 ]
 },
+"5105060": {
+"fouls": [
+11,
+13
+],
+"red": [
+0,
+0
+],
+"referee": "Stian Røvig Sletner",
+"yellow": [
+0,
+3
+]
+},
 "5105061": {
 "fouls": [
 7,
@@ -23923,6 +23938,36 @@
 "yellow": [
 1,
 1
+]
+},
+"5105062": {
+"fouls": [
+11,
+20
+],
+"red": [
+0,
+0
+],
+"referee": "Mathias Støfringshaug",
+"yellow": [
+1,
+1
+]
+},
+"5105063": {
+"fouls": [
+12,
+12
+],
+"red": [
+0,
+0
+],
+"referee": "Jørgen Haugen",
+"yellow": [
+2,
+2
 ]
 },
 "5105081": {
