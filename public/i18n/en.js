@@ -1065,6 +1065,8 @@ const translationsEn = {
   // Footer
   'consent.privacy': 'Privacy',
   'footer.predict': 'Predict: tip the matches',
+  'footer.model': 'The model',
+  'footer.directory': 'Clubs & tools',
   'footer.data': 'Results through {date}.',
   'meta.team.title': '{team} {season}: rating, odds and predicted table — EliteTracker',
   'meta.tool.title': '{tool} — {league} {season} — EliteTracker',

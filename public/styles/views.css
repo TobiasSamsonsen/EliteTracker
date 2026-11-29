@@ -1430,9 +1430,88 @@ footer {
 footer a { color: var(--ink); }
 
 .footer__links { margin-top: 0.5rem; }
-/* Plain links to every route page (pages.py fills them): the app's controls are
-   buttons, which crawlers don't follow. Quiet, below everything else. */
-.footer__nav { margin-top: 0.75rem; font-size: 0.75rem; line-height: 1.7; }
-.footer__routes { margin: 0.25rem 0; }
-.footer__routes a { color: inherit; opacity: 0.75; }
+.footer__dir { margin-top: 0.75rem; }
+.footer__dir-toggle {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.footer__dir-toggle::-webkit-details-marker { display: none; }
+.footer__dir-toggle:hover,
+.footer__dir-toggle:focus-visible,
+.footer__dir[open] .footer__dir-toggle {
+  color: var(--ink);
+  border-color: var(--rule-strong);
+  background: var(--panel-sunk);
+}
+.footer__dir-chevron { transition: transform 0.18s ease; }
+.footer__dir[open] .footer__dir-chevron { transform: rotate(180deg); }
+
+/* Grouped links to every route page (pages.py fills them): the app's controls are
+   buttons, which crawlers don't follow. Quiet and collapsed until opened. */
+.footer__nav {
+  margin: 0.85rem auto 0;
+  max-width: 54rem;
+  padding: 1rem 1.25rem;
+  background: var(--panel-sunk);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  text-align: left;
+}
+.footer__groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 1.25rem 2rem;
+}
+.footer__group-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.footer__group-title a { color: inherit; text-decoration: none; }
+.footer__group-title a:hover,
+.footer__group-title a:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.footer__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.22rem 0.9rem;
+}
+.footer__list--clubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.footer__list a {
+  display: inline-block;
+  padding-block: 0.1rem;
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-decoration: none;
+}
+.footer__list a:hover,
+.footer__list a:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .footer__groups { grid-template-columns: 1fr; gap: 1rem; }
+  .footer__nav { padding: 0.9rem 1rem; }
+}
 

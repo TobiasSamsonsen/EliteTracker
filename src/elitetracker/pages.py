@@ -13,12 +13,12 @@ only the head and the `<noscript>` text differ.
     /predict/              the prediction game
 
 `sitemap.xml` is written from the same list, with each page's `lastmod` the
-newest matchday, and every page (`index.html` too) gets the same footer of
-plain links to all of them between the `route-links` markers: the app's own
-controls are buttons, which a crawler does not follow. Club, division and tool
-pages also carry JSON-LD (SportsTeam, BreadcrumbList). `SHORT_NAMES`, `club_slug` and
-`EXPLORE` mirror `app.js` (`SHORT_NAMES`, `clubSlug`, `EXPLORE_SLUGS`); the
-tests compare them.
+newest matchday, and every page (`index.html` too) gets a grouped directory
+of links to all of them between the `route-links` markers inside the footer's
+collapsed `<details>` nav: the app's own controls are buttons, which a crawler
+does not follow. Club, division and tool pages also carry JSON-LD (SportsTeam,
+BreadcrumbList). `SHORT_NAMES`, `club_slug` and `EXPLORE` mirror `app.js`
+(`SHORT_NAMES`, `clubSlug`, `EXPLORE_SLUGS`); the tests compare them.
 """
 
 from __future__ import annotations
@@ -103,12 +103,37 @@ def with_links(page: str, links_html: str) -> str:
     return LINKS.sub(lambda _: block, page, count=1)
 
 
-def links_block(links: list[list[tuple[str, str]]]) -> str:
-    """Groups of (path, name), one line of links each."""
+_NB_ORDER = str.maketrans({"æ": "{", "ø": "|", "å": "}"})
+
+
+def _nb_sort_key(name: str) -> str:
+    """Sort clubs the Norwegian way (æ < ø < å after z)."""
+    return name.casefold().translate(_NB_ORDER)
+
+
+def links_block(groups: list[dict[str, Any]]) -> str:
+    """Grouped directory columns for the footer `<details>` nav."""
     esc = html.escape
-    return "".join(
-        '<p class="footer__routes">' + " · ".join(f'<a href="{esc(path)}">{esc(name)}</a>' for path, name in group) + "</p>"
-        for group in links if group)
+    parts: list[str] = []
+    for group in groups:
+        items = group.get("items") or []
+        if not items:
+            continue
+        title_text = esc(group["title"])
+        title_i18n = f' data-i18n="{esc(group["title_i18n"], quote=True)}"' if group.get("title_i18n") else ""
+        if group.get("href"):
+            heading = f'<h3 class="footer__group-title"><a href="{esc(group["href"], quote=True)}"{title_i18n}>{title_text}</a></h3>'
+        else:
+            heading = f'<h3 class="footer__group-title"{title_i18n}>{title_text}</h3>'
+        list_cls = "footer__list footer__list--clubs" if group.get("clubs") else "footer__list"
+        li_html = "".join(
+            f'<li><a href="{esc(item[0], quote=True)}"'
+            + (f' data-i18n="{esc(item[2], quote=True)}"' if len(item) > 2 and item[2] else "")
+            + f'>{esc(item[1])}</a></li>'
+            for item in items
+        )
+        parts.append(f'<section class="footer__group">{heading}<ul class="{list_cls}">{li_html}</ul></section>')
+    return '<div class="footer__groups">' + "".join(parts) + "</div>" if parts else ""
 
 
 def breadcrumbs(trail: list[tuple[str, str]]) -> dict[str, Any]:
@@ -190,12 +215,10 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
 
     season = report["eliteserien"]["league"]["season"]
     home = ("/", "EliteTracker")
-    league_links: list[tuple[str, str]] = []
-    club_links: list[tuple[str, str]] = []
+    league_groups: list[dict[str, Any]] = []
     for slug, body in report.items():
         league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
         league_path = "/" if slug == "eliteserien" else f"/{club_slug(league_name)}/"
-        league_links.append((league_path, f"{league_name} {season}"))
         ordered = sorted(body["table"], key=lambda row: row["position"])
         if slug != "eliteserien":  # the first division is the front page, "/"
             title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
@@ -205,10 +228,11 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             put(league_path, title=title, description=description,
                 route={"league": slug}, heading=f"{league_name} {season}", items=items,
                 jsonld=[breadcrumbs([home, (league_path, league_name)])])
+        division_clubs: list[tuple[str, str]] = []
         for row in ordered:
             team = short_name(row["team"])
             path = f"/klubb/{club_slug(team)}/"
-            club_links.append((path, team))
+            division_clubs.append((path, team))
             title, description = _club_copy(row, body, league_name)
             team_ld = {"@type": "SportsTeam", "name": team, "sport": "Soccer", "url": f"{SITE}{path}",
                        "memberOf": {"@type": "SportsOrganization", "name": league_name}}
@@ -217,12 +241,18 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             put(path, title=title, description=description,
                 route={"league": slug, "view": "team", "team": team}, heading=f"{team} {season}",
                 jsonld=[team_ld, breadcrumbs([home, (league_path, league_name), (path, team)])])
+        league_groups.append({
+            "title": f"{league_name} {season}",
+            "href": league_path,
+            "clubs": True,
+            "items": sorted(division_clubs, key=lambda pair: _nb_sort_key(pair[1])),
+        })
     first = report["eliteserien"]
-    tool_links: list[tuple[str, str]] = []
+    tool_links: list[tuple[str, str, str]] = []
     for item, slug in EXPLORE.items():
         name = norwegian_copy(i18n_source, f"explore.{item}.title")
         description = norwegian_copy(i18n_source, f"explore.{item}.desc")
-        tool_links.append((f"/utforsk/{slug}/", name))
+        tool_links.append((f"/utforsk/{slug}/", name, f"explore.{item}.title"))
         put(f"/utforsk/{slug}/", title=f"{name} — {first['league']['name']} {season} — EliteTracker",
             description=description, route={"view": "explore", "viz": item}, heading=name,
             jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
@@ -231,8 +261,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     put("/predict/", title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=norwegian_copy(i18n_source, "predict.tagline"), route={"view": "predict"}, heading="Predict")
 
-    links_html = links_block([league_links + [("/predict/", "Predict"), ("/model.html", "Modellen")],
-                              club_links, tool_links])
+    links_html = links_block(league_groups + [{"title": "Utforsk", "title_i18n": "tab.explore", "items": tool_links}])
     template = with_links(template, links_html)
     if template != template_path.read_text(encoding="utf-8"):
         template_path.write_text(template, encoding="utf-8")  # the front page gets the same links

@@ -108,15 +108,19 @@ def test_build_pages_links_every_page_marks_it_up_and_dates_the_sitemap(tmp_path
     (site / "index.html").write_text(template, encoding="utf-8")
     (site / "i18n").mkdir()
     (site / "i18n" / "no.js").write_text((ROOT / "public" / "i18n" / "no.js").read_text(encoding="utf-8"), encoding="utf-8")
-    row = {"team": "Hamarkameratene", "position": 1, "rating": 1700.0, "position_probabilities": [0.6, 0.4]}
-    body = _table([row], "eliteserien", "Eliteserien")
+    row = lambda name, pos: {"team": name, "position": pos, "rating": 1700.0, "position_probabilities": [0.6, 0.4]}  # noqa: E731
+    body = _table([row("Viking", 1), row("Åsane", 2), row("Hamarkameratene", 3)], "eliteserien", "Eliteserien")
     body["league"]["matchdays"] = [{"date": "2026-11-01"}, {"date": "2026-11-22"}]
     (data / "report.json").write_text(json.dumps({"eliteserien": body}), encoding="utf-8")
 
     pages.build_pages(site, data)
 
     front = (site / "index.html").read_text(encoding="utf-8")
-    assert '<a href="/klubb/hamkam/">HamKam</a>' in front and '<a href="/utforsk/hva-om/">' in front
+    assert 'class="footer__groups"' in front
+    assert '<a href="/">Eliteserien 2026</a>' in front
+    assert '<a href="/klubb/hamkam/">HamKam</a>' in front
+    assert '<a href="/utforsk/hva-om/" data-i18n="explore.whatif.title">' in front
+    assert front.index("HamKam") < front.index("Viking") < front.index("Åsane")
     assert "old" not in front
     club = (site / "klubb" / "hamkam" / "index.html").read_text(encoding="utf-8")
     assert '<a href="/klubb/hamkam/">HamKam</a>' in club

@@ -1062,6 +1062,8 @@ const translationsNo = {
   // Footer
   'consent.privacy': 'Personvern',
   'footer.predict': 'Predict: tipp kampene',
+  'footer.model': 'Modellen',
+  'footer.directory': 'Klubber og verktøy',
   'footer.data': 'Resultater til og med {date}.',
   'meta.team.title': '{team} {season}: rating, odds og tabellprognose — EliteTracker',
   'meta.tool.title': '{tool} — {league} {season} — EliteTracker',
