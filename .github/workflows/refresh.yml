@@ -65,5 +65,9 @@ jobs:
           fi
           git add data/normalized data/xg.json data/red_cards.json data/referees.json
           git commit -m "Scheduled refresh: update $(date -u +%Y-%m-%d) match results"
-          git pull --rebase --autostash origin main
-          git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main && exit 0
+            echo "Push attempt $i failed; retrying..."
+            sleep 2
+          done
+          exit 1
