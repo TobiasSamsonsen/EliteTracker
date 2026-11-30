@@ -791,6 +791,20 @@
    "away_goals": 1,
    "played": true,
    "eliminated": null
+  },
+  {
+   "match_id": "6838409",
+   "date": "2026-12-06",
+   "time": "17:00",
+   "kickoff_utc": "2026-12-06T16:00:00Z",
+   "home": "Kongsvinger",
+   "home_id": "8179",
+   "away": "Stabæk",
+   "away_id": "9918",
+   "home_goals": null,
+   "away_goals": null,
+   "played": false,
+   "eliminated": null
   }
  ]
 }
