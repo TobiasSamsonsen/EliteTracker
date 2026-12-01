@@ -26,7 +26,7 @@ section[data-section="overview"] > .panel {
   padding: 3px;
   background: var(--panel);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
 }
 .overview-div-switch__btn {
   appearance: none;
@@ -34,9 +34,9 @@ section[data-section="overview"] > .panel {
   align-items: baseline;
   gap: 0.5rem;
   min-height: 36px;
-  padding: 0.35rem 0.85rem;
+  padding: 0.35rem 0.95rem;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
@@ -47,7 +47,7 @@ section[data-section="overview"] > .panel {
   content: "";
   width: 0.5rem;
   height: 0.5rem;
-  border-radius: 2px;
+  border-radius: 50%;
   background: var(--ink-faint);
   align-self: center;
   flex: none;
@@ -58,15 +58,17 @@ section[data-section="overview"] > .panel {
 .overview-div-switch__sub { font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .overview-div-switch__btn:hover { color: var(--ink); }
 .overview-div-switch__btn[aria-pressed="true"] {
-  background: var(--panel-sunk);
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--rule-strong);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.overview-div-switch__btn[aria-pressed="true"] .overview-div-switch__sub {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
 .overview-club-pick {
   min-height: 40px;
-  padding: 0.35rem 0.75rem;
+  padding: 0.35rem 0.95rem;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--panel);
   color: var(--ink);
   font: inherit;
@@ -179,7 +181,7 @@ section[data-section="overview"] > .panel {
    target above that, and opens the club. */
 .overview-card {
   position: relative;
-  border-radius: var(--radius);
+  border-radius: 12px;
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 .overview-card__open {
@@ -358,7 +360,7 @@ section[data-section="overview"] > .panel {
 .overview-race__value .overview-change { font-size: 0.75rem; }
 .overview-race__figure { font-size: 1.25rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .overview-race__figure.is-done { font-family: inherit; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-variation-settings: "wdth" 105; }
-.overview-race__bar { position: relative; grid-column: 1 / -1; height: 6px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+.overview-race__bar { position: relative; grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--rule); overflow: hidden; }
 .overview-race__bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--band-color, var(--accent)); }
 .overview-race__club.is-through :is(.overview-race__figure, .overview-race__name) { color: var(--ink-muted); }
 .overview-race__club.is-through .overview-race__bar::before { opacity: 0.4; }
@@ -401,7 +403,7 @@ section[data-section="overview"] > .panel {
    the game's .pbtn--primary), its words and an arrow icon. Archivo's capitals sit 0.06em above the
    middle of its line box, so the words get 0.12em more room on top and the icon is lifted 0.06em
    (as the wordmark's mark is): both then sit on the pill's middle. On the card's hover the arrow moves. */
-.overview-predict__cta { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0.12em 0.85rem 0 1rem; border-radius: var(--radius);
+.overview-predict__cta { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0.12em 0.85rem 0 1.05rem; border-radius: 999px;
   background: var(--accent); color: var(--on-accent); font-size: 0.875rem; font-weight: 700; line-height: 1; white-space: nowrap;
   box-shadow: none; transition: background 0.15s var(--ease); }
 .overview-predict__cta svg { flex: none; width: 1rem; height: 1rem; translate: 0 -0.06em; transition: transform 0.15s var(--ease); }
@@ -793,7 +795,7 @@ section[data-section="overview"] > .panel {
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 12px;
   background: var(--panel);
   color: inherit;
   font: inherit;
@@ -803,7 +805,7 @@ section[data-section="overview"] > .panel {
 }
 .overview-tool:hover { border-color: var(--rule-strong); background: var(--panel-sunk); }
 .overview-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.overview-tool .explore-card__thumb { margin: 0; border-radius: var(--radius-sm); }
+.overview-tool .explore-card__thumb { margin: 0; border-radius: 8px; }
 .overview-tool:hover .explore-card__thumb { border-color: var(--accent); }
 .overview-tool__text { display: grid; gap: 0.15rem; min-width: 0; }
 .overview-tool__title { font-size: 0.875rem; font-weight: 700; }
@@ -880,13 +882,10 @@ section[data-section="overview"] > .panel {
   .overview-champion__club { font-size: 1.5rem; }
   .overview-champion__club .team-logo { width: 1.75rem; height: 1.75rem; }
   .overview-champion__points { margin-left: auto; font-size: 1.375rem; }
-  /* A phone's first screen: the title race, then this round's match and the
-     movers (what happened, what is next), then the other races. The
-     division's tiles stay last. */
+  /* Keep desktop order on mobile: title race / champion, then standings + races, then match + movers. */
   .overview__division > .overview-title, .overview__division > .overview-champion { order: 1; }
-  .overview__division > .overview__pair { order: 2; }
-  .overview__division > .overview__races { order: 3; }
-  .overview__division > .overview__links { order: 4; }
+  .overview__division > .overview__main { order: 2; }
+  .overview__division > .overview__pair { order: 3; }
   /* The climber and the faller side by side, not stacked. */
   .overview-movers .overview-race__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .overview-movers__club + .overview-movers__club { padding-top: 0; border-top: 0; padding-left: var(--space-4); border-left: 1px solid var(--rule); }
@@ -941,7 +940,7 @@ section[data-section="overview"] > .panel {
   height: 2rem;
   padding: 0;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--panel);
   color: var(--ink);
   cursor: pointer;
@@ -967,7 +966,7 @@ section[data-section="overview"] > .panel {
   overflow: auto;
   padding: var(--space-5);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--panel);
   box-shadow: var(--shadow);
 }
@@ -999,7 +998,7 @@ section[data-section="overview"] > .panel {
   appearance: none;
   padding: 0.55rem 1rem;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--panel-sunk);
   color: var(--ink);
   font: inherit;
@@ -1123,13 +1122,13 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
     grid-template-columns: 4.75rem minmax(0, 1fr);
     justify-items: start;
     gap: 0.75rem;
-    padding: 0.35rem 1rem 0.35rem 0.4rem;
+    padding: 0.35rem 1.1rem 0.35rem 0.4rem;
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: 999px;
     background: var(--panel-sunk);
     text-align: left;
   }
-  .tool-links.tool-links--pill .overview-tool .explore-card__thumb { width: 4.75rem; border-radius: var(--radius-sm); }
+  .tool-links.tool-links--pill .overview-tool .explore-card__thumb { width: 4.75rem; border-radius: 999px; }
   .tool-links.tool-links--pill .overview-tool__text { justify-items: start; gap: 0.05rem; min-width: 0; width: 100%; }
   .tool-links.tool-links--pill .overview-tool__title { font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
   .tool-links.tool-links--pill .overview-tool__desc { display: none; }

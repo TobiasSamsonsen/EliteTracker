@@ -752,7 +752,6 @@ function render() {
   renderSeasonOptions(report);
   renderTimeline(report);
   renderHero(report);
-  renderBackdrop(report);
 
   // Show/hide sections based on active view
   for (const section of document.querySelectorAll('[data-section]')) {

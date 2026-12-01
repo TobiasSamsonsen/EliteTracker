@@ -136,13 +136,10 @@
   --edge-ecl: #1e8a49;  /* green,  5.1:1 on paper light, 5.4:1 on panel dark */
 
   --shadow: 0 1px 2px rgb(15 24 40 / 0.05);
-  /* Glows disabled for a crisp, flat editorial surface. */
+  /* Glows disabled for a clean, flat surface. */
   --glow: transparent;
   --glow-ring: none;
   --glow-hover: none;
-  /* The contour backdrop's strength: dark ink on light paper reads heavier
-     than light ink on navy, so each theme has its own. */
-  --backdrop-alpha: 0.025;
 
   /* One spacing scale inside panels, so padding and row heights repeat. */
   --space-1: 0.25rem;
@@ -155,9 +152,9 @@
 
   --measure: 68ch;
   --gutter: clamp(1rem, 4vw, 3rem);
-  /* Panels and cards; controls use --radius-sm. */
-  --radius: 6px;
-  --radius-sm: 4px;
+  /* Panels and cards; controls use --radius-sm, toggles are full pills. */
+  --radius: 14px;
+  --radius-sm: 8px;
 
   --display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -226,7 +223,6 @@
   --glow: transparent;
   --glow-ring: none;
   --glow-hover: none;
-  --backdrop-alpha: 0.035;
 }
 
 /* ---------- base -------------------------------------------------- */
@@ -303,7 +299,7 @@ a { color: inherit; }
   top: 0.75rem;
   z-index: 100;
   padding: 0.6rem 1rem;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   background: var(--ink);
   color: var(--paper);
   font-weight: 600;
@@ -453,7 +449,7 @@ html { scroll-padding-top: 76px; }
     display: inline-flex;
     background: var(--panel-sunk);
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: 999px;
     padding: 3px;
     gap: 2px;
   }
@@ -467,7 +463,7 @@ html { scroll-padding-top: 76px; }
     font-size: 0.8125rem;
     font-weight: 600;
     padding: 0.3rem 0.85rem;
-    border-radius: var(--radius-sm);
+    border-radius: 999px;
     cursor: pointer;
     transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
   }
@@ -478,7 +474,7 @@ html { scroll-padding-top: 76px; }
      never reads as showing nothing, yet not lit as a choice made. */
   .switch button[data-auto] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-strong); }
 
-  /* Every pressed segment is the accent fill; the view tabs share one that
+  /* Every pressed segment is the accent pill; the view tabs share one that
      slides (.switch__thumb), the phone's tab bar its own (.mobilebar__thumb). */
   .switch button[aria-pressed="true"] {
     background: var(--accent);
@@ -486,7 +482,7 @@ html { scroll-padding-top: 76px; }
     box-shadow: var(--glow-ring);
   }
 
-  /* Each segmented group has one thumb that slides to the pressed button
+  /* Each segmented group has one pill that slides to the pressed button
      (thumbs.js); until the script places it, the pressed button paints its own. */
   :is(.switch, .table-controls, .grid-anim-speed),
   :is(.switch, .table-controls, .grid-anim-speed) button { position: relative; }
@@ -494,48 +490,19 @@ html { scroll-padding-top: 76px; }
   .switch__thumb {
     position: absolute;
     left: 0;
-    border-radius: var(--radius-sm);
+    border-radius: 999px;
     background: var(--accent);
     box-shadow: var(--glow-ring);
     pointer-events: none;
     transition: transform 0.3s var(--ease), width 0.3s var(--ease);
   }
 
-  /* The thumb takes over at once: a button that faded its own fill out (the buttons' background
-     transition) showed two fills for a few frames when a group was drawn anew. */
+  /* The pill takes over at once: a button that faded its own pill out (the buttons' background
+     transition) showed two pills for a few frames when a group was drawn anew. */
   :is(.switch, .table-controls, .grid-anim-speed):has(> .switch__thumb:not([hidden])) [aria-pressed="true"] {
     background: transparent;
     box-shadow: none;
     transition: color 0.15s var(--ease);
-  }
-
-  /* Flat editorial desktop navigation tabs in the masthead: no outer capsule,
-     subtle flat tint and crisp 2px bottom accent bar on the active tab. */
-  .masthead__views .switch {
-    background: transparent;
-    border: 0;
-    border-radius: 0;
-    padding: 0;
-    gap: 2px;
-  }
-  .masthead__views .switch button {
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    padding: 0.45rem 0.75rem;
-  }
-  .masthead__views .switch button[aria-pressed="true"] {
-    color: var(--ink);
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
-  .masthead__views .switch__thumb {
-    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    box-shadow: inset 0 -2px 0 var(--accent);
-  }
-  .masthead__views .switch:has(> .switch__thumb:not([hidden])) [aria-pressed="true"] {
-    color: var(--ink);
-    background: transparent;
-    box-shadow: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -600,14 +567,14 @@ html { scroll-padding-top: 76px; }
   ::view-transition-new(explore-open) { animation: fade-in 320ms var(--ease) 60ms both; }
 }
 
-  /* Table view toggle: the same segmented control as .switch. */
+  /* Table view toggle: the same segmented pill as .switch. */
   .table-controls {
     display: inline-flex;
     gap: 2px;
     padding: 3px;
     background: var(--panel-sunk);
     border: 1px solid var(--rule);
-    border-radius: var(--radius);
+    border-radius: 999px;
   }
 
   .table-control-btn {
@@ -619,7 +586,7 @@ html { scroll-padding-top: 76px; }
     font-size: 0.8125rem;
     font-weight: 600;
     padding: 0.3rem 0.95rem;
-    border-radius: var(--radius-sm);
+    border-radius: 999px;
     cursor: pointer;
     transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
   }
@@ -638,7 +605,7 @@ html { scroll-padding-top: 76px; }
 .fixture-difficulty-pill {
     padding: 0 6px;
     border: 1px solid transparent;
-    border-radius: var(--radius-sm);
+    border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 600;
     display: inline-block;
@@ -664,38 +631,6 @@ html { scroll-padding-top: 76px; }
   align-items: end;
   grid-template-columns: minmax(0, 1fr);
 }
-
-/* The motif: the season mountain's contour map (renderBackdrop), shown
-   once at the top of the page and scrolling with it. The square is as wide
-   as the page and at least as tall as the screen, centred, so it fills the
-   first screen on a phone too; it fades out towards its foot. Its size hangs
-   on the window alone, so switching views moves nothing. Faint; the panels
-   are opaque, so it shows only around them, never behind data. */
-.backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-  color: var(--ink);
-  opacity: var(--backdrop-alpha);
-}
-.backdrop svg {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  translate: -50% 0;
-  width: max(100%, 100vh);
-  width: max(100%, 100lvh);
-  height: auto;
-  aspect-ratio: 1;
-  fill: none;
-  stroke: currentColor;
-  stroke-linejoin: round;
-  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
-  mask-image: linear-gradient(to bottom, #000 55%, transparent);
-}
-.backdrop path { vector-effect: non-scaling-stroke; stroke-width: 1.25px; }
 
 /* The race the season is about: the clubs still contending for one band,
    side by side. Archivo at its widest and heaviest, set tight, the unit a
@@ -848,7 +783,7 @@ html { scroll-padding-top: 76px; }
   padding: 3px;
   background: var(--panel-sunk);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   white-space: nowrap;
 }
 
@@ -856,7 +791,7 @@ html { scroll-padding-top: 76px; }
   display: inline-flex;
   align-items: center;
   padding: 0.3rem 0.8rem;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink);

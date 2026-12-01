@@ -32,19 +32,6 @@
 
   /* The error as a place in the table: 404th, set like the hero's race. */
   .notfound__hero { max-width: 46rem; }
-  /* The front page draws the season in view's mountain; this page has no
-     season, so it takes the fixed one (tools/brand/contours.py). */
-  body::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--ink);
-    opacity: var(--backdrop-alpha);
-    -webkit-mask: url(/contours.svg) center / cover no-repeat;
-    mask: url(/contours.svg) center / cover no-repeat;
-  }
   .notfound__place {
     margin: var(--space-3) 0 var(--space-5);
     font-family: var(--display);

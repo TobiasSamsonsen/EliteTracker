@@ -227,7 +227,7 @@ html { scroll-behavior: smooth; }
 .compare__swap-center {
   white-space: nowrap;
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: 999px;
   background: var(--panel);
   color: var(--ink);
   font-weight: 600;
@@ -241,6 +241,7 @@ html { scroll-behavior: smooth; }
 .compare__swap-center:hover {
   background: var(--panel-sunk);
   border-color: var(--rule-strong);
+  box-shadow: var(--glow-hover);
 }
 
 /* Touch size on a phone, like the rewind step buttons. */
