@@ -135,15 +135,14 @@
   --edge-el: #e07b1f;   /* orange, 4.8:1 on paper light, 5.2:1 on panel dark */
   --edge-ecl: #1e8a49;  /* green,  5.1:1 on paper light, 5.4:1 on panel dark */
 
-  --shadow: 0 1px 2px rgb(15 24 40 / 0.04), 0 12px 32px -16px rgb(15 24 40 / 0.16);
-  /* A faint wash of the accent behind the top of the page, and the
-     same light around whatever control is active: the site's one glow. */
-  --glow: rgb(31 94 255 / 0.12);
-  --glow-ring: 0 4px 14px -3px rgb(31 94 255 / 0.55);   /* an active control */
-  --glow-hover: 0 0 0 1px rgb(31 94 255 / 0.35), 0 4px 16px -6px rgb(31 94 255 / 0.45);
+  --shadow: 0 1px 2px rgb(15 24 40 / 0.05);
+  /* Glows disabled for a crisp, flat editorial surface. */
+  --glow: transparent;
+  --glow-ring: none;
+  --glow-hover: none;
   /* The contour backdrop's strength: dark ink on light paper reads heavier
      than light ink on navy, so each theme has its own. */
-  --backdrop-alpha: 0.055;
+  --backdrop-alpha: 0.025;
 
   /* One spacing scale inside panels, so padding and row heights repeat. */
   --space-1: 0.25rem;
@@ -156,9 +155,9 @@
 
   --measure: 68ch;
   --gutter: clamp(1rem, 4vw, 3rem);
-  /* Panels and cards; controls use --radius-sm, toggles are full pills. */
-  --radius: 14px;
-  --radius-sm: 8px;
+  /* Panels and cards; controls use --radius-sm. */
+  --radius: 6px;
+  --radius-sm: 4px;
 
   --display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -223,12 +222,11 @@
   --edge-el: #f09c3a;   /* lighter orange, 5.3:1 on panel dark */
   --edge-ecl: #4ade80;  /* lighter green,  5.5:1 on panel dark */
 
-  /* The inset line lifts a panel's top edge off the page, the way light falls on it. */
-  --shadow: inset 0 1px 0 rgb(122 168 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px -20px rgb(0 0 0 / 0.7);
-  --glow: rgb(31 94 255 / 0.3);
-  --glow-ring: 0 0 22px -2px rgb(31 94 255 / 0.8);
-  --glow-hover: 0 0 0 1px rgb(31 94 255 / 0.5), 0 0 22px -6px rgb(31 94 255 / 0.7);
-  --backdrop-alpha: 0.08;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.28);
+  --glow: transparent;
+  --glow-ring: none;
+  --glow-hover: none;
+  --backdrop-alpha: 0.035;
 }
 
 /* ---------- base -------------------------------------------------- */
@@ -253,9 +251,7 @@ body {
   position: relative;
   min-height: 100vh;
   min-height: 100dvh; /* a phone's visible height, browser bars included */
-  background:
-    radial-gradient(1400px 640px at 50% -260px, var(--glow), transparent 70%) no-repeat,
-    var(--paper);
+  background: var(--paper);
   color: var(--ink);
   font-family: var(--body);
   font-size: 15px;
@@ -307,7 +303,7 @@ a { color: inherit; }
   top: 0.75rem;
   z-index: 100;
   padding: 0.6rem 1rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--ink);
   color: var(--paper);
   font-weight: 600;
@@ -340,28 +336,16 @@ html { scroll-padding-top: 76px; }
   position: sticky;
   top: 0;
   z-index: 20;
-  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--rule);
-}
-
-/* The accent lights the masthead's bottom edge from the middle out. */
-.masthead::after {
-  content: "";
-  position: absolute;
-  inset: auto 10% -1px;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  box-shadow: 0 0 12px 0 var(--accent);
-  opacity: 0.7;
-  pointer-events: none;
 }
 
 .masthead__inner {
   display: flex;
   align-items: center;
   gap: 1.5rem;
-  min-height: 60px;
+  min-height: 56px;
 }
 
 .masthead__views {
@@ -373,15 +357,7 @@ html { scroll-padding-top: 76px; }
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
-  /* A scroller clips at its padding box, so the active tab's glow needs room
-     of its own: padding as wide as the glow, taken back by the margin. */
-  padding: 22px;
-  margin: -22px;
-  /* That room reaches past the masthead's foot and into its neighbours'
-     gaps; it lets clicks through to whatever is beneath. */
-  pointer-events: none;
 }
-.masthead__views > * { pointer-events: auto; }
 
 .masthead__views::-webkit-scrollbar { display: none; }
 /* A label never breaks: a tab that does not fit goes to the More menu (fitViews). */
@@ -477,7 +453,7 @@ html { scroll-padding-top: 76px; }
     display: inline-flex;
     background: var(--panel-sunk);
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius);
     padding: 3px;
     gap: 2px;
   }
@@ -491,7 +467,7 @@ html { scroll-padding-top: 76px; }
     font-size: 0.8125rem;
     font-weight: 600;
     padding: 0.3rem 0.85rem;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
   }
@@ -502,7 +478,7 @@ html { scroll-padding-top: 76px; }
      never reads as showing nothing, yet not lit as a choice made. */
   .switch button[data-auto] { color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule-strong); }
 
-  /* Every pressed segment is the accent pill; the view tabs share one that
+  /* Every pressed segment is the accent fill; the view tabs share one that
      slides (.switch__thumb), the phone's tab bar its own (.mobilebar__thumb). */
   .switch button[aria-pressed="true"] {
     background: var(--accent);
@@ -510,7 +486,7 @@ html { scroll-padding-top: 76px; }
     box-shadow: var(--glow-ring);
   }
 
-  /* Each segmented group has one pill that slides to the pressed button
+  /* Each segmented group has one thumb that slides to the pressed button
      (thumbs.js); until the script places it, the pressed button paints its own. */
   :is(.switch, .table-controls, .grid-anim-speed),
   :is(.switch, .table-controls, .grid-anim-speed) button { position: relative; }
@@ -518,20 +494,48 @@ html { scroll-padding-top: 76px; }
   .switch__thumb {
     position: absolute;
     left: 0;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: var(--accent);
     box-shadow: var(--glow-ring);
     pointer-events: none;
     transition: transform 0.3s var(--ease), width 0.3s var(--ease);
   }
 
-  /* The pill takes over at once: a button that faded its own pill out (the buttons' background
-     transition) showed two pills for a few frames when a group was drawn anew, its own in the new
-     place and the sliding one on its way there. */
+  /* The thumb takes over at once: a button that faded its own fill out (the buttons' background
+     transition) showed two fills for a few frames when a group was drawn anew. */
   :is(.switch, .table-controls, .grid-anim-speed):has(> .switch__thumb:not([hidden])) [aria-pressed="true"] {
     background: transparent;
     box-shadow: none;
     transition: color 0.15s var(--ease);
+  }
+
+  /* Flat editorial desktop navigation tabs in the masthead: no outer capsule,
+     subtle flat tint and crisp 2px bottom accent bar on the active tab. */
+  .masthead__views .switch {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    gap: 2px;
+  }
+  .masthead__views .switch button {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    padding: 0.45rem 0.75rem;
+  }
+  .masthead__views .switch button[aria-pressed="true"] {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .masthead__views .switch__thumb {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .masthead__views .switch:has(> .switch__thumb:not([hidden])) [aria-pressed="true"] {
+    color: var(--ink);
+    background: transparent;
+    box-shadow: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -596,14 +600,14 @@ html { scroll-padding-top: 76px; }
   ::view-transition-new(explore-open) { animation: fade-in 320ms var(--ease) 60ms both; }
 }
 
-  /* Table view toggle: the same segmented pill as .switch. */
+  /* Table view toggle: the same segmented control as .switch. */
   .table-controls {
     display: inline-flex;
     gap: 2px;
     padding: 3px;
     background: var(--panel-sunk);
     border: 1px solid var(--rule);
-    border-radius: 999px;
+    border-radius: var(--radius);
   }
 
   .table-control-btn {
@@ -615,7 +619,7 @@ html { scroll-padding-top: 76px; }
     font-size: 0.8125rem;
     font-weight: 600;
     padding: 0.3rem 0.95rem;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: background 0.15s var(--ease), color 0.15s var(--ease), box-shadow 0.15s var(--ease);
   }
@@ -634,7 +638,7 @@ html { scroll-padding-top: 76px; }
 .fixture-difficulty-pill {
     padding: 0 6px;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     font-size: 0.75rem;
     font-weight: 600;
     display: inline-block;
@@ -844,7 +848,7 @@ html { scroll-padding-top: 76px; }
   padding: 3px;
   background: var(--panel-sunk);
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius);
   white-space: nowrap;
 }
 
@@ -852,7 +856,7 @@ html { scroll-padding-top: 76px; }
   display: inline-flex;
   align-items: center;
   padding: 0.3rem 0.8rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--ink);

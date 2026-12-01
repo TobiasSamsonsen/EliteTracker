@@ -188,33 +188,33 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 
   .mobilebar__icon { width: 17px; height: 17px; }
 
-  .mobilebar__item[aria-pressed="true"] { color: var(--ink); }
+  .mobilebar__item[aria-pressed="true"] { color: var(--accent-ink); }
 
-  .mobilebar__item[aria-pressed="true"] .mobilebar__icon { color: var(--on-accent); }
+  .mobilebar__item[aria-pressed="true"] .mobilebar__icon { color: var(--accent-ink); }
 
-  /* The active tab gets a pill behind its icon, as native tab bars do. */
+  /* Crisp 2px top accent bar on the active mobile tab (no neon pill). */
   .mobilebar__item[aria-pressed="true"]::before {
     content: "";
     position: absolute;
-    top: 0.2rem;
-    width: 3.25rem;
-    height: 1.6rem;
-    border-radius: 999px;
+    top: 0;
+    width: 2.25rem;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
     background: var(--accent);
-    box-shadow: var(--glow-ring);
-    z-index: -1;
+    box-shadow: none;
+    z-index: 1;
   }
 
-  /* Once placed, one pill slides between the tabs in place of each tab's own. */
+  /* Once placed, one bar slides between the tabs in place of each tab's own. */
   .mobilebar__thumb {
     position: absolute;
-    top: 0.2rem;
+    top: 0;
     left: 0;
-    width: 3.25rem;
-    height: 1.6rem;
-    border-radius: 999px;
+    width: 2.25rem;
+    height: 2px;
+    border-radius: 0 0 2px 2px;
     background: var(--accent);
-    box-shadow: var(--glow-ring);
+    box-shadow: none;
     pointer-events: none;
     transition: transform 0.3s var(--ease);
   }
@@ -243,7 +243,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
     inset: auto 0 0 0;
     background: var(--panel);
     border-top: 1px solid var(--rule);
-    border-radius: 14px 14px 0 0;
+    border-radius: 10px 10px 0 0;
     padding: 0.5rem 0.75rem calc(0.75rem + 52px + env(safe-area-inset-bottom, 0px));
     display: grid;
     gap: 2px;

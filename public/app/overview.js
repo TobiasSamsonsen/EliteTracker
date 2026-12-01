@@ -11,6 +11,7 @@
    button stretched over it), and a club in it opens the club. One button into
    the Explore tools closes the page. */
 const OVERVIEW_DIVISIONS = ['eliteserien', 'obosligaen'];
+const OVERVIEW_TOOL_ORDER = ['whatif', 'referees', 'luck', 'races', 'mountain', 'runin', 'playoff', 'attack'];
 const OVERVIEW_RACE_CLUBS = 4;
 const OVERVIEW_DONE_CLUBS = 6;
 const OVERVIEW_TOP_ROWS = 4;
@@ -424,29 +425,138 @@ function overviewMovers(report) {
   return card;
 }
 
-function overviewDivision(report) {
+/* Compact live standings snapshot for Overview: top 6 and bottom 3 clubs,
+   each row opening the club page, with a direct link to the full table. */
+function overviewStandingsCard(report) {
   const slug = report.league.slug;
   const live = report.model.matches_remaining > 0;
-  const group = el('div', 'overview__division');
-  const head = el('div', 'overview__division-head');
-  const name = el('h2', 'overview__division-name', report.league.name);
-  name.dataset.tier = slug === 'eliteserien' ? '1' : '2';
-  const round = overviewRound(report);
-  head.appendChild(name);
-  if (round) head.appendChild(el('span', 'overview__round', t('overview.round', round)));
-  group.appendChild(head);
+  const rows = [...report.table].sort((a, b) => a.position - b.position);
+  if (!rows.length) return null;
+  const card = el('div', 'overview-card overview-standings');
+  const head = overviewCardHead(t('tab.table'), live ? t('overview.standingsCaption') : t('overview.tableFinal'),
+    () => openDivisionView(slug, 'table'));
+  const full = el('button', 'overview-card__action', t('overview.fullTable'));
+  full.type = 'button';
+  full.addEventListener('click', () => openDivisionView(slug, 'table'));
+  head.append(full);
+  card.appendChild(head);
 
-  // The title race (or the champion) leads, a row of its own; the other races
-  // under it.
+  const table = el('table', 'overview-standings__table');
+  const thead = el('thead');
+  const hr = el('tr');
+  hr.append(
+    el('th', 'overview-standings__pos', '#'),
+    el('th', 'overview-standings__club', t('table.col.club')),
+    el('th', 'overview-standings__num', t('th.played')),
+    el('th', 'overview-standings__num', t('th.points')),
+    el('th', 'overview-standings__num', live ? t('th.expected_pointsShort') : t('th.goal_difference')),
+  );
+  thead.appendChild(hr);
+  table.appendChild(thead);
+
+  const tbody = el('tbody');
+  const split = rows.length > 9;
+  const shown = split ? [...rows.slice(0, 6), null, ...rows.slice(-3)] : rows;
+  for (const row of shown) {
+    if (!row) {
+      const gap = el('tr', 'overview-standings__gap');
+      const td = el('td', '', '···');
+      td.colSpan = 5;
+      gap.appendChild(td);
+      tbody.appendChild(gap);
+      continue;
+    }
+    const tr = el('tr', 'overview-standings__row');
+    const posCell = el('td', 'overview-standings__pos');
+    posCell.appendChild(placeBadge(report, row.position));
+    const clubCell = el('td', 'overview-standings__club');
+    clubCell.appendChild(clubButton(row, 'overview-race__name'));
+    const playedCell = el('td', 'overview-standings__num overview-standings__muted', num(row.played));
+    const ptsCell = el('td', 'overview-standings__num overview-standings__pts', num(row.points));
+    const extraVal = live && row.expected_points != null
+      ? num(row.expected_points, 0)
+      : signed(row.goal_difference);
+    const extraCell = el('td', 'overview-standings__num overview-standings__muted', extraVal);
+    tr.append(posCell, clubCell, playedCell, ptsCell, extraCell);
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  card.appendChild(table);
+  return card;
+}
+
+/* Top bar on Overview: inline division switch (Eliteserien | OBOS-ligaen) and,
+   when the reader has not starred a club yet, a 1-click club picker. */
+function overviewTopBar(activeReport) {
+  const bar = el('div', 'overview__bar');
+  const nav = el('div', 'overview-div-switch');
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', t('hero.changeDivision'));
+  for (const slug of OVERVIEW_DIVISIONS) {
+    const rep = state.reports[slug];
+    if (!rep) continue;
+    const btn = el('button', 'overview-div-switch__btn');
+    btn.type = 'button';
+    btn.dataset.tier = slug === 'eliteserien' ? '1' : '2';
+    btn.setAttribute('aria-pressed', String(slug === activeReport.league.slug));
+    const round = overviewRound(rep);
+    const live = rep.model.matches_remaining > 0;
+    const sub = live && round ? t('overview.round', round) : t('overview.finished');
+    btn.append(el('span', 'overview-div-switch__name', rep.league.name), el('span', 'overview-div-switch__sub', sub));
+    btn.addEventListener('click', () => {
+      if (state.league === slug) return;
+      showDivision(slug);
+      renderOverview();
+    });
+    nav.appendChild(btn);
+  }
+  bar.appendChild(nav);
+
+  if (!ownClub() && activeReport?.table?.length) {
+    const pick = el('select', 'overview-club-pick');
+    pick.setAttribute('aria-label', t('overview.followClubLabel'));
+    const placeholder = el('option', '', t('overview.followClub'));
+    placeholder.value = '';
+    pick.appendChild(placeholder);
+    const clubs = [...activeReport.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
+    for (const row of clubs) {
+      const opt = el('option', '', row.team);
+      opt.value = String(row.team_id);
+      pick.appendChild(opt);
+    }
+    pick.addEventListener('change', () => {
+      if (!pick.value) return;
+      setOwnClub(pick.value);
+      renderOverview();
+    });
+    bar.appendChild(pick);
+  }
+  return bar;
+}
+
+function overviewDivision(report) {
+  const live = report.model.matches_remaining > 0;
+  const group = el('div', 'overview__division');
+
+  // The title race (or the champion) leads, a row of its own.
   const lead = live ? overviewTitleCard(report, overviewTitleRace(report)) : overviewChampionCard(report);
   if (lead) group.appendChild(lead);
+
+  // Standings snapshot beside the open races (2-col on desktop, stacked on mobile).
+  const standings = overviewStandingsCard(report);
   const races = live ? overviewRaces(report) : overviewOutcomes(report);
-  if (races.length) {
-    const cards = el('div', 'overview__races');
-    for (const entry of races) cards.appendChild(overviewRaceCard(report, entry, !live));
-    cards.dataset.count = String(cards.children.length);
-    group.appendChild(cards);
+  if (standings || races.length) {
+    const main = el('div', 'overview__main');
+    if (standings) main.appendChild(standings);
+    if (races.length) {
+      const cards = el('div', 'overview__races');
+      for (const entry of races) cards.appendChild(overviewRaceCard(report, entry, !live));
+      cards.dataset.count = String(cards.children.length);
+      main.appendChild(cards);
+    }
+    group.appendChild(main);
   }
+
   if (live) {
     const match = overviewMatch(report);
     const movers = overviewMovers(report);
@@ -457,7 +567,6 @@ function overviewDivision(report) {
       group.appendChild(pair);
     }
   }
-  group.appendChild(overviewDivisionLinks(report, round));
   return group;
 }
 
@@ -887,7 +996,6 @@ function fillPredictInvite(card, nowMs = Date.now()) {
   card.classList.add('overview-predict--invite');
   card.dataset.state = 'invite';
   const head = overviewCardHead(t('overview.predict.title'), null, () => switchView('predict'));
-  head.querySelector('.overview-card__label').append(el('span', 'overview-predict__new', t('overview.predict.new')));
   const rest = el('button', 'overview-predict__rest', '×');
   rest.type = 'button';
   rest.setAttribute('aria-label', t('overview.predict.rest'));
@@ -1040,18 +1148,23 @@ function renderOverview() {
   // A page built before the overview existed has no place for it.
   const body = $('#overview-body');
   if (!body) return;
-  const blocks = OVERVIEW_DIVISIONS.map((slug) => state.reports[slug]).filter(Boolean).map(overviewDivision);
+  const activeSlug = state.reports[state.league] ? state.league : OVERVIEW_DIVISIONS.find((slug) => state.reports[slug]);
+  const activeReport = activeSlug ? state.reports[activeSlug] : null;
+  const blocks = [];
+  if (activeReport) blocks.push(overviewTopBar(activeReport));
   const own = overviewOwnClub();
-  if (own) blocks.unshift(own);
+  if (own) blocks.push(own);
   const predict = overviewPredict();
-  if (predict) blocks.splice(own ? 1 : 0, 0, predict);
-  blocks.push(overviewTools(), overviewExploreButton());
+  const returningPlayer = hasPredictSession();
+  if (predict && returningPlayer) blocks.push(predict);
+  if (activeReport) blocks.push(overviewDivision(activeReport));
+  if (predict && !returningPlayer) blocks.push(predict);
+  blocks.push(overviewTools());
   body.replaceChildren(...blocks);
 }
 
-/* The Explore tools on a desktop or a tablet: a heading with a button to
-   the gallery, then every tool as its thumbnail, name and what it shows. On a
-   phone (CSS) the one button below stands in for it. */
+/* The Explore tools on both desktop and mobile: ordered by strongest
+   interactive hooks first. */
 function overviewTools() {
   const tools = el('div', 'overview__division overview__explore');
   const head = el('div', 'overview__division-head');
@@ -1060,7 +1173,11 @@ function overviewTools() {
   all.addEventListener('click', () => switchView('explore'));
   head.append(el('h2', 'overview__division-name', t('overview.tools')), all);
   const strip = el('div', 'overview__tools');
-  for (const id of EXPLORE_ITEMS) {
+  const ordered = [
+    ...OVERVIEW_TOOL_ORDER.filter((id) => EXPLORE_ITEMS.includes(id)),
+    ...EXPLORE_ITEMS.filter((id) => !OVERVIEW_TOOL_ORDER.includes(id)),
+  ];
+  for (const id of ordered) {
     const tool = el('button', 'overview-tool');
     tool.type = 'button';
     const text = el('span', 'overview-tool__text');

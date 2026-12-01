@@ -1255,7 +1255,7 @@ function applyTeamParameter() {
    whole strip for its bottom bar. */
 /* The views in the navigation's order: the five the masthead always shows,
    then the three under More. A slide between views moves this way. */
-const VIEW_ORDER = ['overview', 'table', 'matches', 'grid', 'explore', 'predict', 'ladder', 'compare', 'model'];
+const VIEW_ORDER = ['overview', 'table', 'matches', 'explore', 'predict', 'grid', 'ladder', 'compare', 'model'];
 
 /* The masthead's right-hand group keeps the width it has with every picker
    on show, so the views that hide the division picker (the overview, the

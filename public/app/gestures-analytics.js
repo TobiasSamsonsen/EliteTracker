@@ -179,7 +179,7 @@ function initMobileGestures() {
     // turns it would otherwise pull to refresh.
     if (document.body.dataset.viz === 'mountain') return;
     if (ptrState.pulling || e.touches.length !== 1 || overlayOpen()) return;
-    if (e.target.closest('input[type="range"], .scroller, .tool-links__list, .odds, .grid-zones-wrap, .ptable__grip')) return;
+    if (e.target.closest('input[type="range"], .scroller, .tool-links__list, .overview__tools, .odds, .grid-zones-wrap, .ptable__grip')) return;
     ptrState.startX = e.touches[0].clientX;
     ptrState.startY = e.touches[0].clientY;
     ptrState.axis = null;

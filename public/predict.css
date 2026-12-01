@@ -116,7 +116,7 @@
 .pring__arc { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 200ms var(--ease); }
 .pring[data-complete="true"] .pring__arc { stroke: var(--edge-ecl); }
 .pring__text { position: relative; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 0.6875rem; line-height: 1; letter-spacing: -0.02em; }
-.pbadge { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.7rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; white-space: nowrap;
+.pbadge { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.7rem; border-radius: var(--radius-sm); font-size: 0.75rem; font-weight: 700; white-space: nowrap;
   background: var(--panel-sunk); border: 1px solid var(--rule); color: var(--ink-muted); }
 .pbadge[data-status="open"] { color: var(--accent-ink); border-color: var(--accent); }
 .pbadge[data-soon="true"] { color: var(--edge-el); border-color: var(--edge-el); }
@@ -178,7 +178,7 @@
    a primary one is the accent pill a pressed switch button is. */
 .pbtn {
   min-height: 2.5rem; padding: 0 1.05rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 999px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius);
   font: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; text-decoration: none;
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
@@ -276,7 +276,7 @@
 .pcard__save { font-size: 0.8125rem; color: var(--ink-muted); }
 .pcard__save:not(:empty)::before { content: "· "; }
 .pcard__status[data-state="error"] .pcard__save { color: var(--outcome-bad-ink); }
-.pcard__retry { margin-left: 0.25rem; min-height: 32px; padding: 0 0.6rem; border-radius: 999px; border: 1px solid var(--outcome-bad);
+.pcard__retry { margin-left: 0.25rem; min-height: 32px; padding: 0 0.6rem; border-radius: var(--radius); border: 1px solid var(--outcome-bad);
   background: none; color: var(--outcome-bad-ink); font: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer; }
 .pcard__acts { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.4rem; margin-left: auto; }
 /* Undo appears for a few seconds after a pick is dragged: highlight it in the accent so it stands out from the quiet actions beside it. */
@@ -322,7 +322,7 @@
 
 .pverdict { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0.35rem 0.6rem; margin: 0 0 0.75rem; text-align: center; }
 /* A verdict, not an alarm: a tinted chip with the outcome colour in its text. */
-.pverdict__chip { --tone: var(--draw); --tone-ink: var(--ink-muted); padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.875rem;
+.pverdict__chip { --tone: var(--draw); --tone-ink: var(--ink-muted); padding: 0.2rem 0.65rem; border-radius: var(--radius-sm); font-size: 0.875rem;
   color: var(--tone-ink); background: color-mix(in srgb, var(--tone) 16%, transparent); border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent); }
 .pverdict[data-kind="good"] .pverdict__chip { --tone: var(--outcome-good); --tone-ink: var(--outcome-good-ink); }
 .pverdict[data-kind="bad"] .pverdict__chip { --tone: var(--outcome-bad); --tone-ink: var(--outcome-bad-ink); }
@@ -476,7 +476,7 @@
 .pboard__row[data-mine="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .pboard__row[data-mine="true"] td:first-child { position: relative; }
 .pboard__row[data-mine="true"] td:first-child::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
-.ptag { display: inline-flex; align-items: center; height: 1.25rem; margin-left: 0.45rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 800; line-height: 1;
+.ptag { display: inline-flex; align-items: center; height: 1.25rem; margin-left: 0.45rem; padding: 0 0.5rem; border-radius: var(--radius-sm); font-size: 0.6875rem; font-weight: 800; line-height: 1;
   background: var(--panel); border: 1px solid var(--rule); color: var(--ink-muted); }
 .ptag--you { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .preport-wrap { display: inline-flex; align-items: center; height: 2rem; }
@@ -496,7 +496,7 @@
 .pboard th[aria-sort="ascending"], .pboard th[aria-sort="descending"] { color: var(--ink); }
 .pboard__jump { display: inline-flex; }
 .pboard__row:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pfield.pfield--pick { display: inline-flex; align-items: center; width: auto; padding: 0 0.6rem 0 0.85rem; border-radius: 999px; cursor: pointer; font-size: 0.8125rem; font-weight: 600; }  /* the switches' type */
+.pfield.pfield--pick { display: inline-flex; align-items: center; width: auto; padding: 0 0.6rem 0 0.85rem; border-radius: var(--radius); cursor: pointer; font-size: 0.8125rem; font-weight: 600; }  /* the switches' type */
 .pboard__note, .pboard__me { color: var(--ink-muted); font-size: 0.8125rem; margin: 0.6rem auto; text-align: center; }
 /* A long board: the rows left out between the top and you are one quiet row that opens them. */
 .pboard .pboard__gap td { height: 2.25rem; padding: 0; text-align: center; background: color-mix(in srgb, var(--ink) 3%, transparent); }
@@ -555,7 +555,7 @@
 .ptoolbar--leagues { justify-content: space-between; flex-wrap: nowrap; align-items: center; }
 .pleagues__tabs { display: flex; gap: 0.4rem; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 2px; }
 .pleagues__tabs::-webkit-scrollbar { display: none; }
-.pchip { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; min-height: 2.25rem; padding: 0 0.95rem; border-radius: 999px; font: inherit; font-size: 0.875rem; font-weight: 700;
+.pchip { display: inline-flex; align-items: center; gap: 0.5rem; flex: none; min-height: 2.25rem; padding: 0 0.95rem; border-radius: var(--radius); font: inherit; font-size: 0.875rem; font-weight: 700;
   color: var(--ink-muted); background: transparent; border: 1px solid var(--rule-strong); cursor: pointer; white-space: nowrap; }
 .pchip:hover { color: var(--ink); background: var(--panel-sunk); }
 .pchip[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-color: var(--accent); }
