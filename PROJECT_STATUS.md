@@ -80,10 +80,10 @@ reports and `careers.json` carry them).
 | elo-v14.0 | 2026-10-16 | 3909841 | major | keeping (xG on target, a club's last 45 matches) as the goals model's fourth part, its chances learnt 90 % from xG; the offseason pull per division (OBOS-ligaen 0.75 / 0.3); surface edge 10 -> 20 |
 | elo-v15.0 | 2026-10-17 | adc21db | major | a club relegated into OBOS-ligaen keeps half its distance from the division's mean, toward a target set by its squad value (Elo 75 points per log value, its first use of squad values; the goals model its own value pull) |
 | elo-v16.0 | 2026-10-17 | b571718 | major | the xG margin unclamped and 0.10 -> 0.12; late-season table stakes on the prediction (`model.stakes`), the season simulation reading them from each run's own table |
-| elo-v17.0 | 2026-11-21 | the batches 2-3 commit | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
 | elo-v16.1 | 2026-10-27 | c3dae7e | minor | the prediction's expected points the median of the simulated seasons' points, the mean breaking ties in the order (ratings and match odds unchanged; the backtest is under "xPts and the expected place as medians") |
-| elo-v18.0 | 2026-11-22 | the play-off automation commit | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call -- **the deployed version** |
-| elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
+| elo-v17.0 | 2026-11-21 | f73c54f | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
+| elo-v18.0 | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
+| elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" -- **the deployed version** |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -830,12 +830,16 @@ before shipping, as the rules ask:
        UEFA and cup fixture of our clubs, no signal. See "elo-v12.0".
 - [x] Per-era K/α — rejected out of sample (walk-forward). See "elo-v12.0".
 - [x] xG-margin Elo term — shipped in elo-v12.0 (γ 0.05).
-- [x] Penalty-adjusted xG and red-card-aware updates — measured on all 1,608
-       Eliteserien matches 2020–2026, nothing to change. See "elo-v12.0".
-- [ ] Check whether Sofascore backfills OBOS xG before 2023 (it 403s from the
-      developer machine as of 2026-09-25; not checked from CI) (2020–2022 report
-      `hasXg: false` today); it would add ~720 matches and is one re-run of
-      `research xg-obos --seasons 2020-2026` if it ever appears.
+- [x] Penalty-adjusted xG and red-card-aware updates — initially measured on
+       Eliteserien 2020–2026 under elo-v12.0, later re-tested and shipped in
+       `elo-v19.0` on the owner's call (penalty xG at 1.5×, red-card man advantage
+       0.25 in the goals model). See "Penalty xG at 1.5" and "Penalties and red cards".
+- [x] Check whether Sofascore backfills OBOS xG before 2023 — checked and closed:
+      GitHub Actions (Azure) runner IPs return 403 at Varnish on every path
+      (verified 2026-10-08, `sources/sofascore.py`), so CI cannot poll it, and
+      Sofascore only carries OBOS xG from 2023 onward (`FIRST_XG_SEASON = 2023`;
+      2020–2022 report `hasXg: false`). Only revisit manually (`research xg-obos
+      --seasons 2020-2026`) if Sofascore ever backfills 2020–2022.
 - [ ] Re-test the offseason pull (0.88 vs 1.00) after 2027, when the modern era has
       one more season in it. The case is written up under elo-v11.
 - [x] Sofascore's Eliteserien xG against fotmob's — done and closed: the two feeds
@@ -843,18 +847,17 @@ before shipping, as the rules ask:
       them in is worth nothing (+0.00010 / +0.00030). See elo-v13.0, "1.5 provider
       calibration". Not to be re-run.
 
-- [x] Rebuild and re-upload the past-seasons archive: done on elo-v16.0
-      (`past-seasons.yml` on a914f25, 2026-10-17), so 2015–2025 carry
-      `results[].xg`, `results[].xg_form` and the projected goal totals. Rerun it
-      after each model release (docs/operations.md, "Publishing past seasons").
+- [x] Rebuild and re-upload the past-seasons archive: latest rebuild on `elo-v19.0`
+      (`past-seasons.yml`, 2026-11-26; originally done on elo-v16.0). Rerun it
+      after each model release (`docs/operations.md`, "Publishing past seasons").
 
 **Ongoing:**
 - [ ] Re-fit the draw model periodically as seasons accumulate.
 - [ ] Re-run `backtest_cli` after each new season to keep K / home advantage / regression
       fitted (bump `MODEL_VERSION`).
-- [ ] Head-to-head tool — current-season record between two clubs is now shown in Compare
-      Clubs (filters `report.results` client-side). Cross-season history would need a new
-      server-side payload from the normalized match files.
+- [x] Head-to-head tool — shipped in `f73c54f` (`elo-v17.0`): `h2h.json` is built
+      server-side and fetched lazily by Compare Clubs (`public/app/compare.js`) to
+      show the all-time head-to-head record between any two clubs.
 - [x] "What if" (Explore, `?viz=whatif`): lock an exact score on any match, played or to
       come (or auto-fill every match with its likeliest score), and see the finishing
       chances move. The clubs are re-rated for the locks: the season's Elo and
@@ -873,54 +876,41 @@ before shipping, as the rules ask:
       today's ratings, with a note).
 - [ ] What-if follow-ups: a rating nudge ("what if this club were stronger"), and play-off
       chances in the browser run.
-- [ ] Switch analytics from Google Analytics (and the consent banner) to a cookieless
-      provider (parked 2026-11-21, no code changed). The case, from the frontend audit:
-      the banner stacks above the mobile bottom bar, and many Norwegian visitors decline
-      or block GA, so counts are low. Constraints: no self-hosting, no paid plan.
-      **Umami Cloud Hobby**: free, 100,000 events a month, **1 website**, 6 months of
-      retention, no API; Umami's pages do not say whether Hobby needs a card or what
-      happens past 100,000 (extra events are not offered on Hobby per the comparison
-      table), and every page view and custom event counts, so estimate the volume from
-      GA first. **GoatCounter**: free for reasonable non-commercial use, cookieless, no
-      event cap found. **Cloudflare Web Analytics**: free, but its no-cookie claim is
-      disputed. If it is built: turn Umami's auto-tracking off (`data-auto-track="false"`,
-      the app rewrites the URL with `replaceState` on every render) and call
-      `umami.track` from `track()` and `pageView()`; remove the consent banner, the
-      consent storage and the cookie-clearing reload together; rewrite `personvern.html`;
-      state the dependency case under AGENTS.md. Check Nkom's and Datatilsynet's current
-      guidance before dropping the banner. Needs the user to create the account.
-- [ ] Left over from the frontend audit (batch 1, 2026-11-21), parked for later. The rest
-      of that audit is done: summary bundles (`bundles.py`), route pages (`pages.py`),
+- [x] Switch analytics from Google Analytics (and the consent banner) to a cookieless
+      provider — shipped in `44c7b3c` and `45a8174` (2026-11-28/29): switched to Umami
+      Cloud Hobby (EU, cookieless), removed Google Analytics and the consent banner,
+      updated `personvern.html`, and documented in `docs/analytics.md`.
+- [ ] **UI refresh (in progress on branch `ui/editorial-overview`)**: continue
+      fronting the most important features (live standings, open races, club pages),
+      making Explore tools and Predict easy to reach on desktop and mobile so
+      visitors discover them and spend more time on the site, and removing
+      AI-dashboard cues (neon glows, topographic backdrop, cards-within-cards)
+      while keeping the dark navy palette, rounded corners, and pill controls.
+      **All UI work must stay on a separate branch** with reviewable artifacts /
+      local server preview before merging to `main`. See "UI refresh" at the bottom.
+- [ ] Left over from the frontend audit (batch 1, 2026-11-21), parked for later.
+      Since completed: summary bundles (`bundles.py`), route pages (`pages.py`),
       Back button, copy links, tool links, footer date, grid two-tap, i18n, Compare URL,
-      crest `alt`, tooltip escaping, report-cache cap, vendor cache. Expected effect of
-      each item still open, from the audit and from checking the code:
-      - **Share image (PNG)** on the finish grid, What if and team cards, with a small
-        "elitetracker.no" watermark. Audit: high impact, shares to X, Discord and
-        r/NorskFotball. The grid is an HTML table, so it needs a canvas dependency (a case
-        under AGENTS.md) or a fragile SVG workaround, and a visual check; effort is higher
-        than the audit says.
-      - **Mobile bottom bar: Explore in place of Ladder.** Audit: surfaces six views users
-        rarely find (What if, Luck and more). The links from Matches and Table already
-        capture much of this; the swap costs the Ladder its mobile slot. A navigation
-        decision for the owner.
-      - **Split `app.js` into ES modules.** Audit: low to medium, medium effort,
-        maintainability only. It would break `tests/frontend.test.js` (`pick` slices
-        functions out of the source by indentation), and AGENTS.md rules out unrequested
-        refactors. Do it only with a plan for the tests.
-      - **One bounded report cache.** Audit: medium, low effort (iOS memory, 50 to 100 MB of
-        parsed JSON). Mostly captured already: `fetchedReport` is capped at 30 and the
-        bundles cut the reports loaded. Left: `seasonReportCache`, `weekEves` and
-        `scenarioResults` are still unbounded.
-      - **More CSS deduplication.** Audit: zero risk, 200 to 250 fewer lines, no user-visible
-        change. One duplicate (`.touch-ripple`) is removed; overlapping 760px and 480px
-        blocks for `.played-card`, `.compare__team` and `.season-row-compact` remain.
-      - **Crest `alt` on the remaining crest-only sites**, where no club name is written
-        beside the crest (run-in cells, opponent chips, compare blocks). Nine sites with a
-        visible name are done.
-      Still unchecked from the same work: Firebase header precedence for `/vendor/**`
-      (`curl -I` on a preview channel), the CI workflows end to end, and a phone check
-      (grid two-tap, copy-link placement, tool links, footer line, club-to-club Back, a
-      route page's head after deploy).
+      crest `alt` (named sites), tooltip escaping, `fetchedReport` cap (30), vendor cache,
+      **Share image (PNG)** (`44a4bba`, `public/share.js`, canvas-drawn PNG cards in 4
+      formats & both themes, zero dependencies), **Mobile bottom bar** (resolved:
+      `#mobilebar` holds Overview, Table, Matches, Grid, More, with Explore and Ladder in
+      the More sheet and Explore tiles on Overview), **Split `app.js` into modules**
+      (`342708c`, 2026-11-27: split into `public/app/`, `public/styles/`, `public/i18n/`
+      with lazy-loaded views and updated `tests/frontend.test.js`), and **CI workflows
+      end to end** (`refresh.yml`, `deploy.yml`, `predict.yml`, `past-seasons.yml`,
+      `tests.yml`, `predict-tests.yml` all running green on `main`). Still open:
+      - **One bounded report cache.** `seasonReportCache` (`public/app/team-charts.js`),
+        `weekEves` (`public/app/hero-model.js`), and `scenarioResults`
+        (`public/app/scenario.js`) are still unbounded (`fetchedReport` is capped at 30).
+      - **More CSS deduplication.** Overlapping responsive rules for `.season-row-compact`,
+        `.played-card`, and `.compare__team` remain across `public/styles/mobile.css`,
+        `views.css`, and `team.css`.
+      - **Remaining crest `alt` text** on direct `<img>` crest elements without explicit
+        `alt` (e.g. `explore-referees.js`, `ladder.js`; `teamLogo` in `public/app.js`
+        handles `decorative`).
+      - **Unchecked live-host checks**: Firebase `/vendor/**` header precedence (`curl -I`)
+        and a real-phone check of the batch-1 UI items.
 
 ## 📜 Shipped, in order
 
@@ -3057,13 +3047,19 @@ about a match twice instead of up to 48 times. The other 1.1 items (a shared
 curl_cffi session for FotMob, browser headers on its requests) are not
 needed: FotMob serves plain requests from both this machine and CI.
 
-## 🔭 Explore: which views stay, and a season in each (October 2026) - luck table and model accuracy released, five on branches
+## 🔭 Explore: which views stay, and a season in each (October 2026) - most released; stakes, h2h matrix and three shelved views remain on branches
 
 The owner kept seven of the ten new views -- race lines, prediction scorecard,
 luck table, run-in heatmap, stakes calendar, head to head, match-odds
 calibration -- beside the attack map and the season mountain. The lift, the
 rating river and the scorelines are stored in `experiments/explore-later/`
 (code, styles, strings, tests, and what each needs before it returns).
+
+*Update (November 2026):* `races` (`93ed2cc`) and `runin` (`5b26f80`) have since
+shipped on `main` alongside `whatif` (`afb059a`), `playoff` (`7a01142`), and
+`referees` (`297a4a2`), and cross-season head-to-head shipped inside Compare Clubs
+(`f73c54f`). Only `explore/stakes`, `explore/h2h` (the league-wide matrix), and
+the three shelved views on `explore/later` remain unmerged on branches.
 
 The prediction scorecard and the match-odds calibration became one view on
 2026-10-17, **Model accuracy** (`viz=accuracy`, branch `explore/accuracy`,
@@ -4325,10 +4321,10 @@ in the walk-forwards above, so it is not clean; 2027 will be):
 Same sign and about the same size in 2026 for B, which proves nothing yet (3 clubs for A, 455 matches
 for B, both partly seen); the point of the file is that 2027 can be checked without a new sweep.
 
-## 🎮 Predict, the prediction game (2026-11-23): built, not shipped, no model change
+## 🎮 Predict, the prediction game (2026-11-23): shipped (`1385be3`), no model change
 
 `docs/predict.md` has what exists; `docs/predict-plan.md` the reasoning. `MODEL_VERSION` is
-unchanged (elo-v18.0): the crowd does not touch any published number, and there is no crowd term in
+unchanged (no model or published odds change): the crowd does not touch any published number, and there is no crowd term in
 `pricing.py`. What is built is the data collection and its shadow computation (`model/crowd.py`,
 stage 1: the precision-weighted mean of each player's deviation from the locked model odds, shrunk
 toward zero; `TAU`, `R0`, `Q` are untuned placeholders, and the signal is 0 below 30 players).
@@ -4339,9 +4335,7 @@ whatever it shows; adopting it would be a MAJOR bump and has to clear the small-
 
 ### Predict audit — fixes implemented (2026-11-24)
 
-Full findings and line references are in `docs/predict-audit.md`. `MODEL_VERSION` remains unchanged (no model or published odds change). All of it is on the `predict` branch, uncommitted at the time of writing. Verified: the Python suite (523 passed on a clean copy of the tracked and untracked files; the emulator and browser tests skip without the emulators), the node tests, the rules, end-to-end, sync and browser tests against the Firebase emulators (`tests/test_predict_browser.py` drives the page in Chromium), the main site's More menu and sheet link to `/predict/` at 360 and 1280 px, and `experiments/mobile-audit/check.py` over all five `/predict/` views at 360, 375, 390, 430 and 1280 px (0 findings).
-
-**Before launch, the owner has to deploy** `firebase deploy --only firestore:rules,firestore:indexes`: the rules changed (report ids, `users.leagues`, `meta/standings`) and a collection-group index on `members.joined` is new. Until the index exists the job only warns and mini-league boards wait for the next settled match; the page works against the old rules except reporting a name and listing a league on the profile.
+Full findings and line references are in `docs/predict-audit.md`. `MODEL_VERSION` remains unchanged (no model or published odds change). Merged to `main` in `1385be3`, rules and indexes deployed, and `predict.yml` is syncing live. Verified: the Python suite (523 passed on a clean copy of the tracked and untracked files; the emulator and browser tests skip without the emulators), the node tests, the rules, end-to-end, sync and browser tests against the Firebase emulators (`tests/test_predict_browser.py` drives the page in Chromium), the main site's More menu and sheet link to `/predict/` at 360 and 1280 px, and `experiments/mobile-audit/check.py` over all five `/predict/` views at 360, 375, 390, 430 and 1280 px (0 findings).
 
 #### P0 — Fix before launch (`predict` -> `main`)
 - [x] `resetLocal({ keepSession })` keeps the session (under the project's own key) after a Google sign-in, and clears every in-memory field.
@@ -4426,3 +4420,20 @@ Asked whether the referee view should show rating change against the expected ra
 
 - The club page's History tab shows the same measure as the referee view (actual rating change minus the change the published model expected) for every match of the club's last three seasons up to the season shown: a faint bar per match, a trailing 5-match average line over the club's whole history (so the first match shown has one), season dividers (OBOS-ligaen seasons labelled), and the last 5 matches, this season and last season per match above it.
 - `pipeline.match_performance` now computes the measure once for every scored match (both divisions, 2015 on; the xG calibration line is fitted over every match with xG, not only the referee matches) and feeds both `referees.json` and the new `performance.json` (5,736 matches, ~280 KB, fetched only by a club's history; stamped with the careers inputs). Display only: `MODEL_VERSION` unchanged.
+
+## 🎨 UI refresh: fronting key features & cleaner visual hierarchy (2026-12-01) — in progress on branch `ui/editorial-overview`
+
+- **Main purpose:** Make it effortless for visitors to find the most important football data immediately (live standings, open races, club pages — club pages drove 75 % of early Umami interactions while overall bounce was 50 % and average visit duration 14 s), surface Explore tools and Predict on both desktop and mobile so readers actually discover them and spend more time on the site, and remove "AI-dashboard" visual cues (neon glows, topographic contour backdrop, cards nested inside cards) while keeping the dark navy palette, rounded corners (`14px`/`8px`), and pill controls.
+- **Branch & review rule:** All UI work stays on a separate branch (`ui/editorial-overview`), with reviewable artifacts and a local server preview (`python -m elitetracker.api.server --port 8000`) before merging to `main`. Display/UX only: `MODEL_VERSION` unchanged.
+- **Done on `ui/editorial-overview` (`0bddf91`, `6a6e94c`, `460aa13`):**
+  - Removed all neon glows (`--glow`, `--glow-ring`, `--glow-hover`, top radial wash, masthead bottom laser line) and the topographic contour backdrop (`#backdrop`, `contours.svg`).
+  - Flattened Overview (removed outer `.panel` wrapper and nested sub-cards inside Predict and Your Club) while keeping rounded cards and pill controls.
+  - Added inline `Eliteserien | OBOS-ligaen` division switcher and 1-click "Følg en klubb…" picker in the Overview top bar.
+  - Balanced Overview card grid with zero vertical gaps across live and finished seasons: full-width equal-height race rows (`1`/`2`/`3`/`2×2`), `Tabell · Topp og bunn` flush beside `Ukens kamp` + `Klatrer og faller` when live, and a full-width 2-column final table (`1–8` / `9–16`) when finished.
+  - Moved the Predict newcomer invite below the division (de-bannered, no `NYTT` pill) and surfaced the Explore strip on both desktop (4×2 grid) and mobile (horizontal snap-scroll).
+  - Updated navigation: `Utforsk` and `Predict` prioritized ahead of `Sluttabell` on desktop; `Utforsk` moved into the mobile bottom bar with `Predict` #1 in `Mer`.
+  - Verified: `554` Python tests, `205` JS tests, `0` mobile-audit findings (`360px`–`1280px`).
+- **Next steps to continue on `ui/editorial-overview`:**
+  - Extend the no-cards-within-cards and visual-hierarchy pass to the remaining views (Table, Matches, Team, Explore, Predict).
+  - Tighten natural cross-links into Predict and What-if from Matches and Table.
+  - Re-check Umami stats (bounce rate, visit duration, Explore/Predict discovery) once merged and deployed.
