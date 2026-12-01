@@ -61,6 +61,9 @@ section[data-section="overview"] > .panel {
   background: var(--accent);
   color: var(--on-accent);
 }
+.overview-div-switch__btn[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.45);
+}
 .overview-div-switch__btn[aria-pressed="true"] .overview-div-switch__sub {
   color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
@@ -79,18 +82,43 @@ section[data-section="overview"] > .panel {
 .overview-club-pick:hover { border-color: var(--rule-strong); }
 .overview-club-pick:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
-/* Standings snapshot beside open races on desktop. */
+/* Standings snapshot beside Match of the Week + Movers on desktop (stretch to match
+   height cleanly with zero empty voids), or full-width 2-column table when finished. */
 .overview__main {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
 }
-.overview__main > .overview__races {
+.overview__main:not(:has(.overview__side)) {
   grid-template-columns: minmax(0, 1fr);
 }
+.overview__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.overview__side > .overview-match { flex: 1 1 auto; }
+.overview__side > .overview-movers { flex: 0 0 auto; }
+/* Climber and faller side by side in 2 columns inside the right stack so the
+   column stays balanced beside the 10-row standings card. */
+.overview__side .overview-movers .overview-race__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.overview__side .overview-movers__club + .overview-movers__club {
+  padding-top: 0;
+  border-top: 0;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--rule);
+}
+.overview__side .overview-movers__club { grid-template-columns: minmax(0, 1fr); }
+.overview__side .overview-movers__value { justify-self: start; }
+
 .overview-standings {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-4);
   background: var(--panel);
@@ -98,6 +126,16 @@ section[data-section="overview"] > .panel {
 }
 .overview-standings:hover { border-color: var(--rule-strong); }
 .overview-standings > .overview-card__head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.overview-standings__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+.overview-standings__cols > :nth-child(2) {
+  border-left: 1px solid var(--rule);
+  padding-left: var(--space-5);
+}
 .overview-card__action {
   position: relative;
   z-index: 1;
@@ -115,6 +153,8 @@ section[data-section="overview"] > .panel {
 .overview-card__action:hover { text-decoration: underline; text-underline-offset: 2px; }
 .overview-standings__table {
   width: 100%;
+  flex: 1;
+  height: 100%;
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -303,10 +343,12 @@ section[data-section="overview"] > .panel {
 .overview-top__place::before { content: ""; width: 3px; height: 1.15em; flex: none; border-radius: 2px; background: var(--strip, transparent); }
 .overview-top__points { font-size: 1.125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* The races: a card each in the band's own colour, three across when there is
-   room, four two by two. */
-.overview__races { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); }
-.overview__races[data-count="4"] { grid-template-columns: repeat(auto-fit, minmax(max(16rem, 40%), 1fr)); }
+/* The races: full-width equal-height cards across 1, 2, 3, or 2×2 columns. */
+.overview__races { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); align-items: stretch; }
+.overview__races[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.overview__races[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview__races[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview__races[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Three races where only two fit across (the row narrower than three cards of
    16rem): the third takes the whole row under them rather than half of it. */
 .overview__races { container-type: inline-size; }
@@ -842,7 +884,11 @@ section[data-section="overview"] > .panel {
   .overview-div-switch__sub { display: none; }
   .overview-club-pick { width: 100%; min-height: 44px; }
   .overview__main { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .overview__side { gap: var(--space-3); }
   .overview-standings { padding: var(--space-3) var(--space-4); }
+  .overview-standings__cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .overview-standings__cols > :nth-child(2) { border-left: 0; padding-left: 0; }
+  .overview-standings__cols > :nth-child(2) thead { display: none; }
   .overview__division-head { gap: var(--space-2) var(--space-3); }
   .overview__division-name { font-size: 1.3rem; min-width: 0; }
   .overview__division-name::before { flex: none; }
@@ -882,10 +928,10 @@ section[data-section="overview"] > .panel {
   .overview-champion__club { font-size: 1.5rem; }
   .overview-champion__club .team-logo { width: 1.75rem; height: 1.75rem; }
   .overview-champion__points { margin-left: auto; font-size: 1.375rem; }
-  /* Keep desktop order on mobile: title race / champion, then standings + races, then match + movers. */
+  /* Keep desktop order on mobile: title race / champion, then races, then standings + match/movers. */
   .overview__division > .overview-title, .overview__division > .overview-champion { order: 1; }
-  .overview__division > .overview__main { order: 2; }
-  .overview__division > .overview__pair { order: 3; }
+  .overview__division > .overview__races { order: 2; }
+  .overview__division > .overview__main { order: 3; }
   /* The climber and the faller side by side, not stacked. */
   .overview-movers .overview-race__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .overview-movers__club + .overview-movers__club { padding-top: 0; border-top: 0; padding-left: var(--space-4); border-left: 1px solid var(--rule); }

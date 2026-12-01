@@ -425,63 +425,75 @@ function overviewMovers(report) {
   return card;
 }
 
-/* Compact live standings snapshot for Overview: top 6 and bottom 3 clubs,
-   each row opening the club page, with a direct link to the full table. */
-function overviewStandingsCard(report) {
+/* Compact live standings snapshot for Overview: top 6 and bottom 3 clubs when
+   paired beside Match of the Week, or all clubs split across two balanced
+   columns when finished (solo full-width). Each row opens the club page. */
+function overviewStandingsCard(report, { full = false } = {}) {
   const slug = report.league.slug;
   const live = report.model.matches_remaining > 0;
   const rows = [...report.table].sort((a, b) => a.position - b.position);
   if (!rows.length) return null;
   const card = el('div', 'overview-card overview-standings');
-  const head = overviewCardHead(t('tab.table'), live ? t('overview.standingsCaption') : t('overview.tableFinal'),
+  const head = overviewCardHead(t('tab.table'), full ? t('overview.tableFinal') : live ? t('overview.standingsCaption') : t('overview.tableFinal'),
     () => openDivisionView(slug, 'table'));
-  const full = el('button', 'overview-card__action', t('overview.fullTable'));
-  full.type = 'button';
-  full.addEventListener('click', () => openDivisionView(slug, 'table'));
-  head.append(full);
+  const fullBtn = el('button', 'overview-card__action', t('overview.fullTable'));
+  fullBtn.type = 'button';
+  fullBtn.addEventListener('click', () => openDivisionView(slug, 'table'));
+  head.append(fullBtn);
   card.appendChild(head);
 
-  const table = el('table', 'overview-standings__table');
-  const thead = el('thead');
-  const hr = el('tr');
-  hr.append(
-    el('th', 'overview-standings__pos', '#'),
-    el('th', 'overview-standings__club', t('table.col.club')),
-    el('th', 'overview-standings__num', t('th.played')),
-    el('th', 'overview-standings__num', t('th.points')),
-    el('th', 'overview-standings__num', live ? t('th.expected_pointsShort') : t('th.goal_difference')),
-  );
-  thead.appendChild(hr);
-  table.appendChild(thead);
+  const buildTable = (list) => {
+    const table = el('table', 'overview-standings__table');
+    const thead = el('thead');
+    const hr = el('tr');
+    hr.append(
+      el('th', 'overview-standings__pos', '#'),
+      el('th', 'overview-standings__club', t('table.col.club')),
+      el('th', 'overview-standings__num', t('th.played')),
+      el('th', 'overview-standings__num', t('th.points')),
+      el('th', 'overview-standings__num', live ? t('th.expected_pointsShort') : t('th.goal_difference')),
+    );
+    thead.appendChild(hr);
+    table.appendChild(thead);
 
-  const tbody = el('tbody');
-  const split = rows.length > 9;
-  const shown = split ? [...rows.slice(0, 6), null, ...rows.slice(-3)] : rows;
-  for (const row of shown) {
-    if (!row) {
-      const gap = el('tr', 'overview-standings__gap');
-      const td = el('td', '', '···');
-      td.colSpan = 5;
-      gap.appendChild(td);
-      tbody.appendChild(gap);
-      continue;
+    const tbody = el('tbody');
+    for (const row of list) {
+      if (!row) {
+        const gap = el('tr', 'overview-standings__gap');
+        const td = el('td', '', '···');
+        td.colSpan = 5;
+        gap.appendChild(td);
+        tbody.appendChild(gap);
+        continue;
+      }
+      const tr = el('tr', 'overview-standings__row');
+      const posCell = el('td', 'overview-standings__pos');
+      posCell.appendChild(placeBadge(report, row.position));
+      const clubCell = el('td', 'overview-standings__club');
+      clubCell.appendChild(clubButton(row, 'overview-race__name'));
+      const playedCell = el('td', 'overview-standings__num overview-standings__muted', num(row.played));
+      const ptsCell = el('td', 'overview-standings__num overview-standings__pts', num(row.points));
+      const extraVal = live && row.expected_points != null
+        ? num(row.expected_points, 0)
+        : signed(row.goal_difference);
+      const extraCell = el('td', 'overview-standings__num overview-standings__muted', extraVal);
+      tr.append(posCell, clubCell, playedCell, ptsCell, extraCell);
+      tbody.appendChild(tr);
     }
-    const tr = el('tr', 'overview-standings__row');
-    const posCell = el('td', 'overview-standings__pos');
-    posCell.appendChild(placeBadge(report, row.position));
-    const clubCell = el('td', 'overview-standings__club');
-    clubCell.appendChild(clubButton(row, 'overview-race__name'));
-    const playedCell = el('td', 'overview-standings__num overview-standings__muted', num(row.played));
-    const ptsCell = el('td', 'overview-standings__num overview-standings__pts', num(row.points));
-    const extraVal = live && row.expected_points != null
-      ? num(row.expected_points, 0)
-      : signed(row.goal_difference);
-    const extraCell = el('td', 'overview-standings__num overview-standings__muted', extraVal);
-    tr.append(posCell, clubCell, playedCell, ptsCell, extraCell);
-    tbody.appendChild(tr);
+    table.appendChild(tbody);
+    return table;
+  };
+
+  if (full && rows.length > 8) {
+    const mid = Math.ceil(rows.length / 2);
+    const cols = el('div', 'overview-standings__cols');
+    cols.append(buildTable(rows.slice(0, mid)), buildTable(rows.slice(mid)));
+    card.appendChild(cols);
+  } else {
+    const split = rows.length > 9;
+    const shown = split ? [...rows.slice(0, 6), null, ...rows.slice(-3)] : rows;
+    card.appendChild(buildTable(shown));
   }
-  table.appendChild(tbody);
-  card.appendChild(table);
   return card;
 }
 
@@ -538,34 +550,35 @@ function overviewDivision(report) {
   const live = report.model.matches_remaining > 0;
   const group = el('div', 'overview__division');
 
-  // The title race (or the champion) leads, a row of its own.
+  // Row 1: Title race (or Champion), full width.
   const lead = live ? overviewTitleCard(report, overviewTitleRace(report)) : overviewChampionCard(report);
   if (lead) group.appendChild(lead);
 
-  // Standings snapshot beside the open races (2-col on desktop, stacked on mobile).
-  const standings = overviewStandingsCard(report);
+  // Row 2: Open races (or finished outcomes), full width in equal-height columns.
   const races = live ? overviewRaces(report) : overviewOutcomes(report);
-  if (standings || races.length) {
-    const main = el('div', 'overview__main');
-    if (standings) main.appendChild(standings);
-    if (races.length) {
-      const cards = el('div', 'overview__races');
-      for (const entry of races) cards.appendChild(overviewRaceCard(report, entry, !live));
-      cards.dataset.count = String(cards.children.length);
-      main.appendChild(cards);
-    }
-    group.appendChild(main);
+  if (races.length) {
+    const cards = el('div', 'overview__races');
+    for (const entry of races) cards.appendChild(overviewRaceCard(report, entry, !live));
+    cards.dataset.count = String(cards.children.length);
+    group.appendChild(cards);
   }
 
-  if (live) {
-    const match = overviewMatch(report);
-    const movers = overviewMovers(report);
-    if (match || movers) {
-      const pair = el('div', 'overview__pair');
-      if (match) pair.appendChild(match);
-      if (movers) pair.appendChild(movers);
-      group.appendChild(pair);
+  // Row 3: Standings snapshot beside Match of the Week + Movers when live
+  // (matching heights to the pixel), or full-width 2-column final table when finished.
+  const match = live ? overviewMatch(report) : null;
+  const movers = live ? overviewMovers(report) : null;
+  const hasSide = Boolean(match || movers);
+  const standings = overviewStandingsCard(report, { full: !hasSide });
+  if (standings || hasSide) {
+    const main = el('div', 'overview__main');
+    if (standings) main.appendChild(standings);
+    if (hasSide) {
+      const side = el('div', 'overview__side');
+      if (match) side.appendChild(match);
+      if (movers) side.appendChild(movers);
+      main.appendChild(side);
     }
+    group.appendChild(main);
   }
   return group;
 }
