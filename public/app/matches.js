@@ -162,11 +162,13 @@ function fixtureModifiers(fixture) {
 }
 
 function buildFixtureCard(fixture, stakes, report) {
-  const card = el('div', 'played-card');
+  const ownId = typeof ownClub === 'function' ? ownClub() : null;
+  const isOwn = ownId && (String(fixture.home_id) === ownId || String(fixture.away_id) === ownId);
+  const card = el('div', `played-card${isOwn ? ' is-own' : ''}`);
   card.appendChild(el('div', 'played-card__date', formatDate(fixture.date) + (fixture.time ? ` \u00b7 ${fixture.time}` : '')));
 
   const matchup = el('div', 'played-card__matchup');
-  const homeSide = el('div', 'played-card__side played-card__side--home');
+  const homeSide = el('div', `played-card__side played-card__side--home${ownId && String(fixture.home_id) === ownId ? ' is-own-side' : ''}`);
   homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
   const homeName = sideBlock(fixture.home, fixture.home_id, false);
   homeSide.appendChild(homeName);
@@ -176,7 +178,7 @@ function buildFixtureCard(fixture, stakes, report) {
   oddsCol.appendChild(oddsBar(fixture.home, fixture.away, fixture));
   matchup.appendChild(oddsCol);
 
-  const awaySide = el('div', 'played-card__side played-card__side--away');
+  const awaySide = el('div', `played-card__side played-card__side--away${ownId && String(fixture.away_id) === ownId ? ' is-own-side' : ''}`);
   const awayName = sideBlock(fixture.away, fixture.away_id, true);
   awaySide.appendChild(awayName);
   awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
@@ -231,7 +233,9 @@ function buildFixtureCard(fixture, stakes, report) {
 /* A completed match: score in the middle, each side's rating after the match
    with the delta the result produced on the outside. */
 function playedCard(match, ratingChanges) {
-  const card = el('div', 'played-card');
+  const ownId = typeof ownClub === 'function' ? ownClub() : null;
+  const isOwn = ownId && (String(match.home_id) === ownId || String(match.away_id) === ownId);
+  const card = el('div', `played-card${isOwn ? ' is-own' : ''}`);
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
   card.appendChild(el('div', 'played-card__date', formatDate(match.date) + (match.round ? ` \u00b7 ${t('played.round', { n: match.round })}` : '')));
@@ -250,10 +254,10 @@ function playedCard(match, ratingChanges) {
   };
 
   const matchup = el('div', 'played-card__matchup');
-  const homeSide = el('div', 'played-card__side played-card__side--home');
+  const homeSide = el('div', `played-card__side played-card__side--home${ownId && String(match.home_id) === ownId ? ' is-own-side' : ''}`);
   homeSide.appendChild(ratingBlock(match.home_id));
   homeSide.appendChild(sideBlock(match.home, match.home_id, false));
-  const awaySide = el('div', 'played-card__side played-card__side--away');
+  const awaySide = el('div', `played-card__side played-card__side--away${ownId && String(match.away_id) === ownId ? ' is-own-side' : ''}`);
   awaySide.appendChild(sideBlock(match.away, match.away_id, true));
   awaySide.appendChild(ratingBlock(match.away_id));
   matchup.appendChild(homeSide);
@@ -312,6 +316,20 @@ function renderMatches(report) {
     state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
     state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
   ));
+  if ((report.model?.matches_remaining ?? 0) > 0) {
+    const actions = el('div', 'matches-actions');
+    if (fixtures.length || firstUpcoming) {
+      const predictBtn = el('button', 'matches-actions__btn', t('matches.action.predict'));
+      predictBtn.type = 'button';
+      predictBtn.addEventListener('click', () => switchView('predict'));
+      actions.appendChild(predictBtn);
+    }
+    const whatIfBtn = el('button', 'matches-actions__btn', t('matches.action.whatif'));
+    whatIfBtn.type = 'button';
+    whatIfBtn.addEventListener('click', () => openTool('whatif'));
+    actions.appendChild(whatIfBtn);
+    holder.appendChild(actions);
+  }
   // A week that is part played gets a heading over each half.
   const both = results.length && fixtures.length;
   if (results.length) {

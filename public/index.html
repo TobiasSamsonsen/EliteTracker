@@ -274,23 +274,23 @@
     </section>
 
     <section id="table" data-section="table">
-      <div class="panel">
-        <div class="panel__head">
-          <div>
-            <h2 id="table-title" data-i18n="table.title">Table</h2>
-            <p data-i18n="table.desc">Pick a club to open its page.</p>
-          </div>
-          <div class="panel__tools">
-            <div class="table-controls">
-              <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Current</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Table</span></button>
-              <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
-              <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
-              <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
+      <div class="table-layout">
+        <div class="panel">
+          <div class="panel__head">
+            <div>
+              <h2 id="table-title" data-i18n="table.title">Table</h2>
+              <p data-i18n="table.desc">Pick a club to open its page.</p>
+            </div>
+            <div class="panel__tools">
+              <div class="table-controls">
+                <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Current</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Table</span></button>
+                <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
+                <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
+                <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
+              </div>
             </div>
           </div>
-        </div>
-        <nav class="tool-links" data-tools="luck runin ladder" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
-        <div class="scroller">
+          <div class="scroller">
           <table class="standings" id="standings" aria-labelledby="table-title">
             <thead>
               <tr>
@@ -353,7 +353,9 @@
             <tbody></tbody>
           </table>
         </div>
-        <div class="legend" id="band-legend"></div>
+          <div class="legend" id="band-legend"></div>
+        </div>
+        <nav class="tool-links tool-links--rail" data-tools="luck runin ladder" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
       </div>
     </section>
 
@@ -405,9 +407,7 @@
             <h2 data-i18n="matches.title">Matches</h2>
             <p data-i18n="matches.desc">Week by week: results so far, and odds and likeliest scorelines for the matches to come.</p>
           </div>
-          <!-- What if in the head's corner, over the count of matches played and left. -->
           <div class="panel__aside">
-            <nav class="tool-links tool-links--head" data-tools="whatif" data-place="top" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
             <div class="label" id="fixture-count"></div>
           </div>
         </div>

@@ -430,8 +430,34 @@ table.standings tbody tr:hover { background: var(--panel-sunk); }
 
 .sort-btn:hover { color: var(--ink); }
 /* A header that is not a button (the bar's) has the same box and padding, so its
-   text starts where the bar does; it only is not clickable. */
-.sort-btn--static { cursor: default; pointer-events: none; }
+   text starts where the bar does; cursor: help so hover/tap tooltips work. */
+.sort-btn--static { cursor: help; }
+
+/* Table layout: on wide desktop (>= 1100px) keep the framed standings panel on
+   the left and stack Explore further in a slim 230px right-hand rail so both
+   sit above the fold. */
+.table-layout { display: grid; gap: var(--space-4); }
+.table-layout > .panel { min-width: 0; }
+@media (min-width: 1100px) {
+  .table-layout {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    align-items: start;
+  }
+  .table-layout table.standings th,
+  .table-layout table.standings td { padding-inline: 0.4rem; }
+  .table-layout table.standings th.club,
+  .table-layout table.standings td.club { padding-inline: 0.5rem; }
+}
+table.standings tbody tr.is-own {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+table.standings tbody tr.is-own .club-btn__name { font-weight: 700; color: var(--accent-ink); }
+.club-btn__star {
+  margin-left: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--accent-ink);
+  flex: none;
+}
 
 #standings thead th.num .sort-btn { justify-content: center; }
 #standings thead th.club .sort-btn { justify-content: flex-start; }
@@ -1332,6 +1358,65 @@ table.standings .zone-divider__wrap::after {
 
 /* ---------- fixtures ---------------------------------------------- */
 
+/* Hybrid flatten on Matches: drop the outer .panel wrapper so each match card
+   sits directly on --paper with a crisp 1px hairline. */
+section[data-section="matches"] > .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+section[data-section="matches"] > .panel > .panel__head {
+  padding: 0 0 var(--space-3);
+  border-bottom: 0;
+}
+section[data-section="matches"] #fixtures { gap: var(--space-2); }
+section[data-section="matches"] #fixtures .played-nav {
+  padding: 0 0 var(--space-2);
+  border-bottom: 0;
+}
+section[data-section="matches"] #fixtures .played-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+section[data-section="matches"] #fixtures .played-card.is-own {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--rule));
+}
+.played-card__side.is-own-side .played-card__team-name {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.matches-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 0 0 var(--space-2);
+}
+.matches-actions__btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.matches-actions__btn:hover { border-color: var(--accent); background: var(--panel-sunk); }
+.matches-actions__btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .matches-actions__btn { min-height: 44px; }
+}
+
 .fixtures { display: flex; flex-direction: column; }
 
 /* Odds bar in fixture cards — reused in both Next Up and team view */
@@ -1362,12 +1447,12 @@ table.standings .zone-divider__wrap::after {
   max-width: 380px;
 }
 
-/* A likeliest scoreline as a pill, as the score chips in What if. */
+/* A likeliest scoreline as an understated inline chip. */
 .fixture__line {
-  padding: 0.15rem 0.6rem;
-  background: var(--panel-sunk);
+  padding: 0.15rem 0.5rem;
+  background: transparent;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ink-muted);
@@ -1628,7 +1713,7 @@ table.standings .zone-divider__wrap::after {
   font-size: 0.8125rem;
   font-weight: 600;
   padding: 0.4rem 1rem;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.12s var(--ease), border-color 0.12s var(--ease);
 }

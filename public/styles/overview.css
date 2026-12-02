@@ -12,13 +12,67 @@ section[data-section="overview"] > .panel {
 
 .overview { display: grid; gap: var(--space-5); padding: 0; }
 
-/* Top bar: division switch on the left, optional "Follow a club" picker on the right. */
+/* Intro stack: division switch, data-written editorial lead, and alphabetical
+   club crest strip for 1-click club access. */
+.overview__intro { display: grid; gap: var(--space-3); }
 .overview__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
+}
+.overview__lead {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  max-width: 72ch;
+}
+.overview-clubs {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+  padding: var(--space-2);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.overview-clubs__btn {
+  appearance: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0.3rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.overview-clubs__btn:hover {
+  background: var(--panel-sunk);
+  border-color: var(--rule);
+  transform: translateY(-1px);
+}
+.overview-clubs__btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.overview-clubs__btn .team-logo { width: 28px; height: 28px; object-fit: contain; }
+.overview-clubs__btn.is-own {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+}
+.overview-clubs__btn.is-own::after {
+  content: "★";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.625rem;
+  line-height: 1;
+  color: var(--accent-ink);
+}
+@media (max-width: 1000px) {
+  .overview-clubs { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
 .overview-div-switch {
   display: inline-flex;
@@ -67,20 +121,6 @@ section[data-section="overview"] > .panel {
 .overview-div-switch__btn[aria-pressed="true"] .overview-div-switch__sub {
   color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
-.overview-club-pick {
-  min-height: 40px;
-  padding: 0.35rem 0.95rem;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.overview-club-pick:hover { border-color: var(--rule-strong); }
-.overview-club-pick:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
 /* Standings snapshot beside Match of the Week + Movers on desktop (stretch to match
    height cleanly with zero empty voids), or full-width 2-column table when finished. */
@@ -243,15 +283,15 @@ section[data-section="overview"] > .panel {
 .overview-card__label { min-width: 0; line-height: 1.5; }
 .overview-card__label .overview-card__open { display: inline; text-align: left; }
 .overview-card__head :is(.overview-card__open, .overview-card__caption) {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-variation-settings: "wdth" 105;
-  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
 }
 /* A caption wraps as a whole (to the next line, with its dot), never mid-phrase. */
-.overview-card__caption { color: var(--ink-faint); white-space: nowrap; }
+.overview-card__caption { color: var(--ink-muted); font-weight: 500; font-size: 0.8125rem; white-space: nowrap; }
 .overview-card__caption::before { content: "\00a0·\00a0"; }
 /* Every figure in the heroes' figure type (.race__value): Archivo stretched
    wide and heavy, tightly set. */
@@ -882,7 +922,18 @@ section[data-section="overview"] > .panel {
   .overview-div-switch { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
   .overview-div-switch__btn { justify-content: center; flex-wrap: wrap; min-height: 44px; padding: 0.35rem 0.5rem; gap: 0.25rem 0.4rem; }
   .overview-div-switch__sub { display: none; }
-  .overview-club-pick { width: 100%; min-height: 44px; }
+  .overview__lead { font-size: 0.875rem; }
+  .overview-clubs {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    gap: 2px;
+    padding: 0.35rem;
+    scrollbar-width: none;
+  }
+  .overview-clubs::-webkit-scrollbar { display: none; }
+  .overview-clubs__btn { flex: 0 0 44px; width: 44px; min-height: 44px; scroll-snap-align: start; }
+  .overview-clubs__btn:hover { transform: none; }
   .overview__main { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .overview__side { gap: var(--space-3); }
   .overview-standings { padding: var(--space-3) var(--space-4); }
@@ -1012,7 +1063,7 @@ section[data-section="overview"] > .panel {
   overflow: auto;
   padding: var(--space-5);
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
 }

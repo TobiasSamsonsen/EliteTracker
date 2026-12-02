@@ -216,7 +216,36 @@ function renderSortHeaders() {
   }
 }
 
+let standingsHeaderTipsBound = false;
+
+/* Attach visible hover/tap tooltips to jargon table headers (Rating, Attack,
+   Defence, xPts, xG +/-, Fix Diff, How it ends) so new visitors can read
+   what each column means without leaving the table. */
+function initStandingsHeaderTips() {
+  if (standingsHeaderTipsBound || typeof document === 'undefined' || typeof attachTip !== 'function') return;
+  const table = $('#standings');
+  if (!table) return;
+  standingsHeaderTipsBound = true;
+  const tips = [
+    ['th[data-sort-col="rating"] .sort-btn', 'table.tip.rating'],
+    ['th[data-sort-col="attack_pct"] .sort-btn', 'table.tip.attack'],
+    ['th[data-sort-col="defence_pct"] .sort-btn', 'table.tip.defence'],
+    ['th[data-sort-col="expected_points"] .sort-btn', 'table.tip.xpts'],
+    ['th[data-sort-col="expected_goals_for"] .sort-btn', 'table.tip.xg'],
+    ['th[data-sort-col="fixture_difficulty"] .sort-btn', 'table.tip.fixdiff'],
+    ['th.season-end .sort-btn', 'table.tip.seasonEnd'],
+  ];
+  for (const [selector, key] of tips) {
+    const target = table.querySelector(selector);
+    if (!target) continue;
+    const label = target.querySelector('.sort-btn__label');
+    if (label) label.classList.add('has-tip');
+    attachTip(target, () => t(key));
+  }
+}
+
 function renderStandings(report) {
+   initStandingsHeaderTips();
    const body = $('#standings tbody');
    body.replaceChildren();
 
@@ -292,11 +321,14 @@ function dividerRow(boundary) {
      return tr;
    }
 
+  const ownId = typeof ownClub === 'function' ? ownClub() : null;
   const sorted = sortedStandings(rows);
   for (let visualIndex = 0; visualIndex < sorted.length; visualIndex++) {
     const row = sorted[visualIndex];
     const zone = zoneFor(bands, row.position);
     const tr = el('tr');
+    const isOwn = ownId && String(row.team_id) === ownId;
+    if (isOwn) tr.classList.add('is-own');
     const band = bandFor(bands, row.position);
 
     const position = el('td', 'pos');
@@ -321,6 +353,7 @@ function dividerRow(boundary) {
     const crest = teamLogo(row.team_id, row.team, true);
     if (crest) clubButton.appendChild(crest);
     clubButton.appendChild(el('span', 'club-btn__name', row.team));
+    if (isOwn) clubButton.appendChild(el('span', 'club-btn__star', '★'));
     clubButton.addEventListener('click', (event) => {
       event.stopPropagation();
       openTeamView(row.team_id, row.team);

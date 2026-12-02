@@ -179,6 +179,39 @@ function populateCompare(report) {
   }
 }
 
+/* Pick a club's closest neighbour in the table (1 place above, or 1 below if 1st),
+   falling back to the nearest Elo rating across both divisions. */
+function closestRivalFor(teamId, report) {
+  const id = String(teamId);
+  const table = [...(report?.table || [])].sort((a, b) => a.position - b.position);
+  const idx = table.findIndex((r) => String(r.team_id) === id);
+  if (idx >= 0 && table.length >= 2) {
+    return table[idx > 0 ? idx - 1 : 1];
+  }
+  const clubs = allTeams();
+  const me = clubs.find((c) => String(c.team_id) === id);
+  const others = clubs.filter((c) => String(c.team_id) !== id);
+  if (!others.length) return null;
+  if (!me) return others[0];
+  return others.reduce((best, cur) => (Math.abs(cur.rating - me.rating) < Math.abs(best.rating - me.rating) ? cur : best));
+}
+
+/* Open Compare pre-loaded with `teamId` vs `rivalId` (or its closest rival). */
+function openCompareWith(teamId, rivalId) {
+  const report = state.reports?.[state.league];
+  if (!report) return;
+  populateCompare(report);
+  const a = $('#compare-a');
+  const b = $('#compare-b');
+  if (!a || !b) return;
+  const targetA = String(teamId);
+  const rival = rivalId ? { team_id: rivalId } : closestRivalFor(teamId, report);
+  const targetB = rival ? String(rival.team_id) : b.value;
+  if ([...a.options].some((o) => o.value === targetA)) a.value = targetA;
+  if (targetB && targetB !== targetA && [...b.options].some((o) => o.value === targetB)) b.value = targetB;
+  switchView('compare');
+}
+
 let compareMenuEl = null;
 let compareMenuFocusCleanup = null;
 let compareMenuActiveIndex = -1;

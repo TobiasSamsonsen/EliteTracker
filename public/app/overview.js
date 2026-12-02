@@ -497,8 +497,7 @@ function overviewStandingsCard(report, { full = false } = {}) {
   return card;
 }
 
-/* Top bar on Overview: inline division switch (Eliteserien | OBOS-ligaen) and,
-   when the reader has not starred a club yet, a 1-click club picker. */
+/* Top bar on Overview: inline division switch (Eliteserien | OBOS-ligaen). */
 function overviewTopBar(activeReport) {
   const bar = el('div', 'overview__bar');
   const nav = el('div', 'overview-div-switch');
@@ -523,27 +522,70 @@ function overviewTopBar(activeReport) {
     nav.appendChild(btn);
   }
   bar.appendChild(nav);
-
-  if (!ownClub() && activeReport?.table?.length) {
-    const pick = el('select', 'overview-club-pick');
-    pick.setAttribute('aria-label', t('overview.followClubLabel'));
-    const placeholder = el('option', '', t('overview.followClub'));
-    placeholder.value = '';
-    pick.appendChild(placeholder);
-    const clubs = [...activeReport.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
-    for (const row of clubs) {
-      const opt = el('option', '', row.team);
-      opt.value = String(row.team_id);
-      pick.appendChild(opt);
-    }
-    pick.addEventListener('change', () => {
-      if (!pick.value) return;
-      setOwnClub(pick.value);
-      renderOverview();
-    });
-    bar.appendChild(pick);
-  }
   return bar;
+}
+
+/* Compact data-written 1-line editorial lead answering both "what is this site?"
+   and "what is the headline story right now?" in one sentence. */
+function overviewEditorialLead(report) {
+  if (!report?.table?.length) return null;
+  const rows = [...report.table].sort((a, b) => a.position - b.position);
+  const leader = rows[0];
+  const remaining = report.model?.matches_remaining ?? 0;
+  const played = (report.results || []).filter((m) => m.home_goals != null).length;
+  const sims = num(report.model?.simulations || 50000);
+  let text;
+  if (remaining === 0) {
+    text = t('overview.lead.finished', {
+      leader: leader.team,
+      league: report.league.name,
+      season: report.league.season,
+      points: num(leader.points),
+      played: num(played),
+    });
+  } else if (played === 0) {
+    text = t('overview.lead.preseason', {
+      league: report.league.name,
+      season: report.league.season,
+      remaining: num(remaining),
+      sims,
+    });
+  } else {
+    text = t('overview.lead.live', {
+      leader: leader.team,
+      league: report.league.name,
+      points: num(leader.points),
+      remaining: num(remaining),
+      sims,
+    });
+  }
+  return el('p', 'overview__lead', text);
+}
+
+/* Quick-pick alphabetical club crest strip at the top of Overview for all
+   visitors: 1-click shortcut directly to every club page in the active division. */
+function overviewClubStrip(report) {
+  if (!report?.table?.length) return null;
+  const nav = el('nav', 'overview-clubs');
+  nav.setAttribute('aria-label', t('overview.clubStripLabel'));
+  const ownId = ownClub();
+  const clubs = [...report.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
+  for (const row of clubs) {
+    const isOwn = ownId && String(row.team_id) === ownId;
+    const btn = el('button', `overview-clubs__btn${isOwn ? ' is-own' : ''}`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', row.team);
+    const crest = teamLogo(row.team_id, row.team, true);
+    if (crest) {
+      crest.alt = '';
+      crest.setAttribute('aria-hidden', 'true');
+      btn.appendChild(crest);
+    }
+    attachTip(btn, `<b>${esc(row.team)}</b> · ${rankText(row.position)} · ${num(Math.round(row.rating))}`);
+    btn.addEventListener('click', () => openTeamView(row.team_id, row.team));
+    nav.appendChild(btn);
+  }
+  return nav;
 }
 
 function overviewDivision(report) {
@@ -1164,7 +1206,15 @@ function renderOverview() {
   const activeSlug = state.reports[state.league] ? state.league : OVERVIEW_DIVISIONS.find((slug) => state.reports[slug]);
   const activeReport = activeSlug ? state.reports[activeSlug] : null;
   const blocks = [];
-  if (activeReport) blocks.push(overviewTopBar(activeReport));
+  if (activeReport) {
+    const head = el('div', 'overview__intro');
+    head.appendChild(overviewTopBar(activeReport));
+    const lead = overviewEditorialLead(activeReport);
+    if (lead) head.appendChild(lead);
+    const strip = overviewClubStrip(activeReport);
+    if (strip) head.appendChild(strip);
+    blocks.push(head);
+  }
   const own = overviewOwnClub();
   if (own) blocks.push(own);
   const predict = overviewPredict();
@@ -1220,7 +1270,9 @@ function placeToolLinks() {
       nav.toolHead = nav.classList.contains('tool-links--head');
       nav.before(nav.toolHome);
     }
-    const panel = nav.toolHome.parentElement.closest('.panel');
+    const panel = nav.toolHome.parentElement.closest('.panel')
+      || nav.toolHome.parentElement.closest('section')?.querySelector('.panel');
+    if (!panel) continue;
     const pill = phone && nav.dataset.place === 'top';
     nav.classList.toggle('tool-links--pill', pill);
     const foot = phone ? !pill : nav.dataset.placeWide === 'foot';

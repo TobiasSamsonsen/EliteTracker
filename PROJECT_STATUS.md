@@ -4433,7 +4433,12 @@ Asked whether the referee view should show rating change against the expected ra
   - Moved the Predict newcomer invite below the division (de-bannered, no `NYTT` pill) and surfaced the Explore strip on both desktop (4×2 grid) and mobile (horizontal snap-scroll).
   - Updated navigation: `Utforsk` and `Predict` prioritized ahead of `Sluttabell` on desktop; `Utforsk` moved into the mobile bottom bar with `Predict` #1 in `Mer`.
   - Verified: `554` Python tests, `205` JS tests, `0` mobile-audit findings (`360px`–`1280px`).
+- **Done in pass 2 on `ui/editorial-overview`:**
+  - **Overview:** Added a data-written 1-line editorial lead (leader/champion + Elo & `50 000` simulations) and an alphabetical 16-club quick-pick crest strip at the top for all visitors (1-click club access, starred-club badge, horizontal snap-scroll on mobile); removed the raw `<select>` club picker and fixed `.share-sheet__panel` `border-radius: 999px` → `var(--radius)`.
+  - **Club page (Team):** Hybrid-flattened outer `.panel` and lifted sections/stat tiles directly onto `--panel` cards on `--paper` (removed `--panel-sunk` wells); added a `Compare` quick-action beside Follow & Share (`openCompareWith` pre-loaded against closest rival), a `Keep exploring [Club]` footer hub (`Compare`, `Race lines`, `Luck`, `What if`, `Predict`), and a plain-language tooltip on the Elo rating.
+  - **Table:** Kept the framed `.panel` for dense standings, moved `Explore further` (`Flaks`, `Innspurt`, `Stigen`) into a slim 230 px right-hand side rail at `>= 1100px` so both sit above the fold; added visible hover/tap tooltips (`attachTip`) on `Rating`, `Attack`, `Defence`, `xPts`, `xG +/-`, `Fix Diff`, and `How it ends`; highlighted the user's starred club (`is-own` + `★`).
+  - **Matches:** Hybrid-flattened outer `.panel` so match cards sit cleanly on `--paper`, replaced the tucked header thumbnail with a quiet round action bar (`Tip this round in Predict →` / `Test scenarios in What if →`), softened scoreline pills, and highlighted the starred club's matches.
+  - **Pill & eyebrow diet:** Softened repetitive uppercase `.label` eyebrows on Overview, Team, Matches, and Explore-further into sentence-case headings and converted secondary navigation buttons (`.team-mini__full`) to understated accent-ink links.
 - **Next steps to continue on `ui/editorial-overview`:**
-  - Extend the no-cards-within-cards and visual-hierarchy pass to the remaining views (Table, Matches, Team, Explore, Predict).
-  - Tighten natural cross-links into Predict and What-if from Matches and Table.
+  - Extend the de-AI / visual-hierarchy pass to `Explore` and `Predict` (remaining `--panel-sunk` wells and gradients in `predict.css`).
   - Re-check Umami stats (bounce rate, visit duration, Explore/Predict discovery) once merged and deployed.

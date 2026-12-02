@@ -66,9 +66,19 @@ function renderTeamView(report) {
   if (summaryHead) summaryHead.prepend(back);
   else content.prepend(back);
   // Shared as the club's card (share.js) while it plays in the season shown,
-  // else as the link; beside "Make this your club", the club's other action.
+  // else as the link; beside "Make this your club" and Compare.
   const clubActions = content.querySelector('.team-summary__actions');
-  if (clubActions) clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
+  if (clubActions) {
+    const compareBtn = el('button', 'team-summary__compare');
+    compareBtn.type = 'button';
+    compareBtn.title = t('team.compare');
+    compareBtn.setAttribute('aria-label', t('team.compare'));
+    compareBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    compareBtn.appendChild(el('span', 'team-summary__compare-words', t('team.compare')));
+    compareBtn.addEventListener('click', () => openCompareWith(teamId));
+    clubActions.appendChild(compareBtn);
+    clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
+  }
 
   const tabs = TEAM_TABS.filter(([key]) => key !== 'forecast' || (row && report.model?.matches_remaining > 0));
   if (!tabs.some(([key]) => key === state.teamTab)) state.teamTab = 'overview';
@@ -111,6 +121,7 @@ function renderTeamView(report) {
       safeRender(() => renderTeamPerformanceHistory(teamId, content, report), 'performance');
       if (career?.seasons?.length) safeRender(() => renderSeasonBySeason(career, teamId, content, report), 'seasons');
     }
+    safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, content), 'exploreHub');
   };
   for (const [key, label] of tabs) {
     const button = el('button', '', t(label));
@@ -212,7 +223,10 @@ function renderTeamSummary(teamId, row, career, report, container) {
     ratingLine.appendChild(trendEl);
   }
   const rating = Math.round(row?.rating || career?.current_rating || 0);
-  ratingLine.appendChild(el('span', 'team-summary__rating', String(rating)));
+  const ratingEl = el('span', 'team-summary__rating has-tip', String(rating));
+  ratingEl.tabIndex = 0;
+  attachTip(ratingEl, () => t('team.ratingTip'));
+  ratingLine.appendChild(ratingEl);
   ratingBlock.appendChild(ratingLine);
   // Rank by rating across both divisions, like the ladder
   const allTeams = state.reports
@@ -239,6 +253,45 @@ function renderTeamSummary(teamId, row, career, report, container) {
 
   card.appendChild(header);
   container.appendChild(card);
+}
+
+/* Outgoing exploration hub at the bottom of the club page: turns club visits
+   (75 % of early interactions) into natural hops to Compare, Explore, and Predict. */
+function renderTeamExploreHub(teamId, teamName, row, report, container) {
+  const live = (report.model?.matches_remaining ?? 0) > 0;
+  const rival = closestRivalFor(teamId, report);
+  const hasUpcoming = live && (report.fixtures || []).some(
+    (f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId)
+  );
+  const links = [];
+  if (rival) {
+    links.push({
+      label: t('team.hub.compare', { rival: rival.team }),
+      go: () => openCompareWith(teamId, rival.team_id),
+    });
+  }
+  links.push({ label: t('team.hub.races'), go: () => openTool('races') });
+  links.push({ label: t('team.hub.luck'), go: () => openTool('luck') });
+  if (live) {
+    links.push({ label: t('team.hub.whatif'), go: () => openTool('whatif') });
+  }
+  if (hasUpcoming) {
+    links.push({ label: t('team.hub.predict'), go: () => switchView('predict') });
+  }
+  if (!links.length) return;
+  const hub = el('nav', 'team-hub');
+  hub.setAttribute('aria-label', t('team.hub.title', { team: teamName }));
+  hub.appendChild(el('h3', 'team-hub__title', t('team.hub.title', { team: teamName })));
+  const rowEl = el('div', 'team-hub__links');
+  for (const item of links) {
+    const btn = el('button', 'team-hub__link');
+    btn.type = 'button';
+    btn.append(el('span', '', item.label), el('span', 'team-hub__arrow', '→'));
+    btn.addEventListener('click', item.go);
+    rowEl.appendChild(btn);
+  }
+  hub.appendChild(rowEl);
+  container.appendChild(hub);
 }
 
 /* The overview's first screen, after the club app's: what is next and how the

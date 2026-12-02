@@ -768,6 +768,28 @@ body.has-scenario { overflow: hidden; }
    on a phone (placeToolLinks), so there the view's own content comes first.
    Cards keep one width, so one or two do not stretch across the panel. */
 .tool-links { display: grid; justify-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--rule); }
+.tool-links > .label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
+}
+.tool-links--rail {
+  justify-items: stretch;
+  padding: 0;
+  border: 0;
+}
+.tool-links--rail .tool-links__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.tool-links--rail .overview-tool { width: 100%; }
+@media (min-width: 1100px) {
+  .tool-links--rail .tool-links__list { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+}
 .tool-links__list { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-4); width: 100%; }
 .tool-links .overview-tool { width: 20rem; max-width: 100%; }
 .tool-links [hidden] { display: none; }
