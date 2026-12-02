@@ -86,7 +86,7 @@ section[data-section="team"] > .panel {
 }
 
 #team-content { display: grid; gap: var(--space-4); padding: 0; }
-.team-tab-body { display: grid; gap: var(--space-4); }
+.team-tab-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 
 /* Unified FotMob-style club header card with subtle ambient club-color wash. */
 .team-header {
@@ -108,10 +108,11 @@ section[data-section="team"] > .panel {
   flex-direction: column;
   gap: 0.9rem;
 }
+/* The tabs share the card's full width in equal parts, edge to edge. */
 .team-tabs {
   display: flex;
-  gap: var(--space-5);
-  padding-inline: var(--space-5);
+  gap: 0;
+  padding-inline: 0;
   border-top: 1px solid var(--rule);
   background: transparent;
   overflow-x: auto;
@@ -127,8 +128,11 @@ section[data-section="team"] > .panel {
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
-  padding: 0.8rem 0;
+  flex: 1 1 0;
+  min-width: max-content;
+  padding: 0.8rem 0.5rem;
   min-height: 44px;
+  text-align: center;
   white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s var(--ease);
@@ -144,22 +148,6 @@ section[data-section="team"] > .panel {
   height: 2.5px;
   border-radius: 2px 2px 0 0;
   background: var(--accent);
-}
-.team-forecast-preview__list { display: grid; gap: var(--space-3); }
-.team-forecast-preview__item { display: grid; gap: 0.35rem; }
-.team-forecast-preview__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  font-size: 0.8125rem;
-  color: var(--ink-muted);
-}
-.team-forecast-preview__row b {
-  font-family: var(--display);
-  font-weight: 800;
-  font-size: 1rem;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
 .team-outlook .team-stats { border: 0; border-radius: var(--radius-sm); }
 .team-stakes > .label {
@@ -249,36 +237,34 @@ section[data-section="team"] > .panel {
   background: var(--panel-sunk);
   border-color: var(--rule);
 }
-/* On a phone the star and compare stand as compact icons beside share. */
+/* On a phone the header is the pre-refresh layout, back, crest and name on one row,
+   the rating and its rank under them, with the three actions (your club, compare,
+   share) stacked down the right edge beside both rows, so the name keeps the width.
+   Every button there is the same 36px square, in the back button's style. */
 @media (max-width: 760px) {
   .team-summary { padding: var(--space-4); }
   .team-summary__name-block { gap: 0.25rem; }
   .team-summary__own-words,
   .team-summary__compare-words { display: none; }
-  .team-summary__actions { margin-top: 0; }
-  .team-summary__own { padding: 0.25rem 0.6rem; font-size: 1rem; line-height: 1; }
 
-  /* Three-row mobile header: back, crest and full-width club name on row 1 so
-     long names never break mid-word; rating on row 2; 44px action buttons on row 3. */
   .team-summary .team-summary__header {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "back crest name"
-      "rating rating rating"
-      "actions actions actions";
+      "back crest name actions"
+      "rating rating rating actions";
     align-items: center;
-    gap: 0.65rem 0.6rem;
+    gap: 0.75rem 0.5rem;
   }
-  .team-summary__header > .team-back { grid-area: back; }
-  .team-summary__header > .team-logo--large { grid-area: crest; width: 44px; height: 44px; }
+  .team-summary__header > .team-back { grid-area: back; width: 36px; height: 36px; }
+  .team-summary__header > .team-logo--large { grid-area: crest; width: 36px; height: 36px; }
   .team-summary__header .team-summary__name-block { display: contents; }
   .team-summary__header .team-summary__name {
     grid-area: name;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     line-height: 1.15;
     white-space: normal;
-    overflow-wrap: normal;
+    overflow-wrap: normal; /* whole words only: fitClubName (team.js) sizes a long word to fit */
     word-break: normal;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -286,23 +272,28 @@ section[data-section="team"] > .panel {
   }
   .team-summary__header .team-summary__actions {
     grid-area: actions;
-    justify-self: start;
+    flex-direction: column;
+    align-self: start;
     margin: 0;
-    gap: 0.5rem;
+    gap: 0.3rem;
   }
   .team-summary__header .team-summary__rating-block {
     grid-area: rating;
-    align-items: flex-start;
     margin-left: 0;
   }
-  .team-summary__actions > :is(.team-summary__own, .team-summary__compare, .share-btn) {
+  .team-summary__actions > :is(.team-summary__own, .team-summary__compare),
+  .team-summary .team-summary__actions > .share-btn {
     display: inline-grid;
     place-items: center;
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
     min-height: 0;
     padding: 0;
-    border-radius: 999px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--panel-sunk);
+    font-size: 1rem;
+    line-height: 1;
   }
 }
 
@@ -440,10 +431,24 @@ section[data-section="team"] > .panel {
 .team-last__item .team-logo { width: 1.75rem; height: 1.75rem; }
 
 .team-overview,
-.team-forecast { display: grid; gap: var(--space-4); }
+.team-forecast { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .team-col-main,
 .team-col-side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .team-overview > .team-col-main > .team-glance { grid-template-columns: minmax(0, 1fr); }
+/* Below two columns the cards run in one list, in the order a phone reader wants:
+   the standing tiles, attack and defence, then the matches, the table and the
+   history, the full results last. */
+@media (max-width: 959px) {
+  .team-overview > .team-col-main,
+  .team-overview > .team-col-side { display: contents; }
+  .team-overview .team-stats:not(.team-stats--xg) { order: 1; }
+  .team-overview .team-stats--xg { order: 2; }
+  .team-overview .team-glance { order: 4; }
+  .team-overview .team-mini-card { order: 5; }
+  .team-overview .team-positions-card { order: 6; }
+  .team-overview .team-split { order: 7; }
+  .team-overview .team-results-card { order: 8; }
+}
 @media (min-width: 960px) {
   .team-overview {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -619,30 +624,23 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   font-size: 0.9375rem;
 }
 .team-match:last-child { border-bottom: 0; }
-/* The forecast tab's fixtures: the likeliest scores between the opponent and
-   the odds. On a desktop the odds bar takes the larger share of the room the
-   name leaves, never under its usual 13rem; the scores keep a fixed column
-   (three pills of two-digit chances fit), so the bars line up row to row. */
+/* The forecast tab's fixtures: the likeliest scores are the detail of the odds, so
+   they hang under the odds bar, starting where it starts. The date, venue and
+   opponent stand centred beside both lines; the bar keeps the width a separate
+   scores column used to take, and lines up row to row. */
 .team-match--lines { grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) auto auto; }
 .team-match__lines { display: flex; gap: 0.3rem; }
 @media (min-width: 761px) {
-  .team-match--lines { grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) 13rem minmax(13rem, 1.5fr); }
-  .team-match--lines .team-match__lines { justify-content: flex-end; }
-  .team-match--lines .team-match__odds { width: auto; }
-}
-/* A narrow desktop has no room for a scores column beside the name: the
-   scores go under the name, and the bar keeps the right-hand side. */
-@media (min-width: 761px) and (max-width: 1099px) {
   .team-match--lines {
-    grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) minmax(13rem, 1.5fr);
-    grid-template-areas: "date venue opp odds" "date venue lines odds";
-    row-gap: 0.35rem;
+    grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) minmax(16rem, 1.5fr);
+    grid-template-areas: "date venue opp odds" "date venue opp lines";
+    row-gap: 0.45rem;
   }
-  .team-match--lines .team-match__date { grid-area: date; }
-  .team-match--lines .team-match__venue { grid-area: venue; }
-  .team-match--lines .team-match__opponent { grid-area: opp; }
+  .team-match--lines .team-match__date { grid-area: date; align-self: center; }
+  .team-match--lines .team-match__venue { grid-area: venue; align-self: center; }
+  .team-match--lines .team-match__opponent { grid-area: opp; align-self: center; }
+  .team-match--lines .team-match__odds { grid-area: odds; width: auto; }
   .team-match--lines .team-match__lines { grid-area: lines; justify-content: flex-start; }
-  .team-match--lines .team-match__odds { grid-area: odds; }
 }
 .team-match__date { font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .team-match__venue { justify-self: center; }
@@ -702,7 +700,8 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
     grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto;
     grid-template-areas: "venue crest opp result" "venue crest date result" ". . lines lines";
   }
-  .team-match__lines { grid-area: lines; margin-top: 0.35rem; }
+  /* Right-aligned, so the scores end under the end of the odds bar they belong to. */
+  .team-match__lines { grid-area: lines; margin-top: 0.35rem; justify-content: flex-end; }
 }
 
 /* Matches: a part-played week puts a clean sentence-case heading over its results and fixtures. */
@@ -765,7 +764,7 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   background: var(--panel);
   display: flex;
   flex-direction: column-reverse; /* dt first in the markup, value on top */
-  justify-content: flex-end;
+  justify-content: center; /* the pair sits mid-tile, not at the top of it */
   align-items: center;
   gap: 0.2rem;
   padding: 0.85rem 0.5rem;
@@ -830,6 +829,10 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 }
 .team-hub__card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .team-hub__card .explore-card__thumb {
+  /* An inline-SVG thumb (Flaks) otherwise keeps its intrinsic width, and with
+     its 16:9 ratio grows three times as tall as the other cards. */
+  width: 100%;
+  height: auto;
   margin: 0;
   border-radius: 8px;
   background: var(--thumb-bg);
@@ -1104,6 +1107,7 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 .team-grid-row__cell--empty { color: transparent; }
 /* A phone's few cells stay cells, not slabs, with room for their figures. */
 .team-grid-row--roomy .team-grid-row__cell-wrap { flex: 0 0 3.25rem; }
+.team-grid-row--roomy.team-grid-row--fill .team-grid-row__cell-wrap { flex: 1 1 0; }
 .team-grid-row--roomy .team-grid-row__cell { height: 2rem; font-size: 0.75rem; letter-spacing: 0; }
 .team-grid-row--roomy .team-grid-row__pos { font-size: 0.6875rem; }
 

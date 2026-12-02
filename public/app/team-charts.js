@@ -449,7 +449,7 @@ function drawTeamChart(career) {
   lastTeamChart = { career, chart, narrow };
   const width = narrow ? Math.round(box) : 940;
   const height = narrow ? 220 : 260;
-  const pad = narrow ? { top: 14, right: 8, bottom: 28, left: 36 } : { top: 14, right: 16, bottom: 30, left: 46 };
+  const pad = narrow ? { top: 14, right: 8, bottom: 36, left: 36 } : { top: 14, right: 16, bottom: 38, left: 46 };
   const plotWidth = width - pad.left - pad.right;
   const plotHeight = height - pad.top - pad.bottom;
 

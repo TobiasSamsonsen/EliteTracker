@@ -2,7 +2,6 @@
 @media (max-width: 760px) {
   /* Team summary: stack header elements */
   .team-summary__header { flex-wrap: wrap; gap: 0.5rem; }
-  .team-summary { padding-top: 0.5rem; }
   .team-back { margin-bottom: 0; }
   .team-logo--large { width: 56px; height: 56px; }
   /* The rating with its rank beside it, the xG form line under both: two
@@ -61,11 +60,11 @@
   /* The page gutter is the only side margin now the panel is flattened. */
   #team-content { padding: 0.5rem 0; grid-template-columns: minmax(0, 1fr); }
   #team-content > *, .team-overview > * { min-width: 0; max-width: 100%; }
-  .team-section { padding: 1rem 0.75rem; }
+  /* One inner gutter for every club-page card, so their titles and rows line up. */
+  .team-section, .team-card, .team-hub { padding: 1rem; }
   /* The glance holds its own cards: no second layer of padding around them. */
   .team-section.team-glance { padding: 0; background: none; border: 0; box-shadow: none; }
-  .team-summary { padding-inline: 0.75rem; }
-  .team-tabs { max-width: none; margin-inline: 0.75rem; }
+  .team-tabs { max-width: none; margin-inline: 0; }
   .team-grid-row__cell { font-size: 0.5rem; letter-spacing: -0.04em; }
   /* Start is end minus change: the phone keeps the two that carry news. */
   .season-row-compact__rating-start { display: none; }

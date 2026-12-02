@@ -613,6 +613,17 @@ function overviewClubStrip(report, { activeTeamId = null } = {}) {
     btn.addEventListener('click', () => openTeamView(row.team_id, row.team));
     nav.appendChild(btn);
   }
+  // On a phone the strip scrolls: bring the club whose page this is into the middle
+  // of it once it is on the page, or Viking's crest is marked out of sight.
+  if (activeId) {
+    requestAnimationFrame(() => {
+      const current = nav.querySelector('.is-current');
+      if (!current || nav.scrollWidth <= nav.clientWidth) return;
+      const box = current.getBoundingClientRect();
+      const strip = nav.getBoundingClientRect();
+      nav.scrollLeft += box.left - strip.left - (strip.width - box.width) / 2;
+    });
+  }
   return nav;
 }
 

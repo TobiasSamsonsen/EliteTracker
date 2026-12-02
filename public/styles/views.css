@@ -1653,6 +1653,11 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   max-width: 400px;
   flex: 1 1 300px;
 }
+/* In the Kamper list an upcoming match's bar stays short, so its teams sit
+   near where a played match's teams sit around the score. */
+@media (min-width: 761px) {
+  section[data-section="matches"] .matches-card .fixture__odds-col { flex: 0 0 168px; min-width: 0; }
+}
 
 .fixture__mods {
   margin-top: 0.35rem;
@@ -1768,11 +1773,11 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   }
   .played-card__side .team-logo { width: 28px; height: 28px; }
 
-  /* Played Results and Next Up: crest only, and a bigger one. The name
+  /* Played Results, the Kamper list and Next Up: crest only, and a bigger one. The name
      button stays, stretched invisibly over the crest, so a tap still opens
      the club, focus rings the crest and a screen reader still reads the name. */
-  :is(#played-results, #whatif-list, #team-content) .played-card__team { position: relative; }
-  :is(#played-results, #whatif-list, #team-content) .played-card__team .played-card__team-name {
+  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team { position: relative; }
+  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name {
     position: absolute;
     inset: 0;
     max-width: none;
@@ -2117,6 +2122,14 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   .played-card__score { font-size: 1.125rem; }
   .played-card__rating-value { font-size: 0.9375rem; }
   .played-card__delta { font-size: 0.75rem; }
+  /* The Kamper list, crests only: the row spreads over the card's width, each
+     rating out at its edge, crest and score larger around the middle. */
+  section[data-section="matches"] #fixtures .played-card__matchup { gap: 0.75rem; }
+  section[data-section="matches"] #fixtures .played-card__side { gap: 0.75rem; }
+  section[data-section="matches"] #fixtures .played-card__side--home .played-card__rating { margin-right: auto; }
+  section[data-section="matches"] #fixtures .played-card__side--away .played-card__rating { margin-left: auto; }
+  section[data-section="matches"] #fixtures .played-card__side .team-logo { width: 40px; height: 40px; }
+  section[data-section="matches"] #fixtures .played-card__score { font-size: 1.375rem; }
 
   .compare__team { padding: 0.6rem 0.7rem; gap: 0.4rem; }
   .compare__team .team-logo { width: 36px; height: 36px; }
@@ -2268,6 +2281,7 @@ section[data-section="model"] > .panel.model-card > .panel__head {
   padding: 0;
 }
 .model-spec__group {
+  margin: 0; /* the grid's gap is the only space between the three groups */
   border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--panel);
@@ -2421,3 +2435,5 @@ footer a { color: var(--ink); }
   .model-flow .steps li { border-left: 0; padding: var(--space-3) 0; border-top: 1px solid var(--rule); }
   .model-flow .steps li:first-child { border-top: 0; }
 }
+/* Ukens kamp in the Kamper sidebar: each side's pre-match chance on one line. */
+.matches-aside .overview-match__sub { white-space: nowrap; }

@@ -69,7 +69,9 @@
       const underline = group.matches(UNDERLINE);
       const rect = group.getBoundingClientRect();
       const width = fit ? box.width : thumb.offsetWidth;
-      const x = box.left - rect.left - group.clientLeft + (box.width - width) / 2;
+      // The pill lives inside the group, so in a group that scrolls (the club strip on a
+      // phone) its place is the button's place in the scrolled content, not on screen.
+      const x = box.left - rect.left - group.clientLeft + group.scrollLeft + (box.width - width) / 2;
       const last = placed.get(thumb);
       if (last && last.target === target && Math.abs(last.x - x) < 0.5 && Math.abs(last.width - width) < 0.5) continue;
       const now = performance.now();

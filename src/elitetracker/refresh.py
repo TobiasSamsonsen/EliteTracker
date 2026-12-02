@@ -260,7 +260,10 @@ def main(argv: list[str] | None = None) -> int:
     added = update_xg(load_matches(args.root / f"eliteserien_{season}_matches.json"))
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
-    update_upcoming_referees(load_matches(args.root / f"eliteserien_{season}_matches.json"))
+    # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default
+    # root); a refresh run on another root, a test's tmp folder, never touches the real file.
+    update_upcoming_referees(load_matches(args.root / f"eliteserien_{season}_matches.json"),
+                             args.root.parent / "referees_upcoming.json")
     if _in_ci() and not args.obos_xg:
         # Sofascore refuses GitHub's runner ranges outright, so a scheduled run
         # would ask, be told no, and ask again in half an hour -- 48 pointless

@@ -87,8 +87,10 @@ section[data-section="overview"] > .panel {
 @media (max-width: 1000px) {
   .overview-clubs { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 }
+/* Two equal segments; every part centred on one line (dot, name, round). */
 .overview-div-switch {
-  display: inline-flex;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
   gap: 2px;
   padding: 3px;
   background: var(--panel);
@@ -97,40 +99,52 @@ section[data-section="overview"] > .panel {
 }
 .overview-div-switch__btn {
   appearance: none;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: center;
+  /* Name and round share one baseline; the row sits mid-button. */
+  align-content: center;
   align-items: baseline;
-  gap: 0.5rem;
-  min-height: 36px;
-  padding: 0.35rem 0.85rem;
+  column-gap: 0.7rem;
+  min-height: 38px;
+  padding: 0.35rem 0.9rem;
+  line-height: 1.2;
+  white-space: nowrap;
   border: 0;
   border-radius: 8px;
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
+  font-size: 0.875rem; /* the name's size, so the dot's 1cap below is the name's cap height */
   cursor: pointer;
   transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
+/* The dot stands on the baseline, then rises to centre on the capitals: the
+   names start with a bold capital, and a dot centred on the lowercase letters
+   (or on the line box) reads as sitting low. */
 .overview-div-switch__btn::before {
+  --dot: 0.5rem;
   content: "";
-  width: 0.5rem;
-  height: 0.5rem;
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
   background: var(--ink-faint);
-  align-self: center;
-  flex: none;
+  align-self: baseline;
+  transform: translateY(calc((var(--dot) - 0.7em) / 2));
+  transform: translateY(calc((var(--dot) - 1cap) / 2));
 }
 .overview-div-switch__btn[data-tier="1"]::before { background: var(--tier-1); }
 .overview-div-switch__btn[data-tier="2"]::before { background: var(--tier-2); }
-.overview-div-switch__name { font-size: 0.875rem; font-weight: 700; }
-.overview-div-switch__sub { font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.overview-div-switch__name { font-size: 1em; font-weight: 700; }
+.overview-div-switch__sub { font-size: 0.75rem; font-weight: 500; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .overview-div-switch__btn:hover { color: var(--ink); }
 .overview-div-switch__btn[aria-pressed="true"] {
   background: var(--accent);
   color: var(--on-accent);
 }
-.overview-div-switch__btn[aria-pressed="true"]::before {
-  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.45);
-}
+/* On the accent pill a division's own colour (Eliteserien's blue above all) all
+   but vanishes, so the chosen division's dot turns solid white. */
+.overview-div-switch__btn[aria-pressed="true"]::before { background: var(--on-accent); }
 .overview-div-switch__btn[aria-pressed="true"] .overview-div-switch__sub {
   color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
@@ -993,8 +1007,25 @@ section[data-section="overview"] > .panel {
 @media (max-width: 760px) {
   .overview { padding: 0; gap: var(--space-4); }
   .overview__bar { gap: var(--space-2); }
-  .overview-div-switch { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-  .overview-div-switch__btn { justify-content: center; flex-wrap: wrap; min-height: 44px; padding: 0.35rem 0.5rem; gap: 0.25rem 0.4rem; }
+  .overview__bar, .overview-div-switch { width: 100%; }
+  /* On a phone it is the site's standard switch (as Tabell / Styrke / Prognose):
+     one slim 40px bar, dot and name on one line. The round goes; the sentence
+     right under the switch already says how far the season has come. */
+  .overview-div-switch {
+    height: 40px;
+    padding: 2px;
+    background: var(--panel-sunk);
+  }
+  .overview-div-switch__btn {
+    grid-template-columns: auto auto;
+    column-gap: 0.45rem;
+    min-height: 0;
+    padding: 0 0.5rem;
+    border-radius: 7px;
+  }
+  .overview-div-switch__btn { font-size: 0.8125rem; }
+  .overview-div-switch__btn::before { --dot: 0.4375rem; }
+  .overview-div-switch__name { font-weight: 600; }
   .overview-div-switch__sub { display: none; }
   .overview__lead { font-size: 0.875rem; }
   .overview-clubs {
@@ -1003,6 +1034,9 @@ section[data-section="overview"] > .panel {
     scroll-snap-type: x proximity;
     gap: 2px;
     padding: 0.35rem;
+    /* Snap to inside the padding: without it the first crest snapped flush
+       to the strip's edge, scrolling its padding (and the pill's edge) away. */
+    scroll-padding-inline: 0.35rem;
     scrollbar-width: none;
   }
   .overview-clubs::-webkit-scrollbar { display: none; }

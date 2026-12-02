@@ -122,7 +122,6 @@ function renderTeamView(report) {
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
-      safeRender(() => renderTeamForecastPreview(row, report, colSide, bar), 'forecastPreview');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
       safeRender(() => renderTeamPositions(career, colSide), 'positions');
       safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
@@ -205,7 +204,9 @@ function renderTeamSummary(teamId, row, career, report, container) {
 
   // Name (pushes right side to the end)
   const nameBlock = el('div', 'team-summary__name-block');
-  nameBlock.appendChild(el('h3', 'team-summary__name', row?.team || career?.team || 'Unknown'));
+  const nameEl = el('h3', 'team-summary__name', row?.team || career?.team || 'Unknown');
+  fitClubName(nameEl);
+  nameBlock.appendChild(nameEl);
   // Your club: the hero follows its races first.
   const ownBtn = el('button', 'team-summary__own');
   ownBtn.type = 'button';
@@ -417,8 +418,8 @@ function renderTeamGlance(teamId, report, container) {
       item.type = 'button';
       item.title = `${match.home} ${match.home_goals}–${match.away_goals} ${match.away} · ${formatDate(match.date)}`;
       item.setAttribute('aria-label', item.title);
-      // The score as it stood, home side first; the chip's colour says how it went for this club.
-      item.appendChild(el('span', `team-last__score form__chip--${letter.toLowerCase()}`, `${match.home_goals}–${match.away_goals}`));
+      // The club's own goals first, as in the results list below; the chip's colour says how it went.
+      item.appendChild(el('span', `team-last__score form__chip--${letter.toLowerCase()}`, `${scored}–${conceded}`));
       const crest = teamLogo(opponentId, opponent);
       if (crest) item.appendChild(crest);
       item.appendChild(el('span', 'team-last__opp', shortName(opponent)));
@@ -446,7 +447,7 @@ function renderTeamMiniTable(row, report, container) {
   const wide = Math.min(5, table.length);
   const from = Math.max(0, Math.min(at - Math.floor(wide / 2), table.length - wide));
   const near = Math.max(0, Math.min(at - 1, table.length - 3));
-  const section = el('div', 'team-section');
+  const section = el('div', 'team-section team-mini-card');
   const head = el('div', 'team-section__header');
   head.appendChild(el('div', 'label', report.league.name));
   const full = el('button', 'team-mini__full', t('team.fullTable'));
@@ -510,7 +511,7 @@ function renderTeamPositions(career, container) {
   const x = (index) => gutter + (index / (seasons.length - 1)) * (W - gutter - edge);
   const y = (rank) => top + ((rank - low) / span) * (H - top - bottom);
 
-  const section = el('div', 'team-section');
+  const section = el('div', 'team-section team-positions-card');
   section.appendChild(el('div', 'label', t('team.positions')));
   const svg = svgEl('svg', { class: 'team-positions', viewBox: `0 0 ${W} ${H}`, role: 'img' });
   svg.setAttribute('aria-label', seasons.map((r) => `${r.season} #${r.position}`).join(', '));
@@ -602,49 +603,28 @@ function renderTeamTableStats(row, career, container) {
   }
 }
 
-/* Compact forecast summary inside Team Overview so visitors see the model's
-   season call (xP + top 1-2 open races) without switching to the Prognose tab. */
-function renderTeamForecastPreview(row, report, container, tabBar) {
-  if (!row || (report.model?.matches_remaining ?? 0) <= 0 || typeof overviewOwnRaces !== 'function') return;
-  const { races, likeliest } = overviewOwnRaces(report, row);
-  if (!races.length && !likeliest) return;
-  const section = el('div', 'team-section team-forecast-preview');
-  const head = el('div', 'team-section__header');
-  head.appendChild(el('div', 'label', t('team.forecastPreview')));
-  const link = el('button', 'team-mini__full', t('team.fullForecast'));
-  link.type = 'button';
-  link.addEventListener('click', () => {
-    const btn = tabBar?.querySelectorAll('button')?.[1];
-    if (btn) btn.click();
-  });
-  head.appendChild(link);
-  section.appendChild(head);
-  const items = el('div', 'team-forecast-preview__list');
-  const count = report.table.length;
-  for (const { band, chance } of races.slice(0, 2)) {
-    const item = el('div', 'team-forecast-preview__item');
-    item.style.setProperty('--band-color', bandColor(band, count));
-    const top = el('div', 'team-forecast-preview__row');
-    top.append(el('span', '', shortBandLabel(band, report)), el('b', '', pct(chance, chance < 0.1 ? 1 : 0)));
-    const bar = el('span', 'overview-race__bar');
-    bar.style.setProperty('--p', `${Math.round(chance * 100)}%`);
-    bar.setAttribute('aria-hidden', 'true');
-    item.append(top, bar);
-    items.appendChild(item);
+/* On a phone the club's name shares its row with the back button, crest and three
+   actions, so a long word (Kristiansund, Strømsgodset) may not fit at full size. Step the
+   size down a pixel at a time until no word runs past the name's box, never below 13px:
+   the name wraps between words, never inside one. Measured again when the box resizes. */
+function fitClubName(nameEl) {
+  const fit = () => {
+    nameEl.style.fontSize = '';
+    if (!nameEl.isConnected || !window.matchMedia('(max-width: 760px)').matches) return;
+    let size = parseFloat(getComputedStyle(nameEl).fontSize);
+    while (nameEl.scrollWidth > nameEl.clientWidth + 0.5 && size > 13) {
+      size -= 1;
+      nameEl.style.fontSize = `${size}px`;
+    }
+  };
+  requestAnimationFrame(fit);
+  if (window.ResizeObserver) {
+    let width = 0;
+    new ResizeObserver(([entry]) => {
+      const next = Math.round(entry.contentRect.width);
+      if (next !== width) { width = next; fit(); }
+    }).observe(nameEl);
   }
-  if (!races.length && likeliest) {
-    const item = el('div', 'team-forecast-preview__item');
-    item.style.setProperty('--band-color', 'var(--accent)');
-    const top = el('div', 'team-forecast-preview__row');
-    top.append(el('span', '', t('overview.ownLikeliest', { place: rankText(likeliest.place) })), el('b', '', pct(likeliest.chance, 0)));
-    const bar = el('span', 'overview-race__bar');
-    bar.style.setProperty('--p', `${Math.round(likeliest.chance * 100)}%`);
-    bar.setAttribute('aria-hidden', 'true');
-    item.append(top, bar);
-    items.appendChild(item);
-  }
-  section.appendChild(items);
-  container.appendChild(section);
 }
 
 /* Right-column top strip: Attack & Defence relative to division average. */
@@ -1054,6 +1034,9 @@ function renderTeamGridRow(teamId, row, report, container) {
     const size = wrap.firstElementChild.getBoundingClientRect().width;
     const fit = size ? Math.floor((wrap.clientWidth + gap) / (size + gap)) : 0;
     while (wrap.children.length > Math.max(fit, to - start + 1, MIN_CELLS)) wrap.lastElementChild.remove();
+    // The count settled at the roomy size, the cells now share the row exactly, so
+    // the space either side is the card's own padding however many there are.
+    wrap.classList.add('team-grid-row--fill');
   }
   return section;
 }
@@ -1168,93 +1151,9 @@ async function renderTeamReferees(teamId, teamName, report, content) {
       section.appendChild(hero);
     }
 
-    const refSub = el('section', 'ref-subsection');
-    const refHead = el('div', 'ref-section-head');
-    const refTitles = el('div', 'ref-section-head__text');
-    refTitles.appendChild(el('h3', 'ref-section-title', t('referees.teamRecord.title')));
-    refTitles.appendChild(el('p', 'explore-note explore-note--lead', t('referees.teamRecord.lead')));
-    refHead.appendChild(refTitles);
-    const refControls = el('div', 'ref-section-head__controls');
-    refControls.appendChild(refereeSwitchGroup(
-      t('referees.metric.label'),
-      [['perMatch', t('referees.metric.perMatch')], ['total', t('referees.metric.total')]],
-      state.refereeMetric,
-      (val) => { state.refereeMetric = val; drawSection(); },
-    ));
-    refControls.appendChild(refereeSwitchGroup(
-      t('referees.min.label'),
-      [['5', t('referees.min.five')], ['10', t('referees.min.ten')], ['0', t('referees.min.all')]],
-      String(state.refereeMinMatches),
-      (val) => { state.refereeMinMatches = Number(val); drawSection(); },
-    ));
-    refHead.appendChild(refControls);
-    refSub.appendChild(refHead);
-    refSub.appendChild(refPerfExplainer(filtered, teamId));
-    section.appendChild(refSub);
-
-    const minMatches = state.refereeMinMatches;
-    const rows = refereeMinFilter(teamRefereeRows(filtered, teamId), minMatches);
-    if (state.teamRefereeSelected && !rows.some((r) => r.referee === state.teamRefereeSelected)) {
-      state.teamRefereeSelected = null;
-    }
-    const relaxMin = minMatches > 0 ? () => { state.refereeMinMatches = 0; drawSection(); } : null;
-    const baseline = refereeClubBaseline(filtered, teamId);
-    const sorted = drawRefBarChart(refSub, rows, {
-      metric: state.refereeMetric,
-      kind: 'referee',
-      ariaLabel: t('referees.teamAria', { team: teamName }),
-      emptyText: minMatches ? t('referees.emptyMin', { min: minMatches }) : t('referees.empty'),
-      activeKey: state.teamRefereeSelected,
-      onRelaxMin: relaxMin,
-      chanceSd: refereeChanceSd(filtered),
-      baseline,
-      onClickRow: (row) => {
-        state.teamRefereeSelected = state.teamRefereeSelected === row.referee ? null : row.referee;
-        drawSection();
-      },
-    });
-    if (rows.length) {
-      refSub.appendChild(el('p', 'explore-note ref-chance-note', t('referees.chanceNoteClub', { v: signed(baseline ?? 0, 1) })));
-    }
-
-    if (state.teamRefereeSelected) {
-      const drawer = renderPairingDrawer(filtered, state.teamRefereeSelected, teamId, {
-        context: 'team',
-        onClose: () => { state.teamRefereeSelected = null; drawSection(); },
-        onNavigate: () => {
-          state.refereePairingMode = 'referee';
-          state.refereeSelected = state.teamRefereeSelected;
-          state.refereePairingTeam = teamId;
-          state.refereeSection = 'pairings';
-          state.activeView = 'explore';
-          state.exploreItem = 'referees';
-          markActiveView();
-          render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        },
-      });
-      if (drawer) refSub.appendChild(drawer);
-    }
-
-    if (sorted?.length >= 2) {
-      const best = sorted[0];
-      const worst = sorted[sorted.length - 1];
-      const digits = refPerfDigits(state.refereeMetric);
-      const val = (r) => signed(state.refereeMetric === 'perMatch' ? r.perMatch : r.diff, digits);
-      refSub.appendChild(exploreFacts([
-        {
-          value: best.referee,
-          label: t('referees.fact.teamBest'),
-          text: t('referees.fact.rowText', { diff: val(best), n: best.matches, w: best.wins, d: best.draws, l: best.losses }),
-        },
-        {
-          value: worst.referee,
-          label: t('referees.fact.teamWorst'),
-          text: t('referees.fact.rowText', { diff: val(worst), n: worst.matches, w: worst.wins, d: worst.draws, l: worst.losses }),
-        },
-      ]));
-    }
-    section.appendChild(refereeHowBox(false));
+    // A discipline view: the club's own cards and fouls. Its record under each
+    // referee (the referee x club table) lives in Utforsk > Dommere, not here.
+    section.appendChild(el('p', 'explore-note', t('referees.how.discipline')));
     } finally {
       section.style.minHeight = '';
       if (Math.abs(window.scrollY - prevScroll) > 2) {
@@ -1454,7 +1353,7 @@ function renderTeamResults(teamId, teamName, report, container) {
   const page = state.teamResultsPage;
   const matches = sorted.slice(page * PAGE, (page + 1) * PAGE);
 
-  const section = el('div', 'team-section');
+  const section = el('div', 'team-section team-results-card');
   const header = el('div', 'team-section__header');
   header.appendChild(el('div', 'label', t('team.recentResults', { n: allResults.length })));
   section.appendChild(header);

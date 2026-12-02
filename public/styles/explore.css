@@ -783,6 +783,8 @@ body[data-viz="mountain"] > footer { display: none; }
   border-radius: 10px;
   background: var(--panel-sunk);
 }
+/* A calibration square reads fine at 240px; at the panel's full width it towered over the page. */
+.calibration__panel .chart { display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto; }
 .calibration__panel-title { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.2rem; color: var(--ink); font-size: 0.875rem; font-weight: 600; }
 .calibration__swatch { width: 0.7rem; height: 0.7rem; border-radius: 999px; }
 .chart .calibration__diagonal { stroke: var(--rule-strong); stroke-width: 1.5; stroke-dasharray: 5 4; }
@@ -1287,6 +1289,8 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
 @media (max-width: 760px) {
   section[data-section="grid"] .grid-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; width: 100%; }
   section[data-section="grid"] .grid-controls > .grid-mode { grid-column: 1 / -1; }
+  /* Its two buttons share the full-width box instead of huddling at its left. */
+  section[data-section="grid"] .grid-controls > .grid-mode > button { flex: 1 1 0; justify-content: center; }
   section[data-section="grid"] .grid-controls > .label:empty,
   section[data-section="grid"] .grid-controls > [hidden] { display: none; }
   section[data-section="grid"] .grid-controls > .grid-anim-btn { width: 100%; justify-content: center; }
