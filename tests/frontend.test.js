@@ -50,7 +50,7 @@ const {
 } = require('../public/app/explore-playoff.js');
 const {
   refereeMinFilter, expandReferees, refereeFilter, refereeOverview, refereePairings,
-  clubDisciplineRows, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
+  clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
   refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
   refereeScatterLabels, refereeChanceSd, refereeChanceBand, refereeClubBaseline,
 } = require('../public/app/explore-referees-data.js');
@@ -1835,6 +1835,70 @@ test('referee aggregation computes benefit/drawback, home bias, and fouls per ca
   assert.equal(varCmp.varEra.redsPerMatch, 1);
 });
 
+test('clubDisciplineBenchmarks computes league averages, ranks, neutral deadband, and outlier-resistant ratios', () => {
+  assert.equal(clubDisciplineBenchmarks([], '1'), null);
+
+  const sampleMatches = [
+    // Club 1 (cleanest): home 1Y/0R vs Club 2 3Y/1R, fouls 8 vs 14
+    { home_id: '1', away_id: '2', home: 'A', away: 'B', home_yellow: 1, away_yellow: 3, home_red: 0, away_red: 1, home_fouls: 8, away_fouls: 14 },
+    // Club 2 home 2Y/0R vs Club 1 away 1Y/0R, fouls 12 vs 10
+    { home_id: '2', away_id: '1', home: 'B', away: 'A', home_yellow: 2, away_yellow: 1, home_red: 0, away_red: 0, home_fouls: 12, away_fouls: 10 },
+  ];
+  const clubs = clubDisciplineRows(sampleMatches);
+  assert.equal(clubDisciplineBenchmarks(clubs, '999'), null);
+
+  const b1 = clubDisciplineBenchmarks(clubs, '1');
+  // Total team-matches = 4; total cards = 1+4+2+1 = 8 -> avg 2.0; yellows = 7 -> 1.75; reds = 1 -> 0.25
+  assert.equal(b1.clubCount, 2);
+  assert.equal(b1.avg.cardsPerMatch, 2);
+  assert.equal(b1.avg.yellowsPerMatch, 1.75);
+  assert.equal(b1.avg.redsPerMatch, 0.25);
+  assert.equal(b1.avg.homeCardsPerMatch, 1.5);
+  assert.equal(b1.avg.awayCardsPerMatch, 2.5);
+  assert.equal(b1.avg.foulsPerMatch, 11);
+  assert.equal(b1.avg.foulsPerCard, 44 / 8);
+
+  // Club 1: cardsFor = 1.0 vs avg 2.0 -> diff -1, pct -50, rank #1 of 2, good
+  assert.equal(b1.metrics.cardsFor.diff, -1);
+  assert.equal(b1.metrics.cardsFor.pct, -50);
+  assert.equal(b1.metrics.cardsFor.rank, 1);
+  assert.equal(b1.metrics.cardsFor.of, 2);
+  assert.equal(b1.metrics.cardsFor.tone, 'good');
+  assert.equal(b1.metrics.cardsFor.ratio, -1);
+
+  // Club 1: cardsAgainst = 3.0 vs avg 2.0 -> diff +1, rank #1, good
+  assert.equal(b1.metrics.cardsAgainst.rank, 1);
+  assert.equal(b1.metrics.cardsAgainst.tone, 'good');
+  assert.equal(b1.metrics.netCards.value, 2);
+  assert.equal(b1.metrics.netCards.avg, 0);
+  assert.equal(b1.metrics.netCards.pct, null);
+  assert.equal(b1.metrics.netCards.tone, 'good');
+
+  // Missing fouls yield null foul metrics
+  const noFoulsClubs = clubDisciplineRows([
+    { home_id: '1', away_id: '2', home: 'A', away: 'B', home_yellow: 2, away_yellow: 2, home_red: 0, away_red: 0, home_fouls: null, away_fouls: null },
+  ]);
+  const bNoFouls = clubDisciplineBenchmarks(noFoulsClubs, '1');
+  assert.equal(bNoFouls.metrics.foulsFor, null);
+  assert.equal(bNoFouls.metrics.foulsPerCard, null);
+  assert.equal(bNoFouls.metrics.cardsFor.tone, 'neutral');
+  assert.equal(bNoFouls.metrics.netCards.tone, 'neutral');
+
+  // Outlier-resistant scaling with 6 clubs: 1 extreme outlier clamps to ±1 while #2 also reaches ±1
+  const synthetic = [
+    { team_id: '1', team: 'Outlier', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 2, awayCardsFor: 3, yellowsFor: 5, redsFor: 0, cardsFor: 5, cardsForPerMatch: 0.5, cardsAgainstPerMatch: 2.0, netCardsPerMatch: 1.5, homeCardsPerMatch: 0.4, awayCardsPerMatch: 0.6, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+    { team_id: '2', team: 'High', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 10, awayCardsFor: 11, yellowsFor: 21, redsFor: 0, cardsFor: 21, cardsForPerMatch: 2.1, cardsAgainstPerMatch: 1.8, netCardsPerMatch: -0.3, homeCardsPerMatch: 2.0, awayCardsPerMatch: 2.2, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+    { team_id: '3', team: 'C', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 9, awayCardsFor: 9, yellowsFor: 18, redsFor: 0, cardsFor: 18, cardsForPerMatch: 1.8, cardsAgainstPerMatch: 1.8, netCardsPerMatch: 0, homeCardsPerMatch: 1.8, awayCardsPerMatch: 1.8, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+    { team_id: '4', team: 'D', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 9, awayCardsFor: 9, yellowsFor: 18, redsFor: 0, cardsFor: 18, cardsForPerMatch: 1.8, cardsAgainstPerMatch: 1.8, netCardsPerMatch: 0, homeCardsPerMatch: 1.8, awayCardsPerMatch: 1.8, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+    { team_id: '5', team: 'E', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 9, awayCardsFor: 9, yellowsFor: 18, redsFor: 0, cardsFor: 18, cardsForPerMatch: 1.8, cardsAgainstPerMatch: 1.8, netCardsPerMatch: 0, homeCardsPerMatch: 1.8, awayCardsPerMatch: 1.8, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+    { team_id: '6', team: 'F', matches: 10, homeMatches: 5, awayMatches: 5, homeCardsFor: 9, awayCardsFor: 9, yellowsFor: 18, redsFor: 0, cardsFor: 18, cardsForPerMatch: 1.8, cardsAgainstPerMatch: 1.8, netCardsPerMatch: 0, homeCardsPerMatch: 1.8, awayCardsPerMatch: 1.8, foulsMatches: 0, foulsFor: 0, cardsForWithFouls: 0, foulsForPerMatch: null, foulsAgainstPerMatch: null, foulsPerCard: null },
+  ];
+  const bOutlier = clubDisciplineBenchmarks(synthetic, '1');
+  const bHigh = clubDisciplineBenchmarks(synthetic, '2');
+  assert.equal(bOutlier.metrics.cardsFor.ratio, -1);
+  assert.equal(bHigh.metrics.cardsFor.ratio, 1);
+});
+
 test('team performance rows read from the club side, with a trailing 5-match average', () => {
   const data = {
     leagues: ['eliteserien', 'obosligaen'],
@@ -1897,6 +1961,16 @@ test('referee i18n keys exist in both English and Norwegian', () => {
     'referees.clubs.col.fpcAgainst', 'referees.clubs.colTip.fpcAgainst',
     'referees.drawer.openClub', 'referees.drawer.openRef', 'referees.drawer.colDiff',
     'referees.teamCard.title', 'referees.teamRecord.title',
+    'referees.teamCard.meta', 'referees.teamCard.vsAvg', 'referees.teamCard.belowAvg', 'referees.teamCard.aboveAvg',
+    'referees.teamCard.avgShort', 'referees.teamCard.avgCol', 'referees.teamCard.rankCol', 'referees.teamCard.rankOf',
+    'referees.teamCard.favourable', 'referees.teamCard.unfavourable', 'referees.teamCard.leagueAvg', 'referees.teamCard.atAvg',
+    'referees.teamCard.netAdv', 'referees.teamCard.netDisadv', 'referees.teamCard.netEven',
+    'referees.teamCard.rowCardsFor', 'referees.teamCard.rowCardsAgainst', 'referees.teamCard.rowFoulsFor',
+    'referees.teamCard.rowFoulsAgainst', 'referees.teamCard.rowFpc', 'referees.teamCard.perMatchSub',
+    'referees.teamCard.totalsTitle', 'referees.teamCard.totalsMatches', 'referees.teamCard.opponents',
+    'referees.teamCard.yellowShort', 'referees.teamCard.redShort', 'referees.teamCard.venueTitle', 'referees.teamCard.venueSub',
+    'referees.teamCard.empty', 'referees.teamCard.showAllSeasons', 'referees.teamCard.compareAll',
+    'referees.teamCard.rowTip', 'referees.teamCard.fpcOppNote', 'referees.teamCard.avgTotalsTip',
     'referees.explain.title', 'referees.explain.actual', 'referees.explain.expected', 'referees.explain.perf',
     'referees.explain.line', 'referees.explain.win', 'referees.explain.loss', 'referees.explain.example',
     'referees.tipInside', 'referees.tipOutside', 'referees.chanceNote', 'referees.chanceNoteClub', 'referees.how.chance',

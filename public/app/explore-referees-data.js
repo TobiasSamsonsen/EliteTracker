@@ -266,6 +266,65 @@ function clubDisciplineRows(rows) {
     .sort((a, b) => b.netCardsPerMatch - a.netCardsPerMatch || a.team.localeCompare(b.team));
 }
 
+function clubDisciplineBenchmarks(clubRows, teamId) {
+  const rows = clubRows || [];
+  const club = rows.find((c) => String(c.team_id) === String(teamId));
+  if (!club || !rows.length) return null;
+
+  const totalMatches = rows.reduce((s, c) => s + c.matches, 0);
+  const totalHomeMatches = rows.reduce((s, c) => s + c.homeMatches, 0);
+  const totalAwayMatches = rows.reduce((s, c) => s + c.awayMatches, 0);
+  const totalFoulsMatches = rows.reduce((s, c) => s + c.foulsMatches, 0);
+  const totalCardsWithFouls = rows.reduce((s, c) => s + c.cardsForWithFouls, 0);
+
+  const avg = {
+    cardsPerMatch: totalMatches ? rows.reduce((s, c) => s + c.cardsFor, 0) / totalMatches : 0,
+    yellowsPerMatch: totalMatches ? rows.reduce((s, c) => s + c.yellowsFor, 0) / totalMatches : 0,
+    redsPerMatch: totalMatches ? rows.reduce((s, c) => s + c.redsFor, 0) / totalMatches : 0,
+    netCardsPerMatch: 0,
+    homeCardsPerMatch: totalHomeMatches ? rows.reduce((s, c) => s + c.homeCardsFor, 0) / totalHomeMatches : null,
+    awayCardsPerMatch: totalAwayMatches ? rows.reduce((s, c) => s + c.awayCardsFor, 0) / totalAwayMatches : null,
+    foulsPerMatch: totalFoulsMatches ? rows.reduce((s, c) => s + c.foulsFor, 0) / totalFoulsMatches : null,
+    foulsPerCard: totalFoulsMatches && totalCardsWithFouls > 0
+      ? rows.reduce((s, c) => s + c.foulsFor, 0) / totalCardsWithFouls
+      : null,
+  };
+
+  const buildMetric = (key, avgVal, higherIsBetter, neutralDiff = 0.03) => {
+    const value = club[key];
+    if (value == null || avgVal == null) return null;
+    const valid = rows.filter((c) => c[key] != null);
+    const diff = value - avgVal;
+    const pct = avgVal > 0 ? (diff / avgVal) * 100 : null;
+    const rank = 1 + valid.filter((c) => (higherIsBetter ? c[key] > value : c[key] < value)).length;
+    const absDiffs = valid.map((c) => Math.abs(c[key] - avgVal)).sort((a, b) => b - a);
+    const scale = absDiffs.length >= 6 && absDiffs[1] > 0 && absDiffs[0] > absDiffs[1] * 1.5
+      ? absDiffs[1]
+      : (absDiffs[0] || 1);
+    const ratio = Math.max(-1, Math.min(1, diff / scale));
+    let tone;
+    if (pct != null ? Math.abs(pct) < 2 : Math.abs(diff) < neutralDiff) tone = 'neutral';
+    else tone = (higherIsBetter ? diff > 0 : diff < 0) ? 'good' : 'bad';
+    return { value, avg: avgVal, diff, pct, ratio, higherIsBetter, rank, of: valid.length, tone };
+  };
+
+  return {
+    club,
+    clubCount: rows.length,
+    avg,
+    metrics: {
+      cardsFor: buildMetric('cardsForPerMatch', avg.cardsPerMatch, false),
+      cardsAgainst: buildMetric('cardsAgainstPerMatch', avg.cardsPerMatch, true),
+      netCards: buildMetric('netCardsPerMatch', 0, true, 0.05),
+      foulsFor: buildMetric('foulsForPerMatch', avg.foulsPerMatch, false),
+      foulsAgainst: buildMetric('foulsAgainstPerMatch', avg.foulsPerMatch, true),
+      foulsPerCard: buildMetric('foulsPerCard', avg.foulsPerCard, true),
+      homeCards: buildMetric('homeCardsPerMatch', avg.homeCardsPerMatch, false),
+      awayCards: buildMetric('awayCardsPerMatch', avg.awayCardsPerMatch, false),
+    },
+  };
+}
+
 function seasonDisciplineRows(rows) {
   const bySeason = new Map();
   for (const r of rows || []) {
@@ -543,7 +602,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     refereeMinFilter, refereeChanceSd, refereeChanceBand, refereeClubBaseline,
     expandReferees, refereeFilter, refereeOverview, refereePairings,
-    clubDisciplineRows, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
+    clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
     refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
     refereeScatterLabels,
   };

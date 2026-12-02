@@ -446,7 +446,6 @@ body[data-viz="mountain"] > footer { display: none; }
 
 /* Referee tracker (Explore + Team view tab) */
 .referees { padding: 0.75rem 1rem 1rem; }
-.team-referees { padding-top: 0.5rem; }
 .ref-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 1rem; }
 .ref-topbar__right { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .ref-team-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }

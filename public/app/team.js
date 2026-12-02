@@ -1072,88 +1072,332 @@ async function renderTeamReferees(teamId, teamName, report, content) {
     hideTooltip();
     try {
       const seasons = payload.seasons || [];
-    const allSpan = seasons.length >= 2 ? `${seasons[0]}–${seasons[seasons.length - 1]}` : t('referees.scope.all');
-    const topBar = el('div', 'ref-team-top');
-    topBar.appendChild(el('h3', 'ref-section-title', t('referees.teamCard.title')));
-    topBar.appendChild(refereeSwitchGroup(
-      t('referees.scope.label'),
-      [['all', allSpan], ['season', String(report.league.season)]],
-      state.refereeScope,
-      (val) => {
-        state.refereeScope = val;
-        state.refereeMinMatches = val === 'all' ? 5 : 0;
-        state.teamRefereeSelected = null;
-        drawSection();
-      },
-    ));
-    section.appendChild(topBar);
+      const allSpan = seasons.length >= 2 ? `${seasons[0]}–${seasons[seasons.length - 1]}` : t('referees.scope.all');
 
-    let filtered = refereeFilter(payload.rows, {
-      league: report.league.slug,
-      season: state.refereeScope === 'season' ? report.league.season : 'all',
-      asof: report.league.asof || null,
-    });
-    let usedEliteserienFallback = false;
-    const hasClubInLeague = filtered.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId));
-    if (!hasClubInLeague && report.league.slug !== 'eliteserien') {
-      const esFiltered = refereeFilter(payload.rows, {
-        league: 'eliteserien',
+      let filtered = refereeFilter(payload.rows, {
+        league: report.league.slug,
         season: state.refereeScope === 'season' ? report.league.season : 'all',
         asof: report.league.asof || null,
       });
-      const esHas = esFiltered.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId));
-      const esAny = esHas ? esFiltered : refereeFilter(payload.rows, { league: 'eliteserien', season: 'all', asof: report.league.asof || null });
-      if (esAny.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId))) {
-        filtered = esAny;
-        usedEliteserienFallback = true;
+      let usedEliteserienFallback = false;
+      const hasClubInLeague = filtered.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId));
+      if (!hasClubInLeague && report.league.slug !== 'eliteserien') {
+        const esFiltered = refereeFilter(payload.rows, {
+          league: 'eliteserien',
+          season: state.refereeScope === 'season' ? report.league.season : 'all',
+          asof: report.league.asof || null,
+        });
+        const esHas = esFiltered.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId));
+        const esAny = esHas ? esFiltered : refereeFilter(payload.rows, { league: 'eliteserien', season: 'all', asof: report.league.asof || null });
+        if (esAny.some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId))) {
+          filtered = esAny;
+          usedEliteserienFallback = true;
+        }
       }
-    }
 
-    if (usedEliteserienFallback) {
-      section.appendChild(el('p', 'explore-note explore-note--lead', t('referees.teamEliteserienFallback')));
-    }
+      const clubRows = clubDisciplineRows(filtered);
+      const bench = clubDisciplineBenchmarks(clubRows, teamId);
 
-    const clubRows = clubDisciplineRows(filtered);
-    const club = clubRows.find((c) => String(c.team_id) === String(teamId));
-    if (club) {
-      const cleanRank = [...clubRows].sort((a, b) => a.cardsForPerMatch - b.cardsForPerMatch).findIndex((c) => c.team_id === club.team_id) + 1;
-      const avgFpc = clubRows.filter((c) => c.foulsPerCard != null).reduce((s, c) => s + c.foulsFor, 0)
-        / (clubRows.filter((c) => c.foulsPerCard != null).reduce((s, c) => s + c.cardsForWithFouls, 0) || 1);
-      const hero = el('div', 'ref-hero-grid ref-hero-grid--four');
-      const haNote = club.homeCardsPerMatch != null && club.awayCardsPerMatch != null
-        ? ` · ${t('referees.teamCard.homeAwaySub', { h: num(club.homeCardsPerMatch, 2), a: num(club.awayCardsPerMatch, 2) })}`
-        : '';
-      hero.appendChild(refHeroCard(
+      // Band 1: Header & scope switch
+      const head = el('div', 'disc-head');
+      const headText = el('div', 'disc-head__text');
+      headText.appendChild(el('h3', 'ref-section-title', t('referees.teamCard.title')));
+      if (bench) {
+        headText.appendChild(el('p', 'disc-head__meta', t('referees.teamCard.meta', {
+          n: bench.club.matches,
+          rank: rankText(bench.metrics.cardsFor.rank),
+          of: bench.clubCount,
+        })));
+      }
+      head.appendChild(headText);
+      head.appendChild(refereeSwitchGroup(
+        t('referees.scope.label'),
+        [['all', allSpan], ['season', String(report.league.season)]],
+        state.refereeScope,
+        (val) => {
+          state.refereeScope = val;
+          state.refereeMinMatches = val === 'all' ? 5 : 0;
+          state.teamRefereeSelected = null;
+          drawSection();
+        },
+      ));
+      section.appendChild(head);
+
+      if (usedEliteserienFallback) {
+        section.appendChild(el('p', 'explore-note explore-note--lead', t('referees.teamEliteserienFallback')));
+      }
+
+      if (!bench) {
+        const empty = el('div', 'disc-empty');
+        empty.appendChild(el('p', 'explore-note', t('referees.teamCard.empty')));
+        if (state.refereeScope === 'season') {
+          const allCheck = refereeFilter(payload.rows, {
+            league: usedEliteserienFallback ? 'eliteserien' : report.league.slug,
+            season: 'all',
+            asof: report.league.asof || null,
+          });
+          const esAllCheck = report.league.slug !== 'eliteserien'
+            ? refereeFilter(payload.rows, { league: 'eliteserien', season: 'all', asof: report.league.asof || null })
+            : [];
+          const hasAny = [...allCheck, ...esAllCheck].some((r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId));
+          if (hasAny) {
+            const btn = el('button', 'ref-inline-btn', t('referees.teamCard.showAllSeasons', { span: allSpan }));
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+              state.refereeScope = 'all';
+              state.refereeMinMatches = 5;
+              drawSection();
+            });
+            empty.appendChild(btn);
+          }
+        }
+        section.appendChild(empty);
+        return;
+      }
+
+      const { club, avg, metrics } = bench;
+      const toneClass = (tone) => (tone === 'good' ? 'ref-pos' : tone === 'bad' ? 'ref-neg' : '');
+      const deltaBadge = (text, tone) => el('span', `disc-pill disc-pill--${tone}`, text);
+
+      const divergingBar = (metric) => {
+        const bar = el('div', 'disc-bar');
+        bar.setAttribute('aria-hidden', 'true');
+        const fill = el('span', `disc-bar__fill disc-bar__fill--${metric.tone}`);
+        const half = Math.abs(metric.ratio) * 50;
+        fill.style.left = `${metric.ratio >= 0 ? 50 : 50 - half}%`;
+        fill.style.width = `${half}%`;
+        if (Math.abs(metric.ratio) > 0.01) fill.style.minWidth = '2px';
+        bar.appendChild(fill);
+        return bar;
+      };
+
+      const rowTipHtml = (label, metric, digits, extra = '') => t('referees.teamCard.rowTip', {
+        label,
+        val: num(metric.value, digits),
+        avg: num(metric.avg, digits),
+        diff: signed(metric.diff, digits),
+        pct: metric.pct != null ? `, ${signed(metric.pct, 0)}${percentSign()}` : '',
+        rank: rankText(metric.rank),
+        of: metric.of,
+      }) + extra;
+
+      // Band 2: Summary hero strip (3 balanced tiles)
+      const hero = el('div', 'disc-hero');
+      const buildTile = (label, valText, pillText, tone, footText, valTone = '') => {
+        const tile = el('div', 'disc-tile');
+        tile.appendChild(el('span', 'disc-tile__label', label));
+        const main = el('div', 'disc-tile__main');
+        main.appendChild(el('strong', `disc-tile__value${valTone ? ` ${valTone}` : ''}`, valText));
+        main.appendChild(deltaBadge(pillText, tone));
+        tile.appendChild(main);
+        tile.appendChild(el('span', 'disc-tile__foot', footText));
+        return tile;
+      };
+
+      const mCards = metrics.cardsFor;
+      hero.appendChild(buildTile(
         t('referees.teamCard.cards'),
-        num(club.cardsForPerMatch, 2),
-        t('referees.teamCard.cardsText', { rank: cleanRank, of: clubRows.length, opp: num(club.cardsAgainstPerMatch, 2) }) + haNote,
+        num(mCards.value, 2),
+        mCards.tone === 'neutral' ? t('referees.teamCard.atAvg') : `${signed(mCards.pct, 0)}${percentSign()}`,
+        mCards.tone,
+        `${t('referees.teamCard.avgShort', { v: num(mCards.avg, 2) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mCards.rank), of: mCards.of })}`,
       ));
-      hero.appendChild(refHeroCard(
-        t('referees.teamCard.netCards'),
-        signed(club.netCardsPerMatch, 2),
-        t('referees.teamCard.netCardsText', { rf: club.redsFor, ra: club.redsAgainst, n: club.matches }),
-        { tone: club.netCardsPerMatch >= 0 ? 'ref-pos' : 'ref-neg' },
-      ));
-      if (club.foulsForPerMatch != null) {
-        hero.appendChild(refHeroCard(
-          t('referees.teamCard.fouls'),
-          `${num(club.foulsForPerMatch, 1)} / ${num(club.foulsAgainstPerMatch, 1)}`,
-          t('referees.teamCard.foulsText', { net: signed(club.netFoulsPerMatch, 1) }),
-        ));
-      }
-      if (club.foulsPerCard != null) {
-        hero.appendChild(refHeroCard(
-          t('referees.teamCard.fpc'),
-          num(club.foulsPerCard, 1),
-          t('referees.teamCard.fpcText', { avg: num(avgFpc, 1) }),
-        ));
-      }
-      section.appendChild(hero);
-    }
 
-    // A discipline view: the club's own cards and fouls. Its record under each
-    // referee (the referee x club table) lives in Utforsk > Dommere, not here.
-    section.appendChild(el('p', 'explore-note', t('referees.how.discipline')));
+      const mNet = metrics.netCards;
+      const netLabel = mNet.tone === 'good'
+        ? t('referees.teamCard.netAdv')
+        : mNet.tone === 'bad'
+          ? t('referees.teamCard.netDisadv')
+          : t('referees.teamCard.netEven');
+      hero.appendChild(buildTile(
+        t('referees.teamCard.netCards'),
+        signed(mNet.value, 2),
+        netLabel,
+        mNet.tone,
+        `${t('referees.teamCard.avgShort', { v: num(0, 2) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mNet.rank), of: mNet.of })}`,
+        toneClass(mNet.tone),
+      ));
+
+      const mThird = metrics.foulsPerCard || metrics.cardsAgainst;
+      const thirdIsFpc = Boolean(metrics.foulsPerCard);
+      const thirdDigits = thirdIsFpc ? 1 : 2;
+      hero.appendChild(buildTile(
+        t(thirdIsFpc ? 'referees.teamCard.fpc' : 'referees.teamCard.rowCardsAgainst'),
+        num(mThird.value, thirdDigits),
+        mThird.tone === 'neutral' ? t('referees.teamCard.atAvg') : `${signed(mThird.pct, 0)}${percentSign()}`,
+        mThird.tone,
+        `${t('referees.teamCard.avgShort', { v: num(mThird.avg, thirdDigits) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mThird.rank), of: mThird.of })}`,
+      ));
+      section.appendChild(hero);
+
+      // Band 3: Compared to league average diverging benchmark list
+      const benchSec = el('div', 'disc-bench');
+      const benchHead = el('div', 'disc-bench__head');
+      benchHead.appendChild(el('h4', 'disc-subhead', t('referees.teamCard.vsAvg')));
+      const legend = el('div', 'disc-legend');
+      const legendItem = (swatchCls, label) => {
+        const item = el('span', 'disc-legend__item');
+        item.append(el('i', swatchCls), el('span', '', label));
+        return item;
+      };
+      legend.append(
+        legendItem('disc-legend__dot disc-legend__dot--good', t('referees.teamCard.favourable')),
+        legendItem('disc-legend__dot disc-legend__dot--bad', t('referees.teamCard.unfavourable')),
+        legendItem('disc-legend__tick', t('referees.teamCard.leagueAvg')),
+      );
+      benchHead.appendChild(legend);
+      benchSec.appendChild(benchHead);
+
+      const axis = el('div', 'disc-bench__axis');
+      axis.setAttribute('aria-hidden', 'true');
+      axis.appendChild(el('span', '', t('referees.teamCard.perMatchSub')));
+      axis.appendChild(el('span', '', ''));
+      const axisTrack = el('div', 'disc-axis-track');
+      axisTrack.append(
+        el('span', '', `← ${t('referees.teamCard.belowAvg')}`),
+        el('span', '', t('referees.teamCard.avgCol')),
+        el('span', '', `${t('referees.teamCard.aboveAvg')} →`),
+      );
+      axis.appendChild(axisTrack);
+      axis.appendChild(el('span', 'disc-bench__axis-num', '±'));
+      axis.appendChild(el('span', 'disc-bench__axis-num', t('referees.teamCard.rankCol')));
+      benchSec.appendChild(axis);
+
+      const cardSpecs = [
+        { label: t('referees.teamCard.rowCardsFor'), metric: metrics.cardsFor, digits: 2 },
+        { label: t('referees.teamCard.rowCardsAgainst'), metric: metrics.cardsAgainst, digits: 2 },
+      ].filter((s) => s.metric);
+      const foulSpecs = [
+        { label: t('referees.teamCard.rowFoulsFor'), metric: metrics.foulsFor, digits: 1 },
+        { label: t('referees.teamCard.rowFoulsAgainst'), metric: metrics.foulsAgainst, digits: 1 },
+        {
+          label: t('referees.teamCard.rowFpc'),
+          metric: metrics.foulsPerCard,
+          digits: 1,
+          extra: club.foulsPerCardAgainst != null ? t('referees.teamCard.fpcOppNote', { opp: num(club.foulsPerCardAgainst, 1) }) : '',
+        },
+      ].filter((s) => s.metric);
+
+      const list = el('div', 'disc-bench__list');
+      const appendBenchRow = (spec, groupStart = false) => {
+        const { label, metric, digits, extra = '' } = spec;
+        const rowEl = el('div', `disc-row${groupStart ? ' disc-row--group-start' : ''}`);
+        rowEl.tabIndex = 0;
+        attachTip(rowEl, () => rowTipHtml(label, metric, digits, extra));
+        const nameCol = el('div', 'disc-row__name');
+        nameCol.append(el('strong', '', label), el('small', '', t('referees.teamCard.avgShort', { v: num(metric.avg, digits) })));
+        const valCol = el('span', 'disc-row__val', num(metric.value, digits));
+        const barCol = el('div', 'disc-row__bar');
+        barCol.appendChild(divergingBar(metric));
+        const diffCol = el('span', `disc-row__diff ${toneClass(metric.tone)}`.trim(), signed(metric.diff, digits));
+        const rankCol = el('span', 'disc-row__rank', rankText(metric.rank));
+        rankCol.title = t('referees.teamCard.rankOf', { rank: rankText(metric.rank), of: metric.of });
+        rowEl.append(nameCol, valCol, barCol, diffCol, rankCol);
+        list.appendChild(rowEl);
+      };
+      cardSpecs.forEach((s) => appendBenchRow(s, false));
+      foulSpecs.forEach((s, idx) => appendBenchRow(s, idx === 0 && cardSpecs.length > 0));
+      benchSec.appendChild(list);
+      section.appendChild(benchSec);
+
+      // Band 4: Breakdown cards (Cards total + Home vs. away)
+      const details = el('div', 'disc-details');
+
+      // Card A: Cards total
+      const totalsCard = el('div', 'disc-card');
+      const totalsHead = el('div', 'disc-card__head');
+      totalsHead.append(
+        el('h4', 'disc-subhead', t('referees.teamCard.totalsTitle')),
+        el('span', 'disc-card__meta', t('referees.teamCard.totalsMatches', { n: club.matches })),
+      );
+      totalsCard.appendChild(totalsHead);
+
+      const totalsGrid = el('div', 'disc-totals');
+      totalsGrid.append(
+        el('span', 'disc-totals__head', ''),
+        el('span', 'disc-totals__head', t('referees.teamCard.yellowShort')),
+        el('span', 'disc-totals__head', t('referees.teamCard.redShort')),
+      );
+      const cardPill = (count, kind) => {
+        const wrap = el('span', 'disc-totals__num');
+        wrap.appendChild(count > 0
+          ? el('span', `ref-card-pill ref-card-pill--${kind}`, String(count))
+          : el('span', 'ref-card-pill--none', '0'));
+        return wrap;
+      };
+      totalsGrid.append(
+        el('span', 'disc-totals__name', club.team),
+        cardPill(club.yellowsFor, 'y'),
+        cardPill(club.redsFor, 'r'),
+        el('span', 'disc-totals__name', t('referees.teamCard.opponents')),
+        cardPill(club.yellowsAgainst, 'y'),
+        cardPill(club.redsAgainst, 'r'),
+      );
+      const avgName = el('span', 'disc-totals__name disc-totals__avg', t('referees.teamCard.leagueAvg'));
+      const avgY = el('span', 'disc-totals__num disc-totals__avg', num(avg.yellowsPerMatch * club.matches, 1));
+      const avgR = el('span', 'disc-totals__num disc-totals__avg', num(avg.redsPerMatch * club.matches, 1));
+      const avgTip = () => t('referees.teamCard.avgTotalsTip', {
+        n: club.matches,
+        y: num(avg.yellowsPerMatch, 2),
+        r: num(avg.redsPerMatch, 2),
+      });
+      for (const cell of [avgName, avgY, avgR]) {
+        cell.tabIndex = 0;
+        attachTip(cell, avgTip);
+      }
+      totalsGrid.append(avgName, avgY, avgR);
+      totalsCard.appendChild(totalsGrid);
+      details.appendChild(totalsCard);
+
+      // Card B: Home vs. away cards
+      if (metrics.homeCards || metrics.awayCards) {
+        const venueCard = el('div', 'disc-card');
+        const venueHead = el('div', 'disc-card__head');
+        venueHead.append(
+          el('h4', 'disc-subhead', t('referees.teamCard.venueTitle')),
+          el('span', 'disc-card__meta', t('referees.teamCard.venueSub')),
+        );
+        venueCard.appendChild(venueHead);
+
+        const venueList = el('div', 'disc-venue-list');
+        const venueSpecs = [
+          { isHome: true, metric: metrics.homeCards, label: t('team.home') },
+          { isHome: false, metric: metrics.awayCards, label: t('team.away') },
+        ].filter((v) => v.metric);
+        for (const { isHome, metric, label } of venueSpecs) {
+          const vRow = el('div', 'disc-venue-row');
+          vRow.tabIndex = 0;
+          attachTip(vRow, () => rowTipHtml(label, metric, 2));
+          const vLabel = el('div', 'disc-venue-row__label');
+          vLabel.appendChild(venueIcon(isHome, { badge: true }));
+          const vText = el('div', 'disc-row__name');
+          vText.append(el('strong', '', label), el('small', '', t('referees.teamCard.avgShort', { v: num(metric.avg, 2) })));
+          vLabel.appendChild(vText);
+          const vVal = el('span', 'disc-row__val', num(metric.value, 2));
+          const vBar = el('div', 'disc-venue-row__bar');
+          vBar.appendChild(divergingBar(metric));
+          const vDiff = el('span', `disc-row__diff ${toneClass(metric.tone)}`.trim(), signed(metric.diff, 2));
+          vRow.append(vLabel, vVal, vBar, vDiff);
+          venueList.appendChild(vRow);
+        }
+        venueCard.appendChild(venueList);
+        details.appendChild(venueCard);
+      }
+
+      section.appendChild(details);
+
+      // Band 5: Link to Explore > Referees > Club discipline
+      if (typeof openTool === 'function') {
+        const foot = el('div', 'disc-foot');
+        const link = el('button', 'team-mini__full', `${t('referees.teamCard.compareAll')} →`);
+        link.type = 'button';
+        link.addEventListener('click', () => {
+          state.refereeSection = 'clubs';
+          openTool('referees');
+        });
+        foot.appendChild(link);
+        section.appendChild(foot);
+      }
     } finally {
       section.style.minHeight = '';
       if (Math.abs(window.scrollY - prevScroll) > 2) {
