@@ -1042,7 +1042,7 @@ const translationsEn = {
   'team.recentResults': 'Recent results',
   'team.nextMatch': 'Next match',
   'team.lastFive': 'Last {n} matches',
-  'team.fullTable': 'Full table',
+  'team.fullTable': 'Full table →',
   'team.allResults': 'All results',
   'team.hideResults': 'Hide',
   'team.positions': 'Table positions',

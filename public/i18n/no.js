@@ -1039,7 +1039,7 @@ const translationsNo = {
   'team.recentResults': 'Nylige resultater',
   'team.nextMatch': 'Neste kamp',
   'team.lastFive': 'Siste {n} kamper',
-  'team.fullTable': 'Hele tabellen',
+  'team.fullTable': 'Hele tabellen →',
   'team.allResults': 'Alle resultater',
   'team.hideResults': 'Skjul',
   'team.positions': 'Tabellplasseringer',
