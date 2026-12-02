@@ -323,7 +323,15 @@ function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
       return btn;
     };
     if (hasUpcoming) {
-      list.appendChild(makeTool('predict', t('predict.title'), t('predict.short'), () => switchView('predict')));
+      // The row says when the next round starts, the one thing that makes it worth a tap today.
+      const next = typeof predictInviteRound === 'function' ? predictInviteRound(report.fixtures, Date.now()) : null;
+      let short = t('predict.short');
+      if (next) {
+        short = next.opens > Date.now()
+          ? t('matches.sidebar.predictOpens', { round: next.round, date: predictLongDate(new Date(next.opens).toISOString().slice(0, 10)) })
+          : t('matches.sidebar.predictStarts', { round: next.round, span: predictSpanLong(next.start - Date.now()) });
+      }
+      list.appendChild(makeTool('predict', t('predict.title'), short, () => openPredict('matches')));
     }
     list.appendChild(makeTool('whatif', t('explore.whatif.title'), t('explore.whatif.short'), () => openTool('whatif')));
     card.appendChild(list);

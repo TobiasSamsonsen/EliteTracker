@@ -606,6 +606,9 @@
 }
 
 .pgoogle { margin: 0 0 0.75rem; }
+/* Google's button is a cross-origin iframe: under the page's dark color-scheme
+   Chrome paints it an opaque white box around the dark pill. */
+iframe[src^="https://accounts.google.com"] { color-scheme: normal; }
 .pgoogle p { margin: 0 0 0.6rem; max-width: var(--measure); }
 .pdanger { border-color: color-mix(in srgb, var(--outcome-bad) 55%, var(--rule)); }
 .pdanger p { margin: 0 0 0.75rem; color: var(--ink-muted); }
@@ -1149,3 +1152,16 @@ section[data-section="predict"] > .panel.predict .ptut {
   border-color: var(--rule-strong) !important;
   background: var(--panel-sunk) !important;
 }
+
+/* The last round's recap ends the season: one row, the line on the left, the share on the right. */
+.pseasonend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 0.75rem; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.pseasonend__text { display: grid; gap: 0.15rem; min-width: 0; }
+.pseasonend__text strong { font-size: 0.9375rem; }
+.pseasonend__text span { font-size: 0.8125rem; color: var(--ink-muted); }
+.pseasonend .share-btn.pseasonend__share { width: auto; min-height: 40px; padding: 0 1rem; gap: 0.5rem; display: inline-flex; align-items: center; border-radius: 999px; background: var(--accent); color: var(--on-accent); border: 0; font: inherit; font-weight: 700; font-size: 0.875rem; }
+.pseasonend .share-btn.pseasonend__share svg { width: 1rem; height: 1rem; }
+.pseasonend .share-btn.pseasonend__share:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+
+/* A match arriving from the Match View's "Hvem vinner?": marked for a moment, the side picked in words. */
+.pcard.is-focused { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow 0.6s var(--ease, ease); }
+.pcard__lean { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--accent-ink); }

@@ -943,6 +943,15 @@ function runTeamTransition(kind, update) {
 // page follows the finger); see "Switching tab" in the stylesheet. On a
 // phone the views in the More sheet are not beside the bar's, so going to
 // one the page rises from below, as the sheet did, and coming back it sinks.
+/* Into the game from somewhere on the site, counted by where (predict_open's `from`): which of the
+   site's doors to Predict are used is the first thing the funnel has to show. */
+function openPredict(from, focus = null) {
+  track('predict_open', focus?.lean ? { from, pick: focus.lean } : { from });
+  // A match to open on (the Match View's "Hvem vinner?"), picked up by predict.js when it draws.
+  window.__predictFocus = focus;
+  switchView('predict');
+}
+
 function switchView(view, { dir } = {}) {
   closeSheet();
   if (anim.playing && view !== state.activeView) animStop();
@@ -1033,7 +1042,8 @@ function wire() {
 
   for (const button of document.querySelectorAll('[data-view]')) {
     button.addEventListener('click', () => {
-      switchView(button.dataset.view);
+      if (button.dataset.view === 'predict') openPredict(button.closest('.mobilebar') ? 'mobilebar' : 'nav');
+      else switchView(button.dataset.view);
     });
   }
   // A plain link to a view (the footer's to the game) stays in the page.
@@ -1041,7 +1051,8 @@ function wire() {
     link.addEventListener('click', (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
       event.preventDefault();
-      switchView(link.dataset.viewLink);
+      if (link.dataset.viewLink === 'predict') openPredict('footer');
+      else switchView(link.dataset.viewLink);
     });
   }
 
@@ -1371,8 +1382,13 @@ function markActiveView() {
   }
   // The mobile bar shows four views; when the current one lives in the sheet,
   // More carries the mark so the bar is never blank.
-  const inBar = [...document.querySelectorAll('.mobilebar__item[data-view]')]
-    .some((button) => button.dataset.view === state.activeView);
+  // A single match is opened from Kamper, so Kamper keeps the mark there.
+  const barView = state.activeView === 'match' ? 'matches' : state.activeView;
+  const barItems = [...document.querySelectorAll('.mobilebar__item[data-view]')];
+  for (const button of barItems) {
+    if (button.dataset.view === barView) button.setAttribute('aria-pressed', 'true');
+  }
+  const inBar = barItems.some((button) => button.dataset.view === barView);
   const moreBtn = $('#more-button');
   if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar));
   fitViews();

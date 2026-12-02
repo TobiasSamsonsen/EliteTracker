@@ -1019,6 +1019,27 @@ Surface flat within 0.00005 across β=−0.5…0.5.  The model's home-win
 calibration gap is real but appears to be structural to the Elo framework,
 not fixable by scaling the constant with the gap.
 
+**Re-test on elo-v19.0 (2026-12-02, `experiments/improvements/home_gap_sweep.py`), separately and together.**
+Paired against the shipped model (beta 0), all16 n=5,262; walk-forward 2019+ n=3,822:
+
+| Variant | best in-sample (LL, t, halves) | walk-forward 2019+ (LL, t) |
+|---|---|---|
+| Elo `home_advantage_beta` (-0.3 / +0.15 / +0.3 / +0.6) | +0.6: -0.00005 (t -0.95; -0.47/-0.88) | -0.00002 (t -0.39; picks 0.6 from 2020) |
+| goals model `home_beta` | +0.3: -0.00020 (t -1.10; -0.99/-0.61), ECE 0.0043 -> 0.0029 | **+0.00016 (t +0.41), worse** |
+| both, same beta | +0.3: -0.00021 (t -1.04; -0.89/-0.60) | **+0.00022 (t +0.49), worse** |
+
+Finer Elo-only sweep (`home_gap_sweep_elo.py`, beta -0.2 to 1.0 in 0.1, then 1.2, 1.5): the blended
+odds improve a hair per step all the way to 1.5 (-0.00010, t -0.77; halves -0.35/-0.75) with t falling as
+beta grows; walk-forward picks the grid's edge (1.5) from 2020 and gives -0.00007 (t -0.52; halves
+-1.51/+0.61, they disagree). Elo's own odds peak at beta 0.2-0.3 (-0.00003) and get worse past 0.6
+(+0.00043 at 1.5), so the blend's drift at large beta is the goals model compensating, not Elo's home
+edge fitting better. Rejected: no value reaches |t| 1, none is stable across the halves.
+
+A negative beta (less home edge for a home favourite) hurts everywhere (t +2.1 for the goals model and
+both). Positive betas lean the right way in-sample, the goals model's most, but nothing reaches |t| 2,
+and walk-forward the goals model and the pair come out worse than the constant. **Rejected again**:
+the constant home advantage stays in both halves. Third test, same answer as the first and sweep 1.11.
+
 ### Favourite sharpening (`blend_gamma`)
 
 `weight = clamp(0.25 − γ × |gap|, 0.05, 0.50)` — more grid weight for heavy
@@ -4383,6 +4404,46 @@ Backfilled Eliteserien 2020–2026: **1,593 of 1,656** played matches with refer
 
 `MODEL_VERSION` remains `elo-v18.0`.
 
+### Referee bias in decisions, not results (2026-12-02)
+
+Re-test of the referee question on the referee's own decisions (cards, fouls) rather than results
+(`experiments/improvements/referee_bias.py`, `referee_bias_controls.py`; Eliteserien 2020–2026, 1,599
+matches with referee and fouls; p-values from 2,000 within-season referee shuffles).
+
+| Hypothesis | Result |
+|---|---|
+| H1 league-wide: away sides carded more for the same fouls | **Yes.** Fouls equal (11.0 a side a match), cards home 1.48, away 1.76; cards per foul +0.026 away (z 6.2). Every season positive (2020–2026; six of seven z > 2), 18 of 19 referees with 15+ matches (binomial p < 0.0001). |
+| H1 controlled: Poisson regression of a side's cards on log fouls, away, underdog (xP gap), overdispersion-corrected | **Away +10 % cards (rate ratio 1.10, z 3.1)** for the same fouls and strength; **underdog +10 % per xP of gap (z 6.9)**. Part of the raw gap is strength (when the away side is the favourite the home side gets slightly more cards per foul, −0.016, z −1.8). |
+| H2 per-referee home bias in cards (away−home gap differs between referees) | No (p 0.72) |
+| H3 per-referee home bias in results (rating change vs expected) | No (p 0.88); agrees with the walk-forward rejection above |
+| H4 per-referee favourite bias in cards per foul | No (p 0.70) |
+| H5 referee × club card bias (Poisson deviance vs club rate × referee rate) | No (p 0.999) |
+
+Reading: a referee bias exists and is measurable, but it is **systematic**, shared by nearly all referees:
+away sides, and weaker sides, are carded more per foul. No individual referee is detectably more biased
+than his colleagues, and no referee-club pairing beats chance. The away effect survives controlling for
+strength and is within club (each club plays home and away), so it is not a club's style; the 2020 season
+with empty stands still shows it (+0.028, z 2.9), so crowd pressure is not the whole story. Game state
+(trailing sides fouling cynically) is not in the data and may explain part of the underdog effect. Not a
+model change (cards are not a model input); a display candidate: the referee card and the Dommere tool
+could show the league-wide away tilt as context.
+
+**Follow-up: predicting a match's card split before kick-off** (`experiments/improvements/referee_card_forecast.py`;
+fit 2020–2024, 1,137 matches; scored on 2025–2026, 462 matches; Poisson deviance, lower is better):
+league average 1013.6; each club's own card rate 998.3 (more-carded side right 56.6 %); **+ away and
+underdog effects 976.4 (58.5 %)**; + the referee's card rate (shrunk, 20 matches) 982.1 (58.5 %). Home/away
+and the strength gap carry over to unseen seasons; the referee's own card rate does not add to them.
+Fitted on top of club rates the away effect is +4 % and the underdog effect +8 % per xP of gap.
+
+**Follow-up: does the referee's own card rate sharpen the match view's expected cards?**
+(`experiments/improvements/referee_card_rate.py`; tilt fitted on 2020–2024, scored walk-forward on
+2025–2026, 462 matches; the referee's rate from matches before each one, shrunk towards the league as if
+he had S more average matches). Deviance per side, home advantage + strength alone 981.4; with the
+referee's rate: S 1 +10.9, S 5 +6.2, S 10 +3.7, S 20 +1.3, S 40 −0.8, S 80 −2.1, S 160 −2.3. It only
+helps when shrunk so hard it barely moves the estimate, and −2.3 on one added term is within chance
+(about p 0.13). **Not added**: a referee's past card rate does not predict his next matches' cards
+beyond home advantage and strength.
+
 ### Multi-section Referee & Discipline UI plan & status (2026-11-26)
 
 - **Implemented & verified** ([app.js](public/app.js), [i18n.js](public/i18n.js), [styles.css](public/styles.css), [frontend.test.js](tests/frontend.test.js)):
@@ -4457,5 +4518,9 @@ Asked whether the referee view should show rating change against the expected ra
 - **Done: calmer table (2026-12-02):** after a FotMob comparison (mockup artifact), Current keeps to plain counts (#, club, K V U T, goals, MF, P, form); rating, attack and defence are the Strength tab's at every width (it was phone-only). No row or zone lines (the left stripe marks the zone), goal difference in ink, larger form chips with gaps and the latest underlined (win stays blue); a phone shows the last three.
 - **Done: saturation audit pass (2026-12-02):** scripted sweep of 23 views at 390/800/1024/1440 px, dark and light, both languages (overflow, out-of-card elements, clipped text, tap targets, raw ISO dates, decimal commas, Norwegian left in English), plus a visual review. Fixed: Predict invite's accent rail; Explore gallery gutter and one-card list on phones; key-figure cards as a hairline list on phones; Sluttabellen phone controls and the empty strip under the masthead; Compare chart legend well; Stigen's centred lone tool card; Modellkort step cards and the accuracy section's misaligned left edges; readable dates in Restprogrammet and Dommere; the stray dash and oversized note in the Matches hero on phones; club page at 761-1199 px (one-letter names in the side table, clipped opponent, orphaned hub card); last-five names on phones; small Kappløpene button; Ukens kamp on Matches (sidebar and phone hero) now opens the match view. Remaining known: local-only 404s for bundles the dev server does not build (timeline, seasons summary, Predict rounds).
 - **Done: new tool thumbnails (2026-12-02):** picked from three option artifacts. Predict: the draw handle being dragged on one odds bar; Hva om: a 1-1 forking into the set 2-1 and the real 1-1; Flakstabellen: two dice (a blue six, a red one); Dommere: yellow and red cards with a whistle; Nedrykkskvalik: Eliteserien's club in the final's top slot; Stigen: the page's rating axis with Eliteserien on stems above and OBOS-ligaen below. Kappløpene, Angrep mot forsvar, Sesongfjellet and Restprogrammet kept (all theme-token colours, checked in both themes).
+- **Done: Predict engagement, as a side activity (2026-12-02):** the agreed plan (2, 3, 4, 5, 7 of the deep dive; tipping on stats pages dropped, the calendar reminder parked): `predict_open` with its source and per-round retention counts from the job (`engagement.json`); deadline countdowns inside the existing Overview card and Matches sidebar row; Predict's crowd as one line under a played match's odds (static reveal file, from 5 tips); the season share card on the last round's recap; the table game as the off-season card copy. See `docs/predict.md`, "Predict on the rest of the site".
+- **Done: referee card in the Match View (2026-12-02):** played matches only (referees.json): the referee, his style in the Dommere scatter's words (cards and fouls per match against his division's average, from 10 matches), the two figures, this match's cards and fouls, and each club's plain record and cards with him before this match. No referee-club performance figure (logged as chance). Loads `explore-referees-data.js` and `referees.json` on demand. Upcoming matches need the scraper to fetch appointed referees: FotMob names them within the week before (all of round 29 on 2 Dec, two to four days out; none of round 30, eleven days out), on the public match page; its `matchDetails` API answered HTTP 401 on 2 Dec for every match, which also matters for the refresh's xG.
+- **Done: FotMob match details from the public page, appointed referees (2026-12-02):** `matchDetails` answers 401 everywhere (laptop, mobile data, CI), so `fetch_match_payload` reads the match page's `__NEXT_DATA__` (same data; xG 3.271-0.522 for Rosenborg-Molde as stored). The refresh also keeps `data/referees_upcoming.json` (coming week, rechecked 12 h / 24 h) and `referees.json` carries it as `upcoming`, so the match view's referee card shows the appointed referee before kick-off. The card's club section shows rating change against expected with the Dommere tool's 95 % chance band and the club's own level as a tick. Data only: `MODEL_VERSION` unchanged.
+- **Done: expected referee bias, Club x referee hidden (2026-12-02):** the match view's referee card replaces "how the clubs play with him" with "Forventet dommerskjevhet": each side's expected cards from the shared tilt (base 1.54 cards for an evenly matched home side, away x1.087, underdog x1.115 per expected point of gap; Poisson fit on Eliteserien 2020-2026) and the match's pre-match odds, with a line saying it rests on home advantage and strength, not on the referee. The Dommere tool's Club x referee section is hidden (no referee-club pairing beats chance); referees there are no longer clickable (the dossier lived in that section) and old links land on the overview.
 - **Next steps to continue on `ui/editorial-overview`:**
   - Re-check Umami stats (bounce rate, visit duration, Explore/Predict discovery) once merged and deployed.

@@ -1039,9 +1039,22 @@ function predictInviteRound(fixtures, nowMs) {
   return { round: matches[0].round, n: matches.length, date, start, opens: start - 7 * 86400000, pick };
 }
 
+/* spanParts' rule (predict-util.js), for the pages that have not loaded the game. */
+function predictSpanParts(ms) {
+  const minutes = Math.floor(Math.abs(ms) / 60000);
+  if (minutes < 1) return { unit: 'now', n: 0 };
+  if (minutes < 60) return { unit: 'minute', n: minutes };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { unit: 'hour', n: hours };
+  const days = Math.floor(hours / 24);
+  if (days < 14) return { unit: 'day', n: days };
+  return { unit: 'week', n: Math.floor(days / 7) };
+}
+
 /* A span in full words, never "2 d": "2 dager og 4 timer" under three days, else one unit. */
 function predictSpanLong(ms) {
-  const { unit, n } = spanParts(ms);
+  // predict-util.js (spanParts) loads with the game; the invite and the Matches sidebar run without it.
+  const { unit, n } = typeof spanParts === 'function' ? spanParts(ms) : predictSpanParts(ms);
   if (unit === 'now') return t('overview.predict.span.now');
   const words = (u, k) => t(`overview.predict.span.${u}${k === 1 ? '1' : ''}`, { n: k });
   const hours = Math.floor(Math.abs(ms) / 3600000) - n * 24;
@@ -1079,7 +1092,7 @@ function fillPredictInvite(card, nowMs = Date.now()) {
   if (!next) return false;
   card.classList.add('overview-predict--invite');
   card.dataset.state = 'invite';
-  const head = overviewCardHead(t('overview.predict.title'), null, () => switchView('predict'));
+  const head = overviewCardHead(t('overview.predict.title'), null, () => openPredict('overview'));
   const rest = el('button', 'overview-predict__rest', '×');
   rest.type = 'button';
   rest.setAttribute('aria-label', t('overview.predict.rest'));
@@ -1110,18 +1123,42 @@ function fillPredictInvite(card, nowMs = Date.now()) {
 
   const meta = el('div', 'overview-predict__meta overview-predict__go');
   const opens = next.opens > nowMs;
+  // In the last two days before the round's first kick-off the date gives way to the time left:
+  // the deadline is what makes "now" worth it.
+  const toStart = next.start - nowMs;
+  const soon = !opens && toStart < 2 * 86400000;
   const when = opens
     ? t('overview.predict.inviteOpens', { date: predictLongDate(new Date(next.opens).toISOString().slice(0, 10)) })
-    : t('overview.predict.inviteRound', { n: next.n, date: predictLongDate(next.date) });
-  meta.append(predictPill(t(opens ? 'overview.predict.look' : 'overview.predict.play')), el('span', 'overview-predict__sub', when));
+    : soon ? t('overview.predict.inviteCloses', { span: predictSpanLong(toStart), n: next.n })
+      : t('overview.predict.inviteRound', { n: next.n, date: predictLongDate(next.date) });
+  const sub = el('span', 'overview-predict__sub', when);
+  if (soon && toStart < 86400000) sub.dataset.urgent = 'true';
+  meta.append(predictPill(t(opens ? 'overview.predict.look' : 'overview.predict.play')), sub);
 
   card.append(head, body, teaser, meta);
   return true;
 }
 
+/* Between seasons there is no round to invite to: the card says what comes next instead (the table
+   game opens with next season's fixtures), in the same spot and size, never promoted. */
+function fillPredictOffseason(card) {
+  const season = (state.reports.eliteserien || Object.values(state.reports)[0])?.league?.season;
+  if (!season) return false;
+  card.classList.add('overview-predict--invite');
+  card.dataset.state = 'offseason';
+  const head = overviewCardHead(t('overview.predict.title'), null, () => openPredict('overview_offseason'));
+  const body = el('div', 'overview-predict__body');
+  body.append(el('p', 'overview-predict__headline', t('overview.predict.offTitle', { season: season + 1 })),
+    el('p', 'overview-predict__pitch', t('overview.predict.offPitch')));
+  const meta = el('div', 'overview-predict__meta overview-predict__go');
+  meta.append(predictPill(t('overview.predict.look')), el('span', 'overview-predict__sub', t('overview.predict.offWhen')));
+  card.append(head, body, meta);
+  return true;
+}
+
 function overviewPredict() {
   const card = el('div', 'overview-card overview-race overview-predict');
-  if (!hasPredictSession()) return !predictInviteResting() && fillPredictInvite(card) ? card : null;
+  if (!hasPredictSession()) return !predictInviteResting() && (fillPredictInvite(card) || fillPredictOffseason(card)) ? card : null;
   card.hidden = true;
   loadOverviewPredict().then((data) => {
     // A browser that holds a session is signed in: with nothing to show (no round ahead, a read that came
@@ -1129,7 +1166,7 @@ function overviewPredict() {
     if (!data) return;
     // The card is one slim row. Left: where the open round stands (nothing tipped, some, all) with a small
     // button while there is something to tip. Right: what the last scored round came to.
-    card.appendChild(overviewCardHead(t('overview.predict.title'), t('overview.predict.caption'), () => switchView('predict')));
+    card.appendChild(overviewCardHead(t('overview.predict.title'), t('overview.predict.caption'), () => openPredict('overview')));
     const next = data.next;
     const state = !next ? 'calm' : !next.open ? 'soon' : next.done === 0 ? 'empty' : next.done < next.total ? 'partial' : 'done';
     card.dataset.state = state;
@@ -1190,6 +1227,8 @@ function overviewPredict() {
       stat(signed(season.best.pts), t('overview.predict.bestRound', { round: season.best.round }));
       stat(t('overview.predict.beatValue', { n: season.beat, total: season.rounds }), t('overview.predict.beatModel'));
       body.appendChild(strip);
+      // What comes next between seasons: the table game, with next season's fixtures.
+      body.appendChild(el('p', 'overview-predict__sub overview-predict__next', t('overview.predict.offNext', { season: season.season + 1 })));
       card.appendChild(body);
       card.hidden = false;
       return;

@@ -1572,6 +1572,10 @@ section[data-section="matches"] #odds-legend {
   border-radius: var(--radius);
   background: var(--panel);
 }
+/* On a phone the label takes its own line, so the three outcomes stay on one. */
+@media (max-width: 480px) {
+  section[data-section="matches"] #odds-legend > .label { flex-basis: 100%; }
+}
 section[data-section="matches"] .matches-card .played-card.is-own {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
@@ -2117,6 +2121,7 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   .compare__team { padding: 0.6rem 0.7rem; gap: 0.4rem; }
   .compare__team .team-logo { width: 36px; height: 36px; }
   .compare__card-main { flex-direction: column; align-items: center; gap: 0.35rem; }
+  .compare__team--home .compare__card-main .team-logo { order: -1; }
   .compare__team-text { align-items: center; text-align: center; }
   .compare__team-side { font-size: 0.6875rem; }
   .compare__team-name { font-size: 0.95rem; }

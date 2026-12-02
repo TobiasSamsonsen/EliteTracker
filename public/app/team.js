@@ -343,7 +343,7 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
       id: 'predict',
       label: t('team.hub.predict'),
       short: t('predict.short'),
-      go: () => switchView('predict'),
+      go: () => openPredict('club'),
     });
   }
   links.push({

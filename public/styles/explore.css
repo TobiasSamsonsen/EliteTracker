@@ -1319,3 +1319,8 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
 .accuracy__part .calibration__guide,
 .accuracy__part .calibration__panels { margin-inline: 0; max-width: none; }
 .accuracy__part :is(.calibration__note, .calibration__table-wrap) { margin-left: 0; margin-right: 0; }
+
+/* Referees are no longer clickable (the Club x referee section and its dossier are hidden). */
+.ref-table tbody tr:not([tabindex]) { cursor: default; }
+.chart .ref-scatter-dot { cursor: default; }
+div.ref-feisty-row { cursor: default; }

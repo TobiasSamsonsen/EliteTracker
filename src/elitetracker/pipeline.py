@@ -1949,12 +1949,19 @@ def referees_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
             round(xg[0], 2) if xg else None,
             round(xg[1], 2) if xg else None,
         ])
+    upcoming_path = Path(root).parent / "referees_upcoming.json"
+    try:
+        upcoming = json.loads(upcoming_path.read_text(encoding="utf-8")) if upcoming_path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        upcoming = {}
     return {
         "leagues": leagues,
         "referees": ref_names,
         "teams": teams,
         "seasons": sorted(seasons_seen),
         "matches": rows,
+        # The referee appointed to each match of the coming week (display only; the match view).
+        "upcoming": {mid: e["referee"] for mid, e in sorted(upcoming.items()) if e.get("referee")},
     }
 
 

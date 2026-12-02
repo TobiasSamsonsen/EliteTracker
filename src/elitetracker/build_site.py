@@ -155,7 +155,9 @@ def referees_stamp(root: Path, *, season_regression: float) -> str:
     """Digest for referees.json, combining careers inputs and data/referees.json."""
     ref_path = Path(root).parent / REFEREES_PATH.name
     ref_hash = hashlib.sha256(ref_path.read_bytes()).hexdigest() if ref_path.exists() else ""
-    return _digest([careers_stamp(root, season_regression=season_regression), ref_hash])
+    up_path = Path(root).parent / "referees_upcoming.json"
+    up_hash = hashlib.sha256(up_path.read_bytes()).hexdigest() if up_path.exists() else ""
+    return _digest([careers_stamp(root, season_regression=season_regression), ref_hash, up_hash])
 
 
 def reusable(names: list[str], stamp: str, previous: dict[str, str], out_dir: Path) -> bool:

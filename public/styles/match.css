@@ -261,3 +261,78 @@ body[data-view="match"] .hero { display: none; }
 /* Earlier meetings open their own match: a quiet row hover. */
 .match-h2h__row.is-match-link { border-radius: 6px; }
 .match-h2h__row.is-match-link:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* Predict's crowd under the model's odds: a quiet line, the game's link at its end. */
+.match-crowd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem var(--space-3); font-variant-numeric: tabular-nums; }
+.match-crowd__go { appearance: none; border: 0; background: none; padding: 0; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+.match-crowd__go:hover { text-decoration: underline; text-underline-offset: 3px; }
+.match-crowd__go:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+/* "Uenig med modellen?": a small Predict label, the question, this match's model odds crest to crest,
+   and Overview's Predict pill. No rail, glow or well: the odds are the picture. */
+.match-who { display: grid; gap: var(--space-2); }
+.match-who__eyebrow { font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
+.match-who__title { margin: 0; font-size: 1.125rem; }
+.match-who__line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); margin-top: var(--space-1, 0.25rem); }
+.match-who__line .team-logo { width: 26px; height: 26px; object-fit: contain; }
+.match-who__odds { height: 1.5rem; padding: 0; margin: 0; overflow: visible; pointer-events: none; }
+.match-who__odds .odds__seg { font-size: 0.6875rem; }
+/* The draw block as Predict's handle: lifted, outlined, two grip lines; aria-hidden by being pointer-free and a picture. */
+.match-who__handle { position: relative; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--ink-faint); border-radius: 4px !important; }
+.match-who__go { appearance: none; justify-self: start; margin-top: var(--space-2); padding: 0; border: 0; background: none; font: inherit; cursor: pointer; border-radius: 999px; }
+.match-who__go:hover .overview-predict__cta { background: color-mix(in srgb, var(--accent) 86%, #fff); }
+.match-who__go:hover .overview-predict__cta svg { transform: translateX(3px); }
+.match-who__go:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+
+/* Referee: name and sample, his style in a word, two figures against the division, this match, and
+   each club's plain record with him. Neutral: no colour judges either club. */
+.match-ref { display: grid; gap: var(--space-2); }
+.match-ref .match-card__head { margin-bottom: 0; }
+.match-ref__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem var(--space-3); }
+.match-ref__name { appearance: none; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; text-align: left; }
+.match-ref__name:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.match-ref__name:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.match-ref__sample { font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.match-ref__style { justify-self: start; margin: 0; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--panel-sunk); border: 1px solid var(--rule); font-size: 0.75rem; font-weight: 700; color: var(--ink); }
+.match-ref__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0.25rem 0 0; }
+.match-ref__fact { display: grid; gap: 0.05rem; }
+.match-ref__fact dt { font-size: 0.6875rem; color: var(--ink-faint); }
+.match-ref__fact dd { margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.match-ref__avg { font-size: 0.6875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.match-ref__match { margin-top: 0; }
+.match-ref__sub { margin: var(--space-2) 0 0; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
+.match-ref__clubs { display: grid; }
+.match-ref__club { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); padding: 0.4rem 0; border-top: 1px solid var(--rule); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.match-ref__club:first-child { border-top: 0; }
+.match-ref__club .team-logo { width: 20px; height: 20px; object-fit: contain; }
+.match-ref__clubname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-ref__record { font-weight: 700; }
+.match-ref__cardsclub { font-size: 0.75rem; color: var(--ink-muted); }
+/* Expected referee bias: each side's expected cards, the split as one bar, and a line on what it is. */
+.match-ref__bias { display: grid; gap: var(--space-2); }
+.match-ref__biasrow { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.match-ref__biasside { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); font-size: 0.8125rem; }
+.match-ref__biasside:last-child { grid-template-columns: auto minmax(0, 1fr) 20px; }
+.match-ref__biasside:last-child .team-logo { order: 3; }
+.match-ref__biasside:last-child .match-ref__clubname { order: 2; text-align: right; }
+.match-ref__biasside:last-child .match-ref__biasval { order: 1; }
+.match-ref__biasside .team-logo { width: 20px; height: 20px; object-fit: contain; }
+.match-ref__biasval { font-family: var(--display); font-size: 1.125rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.match-ref__biasbar { display: flex; gap: 3px; height: 8px; }
+.match-ref__biasseg { display: block; border-radius: 4px; }
+.match-ref__biasseg--home { background: var(--home); }
+.match-ref__biasseg--away { background: var(--away); }
+.match-ref__key { margin-top: var(--space-1, 0.25rem); font-size: 0.6875rem; }
+
+/* Long names ("Sarpsborg 08") wrap instead of being cut. Earlier meetings: a name may take two lines in
+   its column; expected bias: crest and name on one line, the figure under them, mirrored for the away side. */
+.match-h2h__team { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: anywhere; }
+.match-ref__biasside,
+.match-ref__biasside:last-child { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "crest name" ". val"; row-gap: 0.1rem; align-items: center; }
+.match-ref__biasside:last-child { grid-template-columns: minmax(0, 1fr) 20px; grid-template-areas: "name crest" "val ."; }
+.match-ref__biasside .team-logo { grid-area: crest; order: 0; }
+.match-ref__biasside .match-ref__clubname { grid-area: name; order: 0; white-space: normal; overflow: visible; line-height: 1.2; }
+.match-ref__biasside .match-ref__biasval { grid-area: val; order: 0; }
+.match-ref__biasside:last-child .match-ref__clubname,
+.match-ref__biasside:last-child .match-ref__biasval { text-align: right; }
+.match-h2h__fig span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }

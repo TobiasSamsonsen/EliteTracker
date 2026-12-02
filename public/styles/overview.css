@@ -1135,6 +1135,9 @@ section[data-section="overview"] > .panel {
 .share-sheet__panel {
   position: relative;
   display: grid;
+  /* A definite column, so the preview's row is as tall as its aspect ratio
+     (an auto column let a story preview run under the buttons below it). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   width: min(36rem, 100%);
   max-height: calc(100vh - 2rem);
@@ -1330,3 +1333,5 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
 /* The square marks a division by its tier colour; a heading that is not a
    division ("Utforsk") gets none rather than a grey square that says nothing. */
 .overview__division-name:not([data-tier])::before { content: none; }
+
+.overview-predict__next { margin: var(--space-3) 0 0; }

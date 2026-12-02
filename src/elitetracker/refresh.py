@@ -44,7 +44,7 @@ from elitetracker.pipeline import (
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
 from elitetracker.sources.fotmob import (
-    LEAGUES, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_xg,
+    LEAGUES, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -258,6 +258,9 @@ def main(argv: list[str] | None = None) -> int:
     # Non-fatal by design -- the model falls back to goals.
     season = args.season or current_season(args.root)
     added = update_xg(load_matches(args.root / f"eliteserien_{season}_matches.json"))
+    # The referee appointed to each match of the coming week (display only; at most one page a match
+    # every 12 hours until named, then once a day).
+    update_upcoming_referees(load_matches(args.root / f"eliteserien_{season}_matches.json"))
     if _in_ci() and not args.obos_xg:
         # Sofascore refuses GitHub's runner ranges outright, so a scheduled run
         # would ask, be told no, and ask again in half an hour -- 48 pointless

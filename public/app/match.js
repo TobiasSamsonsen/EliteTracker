@@ -192,7 +192,31 @@ function matchHeader(report, match, played, priced) {
   return head;
 }
 
-function matchOddsCard(match, played, priced) {
+/* Predict's crowd for a match that has kicked off, from the static reveal file the game's hourly job
+   deploys with the site (/data/predict/reveal/<season>_<league>_<round>.json): no Firestore read, so
+   it costs the free plan nothing however many readers open the match. The game shows the crowd only
+   after kick-off, so nobody can copy it; this follows the same rule. */
+const CROWD_SHOWN_FROM = 5;     // fewer tips than this say more about the few than the crowd
+const predictReveals = new Map(); // round key -> the reveal document, null when there is none, undefined while it loads
+function predictCrowd(report, match) {
+  if (!match.round || !report.league?.slug) return null;
+  const key = `${report.league.season}_${report.league.slug}_${match.round}`;
+  if (!predictReveals.has(key)) {
+    predictReveals.set(key, undefined);
+    fetch(`/data/predict/reveal/${key}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((doc) => {
+        predictReveals.set(key, doc || null);
+        if (doc && state.activeView === 'match') renderMatchView();
+      });
+  }
+  const doc = predictReveals.get(key);
+  const entry = doc && Object.values(doc.matches || {}).find((m) => String(m.id) === String(match.match_id));
+  return entry?.crowd && entry.crowd.n >= CROWD_SHOWN_FROM ? entry.crowd : null;
+}
+
+function matchOddsCard(match, played, priced, report) {
   const card = matchCard(t('match.odds'), played ? t('match.oddsBefore') : t('match.oddsModel'));
   if (!priced) { card.appendChild(el('p', 'match-card__empty', t('match.noOdds'))); return card; }
   const { odds } = priced;
@@ -219,6 +243,19 @@ function matchOddsCard(match, played, priced) {
     fig('draw', odds.draw, t('hero.match.draw')),
     fig('away', odds.away_win, match.away));
   card.appendChild(legend);
+  // After kick-off, one labelled line under the model's odds: what Predict's players thought, and the
+  // way to one's own round there. The model's odds stay the headline.
+  const crowd = played && report ? predictCrowd(report, match) : null;
+  if (crowd) {
+    const line = el('p', 'match-card__foot match-crowd');
+    const pc = (v) => pct(v / 100);
+    line.append(el('span', '', t('match.crowd', { h: pc(crowd.h), d: pc(crowd.d), a: pc(crowd.a), n: num(crowd.n) })));
+    const go = el('button', 'match-crowd__go', t('match.crowdGo'));
+    go.type = 'button';
+    go.addEventListener('click', () => openPredict('match_crowd'));
+    line.append(go);
+    card.appendChild(line);
+  }
   if (!played && typeof fixtureModifiers === 'function') {
     const tags = fixtureModifiers(match);
     if (tags.length) card.appendChild(el('p', 'match-card__foot', tags.join(' · ')));
@@ -538,7 +575,6 @@ function matchLinksCard(report, match, played) {
     if (crest) well.appendChild(crest);
     return well;
   };
-  if (!played) link(thumb('predict'), t('match.link.predict'), t('predict.short'), () => switchView('predict'));
   link(thumb('whatif'), t('match.link.whatif'), t('explore.whatif.short'), () => openTool('whatif'));
   const homeRow = report.table.find((r) => String(r.team_id) === String(match.home_id));
   const compareThumb = typeof buildCompareThumb === 'function'
@@ -548,6 +584,182 @@ function matchLinksCard(report, match, played) {
   link(crestThumb(match.home_id, match.home), t('match.link.club', { team: match.home }), '', () => openTeamView(match.home_id, match.home));
   link(crestThumb(match.away_id, match.away), t('match.link.club', { team: match.away }), '', () => openTeamView(match.away_id, match.away));
   card.appendChild(list);
+  return card;
+}
+
+/* "Uenig med modellen?": the question Predict asks (your chances against the model's), and one button
+   that opens the game on the match's round with its card in view (the rest of the round right there),
+   not a tip on this page: the stats pages load none of the game. Shown only while the match can be tipped: its round open (a week before
+   the round's first kick-off) and its own kick-off ahead. */
+function matchWhoCard(report, match, played) {
+  if (played || !match.round || !report.league?.slug) return null;
+  const kick = (f) => Date.parse(`${f.date}T${f.time || '12:00'}:00+01:00`);
+  const roundMatches = (report.fixtures || []).filter((f) => f.round === match.round);
+  if (!roundMatches.length) return null;
+  const opens = Math.min(...roundMatches.map(kick)) - 7 * 86400000;
+  const now = Date.now();
+  if (kick(match) <= now) return null;
+  const card = el('div', 'match-card match-who');
+  // A small "Predict" over the question, as Overview's Predict card has it: this is the game, not more stats.
+  card.appendChild(el('span', 'match-who__eyebrow', t('predict.title')));
+  card.appendChild(el('h2', 'match-card__title match-who__title', t('match.who.title')));
+  if (now < opens) {
+    card.appendChild(el('p', 'match-card__empty', t('match.who.opens', { date: formatDate(new Date(opens).toISOString().slice(0, 10)) })));
+    return card;
+  }
+  // What the reader is asked to disagree with: this match's model odds, crest to crest, on the site's
+  // thin bar. The grey draw block is drawn as Predict's handle, a picture of the gesture, not a control.
+  const line = el('div', 'match-who__line');
+  const crest = (id, name) => teamLogo(id, name, true) || el('span', '');
+  const bar = oddsBar(match.home, match.away, match);
+  bar.classList.add('match-who__odds');
+  const handle = bar.querySelector('.odds__seg[data-outcome="draw"]');
+  if (handle) handle.classList.add('match-who__handle');
+  line.append(crest(match.home_id, match.home), bar, crest(match.away_id, match.away));
+  card.appendChild(line);
+  const go = el('button', 'match-who__go');
+  go.type = 'button';
+  go.append(predictPill(t('match.who.go')));
+  go.addEventListener('click', () => openPredict('match_who', { league: report.league.slug, round: match.round, match: match.match_id }));
+  card.appendChild(go);
+  return card;
+}
+
+/* ---- the referee ------------------------------------------------------------------- */
+
+/* referees.json (about 190 KB: referee, cards and fouls per match since 2020) and its row helper,
+   loaded once when a Match View first asks; the card is drawn again when they arrive, as the earlier
+   meetings are. Nothing of the Dommere tool itself is loaded. */
+let matchRefsPromise = null;
+function matchReferees() {
+  if (state.referees) return state.referees;
+  if (!matchRefsPromise) {
+    const helper = typeof expandReferees === 'function' ? Promise.resolve() : new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/app/explore-referees-data.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+    matchRefsPromise = Promise.all([helper, fetch('/data/referees.json').then((r) => (r.ok ? r.json() : null))])
+      .then(([, data]) => {
+        if (data && !state.referees) state.referees = { ...data, rows: expandReferees(data) };
+      })
+      .catch(() => { /* no card; nothing else on the page waits for it */ })
+      .then(() => { if (state.activeView === 'match') renderMatchView(); });
+  }
+  return null;
+}
+
+/* Who refereed (played matches; an appointed referee before kick-off needs the scraper to fetch it),
+   his style in the Dommere scatter's own words against his division's average, and the expected
+   referee bias for this match: the card tilt every referee shares, from home advantage and strength. */
+const REF_STYLE_FROM = 10;
+/* The shared tilt, fitted on Eliteserien 2020-2026 (1,599 matches; a Poisson regression of a side's cards
+   on being away and on the expected-points gap): base cards for an evenly matched home side, and the two
+   effects in log cards (away x1.087, z 2.8; underdog x1.115 per expected point, z 7.9). */
+const REF_BIAS = { base: 1.538, away: 0.0834, underdog: 0.1087 };      // the Dommere tool's "Alle (10+)": fewer matches say little about a style
+/* A referee's name as a key: first and last name, lower case, æ ø å and accents folded. FotMob's match
+   page and our data spell some names differently ("Mohammad Aslam" / "Mohammad Usman Aslam",
+   "Joergen" / "Jørgen"). */
+function refereeKey(name) {
+  const folded = String(name).toLowerCase().replace(/ø/g, 'oe').replace(/æ/g, 'ae').replace(/å/g, 'aa')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const parts = folded.split(/[\s-]+/).filter(Boolean);
+  return parts.length ? `${parts[0]} ${parts[parts.length - 1]}` : folded;
+}
+
+function matchRefereeCard(report, match, played, priced) {
+  const data = matchReferees();
+  if (!data) return null;
+  const rows = data.rows || [];
+  // Played: the match's own row. Before kick-off: the referee appointed (referees.json "upcoming", from
+  // the refresh), matched to the name our data knows him by.
+  const here = played ? rows.find((r) => String(r.match_id) === String(match.match_id)) : null;
+  let name = here?.referee;
+  if (!played) {
+    const appointed = (data.upcoming || {})[String(match.match_id)];
+    if (!appointed) return null;
+    const key = refereeKey(appointed);
+    name = (data.referees || []).find((known) => refereeKey(known) === key) || appointed;
+  }
+  if (!name || name === 'Unknown') return null;
+  const leagueSlug = here?.league || report.league?.slug;
+  const cutoff = here?.date || match.date;
+  const league = rows.filter((r) => r.league === leagueSlug);
+  const his = league.filter((r) => r.referee === name);
+  const per = (list) => {
+    const withFouls = list.filter((r) => r.home_fouls != null && r.away_fouls != null);
+    const cards = list.reduce((s, r) => s + r.home_yellow + r.away_yellow + r.home_red + r.away_red, 0);
+    const fouls = withFouls.reduce((s, r) => s + r.home_fouls + r.away_fouls, 0);
+    return { n: list.length, cards: list.length ? cards / list.length : 0, fouls: withFouls.length ? fouls / withFouls.length : null };
+  };
+  const me = per(his);
+  const avg = per(league);
+  const card = matchCard(t('match.ref.title'), '');
+  card.classList.add('match-ref');
+  const head = el('div', 'match-ref__head');
+  const link = el('button', 'match-ref__name', name);
+  link.type = 'button';
+  link.addEventListener('click', () => openTool('referees'));
+  head.append(link, me.n ? el('span', 'match-ref__sample', t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }))
+    : el('span', 'match-ref__sample', t('match.ref.new')));
+  card.appendChild(head);
+  if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
+    const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
+    card.appendChild(el('p', 'match-ref__style', t('referees.style.' + key)));
+  }
+  const facts = el('dl', 'match-ref__facts');
+  const fact = (label, value, avgValue) => {
+    const box = el('div', 'match-ref__fact');
+    box.append(el('dt', '', label), el('dd', '', value), el('span', 'match-ref__avg', t('match.ref.avg', { v: avgValue })));
+    facts.appendChild(box);
+  };
+  if (me.n) {
+    fact(t('match.ref.cards'), num(me.cards, 1), num(avg.cards, 1));
+    if (me.fouls != null && avg.fouls != null) fact(t('match.ref.fouls'), num(me.fouls, 1), num(avg.fouls, 1));
+    card.appendChild(facts);
+  }
+  if (here) {
+  // This match against his average.
+  const parts = [t('match.ref.yellow', { n: here.home_yellow + here.away_yellow }), t('match.ref.red', { n: here.home_red + here.away_red })];
+  if (here.home_fouls != null && here.away_fouls != null) parts.push(t('match.ref.foulsN', { n: here.home_fouls + here.away_fouls }));
+  card.appendChild(el('p', 'match-card__foot match-ref__match', t('match.ref.inMatch') + ': ' + parts.join(' · ')));
+  }
+  // Expected referee bias: the tilt every referee shares, from home advantage and the strength gap
+  // (PROJECT_STATUS.md, "Referee bias in decisions, not results"). Eliteserien 2020-2026: an evenly
+  // matched home side gets 1.54 cards, the away side x1.087, and the weaker side x1.115 per expected point
+  // of gap. Nothing here is about this referee: no individual referee is detectably more biased.
+  const odds = priced?.odds || (match.home_win != null ? { home_win: match.home_win, draw: match.draw, away_win: match.away_win } : null);
+  if (odds) {
+    const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);   // home minus away
+    const homeCards = REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
+    const awayCards = REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
+    const section = el('div', 'match-ref__bias');
+    section.appendChild(el('h3', 'match-ref__sub', t('match.ref.biasTitle')));
+    const row = el('div', 'match-ref__biasrow');
+    const side = (id, clubName, value) => {
+      const box = el('div', 'match-ref__biasside');
+      const crest = teamLogo(id, clubName);
+      if (crest) box.appendChild(crest);
+      box.append(el('span', 'match-ref__clubname', clubName), el('b', 'match-ref__biasval', num(value, 1)));
+      return box;
+    };
+    row.append(side(match.home_id, match.home, homeCards), side(match.away_id, match.away, awayCards));
+    section.appendChild(row);
+    // The split as one bar: each side's share of the expected cards.
+    const bar = el('div', 'match-ref__biasbar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', t('match.ref.biasAria', { home: match.home, h: num(homeCards, 1), away: match.away, a: num(awayCards, 1) }));
+    const homeSeg = el('i', 'match-ref__biasseg match-ref__biasseg--home');
+    homeSeg.style.flex = String(homeCards);
+    const awaySeg = el('i', 'match-ref__biasseg match-ref__biasseg--away');
+    awaySeg.style.flex = String(awayCards);
+    bar.append(homeSeg, awaySeg);
+    section.appendChild(bar);
+    section.appendChild(el('p', 'match-card__foot match-ref__key', t('match.ref.biasText')));
+    card.appendChild(section);
+  }
   return card;
 }
 
@@ -564,13 +776,15 @@ function renderMatchView() {
   const main = el('div', 'match-main');
   const side = el('aside', 'match-side');
   main.append(...[
-    matchOddsCard(match, played, priced),
+    matchOddsCard(match, played, priced, report),
     played ? matchXgCard(match, priced) : null,
     matchGridCard(match, played, priced),
     matchCompareCard(report, match),
   ].filter(Boolean));
   side.append(...[
+    matchWhoCard(report, match, played),
     matchStakesCard(report, match, played),
+    matchRefereeCard(report, match, played, priced),
     matchH2hCard(match),
     matchLinksCard(report, match, played),
   ].filter(Boolean));
