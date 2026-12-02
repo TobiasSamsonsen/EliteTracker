@@ -238,12 +238,13 @@ def save_red_cards(data: dict[str, list[list[int]]], path: Path = RED_CARDS_PATH
 
 
 def fetch_match_payload(match_id: str) -> dict[str, Any]:
-    """Fetch the raw JSON payload for one match from FotMob's matchDetails endpoint."""
-    url = f"https://www.fotmob.com/api/data/matchDetails?matchId={match_id}"
-    try:
-        return json.loads(_download(url))
-    except json.JSONDecodeError as exc:
-        raise FetchError(f"{url}: not JSON ({exc})") from exc
+    """One match's details: the public match page's embedded data (`__NEXT_DATA__` pageProps), which
+    carries the same `general`, `header` and `content` the parsers read (shotmap, events, infoBox,
+    stats). The `api/data/matchDetails` endpoint this used to call answers HTTP 401 to every client
+    since early December 2026 (checked from a laptop, a phone on mobile data and a GitHub runner),
+    while the page is served as before. One request per match, as before."""
+    url = f"https://www.fotmob.com/match/{match_id}"
+    return _page_props(_download(url), url)
 
 
 def fetch_match_xg(match_id: str) -> tuple[float, ...] | None:
@@ -328,6 +329,62 @@ def parse_match_referee(data: dict[str, Any]) -> dict[str, Any] | None:
 def fetch_match_referee(match_id: str) -> dict[str, Any] | None:
     """Fetch and parse referee, card counts and fouls for one match."""
     return parse_match_referee(fetch_match_payload(match_id))
+
+
+UPCOMING_REFEREES_PATH = Path("data/referees_upcoming.json")
+UPCOMING_AHEAD = timedelta(days=7)      # fotmob names the referee within the week before (round 29 on 2 Dec 2026:
+                                        # all eight named two to four days out, round 30 eleven days out none)
+UPCOMING_RECHECK_NONE = timedelta(hours=12)   # not named yet: look again twice a day
+UPCOMING_RECHECK_NAMED = timedelta(hours=24)  # named: once a day, for a late change
+
+
+def referee_name(data: dict[str, Any]) -> str | None:
+    """The referee named in a match payload's infoBox, or None."""
+    raw = (((data.get("content") or {}).get("matchFacts") or {}).get("infoBox") or {}).get("Referee")
+    name = raw.get("text") if isinstance(raw, dict) else raw
+    name = str(name).strip() if name is not None else ""
+    return name or None
+
+
+def update_upcoming_referees(matches, path: Path = UPCOMING_REFEREES_PATH, *, now: datetime | None = None,
+                             fetch=None, delay: float = 4.0) -> int:
+    """The referee appointed to each match kicking off in the next week (`referees_upcoming.json`:
+    match id -> {referee, checked}), for the match view before kick-off. Display only: the model never
+    reads it. A match not named yet is asked about again after 12 hours, a named one after 24; played
+    or past matches leave the file. Returns how many pages were fetched. Never raises."""
+    now = now or datetime.now(timezone.utc)
+    fetch = fetch or fetch_match_payload
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    keep: dict[str, Any] = {}
+    fetched = 0
+    for match in matches:
+        kickoff = _kickoff(match)
+        if match.played or kickoff is None or not (now < kickoff <= now + UPCOMING_AHEAD):
+            continue
+        entry = data.get(match.match_id) or {}
+        checked = entry.get("checked")
+        last = datetime.fromisoformat(checked.replace("Z", "+00:00")) if checked else None
+        wait = UPCOMING_RECHECK_NAMED if entry.get("referee") else UPCOMING_RECHECK_NONE
+        if last is None or now - last >= wait:
+            if fetched:
+                time.sleep(delay)
+            try:
+                name = referee_name(fetch(match.match_id))
+            except FetchError as exc:
+                print(f"  referee for {match.match_id} skipped: {exc}")
+                if entry:
+                    keep[match.match_id] = entry
+                continue
+            fetched += 1
+            entry = {"referee": name or entry.get("referee"), "checked": _stamp(now)}
+        keep[match.match_id] = entry
+    if keep != data:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(keep, indent=1, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    return fetched
 
 
 def load_referees(path: Path = REFEREES_PATH) -> dict[str, Any]:

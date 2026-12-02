@@ -15,6 +15,7 @@
 | `red_cards.json` | every red card (a second yellow too) the goals model reads (elo-v19.0): `{match_id: [[minute, side], ...]}`, side 0 the home side's, only matches with a red. Eliteserien 2015 on, OBOS-ligaen 2015-2026; the hourly refresh adds new Eliteserien matches from the match details it already fetches for xG (0 extra requests). OBOS-ligaen matches after November 2026 have none (fotmob's details for them are not fetched), so they get no correction | `refresh`; built once by `experiments/improvements/build_red_cards.py` from the two raw card files below |
 | `referees.json` | referee, cards and fouls per match from fotmob `matchDetails` | `refresh` (piggybacked on newly finished Eliteserien matches, 0 extra requests); `research referees` (manual, opt-in polite backfill: 4-8 s jittered, saved after every match, stops on 403/429) |
 | `raw/fotmob_match_extras.json` | Eliteserien 2020-2026 (1,608 matches): each shot `[minute, side, xg, situation, own_goal, event]`, red cards `[minute, side, type]`, goals `[minute, side]`. **`side` is 1 for the home team in almost every match** (not 0); orient each match by its shots against `xg.json`, as `experiments/improvements/shots_local.py` does. Research only | a one-off fotmob pull (September 2026) |
+| `referees_upcoming.json` | the referee appointed to each Eliteserien match of the coming week, from fotmob's public match page (`match id -> {referee, checked}`); display only (the match view, via `referees.json`'s `upcoming`), the model never reads it | `refresh` (`update_upcoming_referees`: matches kicking off within 7 days, one page per match at most every 12 h until named, then daily; 4 s apart) |
 | `raw/fotmob_match_cards.json` | card events `[minute, side, type]` (side 0 is home, from fotmob's `isHome`) for Eliteserien 2015-2019 and late 2026 and OBOS-ligaen 2015-2026; `none` lists matches with no event data. Research only | `experiments/improvements/fetch_red_cards.py` (manual, opt-in polite backfill), November 2026 |
 | `market_values.json` | Transfermarkt squad value per club-season | `research market-values`, once a year |
 | `odds_closing.json`, `odds_closing_prices.json`, `odds_closing_books.json` (the book each price came from) | football-data.co.uk closing odds, the benchmark | `research odds --refresh` |
@@ -84,3 +85,14 @@ onto paid APIs and break the site. So:
   checked ground by ground on 2026-10-16 (the module docstring).
 - **UEFA rank**: stored by `refresh`; a season not yet ranked takes the newest
   rank known (`pipeline.bands_for`).
+
+## FotMob match details: the public page (2026-12-02)
+
+`fetch_match_payload` reads a match's details from the public match page
+(`fotmob.com/match/<id>`, its `__NEXT_DATA__` pageProps). The `api/data/matchDetails` endpoint it used
+to call answers HTTP 401 to every client since early December 2026: checked from a laptop, a phone on
+mobile data and a GitHub runner, while the page is served as before and carries the same `general`,
+`header` and `content` (shotmap, events, infoBox, stats). xG, red cards and referees for finished
+matches come from it as before, one request per match. FotMob names a match's referee within the week
+before kick-off (round 29 of 2026: all eight named two to four days out on 2 December; round 30, eleven
+days out, none).
