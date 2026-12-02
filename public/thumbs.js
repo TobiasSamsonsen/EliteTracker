@@ -85,8 +85,9 @@
         lastByKey.set(key, { x, width });
         continue;
       }
-      const from = last ? (last.target !== target ? last : null) : lastByKey.get(key);
-      const moves = from != null && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const from = !reduced && (last ? (last.target !== target ? last : null) : lastByKey.get(key));
+      const moves = from != null && from !== false && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
       thumb.style.transition = 'none';
       if (fit) {
         thumb.style.width = `${moves ? from.width : width}px`;

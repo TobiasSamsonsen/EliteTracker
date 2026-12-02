@@ -204,6 +204,13 @@
     outline-offset: 2px;
     border-radius: 2px;
   }
+
+  /* Keep the footer flush below edge-to-edge panels (e.g. Table's "Utforsk videre")
+     so there is no empty paper band above it on phones. */
+  footer {
+    margin-top: 0;
+    padding-block: 1.5rem 2rem;
+  }
 }
 
 /* Smooth scrolling for anchor links */

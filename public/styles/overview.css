@@ -885,10 +885,15 @@ section[data-section="overview"] > .panel {
   cursor: pointer;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
-.overview-tool:hover { border-color: var(--rule-strong); background: var(--panel-sunk); }
-.overview-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.overview-tool .explore-card__thumb { margin: 0; border-radius: 8px; }
-.overview-tool:hover .explore-card__thumb { border-color: var(--accent); }
+.overview-tool:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); background: var(--panel); }
+.overview-tool:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.overview-tool .explore-card__thumb {
+  margin: 0;
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--rule) 45%, transparent);
+  background: color-mix(in srgb, var(--panel-sunk) 70%, var(--panel));
+}
+.overview-tool:hover .explore-card__thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
 .overview-tool__text { display: grid; gap: 0.15rem; min-width: 0; }
 .overview-tool__title { font-size: 0.875rem; font-weight: 700; }
 /* The short line is the phone pills' (.tool-links--pill); elsewhere the
@@ -990,19 +995,24 @@ section[data-section="overview"] > .panel {
   .overview-movers__value { justify-self: start; }
 }
 
-/* The narrowest phones (380px and under): two contenders to a row, the two-club
-   figures with their move under them, the champion smaller, the table and
-   matches tiles one under the other, and the Explore button's thumbnails
-   over its text. */
+/* Phones (480px and under): stack the title race delta cleanly under the
+   figure on both sides so wide figures (e.g. 96.5 %) and narrow ones (3.5 %)
+   align identically instead of wrapping asymmetrically. */
+@media (max-width: 480px) {
+  .overview-title__value { display: grid; justify-items: start; gap: 0.2rem; }
+  .overview-title__club:last-child:not(:first-child) .overview-title__value { justify-items: end; }
+  .overview-title__clubs:not([data-count="2"]) .overview-title__club:last-child .overview-title__value { justify-items: start; }
+}
+
+/* The narrowest phones (380px and under): two contenders to a row, the
+   champion smaller, the table and matches tiles one under the other, and the
+   Explore button's thumbnails over its text. */
 @media (max-width: 380px) {
   .overview-title__clubs, .overview-title__clubs:not([data-count="1"]):not([data-count="2"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-  .overview-title__value { display: grid; justify-items: start; gap: 0.2rem; }
   .overview-title__club .overview-race__name { font-size: 0.8125rem; }
   .overview-title__club .overview-race__name .team-logo { width: 16px; height: 16px; margin-right: 0.35rem; vertical-align: -3px; }
   .overview-race__name { font-size: 0.875rem; }
   .overview-race__name .team-logo { width: 18px; height: 18px; margin-right: 0.4rem; vertical-align: -4px; }
-  .overview-title__club:last-child:not(:first-child) .overview-title__value { justify-items: end; }
-  .overview-title__clubs:not([data-count="2"]) .overview-title__club:last-child .overview-title__value { justify-items: start; }
   .overview-title__figure { font-size: 1.5rem; }
   .overview-champion__club { font-size: 1.25rem; gap: 0.5rem; }
   .overview-champion__club .team-logo { width: 1.5rem; height: 1.5rem; }
