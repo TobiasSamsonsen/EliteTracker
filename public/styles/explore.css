@@ -30,12 +30,12 @@
   aspect-ratio: 16 / 9;
   margin-bottom: 0.4rem;
   background: var(--panel-sunk);
-  border: 1px solid var(--rule);
-  border-radius: 12px;
-  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease), border-color 0.15s var(--ease);
+  border: 1px solid color-mix(in srgb, var(--rule) 55%, transparent);
+  border-radius: var(--radius-sm);
+  transition: transform 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
-.explore-card:hover .explore-card__thumb { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--shadow); }
+.explore-card:hover .explore-card__thumb { transform: translateY(-2px); border-color: var(--rule-strong); }
 .explore-card:focus-visible { outline: none; }
 /* Where a thumbnail grows to in a long view (openExplore): the panel's width,
    the thumbnail's shape, at the top. Empty, and only there for the move. */
