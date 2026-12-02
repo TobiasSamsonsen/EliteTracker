@@ -225,6 +225,12 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 
   .mobilebar__item { position: relative; }
 
+  .mobilebar__item:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -2px;
+    border-radius: var(--radius-sm);
+  }
+
   body { padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
 
   .masthead__views { display: none; }
