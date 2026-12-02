@@ -7,6 +7,24 @@ view with new published data). Anything that changes a published number also
 needs the decision log in `PROJECT_STATUS.md` and a version bump
 (`AGENTS.md`).
 
+## BUILT (ui/editorial-overview): Dedicated Match View (2026-12-02)
+
+Clicking any match (from Overview, Matches, or a Club page) opens a dedicated Match View (`/kamp/<id>/` or `?view=match&id=<id>`) with:
+- Match & team comparison stats (Elo, Attack/Defence, recent form, H2H).
+- Pre-match or live model predictions (1X2 odds bar, expected goals, surface/stakes modifiers).
+- The Poisson scoreline probability grid (from the model/compare engine).
+- Stakes for both clubs and, once played, final score vs xG and Elo rating movement.
+
+## Planned milestone: Full Compare Page Redesign (2026-12-02)
+
+Redo `/sammenlign` from the ground up to match the new FotMob-inspired design system:
+- Clean side-by-side club header & inline club selector (Home / Away / Neutral venue toggle).
+- Unified 1X2 odds bar + Poisson scoreline probability grid (shared with the dedicated Match View).
+- Side-by-side Elo, Attack, Defence, and recent form comparison bars.
+- Cleaner, flattened Rating-over-time chart card without nested-panel clutter.
+
+---
+
 ## From StatsUltra's Eliteserien forecast (2026-10-27)
 
 Looked at `statsultra.com/forecasts/norway-eliteserien/`, desktop and a 390px

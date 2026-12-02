@@ -154,7 +154,9 @@ const DEFAULT_SORT = {
    wider screen shows within Current; a Strength kept from a phone opens as
    Current there. */
 function effectiveTableView() {
-  return state.tableView === 'strength' && !PHONE_SHEETS.matches ? 'current' : state.tableView;
+  // Strength is a tab of its own at every width now that Current keeps to
+  // the plain counts (rating, attack and defence moved there).
+  return state.tableView;
 }
 
 function toggleTableView(view) {
@@ -369,7 +371,7 @@ function dividerRow(boundary) {
       td.dataset.tableView = 'current';
       tr.appendChild(td);
     }
-    const gdTd = el('td', `num${gdTone(row.goal_difference)}`, row.goal_difference > 0 ? `+${row.goal_difference}` : String(row.goal_difference));
+    const gdTd = el('td', 'num', row.goal_difference > 0 ? `+${row.goal_difference}` : String(row.goal_difference));
     gdTd.dataset.tableView = 'current';
     tr.appendChild(gdTd);
     const points = el('td', 'num pts', String(row.points));
@@ -384,8 +386,11 @@ function dividerRow(boundary) {
     formTd.appendChild(formChipsEl(formByTeamName[row.team]));
     tr.appendChild(formTd);
     const ratingCell = el('td', 'num sep col--rating');
-    ratingCell.dataset.tableView = 'current prediction strength';
-    ratingCell.appendChild(document.createTextNode(num(row.rating)));
+    ratingCell.dataset.tableView = 'prediction strength';
+    // The figure is what the heading centres over; the arrow hangs off its
+    // left side (see .rating-value in the CSS), so it takes no room of its own.
+    const ratingValue = el('span', 'rating-value', num(row.rating));
+    ratingCell.appendChild(ratingValue);
     const trend = trends.get(row.team);
     if (trend) {
       const isTop = topRiser && topRiser.team === row.team && topRiser.diff > 0;
@@ -394,7 +399,7 @@ function dividerRow(boundary) {
       arrow.setAttribute('role', 'img');
       arrow.setAttribute('aria-label', trend.detail);
       arrow.title = trend.detail;
-      ratingCell.appendChild(arrow);
+      ratingValue.prepend(arrow);
     } else if (!state.careers) {
       // The arrow reads careers.json, which lands after the first draw: its
       // room is kept, so the column does not widen under the reader then.
@@ -402,7 +407,7 @@ function dividerRow(boundary) {
       hold.innerHTML = trendArrowSVG('steady');
       hold.style.visibility = 'hidden';
       hold.setAttribute('aria-hidden', 'true');
-      ratingCell.appendChild(hold);
+      ratingValue.prepend(hold);
     }
     tr.appendChild(ratingCell);
     // Attack and Defence — model-derived stats like Elo, Current view only
@@ -411,12 +416,12 @@ function dividerRow(boundary) {
     const defencePct = row.defence_pct;
 
     const attackCell = el('td', 'num col--extra');
-    attackCell.dataset.tableView = 'current strength';
+    attackCell.dataset.tableView = 'strength';
     attackCell.appendChild(makePctPill(attackPct, row.attack_k));
     tr.appendChild(attackCell);
 
     const defenceCell = el('td', 'num col--extra col--defence');
-    defenceCell.dataset.tableView = 'current strength';
+    defenceCell.dataset.tableView = 'strength';
     defenceCell.appendChild(makePctPill(defencePct, row.defence_k));
     tr.appendChild(defenceCell);
     const xpTd = el('td', 'num muted', num(row.expected_points));
@@ -460,9 +465,50 @@ function dividerRow(boundary) {
 
     tr.appendChild(seasonBarCell(row, report));
 
-    // Clicking anywhere on the row is a mouse convenience on top of that
-    // button; it adds no keyboard or ARIA semantics of its own.
-    tr.addEventListener('click', () => openTeamView(row.team_id, row.team));
+    // Clicking the club name opens the club page; clicking the rest of the row
+    // toggles the inline peek drawer on desktop (or opens the club on phones).
+    tr.addEventListener('click', () => {
+      if (PHONE_SHEETS.matches) {
+        openTeamView(row.team_id, row.team);
+        return;
+      }
+      const alreadyOpen = tr.classList.contains('is-peeked');
+      for (const prev of body.querySelectorAll('.table-peek-row')) prev.remove();
+      for (const prevTr of body.querySelectorAll('tr.is-peeked')) prevTr.classList.remove('is-peeked');
+      if (alreadyOpen) return;
+      tr.classList.add('is-peeked');
+      const peekTr = el('tr', 'table-peek-row');
+      const peekTd = el('td');
+      peekTd.colSpan = $('#standings thead tr').children.length;
+      const box = el('div', 'table-peek');
+      const next = [...(report.fixtures || [])]
+        .filter((f) => String(f.home_id) === String(row.team_id) || String(f.away_id) === String(row.team_id))
+        .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))[0];
+      if (next) {
+        const g = el('div', 'table-peek__group');
+        const isHome = String(next.home_id) === String(row.team_id);
+        const opp = isHome ? next.away : next.home;
+        const oppId = isHome ? next.away_id : next.home_id;
+        g.append(el('span', 'table-peek__label', `${t('team.nextMatch')}:`));
+        const oppCrest = teamLogo(oppId, opp, true);
+        if (oppCrest) g.append(oppCrest);
+        g.append(el('b', '', `${shortName(opp)} (${t(isHome ? 'team.homeShort' : 'team.awayShort')})`), el('span', 'muted', formatDate(next.date)));
+        box.appendChild(g);
+      }
+      const barGroup = el('div', 'table-peek__group');
+      const barWrap = el('span', 'table-peek__bar');
+      barWrap.appendChild(seasonBarEl(row, report));
+      barGroup.append(el('span', 'table-peek__label', `${t('table.col.seasonEnd')}:`), barWrap);
+      box.appendChild(barGroup);
+      const openBtn = el('button', 'table-peek__open', t('table.peek.clubPage'));
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', (e) => { e.stopPropagation(); openTeamView(row.team_id, row.team); });
+      box.appendChild(openBtn);
+      peekTd.appendChild(box);
+      peekTr.appendChild(peekTd);
+      tr.after(peekTr);
+      fitSeasonBars(peekTr);
+    });
 
     // A boundary keyed N sits above the row shown N-th (the key is already
     // shifted one place down, see dividerBoundaries), so the divider goes in
@@ -571,8 +617,8 @@ function seasonBarEl(row, report) {
     const high = segment.band && segment.band.first < (count + 1) / 2;
     if (tone === 'champion' || (promotion && (tone === 'top' || (segment.hatch && high)))) part.dataset.group = 'start';
     else if (tone === 'relegation' || (segment.hatch && segment.band && !high)) part.dataset.group = 'end';
-    // A Conference League segment names its own chance.
-    if (tone === 'europe') {
+    // Champions League (top) and Conference League (europe) segments name their own chance when wide enough.
+    if (tone === 'top' || tone === 'europe') {
       const label = el('span', 'season-bar__label', pct(segment.p, 0));
       label.dataset.tone = tone;
       part.appendChild(label);
@@ -620,10 +666,8 @@ function fitSeasonBars(root = document) {
       const last = group[group.length - 1];
       const left = first.offsetLeft;
       const right = last.offsetLeft + last.offsetWidth;
-      if (right - left >= label.offsetWidth) continue;
-      label.classList.add('is-tag');
-      if (side === 'start') label.style.left = `${right + 4}px`;
-      else label.style.right = `${bar.clientWidth - left + 4}px`;
+      if (right - left >= label.offsetWidth + 4) continue;
+      label.classList.add('is-off');
     }
   }
 }

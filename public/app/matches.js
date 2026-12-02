@@ -226,6 +226,7 @@ function buildFixtureCard(fixture, stakes, report) {
   // What moved the odds beyond the ratings, under the scorelines.
   const modifiers = fixtureModifiers(fixture);
   if (modifiers.length) card.appendChild(el('div', 'fixture__mods', modifiers.join(' · ')));
+  if (typeof linkToMatch === 'function') linkToMatch(card, fixture.match_id);
 
   return card;
 }
@@ -238,6 +239,11 @@ function playedCard(match, ratingChanges) {
   const card = el('div', `played-card${isOwn ? ' is-own' : ''}`);
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
+  // The winner's colours wash in from its own side, as Ukens kamp's do.
+  if (match.home_goals !== match.away_goals && typeof clubAccent === 'function') {
+    const tint = clubAccent(match.home_goals > match.away_goals ? match.home_id : match.away_id);
+    if (tint) card.style.setProperty('--win-tint', tint);
+  }
   card.appendChild(el('div', 'played-card__date', formatDate(match.date) + (match.round ? ` \u00b7 ${t('played.round', { n: match.round })}` : '')));
 
   const ratingBlock = (id) => {
@@ -272,6 +278,7 @@ function playedCard(match, ratingChanges) {
   matchup.appendChild(score);
   matchup.appendChild(awaySide);
   card.appendChild(matchup);
+  if (typeof linkToMatch === 'function') linkToMatch(card, match.match_id);
   return card;
 }
 
@@ -294,54 +301,136 @@ function matchesTimeline(report, week = state.matchesWeek) {
   return { timeline, weeks, byWeek, firstUpcoming, current, index };
 }
 
+function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
+  const aside = $('#matches-aside');
+  if (!aside) return;
+  aside.replaceChildren();
+  const featured = typeof overviewMatch === 'function' ? overviewMatch(report, week) : null;
+  // On a phone the hero above the list already shows this match.
+  if (featured) { featured.classList.add('matches-aside__featured'); aside.appendChild(featured); }
+  if ((report.model?.matches_remaining ?? 0) > 0) {
+    const card = el('div', 'matches-side-card');
+    card.appendChild(el('h3', 'matches-side-card__title', t('matches.sidebar.title')));
+    const list = el('div', 'matches-side-card__list');
+    const makeTool = (id, title, shortText, onClick) => {
+      const btn = el('button', 'overview-tool');
+      btn.type = 'button';
+      const text = el('span', 'overview-tool__text');
+      text.append(el('span', 'overview-tool__title', title), el('span', 'overview-tool__short', shortText));
+      if (typeof exploreThumb === 'function') btn.append(exploreThumb(id));
+      btn.append(text);
+      btn.addEventListener('click', onClick);
+      return btn;
+    };
+    if (hasUpcoming) {
+      list.appendChild(makeTool('predict', t('predict.title'), t('predict.short'), () => switchView('predict')));
+    }
+    list.appendChild(makeTool('whatif', t('explore.whatif.title'), t('explore.whatif.short'), () => openTool('whatif')));
+    card.appendChild(list);
+    aside.appendChild(card);
+  }
+}
+
+function appendGroupedMatches(container, list, buildCard) {
+  let lastDate = null;
+  for (const item of list) {
+    if (item.date !== lastDate) {
+      lastDate = item.date;
+      const label = formatDate(item.date) + (item.round ? ` · ${t('played.round', { n: item.round })}` : '');
+      container.appendChild(el('div', 'matches-date-head', label));
+    }
+    const card = buildCard(item);
+    // Remove redundant per-card date line when grouped under a date sub-header
+    // (keep kick-off time on upcoming fixtures if present).
+    const dateEl = card.querySelector('.played-card__date');
+    if (dateEl) {
+      if (item.time && item.home_goals == null) dateEl.textContent = item.time;
+      else dateEl.remove();
+    }
+    container.appendChild(card);
+  }
+}
+
 function renderMatches(report) {
   const holder = $('#fixtures');
+  const navHost = $('#matches-nav');
   holder.replaceChildren();
+  if (navHost) navHost.replaceChildren();
   const { timeline, weeks, byWeek, firstUpcoming, current, index } = matchesTimeline(report);
   if (!timeline.length) {
     $('#fixture-count').textContent = '';
     holder.appendChild(el('p', 'muted', t('played.empty')));
+    renderMatchesSidebar(report, false);
     return;
   }
   state.matchesWeek = index;
-  const items = byWeek.get(weeks[state.matchesWeek]);
+  const ownId = typeof ownClub === 'function' ? ownClub() : null;
+  const ownRow = ownId ? report.table?.find((r) => String(r.team_id) === ownId) : null;
+  if (!ownRow) state.matchesOwnOnly = false;
+
+  const items = state.matchesOwnOnly
+    ? timeline.filter(({ match }) => String(match.home_id) === ownId || String(match.away_id) === ownId)
+    : byWeek.get(weeks[state.matchesWeek]);
   const results = items.filter((item) => item.played).map((item) => item.match);
   const fixtures = items.filter((item) => !item.played).map((item) => item.match);
   $('#fixture-count').textContent = t('matches.count', { played: results.length, upcoming: fixtures.length });
 
-  // Paging the weeks moves the hero's match of the week along with them.
-  const go = (week) => () => { state.matchesWeek = week; renderMatches(report); renderRace(report); };
-  holder.appendChild(pageNav(
-    t('played.week', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
-    state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
-    state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
-  ));
-  if ((report.model?.matches_remaining ?? 0) > 0) {
-    const actions = el('div', 'matches-actions');
-    if (fixtures.length || firstUpcoming) {
-      const predictBtn = el('button', 'matches-actions__btn', t('matches.action.predict'));
-      predictBtn.type = 'button';
-      predictBtn.addEventListener('click', () => switchView('predict'));
-      actions.appendChild(predictBtn);
+  const go = (week) => () => { state.matchesOwnOnly = false; state.matchesWeek = week; renderMatches(report); renderRace(report); };
+  if (navHost) {
+    if (ownRow) {
+      const ownBtn = el('button', 'matches-own-toggle', t('matches.filter.ownOnly', { club: shortName(ownRow.team) }));
+      ownBtn.type = 'button';
+      ownBtn.setAttribute('aria-pressed', String(Boolean(state.matchesOwnOnly)));
+      ownBtn.addEventListener('click', () => {
+        state.matchesOwnOnly = !state.matchesOwnOnly;
+        renderMatches(report);
+      });
+      navHost.appendChild(ownBtn);
     }
-    const whatIfBtn = el('button', 'matches-actions__btn', t('matches.action.whatif'));
-    whatIfBtn.type = 'button';
-    whatIfBtn.addEventListener('click', () => openTool('whatif'));
-    actions.appendChild(whatIfBtn);
-    holder.appendChild(actions);
+    const pager = pageNav(
+      t('played.week', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
+      !state.matchesOwnOnly && state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
+      !state.matchesOwnOnly && state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
+    );
+    // Turn the week label into a clickable picker (pick-menu.js) to jump to any week.
+    const labelSpan = pager.querySelector('.played-nav__label');
+    if (labelSpan && typeof openPickMenu === 'function') {
+      const pickBtn = el('button', 'played-nav__label played-nav__pick', `${labelSpan.textContent} ▾`);
+      pickBtn.type = 'button';
+      pickBtn.setAttribute('aria-label', t('matches.pickWeek'));
+      pickBtn.addEventListener('click', () => {
+        openPickMenu(pickBtn, {
+          label: t('matches.pickWeek'),
+          value: String(state.matchesWeek),
+          options: weeks.map((w, i) => ({
+            value: String(i),
+            label: t('played.week', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
+          })),
+          onPick: (val) => go(Number(val))(),
+        });
+      });
+      labelSpan.replaceWith(pickBtn);
+    }
+    navHost.appendChild(pager);
   }
-  // A week that is part played gets a heading over each half.
-  const both = results.length && fixtures.length;
+
+  // Group results and upcoming fixtures into clean, unified FotMob-style cards
+  // with date sub-headers instead of repeating the date on every row.
   if (results.length) {
-    if (both) holder.appendChild(el('div', 'label matches__group', t('matches.results')));
+    const group = el('div', 'matches-card');
+    group.appendChild(el('div', 'matches-card__head', t('matches.results')));
     const ratingChanges = buildRatingChanges(state.careers);
-    for (const match of results) holder.appendChild(playedCard(match, ratingChanges));
+    appendGroupedMatches(group, results, (match) => playedCard(match, ratingChanges));
+    holder.appendChild(group);
   }
   if (fixtures.length) {
-    if (both) holder.appendChild(el('div', 'label matches__group', t('matches.upcoming')));
-    for (const fixture of fixtures) holder.appendChild(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report));
+    const group = el('div', 'matches-card');
+    group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
+    appendGroupedMatches(group, fixtures, (fixture) => buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report));
+    holder.appendChild(group);
   }
   $('#odds-legend').hidden = !fixtures.length;
+  renderMatchesSidebar(report, Boolean(fixtures.length || firstUpcoming), state.matchesWeek);
 }
 
 /* Matches bucketed by ISO week, weeks in the order the list first meets them. */

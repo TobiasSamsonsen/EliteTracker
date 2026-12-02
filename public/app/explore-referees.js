@@ -1,3 +1,9 @@
+/* A match date in a list across seasons: day, month and year, no weekday
+   ("29. mai 2025"), short enough for a phone's row. */
+function refDate(iso) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 /* ---------- explore: referees (viz=referees) -------------------------- */
 
 let refereesPromise = null;
@@ -337,7 +343,7 @@ function renderPairingDrawer(rows, referee, teamId, opts) {
   const tbody = el('tbody');
   for (const m of matches) {
     const tr = el('tr');
-    tr.appendChild(el('td', 'ref-drawer__date', m.date));
+    tr.appendChild(el('td', 'ref-drawer__date', `${refDate(m.date)}`));
     const matchTd = el('td', 'ref-drawer__match');
     const matchWrap = el('span', 'ref-drawer__match-wrap');
     const oppLogo = el('img', 'ref-drawer__opp-logo', '');
@@ -662,7 +668,7 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
         aLogo.src = `/logos/${m.away_id}.webp`; aLogo.alt = ''; aLogo.width = 18; aLogo.height = 18;
         fixture.append(hLogo, el('strong', '', `${m.home} ${m.home_goals}–${m.away_goals} ${m.away}`), aLogo);
         rowBtn.appendChild(fixture);
-        rowBtn.appendChild(el('span', 'ref-feisty-row__date', `${m.date} · ${m.referee}`));
+        rowBtn.appendChild(el('span', 'ref-feisty-row__date', `${refDate(m.date)} · ${m.referee}`));
         const meta = el('span', 'ref-feisty-row__meta');
         meta.appendChild(refereeCardPills(m.yellows, m.reds));
         if (m.totalFouls != null) meta.appendChild(el('span', 'ref-feisty-row__fouls', `${m.totalFouls} ${t('referees.feisty.fouls')}`));

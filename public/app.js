@@ -762,7 +762,7 @@ function render() {
   renderToolLinks(report);
 
   // Hide the rewind timeline on views where it isn't relevant
-  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict']);
+  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match']);
   // In explore only the views of one rewound report follow it (EXPLORE_REWIND);
   // the mountain has its own build-up.
   placeTimeline(!noRewind.has(state.activeView)
@@ -820,6 +820,9 @@ function render() {
     case 'team':
       renderTeamView(report);
       break;
+    case 'match':
+      renderMatchView();
+      break;
     case 'explore':
       renderExplore(report);
       break;
@@ -841,6 +844,8 @@ function render() {
   } else {
     params.delete('team');
   }
+  if (state.activeView === 'match' && state.matchId) params.set('match', state.matchId);
+  else params.delete('match');
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
   else params.delete('viz');
   if (state.activeView !== 'compare') params.delete('compare'); // renderCompare writes it
@@ -865,6 +870,10 @@ function render() {
     document.title = t('meta.team.title', { team: teamNameById(state.teamFocusId), season: meta.season });
   } else if (state.activeView === 'explore' && EXPLORE_ITEMS.includes(state.exploreItem)) {
     document.title = t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
+  }
+  if (state.activeView === 'match' && typeof findMatch === 'function') {
+    const found = state.matchId ? findMatch(state.matchId) : null;
+    if (found) document.title = t('match.meta.title', { home: found.match.home, away: found.match.away, date: formatDate(found.match.date) });
   }
   if (state.activeView === 'predict') document.title = window.PredictGame?.title() || `${t('predict.title')} — EliteTracker`;
   document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline') : t('meta.desc', meta);
@@ -903,6 +912,32 @@ function render() {
   state._prevActiveView = state.activeView;
 }
 
+/* Shared enter/exit View Transition for Team view: glides .overview-clubs
+   smoothly between Overview and Team on every entry/exit path (crest click,
+   Back button, Oversikt tab, or browser Back/Forward). */
+function runTeamTransition(kind, update) {
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    update();
+    return;
+  }
+  const root = document.documentElement;
+  root.style.setProperty('--view-scroll', `${window.scrollY}px`);
+  root.dataset.transition = kind;
+  const visibleStrip = () => document.querySelector('#team-content .overview-clubs, [data-section="overview"]:not([hidden]) .overview-clubs');
+  const beforeStrip = visibleStrip();
+  if (beforeStrip) beforeStrip.style.viewTransitionName = 'club-strip';
+  let afterStrip = null;
+  document.startViewTransition(() => {
+    if (beforeStrip) beforeStrip.style.viewTransitionName = '';
+    update();
+    afterStrip = visibleStrip();
+    if (afterStrip) afterStrip.style.viewTransitionName = 'club-strip';
+  }).finished.finally(() => {
+    if (afterStrip) afterStrip.style.viewTransitionName = '';
+    delete root.dataset.transition;
+  });
+}
+
 // Switch the active view: shared by top-strip/bar clicks and the bar swipe.
 // The page slides the way the tabs run (a swipe passes its own way, so the
 // page follows the finger); see "Switching tab" in the stylesheet. On a
@@ -927,6 +962,10 @@ function switchView(view, { dir } = {}) {
     hideTooltip();
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
+  if (state.activeView === 'team' && view !== 'team') {
+    runTeamTransition('team-out', update);
+    return;
+  }
   if (view === state.activeView || !document.startViewTransition
       || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     update();
@@ -945,6 +984,10 @@ function switchView(view, { dir } = {}) {
 }
 
 function wire() {
+  for (const button of document.querySelectorAll('[data-view-jump]')) {
+    button.addEventListener('click', () => switchView(button.dataset.viewJump));
+  }
+
   for (const button of document.querySelectorAll('[data-league]')) {
     button.addEventListener('click', () => {
       closeAllMenus();
@@ -1195,17 +1238,38 @@ function restoreFromAddress(entry) {
   if (key === lastPageKey) return;
   lastPageKey = key;                       // so the draw below replaces the entry instead of pushing
   if (anim.playing) animStop();
-  const league = params.get('league');
-  state.league = league && state.reports[league] ? league : 'eliteserien';
-  for (const button of document.querySelectorAll('[data-league]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.league === state.league));
+  const wasTeam = state.activeView === 'team';
+  const nextIsTeam = params.get('view') === 'team' || Boolean(params.get('team'));
+  const doRestore = () => {
+    const league = params.get('league');
+    state.league = league && state.reports[league] ? league : 'eliteserien';
+    for (const button of document.querySelectorAll('[data-league]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.league === state.league));
+    }
+    state.teamFocusId = null;
+    state.exploreItem = null;
+    applyViewParameter();
+    if (state.activeView === 'team') applyTeamParameter();
+    if (state.activeView !== 'team' || !state.teamFocusId) render();
+    window.scrollTo({ top: (entry && entry.y) || 0, behavior: 'instant' });
+  };
+  const go = () => {
+    if (wasTeam !== nextIsTeam) runTeamTransition(wasTeam ? 'team-out' : 'team-in', doRestore);
+    else doRestore();
+  };
+  // The entry's season comes back too: an earlier meeting opened from the
+  // match view loads its own season, and Back to the match it came from
+  // must load that one again, or the match is not in the reports.
+  const current = state.reports[state.league]?.league.current_season;
+  const wanted = Number(params.get('season')) || current;
+  if (wanted && wanted !== Number(state.season)) {
+    // The view and match first: the season load draws the page, and that draw
+    // must be of the entry being returned to, or it would push a new one.
+    applyViewParameter();
+    loadSeason(wanted).then(() => { if (Number(state.season) === wanted) go(); });
+    return;
   }
-  state.teamFocusId = null;
-  state.exploreItem = null;
-  applyViewParameter();
-  if (state.activeView === 'team') applyTeamParameter();
-  if (state.activeView !== 'team' || !state.teamFocusId) render();
-  window.scrollTo({ top: (entry && entry.y) || 0, behavior: 'instant' });
+  go();
 }
 
 /* ?league=obosligaen&team=Viking makes any view linkable. Team is matched on
@@ -1254,7 +1318,7 @@ function applyTeamParameter() {
    whole strip for its bottom bar. */
 /* The views in the navigation's order: the five the masthead always shows,
    then the three under More. A slide between views moves this way. */
-const VIEW_ORDER = ['overview', 'table', 'matches', 'explore', 'predict', 'grid', 'ladder', 'compare', 'model'];
+const VIEW_ORDER = ['overview', 'table', 'matches', 'predict', 'explore', 'grid', 'ladder', 'compare', 'model'];
 
 /* The masthead's right-hand group keeps the width it has with every picker
    on show, so the views that hide the division picker (the overview, the
@@ -1396,9 +1460,10 @@ function applyViewParameter() {
   const asked = params.get('view');
   // Next Up and Played Results were merged into Matches; old links still land.
   const view = asked === 'next-up' || asked === 'played' ? 'matches' : asked;
-  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict']);
+  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match']);
   if (view && validViews.has(view)) {
     state.activeView = view;
+    if (view === 'match') state.matchId = params.get('match');
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
     markActiveView();

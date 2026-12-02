@@ -53,6 +53,52 @@ function esc(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* Authentic Norwegian club primary accents for subtle ambient washes on the
+   club header and featured match cards (FotMob / Apple Sports style). */
+const CLUB_COLORS = {
+  8402: '#facc15', // Bodø/Glimt
+  8478: '#1e4b8f', // Viking
+  8422: '#94a3b8', // Rosenborg
+  8468: '#dc2626', // Brann
+  9917: '#2563eb', // Molde
+  8476: '#eab308', // Lillestrøm
+  8608: '#ef4444', // Tromsø
+  8007: '#1d4ed8', // Vålerenga
+  8417: '#dc2626', // Fredrikstad
+  8448: '#16a34a', // HamKam
+  8509: '#2563eb', // Sarpsborg 08
+  8609: '#2563eb', // Sandefjord
+  2305: '#dc2626', // KFUM
+  8605: '#1e40af', // Kristiansund
+  8404: '#f97316', // Aalesund
+  9919: '#facc15', // Start
+  7988: '#94a3b8', // Odd
+  8180: '#1e3a8a', // Strømsgodset
+  9918: '#2563eb', // Stabæk
+  8512: '#94a3b8', // Haugesund
+  8531: '#dc2626', // Bryne
+  8179: '#dc2626', // Kongsvinger
+  10224: '#dc2626', // Lyn
+  8616: '#64748b', // Sogndal
+  6563: '#2563eb', // Ranheim
+  8405: '#eab308', // Moss
+  4722: '#eab308', // Egersund
+  9812: '#facc15', // Raufoss
+  6541: '#92400e', // Mjøndalen
+  10021: '#f97316', // Åsane
+  7937: '#2563eb', // Hødd
+  8421: '#dc2626', // Skeid
+  8133: '#38bdf8', // Sandnes Ulf
+  6561: '#94a3b8', // Levanger
+  4249: '#64748b', // Strømmen
+  10232: '#eab308', // Ull/Kisa
+  2303: '#facc15', // Jerv
+};
+
+function clubAccent(teamId) {
+  return CLUB_COLORS[String(teamId)] || null;
+}
+
 /* ---------- bands ------------------------------------------------- */
 
 /* The most specific band wins, so "Champions" beats the broader
@@ -132,7 +178,7 @@ function clubSlug(name) {
    written: view, tool and club. */
 let lastPageKey = null;
 function pageKeyOf(params) {
-  return [params.get('view') || '', params.get('viz') || '', params.get('team') || ''].join('|');
+  return [params.get('view') || '', params.get('viz') || '', params.get('team') || '', params.get('match') || ''].join('|');
 }
 // How many entries of the app lie behind this one (0 on a page opened by a link); kept in the entry's state.
 function historyDepth() {

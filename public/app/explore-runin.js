@@ -130,7 +130,7 @@ function drawRunIn(report, content, average) {
     { value: hardest.team, label: t('runin.fact.hardest'), text: t('runin.fact.runText', { points: num(hardest.points, 2), n: hardest.games.length }) },
     { value: easiest.team, label: t('runin.fact.easiest'), text: t('runin.fact.runText', { points: num(easiest.points, 2), n: easiest.games.length }) },
     { value: num(easiest.points - hardest.points, 2), label: t('runin.fact.gap'), text: t('runin.fact.gapText', { points: num((easiest.points - hardest.points) * Math.min(hardest.games.length, easiest.games.length), 1) }) },
-    { value: num(best.points, 2), label: t('runin.fact.surest'), text: t('runin.fact.surestText', { team: best.team, opponent: best.opponent, date: best.date }) },
+    { value: num(best.points, 2), label: t('runin.fact.surest'), text: t('runin.fact.surestText', { team: best.team, opponent: best.opponent, date: formatDate(best.date) }) },
   ]));
   content.replaceChildren(wrap);
 }

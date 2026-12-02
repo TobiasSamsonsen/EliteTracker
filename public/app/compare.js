@@ -113,9 +113,8 @@ function topScorelines(model, odds, homeId, awayId, n = 5) {
 }
 
 function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
-  const block = el('div', 'compare__team');
+  const block = el('div', `compare__team${isHome === true ? ' compare__team--home' : isHome === false ? ' compare__team--away' : ''}`);
   const main = el('div', 'compare__card-main');
-  if (crest) main.appendChild(crest);
   const text = el('div', 'compare__team-text');
   const sideEl = el('div', 'compare__team-side');
   if (isHome != null) sideEl.append(venueIcon(isHome, { badge: false }), el('span', '', side));
@@ -123,7 +122,22 @@ function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   text.appendChild(sideEl);
   text.appendChild(el('div', 'compare__team-name', name));
   text.appendChild(el('div', 'compare__team-rating', String(Math.round(rating))));
-  main.appendChild(text);
+  const clubLink = el('button', 'compare__club-link', t('compare.openClub'));
+  clubLink.type = 'button';
+  clubLink.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openTeamView(id, name);
+  });
+  text.appendChild(clubLink);
+  // Symmetrical framing toward the center swap button: Home has text left + crest inner-right;
+  // Away has crest inner-left + text right.
+  if (isHome === true) {
+    main.appendChild(text);
+    if (crest) main.appendChild(crest);
+  } else {
+    if (crest) main.appendChild(crest);
+    main.appendChild(text);
+  }
   block.appendChild(main);
   return block;
 }
@@ -673,7 +687,7 @@ function requestH2h() {
     })
     .then((data) => {
       state.h2h = expandH2h(data);
-      if (state.activeView === 'compare') render();
+      if (state.activeView === 'compare' || state.activeView === 'match') render();
     })
     .catch((error) => {
       console.warn('[Boot] h2h.json unavailable', error);

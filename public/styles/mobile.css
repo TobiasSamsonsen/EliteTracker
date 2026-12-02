@@ -58,8 +58,12 @@
 @media (max-width: 480px) {
   /* #team-content and each .team-section both padded 1.25rem: 40px a side of
      a 360px screen before any content. One layer of gutter is enough. */
-  #team-content { padding: 0.5rem 0.25rem; }
+  /* The page gutter is the only side margin now the panel is flattened. */
+  #team-content { padding: 0.5rem 0; grid-template-columns: minmax(0, 1fr); }
+  #team-content > *, .team-overview > * { min-width: 0; max-width: 100%; }
   .team-section { padding: 1rem 0.75rem; }
+  /* The glance holds its own cards: no second layer of padding around them. */
+  .team-section.team-glance { padding: 0; background: none; border: 0; box-shadow: none; }
   .team-summary { padding-inline: 0.75rem; }
   .team-tabs { max-width: none; margin-inline: 0.75rem; }
   .team-grid-row__cell { font-size: 0.5rem; letter-spacing: -0.04em; }
@@ -268,4 +272,34 @@ html { scroll-behavior: smooth; }
   font-size: 0.6875rem;
   font-weight: 500;
   color: var(--ink-muted);
+}
+
+/* Phones: the sheets run edge to edge, so the page's top gap above them read
+   as an empty strip under the masthead; a small one is enough. */
+@media (max-width: 480px) {
+  #content { padding-top: var(--space-3); }
+}
+
+/* The Explore gallery's panel is flattened away, so it keeps the page gutter
+   on a phone (the edge-to-edge sheet rule left its title at the screen edge). */
+@media (max-width: 480px) {
+  section[data-section="explore"]:has(.explore-gallery) > .panel { margin-inline: 0; }
+}
+
+/* Key figures on a phone: a list with hairlines rather than a stack of tall
+   cards -- the figure and its label on one line, the sentence under them. */
+@media (max-width: 760px) {
+  .explore-facts__grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .explore-facts .explore-fact {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 0.6rem;
+    padding: 0.7rem 0;
+    background: none;
+    border-radius: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .explore-facts .explore-fact:first-child { border-top: 0; padding-top: 0.2rem; }
+  .explore-fact__value { font-size: 1.05rem; }
+  .explore-fact__text { grid-column: 1 / -1; }
 }

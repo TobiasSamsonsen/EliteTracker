@@ -42,9 +42,77 @@ function buildGrid(report, tableData, record = null) {
   // A rebuild removes the cell under the pointer without a pointerleave, which
   // left the readout stuck on screen after the animation.
   hideTooltip();
+  table.classList.remove('grid--crosshair');
   table.replaceChildren(table.querySelector('caption'));
   // A cell with a chance opens how it happens, wherever a season is left to play.
   table.classList.toggle('grid--live', scenarioAvailable(report));
+
+  // Crosshair state: horizontal + vertical highlight with anti-blink enter/leave grace.
+  let enterTimer = 0;
+  let leaveTimer = 0;
+  let hlRow = null;
+  let hlCol = null;
+  const colCells = Array.from({ length: count }, () => []);
+  const colHeads = [];
+  const bodyRows = [];
+
+  const clearCrosshair = () => {
+    clearTimeout(enterTimer);
+    clearTimeout(leaveTimer);
+    enterTimer = 0;
+    leaveTimer = 0;
+    table.classList.remove('grid--crosshair');
+    if (hlRow != null && bodyRows[hlRow]) bodyRows[hlRow].classList.remove('is-hl');
+    if (hlCol != null) {
+      if (colHeads[hlCol]) colHeads[hlCol].classList.remove('is-hl');
+      for (const c of colCells[hlCol] || []) c.classList.remove('is-hl');
+    }
+    hlRow = null;
+    hlCol = null;
+  };
+
+  const applyCrosshair = (rowIdx, colIdx) => {
+    if (!table.isConnected) return;
+    if (hlRow === rowIdx && hlCol === colIdx && table.classList.contains('grid--crosshair')) return;
+    if (hlRow != null && hlRow !== rowIdx && bodyRows[hlRow]) bodyRows[hlRow].classList.remove('is-hl');
+    if (hlCol != null && hlCol !== colIdx) {
+      if (colHeads[hlCol]) colHeads[hlCol].classList.remove('is-hl');
+      for (const c of colCells[hlCol] || []) c.classList.remove('is-hl');
+    }
+    table.classList.add('grid--crosshair');
+    if (bodyRows[rowIdx]) bodyRows[rowIdx].classList.add('is-hl');
+    if (colHeads[colIdx]) colHeads[colIdx].classList.add('is-hl');
+    for (const c of colCells[colIdx] || []) c.classList.add('is-hl');
+    hlRow = rowIdx;
+    hlCol = colIdx;
+  };
+
+  const scheduleEnter = (rowIdx, colIdx) => {
+    clearTimeout(leaveTimer);
+    leaveTimer = 0;
+    clearTimeout(enterTimer);
+    enterTimer = 0;
+    if (table.classList.contains('grid--crosshair')) {
+      applyCrosshair(rowIdx, colIdx);
+      return;
+    }
+    enterTimer = setTimeout(() => {
+      enterTimer = 0;
+      applyCrosshair(rowIdx, colIdx);
+    }, 55);
+  };
+
+  const scheduleLeave = (delay = 100) => {
+    clearTimeout(enterTimer);
+    enterTimer = 0;
+    clearTimeout(leaveTimer);
+    leaveTimer = setTimeout(() => {
+      leaveTimer = 0;
+      clearCrosshair();
+    }, delay);
+  };
+
+  table.onpointerleave = () => scheduleLeave(80);
 
   const head = el('thead');
   // The band strip lives inside the table so it inherits the column geometry
@@ -72,20 +140,28 @@ function buildGrid(report, tableData, record = null) {
     bandRow.appendChild(cell);
     const th = el('th', '', String(position));
     th.scope = 'col';
+    th.dataset.col = String(position - 1);
+    colHeads.push(th);
     headRow.appendChild(th);
   }
   head.appendChild(bandRow);
   head.appendChild(headRow);
   table.appendChild(head);
 
+  const ownId = typeof ownClub === 'function' ? ownClub() : null;
+
   const body = el('tbody');
   for (const row of rows) {
     const tr = el('tr');
+    if (ownId && String(row.team_id) === ownId) tr.classList.add('is-own');
     const rowIndex = rows.indexOf(row);
+    tr.dataset.row = String(rowIndex);
+    bodyRows.push(tr);
     const label = el('th', 'grid__team');
     label.scope = 'row';
     label.appendChild(el('span', 'pos', String(row.position)));
     label.appendChild(sideBlock(row.team, row.team_id, true, 'grid__team-name'));
+    if (ownId && String(row.team_id) === ownId) label.appendChild(el('span', 'club-btn__star', '★'));
     // The phone's full grid names the club in three letters (clubCode).
     const code = el('span', 'grid__code', clubCode(row.team));
     code.setAttribute('aria-hidden', 'true');
@@ -96,6 +172,8 @@ function buildGrid(report, tableData, record = null) {
     row.position_probabilities.forEach((probability, index) => {
       const cell = paintCell(el('td'), probability);
       cell.style.setProperty('--col', String(index));
+      cell.dataset.col = String(index);
+      colCells[index].push(cell);
       const position = index + 1;
       cell.setAttribute('aria-label', t('aria.gridCell', { team: row.team, position: ordinal(position), pct: pct(probability, 2) }));
       const band = bandFor(bands, position);
@@ -114,6 +192,7 @@ function buildGrid(report, tableData, record = null) {
       const opens = () => !anim.gridTableData && probability >= 0.005 && probability <= 0.9995 && scenarioAvailable(report);
       cell.addEventListener('pointerenter', (event) => {
         scenarioWarm(report);
+        if (event.pointerType !== 'touch') scheduleEnter(rowIndex, index);
         if (event.pointerType === 'touch' && opens()) return;
         showTooltip(event, cell.tip(), cell);
       });
@@ -123,15 +202,24 @@ function buildGrid(report, tableData, record = null) {
         if (!opens()) return;
         openScenario(report, row.team_id, position, cell);
       });
-      cell.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') hideTooltip(); });
+      cell.addEventListener('pointerleave', (event) => {
+        if (event.pointerType !== 'touch') {
+          hideTooltip();
+          scheduleLeave();
+        }
+      });
       cell.addEventListener('focus', () => {
         scenarioWarm(report);
+        scheduleEnter(rowIndex, index);
         table.querySelectorAll('[role="gridcell"]').forEach((c) => { c.tabIndex = -1; });
         cell.tabIndex = 0;
         const rect = cell.getBoundingClientRect();
         showTooltip({ clientX: rect.left + rect.width / 2, clientY: rect.top }, cell.tip(), cell);
       });
-      cell.addEventListener('blur', hideTooltip);
+      cell.addEventListener('blur', () => {
+        hideTooltip();
+        scheduleLeave();
+      });
       cell.addEventListener('keydown', (event) => handleGridKeydown(event, cell, rows, index, rowIndex));
       cells.push(cell);
       tr.appendChild(cell);

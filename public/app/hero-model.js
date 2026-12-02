@@ -161,8 +161,15 @@ function divisionOnDay(report, day) {
       .then((all) => { weekEves.set(url, applyShortNames(all)); })
       .catch(() => { weekEves.set(url, null); })
       .then(() => {
-        if (state.activeView === 'matches') renderRace(state.reports[state.league]);
+        if (state.activeView === 'matches') {
+          const rep = state.reports[state.league];
+          renderRace(rep);
+          if (rep && typeof renderMatchesSidebar === 'function') {
+            renderMatchesSidebar(rep, Boolean(rep.fixtures?.length), state.matchesWeek);
+          }
+        }
         if (state.activeView === 'overview') renderOverview();
+        if (state.activeView === 'match' && typeof renderMatchView === 'function') renderMatchView();
       });
   }
   const all = weekEves.get(url);
@@ -323,7 +330,7 @@ function resultHero(report, { match, odds, shift, tail }) {
     label: heroWhen(match),
     items: [
       { row: { team_id: match.home_id, team: match.home }, figure: String(match.home_goals), unit: '', sub: before(odds?.home_win) },
-      { name: '', figure: '–', unit: '', draw: true },
+      { name: '', figure: '–', unit: '', draw: true, separator: true },
       { row: { team_id: match.away_id, team: match.away }, figure: String(match.away_goals), unit: '', sub: before(odds?.away_win) },
     ],
     note: notes.join(' · '),
@@ -366,11 +373,15 @@ function heroRaceModel(report) {
 function raceList(hero) {
   const list = el('ol', 'race__clubs');
   for (const item of hero.items) {
-    const li = el('li', ['race__club', item.own && 'is-own', item.through && 'is-through', item.draw && 'is-draw', item.tone && `is-${item.tone}`].filter(Boolean).join(' '));
+    const li = el('li', ['race__club', item.own && 'is-own', item.through && 'is-through', item.draw && 'is-draw', item.separator && 'is-separator', item.tone && `is-${item.tone}`].filter(Boolean).join(' '));
     const value = el('b', 'race__value', item.figure);
     value.appendChild(el('small', '', item.unit));
     if (item.through) value.appendChild(el('span', 'visually-hidden', ` (${t('hero.race.through')})`));
-    const name = el('span', 'race__name');
+    const name = item.row ? el('button', 'race__name race__name--btn') : el('span', 'race__name');
+    if (item.row) {
+      name.type = 'button';
+      name.addEventListener('click', () => openTeamView(item.row.team_id, item.row.team));
+    }
     const crest = item.row && teamLogo(item.row.team_id, item.row.team, true);
     if (crest) name.appendChild(crest);
     name.appendChild(document.createTextNode(item.row ? item.row.team : item.name));
@@ -380,7 +391,7 @@ function raceList(hero) {
       star.setAttribute('aria-label', t('hero.race.own'));
       name.appendChild(star);
     }
-    li.append(value, name);
+    li.append(name, value);
     if (item.sub) li.appendChild(el('span', 'race__sub', item.sub));
     list.appendChild(li);
   }
@@ -392,11 +403,50 @@ function renderRace(report) {
   const match = state.activeView === 'matches' ? heroMatch(report) : null;
   // The week's eve is still loading: what the hero shows stays until it is in.
   if (match === undefined && $('#hero-race').hasChildNodes()) return;
-  const hero = (state.activeView === 'table' && heroMovers(report))
-    || match
-    || heroRaceModel(report);
-  const list = raceList(hero);
+  const movers = state.activeView === 'table' ? heroMovers(report) : null;
   const box = $('#hero-race');
+  if (state.activeView === 'table') {
+    // One slim line above the table: the leader and the gap, what is left,
+    // and the month's movers inline rather than as two big cards.
+    box.className = 'race race--summary';
+    const table = [...report.table].sort((a, b) => a.position - b.position);
+    const [first, second] = table;
+    const left = report.model?.matches_remaining ?? 0;
+    const parts = [];
+    const clubChip = (row, text, cls = '') => {
+      const b = el('button', `race-summary__club ${cls}`.trim());
+      b.type = 'button';
+      const crest = teamLogo(row.team_id, row.team);
+      if (crest) b.appendChild(crest);
+      b.appendChild(el('span', 'race-summary__name', row.team));
+      if (text) b.appendChild(el('b', 'race-summary__fig', text));
+      b.addEventListener('click', () => openTeamView(row.team_id, row.team));
+      return b;
+    };
+    if (first) {
+      const item = el('span', 'race-summary__item');
+      item.appendChild(el('span', 'race-summary__label', t(left ? 'hero.summary.leader' : 'hero.summary.champion')));
+      item.appendChild(clubChip(first, second ? `+${first.points - second.points}` : ''));
+      parts.push(item);
+    }
+    if (left) parts.push(el('span', 'race-summary__item race-summary__muted', t('share.matchesLeft', { n: left })));
+    for (const m of movers?.items || []) {
+      const item = el('span', 'race-summary__item');
+      item.appendChild(el('span', 'race-summary__label', t(m.tone === 'up' ? 'overview.climber' : 'overview.faller')));
+      item.appendChild(clubChip(m.row, `${m.figure}`, `is-${m.tone}`));
+      parts.push(item);
+    }
+    box.replaceChildren(...parts);
+    return;
+  }
+  box.className = 'race';
+  // On Matches the hero is the match of the week: the whole card opens it.
+  const pick = match && typeof openMatchView === 'function' ? weekMatch(report) : null;
+  const pickId = pick?.result?.match?.match_id || pick?.fixture?.match_id || null;
+  box.classList.toggle('is-match-link', Boolean(pickId));
+  box.onclick = pickId ? (event) => { if (!event.target.closest('button, a')) openMatchView(pickId); } : null;
+  const hero = match || heroRaceModel(report);
+  const list = raceList(hero);
   box.dataset.count = String(hero.items.length);
   box.replaceChildren(el('div', 'race__label label', hero.label), list);
   if (hero.note) box.appendChild(el('p', 'race__note', hero.note));

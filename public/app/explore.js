@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['mountain', 'attack', 'luck', 'referees', 'races', 'whatif', 'runin', 'playoff'];
+const EXPLORE_ITEMS = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
@@ -10,67 +10,110 @@ const EXPLORE_REWIND = new Set(['attack', 'luck', 'referees', 'whatif', 'playoff
 function exploreThumb(id) {
   const svg = svgEl('svg', { class: 'explore-card__thumb', viewBox: '0 0 160 90', 'aria-hidden': 'true' });
   if (id === 'mountain') {
-    // A stepped peak, darker towards the top, like the stack it opens.
+    // Horizon baseline + crisp layered Viridis/YlGnBu probability peak.
+    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 81, y2: 81 }));
     [1, 2, 3, 5, 7, 9, 8, 6, 5, 3, 2, 1].forEach((height, column) => {
       for (let level = 0; level < height; level += 1) {
         svg.appendChild(svgEl('rect', {
-          x: 20 + column * 10, y: 80 - (level + 1) * 7.5, width: 9, height: 6.5, rx: 1,
+          x: 20 + column * 10, y: 79 - (level + 1) * 7.2, width: 8.6, height: 6.2, rx: 1.4,
           style: `fill: var(--seq-${Math.min(SEQ_STEPS, level + 1)})`,
         }));
       }
     });
   } else if (id === 'races') {
-    // A few lines crossing on their way up and down.
-    [[70, 62, 40, 22, 14], [20, 30, 48, 60, 72], [50, 44, 50, 66, 80], [80, 76, 72, 74, 78]].forEach((ys, i) => {
-      svg.appendChild(svgEl('polyline', { points: ys.map((v, k) => `${20 + k * 30},${v}`).join(' '), style: `fill: none; stroke: ${raceColour(i)}; stroke-width: 3; stroke-linejoin: round` }));
-    });
-  } else if (id === 'whatif') {
-    // A scoreline, and the bars it moves.
-    svg.appendChild(svgEl('rect', { x: 52, y: 12, width: 56, height: 30, rx: 6, style: 'fill: none; stroke: var(--ink); stroke-width: 3' }));
-    svg.appendChild(svgEl('text', { x: 80, y: 34, 'text-anchor': 'middle', style: 'font: 700 22px var(--display); fill: var(--ink)' })).textContent = '2–1';
-    [[20, 34, 'good'], [36, 26, 'good'], [52, 40, 'bad'], [68, 22, 'good'], [84, 30, 'bad'], [100, 24, 'good'], [116, 36, 'bad'], [132, 28, 'good']].forEach(([x, h, tone]) => {
-      svg.appendChild(svgEl('rect', { x, y: 82 - h, width: 12, height: h, rx: 2, style: `fill: var(--outcome-${tone}); opacity: ${tone === 'good' ? 1 : 0.85}` }));
-    });
-  } else if (id === 'luck') {
-    // Bars either side of zero, longest at the ends.
-    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 80, x2: 80, y1: 6, y2: 84 }));
-    [34, 24, 15, 8, -6, -12, -22, -31].forEach((v, i) => {
-      svg.appendChild(svgEl('rect', {
-        x: v >= 0 ? 80 : 80 + v, y: 9 + i * 9.5, width: Math.abs(v), height: 6.5, rx: 1.5,
-        style: `fill: var(${v >= 0 ? '--outcome-good' : '--outcome-bad'})`,
+    // Subtle horizontal gridlines + translucent area fill under leader + 4 crisp curves with endpoints.
+    for (const y of [22, 46, 70]) {
+      svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 16, x2: 144, y1: y, y2: y, style: 'opacity: 0.45' }));
+    }
+    svg.appendChild(svgEl('polygon', {
+      points: '20,68 50,58 80,38 110,22 140,14 140,78 20,78',
+      style: `fill: ${raceColour(0)}; opacity: 0.14`,
+    }));
+    [[68, 58, 38, 22, 14], [22, 32, 48, 60, 72], [50, 44, 52, 64, 76], [76, 74, 70, 72, 75]].forEach((ys, i) => {
+      const pts = ys.map((v, k) => `${20 + k * 30},${v}`).join(' ');
+      svg.appendChild(svgEl('polyline', {
+        points: pts,
+        style: `fill: none; stroke: ${raceColour(i)}; stroke-width: ${i === 0 ? 3.2 : 2.5}; stroke-linejoin: round; stroke-linecap: round`,
+      }));
+      svg.appendChild(svgEl('circle', {
+        cx: 140, cy: ys[ys.length - 1], r: i === 0 ? 3.6 : 2.8,
+        style: `fill: ${raceColour(i)}; stroke: var(--panel); stroke-width: 1.2`,
       }));
     });
-  } else if (id === 'referees') {
-    // Yellow/red card pair, and a referee's plain black shirt beside them, a
-    // badge on the chest where the FIFA badge sits. The
-    // ink outline keeps the shirt visible on the dark theme's panel.
-    svg.appendChild(svgEl('rect', { x: 40, y: 30, width: 18, height: 26, rx: 3, style: 'fill: #eab308' }));
-    svg.appendChild(svgEl('rect', { x: 49, y: 38, width: 18, height: 26, rx: 3, style: 'fill: var(--outcome-bad); stroke: var(--panel); stroke-width: 1.5' }));
+  } else if (id === 'predict') {
+    // The game's own gesture: one odds bar, the grey draw handle lifted and
+    // dragged by a pointer. One shape, readable at 72px.
+    svg.appendChild(svgEl('rect', { x: 14, y: 33, width: 60, height: 24, rx: 6, style: 'fill: var(--home)' }));
+    svg.appendChild(svgEl('rect', { x: 104, y: 33, width: 42, height: 24, rx: 6, style: 'fill: var(--away)' }));
+    svg.appendChild(svgEl('rect', { x: 77, y: 33, width: 24, height: 24, rx: 6, style: 'fill: var(--draw); opacity: 0.28' }));
+    svg.appendChild(svgEl('rect', { x: 72, y: 26, width: 30, height: 38, rx: 8, style: 'fill: var(--draw); stroke: var(--panel); stroke-width: 2.5' }));
+    svg.appendChild(svgEl('line', { x1: 83, x2: 83, y1: 38, y2: 52, style: 'stroke: var(--panel); stroke-width: 2.4; stroke-linecap: round' }));
+    svg.appendChild(svgEl('line', { x1: 91, x2: 91, y1: 38, y2: 52, style: 'stroke: var(--panel); stroke-width: 2.4; stroke-linecap: round' }));
     svg.appendChild(svgEl('path', {
-      d: 'M95 26 L88 28 L77 38 L82 45 L88 41 V68 H112 V41 L118 45 L123 38 L112 28 L105 26 Q100 32 95 26 Z',
-      style: 'fill: #16181d; stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round',
+      d: 'M95 56 V76 L100 71 L104 80 L108.5 78 L104.5 69 H111 Z',
+      style: 'fill: var(--ink); stroke: var(--panel); stroke-width: 1.8; stroke-linejoin: round',
     }));
-    svg.appendChild(svgEl('rect', { x: 103, y: 33.5, width: 5.5, height: 6, rx: 1, style: 'fill: #fff; opacity: 0.8' }));
+  } else if (id === 'whatif') {
+    // The fork: the real score at the stem splits into the one you set (in the
+    // accent) and the one that happened (dashed): one result, two histories.
+    const pill = (x, y, label, on) => {
+      svg.appendChild(svgEl('rect', {
+        x, y, width: 42, height: 22, rx: 6,
+        style: on ? 'fill: var(--accent)' : 'fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1.4' + (on === false ? '; stroke-dasharray: 3 2.5' : ''),
+      }));
+      const text = svgEl('text', { x: x + 21, y: y + 15.5, 'text-anchor': 'middle', style: `font: 800 12px var(--display); fill: ${on ? 'var(--on-accent)' : on === false ? 'var(--ink-faint)' : 'var(--ink)'}` });
+      text.textContent = label;
+      svg.appendChild(text);
+    };
+    svg.appendChild(svgEl('path', { d: 'M56 45 C78 45 80 22 104 22', style: 'fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round' }));
+    svg.appendChild(svgEl('path', { d: 'M56 45 C78 45 80 68 104 68', style: 'fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-dasharray: 3 3; stroke-linecap: round' }));
+    pill(14, 34, '1–1', null);
+    pill(104, 11, '2–1', true);
+    pill(104, 57, '1–1', false);
+  } else if (id === 'luck') {
+    // Two dice the same size, a six in the home blue and a one in the away red,
+    // leaning towards each other as if just thrown --
+    // luck both ways, the points a club got against what its chances earned.
+    const die = (cx, cy, size, angle, fill, pips) => {
+      const g = svgEl('g', { transform: `rotate(${angle} ${cx} ${cy})` });
+      g.appendChild(svgEl('rect', {
+        x: cx - size / 2, y: cy - size / 2, width: size, height: size, rx: size * 0.2,
+        style: `fill: ${fill}; stroke: var(--panel); stroke-width: 2`,
+      }));
+      const d = size * 0.26;
+      for (const [dx, dy] of pips) {
+        g.appendChild(svgEl('circle', { cx: cx + dx * d, cy: cy + dy * d, r: size * 0.085, style: 'fill: #ffffff' }));
+      }
+      svg.appendChild(g);
+    };
+    die(58, 42, 38, 8, 'var(--home)', [[-1, -1], [-1, 0], [-1, 1], [1, -1], [1, 0], [1, 1]]);
+    die(104, 49, 38, -8, 'var(--away)', [[0, 0]]);
+  } else if (id === 'referees') {
+    // The referee: a yellow and a red card fanned out on the left, a minimal
+    // whistle on the right (mouthpiece into a round chamber, the slot on top).
+    svg.appendChild(svgEl('rect', { x: 20, y: 16, width: 28, height: 42, rx: 4, transform: 'rotate(-14 34 37)', style: 'fill: #eab308; stroke: var(--panel); stroke-width: 2' }));
+    svg.appendChild(svgEl('rect', { x: 40, y: 14, width: 28, height: 42, rx: 4, transform: 'rotate(8 54 35)', style: 'fill: #dc2626; stroke: var(--panel); stroke-width: 2' }));
+    svg.appendChild(svgEl('path', { d: 'M88 46 H122 A16 16 0 1 1 108 66 H92 Q88 66 88 62 V50 Q88 46 92 46 Z', style: 'fill: var(--ink-muted); stroke: var(--panel); stroke-width: 2' }));
+    svg.appendChild(svgEl('rect', { x: 110, y: 43, width: 8, height: 5, rx: 1.5, style: 'fill: var(--panel)' }));
   } else if (id === 'runin') {
-    // Rows of cells, darker where a win is likelier.
+    // Club row stubs on left + crisp 8x5 fixture-difficulty tile matrix.
     for (let r = 0; r < 5; r += 1) {
-      for (let c = 0; c < 9; c += 1) {
+      svg.appendChild(svgEl('rect', { x: 14, y: 14 + r * 14.5, width: 14, height: 5, rx: 2, style: 'fill: var(--ink-muted); opacity: 0.45' }));
+      for (let c = 0; c < 8; c += 1) {
         svg.appendChild(svgEl('rect', {
-          x: 20 + c * 13.5, y: 10 + r * 14.5, width: 12, height: 12.5, rx: 2,
-          style: `fill: ${seqColor(((r * 7 + c * 5) % 9) / 9 * 0.8 + 0.1)}`,
+          x: 34 + c * 14, y: 10 + r * 14.5, width: 12, height: 12, rx: 2.5,
+          style: `fill: ${seqColor(((r * 7 + c * 5) % 9) / 9 * 0.82 + 0.1)}`,
         }));
       }
     }
   } else if (id === 'playoff') {
-    // The bracket as the page draws it: three OBOS-ligaen matches climbing the
-    // ladder, then the tie with Eliteserien's 14th. A club's slot is filled in its
-    // division's colour; a slot still to be won is an outline, fed by the line
-    // from the match before.
+    // 4-stage tournament bracket climbing to Eliteserien's 14th, who waits
+    // in the top slot of the final; the qualifier comes up into the bottom one.
     const width = 28;
     const top = (i) => 58 - i * 13;
     for (let i = 0; i < 4; i += 1) {
       const x = 10 + i * 37;
-      const slots = i === 0 ? ['--tier-2', '--tier-2'] : i === 3 ? [null, '--tier-1'] : ['--tier-2', null];
+      const slots = i === 0 ? ['--tier-2', '--tier-2'] : i === 3 ? ['--tier-1', null] : ['--tier-2', null];
       slots.forEach((fill, s) => {
         svg.appendChild(svgEl('rect', {
           x, y: top(i) + s * 10, width, height: 8, rx: 2,
@@ -78,11 +121,10 @@ function exploreThumb(id) {
         }));
       });
       if (i === 3) {
-        svg.appendChild(svgEl('rect', { x: x - 3, y: top(i) - 3, width: width + 6, height: 24, rx: 4, style: 'fill: none; stroke: var(--tier-1); stroke-width: 1.6' }));
+        svg.appendChild(svgEl('rect', { x: x - 3, y: top(i) - 3, width: width + 6, height: 24, rx: 4, style: 'fill: color-mix(in srgb, var(--tier-1) 12%, transparent); stroke: var(--tier-1); stroke-width: 1.6' }));
       }
       if (i < 3) {
-        // From the middle of this match to the open slot of the next.
-        const to = i === 2 ? top(i + 1) + 4 : top(i + 1) + 14;
+        const to = top(i + 1) + 14;
         const mid = x + width + 4.5;
         svg.appendChild(svgEl('path', {
           d: `M${x + width} ${top(i) + 9} H${mid} V${to} H${x + 37}`,
@@ -91,19 +133,26 @@ function exploreThumb(id) {
       }
     }
   } else if (id === 'ladder') {
-    // Clubs of both divisions stacked on one rating axis, low to high.
-    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 78, y2: 78 }));
-    [[24, 0, 2], [38, 0, 2], [38, 1, 2], [52, 0, 2], [52, 1, 2], [52, 2, 2],
-      [66, 0, 2], [66, 1, 2], [66, 2, 1], [66, 3, 1],
-      [80, 0, 2], [80, 1, 1], [80, 2, 1], [80, 3, 1],
-      [94, 0, 1], [94, 1, 2], [94, 2, 1], [108, 0, 1], [108, 1, 1], [122, 0, 1], [122, 1, 1], [136, 0, 1]].forEach(([x, level, tier]) => {
-      svg.appendChild(svgEl('circle', { cx: x, cy: 67 - level * 15.5, r: 6.2, style: `fill: var(--tier-${tier})` }));
-    });
+    // As the page draws it: one rating axis, Eliteserien's clubs on stems above
+    // it and OBOS-ligaen's below, the two overlapping in the middle.
+    svg.appendChild(svgEl('line', { x1: 12, x2: 148, y1: 46, y2: 46, style: 'stroke: var(--ink-faint); stroke-width: 1.5' }));
+    for (let x = 20; x <= 140; x += 24) {
+      svg.appendChild(svgEl('line', { x1: x, x2: x, y1: 43.5, y2: 48.5, style: 'stroke: var(--ink-faint); stroke-width: 1.2' }));
+    }
+    const club = (x, y, tier) => {
+      svg.appendChild(svgEl('line', { x1: x, x2: x, y1: 46, y2: y, style: `stroke: var(--tier-${tier}); stroke-width: 1.5; opacity: 0.7` }));
+      svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 5.5, style: `fill: var(--tier-${tier}); stroke: var(--panel); stroke-width: 1.5` }));
+    };
+    [[80, 31], [92, 19], [100, 31], [108, 11], [117, 25], [130, 31], [141, 17]].forEach(([x, y]) => club(x, y, 1));
+    [[20, 61], [31, 73], [42, 61], [53, 77], [63, 63], [74, 73], [86, 61]].forEach(([x, y]) => club(x, y, 2));
   } else {
+    // Attack vs Defence: subtle quadrant tints + dashed average crosshairs + crisp scatter dots.
+    svg.appendChild(svgEl('rect', { x: 82, y: 10, width: 62, height: 36, rx: 3, style: 'fill: var(--outcome-good); opacity: 0.08' }));
+    svg.appendChild(svgEl('rect', { x: 16, y: 46, width: 66, height: 34, rx: 3, style: 'fill: var(--outcome-bad); opacity: 0.07' }));
     svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 82, x2: 82, y1: 10, y2: 80 }));
     svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 16, x2: 144, y1: 46, y2: 46 }));
     for (const [x, y] of [[128, 20], [112, 30], [98, 18], [90, 54], [72, 36], [62, 60], [54, 28], [40, 68], [118, 62], [34, 44], [76, 72], [104, 40]]) {
-      svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 5.5, style: `fill: ${seqColor((x - y + 40) / 140)}` }));
+      svg.appendChild(svgEl('circle', { cx: x, cy: y, r: 5.5, style: `fill: ${seqColor((x - y + 40) / 140)}; stroke: var(--panel); stroke-width: 1.2` }));
     }
   }
   return svg;
@@ -175,6 +224,27 @@ function renderExplore(report) {
   if (item !== 'mountain' && typeof mountainStop === 'function') mountainStop();
   if (item !== 'whatif') whatIfLeave();
 
+  // Horizontal quick-switcher bar when an Explore tool is open (1-click hop between tools).
+  const panel = body.closest('.panel');
+  let switcher = panel?.querySelector('.explore-switcher');
+  if (item && panel) {
+    if (!switcher) {
+      switcher = el('nav', 'explore-switcher');
+      switcher.setAttribute('aria-label', t('explore.title'));
+      body.before(switcher);
+    }
+    switcher.replaceChildren();
+    for (const id of EXPLORE_ITEMS) {
+      const btn = el('button', 'explore-switcher__btn', t(`explore.${id}.title`));
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(id === item));
+      btn.addEventListener('click', () => { if (id !== item) openExplore(id); });
+      switcher.appendChild(btn);
+    }
+  } else if (switcher) {
+    switcher.remove();
+  }
+
   const drawItem = (which) => {
     if (which === 'mountain') return renderMountain(report, body);
     if (which === 'luck') return renderLuck(report, body);
@@ -212,12 +282,16 @@ function renderExplore(report) {
     return;
   }
   const gallery = el('div', 'explore-gallery');
+  const interactive = new Set(['whatif', 'mountain']);
   for (const id of EXPLORE_ITEMS) {
     const card = el('button', 'explore-card');
     card.type = 'button';
     card.dataset.item = id;
     card.appendChild(exploreThumb(id));
-    card.appendChild(el('span', 'explore-card__title', t(`explore.${id}.title`)));
+    const titleRow = el('span', 'explore-card__title-row');
+    titleRow.appendChild(el('span', 'explore-card__title', t(`explore.${id}.title`)));
+    if (interactive.has(id)) titleRow.appendChild(el('span', 'explore-card__badge', t('explore.badge.interactive')));
+    card.appendChild(titleRow);
     card.appendChild(el('span', 'explore-card__desc', t(`explore.${id}.desc`)));
     card.addEventListener('click', () => openExplore(id));
     gallery.appendChild(card);
