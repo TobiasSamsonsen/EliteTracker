@@ -92,10 +92,12 @@ function exploreThumb(id) {
     }
   } else if (id === 'ladder') {
     // Clubs of both divisions stacked on one rating axis, low to high.
-    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 72, y2: 72 }));
-    [[24, 0, 2], [36, 0, 2], [36, 1, 2], [50, 0, 2], [62, 0, 2], [62, 1, 2], [62, 2, 1], [76, 0, 2], [76, 1, 1],
-      [90, 0, 1], [90, 1, 2], [104, 0, 1], [104, 1, 1], [118, 0, 1], [118, 1, 1], [134, 0, 1]].forEach(([x, level, tier]) => {
-      svg.appendChild(svgEl('circle', { cx: x, cy: 62 - level * 13, r: 5.5, style: `fill: var(--tier-${tier})` }));
+    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 78, y2: 78 }));
+    [[24, 0, 2], [38, 0, 2], [38, 1, 2], [52, 0, 2], [52, 1, 2], [52, 2, 2],
+      [66, 0, 2], [66, 1, 2], [66, 2, 1], [66, 3, 1],
+      [80, 0, 2], [80, 1, 1], [80, 2, 1], [80, 3, 1],
+      [94, 0, 1], [94, 1, 2], [94, 2, 1], [108, 0, 1], [108, 1, 1], [122, 0, 1], [122, 1, 1], [136, 0, 1]].forEach(([x, level, tier]) => {
+      svg.appendChild(svgEl('circle', { cx: x, cy: 67 - level * 15.5, r: 6.2, style: `fill: var(--tier-${tier})` }));
     });
   } else {
     svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 82, x2: 82, y1: 10, y2: 80 }));

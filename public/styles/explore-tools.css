@@ -108,7 +108,8 @@
   gap: 0.4rem;
   min-height: 1.5rem;
 }
-.whatif-card__foot .odds { align-self: stretch; }
+.whatif-card__foot .odds { align-self: stretch; height: 1.75rem; padding: 0; margin: 0; overflow: visible; }
+.whatif-card__foot .odds__seg { min-width: 2.5rem; font-size: 0.75rem; padding-inline: 0.25rem; white-space: nowrap; }
 .whatif-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; }
 /* Home win, draw, away win: three equal pills over the odds bar, in the odds
    bar's own colours once set. */
