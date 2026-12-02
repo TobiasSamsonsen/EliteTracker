@@ -405,13 +405,8 @@ if (typeof document !== 'undefined' && document.addEventListener) document.addEv
 });
 
 function renderGrid(report) {
-  const table = buildGrid(report, report.table);
+  buildGrid(report, report.table);
   renderGridZones(report);
-  // Restart the load animation whenever the grid is rebuilt.
-  const wrap = table.parentElement;
-  wrap.classList.remove('grid-animate');
-  void wrap.offsetWidth;
-  wrap.classList.add('grid-animate');
 }
 
 /* ---------- finish-grid animation ---------------------------------- */

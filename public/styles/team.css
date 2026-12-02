@@ -189,15 +189,17 @@ section[data-section="team"] > .panel {
   .team-summary__actions { margin-top: 0; }
   .team-summary__own { padding: 0.25rem 0.6rem; font-size: 1rem; line-height: 1; }
 
-  /* One row, as an app's navigation bar: back, the crest, the name (two lines
-     at most rather than cut short), and the club's actions at the right,
-     in the room the name leaves; the rating and its rank on the row below. */
+  /* Three-row mobile header: back, crest and full-width club name on row 1 so
+     long names never break mid-word; rating on row 2; 44px action buttons on row 3. */
   .team-summary .team-summary__header {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "back crest name actions" "rating rating rating rating";
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "back crest name"
+      "rating rating rating"
+      "actions actions actions";
     align-items: center;
-    gap: 0.75rem 0.6rem;
+    gap: 0.65rem 0.6rem;
   }
   .team-summary__header > .team-back { grid-area: back; }
   .team-summary__header > .team-logo--large { grid-area: crest; width: 44px; height: 44px; }
@@ -207,13 +209,23 @@ section[data-section="team"] > .panel {
     font-size: 1.25rem;
     line-height: 1.15;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  .team-summary__header .team-summary__actions { grid-area: actions; margin: 0; gap: 0.4rem; }
-  .team-summary__header .team-summary__rating-block { grid-area: rating; }
+  .team-summary__header .team-summary__actions {
+    grid-area: actions;
+    justify-self: start;
+    margin: 0;
+    gap: 0.5rem;
+  }
+  .team-summary__header .team-summary__rating-block {
+    grid-area: rating;
+    align-items: flex-start;
+    margin-left: 0;
+  }
   .team-summary__actions > :is(.team-summary__own, .team-summary__compare, .share-btn) {
     display: inline-grid;
     place-items: center;
@@ -318,7 +330,7 @@ section[data-section="team"] > .panel {
   .team-card .team-match__odds .odds { height: 0.625rem; }
 }
 @media (min-width: 761px) { .team-card .team-match__odds { width: 11rem; } }
-.team-last { display: flex; justify-content: space-between; gap: 0.4rem; }
+.team-last { display: flex; justify-content: flex-start; gap: clamp(0.75rem, 2.5vw, 1.5rem); }
 .team-last__item {
   appearance: none;
   border: 0;
@@ -391,7 +403,7 @@ section[data-section="team"] > .panel {
 .team-positions__item.is-now .team-positions__dot { fill: var(--accent); stroke: var(--accent); }
 .team-positions__item.is-now .team-positions__num { fill: var(--on-accent); }
 .team-split { display: none; }
-.team-split__grid { display: grid; grid-template-columns: minmax(3.5rem, 1fr) repeat(7, 2.1rem); row-gap: 0.45rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.team-split__grid { display: grid; grid-template-columns: minmax(3.25rem, 1.35fr) repeat(7, minmax(0, 1fr)); column-gap: 0.25rem; row-gap: 0.45rem; padding-right: 0.15rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .team-split__cell { text-align: right; }
 .team-split__cell:nth-child(8n + 1) { text-align: left; font-weight: 600; }
 .team-split__label { display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -704,8 +716,11 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 }
 .team-hub__links {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
   gap: var(--space-2);
+}
+@media (min-width: 761px) {
+  .team-hub__links { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .team-hub__link {
   appearance: none;

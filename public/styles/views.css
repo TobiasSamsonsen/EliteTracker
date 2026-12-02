@@ -103,6 +103,7 @@ table.grid tbody th .team-logo {
 
 .cell--invert { color: var(--cell-ink-invert); }
 .cell--empty { color: transparent; }
+.grid-animate .cell { animation: none; opacity: 1; }
 
 /* Crosshair: hovering a cell dims everything outside its row and column. */
 .grid:has(.cell:hover) .cell:not(:hover) { opacity: 0.45; }
@@ -1380,6 +1381,13 @@ section[data-section="matches"] #fixtures .played-card {
   background: var(--panel);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
+  padding: 0.9rem 1.25rem;
+}
+section[data-section="matches"] #odds-legend {
+  margin-top: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 section[data-section="matches"] #fixtures .played-card.is-own {
   border-color: color-mix(in srgb, var(--accent) 48%, var(--rule));
@@ -1424,9 +1432,9 @@ section[data-section="matches"] #fixtures .played-card.is-own {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  min-width: 280px;
-  max-width: 380px;
-  flex: none;
+  min-width: 240px;
+  max-width: 400px;
+  flex: 1 1 300px;
 }
 
 .fixture__mods {
@@ -1632,7 +1640,7 @@ section[data-section="matches"] #fixtures .played-card.is-own {
 .compare__team-name { font-size: 1.15rem; font-weight: 700; line-height: 1.1; }
 .compare__team-rating { font-size: 1.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .compare__note { font-size: 0.8rem; color: var(--ink-faint); margin: 0 0 0.9rem; }
-.compare__scorelines { margin-top: 1rem; padding: 0.7rem 0.9rem; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius); }
+.compare__scorelines { margin-top: 1rem; padding: 0.75rem 0 0; background: transparent; border: 0; border-top: 1px solid var(--rule); border-radius: 0; }
 .compare__scorelines-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); font-weight: 700; }
 .compare__scorelines-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.55rem; }
 .compare__scoreline {
@@ -1681,7 +1689,13 @@ section[data-section="matches"] #fixtures .played-card.is-own {
 .compare__h2h-goals { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; margin: 0 0 0.75rem; }
 .compare__h2h-goals-label { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
 .compare__h2h-goals-stat { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.compare__h2h-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.compare__h2h-list { display: flex; flex-direction: column; gap: 0; }
+.compare__h2h-list .played-card {
+  background: transparent;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.compare__h2h-list .played-card:last-child { border-bottom: 0; }
 
 /* ---------- played results ------------------------------------------ */
 
