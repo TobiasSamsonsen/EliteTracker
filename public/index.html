@@ -12,7 +12,7 @@
   }
 </script>
 <title>Eliteserien 2026: rating, odds og tabellprognose — EliteTracker</title>
-<meta name="theme-color" content="#e8edf5">
+<meta name="theme-color" content="#f2f4f7">
 <!-- Installed from Chrome, the app opens standalone from this manifest; without
      it Android only made a shortcut, its system bars white in the dark theme.
      A manifest holds one colour, so it takes the dark paper; the theme-color
@@ -49,7 +49,7 @@
   document.documentElement.dataset.resolvedTheme = choice === 'light' || choice === 'dark' ? choice
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.querySelector('meta[name=theme-color]').content =
-    document.documentElement.dataset.resolvedTheme === 'dark' ? '#080f1c' : '#e8edf5';
+    document.documentElement.dataset.resolvedTheme === 'dark' ? '#0c0e12' : '#f2f4f7';
   try {
     var initLang = localStorage.getItem('lang') === 'en' ? 'en' : 'no';
     var langHint = document.createElement('link');
@@ -67,12 +67,10 @@
 <link rel="stylesheet" href="/styles/explore.css">
 <link rel="stylesheet" href="/styles/explore-tools.css">
 <link rel="stylesheet" href="/styles/overview.css">
+<link rel="stylesheet" href="/styles/match.css">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-<!-- The season mountain's contour map, drawn by renderBackdrop. -->
-<div class="backdrop" aria-hidden="true"><svg id="backdrop" focusable="false"></svg></div>
-
 <a class="skip-link" href="#app" data-i18n="aria.skip">Skip to content</a>
 
 <noscript><p class="shell">EliteTracker gir hvert lag i Eliteserien og OBOS-ligaen en ELO-rating bygd på resultater og forventede mål (xG), og simulerer resten av sesongen for å vise hvert lags sjanse for gull, Europa, opprykk og nedrykk. Slå på JavaScript for å se rating, tabeller og kampodds.</p></noscript>
@@ -86,9 +84,8 @@
         <button type="button" data-view="overview" aria-pressed="true"><span data-i18n="tab.overview">Overview</span></button>
         <button type="button" data-view="table" aria-pressed="false"><span data-i18n="tab.table">Table</span></button>
         <button type="button" data-view="matches" aria-pressed="false"><span data-i18n="tab.matches">Matches</span></button>
-        <button type="button" data-view="grid" aria-pressed="false"><span data-i18n="tab.grid">Grid</span></button>
-        <button type="button" data-view="explore" aria-pressed="false"><span data-i18n="tab.explore">Explore</span></button>
         <button type="button" data-view="predict" aria-pressed="false"><span data-i18n="tab.predict">Predict</span></button>
+        <button type="button" data-view="explore" aria-pressed="false"><span data-i18n="tab.explore">Explore</span></button>
         <button type="button" class="views-more" id="views-more" aria-pressed="false" aria-expanded="false" aria-controls="views-more-menu"><span data-i18n="mob.more">More</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
@@ -108,7 +105,7 @@
     <button type="button" class="mobilebar__item" data-view="overview" aria-pressed="true"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="6" height="7" rx=".8"/><rect x="9" y="1.5" width="5.5" height="4" rx=".8"/><rect x="9" y="7" width="5.5" height="7.5" rx=".8"/><rect x="1.5" y="10" width="6" height="4.5" rx=".8"/></svg><span data-i18n="mob.overview">Overview</span></button>
     <button type="button" class="mobilebar__item" data-view="table" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.2" rx=".6"/><rect x="1.5" y="6.9" width="13" height="2.2" rx=".6"/><rect x="1.5" y="11.3" width="13" height="2.2" rx=".6"/></svg><span data-i18n="mob.table">Table</span></button>
     <button type="button" class="mobilebar__item" data-view="matches" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.8" y="3" width="12.4" height="11.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 6.6h12.4" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 1.6v2.6M10.8 1.6v2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="mob.matches">Matches</span></button>
-    <button type="button" class="mobilebar__item" data-view="grid" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="10.9" width="3.6" height="3.6" rx=".5"/></svg><span data-i18n="mob.grid">Grid</span></button>
+    <button type="button" class="mobilebar__item" data-view="predict" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="9" width="3.2" height="5.5" rx=".7"/><rect x="6.4" y="5" width="3.2" height="9.5" rx=".7"/><rect x="11.3" y="1.5" width="3.2" height="13" rx=".7"/></svg><span data-i18n="mob.predict">Predict</span></button>
     <button type="button" class="mobilebar__item mobilebar__more" id="more-button"
             aria-expanded="false" aria-controls="more-sheet"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/></svg><span data-i18n="mob.more">More</span></button>
 </nav>
@@ -118,10 +115,10 @@
   <div class="sheet__panel" role="dialog" aria-modal="true" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="More views">
     <div class="sheet__grip" aria-hidden="true"></div>
       <button type="button" class="sheet__item" data-view="explore" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Explore</span></button>
+      <button type="button" class="sheet__item" data-view="grid" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="10.9" width="3.6" height="3.6" rx=".5"/></svg><span data-i18n="mob.grid">Grid</span></button>
       <button type="button" class="sheet__item" data-view="ladder" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 1.5v13M13 1.5v13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/><circle cx="10" cy="4.5" r="1.7"/><circle cx="6" cy="8" r="1.7"/><circle cx="8.5" cy="11.5" r="1.7"/></svg><span data-i18n="mob.ladder">Ladder</span></button>
       <button type="button" class="sheet__item" data-view="compare" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="mob.compare">Compare clubs</span></button>
       <button type="button" class="sheet__item" data-view="model" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 14.5V9.5M6 14.5V5.5M10 14.5V7.5M14 14.5V2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span data-i18n="mob.model">Model card</span></button>
-      <button type="button" class="sheet__item" data-view="predict" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="9" width="3.2" height="5.5" rx=".7"/><rect x="6.4" y="5" width="3.2" height="9.5" rx=".7"/><rect x="11.3" y="1.5" width="3.2" height="13" rx=".7"/></svg><span data-i18n="mob.predict">Predict</span></button>
       <div class="sheet__divider" aria-hidden="true"></div>
       <div class="sheet__setting">
         <span class="sheet__setting-label" data-i18n="sheet.theme">Theme</span>
@@ -140,14 +137,14 @@
   </div>
 </div>
 
-<!-- More: Ladder, Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
+<!-- More: Grid, Ladder, Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
 <div id="views-more-menu" class="popover-menu" role="group" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="More views" hidden>
   <button type="button" class="popover-menu__btn" data-view="overview" aria-pressed="false" hidden><span data-i18n="tab.overview">Overview</span></button>
   <button type="button" class="popover-menu__btn" data-view="table" aria-pressed="false" hidden><span data-i18n="tab.table">Table</span></button>
   <button type="button" class="popover-menu__btn" data-view="matches" aria-pressed="false" hidden><span data-i18n="tab.matches">Matches</span></button>
-  <button type="button" class="popover-menu__btn" data-view="grid" aria-pressed="false" hidden><span data-i18n="tab.grid">Grid</span></button>
-  <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Explore</span></button>
   <button type="button" class="popover-menu__btn" data-view="predict" aria-pressed="false" hidden><span data-i18n="tab.predict">Predict</span></button>
+  <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Explore</span></button>
+  <button type="button" class="popover-menu__btn" data-view="grid" aria-pressed="false"><span data-i18n="tab.grid">Grid</span></button>
   <button type="button" class="popover-menu__btn" data-view="ladder" aria-pressed="false"><span data-i18n="tab.ladder">Ladder</span></button>
   <button type="button" class="popover-menu__btn" data-view="compare" aria-pressed="false"><span data-i18n="tab.compare">Compare</span></button>
   <button type="button" class="popover-menu__btn" data-view="model" aria-pressed="false"><span data-i18n="tab.model">Model Card</span></button>
@@ -238,62 +235,65 @@
 
     <!-- Signature: the finishing-position probability matrix. -->
     <section data-section="grid">
-      <div class="panel">
-        <div class="panel__head">
-          <div>
-            <h2 data-i18n="grid.title">The finish grid</h2>
-            <p id="grid-desc" data-i18n="grid.desc">Each club’s chance of every place, sorted by likeliest finish.</p>
-          </div>
-          <div class="grid-controls panel__tools">
-            <!-- On a phone: the readable zones or every place (renderGridZones). -->
-            <div class="switch grid-mode" role="group" data-i18n="grid.zone.mode" data-i18n-attr="aria-label" aria-label="Show">
-              <button type="button" data-grid-mode="zones" aria-pressed="true"><span data-i18n="grid.zone.zones">Zones</span></button>
-              <button type="button" data-grid-mode="all" aria-pressed="false"><span data-i18n="grid.zone.all">All places</span></button>
+      <div class="table-layout">
+        <div class="panel">
+          <div class="panel__head">
+            <div>
+              <h2 data-i18n="grid.title">The finish grid</h2>
+              <p id="grid-desc" data-i18n="grid.desc">Each club’s chance of every place, sorted by likeliest finish.</p>
             </div>
-            <div class="label" id="grid-count"></div>
-            <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true">▶</span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+            <div class="grid-controls panel__tools">
+              <!-- On a phone: the readable zones or every place (renderGridZones). -->
+              <div class="switch grid-mode" role="group" data-i18n="grid.zone.mode" data-i18n-attr="aria-label" aria-label="Show">
+                <button type="button" data-grid-mode="zones" aria-pressed="true"><span data-i18n="grid.zone.zones">Zones</span></button>
+                <button type="button" data-grid-mode="all" aria-pressed="false"><span data-i18n="grid.zone.all">All places</span></button>
+              </div>
+              <div class="label" id="grid-count"></div>
+              <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true">▶</span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+            </div>
           </div>
-        </div>
-        <nav class="tool-links" data-tools="mountain races playoff" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
-        <div class="grid-anim-bar" id="grid-anim-controls" hidden>
-          <span class="grid-anim-bar__when" id="grid-anim-when"></span>
-          <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="grid-anim-fill"></span></span>
-          <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Speed">
-            <button type="button" data-speed="1" aria-pressed="true">1×</button>
-            <button type="button" data-speed="2" aria-pressed="false">2×</button>
-            <button type="button" data-speed="4" aria-pressed="false">4×</button>
+          <div class="grid-anim-bar" id="grid-anim-controls" hidden>
+            <span class="grid-anim-bar__when" id="grid-anim-when"></span>
+            <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="grid-anim-fill"></span></span>
+            <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Speed">
+              <button type="button" data-speed="1" aria-pressed="true">1×</button>
+              <button type="button" data-speed="2" aria-pressed="false">2×</button>
+              <button type="button" data-speed="4" aria-pressed="false">4×</button>
+            </div>
           </div>
-        </div>
-        <div class="grid-zones-wrap" id="grid-zones"></div>
-        <div class="scroller scroller--grid">
-          <div class="grid-wrap">
-            <table class="grid" id="grid">
-              <caption class="visually-hidden" data-i18n="aria.gridCaption">Probability that each team finishes in each position</caption>
-            </table>
+          <div class="grid-zones-wrap" id="grid-zones"></div>
+          <div class="scroller scroller--grid">
+            <div class="grid-wrap">
+              <table class="grid" id="grid">
+                <caption class="visually-hidden" data-i18n="aria.gridCaption">Probability that each team finishes in each position</caption>
+              </table>
+            </div>
           </div>
+          <div class="legend" id="grid-legend"></div>
         </div>
-        <div class="legend" id="grid-legend"></div>
+        <nav class="tool-links tool-links--rail" data-tools="mountain races playoff" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
       </div>
     </section>
 
     <section id="table" data-section="table">
-      <div class="panel">
-        <div class="panel__head">
-          <div>
-            <h2 id="table-title" data-i18n="table.title">Table</h2>
-            <p data-i18n="table.desc">Pick a club to open its page.</p>
-          </div>
-          <div class="panel__tools">
-            <div class="table-controls">
-              <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Current</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Table</span></button>
-              <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
-              <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
-              <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
+      <div class="table-layout">
+        <div class="panel">
+          <div class="panel__head">
+            <div>
+              <h2 id="table-title" data-i18n="table.title">Table</h2>
+              <p data-i18n="table.desc">Pick a club to open its page.</p>
+            </div>
+            <div class="panel__tools">
+              <div class="table-controls">
+                <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Current</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Table</span></button>
+                <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
+                <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
+                <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
+              </div>
+              <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Finish grid</span><span class="table-grid-btn__arrow" aria-hidden="true">→</span></button>
             </div>
           </div>
-        </div>
-        <nav class="tool-links" data-tools="luck runin ladder" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
-        <div class="scroller">
+          <div class="scroller">
           <table class="standings" id="standings" aria-labelledby="table-title">
             <thead>
               <tr>
@@ -327,13 +327,13 @@
                 <th class="num form col--extra" scope="col" aria-sort="none" data-sort-col="form" data-table-view="current">
                   <button type="button" class="sort-btn" data-sort-key="form"><span class="sort-btn__label" data-i18n="table.col.form">Form</span><span class="visually-hidden" data-i18n="th.form.desc">, recent results</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
-                <th class="num sep col--rating" scope="col" aria-sort="none" data-sort-col="rating" data-table-view="current prediction strength">
+                <th class="num sep col--rating" scope="col" aria-sort="none" data-sort-col="rating" data-table-view="prediction strength">
                   <button type="button" class="sort-btn" data-sort-key="rating"><span class="sort-btn__label" data-i18n="table.col.rating">Rating</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.ratingShort">Elo</span><span class="visually-hidden" data-i18n="th.rating.desc">, ELO rating</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
-                <th class="num col--extra" scope="col" aria-sort="none" data-sort-col="attack_pct" data-table-view="current strength">
+                <th class="num col--extra" scope="col" aria-sort="none" data-sort-col="attack_pct" data-table-view="strength">
                   <button type="button" class="sort-btn" data-sort-key="attack_pct"><span class="sort-btn__label" data-i18n="team.attack">Attack</span><span class="visually-hidden" data-i18n="th.attack.desc">, chances created vs division average, in percent</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
-                <th class="num col--extra col--defence" scope="col" aria-sort="none" data-sort-col="defence_pct" data-table-view="current strength">
+                <th class="num col--extra col--defence" scope="col" aria-sort="none" data-sort-col="defence_pct" data-table-view="strength">
                   <button type="button" class="sort-btn" data-sort-key="defence_pct"><span class="sort-btn__label" data-i18n="team.defence">Defence</span><span class="visually-hidden" data-i18n="th.defence.desc">, chances conceded vs division average; higher is better</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num" scope="col" aria-sort="none" data-sort-col="expected_points" data-table-view="prediction">
@@ -356,7 +356,9 @@
             <tbody></tbody>
           </table>
         </div>
-        <div class="legend" id="band-legend"></div>
+          <div class="legend" id="band-legend"></div>
+        </div>
+        <nav class="tool-links tool-links--rail" data-tools="whatif attack luck runin" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
       </div>
     </section>
 
@@ -402,20 +404,19 @@
     <!-- Results and fixtures on one timeline: back in time to the left,
          forward to the right, opening on the current week. -->
     <section data-section="matches">
-      <div class="panel">
-        <div class="panel__head">
-          <div>
-            <h2 data-i18n="matches.title">Matches</h2>
-            <p data-i18n="matches.desc">Week by week: results so far, and odds and likeliest scorelines for the matches to come.</p>
+      <div class="matches-layout">
+        <div class="matches-main">
+          <div class="matches-bar">
+            <div class="matches-bar__head">
+              <h2 data-i18n="matches.title">Matches</h2>
+              <div class="label" id="fixture-count"></div>
+            </div>
+            <div class="matches-bar__nav" id="matches-nav"></div>
           </div>
-          <!-- What if in the head's corner, over the count of matches played and left. -->
-          <div class="panel__aside">
-            <nav class="tool-links tool-links--head" data-tools="whatif" data-place="top" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
-            <div class="label" id="fixture-count"></div>
-          </div>
+          <div class="fixtures" id="fixtures"></div>
+          <div class="legend" id="odds-legend"></div>
         </div>
-        <div class="fixtures" id="fixtures"></div>
-        <div class="legend" id="odds-legend"></div>
+        <aside class="matches-aside" id="matches-aside"></aside>
       </div>
     </section>
 
@@ -535,6 +536,12 @@
       </div>
     </section>
 
+    <section data-section="match">
+      <div class="panel">
+        <div id="match-content" class="match-view"></div>
+      </div>
+    </section>
+
     <section data-section="team">
       <div class="panel">
         <div id="team-content"></div>
@@ -595,6 +602,7 @@
 <script src="/app/team-charts.js" defer></script>
 <script src="/app/rewind-backdrop.js" defer></script>
 <script src="/app/compare.js" defer></script>
+<script src="/app/match.js" defer></script>
 <script src="/app/gestures-analytics.js" defer></script>
 <script src="/app.js" defer></script>
 </body>

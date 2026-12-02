@@ -225,6 +225,12 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 
   .mobilebar__item { position: relative; }
 
+  .mobilebar__item:focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: -2px;
+    border-radius: var(--radius-sm);
+  }
+
   body { padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
 
   .masthead__views { display: none; }
@@ -574,7 +580,9 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   /* A view's panel runs edge to edge, as an app's sheet does: a card inside
      a card cost the cards in it (the overview's races, a club's figures) the
      gutter twice over. Rules above and below still part it from the page. */
-  main .panel {
+  /* Not Overview and the club page: their panel is flattened away, so their
+     cards keep the page gutter instead of touching the screen edge. */
+  main section:not([data-section="overview"], [data-section="team"], [data-section="match"]) .panel {
     margin-inline: calc(-1 * var(--gutter));
     border-inline: 0;
     border-radius: 0;
@@ -632,13 +640,13 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 
 .settings-btn {
   appearance: none;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 36px;
+  min-height: 36px;
   border: 0;
   background: none;
   color: var(--ink-muted);
   padding: 0.35rem;
-  border-radius: var(--radius);
+  border-radius: var(--radius-sm);
   cursor: pointer;
   display: grid;
   place-items: center;

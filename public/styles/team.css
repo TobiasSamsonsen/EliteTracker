@@ -1,8 +1,34 @@
 /* ---------- team focus view ---------------------------------------- */
 
-.team-section { padding: 1.25rem; border-top: 1px solid var(--rule); }
-.team-section:first-child { border-top: 0; padding-top: 0.75rem; }
-.team-section > .label { margin-bottom: 0.6rem; }
+/* Hybrid flatten: drop the outer .panel wrapper on Team so each section sits
+   directly on --paper with crisp 1px hairlines instead of nested boxes. */
+section[data-section="team"] > .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.team-tab-body { min-height: 55vh; }
+
+.team-section {
+  padding: var(--space-4) var(--space-5);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+}
+.team-section:first-child { padding-top: var(--space-4); }
+.team-section > .label,
+.team-card > .label {
+  margin-bottom: 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
+}
 .team-section__hint { font-size: 0.85rem; color: var(--ink-muted); margin: 0 0 0.5rem; }
 .team-shape--loading { height: 280px; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
 
@@ -14,7 +40,15 @@
   margin-bottom: 0.6rem;
 }
 
-.team-section__header > .label { margin-bottom: 0; }
+.team-section__header > .label {
+  margin-bottom: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
+}
 
 /* Back: a quiet tinted circle with a chevron that leans the way it goes, at
    the head of the club's summary. No lift or shadow on hover -- a navigation
@@ -25,44 +59,116 @@
   justify-content: center;
   flex: none;
   align-self: center;
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--ink) 6%, var(--panel));
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
   color: var(--ink);
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 .team-back span { display: none; }
 .team-back svg { flex: none; transition: transform 0.15s var(--ease); }
 .team-back:hover { background: color-mix(in oklab, var(--ink) 11%, var(--panel)); }
 .team-back:hover svg { transform: translateX(-3px); }
 .team-back:active { background: color-mix(in oklab, var(--ink) 15%, var(--panel)); }
+@media (pointer: coarse), (max-width: 760px) {
+  .team-back { width: 44px; height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .team-back svg { transition: none; }
   .team-back:hover svg { transform: none; }
 }
 
-#team-content { padding: 0.5rem 1.25rem; }
+#team-content { display: grid; gap: var(--space-4); padding: 0; }
+.team-tab-body { display: grid; gap: var(--space-4); }
 
-/* Overview / Forecast / History: the league switch's segmented pill,
-   stretched so each group is a wide target; the open group follows it
-   without a rule, since the pill already divides it from the header. */
-.team-tabs { display: flex; max-width: 30rem; margin: 0 auto 0.25rem; }
-.team-tabs button { flex: 1; }
-.team-tabs + .team-section { border-top: 0; }
-.team-now { display: grid; gap: 0.75rem; }
-
+/* Unified FotMob-style club header card with subtle ambient club-color wash. */
+.team-header {
+  background: radial-gradient(65% 130% at 8% 0%, color-mix(in srgb, var(--club-tint, var(--accent)) 9%, transparent) 0%, transparent 65%), var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+  overflow: clip;
+}
+:root[data-resolved-theme="dark"] .team-header {
+  background: radial-gradient(65% 130% at 8% 0%, color-mix(in srgb, var(--club-tint, var(--accent)) 15%, transparent) 0%, transparent 65%), var(--panel);
+}
+.team-header .team-summary__identity .team-logo {
+  filter: drop-shadow(0 4px 12px color-mix(in srgb, var(--club-tint, var(--accent)) 28%, transparent));
+}
 .team-summary {
-  padding: 1.25rem;
+  padding: var(--space-5);
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
+}
+.team-tabs {
+  display: flex;
+  gap: var(--space-5);
+  padding-inline: var(--space-5);
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.team-tabs::-webkit-scrollbar { display: none; }
+.team-tabs button {
+  appearance: none;
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.8rem 0;
+  min-height: 44px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s var(--ease);
+}
+.team-tabs button:hover { color: var(--ink); }
+.team-tabs button[aria-pressed="true"] { color: var(--ink); }
+.team-tabs:not(:has(> .switch__thumb:not([hidden]))) button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+.team-forecast-preview__list { display: grid; gap: var(--space-3); }
+.team-forecast-preview__item { display: grid; gap: 0.35rem; }
+.team-forecast-preview__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+.team-forecast-preview__row b {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.team-outlook .team-stats { border: 0; border-radius: var(--radius-sm); }
+.team-stakes > .label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
 }
 
 .team-summary__header {
@@ -110,41 +216,59 @@
 /* Outranks the general .share-btn rule's auto margin, which would push it right. */
 .team-summary .team-summary__actions > .share-btn { margin: 0; }
 
-/* Your club: a quiet pill, lit in the accent once chosen. */
-.team-summary__own {
+/* Unified action geometry: Follow, Compare, and Share share identical 36px height,
+   --radius-sm corners, and matte --panel-sunk surface. */
+.team-summary__own,
+.team-summary__compare {
   appearance: none;
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--rule-strong);
-  border-radius: 999px;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
   color: var(--ink-muted);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.15s var(--ease), border-color 0.15s var(--ease);
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
-.team-summary__own:hover { color: var(--ink); border-color: var(--ink-faint); }
-.team-summary__own[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent-ink); }
-.team-summary__own-words { margin-left: 0.35rem; }
-/* On a phone the star stands alone under the name, the share button beside
-   it: beside the name, the two took its width and cut it short. */
+.team-summary__own:hover,
+.team-summary__compare:hover { color: var(--ink); border-color: var(--rule-strong); }
+.team-summary__own[aria-pressed="true"] { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+.team-summary__own-words { margin-left: 0.1rem; }
+.team-summary__compare:focus-visible,
+.team-summary__own:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.team-summary .team-summary__actions > .share-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
+  border-color: var(--rule);
+}
+/* On a phone the star and compare stand as compact icons beside share. */
 @media (max-width: 760px) {
+  .team-summary { padding: var(--space-4); }
   .team-summary__name-block { gap: 0.25rem; }
-  .team-summary__own-words { display: none; }
+  .team-summary__own-words,
+  .team-summary__compare-words { display: none; }
   .team-summary__actions { margin-top: 0; }
   .team-summary__own { padding: 0.25rem 0.6rem; font-size: 1rem; line-height: 1; }
 
-  /* One row, as an app's navigation bar: back, the crest, the name (two lines
-     at most rather than cut short), and the club's two actions at the right,
-     in the room the name leaves; the rating and its rank on the row below. */
+  /* Three-row mobile header: back, crest and full-width club name on row 1 so
+     long names never break mid-word; rating on row 2; 44px action buttons on row 3. */
   .team-summary .team-summary__header {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "back crest name actions" "rating rating rating rating";
+    grid-template-columns: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "back crest name"
+      "rating rating rating"
+      "actions actions actions";
     align-items: center;
-    gap: 0.75rem 0.6rem;
+    gap: 0.65rem 0.6rem;
   }
   .team-summary__header > .team-back { grid-area: back; }
   .team-summary__header > .team-logo--large { grid-area: crest; width: 44px; height: 44px; }
@@ -154,18 +278,28 @@
     font-size: 1.25rem;
     line-height: 1.15;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
   }
-  .team-summary__header .team-summary__actions { grid-area: actions; margin: 0; gap: 0.4rem; }
-  .team-summary__header .team-summary__rating-block { grid-area: rating; }
-  .team-summary__actions > :is(.team-summary__own, .share-btn) {
+  .team-summary__header .team-summary__actions {
+    grid-area: actions;
+    justify-self: start;
+    margin: 0;
+    gap: 0.5rem;
+  }
+  .team-summary__header .team-summary__rating-block {
+    grid-area: rating;
+    align-items: flex-start;
+    margin-left: 0;
+  }
+  .team-summary__actions > :is(.team-summary__own, .team-summary__compare, .share-btn) {
     display: inline-grid;
     place-items: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     min-height: 0;
     padding: 0;
     border-radius: 999px;
@@ -233,15 +367,22 @@
 }
 .team-summary__form-icon { display: inline-flex; font-size: 1rem; }
 
-/* The club overview's glance, after the club app's: a card for the next match
-   and one for the last five, each score a chip in its result's colour with
-   the opponent's crest beneath. */
-.team-glance { display: grid; gap: 0.75rem; }
+/* The club overview's glance: a card for the next match and one for the last five,
+   sitting directly on --paper as crisp --panel cards. */
+.team-glance {
+  display: grid;
+  gap: var(--space-4);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
 @media (min-width: 761px) { .team-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .team-card {
-  padding: 0.75rem 0.9rem 0.6rem;
+  padding: var(--space-4) var(--space-5);
   border-radius: var(--radius);
-  background: var(--panel-sunk);
+  background: var(--panel);
+  border: 1px solid var(--rule);
   min-width: 0;
 }
 .team-card > .label { display: block; margin-bottom: 0.4rem; }
@@ -258,19 +399,33 @@
   .team-card .team-match__odds .odds { height: 0.625rem; }
 }
 @media (min-width: 761px) { .team-card .team-match__odds { width: 11rem; } }
-.team-last { display: flex; justify-content: space-between; gap: 0.4rem; }
+.team-last { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
 .team-last__item {
   appearance: none;
   border: 0;
-  background: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
   color: inherit;
   font: inherit;
   display: grid;
   justify-items: center;
-  gap: 0.5rem;
+  gap: 0.35rem;
   min-width: 0;
-  padding: 0.2rem 0 0.35rem;
+  padding: 0.55rem 0.35rem;
   cursor: pointer;
+  transition: border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.team-last__item:hover { background: var(--panel-sunk); }
+.team-results.is-preview .team-match:nth-child(n+4),
+.team-results.is-preview > :not(.team-matches) { display: none; }
+.team-last__opp {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .team-last__score {
   padding: 0.2rem 0.5rem;
@@ -281,21 +436,22 @@
   font-variant-numeric: tabular-nums;
   color: #fff;
 }
-.team-last__score.form__chip--d { color: #10171b; }
+.team-last__score.form__chip--d { color: #ffffff; }
 .team-last__item .team-logo { width: 1.75rem; height: 1.75rem; }
 
-/* The club overview and forecast are wrappers: a plain column on a phone
-   (the side's sections flow in the order they were drawn), two columns on a
-   wide screen. Each section keeps its own rule above it. */
-.team-side { display: contents; }
-.team-overview > .team-section,
-.team-side > .team-section,
-.team-forecast > .team-section { border-top: 1px solid var(--rule); }
-.team-overview > .team-now,
-.team-overview > .team-glance,
-.team-forecast > .team-section:first-child { border-top: 0; }
-/* The tiles come first, the rest below a rule. */
-.team-overview > .team-now { border-bottom: 1px solid var(--rule); }
+.team-overview,
+.team-forecast { display: grid; gap: var(--space-4); }
+.team-col-main,
+.team-col-side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.team-overview > .team-col-main > .team-glance { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 960px) {
+  .team-overview {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .team-overview .team-card .team-match__odds { width: 13.5rem; }
+  .team-overview .team-results .team-match { grid-template-columns: 5.5rem 1.5rem minmax(0, 1fr) auto; }
+}
 /* Higher specificity than the row rules that come after, which set `display`. */
 @media (max-width: 760px) {
   .team-matches .team-match--later { display: none; }
@@ -320,7 +476,7 @@
 .team-positions__item.is-now .team-positions__dot { fill: var(--accent); stroke: var(--accent); }
 .team-positions__item.is-now .team-positions__num { fill: var(--on-accent); }
 .team-split { display: none; }
-.team-split__grid { display: grid; grid-template-columns: minmax(3.5rem, 1fr) repeat(7, 2.1rem); row-gap: 0.45rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.team-split__grid { display: grid; grid-template-columns: minmax(3.25rem, 1.35fr) repeat(7, minmax(0, 1fr)); column-gap: 0.25rem; row-gap: 0.45rem; padding-right: 0.15rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .team-split__cell { text-align: right; }
 .team-split__cell:nth-child(8n + 1) { text-align: left; font-weight: 600; }
 .team-split__label { display: inline-flex; align-items: center; gap: 0.35rem; }
@@ -398,9 +554,31 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 .team-mini__club span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-mini__num { text-align: right; font-variant-numeric: tabular-nums; }
 .team-mini__row > .team-mini__num:first-child { text-align: left; }
-/* A button that leads to another page: a real, bordered button in the same
-   pill as the other secondary buttons, never a bare text link. */
-.team-mini__full,
+/* Secondary navigation links: understated accent-ink text links instead of bordered pills. */
+.team-mini__full {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s var(--ease);
+}
+.team-mini__full:hover { text-decoration: underline; text-underline-offset: 3px; }
+.team-mini__full:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .team-mini__full { min-height: 44px; margin-block: -10px; }
+}
+
 .whatif-reset,
 .whatif-impact__meta {
   appearance: none;
@@ -409,7 +587,7 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   gap: 0.35rem;
   padding: 0.35rem 0.9rem;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--panel);
   color: var(--ink);
   font: inherit;
@@ -419,16 +597,13 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   white-space: nowrap;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
-.team-mini__full:hover,
 .whatif-reset:hover,
 .whatif-impact__meta:hover {
   background: var(--panel-sunk);
   border-color: var(--rule-strong);
-  box-shadow: var(--glow-hover);
 }
-.team-mini__full:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .team-section__header:has(> .team-mini__full) { display: flex; align-items: baseline; justify-content: space-between; }
 
 /* Team view fixtures and results: one compact row per match from the club's
@@ -530,8 +705,17 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   .team-match__lines { grid-area: lines; margin-top: 0.35rem; }
 }
 
-/* Matches: a part-played week puts a heading over its results and fixtures. */
-.matches__group { display: block; padding: 0.9rem 1.25rem 0.25rem; }
+/* Matches: a part-played week puts a clean sentence-case heading over its results and fixtures. */
+.matches__group {
+  display: block;
+  padding: 0.5rem 0.25rem 0.15rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink-muted);
+}
 
 /* Outlook: the model's forecast as tiles under the table tiles, with the
    pre-season call as one line beneath. */
@@ -568,22 +752,155 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   display: grid;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
+  min-height: 88px;
   margin: 0;
   gap: 1px;
+  border: 1px solid var(--rule);
   border-radius: var(--radius);
   background: var(--rule);
+  box-shadow: var(--surface-highlight), var(--shadow);
   overflow: hidden;
 }
 .team-stats__tile {
-  background: var(--panel-sunk);
+  background: var(--panel);
   display: flex;
   flex-direction: column-reverse; /* dt first in the markup, value on top */
   justify-content: flex-end;
   align-items: center;
   gap: 0.2rem;
-  padding: 0.75rem 0.5rem;
+  padding: 0.85rem 0.5rem;
   text-align: center;
   min-width: 0;
+}
+
+/* Outgoing exploration hub at the foot of the club page: visual thumbnail card grid. */
+.team-hub {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+}
+.team-hub__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.team-hub__links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+}
+.team-hub__card {
+  appearance: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease), transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+.team-hub__card:hover .team-hub__label { color: var(--accent-ink); }
+.team-hub__card:hover :is(.explore-card__thumb, .team-hub__compare-thumb) { border-color: var(--rule-strong); }
+/* Phones: one snap-scrolling row instead of five stacked cards. */
+@media (max-width: 760px) {
+  .team-hub__links {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 62%;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .team-hub__links::-webkit-scrollbar { display: none; }
+  .team-hub__card { scroll-snap-align: start; }
+}
+.team-hub__card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.team-hub__card .explore-card__thumb {
+  margin: 0;
+  border-radius: 8px;
+  background: var(--thumb-bg);
+  border-color: color-mix(in srgb, var(--rule) 50%, transparent);
+  box-shadow: var(--surface-highlight);
+}
+.team-hub__compare-thumb {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  background: var(--thumb-bg);
+  border: 1px solid color-mix(in srgb, var(--rule) 50%, transparent);
+  box-shadow: var(--surface-highlight);
+}
+.team-hub__compare-crests {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.team-hub__compare-crests .team-logo {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.team-hub__compare-vs {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.team-hub__compare-bar {
+  display: flex;
+  gap: 2px;
+  width: 78%;
+  height: 6px;
+}
+.team-hub__compare-seg {
+  height: 100%;
+  border-radius: 3px;
+}
+.team-hub__compare-seg--home { background: var(--home); }
+.team-hub__compare-seg--draw { background: var(--draw); }
+.team-hub__compare-seg--away { background: var(--away); }
+.team-hub__text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.team-hub__label {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.team-hub__short {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--ink-muted);
+}
+.has-tip {
+  text-decoration: underline dotted var(--rule-strong);
+  text-underline-offset: 3px;
+  cursor: help;
 }
 .team-stats__label {
   font-size: 0.6875rem;
@@ -1230,3 +1547,23 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   .panel__head { padding: 0.75rem 0.875rem; }
   .hero { padding-inline: 0.75rem; }
 }
+
+/* Phones: five chips to a row leave ~60px a name; a step smaller so
+   "Kongsvinger" and "Fredrikstad" fit whole rather than end in an ellipsis. */
+@media (max-width: 480px) {
+  .team-last { gap: var(--space-1, 0.25rem); }
+  .team-last__item { padding-inline: 0.1rem; }
+  .team-last__opp { font-size: 0.625rem; letter-spacing: -0.01em; }
+}
+
+/* Between the phone and a wide desktop (761-1199px) the side column is about
+   370px: the division table keeps #, club, played, GD and points (the W/D/L
+   columns go, as on a phone) so club names are not cut to one letter; the
+   next-match odds bar gives the opponent's name more room; and the explore
+   hub fits its five cards on one row. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .team-mini .team-mini__row .team-mini__extra { display: none; }
+  .team-mini__row { grid-template-columns: 1.5rem minmax(0, 1fr) 2rem 2.5rem 2.75rem; }
+  .team-overview .team-card .team-match__odds { width: 11rem; }
+}
+.team-hub__links { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }

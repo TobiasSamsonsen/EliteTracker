@@ -23,7 +23,7 @@
   const S = {
     tab: 'tip', league: 'eliteserien', scope: 'season', index: null, indexError: null,
     alwaysFine: store.get('predict.fine.always') === 'on',
-    roundAt: {}, data: {}, loading: {}, drafts: {}, status: {}, timers: {}, flights: {},
+    roundAt: {}, data: {}, loading: {}, drafts: {}, status: {}, timers: {}, flights: {}, focus: null, pendingFocus: null,
     profile: undefined, stats: undefined, boards: {}, tables: {}, myLeagues: [], note: null, ownHash: null, calibration: null,
   };
 
@@ -579,7 +579,7 @@
         : { ...EVEN };
     if (S.alwaysFine && !startPos.p) startPos.p = percentsOf(startPos);          // the setting: every card opens with fine-tune on
 
-    const card = h('li', { class: 'pcard', data: { slot, round: key, state: locked ? 'locked' : tipped ? 'tipped' : 'untouched' } });
+    const card = h('li', { class: 'pcard', data: { slot, round: key, match: String(info.id), state: locked ? 'locked' : tipped ? 'tipped' : 'untouched' } });
     if (locked) {
       const reveal = record && record.reveal && record.reveal.matches && record.reveal.matches[slot];
       const result = reveal && reveal.result;
@@ -966,6 +966,7 @@
       if (S.tab !== 'tip' || currentRound(S.league) !== round) return;
       skeleton.replaceWith(roundBody(round, record));
       paintRing();
+      markFocus(root);          // the round's cards are in: a match picked on the Match View can be marked now
     });
   }
 
@@ -1016,6 +1017,27 @@
           recap.scored ? count(ptsText(recap.vm, true), t('predict.details.vs'), tone(recap.vm)) : null),
         best || worst ? h('div', { class: 'precap__calls' }, best ? call(best, t('predict.recap.bestLabel'), 'good') : null,
           worst ? call(worst, t('predict.recap.worstLabel'), 'bad') : null) : null));
+      // The division's last round, over: the season as a picture, right where the player finishes it
+      // (the same card as on the Me tab, which most players never open).
+      const rounds = leagueRounds(round.league);
+      const season = Number(String(round.key).split('_')[0]);
+      const last = rounds.length && rounds[rounds.length - 1].key === round.key;
+      if (last && status === 'done' && S.stats && season) {
+        const totals = seasonTotals(S.stats, season);
+        const series = seasonSeries(S.stats, season);
+        if (totals.n && series.length >= 2) {
+          out.append(h('section', { class: 'pseasonend' },
+            h('div', { class: 'pseasonend__text' }, h('strong', {}, t('predict.seasonEnd.title', { season })),
+              h('span', {}, t('predict.seasonEnd.text')),
+              h('span', {}, t('predict.seasonEnd.next', { next: season + 1 }))),
+            (() => {
+              const button = shareButton({ title: () => `${t('predict.title')} · ${t('predict.season.shareTitle', { season })}`, className: 'pseasonend__share',
+                label: t('predict.seasonEnd.share'), image: () => sharePredictSeason(season, totals, series) });
+              button.append(h('span', {}, t('predict.seasonEnd.share')));      // a worded button: the season's one call to action
+              return button;
+            })()));
+        }
+      }
     }
     if (status === 'future') {
       out.append(h('p', { class: 'popens' }, t('predict.opens', { when: when(round.opens) })));
@@ -2931,14 +2953,52 @@
 
   const pageTitle = () => (S.tab === 'tip' ? `${t('predict.title')} — EliteTracker` : `${t(`predict.tab.${S.tab}`)} · ${t('predict.title')} — EliteTracker`);
 
+  /* A match picked on the site's Match View ("Hvem vinner?"): its round opens on the tip tab, its card is
+     scrolled to and marked, and the side tapped is said in words on the card. Only said: nothing is
+     drafted or saved until the player drags (a draft is saved on load, which would make a tip and an
+     account nobody confirmed). */
+  function takeFocus() {
+    const pending = window.__predictFocus;
+    if (pending) { S.pendingFocus = pending; window.__predictFocus = null; }
+    const f = S.pendingFocus;
+    if (!f || !S.index) return;
+    S.pendingFocus = null;
+    const rounds = leagueRounds(f.league);
+    const at = rounds.findIndex((r) => r.round === f.round);
+    if (at < 0) return;
+    S.league = f.league;
+    store.set('predict.league', f.league);
+    S.roundAt[f.league] = at;
+    S.tab = 'tip';
+    S.focus = { ...f, match: String(f.match), scrolled: false, until: Date.now() + 10000 };
+  }
+
+  function markFocus(root) {
+    const f = S.focus;
+    if (!f || S.tab !== 'tip') return;
+    if (Date.now() > f.until) { S.focus = null; return; }
+    const card = root.querySelector(`.pcard[data-match="${f.match}"]`);
+    if (!card) return;                                  // the round's cards are still loading: the next draw marks it
+    card.classList.add('is-focused');
+    if (card.dataset.state === 'untouched' && !card.querySelector('.pcard__lean')) {
+      card.prepend(h('p', { class: 'pcard__lean' }, t('predict.focus.model')));
+    }
+    if (!f.scrolled) {
+      f.scrolled = true;
+      requestAnimationFrame(() => card.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    }
+  }
+
   function render() {
     if (!active) return;
+    takeFocus();
     renderTabs();
     document.title = pageTitle();
     const root = document.getElementById('predict-view');
     root.replaceChildren();
     const tutorial = tutorialOn();
     root.dataset.tab = tutorial ? 'how' : S.tab;
+    if (tutorial && S.focus) S.focus.until = Date.now() + 10000;     // the match waits for the tutorial's end
     if (tutorial) renderTutorial(root);
     else if (S.tab === 'tip') renderTip(root);
     else if (S.tab === 'table') renderTable(root);
@@ -2947,6 +3007,7 @@
     else if (S.tab === 'how') renderHow(root);
     else renderMe(root);
     renderSide();
+    markFocus(root);
     if (S.note) toast(S.note.text, S.note.kind);
   }
 
@@ -3047,7 +3108,7 @@
       shownLang = lang();
       if (!booted) { booted = true; boot(); return; }
       S.tab = tabFromHash();
-      render();
+      render();                 // takeFocus() in render puts a match picked on the Match View in view
     },
     hide() { active = false; },
     title: pageTitle,

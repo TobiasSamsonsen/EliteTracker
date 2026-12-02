@@ -98,21 +98,33 @@ table.grid tbody th .team-logo {
   color: var(--cell-ink);
   font-variant-numeric: tabular-nums;
   cursor: default;
-  transition: transform 0.12s var(--ease), box-shadow 0.12s var(--ease);
+  transition: transform 0.14s var(--ease), box-shadow 0.14s var(--ease), opacity 0.16s var(--ease);
 }
 
 .cell--invert { color: var(--cell-ink-invert); }
 .cell--empty { color: transparent; }
+table.grid tbody tr.is-own th { color: var(--accent-ink); font-weight: 700; }
+section[data-section="grid"] .panel__head p { max-width: 44ch; }
+.grid-anim-btn {
+  border-radius: var(--radius-sm) !important;
+  background: var(--panel-sunk) !important;
+  height: 36px;
+}
+.grid-animate .cell { animation: none; opacity: 1; }
 
-/* Crosshair: hovering a cell dims everything outside its row and column. */
-.grid:has(.cell:hover) .cell:not(:hover) { opacity: 0.45; }
-.grid:has(.cell:hover) tbody tr:hover .cell { opacity: 1; }
+/* Crosshair: hovering a cell highlights both its row and column with anti-blink grace. */
+table.grid.grid--crosshair .cell { opacity: 0.35; }
+table.grid.grid--crosshair tbody tr.is-hl .cell,
+table.grid.grid--crosshair .cell.is-hl { opacity: 1; }
+table.grid.grid--crosshair tbody tr.is-hl th,
+table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700; }
 
 .cell:hover {
-  transform: scale(1.18);
+  transform: scale(1.16);
   box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--ink);
   position: relative;
   z-index: 2;
+  transition-delay: 40ms, 40ms, 0ms;
 }
 
 /* On a phone the whole grid fits the screen. Scrolling it sideways showed
@@ -430,12 +442,81 @@ table.standings tbody tr:hover { background: var(--panel-sunk); }
 
 .sort-btn:hover { color: var(--ink); }
 /* A header that is not a button (the bar's) has the same box and padding, so its
-   text starts where the bar does; it only is not clickable. */
-.sort-btn--static { cursor: default; pointer-events: none; }
+   text starts where the bar does; cursor: help so hover/tap tooltips work. */
+.sort-btn--static { cursor: help; }
 
-#standings thead th.num .sort-btn { justify-content: center; }
+/* Table layout: on wide desktop (>= 1100px) keep the framed standings panel on
+   the left and stack Explore further in a slim 230px right-hand rail so both
+   sit above the fold. */
+.table-layout { display: grid; gap: var(--space-4); }
+.table-layout > .panel { min-width: 0; }
+@media (min-width: 1100px) {
+  .table-layout {
+    grid-template-columns: minmax(0, 1fr) 230px;
+    align-items: start;
+  }
+  .table-layout table.standings td { padding-inline: 0.45rem; }
+  .table-layout table.standings thead th { padding-inline: 0; }
+  .table-layout table.standings thead th .sort-btn { padding-inline: 0.45rem; }
+  .table-layout table.standings td.club,
+  .table-layout table.standings thead th.club .sort-btn { padding-inline: 0.5rem; }
+  /* Rightmost column (Defence / Forsvar): keep overhanging sort caret inside the table box. */
+  .table-layout table.standings td.col--defence,
+  .table-layout table.standings thead th.col--defence .sort-btn { padding-inline: 0.95rem; }
+}
+table.standings tbody tr.is-own {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+table.standings tbody tr.is-own .club-btn__name { font-weight: 700; color: var(--accent-ink); }
+.club-btn__star {
+  margin-left: 0.3rem;
+  font-size: 0.75rem;
+  color: var(--accent-ink);
+  flex: none;
+}
+
+#standings thead th.num .sort-btn { justify-content: flex-end; }
+#standings thead th.form .sort-btn,
+#standings thead th[data-sort-col="attack_pct"] .sort-btn,
+#standings thead th[data-sort-col="defence_pct"] .sort-btn,
+#standings thead th[data-sort-col="fixture_difficulty"] .sort-btn { justify-content: center; }
 #standings thead th.club .sort-btn { justify-content: flex-start; }
 #standings thead th.pos .sort-btn { justify-content: center; }
+#standings tbody td.club { white-space: nowrap; }
+#standings tbody td.club .club-btn { display: inline-flex; align-items: center; gap: 0.35rem; vertical-align: middle; }
+.table-peek-row td {
+  padding: 0.75rem 1rem !important;
+  background: var(--panel-sunk);
+  border-bottom: 1px solid var(--rule);
+}
+table.standings tbody tr:not(.zone-divider):not(.table-peek-row) { cursor: pointer; }
+table.standings tbody tr.is-peeked td {
+  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
+}
+.table-peek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  font-size: 0.8125rem;
+}
+.table-peek__group { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.table-peek__group .team-logo { width: 16px; height: 16px; }
+.table-peek__label { font-size: 0.75rem; color: var(--ink-muted); font-weight: 600; }
+.table-peek__bar { width: 10rem; display: inline-flex; }
+.table-peek__open {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0.25rem 0;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.table-peek__open:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Reserve the caret's space so a column does not shift when it becomes the
    sorted one. It inherits colour rather than taking an accent, which would
@@ -456,24 +537,56 @@ table.standings tbody tr:hover { background: var(--panel-sunk); }
 
 table.standings th.is-sorted { color: var(--ink); }
 table.standings .num { width: 3.2rem; }
+table.standings th.pos .sort-btn { justify-content: center; padding-left: 0.5rem; padding-right: 0.35rem; }
+table.standings td.pos { padding-left: 0.5rem; padding-right: 0.35rem; }
+table.standings th:is([data-sort-col="attack_pct"], [data-sort-col="defence_pct"], .form, .col--fd) { text-align: center; }
+table.standings th:is([data-sort-col="attack_pct"], [data-sort-col="defence_pct"], .form, .col--fd) .sort-btn { justify-content: center; }
+table.standings td:is(.form, .col--fd),
+table.standings td:has(> .attack-defence-pill) { text-align: center; }
+table.standings td.form .form__chips { justify-content: center; }
+.table-grid-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 36px;
+  padding: 0 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--rule));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel-sunk));
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.table-grid-btn:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--panel-sunk));
+}
+.table-grid-btn__arrow { transition: transform 0.15s var(--ease); }
+.table-grid-btn:hover .table-grid-btn__arrow { transform: translateX(3px); }
+@media (pointer: coarse), (max-width: 760px) {
+  .table-grid-btn { min-height: 44px; }
+}
 table.standings .club { text-align: left; width: 100%; font-weight: 600; }
 table.standings .pos { text-align: center; width: 2.6rem; color: var(--ink-muted); }
 table.standings .sep { border-left: 1px solid var(--rule); }
 table.standings .muted { color: var(--ink-muted); }
 
-/* Attack/Defence pill — diverging red–gray–blue ramp.
-   --ad-hue: 0 (red) or 223 (blue); --ad-sat/--ad-light interpolated to gray at k=0.
-   --ad-alpha: 0.1 (avg) → 0.45 (league extreme). Flat bg, no gradient. */
+/* Attack/Defence badge — refined translucent tint with crisp hairline border. */
 .attack-defence-pill {
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  padding: 2px 7px;
+  border: 1px solid hsl(var(--ad-hue) var(--ad-sat) var(--ad-light) / calc(var(--ad-alpha) * 0.42));
+  border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 600;
   display: inline-block;
-  min-width: 42px;
+  min-width: 44px;
   text-align: center;
-  background: hsl(var(--ad-hue) var(--ad-sat) var(--ad-light) / var(--ad-alpha));
+  background: hsl(var(--ad-hue) var(--ad-sat) var(--ad-light) / calc(var(--ad-alpha) * 0.58));
   color: hsl(var(--ad-hue) var(--ad-sat) 24%);
 }
 
@@ -1330,7 +1443,204 @@ table.standings .zone-divider__wrap::after {
   .ladder__row { transition: none; }
 }
 
-/* ---------- fixtures ---------------------------------------------- */
+/* ---------- fixtures & FotMob-style 1-column Matches + Sidebar ------ */
+
+.matches-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+@media (max-width: 959px) {
+  .matches-aside > .matches-aside__featured { display: none !important; }
+}
+/* The winner's club colour washes in from its side, as on Ukens kamp. */
+section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
+  background: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
+}
+section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
+  background: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
+}
+:root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
+  background: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
+}
+:root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
+  background: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
+}
+@media (min-width: 960px) {
+  .matches-layout {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--space-5);
+    align-items: start;
+  }
+}
+.matches-main { display: grid; gap: var(--space-3); min-width: 0; }
+.matches-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: 0.85rem 1.15rem;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+.matches-bar__head { display: flex; align-items: baseline; gap: var(--space-3); }
+.matches-bar__head h2 { font-size: 1.25rem; margin: 0; }
+.matches-bar__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.matches-bar__nav .played-nav { padding: 0; border-bottom: 0; gap: 0.5rem; }
+.matches-bar__nav .played-nav__label { font-size: 0.875rem; flex: 0 1 auto; white-space: nowrap; }
+.played-nav__pick {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 0.3rem 0.6rem;
+  min-height: 36px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+@media (min-width: 641px) {
+  .matches-bar__nav .played-nav__pick { min-width: 13.5rem; }
+}
+.played-nav__pick:hover { background: var(--panel-sunk); border-color: var(--rule); }
+.matches-own-toggle {
+  appearance: none;
+  min-height: 36px;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
+}
+.matches-own-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.matches-date-head {
+  padding: 0.45rem 1.15rem;
+  background: var(--panel-sunk);
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+section[data-section="matches"] .played-card__rating-value {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+section[data-section="matches"] .played-card__delta { font-size: 0.75rem; }
+@media (pointer: coarse), (max-width: 760px) {
+  .played-nav__pick, .matches-own-toggle { min-height: 44px; }
+}
+.matches-card {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+  overflow: clip;
+}
+.matches-card__head {
+  padding: 0.7rem 1.15rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+section[data-section="matches"] #fixtures { display: grid; gap: var(--space-4); }
+section[data-section="matches"] .matches-card .played-card {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 0.85rem 1.15rem;
+}
+section[data-section="matches"] .matches-card .played-card:last-child { border-bottom: 0; }
+section[data-section="matches"] #odds-legend {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+/* On a phone the label takes its own line, so the three outcomes stay on one. */
+@media (max-width: 480px) {
+  section[data-section="matches"] #odds-legend > .label { flex-basis: 100%; }
+}
+section[data-section="matches"] .matches-card .played-card.is-own {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.played-card__side.is-own-side .played-card__team-name {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.matches-aside { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.matches-aside .overview-match__board { gap: var(--space-2); }
+.matches-aside .overview-match__score { font-size: 1.75rem; }
+.matches-aside .overview-match__name { font-size: 0.875rem; }
+.matches-aside .overview-match__club .team-logo { width: 2.25rem; height: 2.25rem; }
+@media (min-width: 960px) {
+  .matches-aside { position: sticky; top: 72px; }
+}
+.matches-side-card {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+}
+.matches-side-card__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.matches-side-card__list { display: grid; gap: var(--space-3); }
+/* Flat rows, not cards inside the card: a small thumbnail beside the text. */
+.matches-side-card__list { gap: 0; }
+.matches-side-card__list .overview-tool {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.matches-side-card__list .overview-tool:first-child { border-top: 0; }
+.matches-side-card__list .overview-tool:hover { background: transparent; border-color: var(--rule); transform: none; box-shadow: none; }
+.matches-side-card__list .overview-tool:hover .overview-tool__title { color: var(--accent-ink); }
+.matches-side-card__list .overview-tool .explore-card__thumb { margin: 0; aspect-ratio: 16 / 10; }
+.matches-side-card__list .overview-tool__short {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+@media (max-width: 760px) {
+  .matches-bar { padding: 0.75rem 0.9rem; }
+  .matches-bar__nav { width: 100%; }
+  .matches-bar__nav .played-nav { justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0; }
+  .matches-bar__nav .played-nav__btn { flex: none; padding-inline: 0.6rem; }
+  .matches-bar__nav .played-nav__pick { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  section[data-section="matches"] .matches-card .played-card { padding: 0.65rem 0.75rem; }
+}
 
 .fixtures { display: flex; flex-direction: column; }
 
@@ -1339,9 +1649,9 @@ table.standings .zone-divider__wrap::after {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  min-width: 280px;
-  max-width: 380px;
-  flex: none;
+  min-width: 240px;
+  max-width: 400px;
+  flex: 1 1 300px;
 }
 
 .fixture__mods {
@@ -1362,12 +1672,12 @@ table.standings .zone-divider__wrap::after {
   max-width: 380px;
 }
 
-/* A likeliest scoreline as a pill, as the score chips in What if. */
+/* A likeliest scoreline as an understated inline chip. */
 .fixture__line {
-  padding: 0.15rem 0.6rem;
-  background: var(--panel-sunk);
+  padding: 0.15rem 0.5rem;
+  background: transparent;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ink-muted);
@@ -1417,8 +1727,8 @@ table.standings .zone-divider__wrap::after {
 .stake-dots .stake-dot + .stake-dot::after,
 .stake-dots .stake-dot:has(+ .stake-dot)::after { inset: -1px -12px; }
 
-/* Stacked diverging bar: home | draw | away, with 2px surface gaps. */
-.odds { display: flex; gap: 2px; height: 1.5rem; }
+/* Stacked diverging bar: home | draw | away, with crisp 3px gaps and subtle sheen. */
+.odds { display: flex; gap: 3px; height: 1.5rem; }
 
 .odds__seg {
   display: grid;
@@ -1426,17 +1736,15 @@ table.standings .zone-divider__wrap::after {
   font-size: 0.6875rem;
   font-weight: 700;
   color: #fff;
-  border-radius: 3px;
+  border-radius: 4px;
   min-width: 0;
   overflow: hidden;
-  /* The fill is the flat outcome colour (the same blue as the buttons),
-     with no glow: the bars sit flat so the page's light stays on the
-     controls and the header. */
   background: var(--seg);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 
-.odds__seg:first-child { border-radius: 6px 3px 3px 6px; }
-.odds__seg:last-child { border-radius: 3px 6px 6px 3px; }
+.odds__seg:first-child { border-radius: 7px 4px 4px 7px; }
+.odds__seg:last-child { border-radius: 4px 7px 7px 4px; }
 .odds__seg[data-outcome="home"] { --seg: var(--home); }
 .odds__seg[data-outcome="draw"] { --seg: var(--draw); color: #10171b; }
 .odds__seg[data-outcome="away"] { --seg: var(--away); }
@@ -1463,8 +1771,8 @@ table.standings .zone-divider__wrap::after {
   /* Played Results and Next Up: crest only, and a bigger one. The name
      button stays, stretched invisibly over the crest, so a tap still opens
      the club, focus rings the crest and a screen reader still reads the name. */
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team { position: relative; }
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name {
+  :is(#played-results, #whatif-list, #team-content) .played-card__team { position: relative; }
+  :is(#played-results, #whatif-list, #team-content) .played-card__team .played-card__team-name {
     position: absolute;
     inset: 0;
     max-width: none;
@@ -1488,16 +1796,16 @@ table.standings .zone-divider__wrap::after {
   .odds__seg { font-size: 0.625rem; white-space: nowrap; text-overflow: ellipsis; }
 }
 
-/* Recent-form chips in the table: 5 blocks (W/D/L), colored by result. */
-.form__chips { display: inline-flex; gap: 2px; justify-content: flex-end; }
+/* Recent-form chips in the table: 5 blocks (W/D/L), football-standard green/grey/red. */
+.form__chips { display: inline-flex; gap: 3px; justify-content: flex-end; }
 .form__chip {
-  width: 1.05rem; height: 1.05rem; border-radius: 3px;
+  width: 1.1rem; height: 1.1rem; border-radius: 4px;
   display: grid; place-items: center;
   font-size: 0.625rem; font-weight: 700; line-height: 1; color: #fff;
 }
-.form__chip--w { background: var(--home); }
-.form__chip--d { background: var(--draw); color: #10171b; }
-.form__chip--l { background: var(--away); }
+.form__chip--w { background: var(--wdl-win); color: #ffffff; }
+.form__chip--d { background: var(--wdl-draw); color: #ffffff; }
+.form__chip--l { background: var(--wdl-loss); color: #ffffff; }
 
 /* Compare-clubs tool. Hidden <select>s hold state; the cards beneath show the
    chosen pair and open a custom popover picker with crests. */
@@ -1547,12 +1855,32 @@ table.standings .zone-divider__wrap::after {
 .compare__team-name { font-size: 1.15rem; font-weight: 700; line-height: 1.1; }
 .compare__team-rating { font-size: 1.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .compare__note { font-size: 0.8rem; color: var(--ink-faint); margin: 0 0 0.9rem; }
-.compare__scorelines { margin-top: 1rem; padding: 0.7rem 0.9rem; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius); }
+.compare__scorelines { margin-top: 1rem; padding: 0.75rem 0 0; background: transparent; border: 0; border-top: 1px solid var(--rule); border-radius: 0; }
 .compare__scorelines-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); font-weight: 700; }
 .compare__scorelines-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-top: 0.55rem; }
+.compare__team--home .compare__card-main { justify-content: flex-end; }
+.compare__team--away .compare__card-main { justify-content: flex-start; }
+.compare__team--away .compare__team-text { align-items: flex-start; text-align: left; }
+.compare__club-link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0.15rem 0;
+  margin-top: 0.15rem;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.compare__club-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (pointer: coarse), (max-width: 760px) {
+  .compare__club-link { min-height: 44px; display: inline-flex; align-items: center; }
+}
 .compare__scoreline {
   display: flex; flex: 1 1 0; justify-content: center; align-items: baseline; gap: 0.4rem; min-width: 5rem;
-  padding: 0.3rem 0.5rem; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums;
+  padding: 0.55rem 0.75rem; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums;
+  background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius-sm);
 }
 .compare__scoreline-prob { font-size: 0.8rem; font-weight: 600; color: var(--ink-muted); }
 .compare__block { margin-top: 2.25rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
@@ -1596,7 +1924,13 @@ table.standings .zone-divider__wrap::after {
 .compare__h2h-goals { display: flex; flex-direction: column; align-items: center; gap: 0.1rem; margin: 0 0 0.75rem; }
 .compare__h2h-goals-label { font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); }
 .compare__h2h-goals-stat { font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.compare__h2h-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.compare__h2h-list { display: flex; flex-direction: column; gap: 0; }
+.compare__h2h-list .played-card {
+  background: transparent;
+  padding-inline: 0;
+  border-bottom: 1px solid var(--rule);
+}
+.compare__h2h-list .played-card:last-child { border-bottom: 0; }
 
 /* ---------- played results ------------------------------------------ */
 
@@ -1622,13 +1956,13 @@ table.standings .zone-divider__wrap::after {
 .played-nav__btn {
   appearance: none;
   border: 1px solid var(--rule);
-  background: var(--panel);
+  background: var(--panel-sunk);
   color: var(--ink);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
-  padding: 0.4rem 1rem;
-  border-radius: var(--radius);
+  padding: 0.4rem 0.9rem;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   transition: background 0.12s var(--ease), border-color 0.12s var(--ease);
 }
@@ -1787,6 +2121,7 @@ table.standings .zone-divider__wrap::after {
   .compare__team { padding: 0.6rem 0.7rem; gap: 0.4rem; }
   .compare__team .team-logo { width: 36px; height: 36px; }
   .compare__card-main { flex-direction: column; align-items: center; gap: 0.35rem; }
+  .compare__team--home .compare__card-main .team-logo { order: -1; }
   .compare__team-text { align-items: center; text-align: center; }
   .compare__team-side { font-size: 0.6875rem; }
   .compare__team-name { font-size: 0.95rem; }
@@ -1799,11 +2134,27 @@ table.standings .zone-divider__wrap::after {
 
 /* ---------- model card -------------------------------------------- */
 
+/* Flatten Model Card outer .panel so KPIs, pipeline steps, and spec cards sit
+   cleanly on --paper without nested boxes. */
+section[data-section="model"] > .panel.model-card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  display: grid;
+  gap: var(--space-4);
+}
+section[data-section="model"] > .panel.model-card > .panel__head {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
 .model-version-pill {
   display: inline-flex;
   align-items: center;
   padding: 0.28rem 0.7rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--rule);
   background: var(--panel-sunk);
   color: var(--ink);
@@ -1816,18 +2167,18 @@ table.standings .zone-divider__wrap::after {
 .model-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding: 0.9rem 1.25rem;
-  border-bottom: 1px solid var(--rule);
+  gap: var(--space-3);
+  padding: 0;
+  border-bottom: 0;
 }
 .model-kpis:empty { display: none; }
 .model-kpi {
   display: grid;
   align-content: start;
   gap: 0.2rem;
-  padding: 0.85rem 0.95rem;
-  border-radius: 10px;
-  background: var(--panel-sunk);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--panel);
   border: 1px solid var(--rule);
 }
 .model-kpi__value {
@@ -1843,9 +2194,10 @@ table.standings .zone-divider__wrap::after {
 .model-kpi__sub { margin: 0; font-size: 0.75rem; line-height: 1.38; color: var(--ink-muted); }
 
 .model-flow {
-  padding: 1.1rem 1.25rem 1.2rem;
-  border-bottom: 1px solid var(--rule);
-  background: var(--panel-sunk);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
 }
 .model-flow__head {
   display: flex;
@@ -1859,14 +2211,14 @@ table.standings .zone-divider__wrap::after {
   align-items: center;
   min-height: 36px;
   padding: 0.35rem 0.85rem;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--rule-strong);
-  background: var(--panel);
+  background: var(--panel-sunk);
   color: var(--ink);
   font-size: 0.8125rem;
   font-weight: 600;
   text-decoration: none;
-  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  transition: border-color 0.15s var(--ease);
 }
 .model-flow__cta:hover { border-color: var(--accent); box-shadow: var(--glow-hover); }
 
@@ -1912,14 +2264,14 @@ table.standings .zone-divider__wrap::after {
 .model-spec {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.85rem;
-  padding: 1.1rem 1.25rem 1.25rem;
+  gap: var(--space-3);
+  padding: 0;
 }
 .model-spec__group {
   border: 1px solid var(--rule);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--panel);
-  padding: 0.85rem 0.95rem;
+  padding: var(--space-4);
 }
 .model-spec__title {
   margin: 0 0 0.55rem;
@@ -1974,7 +2326,7 @@ footer a { color: var(--ink); }
   gap: 0.35rem;
   padding: 0.3rem 0.75rem;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   color: var(--ink-muted);
   font-size: 0.75rem;
   font-weight: 500;
@@ -2051,3 +2403,21 @@ footer a { color: var(--ink); }
   .footer__nav { padding: 0.9rem 1rem; }
 }
 
+
+/* Compare's rating chart: the key as two short lines in each club's colour
+   under the chart, not a shaded well inside the card. */
+.compare__block > .legend { background: none; border-top: 0; padding: 0.5rem 0 0; }
+.compare__block > .legend > span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.compare__block > .legend > span::before { content: ""; width: 1rem; height: 3px; border-radius: 2px; background: currentColor; }
+
+/* Modellkort: the three steps sit in their card as columns split by
+   hairlines, not as cards inside the card (the numbers stay: it is a real
+   sequence, rating -> goals -> simulation). */
+.model-flow .steps { gap: 0; }
+.model-flow .steps li { border: 0; border-radius: 0; background: none; padding: 0.25rem var(--space-4); border-left: 1px solid var(--rule); }
+.model-flow .steps li:first-child { border-left: 0; padding-left: 0; }
+.model-flow__cta:hover { box-shadow: none; }
+@media (max-width: 1000px) {
+  .model-flow .steps li { border-left: 0; padding: var(--space-3) 0; border-top: 1px solid var(--rule); }
+  .model-flow .steps li:first-child { border-top: 0; }
+}

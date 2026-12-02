@@ -11,6 +11,7 @@
    button stretched over it), and a club in it opens the club. One button into
    the Explore tools closes the page. */
 const OVERVIEW_DIVISIONS = ['eliteserien', 'obosligaen'];
+const OVERVIEW_TOOL_ORDER = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 const OVERVIEW_RACE_CLUBS = 4;
 const OVERVIEW_DONE_CLUBS = 6;
 const OVERVIEW_TOP_ROWS = 4;
@@ -274,6 +275,8 @@ function overviewTitleCard(report, { band, ranked }) {
   const before = overviewBefore(report);
   const card = el('div', 'overview-card overview-title');
   card.style.setProperty('--band-color', bandColor(band, report.table.length));
+  const leaderTint = ranked[0]?.row && typeof clubAccent === 'function' ? clubAccent(ranked[0].row.team_id) : null;
+  if (leaderTint) card.style.setProperty('--leader-tint', leaderTint);
   const head = overviewCardHead(t('hero.race.title'), '', () => openRaceLines(slug, band));
   // The title race as a picture (share.js), or the overview's link, at the
   // head's right.
@@ -350,14 +353,36 @@ function matchSide(row, sub, className) {
    after (the loser then steps back), the odds bar under the board before it
    and each side's chance as it stood before the match under it after; then what the match decides or did, a line per club marked in
    its band's colour. While the week's eve loads, the live report's pick. */
-function overviewMatch(report) {
-  const pick = weekMatch(report, null);
+function overviewMatch(report, week = null, { onOpen } = {}) {
+  let pick = weekMatch(report, week);
+  if (week != null && pick === undefined) {
+    // While the selected week's eve snapshot loads, pick synchronously from
+    // that week's own matches so switching weeks updates immediately.
+    const { timeline, weeks, byWeek, index } = matchesTimeline(report, week);
+    if (timeline.length) {
+      const items = byWeek.get(weeks[index]) || [];
+      const wFixtures = items.filter((item) => !item.played).map((item) => item.match);
+      const wResults = items.filter((item) => item.played).map((item) => item.match);
+      if (wFixtures.length) pick = { fixture: pickFixture(report, wFixtures) };
+      else if (wResults.length) pick = { result: wResults.map((m) => scoreResult(report, m, null)).reduce((a, b) => (b.score > a.score ? b : a)) };
+    }
+  }
   const fixture = pick?.fixture || (pick === undefined ? overviewKeyMatch(report) : null);
   const result = pick?.result || null;
   const match = fixture || result?.match;
   if (!match) return null;
   const block = el('div', `overview-card overview-match${result ? ' is-played' : ''}`);
-  block.appendChild(overviewCardHead(t('hero.match.title'), formatDate(match.date), () => openDivisionView(report.league.slug, 'matches')));
+  if (typeof clubAccent === 'function') {
+    const ht = clubAccent(match.home_id);
+    const at = clubAccent(match.away_id);
+    if (ht) block.style.setProperty('--home-tint', ht);
+    if (at) block.style.setProperty('--away-tint', at);
+  }
+  const openAction = onOpen === undefined
+    ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id) : openDivisionView(report.league.slug, 'matches'))
+    : onOpen;
+  if (typeof linkToMatch === 'function') linkToMatch(block, match.match_id);
+  block.appendChild(overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction));
   const home = { team_id: match.home_id, team: match.home };
   const away = { team_id: match.away_id, team: match.away };
   const body = el('div', 'overview-match__body');
@@ -424,40 +449,208 @@ function overviewMovers(report) {
   return card;
 }
 
-function overviewDivision(report) {
+/* Compact live standings snapshot for Overview: top 6 and bottom 3 clubs when
+   paired beside Match of the Week, or all clubs split across two balanced
+   columns when finished (solo full-width). Each row opens the club page. */
+function overviewStandingsCard(report, { full = false } = {}) {
   const slug = report.league.slug;
   const live = report.model.matches_remaining > 0;
-  const group = el('div', 'overview__division');
-  const head = el('div', 'overview__division-head');
-  const name = el('h2', 'overview__division-name', report.league.name);
-  name.dataset.tier = slug === 'eliteserien' ? '1' : '2';
-  const round = overviewRound(report);
-  head.appendChild(name);
-  if (round) head.appendChild(el('span', 'overview__round', t('overview.round', round)));
-  group.appendChild(head);
+  const rows = [...report.table].sort((a, b) => a.position - b.position);
+  if (!rows.length) return null;
+  const card = el('div', 'overview-card overview-standings');
+  const head = overviewCardHead(t('tab.table'), full ? t('overview.tableFinal') : live ? t('overview.standingsCaption') : t('overview.tableFinal'),
+    () => openDivisionView(slug, 'table'));
+  const fullBtn = el('button', 'overview-card__action', t('overview.fullTable'));
+  fullBtn.type = 'button';
+  fullBtn.addEventListener('click', () => openDivisionView(slug, 'table'));
+  head.append(fullBtn);
+  card.appendChild(head);
 
-  // The title race (or the champion) leads, a row of its own; the other races
-  // under it.
-  const lead = live ? overviewTitleCard(report, overviewTitleRace(report)) : overviewChampionCard(report);
-  if (lead) group.appendChild(lead);
-  const races = live ? overviewRaces(report) : overviewOutcomes(report);
-  if (races.length) {
-    const cards = el('div', 'overview__races');
-    for (const entry of races) cards.appendChild(overviewRaceCard(report, entry, !live));
-    cards.dataset.count = String(cards.children.length);
-    group.appendChild(cards);
-  }
-  if (live) {
-    const match = overviewMatch(report);
-    const movers = overviewMovers(report);
-    if (match || movers) {
-      const pair = el('div', 'overview__pair');
-      if (match) pair.appendChild(match);
-      if (movers) pair.appendChild(movers);
-      group.appendChild(pair);
+  const buildTable = (list) => {
+    const table = el('table', 'overview-standings__table');
+    const thead = el('thead');
+    const hr = el('tr');
+    hr.append(
+      el('th', 'overview-standings__pos', '#'),
+      el('th', 'overview-standings__club', t('table.col.club')),
+      el('th', 'overview-standings__num', t('th.played')),
+      el('th', 'overview-standings__num', t('th.points')),
+      el('th', 'overview-standings__num', live ? t('th.expected_pointsShort') : t('th.goal_difference')),
+    );
+    thead.appendChild(hr);
+    table.appendChild(thead);
+
+    const tbody = el('tbody');
+    for (const row of list) {
+      if (!row) {
+        const gap = el('tr', 'overview-standings__gap');
+        const td = el('td', '', '···');
+        td.colSpan = 5;
+        gap.appendChild(td);
+        tbody.appendChild(gap);
+        continue;
+      }
+      const tr = el('tr', 'overview-standings__row');
+      const posCell = el('td', 'overview-standings__pos');
+      posCell.appendChild(placeBadge(report, row.position));
+      const clubCell = el('td', 'overview-standings__club');
+      clubCell.appendChild(clubButton(row, 'overview-race__name'));
+      const playedCell = el('td', 'overview-standings__num overview-standings__muted', num(row.played));
+      const ptsCell = el('td', 'overview-standings__num overview-standings__pts', num(row.points));
+      const extraVal = live && row.expected_points != null
+        ? num(row.expected_points, 0)
+        : signed(row.goal_difference);
+      const extraCell = el('td', 'overview-standings__num overview-standings__muted', extraVal);
+      tr.append(posCell, clubCell, playedCell, ptsCell, extraCell);
+      tbody.appendChild(tr);
     }
+    table.appendChild(tbody);
+    return table;
+  };
+
+  if (full && rows.length > 8) {
+    const mid = Math.ceil(rows.length / 2);
+    const cols = el('div', 'overview-standings__cols');
+    cols.append(buildTable(rows.slice(0, mid)), buildTable(rows.slice(mid)));
+    card.appendChild(cols);
+  } else {
+    const split = rows.length > 9;
+    const shown = split ? [...rows.slice(0, 6), null, ...rows.slice(-3)] : rows;
+    card.appendChild(buildTable(shown));
   }
-  group.appendChild(overviewDivisionLinks(report, round));
+  return card;
+}
+
+/* Top bar on Overview: inline division switch (Eliteserien | OBOS-ligaen). */
+function overviewTopBar(activeReport) {
+  const bar = el('div', 'overview__bar');
+  const nav = el('div', 'overview-div-switch');
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', t('hero.changeDivision'));
+  for (const slug of OVERVIEW_DIVISIONS) {
+    const rep = state.reports[slug];
+    if (!rep) continue;
+    const btn = el('button', 'overview-div-switch__btn');
+    btn.type = 'button';
+    btn.dataset.tier = slug === 'eliteserien' ? '1' : '2';
+    btn.setAttribute('aria-pressed', String(slug === activeReport.league.slug));
+    const round = overviewRound(rep);
+    const live = rep.model.matches_remaining > 0;
+    const sub = live && round ? t('overview.round', round) : t('overview.finished');
+    btn.append(el('span', 'overview-div-switch__name', rep.league.name), el('span', 'overview-div-switch__sub', sub));
+    btn.addEventListener('click', () => {
+      if (state.league === slug) return;
+      showDivision(slug);
+      renderOverview();
+    });
+    nav.appendChild(btn);
+  }
+  bar.appendChild(nav);
+  return bar;
+}
+
+/* Compact data-written 1-line editorial lead answering both "what is this site?"
+   and "what is the headline story right now?" in one sentence. */
+function overviewEditorialLead(report) {
+  if (!report?.table?.length) return null;
+  const rows = [...report.table].sort((a, b) => a.position - b.position);
+  const leader = rows[0];
+  const remaining = report.model?.matches_remaining ?? 0;
+  const played = (report.results || []).filter((m) => m.home_goals != null).length;
+  const sims = num(report.model?.simulations || 50000);
+  let text;
+  if (remaining === 0) {
+    text = t('overview.lead.finished', {
+      leader: leader.team,
+      league: report.league.name,
+      season: report.league.season,
+      points: num(leader.points),
+      played: num(played),
+    });
+  } else if (played === 0) {
+    text = t('overview.lead.preseason', {
+      league: report.league.name,
+      season: report.league.season,
+      remaining: num(remaining),
+      sims,
+    });
+  } else {
+    text = t('overview.lead.live', {
+      leader: leader.team,
+      league: report.league.name,
+      points: num(leader.points),
+      remaining: num(remaining),
+      sims,
+    });
+  }
+  return el('p', 'overview__lead', text);
+}
+
+/* Quick-pick alphabetical club crest strip at the top of Overview for all
+   visitors: 1-click shortcut directly to every club page in the active division. */
+function overviewClubStrip(report, { activeTeamId = null } = {}) {
+  if (!report?.table?.length) return null;
+  const nav = el('nav', 'overview-clubs');
+  nav.setAttribute('aria-label', t('overview.clubStripLabel'));
+  const ownId = ownClub();
+  const activeId = activeTeamId != null ? String(activeTeamId) : null;
+  const clubs = [...report.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
+  for (const row of clubs) {
+    const isOwn = ownId && String(row.team_id) === ownId;
+    const isCurrent = activeId && String(row.team_id) === activeId;
+    const btn = el('button', `overview-clubs__btn${isOwn ? ' is-own' : ''}${isCurrent ? ' is-current' : ''}`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', row.team);
+    btn.setAttribute('aria-pressed', String(Boolean(isCurrent)));
+    if (isCurrent) btn.setAttribute('aria-current', 'page');
+    const crest = teamLogo(row.team_id, row.team, true);
+    if (crest) {
+      crest.alt = '';
+      crest.setAttribute('aria-hidden', 'true');
+      btn.appendChild(crest);
+    }
+    attachTip(btn, `<b>${esc(row.team)}</b> · ${rankText(row.position)} · ${num(Math.round(row.rating))}`);
+    btn.addEventListener('click', () => openTeamView(row.team_id, row.team));
+    nav.appendChild(btn);
+  }
+  return nav;
+}
+
+function overviewDivision(report) {
+  const live = report.model.matches_remaining > 0;
+  const group = el('div', 'overview__division');
+
+  // Row 1: Title race (or Champion) paired directly beside the other open races
+  // in one balanced bento row (eliminating the 600px dead void in Gullkampen).
+  const lead = live ? overviewTitleCard(report, overviewTitleRace(report)) : overviewChampionCard(report);
+  const races = live ? overviewRaces(report) : overviewOutcomes(report);
+  const topCards = [];
+  if (lead) topCards.push(lead);
+  for (const entry of races) topCards.push(overviewRaceCard(report, entry, !live));
+  if (topCards.length) {
+    const row = el('div', 'overview__top-row');
+    row.dataset.count = String(topCards.length);
+    for (const card of topCards) row.appendChild(card);
+    group.appendChild(row);
+  }
+
+  // Row 2: Standings snapshot beside Match of the Week + Movers when live
+  // (matching heights to the pixel), or full-width 2-column final table when finished.
+  const match = live ? overviewMatch(report) : null;
+  const movers = live ? overviewMovers(report) : null;
+  const hasSide = Boolean(match || movers);
+  const standings = overviewStandingsCard(report, { full: !hasSide });
+  if (standings || hasSide) {
+    const main = el('div', 'overview__main');
+    if (standings) main.appendChild(standings);
+    if (hasSide) {
+      const side = el('div', 'overview__side');
+      if (match) side.appendChild(match);
+      if (movers) side.appendChild(movers);
+      main.appendChild(side);
+    }
+    group.appendChild(main);
+  }
   return group;
 }
 
@@ -846,9 +1039,22 @@ function predictInviteRound(fixtures, nowMs) {
   return { round: matches[0].round, n: matches.length, date, start, opens: start - 7 * 86400000, pick };
 }
 
+/* spanParts' rule (predict-util.js), for the pages that have not loaded the game. */
+function predictSpanParts(ms) {
+  const minutes = Math.floor(Math.abs(ms) / 60000);
+  if (minutes < 1) return { unit: 'now', n: 0 };
+  if (minutes < 60) return { unit: 'minute', n: minutes };
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return { unit: 'hour', n: hours };
+  const days = Math.floor(hours / 24);
+  if (days < 14) return { unit: 'day', n: days };
+  return { unit: 'week', n: Math.floor(days / 7) };
+}
+
 /* A span in full words, never "2 d": "2 dager og 4 timer" under three days, else one unit. */
 function predictSpanLong(ms) {
-  const { unit, n } = spanParts(ms);
+  // predict-util.js (spanParts) loads with the game; the invite and the Matches sidebar run without it.
+  const { unit, n } = typeof spanParts === 'function' ? spanParts(ms) : predictSpanParts(ms);
   if (unit === 'now') return t('overview.predict.span.now');
   const words = (u, k) => t(`overview.predict.span.${u}${k === 1 ? '1' : ''}`, { n: k });
   const hours = Math.floor(Math.abs(ms) / 3600000) - n * 24;
@@ -886,8 +1092,7 @@ function fillPredictInvite(card, nowMs = Date.now()) {
   if (!next) return false;
   card.classList.add('overview-predict--invite');
   card.dataset.state = 'invite';
-  const head = overviewCardHead(t('overview.predict.title'), null, () => switchView('predict'));
-  head.querySelector('.overview-card__label').append(el('span', 'overview-predict__new', t('overview.predict.new')));
+  const head = overviewCardHead(t('overview.predict.title'), null, () => openPredict('overview'));
   const rest = el('button', 'overview-predict__rest', '×');
   rest.type = 'button';
   rest.setAttribute('aria-label', t('overview.predict.rest'));
@@ -918,18 +1123,42 @@ function fillPredictInvite(card, nowMs = Date.now()) {
 
   const meta = el('div', 'overview-predict__meta overview-predict__go');
   const opens = next.opens > nowMs;
+  // In the last two days before the round's first kick-off the date gives way to the time left:
+  // the deadline is what makes "now" worth it.
+  const toStart = next.start - nowMs;
+  const soon = !opens && toStart < 2 * 86400000;
   const when = opens
     ? t('overview.predict.inviteOpens', { date: predictLongDate(new Date(next.opens).toISOString().slice(0, 10)) })
-    : t('overview.predict.inviteRound', { n: next.n, date: predictLongDate(next.date) });
-  meta.append(predictPill(t(opens ? 'overview.predict.look' : 'overview.predict.play')), el('span', 'overview-predict__sub', when));
+    : soon ? t('overview.predict.inviteCloses', { span: predictSpanLong(toStart), n: next.n })
+      : t('overview.predict.inviteRound', { n: next.n, date: predictLongDate(next.date) });
+  const sub = el('span', 'overview-predict__sub', when);
+  if (soon && toStart < 86400000) sub.dataset.urgent = 'true';
+  meta.append(predictPill(t(opens ? 'overview.predict.look' : 'overview.predict.play')), sub);
 
   card.append(head, body, teaser, meta);
   return true;
 }
 
+/* Between seasons there is no round to invite to: the card says what comes next instead (the table
+   game opens with next season's fixtures), in the same spot and size, never promoted. */
+function fillPredictOffseason(card) {
+  const season = (state.reports.eliteserien || Object.values(state.reports)[0])?.league?.season;
+  if (!season) return false;
+  card.classList.add('overview-predict--invite');
+  card.dataset.state = 'offseason';
+  const head = overviewCardHead(t('overview.predict.title'), null, () => openPredict('overview_offseason'));
+  const body = el('div', 'overview-predict__body');
+  body.append(el('p', 'overview-predict__headline', t('overview.predict.offTitle', { season: season + 1 })),
+    el('p', 'overview-predict__pitch', t('overview.predict.offPitch')));
+  const meta = el('div', 'overview-predict__meta overview-predict__go');
+  meta.append(predictPill(t('overview.predict.look')), el('span', 'overview-predict__sub', t('overview.predict.offWhen')));
+  card.append(head, body, meta);
+  return true;
+}
+
 function overviewPredict() {
   const card = el('div', 'overview-card overview-race overview-predict');
-  if (!hasPredictSession()) return !predictInviteResting() && fillPredictInvite(card) ? card : null;
+  if (!hasPredictSession()) return !predictInviteResting() && (fillPredictInvite(card) || fillPredictOffseason(card)) ? card : null;
   card.hidden = true;
   loadOverviewPredict().then((data) => {
     // A browser that holds a session is signed in: with nothing to show (no round ahead, a read that came
@@ -937,7 +1166,7 @@ function overviewPredict() {
     if (!data) return;
     // The card is one slim row. Left: where the open round stands (nothing tipped, some, all) with a small
     // button while there is something to tip. Right: what the last scored round came to.
-    card.appendChild(overviewCardHead(t('overview.predict.title'), t('overview.predict.caption'), () => switchView('predict')));
+    card.appendChild(overviewCardHead(t('overview.predict.title'), t('overview.predict.caption'), () => openPredict('overview')));
     const next = data.next;
     const state = !next ? 'calm' : !next.open ? 'soon' : next.done === 0 ? 'empty' : next.done < next.total ? 'partial' : 'done';
     card.dataset.state = state;
@@ -998,6 +1227,8 @@ function overviewPredict() {
       stat(signed(season.best.pts), t('overview.predict.bestRound', { round: season.best.round }));
       stat(t('overview.predict.beatValue', { n: season.beat, total: season.rounds }), t('overview.predict.beatModel'));
       body.appendChild(strip);
+      // What comes next between seasons: the table game, with next season's fixtures.
+      body.appendChild(el('p', 'overview-predict__sub overview-predict__next', t('overview.predict.offNext', { season: season.season + 1 })));
       card.appendChild(body);
       card.hidden = false;
       return;
@@ -1040,18 +1271,33 @@ function renderOverview() {
   // A page built before the overview existed has no place for it.
   const body = $('#overview-body');
   if (!body) return;
-  const blocks = OVERVIEW_DIVISIONS.map((slug) => state.reports[slug]).filter(Boolean).map(overviewDivision);
+  const activeSlug = state.reports[state.league] ? state.league : OVERVIEW_DIVISIONS.find((slug) => state.reports[slug]);
+  const activeReport = activeSlug ? state.reports[activeSlug] : null;
+  const blocks = [];
+  if (activeReport) {
+    const head = el('div', 'overview__intro');
+    const topHead = el('div', 'overview__top-head');
+    topHead.appendChild(overviewTopBar(activeReport));
+    const lead = overviewEditorialLead(activeReport);
+    if (lead) topHead.appendChild(lead);
+    head.appendChild(topHead);
+    const strip = overviewClubStrip(activeReport);
+    if (strip) head.appendChild(strip);
+    blocks.push(head);
+  }
   const own = overviewOwnClub();
-  if (own) blocks.unshift(own);
+  if (own) blocks.push(own);
   const predict = overviewPredict();
-  if (predict) blocks.splice(own ? 1 : 0, 0, predict);
-  blocks.push(overviewTools(), overviewExploreButton());
+  const returningPlayer = hasPredictSession();
+  if (predict && returningPlayer) blocks.push(predict);
+  if (activeReport) blocks.push(overviewDivision(activeReport));
+  if (predict && !returningPlayer) blocks.push(predict);
+  blocks.push(overviewTools());
   body.replaceChildren(...blocks);
 }
 
-/* The Explore tools on a desktop or a tablet: a heading with a button to
-   the gallery, then every tool as its thumbnail, name and what it shows. On a
-   phone (CSS) the one button below stands in for it. */
+/* The Explore tools on both desktop and mobile: ordered by strongest
+   interactive hooks first. */
 function overviewTools() {
   const tools = el('div', 'overview__division overview__explore');
   const head = el('div', 'overview__division-head');
@@ -1060,7 +1306,11 @@ function overviewTools() {
   all.addEventListener('click', () => switchView('explore'));
   head.append(el('h2', 'overview__division-name', t('overview.tools')), all);
   const strip = el('div', 'overview__tools');
-  for (const id of EXPLORE_ITEMS) {
+  const ordered = [
+    ...OVERVIEW_TOOL_ORDER.filter((id) => EXPLORE_ITEMS.includes(id)),
+    ...EXPLORE_ITEMS.filter((id) => !OVERVIEW_TOOL_ORDER.includes(id)),
+  ];
+  for (const id of ordered) {
     const tool = el('button', 'overview-tool');
     tool.type = 'button';
     const text = el('span', 'overview-tool__text');
@@ -1090,7 +1340,9 @@ function placeToolLinks() {
       nav.toolHead = nav.classList.contains('tool-links--head');
       nav.before(nav.toolHome);
     }
-    const panel = nav.toolHome.parentElement.closest('.panel');
+    const panel = nav.toolHome.parentElement.closest('.panel')
+      || nav.toolHome.parentElement.closest('section')?.querySelector('.panel');
+    if (!panel) continue;
     const pill = phone && nav.dataset.place === 'top';
     nav.classList.toggle('tool-links--pill', pill);
     const foot = phone ? !pill : nav.dataset.placeWide === 'foot';

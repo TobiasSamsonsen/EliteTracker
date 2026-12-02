@@ -1,3 +1,9 @@
+/* A match date in a list across seasons: day, month and year, no weekday
+   ("29. mai 2025"), short enough for a phone's row. */
+function refDate(iso) {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 /* ---------- explore: referees (viz=referees) -------------------------- */
 
 let refereesPromise = null;
@@ -337,7 +343,7 @@ function renderPairingDrawer(rows, referee, teamId, opts) {
   const tbody = el('tbody');
   for (const m of matches) {
     const tr = el('tr');
-    tr.appendChild(el('td', 'ref-drawer__date', m.date));
+    tr.appendChild(el('td', 'ref-drawer__date', `${refDate(m.date)}`));
     const matchTd = el('td', 'ref-drawer__match');
     const matchWrap = el('span', 'ref-drawer__match-wrap');
     const oppLogo = el('img', 'ref-drawer__opp-logo', '');
@@ -431,7 +437,8 @@ async function renderReferees(report, body, opts = {}) {
       [
         ['overview', t('referees.section.overview')],
         ['clubs', t('referees.section.clubs')],
-        ['pairings', t('referees.section.pairings')],
+        // Club x referee is hidden (2026-12-02): no referee-club pairing beats chance
+        // (PROJECT_STATUS.md, "Referee bias in decisions, not results"), so a page of them read as findings.
       ],
       state.refereeSection,
       (val) => { state.refereeSection = val; renderReferees(report, body); },
@@ -489,6 +496,7 @@ async function renderReferees(report, body, opts = {}) {
     }
 
     const rerender = (subOpts) => renderReferees(report, body, subOpts);
+    if (state.refereeSection === 'pairings') state.refereeSection = 'overview';   // an old link to the hidden section
     if (state.refereeSection === 'clubs') {
       renderClubDisciplineSection(report, wrap, filtered, rerender);
       return;
@@ -543,13 +551,8 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
     ? baseRefs.filter((r) => r.seasonMax >= seasonNow)
     : baseRefs;
 
-  const openRefDossier = (referee) => {
-    state.refereeSelected = referee;
-    state.refereePairingMode = 'referee';
-    state.refereePairingTeam = null;
-    state.refereeSection = 'pairings';
-    rerender({ scrollTop: true });
-  };
+  // The dossier lived in the hidden Club x referee section: referees are no longer clickable.
+  const openRefDossier = null;
 
   // 1. 3-Card Editorial Hero Strip
   const totalMatches = filtered.length;
@@ -652,9 +655,11 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
       feistySec.appendChild(el('p', 'explore-note explore-note--lead', t('referees.feisty.lead')));
       const list = el('div', 'ref-feisty-list');
       for (const m of feisty) {
-        const rowBtn = el('button', 'ref-feisty-row');
-        rowBtn.type = 'button';
-        rowBtn.addEventListener('click', () => openRefDossier(m.referee));
+        const rowBtn = el(openRefDossier ? 'button' : 'div', 'ref-feisty-row');
+        if (openRefDossier) {
+          rowBtn.type = 'button';
+          rowBtn.addEventListener('click', () => openRefDossier(m.referee));
+        }
         const fixture = el('span', 'ref-feisty-row__match');
         const hLogo = el('img', '', '');
         hLogo.src = `/logos/${m.home_id}.webp`; hLogo.alt = ''; hLogo.width = 18; hLogo.height = 18;
@@ -662,7 +667,7 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
         aLogo.src = `/logos/${m.away_id}.webp`; aLogo.alt = ''; aLogo.width = 18; aLogo.height = 18;
         fixture.append(hLogo, el('strong', '', `${m.home} ${m.home_goals}–${m.away_goals} ${m.away}`), aLogo);
         rowBtn.appendChild(fixture);
-        rowBtn.appendChild(el('span', 'ref-feisty-row__date', `${m.date} · ${m.referee}`));
+        rowBtn.appendChild(el('span', 'ref-feisty-row__date', `${refDate(m.date)} · ${m.referee}`));
         const meta = el('span', 'ref-feisty-row__meta');
         meta.appendChild(refereeCardPills(m.yellows, m.reds));
         if (m.totalFouls != null) meta.appendChild(el('span', 'ref-feisty-row__fouls', `${m.totalFouls} ${t('referees.feisty.fouls')}`));
@@ -713,13 +718,15 @@ function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
     for (const row of sortRows()) {
       const isActive = row.seasonMax >= seasonNow;
       const tr = el('tr', isActive ? '' : 'ref-row--inactive');
-      tr.tabIndex = 0;
-      tr.addEventListener('click', () => onPickRef(row.referee));
-      tr.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        onPickRef(row.referee);
-      });
+      if (onPickRef) {
+        tr.tabIndex = 0;
+        tr.addEventListener('click', () => onPickRef(row.referee));
+        tr.addEventListener('keydown', (event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onPickRef(row.referee);
+        });
+      }
 
       const nameTd = el('td', `ref-name${sortedKey === 'referee' ? ' ref-col--sorted' : ''}`);
       nameTd.appendChild(el('span', '', row.referee));
@@ -1107,13 +1114,15 @@ function drawRefStyleScatter(wrap, rows, onPickRef, seasonNow = 0) {
       n: row.matches, c: num(row.cardsPerMatch, 2), f: num(row.foulsPerMatch, 1), fpc: num(row.foulsPerCard, 1),
     })}`);
     attachTip(g, `<b>${esc(row.referee)}</b><br>${tip}`);
-    g.addEventListener('click', () => { hideTooltip(); onPickRef(row.referee); });
-    g.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-      hideTooltip();
-      onPickRef(row.referee);
-    });
+    if (onPickRef) {
+      g.addEventListener('click', () => { hideTooltip(); onPickRef(row.referee); });
+      g.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        hideTooltip();
+        onPickRef(row.referee);
+      });
+    }
     dotNodes.push({ g, active });
   }
   // Draw past-season dots first so active dots sit on top.

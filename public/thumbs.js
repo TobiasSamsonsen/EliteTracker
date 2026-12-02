@@ -15,7 +15,8 @@
    state, hidden buttons and new groups are watched, as are the buttons'
    sizes, since a button can change size with no resize of the window. */
 (() => {
-  const GROUPS = '.switch, .table-controls, .grid-anim-speed, .mobilebar';
+  const GROUPS = '.switch, .table-controls, .grid-anim-speed, .mobilebar, .team-tabs, .overview-div-switch, .overview-clubs';
+  const UNDERLINE = '.masthead__views .switch, .team-tabs, #predict-tabs .switch';
   const placed = new WeakMap(); // thumb -> { target, x, width, until }
   const lastByKey = new Map(); // group key -> { x, width }, for groups drawn anew
   const SLIDE_MS = 350; // the stylesheet's 0.3s slide, and a frame to spare
@@ -65,6 +66,7 @@
       }
       if (thumb.hidden) thumb.hidden = false;
       const fit = !thumb.classList.contains('mobilebar__thumb');
+      const underline = group.matches(UNDERLINE);
       const rect = group.getBoundingClientRect();
       const width = fit ? box.width : thumb.offsetWidth;
       const x = box.left - rect.left - group.clientLeft + (box.width - width) / 2;
@@ -72,8 +74,13 @@
       if (last && last.target === target && Math.abs(last.x - x) < 0.5 && Math.abs(last.width - width) < 0.5) continue;
       const now = performance.now();
       const fitTo = () => {
-        thumb.style.top = `${box.top - rect.top - group.clientTop}px`;
-        thumb.style.height = `${box.height}px`;
+        if (underline) {
+          thumb.style.top = '';
+          thumb.style.height = '';
+        } else {
+          thumb.style.top = `${box.top - rect.top - group.clientTop}px`;
+          thumb.style.height = `${box.height}px`;
+        }
       };
       if (last && last.target === target && now < last.until) {
         if (fit) {
@@ -85,8 +92,9 @@
         lastByKey.set(key, { x, width });
         continue;
       }
-      const from = last ? (last.target !== target ? last : null) : lastByKey.get(key);
-      const moves = from != null && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const from = !reduced && (last ? (last.target !== target ? last : null) : lastByKey.get(key));
+      const moves = from != null && from !== false && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
       thumb.style.transition = 'none';
       if (fit) {
         thumb.style.width = `${moves ? from.width : width}px`;

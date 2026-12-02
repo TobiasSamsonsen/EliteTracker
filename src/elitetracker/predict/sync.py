@@ -9,6 +9,7 @@ tests), and writes:
              meta/sync                  what has been done, so a run is idempotent
   git        data/predict/locked_odds.json   the model's odds as published at kick-off
              data/predict/crowd.json         anonymous per-match aggregates, n >= 5
+             data/predict/engagement.json    players per round, new and returning (counts only)
 
 Reads are the scarce resource on the free plan (50,000 a day), so a round's
 entries are fetched only when something new needs them: a match has kicked off
@@ -162,6 +163,27 @@ def reveal_doc(doc: Mapping, by_id: Mapping[str, Match], snaps: Mapping, crowd_f
 
 # ---- files in git ------------------------------------------------------------
 
+def engagement_summary(engaged: Mapping[str, Sequence[str]]) -> dict[str, dict]:
+    """Players per round from the tippers' hashed ids (meta/sync, which nobody reads): how many tipped
+    the round, how many tipped for the first time, and how many had tipped the division's previous
+    round. Counts only, so the file in git names no one; it is the game's retention measure."""
+    def order(key: str) -> tuple:
+        season, league, rnd = key.rsplit("_", 2)[0], key.split("_")[1], key.rsplit("_", 1)[1]
+        return (league, int(season), int(rnd))
+    out: dict[str, dict] = {}
+    seen: dict[str, set] = {}
+    previous: dict[str, set] = {}
+    for key in sorted(engaged, key=order):
+        league = order(key)[0]
+        players = set(engaged[key])
+        before = seen.setdefault(league, set())
+        out[key] = {"players": len(players), "new": len(players - before),
+                    "returning": len(players & previous.get(league, set()))}
+        before |= players
+        previous[league] = players
+    return out
+
+
 def _load(path: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
@@ -279,6 +301,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     meta = dict(meta) if meta is not None else (store.get("meta/sync") or {})
     known = dict(meta.get("fixtures", {}))
     scored = dict(meta.get("scored", {}))
+    engaged = {k: list(v) for k, v in (meta.get("engaged") or {}).items()}
     revealed = dict(meta.get("revealed", {}))
     # Everything this run records in meta/sync goes into this one dict and one write at the end: a commit
     # that names the same document twice is the kind of thing only the real service is strict about.
@@ -396,6 +419,11 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
                 if any(s in kicked for s in picks):
                     _merge_stats_update(stats_updates, uid, {"tipped": {key: True}})
                     fresh_tipped.setdefault(uid, {})[key] = True
+            # Who tipped the round, as short hashes kept in meta/sync, for the retention counts.
+            hashes = sorted(boards_mod.uid_hash(uid) for uid, picks in entries.items() if any(s in kicked for s in picks))
+            if hashes and engaged.get(key) != hashes:
+                engaged[key] = hashes
+                meta_updates["engaged"] = engaged
             changed_scores = changed_scores or bool(fresh_tipped)
 
         for slot in new_crowd:
@@ -516,6 +544,10 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
         _save(data_dir / "shadow.json", shadow_file)
         store.commit(writes)
         _save(data_dir / "crowd.json", crowd_file)
+        if engaged:
+            counts = engagement_summary(engaged)
+            if _load(data_dir / "engagement.json") != counts:
+                _save(data_dir / "engagement.json", counts)
         if locked_tables:
             _save(data_dir / "locked_tables.json", locked_tables)
         if static_dir is not None:

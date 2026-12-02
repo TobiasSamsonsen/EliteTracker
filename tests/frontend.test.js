@@ -1675,9 +1675,10 @@ test('the Overview shows the Predict invite only to a browser with no session', 
 
 /* Back: a page is its view, Explore tool and club; the division, season, rewind and the like only replace the
    history entry (render's address write), so Back walks the pages the reader opened. */
-test('a history entry is a view, a tool and a club, and nothing else in the address', () => {
+test('a history entry is a view, a tool, a club and a match, and nothing else in the address', () => {
   const key = (query) => pageKeyOf(new URLSearchParams(query));
-  assert.equal(key('view=overview'), 'overview||');
+  assert.equal(key('view=overview'), 'overview|||');
+  assert.notEqual(key('view=match&match=1'), key('view=match&match=2'), 'each match is a page of its own');
   assert.notEqual(key('view=explore&viz=races'), key('view=explore'), 'a tool is a page of its own');
   assert.notEqual(key('view=team&team=Viking'), key('view=team&team=Brann'), 'so is each club');
   for (const rest of ['&league=obosligaen', '&season=2025', '&asof=2026-05-01', '&sort=rating&dir=desc', '&lock=1:2-1', '&compare=1:2', '&scenario=3:1']) {

@@ -18,16 +18,28 @@ function followTeamLeague(teamId) {
 
 function openTeamView(teamId, fallbackName) {
   if (anim.playing) animStop();
-  followTeamLeague(teamId);
-  state.teamFocusId = teamId;
-  state.teamFixturesPage = 0;
-  state.teamResultsPage = 0;
-  state.teamResultsOpen = false;
-  state.teamSeasonsPage = 0;
-  state.activeView = 'team';
-  markActiveView();
-  render();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  const alreadyTeam = state.activeView === 'team';
+  const update = () => {
+    followTeamLeague(teamId);
+    state.teamFocusId = teamId;
+    state.teamFixturesPage = 0;
+    state.teamResultsPage = 0;
+    state.teamResultsOpen = false;
+    state.teamSeasonsPage = 0;
+    state.activeView = 'team';
+    markActiveView();
+    render();
+    if (!alreadyTeam) window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  if (alreadyTeam || typeof runTeamTransition !== 'function') {
+    update();
+    return;
+  }
+  runTeamTransition('team-in', update);
+}
+
+function closeTeamView() {
+  goBackOr(() => switchView('overview'));
 }
 
 /* The club header stays on top; everything else sits in three groups behind
@@ -49,7 +61,7 @@ function renderTeamView(report) {
   back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
   back.appendChild(el('span', '', t('team.back')));
   back.setAttribute('aria-label', t('team.back'));
-  back.addEventListener('click', () => goBackOr(() => switchView('table')));
+  back.addEventListener('click', () => closeTeamView());
 
   const row = report.table.find((t) => String(t.team_id) === String(teamId));
   const career = careerById(teamId);
@@ -60,39 +72,63 @@ function renderTeamView(report) {
     catch (e) { console.error(`[TeamView] ${context} failed:`, e); }
   };
 
-  safeRender(() => renderTeamSummary(teamId, row, career, report, content), 'summary');
+  if (typeof overviewClubStrip === 'function') {
+    const strip = overviewClubStrip(report, { activeTeamId: teamId });
+    if (strip) content.appendChild(strip);
+  }
+  const headerCard = el('div', 'team-header');
+  const tint = typeof clubAccent === 'function' ? clubAccent(teamId) : null;
+  if (tint) headerCard.style.setProperty('--club-tint', tint);
+  content.appendChild(headerCard);
+
+  safeRender(() => renderTeamSummary(teamId, row, career, report, headerCard), 'summary');
   // Back is an icon at the head of the summary, not a row of its own.
-  const summaryHead = content.querySelector('.team-summary__header');
+  const summaryHead = headerCard.querySelector('.team-summary__header');
   if (summaryHead) summaryHead.prepend(back);
-  else content.prepend(back);
+  else headerCard.prepend(back);
   // Shared as the club's card (share.js) while it plays in the season shown,
-  // else as the link; beside "Make this your club", the club's other action.
-  const clubActions = content.querySelector('.team-summary__actions');
-  if (clubActions) clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
+  // else as the link; beside "Make this your club" and Compare.
+  const clubActions = headerCard.querySelector('.team-summary__actions');
+  if (clubActions) {
+    const compareBtn = el('button', 'team-summary__compare');
+    compareBtn.type = 'button';
+    compareBtn.title = t('team.compare');
+    compareBtn.setAttribute('aria-label', t('team.compare'));
+    compareBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    compareBtn.appendChild(el('span', 'team-summary__compare-words', t('team.compare')));
+    compareBtn.addEventListener('click', () => openCompareWith(teamId));
+    clubActions.appendChild(compareBtn);
+    clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
+  }
 
   const tabs = TEAM_TABS.filter(([key]) => key !== 'forecast' || (row && report.model?.matches_remaining > 0));
   if (!tabs.some(([key]) => key === state.teamTab)) state.teamTab = 'overview';
-  const bar = el('div', 'switch team-tabs');
+  const bar = el('div', 'team-tabs');
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', t('team.tabs'));
+  const tabBody = el('div', 'team-tab-body');
+
   const drawTab = () => {
+    tabBody.replaceChildren();
     if (state.teamTab === 'overview') {
-      // One column on a phone, in this order, the tiles first; on a wide screen
-      // the tiles run across the top, then the glance and the results stand
-      // left and the standing (table, seasons) right.
+      // Two clean, independent vertical column stacks on desktop (>= 960px)
+      // so card heights never create crooked empty gaps across columns.
       const overview = el('div', 'team-overview');
-      content.appendChild(overview);
-      safeRender(() => renderTeamNow(row, career, report, overview), 'now');
-      safeRender(() => renderTeamGlance(teamId, report, overview), 'glance');
-      const side = el('div', 'team-side');
-      overview.appendChild(side);
-      safeRender(() => renderTeamMiniTable(row, report, side), 'miniTable');
-      safeRender(() => renderTeamPositions(career, side), 'positions');
-      safeRender(() => renderTeamSplit(teamId, report, side), 'split');
-      safeRender(() => renderTeamResults(teamId, teamName, report, overview), 'results');
+      const colMain = el('div', 'team-col-main');
+      const colSide = el('div', 'team-col-side');
+      overview.append(colMain, colSide);
+      tabBody.appendChild(overview);
+      safeRender(() => renderTeamTableStats(row, career, colMain), 'stats');
+      safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
+      safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
+      safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
+      safeRender(() => renderTeamForecastPreview(row, report, colSide, bar), 'forecastPreview');
+      safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
+      safeRender(() => renderTeamPositions(career, colSide), 'positions');
+      safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
     } else if (state.teamTab === 'forecast') {
       const forecast = el('div', 'team-forecast');
-      content.appendChild(forecast);
+      tabBody.appendChild(forecast);
       safeRender(() => {
         const section = renderTeamGridRow(teamId, row, report, forecast);
         if (section) renderTeamOutlook(section, row, report, teamId);
@@ -105,12 +141,13 @@ function renderTeamView(report) {
       }, 'stakes');
       safeRender(() => renderTeamFixtures(teamId, teamName, report, forecast), 'fixtures');
     } else if (state.teamTab === 'referees') {
-      safeRender(() => renderTeamReferees(teamId, teamName, report, content), 'referees');
+      safeRender(() => renderTeamReferees(teamId, teamName, report, tabBody), 'referees');
     } else {
-      if (career?.points?.length >= 2) safeRender(() => renderTeamRatingHistory(career, content), 'ratingHistory');
-      safeRender(() => renderTeamPerformanceHistory(teamId, content, report), 'performance');
-      if (career?.seasons?.length) safeRender(() => renderSeasonBySeason(career, teamId, content, report), 'seasons');
+      if (career?.points?.length >= 2) safeRender(() => renderTeamRatingHistory(career, tabBody), 'ratingHistory');
+      safeRender(() => renderTeamPerformanceHistory(teamId, tabBody, report), 'performance');
+      if (career?.seasons?.length) safeRender(() => renderSeasonBySeason(career, teamId, tabBody, report), 'seasons');
     }
+    safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, tabBody), 'exploreHub');
   };
   for (const [key, label] of tabs) {
     const button = el('button', '', t(label));
@@ -120,19 +157,15 @@ function renderTeamView(report) {
       if (state.teamTab === key) return;
       state.teamTab = key;
       track('select_team_tab', { tab: key });
-      // Only the group below the tabs is drawn again: the header and the
-      // tabs stay, so the pill slides within its own bar. The view keeps its
-      // height while the group is redrawn, or a chart measuring its box
-      // would lay the page out short and the browser pull the scroll up.
       for (const other of bar.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
       content.style.minHeight = `${content.offsetHeight}px`;
-      while (bar.nextSibling) bar.nextSibling.remove();
       drawTab();
       content.style.minHeight = '';
     });
     bar.appendChild(button);
   }
-  content.appendChild(bar);
+  headerCard.appendChild(bar);
+  content.appendChild(tabBody);
   drawTab();
 }
 
@@ -212,7 +245,10 @@ function renderTeamSummary(teamId, row, career, report, container) {
     ratingLine.appendChild(trendEl);
   }
   const rating = Math.round(row?.rating || career?.current_rating || 0);
-  ratingLine.appendChild(el('span', 'team-summary__rating', String(rating)));
+  const ratingEl = el('span', 'team-summary__rating', String(rating));
+  ratingEl.tabIndex = 0;
+  attachTip(ratingEl, () => t('team.ratingTip'));
+  ratingLine.appendChild(ratingEl);
   ratingBlock.appendChild(ratingLine);
   // Rank by rating across both divisions, like the ladder
   const allTeams = state.reports
@@ -239,6 +275,108 @@ function renderTeamSummary(teamId, row, career, report, container) {
 
   card.appendChild(header);
   container.appendChild(card);
+}
+
+function buildCompareThumb(teamId, teamName, rival, row, report) {
+  const thumb = el('div', 'team-hub__compare-thumb');
+  thumb.setAttribute('aria-hidden', 'true');
+  const crests = el('div', 'team-hub__compare-crests');
+  const c1 = teamLogo(teamId, teamName, true);
+  const c2 = teamLogo(rival.team_id, rival.team, true);
+  if (c1) crests.appendChild(c1);
+  crests.appendChild(el('span', 'team-hub__compare-vs', 'vs'));
+  if (c2) crests.appendChild(c2);
+  thumb.appendChild(crests);
+
+  let hw = 0.4;
+  let dr = 0.25;
+  let aw = 0.35;
+  if (row && report?.model && typeof matchOdds === 'function' && typeof blendOdds === 'function') {
+    try {
+      const base = matchOdds(report.model, row.rating + (typeof surfaceEdge === 'function' ? surfaceEdge(report.model, teamId, rival.team_id) : 0), rival.rating);
+      const blended = blendOdds(report.model, base, teamId, rival.team_id);
+      if (blended && Number.isFinite(blended.home_win)) {
+        hw = blended.home_win;
+        dr = blended.draw;
+        aw = blended.away_win;
+      }
+    } catch { /* fallback to neutral preview bar */ }
+  }
+  const bar = el('div', 'team-hub__compare-bar');
+  const seg = (cls, flex) => {
+    const s = el('span', `team-hub__compare-seg team-hub__compare-seg--${cls}`);
+    s.style.flexGrow = String(Math.max(0.08, flex));
+    return s;
+  };
+  bar.append(seg('home', hw), seg('draw', dr), seg('away', aw));
+  thumb.appendChild(bar);
+  return thumb;
+}
+
+/* Outgoing exploration hub at the bottom of the club page: turns club visits
+   (75 % of early interactions) into natural hops to Compare, Explore, and Predict. */
+function renderTeamExploreHub(teamId, teamName, row, report, container) {
+  const live = (report.model?.matches_remaining ?? 0) > 0;
+  const rival = closestRivalFor(teamId, report);
+  const hasUpcoming = live && (report.fixtures || []).some(
+    (f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId)
+  );
+  const links = [];
+  if (rival) {
+    links.push({
+      thumb: buildCompareThumb(teamId, teamName, rival, row, report),
+      label: t('team.hub.compare', { rival: rival.team }),
+      short: t('team.hub.compareShort'),
+      go: () => openCompareWith(teamId, rival.team_id),
+    });
+  }
+  if (live) {
+    links.push({
+      id: 'whatif',
+      label: t('team.hub.whatif'),
+      short: t('explore.whatif.short'),
+      go: () => openTool('whatif'),
+    });
+  }
+  if (hasUpcoming) {
+    links.push({
+      id: 'predict',
+      label: t('team.hub.predict'),
+      short: t('predict.short'),
+      go: () => openPredict('club'),
+    });
+  }
+  links.push({
+    id: 'races',
+    label: t('team.hub.races'),
+    short: t('explore.races.short'),
+    go: () => openTool('races'),
+  });
+  links.push({
+    id: 'luck',
+    label: t('team.hub.luck'),
+    short: t('explore.luck.short'),
+    go: () => openTool('luck'),
+  });
+  if (!links.length) return;
+  const hub = el('nav', 'team-hub');
+  hub.setAttribute('aria-label', t('team.hub.title', { team: teamName }));
+  hub.appendChild(el('h3', 'team-hub__title', t('team.hub.title', { team: teamName })));
+  const rowEl = el('div', 'team-hub__links');
+  for (const item of links) {
+    const btn = el('button', 'team-hub__card');
+    btn.type = 'button';
+    if (item.thumb) btn.appendChild(item.thumb);
+    else if (item.id && typeof exploreThumb === 'function') btn.appendChild(exploreThumb(item.id));
+    const text = el('span', 'team-hub__text');
+    text.append(el('span', 'team-hub__label', item.label));
+    if (item.short) text.append(el('span', 'team-hub__short', item.short));
+    btn.appendChild(text);
+    btn.addEventListener('click', item.go);
+    rowEl.appendChild(btn);
+  }
+  hub.appendChild(rowEl);
+  container.appendChild(hub);
 }
 
 /* The overview's first screen, after the club app's: what is next and how the
@@ -277,12 +415,17 @@ function renderTeamGlance(teamId, report, container) {
       const opponentId = home ? match.away_id : match.home_id;
       const item = el('button', 'team-last__item');
       item.type = 'button';
-      item.title = `${opponent} (${t(home ? 'team.homeShort' : 'team.awayShort')}) ${scored}–${conceded} · ${formatDate(match.date)}`;
+      item.title = `${match.home} ${match.home_goals}–${match.away_goals} ${match.away} · ${formatDate(match.date)}`;
       item.setAttribute('aria-label', item.title);
-      item.appendChild(el('span', `team-last__score form__chip--${letter.toLowerCase()}`, `${scored}–${conceded}`));
+      // The score as it stood, home side first; the chip's colour says how it went for this club.
+      item.appendChild(el('span', `team-last__score form__chip--${letter.toLowerCase()}`, `${match.home_goals}–${match.away_goals}`));
       const crest = teamLogo(opponentId, opponent);
       if (crest) item.appendChild(crest);
-      item.addEventListener('click', () => openTeamView(opponentId, opponent));
+      item.appendChild(el('span', 'team-last__opp', shortName(opponent)));
+      // The chip is the match: it opens the match view (the opponent's page
+      // is one tap further, from the match header).
+      item.addEventListener('click', () => (typeof openMatchView === 'function' && match.match_id
+        ? openMatchView(match.match_id) : openTeamView(opponentId, opponent)));
       chips.appendChild(item);
     }
     card.appendChild(chips);
@@ -443,28 +586,74 @@ function renderTeamSplit(teamId, report, container) {
   container.appendChild(section);
 }
 
-/* The overview tab's tiles, big value over a small label: where the club
-   stands, then how it plays. Four short numbers fit one row even on a phone. */
-function renderTeamNow(row, career, report, container) {
-  const section = el('div', 'team-section team-now');
+/* Left-column top strip: 4 compact table stats (Position, Points, GD, Played). */
+function renderTeamTableStats(row, career, container) {
   if (row) {
     const table = el('dl', 'team-stats');
     table.appendChild(summaryStat(t('team.position'), rankText(row.position)));
     table.appendChild(summaryStat(t('team.points'), String(row.points)));
     table.appendChild(summaryStat(t('team.gd'), signed(row.goal_difference)));
     table.appendChild(summaryStat(t('team.played'), String(row.played)));
-    section.appendChild(table);
-
-    const xg = el('dl', 'team-stats team-stats--xg');
-    xg.appendChild(xgStat(t('team.attack'), t('team.attackHint'), row.attack, report.table.map((r) => r.attack), true));
-    xg.appendChild(xgStat(t('team.defence'), t('team.defenceHint'), row.defence, report.table.map((r) => r.defence), false));
-    section.appendChild(xg);
+    container.appendChild(table);
   } else if (career) {
     const table = el('dl', 'team-stats');
     table.appendChild(summaryStat(t('team.matches'), String(career.points.length)));
-    section.appendChild(table);
-  } else return;
+    container.appendChild(table);
+  }
+}
+
+/* Compact forecast summary inside Team Overview so visitors see the model's
+   season call (xP + top 1-2 open races) without switching to the Prognose tab. */
+function renderTeamForecastPreview(row, report, container, tabBar) {
+  if (!row || (report.model?.matches_remaining ?? 0) <= 0 || typeof overviewOwnRaces !== 'function') return;
+  const { races, likeliest } = overviewOwnRaces(report, row);
+  if (!races.length && !likeliest) return;
+  const section = el('div', 'team-section team-forecast-preview');
+  const head = el('div', 'team-section__header');
+  head.appendChild(el('div', 'label', t('team.forecastPreview')));
+  const link = el('button', 'team-mini__full', t('team.fullForecast'));
+  link.type = 'button';
+  link.addEventListener('click', () => {
+    const btn = tabBar?.querySelectorAll('button')?.[1];
+    if (btn) btn.click();
+  });
+  head.appendChild(link);
+  section.appendChild(head);
+  const items = el('div', 'team-forecast-preview__list');
+  const count = report.table.length;
+  for (const { band, chance } of races.slice(0, 2)) {
+    const item = el('div', 'team-forecast-preview__item');
+    item.style.setProperty('--band-color', bandColor(band, count));
+    const top = el('div', 'team-forecast-preview__row');
+    top.append(el('span', '', shortBandLabel(band, report)), el('b', '', pct(chance, chance < 0.1 ? 1 : 0)));
+    const bar = el('span', 'overview-race__bar');
+    bar.style.setProperty('--p', `${Math.round(chance * 100)}%`);
+    bar.setAttribute('aria-hidden', 'true');
+    item.append(top, bar);
+    items.appendChild(item);
+  }
+  if (!races.length && likeliest) {
+    const item = el('div', 'team-forecast-preview__item');
+    item.style.setProperty('--band-color', 'var(--accent)');
+    const top = el('div', 'team-forecast-preview__row');
+    top.append(el('span', '', t('overview.ownLikeliest', { place: rankText(likeliest.place) })), el('b', '', pct(likeliest.chance, 0)));
+    const bar = el('span', 'overview-race__bar');
+    bar.style.setProperty('--p', `${Math.round(likeliest.chance * 100)}%`);
+    bar.setAttribute('aria-hidden', 'true');
+    item.append(top, bar);
+    items.appendChild(item);
+  }
+  section.appendChild(items);
   container.appendChild(section);
+}
+
+/* Right-column top strip: Attack & Defence relative to division average. */
+function renderTeamStrength(row, report, container) {
+  if (!row) return;
+  const xg = el('dl', 'team-stats team-stats--xg');
+  xg.appendChild(xgStat(t('team.attack'), t('team.attackHint'), row.attack, report.table.map((r) => r.attack), true));
+  xg.appendChild(xgStat(t('team.defence'), t('team.defenceHint'), row.defence, report.table.map((r) => r.defence), false));
+  container.appendChild(xg);
 }
 
 /* The arrow beside a rating: how far the rating moved over the club's last
@@ -723,11 +912,17 @@ function stakeTrack(results, baseline, color, drop, words) {
   // pin and the higher one's left edge at its pin, so they never meet; the
   // draw's and the baseline's are in the tooltip, not on the chart.
   const ends = results.filter((result) => result.key !== 'draw').sort((a, b) => at(a.value) - at(b.value));
+  const positions = ends.map((r) => at(r.value));
+  if (positions.length === 2 && positions[1] - positions[0] < 0.15) {
+    if (positions[1] > 0.85) positions[0] = Math.max(0.12, positions[1] - 0.15);
+    else positions[1] = Math.min(0.88, positions[0] + 0.15);
+  }
   ends.forEach((result, index) => {
     const figure = el('span', `stake__figure stake__figure--${result.key}`, pct(result.value, 0));
     const lower = index === 0;
-    const near = lower ? at(result.value) < 0.1 : at(result.value) > 0.9;
-    figure.style.left = `${at(result.value) * 100}%`;
+    const pos = positions[index];
+    const near = lower ? pos < 0.1 : pos > 0.9;
+    figure.style.left = `${pos * 100}%`;
     figure.style.transform = `translateX(${(lower ? !near : near) ? '-100%' : '0'})`;
     track.appendChild(figure);
   });
@@ -1187,6 +1382,7 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
       String(entry.match_id) === String(match.match_id) && String(entry.team_id) === String(teamId));
     if (stake) label.appendChild(stakeDot(stake, report.table.length));
   }
+  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
   return row;
 }
 
@@ -1274,13 +1470,14 @@ function renderTeamResults(teamId, teamName, report, container) {
   // behind a button, unless it was open (or paged) a moment ago.
   if (window.matchMedia('(max-width: 760px)').matches) {
     const open = !!state.teamResultsOpen;
-    body.hidden = !open;
+    // Closed, the card still shows its three latest rows rather than nothing.
+    body.classList.toggle('is-preview', !open);
     const toggle = el('button', 'team-mini__full', t(open ? 'team.hideResults' : 'team.allResults'));
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', String(open));
     toggle.addEventListener('click', () => {
-      const show = body.hidden;
-      body.hidden = !show;
+      const show = body.classList.contains('is-preview');
+      body.classList.toggle('is-preview', !show);
       state.teamResultsOpen = show;
       toggle.setAttribute('aria-expanded', String(show));
       toggle.textContent = t(show ? 'team.hideResults' : 'team.allResults');

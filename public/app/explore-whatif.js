@@ -426,7 +426,8 @@ function renderWhatIf(report, body) {
     return at === undefined ? null : whatIfShown(prepared.games[at].game, prepared.baseline[at], priced && priced[at]);
   };
 
-  const paintImpact = (updating) => {
+  const paintImpact = (updating) => keepPlace(impact, () => paintImpactNow(updating));
+  const paintImpactNow = (updating) => {
     const locks = activeLocks();
     const rows = whatIfRows(report, locks.size ? runs : null);
     const swing = whatIfSwing(rows);
@@ -717,7 +718,8 @@ function renderWhatIf(report, body) {
           : was.step ? card.querySelector(`[data-step="${was.step}"]:not(:disabled)`) || card.querySelector(`[data-step="${opposite}"]:not(:disabled)`)
             : was.chip >= 0 ? card.querySelectorAll('.whatif-chip')[was.chip]
               : was.reset ? card.querySelector('[data-step="h+"]') : null;
-    target?.focus();
+    // Focus without scrolling: the page stays where the reader is.
+    target?.focus({ preventScroll: true });
   };
 
   const addCards = (parent, items) => {
@@ -768,7 +770,21 @@ function renderWhatIf(report, body) {
     list.appendChild(group);
   };
 
-  const paintMatches = () => {
+  // Redrawing empties the list and the impact panel for a moment, which can
+  // pull the page up (to the top, when the page gets shorter than the
+  // scroll). Both hold their height while they are rebuilt and the scroll is
+  // put back after, so changing a result leaves the reader where they were.
+  const keepPlace = (node, paint) => {
+    const y = window.scrollY;
+    const held = node.style.minHeight;
+    node.style.minHeight = `${node.offsetHeight}px`;
+    paint();
+    node.style.minHeight = held;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
+  };
+
+  const paintMatches = () => keepPlace(list, paintMatchesNow);
+  const paintMatchesNow = () => {
     const was = focusOf();
     const locks = activeLocks();
     if (!locks.size) state.whatIfView = 'week';

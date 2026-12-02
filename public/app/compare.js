@@ -113,9 +113,8 @@ function topScorelines(model, odds, homeId, awayId, n = 5) {
 }
 
 function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
-  const block = el('div', 'compare__team');
+  const block = el('div', `compare__team${isHome === true ? ' compare__team--home' : isHome === false ? ' compare__team--away' : ''}`);
   const main = el('div', 'compare__card-main');
-  if (crest) main.appendChild(crest);
   const text = el('div', 'compare__team-text');
   const sideEl = el('div', 'compare__team-side');
   if (isHome != null) sideEl.append(venueIcon(isHome, { badge: false }), el('span', '', side));
@@ -123,7 +122,22 @@ function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   text.appendChild(sideEl);
   text.appendChild(el('div', 'compare__team-name', name));
   text.appendChild(el('div', 'compare__team-rating', String(Math.round(rating))));
-  main.appendChild(text);
+  const clubLink = el('button', 'compare__club-link', t('compare.openClub'));
+  clubLink.type = 'button';
+  clubLink.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openTeamView(id, name);
+  });
+  text.appendChild(clubLink);
+  // Symmetrical framing toward the center swap button: Home has text left + crest inner-right;
+  // Away has crest inner-left + text right.
+  if (isHome === true) {
+    main.appendChild(text);
+    if (crest) main.appendChild(crest);
+  } else {
+    if (crest) main.appendChild(crest);
+    main.appendChild(text);
+  }
   block.appendChild(main);
   return block;
 }
@@ -177,6 +191,39 @@ function populateCompare(report) {
     a.value = homeId;
     b.value = awayId;
   }
+}
+
+/* Pick a club's closest neighbour in the table (1 place above, or 1 below if 1st),
+   falling back to the nearest Elo rating across both divisions. */
+function closestRivalFor(teamId, report) {
+  const id = String(teamId);
+  const table = [...(report?.table || [])].sort((a, b) => a.position - b.position);
+  const idx = table.findIndex((r) => String(r.team_id) === id);
+  if (idx >= 0 && table.length >= 2) {
+    return table[idx > 0 ? idx - 1 : 1];
+  }
+  const clubs = allTeams();
+  const me = clubs.find((c) => String(c.team_id) === id);
+  const others = clubs.filter((c) => String(c.team_id) !== id);
+  if (!others.length) return null;
+  if (!me) return others[0];
+  return others.reduce((best, cur) => (Math.abs(cur.rating - me.rating) < Math.abs(best.rating - me.rating) ? cur : best));
+}
+
+/* Open Compare pre-loaded with `teamId` vs `rivalId` (or its closest rival). */
+function openCompareWith(teamId, rivalId) {
+  const report = state.reports?.[state.league];
+  if (!report) return;
+  populateCompare(report);
+  const a = $('#compare-a');
+  const b = $('#compare-b');
+  if (!a || !b) return;
+  const targetA = String(teamId);
+  const rival = rivalId ? { team_id: rivalId } : closestRivalFor(teamId, report);
+  const targetB = rival ? String(rival.team_id) : b.value;
+  if ([...a.options].some((o) => o.value === targetA)) a.value = targetA;
+  if (targetB && targetB !== targetA && [...b.options].some((o) => o.value === targetB)) b.value = targetB;
+  switchView('compare');
 }
 
 let compareMenuEl = null;
@@ -640,7 +687,7 @@ function requestH2h() {
     })
     .then((data) => {
       state.h2h = expandH2h(data);
-      if (state.activeView === 'compare') render();
+      if (state.activeView === 'compare' || state.activeView === 'match') render();
     })
     .catch((error) => {
       console.warn('[Boot] h2h.json unavailable', error);

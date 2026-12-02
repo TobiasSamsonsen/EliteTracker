@@ -308,6 +308,11 @@ function mountainScene(canvas) {
 /* A label that turns to face the camera, or with `flat` one printed on the
    floor: flat labels never swing into each other as the view turns. */
 function textSprite(s, text, color, size, anchorX = 0.5, flat = false) {
+  // A narrow (phone) canvas pulls the camera back to fit the mountain, which shrinks the
+  // labels with it; win back part of that so they stay readable.
+  const view = s.renderer.domElement;
+  const aspect = view.clientWidth / view.clientHeight || 1.5;
+  size *= Math.min(1.5, Math.max(1, 1.6 / aspect) ** 0.5);
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   const font = "600 64px Archivo, system-ui, sans-serif";

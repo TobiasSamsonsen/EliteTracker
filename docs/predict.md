@@ -63,6 +63,25 @@ reads about ten small documents (the site's Overview adds up to four, `meta/roun
 match has newly kicked off or settled, and scores a round by **setting** its
 totals, never incrementing, so a failed run is just repeated.
 
+## Predict on the rest of the site (2026-12-02)
+
+Predict stays a side activity: it only changes what is inside the places it already has (Overview's
+Predict card, the Matches sidebar row, the Match View's Gå videre row, the Predict view), and stats pages
+never load the game's code or read Firestore.
+
+- Overview card: a newcomer's invite counts down to the round's first kick-off in its last two days;
+  between seasons it says the table game is next (`fillPredictOffseason`), and a signed-in player's
+  season summary ends with the same line.
+- Matches sidebar: the Predict row says when the next round starts.
+- Match View: after kick-off, one line under the model's odds with Predict's crowd ("Predict-spillerne:
+  48 % · 27 % · 25 % (6 tips)"), from the static `reveal/` file the job deploys, shown from 5 tips.
+- Match View, before kick-off while the round is open: "Uenig med modellen?" and a "Gjett sjansene i
+  Predict" button: it opens Predict on that round with the match's card marked and the same question on it
+  (`window.__predictFocus`, read by `takeFocus`/`markFocus` in `predict.js`); nothing is drafted or saved
+  until the player drags.
+- The division's last round: its recap ends with the season share card and the table game as what's next.
+- `data/predict/engagement.json` (git): players, new and returning per round; see `docs/analytics.md`.
+
 ## The job (`predict/sync.py`)
 
 1. `fixtures`, `meta/rounds` and `tablegames` from `data/normalized` (written only when their digest changes).

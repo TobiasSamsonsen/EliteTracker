@@ -1,6 +1,275 @@
 /* ---------- overview ----------------------------------------------- */
 
-.overview { display: grid; gap: var(--space-6); padding: var(--space-5); }
+/* Flatten the outer panel on Overview so cards sit directly on --paper
+   with crisp 1px hairlines instead of nested boxes. */
+section[data-section="overview"] > .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.overview { display: grid; gap: var(--space-5); padding: 0; }
+
+/* Intro stack: division switch, data-written editorial lead, and alphabetical
+   club crest strip for 1-click club access. */
+.overview__intro { display: grid; gap: var(--space-3); }
+.overview__top-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.overview__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.overview__lead {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ink-muted);
+}
+.overview-clubs {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 4px;
+  padding: 0.45rem 0.6rem;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+}
+.overview-clubs__btn {
+  appearance: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0.3rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.overview-clubs__btn:hover {
+  background: var(--panel-sunk);
+  border-color: var(--rule);
+  transform: translateY(-1px);
+}
+.overview-clubs__btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.overview-clubs__btn .team-logo { max-width: 30px; max-height: 26px; width: auto; height: auto; object-fit: contain; }
+.overview-clubs__btn.is-own,
+.overview-clubs__btn.is-current {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+.overview-clubs > .switch__thumb {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border: 1px solid var(--accent);
+  box-shadow: none;
+}
+.overview-clubs__btn.is-own::after {
+  content: "★";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.625rem;
+  line-height: 1;
+  color: var(--accent-ink);
+}
+@media (max-width: 1000px) {
+  .overview-clubs { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+.overview-div-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+.overview-div-switch__btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.overview-div-switch__btn::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  align-self: center;
+  flex: none;
+}
+.overview-div-switch__btn[data-tier="1"]::before { background: var(--tier-1); }
+.overview-div-switch__btn[data-tier="2"]::before { background: var(--tier-2); }
+.overview-div-switch__name { font-size: 0.875rem; font-weight: 700; }
+.overview-div-switch__sub { font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.overview-div-switch__btn:hover { color: var(--ink); }
+.overview-div-switch__btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.overview-div-switch__btn[aria-pressed="true"]::before {
+  box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.45);
+}
+.overview-div-switch__btn[aria-pressed="true"] .overview-div-switch__sub {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
+}
+
+/* Unified top bento row: Title race (or Champion) beside the other open races
+   in balanced equal-height columns with zero 600px dead horizontal void. */
+.overview__top-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.overview__top-row[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.overview__top-row[data-count="2"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.overview__top-row[data-count="3"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); }
+.overview__top-row[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview__top-row > .overview-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: var(--space-4) var(--space-5);
+}
+.overview__top-row[data-count="3"] .overview-title__figure { font-size: clamp(1.75rem, 2.6vw, 2.25rem); }
+.overview__top-row[data-count="3"] .overview-title__bar { height: 10px; }
+@media (max-width: 1020px) {
+  .overview__top-row,
+  .overview__top-row[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview__top-row[data-count="3"] > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .overview__top-row,
+  .overview__top-row[data-count] { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .overview__top-row[data-count="3"] > :first-child { grid-column: auto; }
+}
+
+/* Standings snapshot beside Match of the Week + Movers on desktop (stretch to match
+   height cleanly with zero empty voids), or full-width 2-column table when finished. */
+.overview__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.overview__main:not(:has(.overview__side)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.overview__side > .overview-match { flex: 1 1 auto; }
+.overview__side > .overview-movers { flex: 0 0 auto; }
+/* Climber and faller side by side in 2 columns inside the right stack so the
+   column stays balanced beside the 10-row standings card. */
+.overview__side .overview-movers .overview-race__list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.overview__side .overview-movers__club + .overview-movers__club {
+  padding-top: 0;
+  border-top: 0;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--rule);
+}
+.overview__side .overview-movers__club { grid-template-columns: minmax(0, 1fr); }
+.overview__side .overview-movers__value { justify-self: start; }
+
+.overview-standings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-4);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+}
+.overview-standings:hover { border-color: var(--rule-strong); }
+.overview-standings > .overview-card__head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.overview-standings__cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+.overview-standings__cols > :nth-child(2) {
+  border-left: 1px solid var(--rule);
+  padding-left: var(--space-5);
+}
+.overview-card__action {
+  position: relative;
+  z-index: 1;
+  appearance: none;
+  padding: 0.2rem 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.overview-card__action:hover { text-decoration: underline; text-underline-offset: 2px; }
+.overview-standings__table {
+  width: 100%;
+  flex: 1;
+  height: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.overview-standings__table th {
+  padding: 0 0.35rem 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  text-align: left;
+}
+.overview-standings__table th.overview-standings__num,
+.overview-standings__table td.overview-standings__num { text-align: right; }
+.overview-standings__table td {
+  padding: 0.35rem 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent);
+  font-size: 0.875rem;
+}
+.overview-standings__table tr:last-child td { border-bottom: 0; }
+.overview-standings__pos { width: 2.1rem; padding-left: 0 !important; }
+.overview-standings__pts { font-weight: 800; color: var(--ink); }
+.overview-standings__muted { color: var(--ink-muted); }
+.overview-standings__gap td {
+  padding: 0.15rem 0;
+  text-align: center;
+  color: var(--ink-faint);
+  letter-spacing: 0.25em;
+  font-size: 0.75rem;
+}
 
 /* A division: its name (with its identity hue, as on the ladder), the round it
    has reached and buttons to its table and matches on one line; then the
@@ -37,7 +306,26 @@
 .overview-card {
   position: relative;
   border-radius: 12px;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  box-shadow: var(--surface-highlight), var(--shadow);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.18s var(--ease);
+}
+.overview-title {
+  background: radial-gradient(70% 110% at 6% 0%, color-mix(in srgb, var(--leader-tint, var(--band-color, var(--accent))) 6%, transparent) 0%, transparent 65%), var(--panel);
+}
+:root[data-resolved-theme="dark"] .overview-title {
+  background: radial-gradient(70% 110% at 6% 0%, color-mix(in srgb, var(--leader-tint, var(--band-color, var(--accent))) 10%, transparent) 0%, transparent 65%), var(--panel);
+}
+.overview-match {
+  background:
+    radial-gradient(55% 95% at 10% 15%, color-mix(in srgb, var(--home-tint, var(--accent)) 5%, transparent) 0%, transparent 70%),
+    radial-gradient(55% 95% at 90% 15%, color-mix(in srgb, var(--away-tint, var(--accent)) 5%, transparent) 0%, transparent 70%),
+    var(--panel);
+}
+:root[data-resolved-theme="dark"] .overview-match {
+  background:
+    radial-gradient(55% 95% at 10% 15%, color-mix(in srgb, var(--home-tint, var(--accent)) 9%, transparent) 0%, transparent 70%),
+    radial-gradient(55% 95% at 90% 15%, color-mix(in srgb, var(--away-tint, var(--accent)) 9%, transparent) 0%, transparent 70%),
+    var(--panel);
 }
 .overview-card__open {
   appearance: none;
@@ -54,19 +342,19 @@
 .overview-card__open:focus-visible::after { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* A block's title in the heroes' label ("UKENS KAMP · FRE. 20. NOV.", .label):
    small spaced capitals, any caption after it on the same line. */
-.overview-card__head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.overview-card__head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .overview-card__label { min-width: 0; line-height: 1.5; }
 .overview-card__label .overview-card__open { display: inline; text-align: left; }
 .overview-card__head :is(.overview-card__open, .overview-card__caption) {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-variation-settings: "wdth" 105;
-  color: var(--ink-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  font-variation-settings: normal;
+  color: var(--ink);
 }
 /* A caption wraps as a whole (to the next line, with its dot), never mid-phrase. */
-.overview-card__caption { color: var(--ink-faint); white-space: nowrap; }
+.overview-card__caption { color: var(--ink-muted); font-weight: 500; font-size: 0.8125rem; white-space: nowrap; }
 .overview-card__caption::before { content: "\00a0·\00a0"; }
 /* Every figure in the heroes' figure type (.race__value): Archivo stretched
    wide and heavy, tightly set. */
@@ -118,8 +406,13 @@
   border: 0;
   background: none;
   color: var(--ink);
-  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  /* Sized by the card, not the window: the champion card can be a third of
+     the row, where a twelve-letter name ("Strømsgodset") at 4vw ran out of it. */
+  font-size: clamp(1.375rem, 8.5cqi, 2.75rem);
   line-height: 1.1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .overview-champion__club .team-logo { flex: none; width: 2.25rem; height: 2.25rem; }
@@ -158,10 +451,12 @@
 .overview-top__place::before { content: ""; width: 3px; height: 1.15em; flex: none; border-radius: 2px; background: var(--strip, transparent); }
 .overview-top__points { font-size: 1.125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* The races: a card each in the band's own colour, three across when there is
-   room, four two by two. */
-.overview__races { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); }
-.overview__races[data-count="4"] { grid-template-columns: repeat(auto-fit, minmax(max(16rem, 40%), 1fr)); }
+/* The races: full-width equal-height cards across 1, 2, 3, or 2×2 columns. */
+.overview__races { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); align-items: stretch; }
+.overview__races[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.overview__races[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview__races[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.overview__races[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Three races where only two fit across (the row narrower than three cards of
    16rem): the third takes the whole row under them rather than half of it. */
 .overview__races { container-type: inline-size; }
@@ -177,14 +472,12 @@
   gap: var(--space-4);
   align-content: start;
   padding: var(--space-4) var(--space-5) var(--space-5);
-  background: var(--panel-sunk);
+  background: var(--panel);
   border: 1px solid var(--rule);
 }
 .overview-race:hover,
 .overview-match:hover {
   border-color: color-mix(in srgb, var(--band-color, var(--accent)) 55%, var(--rule));
-  transform: translateY(-1px);
-  box-shadow: var(--shadow);
 }
 
 /* A club per row: its name, its move since the last round and its chance,
@@ -236,12 +529,11 @@
   align-items: center;
   gap: var(--space-4) var(--space-5);
   padding: var(--space-4) var(--space-5) var(--space-5);
-  border-color: color-mix(in srgb, var(--accent) 32%, var(--rule));
-  background:
-    radial-gradient(95% 150% at 0% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 60%),
-    var(--panel-sunk);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  background: var(--panel);
 }
-.overview-own:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--rule)); }
+.overview-own:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); border-left-color: var(--accent); }
 .overview-own:not(:has(.overview-own__match)) { grid-template-columns: minmax(0, 1fr); }
 .overview-own > .overview-card__head { grid-column: 1 / -1; }
 .overview-own .overview-card__open::before { content: "★\00a0"; color: var(--accent-ink); }
@@ -263,26 +555,18 @@
    (as the wordmark's mark is): both then sit on the pill's middle. On the card's hover the arrow moves. */
 .overview-predict__cta { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0.12em 0.85rem 0 1.05rem; border-radius: 999px;
   background: var(--accent); color: var(--on-accent); font-size: 0.875rem; font-weight: 700; line-height: 1; white-space: nowrap;
-  box-shadow: var(--glow-ring); transition: background 0.15s var(--ease); }
+  box-shadow: none; transition: background 0.15s var(--ease); }
 .overview-predict__cta svg { flex: none; width: 1rem; height: 1rem; translate: 0 -0.06em; transition: transform 0.15s var(--ease); }
 .overview-card:hover .overview-predict__cta { background: color-mix(in srgb, var(--accent) 86%, #fff); }
 .overview-card:hover .overview-predict__cta svg { transform: translateX(3px); }
-/* Something to tip: the invite's accent border and glow from the top right; fainter while part is tipped. */
-.overview-predict:is(.overview-predict--invite, [data-state="empty"], [data-state="partial"]) {
-  --glow: 16%;
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
-  background:
-    radial-gradient(110% 160% at 100% 0%, color-mix(in srgb, var(--accent) var(--glow), transparent), transparent 62%),
-    color-mix(in srgb, var(--accent) 4%, var(--panel-sunk));
+/* Something to tip, or every match tipped: a plain card like its neighbours
+   (no accent rail on a rounded card -- one of the dashboard cues the refresh
+   took out); the blue call to action carries the invite. */
+.overview-predict:is(.overview-predict--invite, [data-state="empty"], [data-state="partial"], [data-state="done"]) {
+  border: 1px solid var(--rule);
+  background: var(--panel);
 }
-.overview-predict[data-state="partial"] { --glow: 9%; border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); }
-.overview-predict:is(.overview-predict--invite, [data-state="empty"]):hover { border-color: var(--accent); }
-/* Every match tipped: a confirmation. A check in a filled circle of the good colour, "Tipsene dine er
-   inne" and a line on what still can be done; the card is tinted from the left, where the check is. */
-.overview-predict[data-state="done"] {
-  border-color: color-mix(in srgb, var(--outcome-good) 40%, var(--rule));
-  background: linear-gradient(90deg, color-mix(in srgb, var(--outcome-good) 11%, var(--panel-sunk)), var(--panel-sunk) 65%);
-}
+.overview-predict:is(.overview-predict--invite, [data-state="empty"]):hover { border-color: var(--rule-strong); }
 .overview-predict__body--done { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); row-gap: 0.1rem; margin-top: 0.2rem; }
 .overview-predict__body--done > :not(.overview-predict__check) { grid-column: 2; }
 /* Centred on its two lines it hung 3px below the second one's baseline and read as low: lifted 0.2rem,
@@ -403,8 +687,8 @@
   font-size: clamp(1.375rem, 2.6vw, 1.75rem); line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; }
 .overview-predict__pitch { margin: 0; max-width: 60ch; font-size: 0.875rem; line-height: 1.45; color: var(--ink-muted); }
 .overview-predict__go { grid-column: 1; grid-row: 3; align-self: end; margin-top: var(--space-2); gap: 0.35rem 0.9rem; }
-.overview-predict__teaser { grid-column: 2; grid-row: 2 / span 2; display: grid; gap: 0.45rem; min-width: 0; padding: var(--space-3);
-  border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+.overview-predict__teaser { grid-column: 2; grid-row: 2 / span 2; display: grid; gap: 0.45rem; min-width: 0; padding: 0 0 0 var(--space-5);
+  border: 0; border-left: 1px solid var(--rule); border-radius: 0; background: transparent; }
 .overview-predict__pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 800; }
 .overview-predict__club { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .overview-predict__club > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -422,7 +706,7 @@
   .overview-predict--invite > :is(.overview-predict__body, .overview-predict__teaser, .overview-predict__go) { grid-column: 1; grid-row: auto; }
   .overview-predict__headline { font-size: clamp(1.0625rem, 4.9vw, 1.3125rem); }
   .overview-predict__pitch { font-size: 0.8125rem; line-height: 1.4; }
-  .overview-predict__teaser { gap: 0.3rem; margin-top: var(--space-1); padding: 0; border: 0; background: none; }
+  .overview-predict__teaser { gap: 0.3rem; margin-top: var(--space-2); padding: var(--space-3) 0 0; border: 0; border-top: 1px solid var(--rule); background: none; }
   .overview-predict__ask { display: none; }
   .overview-predict__go { flex-wrap: nowrap; margin-top: var(--space-1); }
   .overview-predict__go .overview-predict__cta { flex: none; }
@@ -450,7 +734,7 @@
 .overview-own__trend { display: inline-flex; font-size: 0.85em; line-height: 1; }
 .overview-own__stat-label { font-size: 0.75rem; line-height: 1.25; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.overview-own__match { display: grid; gap: 0.6rem; align-content: center; min-width: 0; padding: 0.85rem var(--space-4); border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+.overview-own__match { display: grid; gap: 0.6rem; align-content: center; min-width: 0; padding: 0 0 0 var(--space-5); border: 0; border-left: 1px solid var(--rule); border-radius: 0; background: transparent; }
 .overview-own__match-head { margin: 0; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .overview-own__pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-2); font-size: 0.875rem; font-weight: 600; color: var(--ink-muted); }
 .overview-own__side { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
@@ -460,7 +744,7 @@
 .overview-own__side .team-logo { width: 20px; height: 20px; flex: none; }
 .overview-own__vs { color: var(--ink-faint); font-weight: 700; }
 .overview-own__result { padding: 0.15rem 0.5rem; border-radius: 5px; font-size: 0.875rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; }
-.overview-own__result.form__chip--d { color: #10171b; }
+.overview-own__result.form__chip--d { color: #ffffff; }
 .overview-own__match .odds { height: 1.5rem; padding: 0; margin: 0; overflow: visible; pointer-events: none; }
 .overview-own__match .odds__seg { font-size: 0.75rem; }
 .overview-own__stake { display: flex; align-items: baseline; gap: 0.4rem; margin: 0; font-size: 0.75rem; line-height: 1.35; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
@@ -490,7 +774,7 @@
   .overview-own__stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; }
   .overview-own__stat { padding: 0 var(--space-3); }
   .overview-own__stat strong { font-size: 1.125rem; font-variation-settings: "wdth" 110; }
-  .overview-own__match { gap: 0.55rem; padding: var(--space-3); }
+  .overview-own__match { gap: 0.55rem; padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--rule); }
   .overview-own__races { gap: 0.85rem var(--space-5); padding-top: var(--space-3); }
 }
 @media (max-width: 380px) {
@@ -521,13 +805,11 @@
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5) var(--space-5);
-  background: var(--panel-sunk);
+  background: var(--panel);
   border: 1px solid var(--rule);
 }
 .overview-title:hover {
   border-color: color-mix(in srgb, var(--band-color) 55%, var(--rule));
-  transform: translateY(-1px);
-  box-shadow: var(--shadow);
 }
 .overview-title__clubs {
   display: grid;
@@ -561,7 +843,7 @@
 /* The favourite's share in the title gold, the rest of the field in one dim
    slate (no medal colour: not silver, not a second gold), the clubs not shown
    as the bare track. */
-.overview-title__seg { min-width: 3px; border-radius: 3px; background: color-mix(in srgb, var(--ink-muted) 45%, var(--panel-sunk)); }
+.overview-title__seg { min-width: 3px; border-radius: 2px; background: color-mix(in srgb, var(--ink-muted) 45%, var(--panel-sunk)); }
 .overview-title__seg:first-child { background: var(--band-color); }
 .overview-title__seg.is-rest { background: var(--rule); }
 
@@ -646,29 +928,41 @@
 .overview-link__fact { font-size: 0.8125rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overview-link__arrow { flex: none; font-size: 1.25rem; color: var(--accent-ink); transition: transform 0.15s var(--ease); }
 .overview-link:hover .overview-link__arrow { transform: translateX(4px); }
-/* The Explore tools on a desktop or a tablet: a thumbnail and what the tool
-   shows, three across, two under 1000px. */
-.overview__tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
+/* The Explore tools: 4 across on wide desktop, 2 across on tablet,
+   horizontal snap-scroll strip on mobile so every tool is visible. */
+.overview__tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
 .overview-tool {
   appearance: none;
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-2);
-  border: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
   border-radius: 12px;
-  background: none;
+  background: var(--panel);
+  box-shadow: var(--surface-highlight), var(--shadow);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s var(--ease);
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease), transform 0.16s var(--ease), box-shadow 0.16s var(--ease);
 }
-.overview-tool:hover { background: var(--panel-sunk); }
-.overview-tool:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.overview-tool .explore-card__thumb { margin: 0; border-radius: 8px; }
-.overview-tool:hover .explore-card__thumb { border-color: var(--accent); }
+.overview-tool:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule-strong));
+  background: var(--panel);
+  transform: translateY(-2px);
+  box-shadow: var(--surface-highlight), var(--shadow-hover);
+}
+.overview-tool:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.overview-tool .explore-card__thumb {
+  margin: 0;
+  border-radius: 8px;
+  border-color: color-mix(in srgb, var(--rule) 50%, transparent);
+  background: var(--thumb-bg);
+  box-shadow: var(--surface-highlight);
+}
+.overview-tool:hover .explore-card__thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
 .overview-tool__text { display: grid; gap: 0.15rem; min-width: 0; }
 .overview-tool__title { font-size: 0.875rem; font-weight: 700; }
 /* The short line is the phone pills' (.tool-links--pill); elsewhere the
@@ -697,15 +991,45 @@
 }
 
 @media (max-width: 760px) {
-  .overview { padding: var(--space-4); gap: var(--space-5); }
+  .overview { padding: 0; gap: var(--space-4); }
+  .overview__bar { gap: var(--space-2); }
+  .overview-div-switch { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+  .overview-div-switch__btn { justify-content: center; flex-wrap: wrap; min-height: 44px; padding: 0.35rem 0.5rem; gap: 0.25rem 0.4rem; }
+  .overview-div-switch__sub { display: none; }
+  .overview__lead { font-size: 0.875rem; }
+  .overview-clubs {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    gap: 2px;
+    padding: 0.35rem;
+    scrollbar-width: none;
+  }
+  .overview-clubs::-webkit-scrollbar { display: none; }
+  .overview-clubs__btn { flex: 0 0 44px; width: 44px; min-height: 44px; scroll-snap-align: start; }
+  .overview-clubs__btn:hover { transform: none; }
+  .overview__main { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .overview__side { gap: var(--space-3); }
+  .overview-standings { padding: var(--space-3) var(--space-4); }
+  .overview-standings__cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .overview-standings__cols > :nth-child(2) { border-left: 0; padding-left: 0; }
+  .overview-standings__cols > :nth-child(2) thead { display: none; }
   .overview__division-head { gap: var(--space-2) var(--space-3); }
   .overview__division-name { font-size: 1.3rem; min-width: 0; }
   .overview__division-name::before { flex: none; }
   .overview-link { padding: var(--space-3) var(--space-4); }
   .overview-link__title { font-size: 1rem; }
   .overview-link__fact { white-space: normal; }
-  .overview__explore { display: none; }
-  .overview-explore { display: flex; }
+  .overview__tools {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    gap: var(--space-3);
+    padding-bottom: var(--space-1);
+    scrollbar-width: none;
+  }
+  .overview__tools::-webkit-scrollbar { display: none; }
+  .overview-tool { flex: 0 0 14.5rem; scroll-snap-align: start; }
   .overview-title { padding: var(--space-3) var(--space-4) var(--space-4); }
   /* Three or more contenders: three to a row, all from the left. */
   .overview-title__clubs:not([data-count="1"]):not([data-count="2"]) { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: stretch; }
@@ -729,13 +1053,10 @@
   .overview-champion__club { font-size: 1.5rem; }
   .overview-champion__club .team-logo { width: 1.75rem; height: 1.75rem; }
   .overview-champion__points { margin-left: auto; font-size: 1.375rem; }
-  /* A phone's first screen: the title race, then this round's match and the
-     movers (what happened, what is next), then the other races. The
-     division's tiles stay last. */
+  /* Keep desktop order on mobile: title race / champion, then races, then standings + match/movers. */
   .overview__division > .overview-title, .overview__division > .overview-champion { order: 1; }
-  .overview__division > .overview__pair { order: 2; }
-  .overview__division > .overview__races { order: 3; }
-  .overview__division > .overview__links { order: 4; }
+  .overview__division > .overview__races { order: 2; }
+  .overview__division > .overview__main { order: 3; }
   /* The climber and the faller side by side, not stacked. */
   .overview-movers .overview-race__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
   .overview-movers__club + .overview-movers__club { padding-top: 0; border-top: 0; padding-left: var(--space-4); border-left: 1px solid var(--rule); }
@@ -743,19 +1064,24 @@
   .overview-movers__value { justify-self: start; }
 }
 
-/* The narrowest phones (380px and under): two contenders to a row, the two-club
-   figures with their move under them, the champion smaller, the table and
-   matches tiles one under the other, and the Explore button's thumbnails
-   over its text. */
+/* Phones (480px and under): stack the title race delta cleanly under the
+   figure on both sides so wide figures (e.g. 96.5 %) and narrow ones (3.5 %)
+   align identically instead of wrapping asymmetrically. */
+@media (max-width: 480px) {
+  .overview-title__value { display: grid; justify-items: start; gap: 0.2rem; }
+  .overview-title__club:last-child:not(:first-child) .overview-title__value { justify-items: end; }
+  .overview-title__clubs:not([data-count="2"]) .overview-title__club:last-child .overview-title__value { justify-items: start; }
+}
+
+/* The narrowest phones (380px and under): two contenders to a row, the
+   champion smaller, the table and matches tiles one under the other, and the
+   Explore button's thumbnails over its text. */
 @media (max-width: 380px) {
   .overview-title__clubs, .overview-title__clubs:not([data-count="1"]):not([data-count="2"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-  .overview-title__value { display: grid; justify-items: start; gap: 0.2rem; }
   .overview-title__club .overview-race__name { font-size: 0.8125rem; }
   .overview-title__club .overview-race__name .team-logo { width: 16px; height: 16px; margin-right: 0.35rem; vertical-align: -3px; }
   .overview-race__name { font-size: 0.875rem; }
   .overview-race__name .team-logo { width: 18px; height: 18px; margin-right: 0.4rem; vertical-align: -4px; }
-  .overview-title__club:last-child:not(:first-child) .overview-title__value { justify-items: end; }
-  .overview-title__clubs:not([data-count="2"]) .overview-title__club:last-child .overview-title__value { justify-items: start; }
   .overview-title__figure { font-size: 1.5rem; }
   .overview-champion__club { font-size: 1.25rem; gap: 0.5rem; }
   .overview-champion__club .team-logo { width: 1.5rem; height: 1.5rem; }
@@ -786,20 +1112,20 @@
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 2rem;
-  height: 2rem;
+  width: 36px;
+  height: 36px;
   padding: 0;
   border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--panel);
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
-.share-btn:hover { background: var(--panel-sunk); border-color: var(--rule-strong); box-shadow: var(--glow-hover); }
+.share-btn:hover { background: var(--panel); border-color: var(--rule-strong); }
 .share-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* In an overview card's head: above the card's stretched button, beside the arrow. */
-.overview-card__head .share-btn { position: relative; z-index: 1; width: 2rem; height: 2rem; margin: -0.35rem 0 -0.35rem var(--space-2); }
+.overview-card__head .share-btn { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 8px; margin: -0.25rem 0 -0.25rem var(--space-2); }
 .overview-card__head:has(.share-btn) { grid-template-columns: minmax(0, 1fr) auto; }
 
 /* The share sheet: a dialog over a scrim, a bottom sheet on a phone. Above
@@ -809,6 +1135,9 @@
 .share-sheet__panel {
   position: relative;
   display: grid;
+  /* A definite column, so the preview's row is as tall as its aspect ratio
+     (an auto column let a story preview run under the buttons below it). */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   width: min(36rem, 100%);
   max-height: calc(100vh - 2rem);
@@ -905,7 +1234,7 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
      and gets an invisible hit area past its edges (::before), all round for
      a square and above and below only for one already wide enough. */
 @media (pointer: coarse), (max-width: 760px) {
-  .overview-race__name, .overview-champion__club, .team-match__name, .playoff__club {
+  .overview-race__name, .overview-champion__club, .team-match__name, .playoff__club, .overview-card__action {
     padding-block: max(0px, calc((44px - 1lh) / 2));
     margin-block: min(0px, calc((1lh - 44px) / 2));
   }
@@ -1000,3 +1329,9 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
 @media (max-width: 760px) {
   .scenario-table th:nth-child(4), .scenario-table td:nth-child(4) { display: none; }
 }
+
+/* The square marks a division by its tier colour; a heading that is not a
+   division ("Utforsk") gets none rather than a grey square that says nothing. */
+.overview__division-name:not([data-tier])::before { content: none; }
+
+.overview-predict__next { margin: var(--space-3) 0 0; }

@@ -1,0 +1,798 @@
+/* ---------- match view --------------------------------------------- */
+
+/* One match on a page of its own (?view=match&match=<id>): the header with
+   both clubs, then the model's odds, the result against its chances once
+   played, the scoreline grid and the two sides side by side; what the match
+   decides and where to go next in a column beside them. Everything comes
+   from the reports already loaded: a fixture's own odds, or for a result the
+   odds rebuilt from both ratings going into it (as `scoreResult` does), and
+   the stakes from the report of the evening before. */
+
+/* The match and its division's report, looked up in every loaded division. */
+function findMatch(id) {
+  for (const [slug, report] of Object.entries(state.reports || {})) {
+    const fixture = (report.fixtures || []).find((m) => String(m.match_id) === String(id));
+    if (fixture) return { slug, report, match: fixture, played: false };
+    const result = (report.results || []).find((m) => String(m.match_id) === String(id));
+    if (result) return { slug, report, match: result, played: true };
+  }
+  return null;
+}
+
+function openMatchView(id) {
+  const found = findMatch(id);
+  if (!found) return;
+  state.matchId = String(id);
+  if (found.slug !== state.league) state.league = found.slug;
+  switchView('match');
+}
+
+/* Clicking a card (not a button or link inside it) opens its match. */
+/* An earlier meeting (h2h.json carries no match id): the result with that
+   date and those two clubs, in the loaded season or, for an older one, after
+   loading its season -- the season picker then shows that season, as it
+   would if the reader had picked it. */
+function findMeeting(m) {
+  for (const report of Object.values(state.reports || {})) {
+    const hit = (report.results || []).find((r) => r.date === m.date
+      && String(r.home_id) === String(m.home_id) && String(r.away_id) === String(m.away_id));
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function openMeeting(m) {
+  const hit = findMeeting(m);
+  if (hit) { openMatchView(hit.match_id); return; }
+  if (Number(m.season) === Number(state.season) || typeof loadSeason !== 'function') return;
+  // Find the match id in that season's report first (the fetch is cached, so
+  // loadSeason reuses it), then load the season with the new match already
+  // set: its draw then writes a new history entry instead of rewriting the
+  // match the reader came from (Back must find that one in its own season).
+  let id = null;
+  try {
+    const all = await fetchedReport(reportUrl(Number(m.season)));
+    for (const report of Object.values(all || {})) {
+      const r = (report.results || []).find((x) => x.date === m.date
+        && String(x.home_id) === String(m.home_id) && String(x.away_id) === String(m.away_id));
+      if (r) { id = String(r.match_id); break; }
+    }
+  } catch { /* the season load below reports a failure itself */ }
+  if (!id) return;
+  // The new entry is pushed here, before anything draws: a draw while the old
+  // season is still up then only rewrites this entry (the season load's own
+  // draw gives it its ?season=), never the match the reader came from.
+  const params = new URLSearchParams(window.location.search);
+  params.set('view', 'match');
+  params.set('match', id);
+  params.set('season', String(m.season));
+  window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
+  window.history.pushState({ n: historyDepth() + 1 }, '', `${window.location.pathname}?${params.toString()}`);
+  lastPageKey = pageKeyOf(params);
+  state.matchId = id;
+  state.activeView = 'match';
+  await loadSeason(Number(m.season));
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  const found = findMatch(id);
+  if (found && found.slug !== state.league) { state.league = found.slug; render(); }
+}
+
+function linkToMatch(node, id) {
+  if (!id) return;
+  node.classList.add('is-match-link');
+  node.tabIndex = 0;
+  node.setAttribute('role', 'link');
+  node.title = t('match.open');
+  node.addEventListener('keydown', (event) => {
+    if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMatchView(id); }
+  });
+  node.addEventListener('click', (event) => {
+    if (event.target.closest('button, a, input, select')) return;
+    openMatchView(id);
+  });
+}
+
+/* The odds and the scoreline grid. A fixture carries its own odds; a result
+   gets them again from both ratings as they stood before it. The grid is
+   the model's Poisson grid with each outcome's cells scaled to those odds,
+   so its sums match the bar above it (as `topScorelines` does). */
+function priceMatch(report, match, played) {
+  const model = report.model;
+  let homeRating = match.home_rating;
+  let awayRating = match.away_rating;
+  if (played) {
+    const changes = buildRatingChanges(state.careers);
+    const before = (id) => {
+      const entry = changes.get(`${id}|${match.date}`);
+      return entry ? entry.rating - entry.change : null;
+    };
+    homeRating = before(match.home_id);
+    awayRating = before(match.away_id);
+  }
+  if (homeRating == null || awayRating == null || !model?.attack_defence) return null;
+  const elo = matchOdds(model, homeRating + surfaceEdge(model, match.home_id, match.away_id), awayRating);
+  const odds = played ? blendOdds(model, elo, match.home_id, match.away_id)
+    : { gap: elo.gap, home_win: match.home_win, draw: match.draw, away_win: match.away_win };
+  const raw = scoreGrid(model, match.home_id, match.away_id, odds.gap / 400);
+  const outcome = (i, j) => (i > j ? 'home_win' : i === j ? 'draw' : 'away_win');
+  const own = { home_win: 0, draw: 0, away_win: 0 };
+  raw.forEach((row, i) => row.forEach((p, j) => { own[outcome(i, j)] += p; }));
+  const grid = raw.map((row, i) => row.map((p, j) => (own[outcome(i, j)] > 0 ? p * odds[outcome(i, j)] / own[outcome(i, j)] : 0)));
+  // The goals each side was expected to score: the grid's own means.
+  const expected = [0, 0];
+  grid.forEach((row, i) => row.forEach((p, j) => { expected[0] += i * p; expected[1] += j * p; }));
+  return { odds, grid, homeRating, awayRating, expected };
+}
+
+function matchCard(title, note) {
+  const card = el('div', 'match-card');
+  const head = el('div', 'match-card__head');
+  head.appendChild(el('h2', 'match-card__title', title));
+  if (note) head.appendChild(el('span', 'match-card__note', note));
+  card.appendChild(head);
+  return card;
+}
+
+function matchHeader(report, match, played, priced) {
+  const head = el('div', 'match-card match-head');
+  const ht = typeof clubAccent === 'function' ? clubAccent(match.home_id) : null;
+  const at = typeof clubAccent === 'function' ? clubAccent(match.away_id) : null;
+  if (ht) head.style.setProperty('--home-tint', ht);
+  if (at) head.style.setProperty('--away-tint', at);
+
+  const top = el('div', 'match-head__top');
+  const back = el('button', 'team-back match-head__back');
+  back.type = 'button';
+  back.setAttribute('aria-label', t('team.back'));
+  back.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  back.addEventListener('click', () => goBackOr(() => switchView('matches')));
+  // As FotMob lays it out: back on the left, the competition and round in
+  // the middle, and the date (with the kick-off before the match) centred on
+  // a line of its own above the board.
+  const title = [report.league.name, match.round ? t('played.round', { n: match.round }) : ''].filter(Boolean).join(' · ');
+  top.append(back, el('span', 'match-head__title', title), el('span', 'match-head__spacer'));
+  head.appendChild(top);
+  head.appendChild(el('div', 'match-head__date', longDate(match.date) + (!played && match.time ? ` · ${match.time}` : '')));
+
+  const changes = played ? buildRatingChanges(state.careers) : null;
+  const row = (id) => report.table.find((r) => String(r.team_id) === String(id));
+  const club = (id, name, rating) => {
+    const side = el('button', 'match-head__club');
+    side.type = 'button';
+    side.addEventListener('click', () => openTeamView(id, name));
+    const crest = teamLogo(id, name, true);
+    if (crest) side.appendChild(crest);
+    side.appendChild(el('span', 'match-head__name', name));
+    const info = el('span', 'match-head__info');
+    const change = changes?.get(`${id}|${match.date}`);
+    const shown = change ? change.rating : rating;
+    if (shown != null) info.appendChild(el('span', '', `${Math.round(shown)}`));
+    if (change && change.change) {
+      info.appendChild(el('b', `match-head__delta is-${change.change > 0 ? 'up' : 'down'}`, `${change.change > 0 ? '▲' : '▼'}${Math.abs(change.change)}`));
+    }
+    const r = row(id);
+    if (r) info.appendChild(el('span', '', `· ${r.position}.`));
+    side.appendChild(info);
+    return side;
+  };
+  const board = el('div', 'match-head__board');
+  const mid = el('div', 'match-head__mid');
+  if (played) {
+    mid.appendChild(el('div', 'match-head__score', `${match.home_goals}–${match.away_goals}`));
+    mid.appendChild(el('div', 'match-head__sub', match.xg ? `${t('match.fulltime')} · xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}` : t('match.fulltime')));
+  } else {
+    mid.appendChild(el('div', 'match-head__time', match.time || '–'));
+    mid.appendChild(el('div', 'match-head__sub', t('match.kickoff')));
+  }
+  board.append(
+    club(match.home_id, match.home, priced?.homeRating),
+    mid,
+    club(match.away_id, match.away, priced?.awayRating));
+  head.appendChild(board);
+  return head;
+}
+
+/* Predict's crowd for a match that has kicked off, from the static reveal file the game's hourly job
+   deploys with the site (/data/predict/reveal/<season>_<league>_<round>.json): no Firestore read, so
+   it costs the free plan nothing however many readers open the match. The game shows the crowd only
+   after kick-off, so nobody can copy it; this follows the same rule. */
+const CROWD_SHOWN_FROM = 5;     // fewer tips than this say more about the few than the crowd
+const predictReveals = new Map(); // round key -> the reveal document, null when there is none, undefined while it loads
+function predictCrowd(report, match) {
+  if (!match.round || !report.league?.slug) return null;
+  const key = `${report.league.season}_${report.league.slug}_${match.round}`;
+  if (!predictReveals.has(key)) {
+    predictReveals.set(key, undefined);
+    fetch(`/data/predict/reveal/${key}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((doc) => {
+        predictReveals.set(key, doc || null);
+        if (doc && state.activeView === 'match') renderMatchView();
+      });
+  }
+  const doc = predictReveals.get(key);
+  const entry = doc && Object.values(doc.matches || {}).find((m) => String(m.id) === String(match.match_id));
+  return entry?.crowd && entry.crowd.n >= CROWD_SHOWN_FROM ? entry.crowd : null;
+}
+
+function matchOddsCard(match, played, priced, report) {
+  const card = matchCard(t('match.odds'), played ? t('match.oddsBefore') : t('match.oddsModel'));
+  if (!priced) { card.appendChild(el('p', 'match-card__empty', t('match.noOdds'))); return card; }
+  const { odds } = priced;
+  const bar = el('div', 'match-odds');
+  // The figures once, under the bar: a thin bar shows the split, each
+  // outcome's chance sits under its own end with what it is.
+  const seg = (outcome, p) => {
+    const s = el('span', 'odds__seg');
+    s.dataset.outcome = outcome;
+    s.style.flex = String(Math.max(p, 0.02));
+    s.title = pct(p, 1);
+    return s;
+  };
+  bar.append(seg('home', odds.home_win), seg('draw', odds.draw), seg('away', odds.away_win));
+  card.appendChild(bar);
+  const legend = el('div', 'match-odds__legend');
+  const fig = (outcome, p, label) => {
+    const item = el('div', `match-odds__item match-odds__item--${outcome}`);
+    item.append(el('b', 'match-odds__pct', pct(p, 1)), el('span', 'match-odds__label', label));
+    return item;
+  };
+  legend.append(
+    fig('home', odds.home_win, match.home),
+    fig('draw', odds.draw, t('hero.match.draw')),
+    fig('away', odds.away_win, match.away));
+  card.appendChild(legend);
+  // After kick-off, one labelled line under the model's odds: what Predict's players thought, and the
+  // way to one's own round there. The model's odds stay the headline.
+  const crowd = played && report ? predictCrowd(report, match) : null;
+  if (crowd) {
+    const line = el('p', 'match-card__foot match-crowd');
+    const pc = (v) => pct(v / 100);
+    line.append(el('span', '', t('match.crowd', { h: pc(crowd.h), d: pc(crowd.d), a: pc(crowd.a), n: num(crowd.n) })));
+    const go = el('button', 'match-crowd__go', t('match.crowdGo'));
+    go.type = 'button';
+    go.addEventListener('click', () => openPredict('match_crowd'));
+    line.append(go);
+    card.appendChild(line);
+  }
+  if (!played && typeof fixtureModifiers === 'function') {
+    const tags = fixtureModifiers(match);
+    if (tags.length) card.appendChild(el('p', 'match-card__foot', tags.join(' · ')));
+  }
+  return card;
+}
+
+function matchXgCard(match, priced) {
+  if (!match.xg) return null;
+  const card = matchCard(t('match.xgTitle'), '');
+  // Three marks on one scale: the goals the model expected before kickoff
+  // (the grid's own mean, a ring), the chances made (xG, the bar) and the
+  // goals scored (a line), so the forecast and the match read side by side.
+  const exp = priced?.expected || [null, null];
+  const max = Math.max(match.xg[0], match.xg[1], match.home_goals, match.away_goals, exp[0] || 0, exp[1] || 0, 1) * 1.1;
+  const lines = el('div', 'match-xg');
+  const line = (name, goals, xg, expected, side) => {
+    const row = el('div', 'match-xg__row');
+    const track = el('div', 'match-xg__track');
+    const fill = el('b', `match-xg__fill match-xg__fill--${side}`);
+    fill.style.width = `${(xg / max) * 100}%`;
+    const goalMark = el('i', 'match-xg__goals');
+    goalMark.style.left = `${(goals / max) * 100}%`;
+    goalMark.title = `${t('match.goals')}: ${goals}`;
+    track.append(fill, goalMark);
+    if (expected != null) {
+      const ring = el('i', 'match-xg__expected');
+      ring.style.left = `${(expected / max) * 100}%`;
+      ring.title = `${t('match.expected')}: ${num(expected, 1)}`;
+      track.appendChild(ring);
+    }
+    const val = el('span', 'match-xg__val');
+    if (expected != null) val.appendChild(el('span', 'match-xg__exp', `${t('match.expectedShort')} ${num(expected, 1)}`));
+    val.append(el('b', '', `${num(xg, 1)} xG`), el('span', '', `${goals} ${t('match.goalsShort')}`));
+    row.append(el('span', 'match-xg__name', name), track, val);
+    return row;
+  };
+  lines.append(line(match.home, match.home_goals, match.xg[0], exp[0], 'home'), line(match.away, match.away_goals, match.xg[1], exp[1], 'away'));
+  card.appendChild(lines);
+  // A key of the three marks, each drawn as it is on the tracks.
+  const key = el('div', 'match-xg__key');
+  const item = (cls, label) => {
+    const node = el('span', 'match-xg__key-item');
+    node.append(el('i', `match-xg__key-mark match-xg__key-mark--${cls}`), el('span', '', label));
+    return node;
+  };
+  if (exp[0] != null) key.appendChild(item('expected', t('match.expected')));
+  key.append(item('xg', 'xG'), item('goals', t('match.goals')));
+  card.appendChild(key);
+  return card;
+}
+
+/* The scoreline grid, 0-5 goals a side: the home side's goals down, the
+   away side's across, each cell its chance; the final score outlined. */
+function matchGridCard(match, played, priced) {
+  if (!priced) return null;
+  const card = matchCard(t('match.grid'), t(played ? 'match.gridPlayed' : 'match.gridPre'));
+  const N = 6;
+  const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
+  const wrap = el('div', 'match-grid');
+  wrap.appendChild(el('span', 'match-grid__axis match-grid__axis--away', `${match.away} →`));
+  const table = el('div', 'match-grid__cells');
+  table.style.setProperty('--n', String(N));
+  table.appendChild(el('span', 'match-grid__corner', ''));
+  for (let j = 0; j < N; j++) table.appendChild(el('span', 'match-grid__head', String(j)));
+  for (let i = 0; i < N; i++) {
+    table.appendChild(el('span', 'match-grid__head', String(i)));
+    for (let j = 0; j < N; j++) {
+      const p = priced.grid[i][j];
+      const level = max > 0 ? p / max : 0;
+      const cell = el('span', 'match-grid__cell', p >= 0.005 ? String(Math.round(p * 100)) : '');
+      cell.style.setProperty('--level', `${Math.round(level * 85)}%`);
+      if (level > 0.55) cell.classList.add('is-strong');
+      if (played && match.home_goals === i && match.away_goals === j) cell.classList.add('is-result');
+      cell.title = `${match.home} ${i}–${j} ${match.away}: ${pct(p, 1)}`;
+      table.appendChild(cell);
+    }
+  }
+  wrap.appendChild(el('span', 'match-grid__axis match-grid__axis--home', `↓ ${match.home}`));
+  wrap.appendChild(table);
+  // Beside the grid (under it on a phone): the five likeliest scores as a
+  // ranked list, each with a bar on the likeliest's scale.
+  const top = [];
+  priced.grid.forEach((row, i) => row.forEach((p, j) => top.push({ i, j, p })));
+  top.sort((a, b) => b.p - a.p);
+  const list = el('ol', 'match-top');
+  list.appendChild(el('li', 'match-top__title', t('compare.scorelines')));
+  for (const { i, j, p } of top.slice(0, 5)) {
+    const item = el('li', 'match-top__item');
+    if (played && match.home_goals === i && match.away_goals === j) item.classList.add('is-result');
+    const bar = el('span', 'match-top__bar');
+    const fill = el('b', `match-top__fill match-top__fill--${i > j ? 'home' : i === j ? 'draw' : 'away'}`);
+    fill.style.width = `${(p / top[0].p) * 100}%`;
+    bar.appendChild(fill);
+    item.append(el('span', 'match-top__score', `${i}–${j}`), bar, el('span', 'match-top__pct', pct(p, 1)));
+    list.appendChild(item);
+  }
+  const body = el('div', 'match-grid-wrap');
+  body.append(wrap, list);
+  card.appendChild(body);
+  return card;
+}
+
+/* Rating, attack, defence and points as two bars from the middle, and each
+   side's last five. Attack and defence as the table shows them: per cent
+   better than the division's average. */
+function matchCompareCard(report, match) {
+  const rows = report.table;
+  const find = (id) => rows.find((r) => String(r.team_id) === String(id));
+  const home = find(match.home_id);
+  const away = find(match.away_id);
+  if (!home || !away) return null;
+  const card = matchCard(t('match.compare'), '');
+  const avg = (key) => rows.reduce((s, r) => s + (r[key] || 0), 0) / rows.length;
+  const attackAvg = avg('attack');
+  const defenceAvg = avg('defence');
+  const attack = (r) => (r.attack / attackAvg - 1) * 100;
+  const defence = (r) => (1 - r.defence / defenceAvg) * 100;
+  const pctText = (v) => `${v > 0.5 ? '+' : v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))} %`;
+  const list = el('div', 'match-cmp');
+  const line = (label, hv, av, scale, text) => {
+    const row = el('div', 'match-cmp__row');
+    row.appendChild(el('span', 'match-cmp__label', label));
+    const bars = el('div', 'match-cmp__bars');
+    for (const [v, side] of [[hv, 'home'], [av, 'away']]) {
+      const track = el('i', `match-cmp__track match-cmp__track--${side}`);
+      const fill = el('b', '');
+      fill.style.width = `${Math.max(4, Math.min(100, scale(v)))}%`;
+      track.appendChild(fill);
+      bars.appendChild(track);
+    }
+    row.append(el('span', 'match-cmp__v', text(hv)), bars, el('span', 'match-cmp__v match-cmp__v--away', text(av)));
+    if (hv !== av) row.classList.add(hv > av ? 'is-home-ahead' : 'is-away-ahead');
+    return row;
+  };
+  const lo = Math.min(...rows.map((r) => r.rating)) - 40;
+  const hi = Math.max(...rows.map((r) => r.rating));
+  list.append(
+    line(t('match.elo'), home.rating, away.rating, (v) => ((v - lo) / (hi - lo)) * 100, (v) => String(Math.round(v))),
+    line(t('team.attack'), attack(home), attack(away), (v) => 50 + v, pctText),
+    line(t('team.defence'), defence(home), defence(away), (v) => 50 + v, pctText),
+    line(t('match.points'), home.points, away.points, (v) => (v / Math.max(home.points, away.points, 1)) * 100, (v) => String(v)));
+  const forms = formByTeam(report.results);
+  const formRow = el('div', 'match-cmp__row match-cmp__row--form');
+  formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
+  formRow.append(formChipsEl(forms[match.home]), el('span', ''), formChipsEl(forms[match.away]));
+  list.appendChild(formRow);
+  card.appendChild(list);
+  return card;
+}
+
+/* What the match decides: for a fixture, each club's race and its chance
+   after a win, a draw and a loss (the live report); for a result, the
+   chance before and after, from the report of the evening before. */
+function matchStakesCard(report, match, played) {
+  const card = matchCard(t('match.stakes'), '');
+  const body = el('div', 'match-stakes');
+  let entries = [];
+  if (played) {
+    const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
+    const eve = divisionOnDay(report, day);
+    if (eve === undefined) { body.appendChild(el('p', 'match-card__empty', t('match.loading'))); card.appendChild(body); return card; }
+    entries = eve ? stakesForFixture([...(eve.next_stakes || []), ...(eve.high_stakes || [])], match.match_id) : [];
+  } else {
+    entries = stakesForFixture([...(report.next_stakes || []), ...(report.high_stakes || [])], match.match_id);
+  }
+  const outcome = match.home_goals > match.away_goals ? 'home' : match.home_goals < match.away_goals ? 'away' : 'draw';
+  const seen = new Set();
+  const places = report.table.length;
+  for (const entry of entries.sort((x, y) => y.swing - x.swing)) {
+    const key = `${entry.team_id}|${entry.band_label}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const bandObj = { label: entry.band_label, first: entry.band_first, last: entry.band_last, tone: entry.band_tone };
+    const row = el('div', 'match-stakes__row');
+    if (typeof bandColor === 'function') row.style.setProperty('--band', bandColor(bandObj, places));
+    const head = el('div', 'match-stakes__head');
+    const crest = teamLogo(entry.team_id, entry.team);
+    if (crest) head.appendChild(crest);
+    head.append(el('span', 'match-stakes__team', entry.team), el('span', 'match-stakes__band', shortBandLabel(bandObj, report)));
+    row.appendChild(head);
+    if (played) {
+      const isHome = String(entry.team_id) === String(match.home_id);
+      const result = outcome === 'draw' ? 'draw' : (outcome === 'home') === isHome ? 'win' : 'loss';
+      const now = result === 'draw' ? entry.p_draw : result === 'win' ? entry.p_favourable : entry.p_unfavourable;
+      if (now == null) continue;
+      row.classList.add(now >= entry.p_baseline ? 'is-up' : 'is-down');
+      // One track, 0-100 %: the chance before as a tick, after as the fill.
+      const track = el('div', 'match-stakes__track');
+      const fill = el('b', 'match-stakes__fill');
+      fill.style.width = `${now * 100}%`;
+      const was = el('i', 'match-stakes__was');
+      was.style.left = `${entry.p_baseline * 100}%`;
+      track.append(fill, was);
+      const figs = el('div', 'match-stakes__figs');
+      const diff = (now - entry.p_baseline) * 100;
+      figs.append(
+        el('span', 'match-stakes__from', pct(entry.p_baseline, 1)),
+        el('span', 'match-stakes__arrow', '→'),
+        el('b', 'match-stakes__to', pct(now, 1)),
+        el('span', 'match-stakes__diff', `${diff >= 0 ? '+' : '−'}${num(Math.abs(diff), 1)} ${t('match.pp')}`));
+      row.append(track, figs);
+    } else {
+      // Now, and after each of the club's own results, as tiles.
+      const tiles = el('div', 'match-stakes__tiles');
+      const tile = (label, p, cls) => {
+        const node = el('div', `match-stakes__tile ${cls}`.trim());
+        node.append(el('span', 'match-stakes__tile-label', label), el('b', '', pct(p, 1)));
+        return node;
+      };
+      const tone = (p) => (p > entry.p_baseline + 0.005 ? 'is-up' : p < entry.p_baseline - 0.005 ? 'is-down' : '');
+      tiles.appendChild(tile(t('match.now'), entry.p_baseline, 'is-now'));
+      tiles.appendChild(tile(t('match.ifWin'), entry.p_favourable, tone(entry.p_favourable)));
+      if (entry.p_draw != null) tiles.appendChild(tile(t('match.ifDraw'), entry.p_draw, tone(entry.p_draw)));
+      tiles.appendChild(tile(t('match.ifLoss'), entry.p_unfavourable, tone(entry.p_unfavourable)));
+      row.appendChild(tiles);
+    }
+    body.appendChild(row);
+  }
+  if (!body.children.length) body.appendChild(el('p', 'match-card__empty', t('match.stakesNone')));
+  card.appendChild(body);
+  return card;
+}
+
+/* Earlier meetings: the record over all of them as a split bar (the home
+   side's wins, draws, the away side's wins), then the last five, centred on
+   their score. */
+function matchH2hCard(match) {
+  if (typeof requestH2h === 'function') requestH2h();
+  const key = [String(match.home_id), String(match.away_id)].sort().join('\t');
+  const all = ((state.h2h || {})[key] || []).filter((m) => m.date < match.date);
+  if (!all.length) return null;
+  const card = matchCard(t('compare.h2h'), t('match.h2hCount', { n: all.length }));
+  const homeId = String(match.home_id);
+  const from = (m) => {
+    const [own, other] = String(m.home_id) === homeId ? [m.home_goals, m.away_goals] : [m.away_goals, m.home_goals];
+    return own > other ? 'W' : own < other ? 'L' : 'D';
+  };
+  const count = { W: 0, D: 0, L: 0 };
+  for (const m of all) count[from(m)]++;
+  const record = el('div', 'match-h2h__record');
+  const bar = el('div', 'match-h2h__bar');
+  for (const [k, cls] of [['W', 'home'], ['D', 'draw'], ['L', 'away']]) {
+    if (!count[k]) continue;
+    const seg = el('span', `match-h2h__seg match-h2h__seg--${cls}`);
+    seg.style.flex = String(count[k]);
+    bar.appendChild(seg);
+  }
+  const legend = el('div', 'match-h2h__legend');
+  const fig = (n, label, cls) => {
+    const node = el('div', `match-h2h__fig match-h2h__fig--${cls}`);
+    node.append(el('b', '', String(n)), el('span', '', label));
+    return node;
+  };
+  legend.append(
+    fig(count.W, t('compare.h2h.won', { team: match.home }), 'home'),
+    fig(count.D, t('compare.h2h.drawn'), 'draw'),
+    fig(count.L, t('compare.h2h.won', { team: match.away }), 'away'));
+  // Goals over all the meetings, each club's own total.
+  let goalsHome = 0;
+  let goalsAway = 0;
+  for (const m of all) {
+    const homeHere = String(m.home_id) === homeId;
+    goalsHome += homeHere ? m.home_goals : m.away_goals;
+    goalsAway += homeHere ? m.away_goals : m.home_goals;
+  }
+  const goals = el('div', 'match-h2h__goals');
+  goals.append(
+    el('span', 'match-h2h__goals-label', t('compare.h2h.goalsLabel')),
+    el('b', 'match-h2h__goals-score', `${goalsHome}–${goalsAway}`));
+  record.append(bar, legend, goals);
+  card.appendChild(record);
+
+  const list = el('div', 'match-h2h');
+  for (const m of [...all].sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5)) {
+    const row = el('div', 'match-h2h__row is-match-link');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'link');
+    row.title = t('match.open');
+    row.addEventListener('click', () => openMeeting(m));
+    row.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openMeeting(m); }
+    });
+    const winner = m.home_goals > m.away_goals ? 'home' : m.home_goals < m.away_goals ? 'away' : '';
+    const home = el('span', `match-h2h__team${winner === 'home' ? ' is-winner' : ''}`, m.home);
+    const away = el('span', `match-h2h__team match-h2h__team--away${winner === 'away' ? ' is-winner' : ''}`, m.away);
+    row.append(el('span', 'match-h2h__date', String(m.season)),
+      home, el('b', 'match-h2h__score', `${m.home_goals}–${m.away_goals}`), away, el('span', 'match-h2h__spacer'));
+    list.appendChild(row);
+  }
+  card.appendChild(list);
+  return card;
+}
+
+/* Where to go next, as the Matches sidebar does it: flat rows, each with
+   the thumbnail the tool has everywhere else (the club's crest for its
+   page, the two crests over the odds for Compare). */
+function matchLinksCard(report, match, played) {
+  const card = matchCard(t('match.links'), '');
+  const list = el('nav', 'matches-side-card__list match-links');
+  const link = (thumb, title, short, onClick) => {
+    const b = el('button', 'overview-tool');
+    b.type = 'button';
+    const text = el('span', 'overview-tool__text');
+    text.appendChild(el('span', 'overview-tool__title', title));
+    if (short) text.appendChild(el('span', 'overview-tool__short', short));
+    if (thumb) b.appendChild(thumb);
+    b.appendChild(text);
+    b.addEventListener('click', onClick);
+    list.appendChild(b);
+  };
+  const thumb = (id) => (typeof exploreThumb === 'function' ? exploreThumb(id) : null);
+  const crestThumb = (id, name) => {
+    const well = el('div', 'match-links__crest');
+    well.setAttribute('aria-hidden', 'true');
+    const crest = teamLogo(id, name, true);
+    if (crest) well.appendChild(crest);
+    return well;
+  };
+  link(thumb('whatif'), t('match.link.whatif'), t('explore.whatif.short'), () => openTool('whatif'));
+  const homeRow = report.table.find((r) => String(r.team_id) === String(match.home_id));
+  const compareThumb = typeof buildCompareThumb === 'function'
+    ? buildCompareThumb(match.home_id, match.home, { team_id: match.away_id, team: match.away, rating: report.table.find((r) => String(r.team_id) === String(match.away_id))?.rating }, homeRow, report)
+    : null;
+  link(compareThumb, t('match.link.compare', { home: match.home, away: match.away }), '', () => openCompareWith(match.home_id, match.away_id));
+  link(crestThumb(match.home_id, match.home), t('match.link.club', { team: match.home }), '', () => openTeamView(match.home_id, match.home));
+  link(crestThumb(match.away_id, match.away), t('match.link.club', { team: match.away }), '', () => openTeamView(match.away_id, match.away));
+  card.appendChild(list);
+  return card;
+}
+
+/* "Uenig med modellen?": the question Predict asks (your chances against the model's), and one button
+   that opens the game on the match's round with its card in view (the rest of the round right there),
+   not a tip on this page: the stats pages load none of the game. Shown only while the match can be tipped: its round open (a week before
+   the round's first kick-off) and its own kick-off ahead. */
+function matchWhoCard(report, match, played) {
+  if (played || !match.round || !report.league?.slug) return null;
+  const kick = (f) => Date.parse(`${f.date}T${f.time || '12:00'}:00+01:00`);
+  const roundMatches = (report.fixtures || []).filter((f) => f.round === match.round);
+  if (!roundMatches.length) return null;
+  const opens = Math.min(...roundMatches.map(kick)) - 7 * 86400000;
+  const now = Date.now();
+  if (kick(match) <= now) return null;
+  const card = el('div', 'match-card match-who');
+  // A small "Predict" over the question, as Overview's Predict card has it: this is the game, not more stats.
+  card.appendChild(el('span', 'match-who__eyebrow', t('predict.title')));
+  card.appendChild(el('h2', 'match-card__title match-who__title', t('match.who.title')));
+  if (now < opens) {
+    card.appendChild(el('p', 'match-card__empty', t('match.who.opens', { date: formatDate(new Date(opens).toISOString().slice(0, 10)) })));
+    return card;
+  }
+  // What the reader is asked to disagree with: this match's model odds, crest to crest, on the site's
+  // thin bar. The grey draw block is drawn as Predict's handle, a picture of the gesture, not a control.
+  const line = el('div', 'match-who__line');
+  const crest = (id, name) => teamLogo(id, name, true) || el('span', '');
+  const bar = oddsBar(match.home, match.away, match);
+  bar.classList.add('match-who__odds');
+  const handle = bar.querySelector('.odds__seg[data-outcome="draw"]');
+  if (handle) handle.classList.add('match-who__handle');
+  line.append(crest(match.home_id, match.home), bar, crest(match.away_id, match.away));
+  card.appendChild(line);
+  const go = el('button', 'match-who__go');
+  go.type = 'button';
+  go.append(predictPill(t('match.who.go')));
+  go.addEventListener('click', () => openPredict('match_who', { league: report.league.slug, round: match.round, match: match.match_id }));
+  card.appendChild(go);
+  return card;
+}
+
+/* ---- the referee ------------------------------------------------------------------- */
+
+/* referees.json (about 190 KB: referee, cards and fouls per match since 2020) and its row helper,
+   loaded once when a Match View first asks; the card is drawn again when they arrive, as the earlier
+   meetings are. Nothing of the Dommere tool itself is loaded. */
+let matchRefsPromise = null;
+function matchReferees() {
+  if (state.referees) return state.referees;
+  if (!matchRefsPromise) {
+    const helper = typeof expandReferees === 'function' ? Promise.resolve() : new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = '/app/explore-referees-data.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+    matchRefsPromise = Promise.all([helper, fetch('/data/referees.json').then((r) => (r.ok ? r.json() : null))])
+      .then(([, data]) => {
+        if (data && !state.referees) state.referees = { ...data, rows: expandReferees(data) };
+      })
+      .catch(() => { /* no card; nothing else on the page waits for it */ })
+      .then(() => { if (state.activeView === 'match') renderMatchView(); });
+  }
+  return null;
+}
+
+/* Who refereed (played matches; an appointed referee before kick-off needs the scraper to fetch it),
+   his style in the Dommere scatter's own words against his division's average, and the expected
+   referee bias for this match: the card tilt every referee shares, from home advantage and strength. */
+const REF_STYLE_FROM = 10;
+/* The shared tilt, fitted on Eliteserien 2020-2026 (1,599 matches; a Poisson regression of a side's cards
+   on being away and on the expected-points gap): base cards for an evenly matched home side, and the two
+   effects in log cards (away x1.087, z 2.8; underdog x1.115 per expected point, z 7.9). */
+const REF_BIAS = { base: 1.538, away: 0.0834, underdog: 0.1087 };      // the Dommere tool's "Alle (10+)": fewer matches say little about a style
+/* A referee's name as a key: first and last name, lower case, æ ø å and accents folded. FotMob's match
+   page and our data spell some names differently ("Mohammad Aslam" / "Mohammad Usman Aslam",
+   "Joergen" / "Jørgen"). */
+function refereeKey(name) {
+  const folded = String(name).toLowerCase().replace(/ø/g, 'oe').replace(/æ/g, 'ae').replace(/å/g, 'aa')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const parts = folded.split(/[\s-]+/).filter(Boolean);
+  return parts.length ? `${parts[0]} ${parts[parts.length - 1]}` : folded;
+}
+
+function matchRefereeCard(report, match, played, priced) {
+  const data = matchReferees();
+  if (!data) return null;
+  const rows = data.rows || [];
+  // Played: the match's own row. Before kick-off: the referee appointed (referees.json "upcoming", from
+  // the refresh), matched to the name our data knows him by.
+  const here = played ? rows.find((r) => String(r.match_id) === String(match.match_id)) : null;
+  let name = here?.referee;
+  if (!played) {
+    const appointed = (data.upcoming || {})[String(match.match_id)];
+    if (!appointed) return null;
+    const key = refereeKey(appointed);
+    name = (data.referees || []).find((known) => refereeKey(known) === key) || appointed;
+  }
+  if (!name || name === 'Unknown') return null;
+  const leagueSlug = here?.league || report.league?.slug;
+  const cutoff = here?.date || match.date;
+  const league = rows.filter((r) => r.league === leagueSlug);
+  const his = league.filter((r) => r.referee === name);
+  const per = (list) => {
+    const withFouls = list.filter((r) => r.home_fouls != null && r.away_fouls != null);
+    const cards = list.reduce((s, r) => s + r.home_yellow + r.away_yellow + r.home_red + r.away_red, 0);
+    const fouls = withFouls.reduce((s, r) => s + r.home_fouls + r.away_fouls, 0);
+    return { n: list.length, cards: list.length ? cards / list.length : 0, fouls: withFouls.length ? fouls / withFouls.length : null };
+  };
+  const me = per(his);
+  const avg = per(league);
+  const card = matchCard(t('match.ref.title'), '');
+  card.classList.add('match-ref');
+  const head = el('div', 'match-ref__head');
+  const link = el('button', 'match-ref__name', name);
+  link.type = 'button';
+  link.addEventListener('click', () => openTool('referees'));
+  head.append(link, me.n ? el('span', 'match-ref__sample', t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }))
+    : el('span', 'match-ref__sample', t('match.ref.new')));
+  card.appendChild(head);
+  if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
+    const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
+    card.appendChild(el('p', 'match-ref__style', t('referees.style.' + key)));
+  }
+  const facts = el('dl', 'match-ref__facts');
+  const fact = (label, value, avgValue) => {
+    const box = el('div', 'match-ref__fact');
+    box.append(el('dt', '', label), el('dd', '', value), el('span', 'match-ref__avg', t('match.ref.avg', { v: avgValue })));
+    facts.appendChild(box);
+  };
+  if (me.n) {
+    fact(t('match.ref.cards'), num(me.cards, 1), num(avg.cards, 1));
+    if (me.fouls != null && avg.fouls != null) fact(t('match.ref.fouls'), num(me.fouls, 1), num(avg.fouls, 1));
+    card.appendChild(facts);
+  }
+  if (here) {
+  // This match against his average.
+  const parts = [t('match.ref.yellow', { n: here.home_yellow + here.away_yellow }), t('match.ref.red', { n: here.home_red + here.away_red })];
+  if (here.home_fouls != null && here.away_fouls != null) parts.push(t('match.ref.foulsN', { n: here.home_fouls + here.away_fouls }));
+  card.appendChild(el('p', 'match-card__foot match-ref__match', t('match.ref.inMatch') + ': ' + parts.join(' · ')));
+  }
+  // Expected referee bias: the tilt every referee shares, from home advantage and the strength gap
+  // (PROJECT_STATUS.md, "Referee bias in decisions, not results"). Eliteserien 2020-2026: an evenly
+  // matched home side gets 1.54 cards, the away side x1.087, and the weaker side x1.115 per expected point
+  // of gap. Nothing here is about this referee: no individual referee is detectably more biased.
+  const odds = priced?.odds || (match.home_win != null ? { home_win: match.home_win, draw: match.draw, away_win: match.away_win } : null);
+  if (odds) {
+    const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);   // home minus away
+    const homeCards = REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
+    const awayCards = REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
+    const section = el('div', 'match-ref__bias');
+    section.appendChild(el('h3', 'match-ref__sub', t('match.ref.biasTitle')));
+    const row = el('div', 'match-ref__biasrow');
+    const side = (id, clubName, value) => {
+      const box = el('div', 'match-ref__biasside');
+      const crest = teamLogo(id, clubName);
+      if (crest) box.appendChild(crest);
+      box.append(el('span', 'match-ref__clubname', clubName), el('b', 'match-ref__biasval', num(value, 1)));
+      return box;
+    };
+    row.append(side(match.home_id, match.home, homeCards), side(match.away_id, match.away, awayCards));
+    section.appendChild(row);
+    // The split as one bar: each side's share of the expected cards.
+    const bar = el('div', 'match-ref__biasbar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', t('match.ref.biasAria', { home: match.home, h: num(homeCards, 1), away: match.away, a: num(awayCards, 1) }));
+    const homeSeg = el('i', 'match-ref__biasseg match-ref__biasseg--home');
+    homeSeg.style.flex = String(homeCards);
+    const awaySeg = el('i', 'match-ref__biasseg match-ref__biasseg--away');
+    awaySeg.style.flex = String(awayCards);
+    bar.append(homeSeg, awaySeg);
+    section.appendChild(bar);
+    section.appendChild(el('p', 'match-card__foot match-ref__key', t('match.ref.biasText')));
+    card.appendChild(section);
+  }
+  return card;
+}
+
+function renderMatchView() {
+  const root = $('#match-content');
+  if (!root) return;
+  const found = state.matchId ? findMatch(state.matchId) : null;
+  if (!found) {
+    root.replaceChildren(el('p', 'match-card match-card__empty', t('match.notFound')));
+    return;
+  }
+  const { report, match, played } = found;
+  const priced = priceMatch(report, match, played);
+  const main = el('div', 'match-main');
+  const side = el('aside', 'match-side');
+  main.append(...[
+    matchOddsCard(match, played, priced, report),
+    played ? matchXgCard(match, priced) : null,
+    matchGridCard(match, played, priced),
+    matchCompareCard(report, match),
+  ].filter(Boolean));
+  side.append(...[
+    matchWhoCard(report, match, played),
+    matchStakesCard(report, match, played),
+    matchRefereeCard(report, match, played, priced),
+    matchH2hCard(match),
+    matchLinksCard(report, match, played),
+  ].filter(Boolean));
+  const split = el('div', 'match-split');
+  split.append(main, side);
+  root.replaceChildren(matchHeader(report, match, played, priced), split);
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { findMatch, priceMatch };
+}
