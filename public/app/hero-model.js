@@ -241,11 +241,12 @@ function fixtureHero(report, fixture) {
   let note = '';
   if (stake) {
     const band = { label: stake.band_label, first: stake.band_first, last: stake.band_last, tone: stake.band_tone };
+    const relegation = stake.band_tone === 'relegation';
     note = t('hero.match.stake', {
       team: stake.team,
       band: shortBandLabel(band, report),
-      win: pct(stake.p_favourable),
-      loss: pct(stake.p_unfavourable),
+      win: pct(relegation ? stake.p_unfavourable : stake.p_favourable),
+      loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable),
     });
   }
   return {
@@ -400,11 +401,15 @@ function raceList(hero) {
 
 function renderRace(report) {
   prefetchWeekEve(report);
-  const match = state.activeView === 'matches' ? heroMatch(report) : null;
-  // The week's eve is still loading: what the hero shows stays until it is in.
-  if (match === undefined && $('#hero-race').hasChildNodes()) return;
-  const movers = state.activeView === 'table' ? heroMovers(report) : null;
   const box = $('#hero-race');
+  if (state.activeView === 'matches') {
+    box.replaceChildren();
+    box.onclick = null;
+    box.className = 'race';
+    return;
+  }
+  const match = null;
+  const movers = state.activeView === 'table' ? heroMovers(report) : null;
   if (state.activeView === 'table') {
     // One slim line above the table: the leader and the gap, what is left,
     // and the month's movers inline rather than as two big cards.

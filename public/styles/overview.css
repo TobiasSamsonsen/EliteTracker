@@ -865,8 +865,26 @@ section[data-section="overview"] > .panel {
    whatever height the movers beside it give the card), then the notes at the
    foot. */
 .overview-match { grid-template-rows: auto 1fr auto; align-content: stretch; }
+.overview-match .overview-card__head { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2); }
+.overview-match__chevron {
+  font-size: 1.125rem;
+  line-height: 1;
+  color: var(--ink-faint);
+  transition: transform 0.15s var(--ease), color 0.15s var(--ease);
+}
+.overview-match:hover .overview-match__chevron { color: var(--accent-ink); transform: translateX(2px); }
 .overview-match__body { display: grid; gap: var(--space-4); align-content: center; }
 .overview-match__board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-4); }
+.overview-match__center { display: grid; justify-items: center; gap: 0.25rem; text-align: center; }
+.overview-match__xg {
+  font-family: var(--body);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 /* A side: the crest large over the name, its chance under it. */
 .overview-match__side { display: grid; justify-items: center; gap: 0.3rem; min-width: 0; text-align: center; transition: opacity 0.15s var(--ease); }
 .overview-match__club {
@@ -1080,8 +1098,9 @@ section[data-section="overview"] > .panel {
   .overview__races, .overview__races[data-count], .overview__pair, .overview__pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   .overview-race, .overview-match { padding: var(--space-3) var(--space-4) var(--space-4); }
   /* The match of the week's names may wrap under their crests. */
-  .overview-match__name { font-size: 0.875rem; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .overview-match__name { font-size: 0.875rem; line-height: 1.2; white-space: normal; overflow-wrap: break-word; text-wrap: balance; text-overflow: clip; }
   .overview-match__club .team-logo { width: 2.5rem; height: 2.5rem; }
+  .overview-match:hover .overview-match__chevron { transform: none; }
   /* The champion's name keeps its width; its points drop to a line of their own
      when they do not fit beside it. */
   .overview-champion__club { font-size: 1.5rem; }
@@ -1133,8 +1152,8 @@ section[data-section="overview"] > .panel {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overview-card, .overview-link, .overview-link__arrow, .overview-tool { transition: none; }
-  .overview-race:hover, .overview-match:hover, .overview-title:hover, .overview-link:hover, .overview-link:hover .overview-link__arrow { transform: none; }
+  .overview-card, .overview-link, .overview-link__arrow, .overview-tool, .overview-match__chevron { transition: none; }
+  .overview-race:hover, .overview-match:hover, .overview-match:hover .overview-match__chevron, .overview-title:hover, .overview-link:hover, .overview-link:hover .overview-link__arrow { transform: none; }
 }
 
 /* ---------- sharing (share.js) ------------------------------------- */

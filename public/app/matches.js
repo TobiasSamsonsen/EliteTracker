@@ -303,10 +303,21 @@ function matchesTimeline(report, week = state.matchesWeek) {
 
 function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
   const aside = $('#matches-aside');
+  const featuredHost = $('#matches-featured');
+  if (featuredHost) {
+    const mobileFeatured = !state.matchesOwnOnly && typeof overviewMatch === 'function' ? overviewMatch(report, week) : null;
+    if (mobileFeatured) {
+      featuredHost.replaceChildren(mobileFeatured);
+      featuredHost.hidden = false;
+    } else {
+      featuredHost.replaceChildren();
+      featuredHost.hidden = true;
+    }
+  }
   if (!aside) return;
   aside.replaceChildren();
   const featured = typeof overviewMatch === 'function' ? overviewMatch(report, week) : null;
-  // On a phone the hero above the list already shows this match.
+  // On < 960px, #matches-featured below the week bar shows this match.
   if (featured) { featured.classList.add('matches-aside__featured'); aside.appendChild(featured); }
   if ((report.model?.matches_remaining ?? 0) > 0) {
     const card = el('div', 'matches-side-card');

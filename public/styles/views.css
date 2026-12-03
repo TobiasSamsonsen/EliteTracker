@@ -1453,18 +1453,65 @@ table.standings .zone-divider__wrap::after {
 @media (max-width: 959px) {
   .matches-aside > .matches-aside__featured { display: none !important; }
 }
+@media (min-width: 960px) {
+  .matches-featured { display: none; }
+}
+.matches-featured .overview-match,
+.matches-aside .overview-match { border-radius: var(--radius); }
+.matches-featured .overview-match {
+  padding: 0.95rem 1.15rem 1.05rem;
+  gap: 0.8rem;
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--rule));
+  background:
+    radial-gradient(58% 95% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 8%, transparent) 0%, transparent 72%),
+    radial-gradient(58% 95% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 8%, transparent) 0%, transparent 72%),
+    var(--panel);
+}
+.matches-featured .overview-match.is-home-win {
+  background:
+    radial-gradient(62% 105% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 10%, transparent) 0%, transparent 72%),
+    radial-gradient(50% 85% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 2.5%, transparent) 0%, transparent 70%),
+    var(--panel);
+}
+.matches-featured .overview-match.is-away-win {
+  background:
+    radial-gradient(50% 85% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 2.5%, transparent) 0%, transparent 70%),
+    radial-gradient(62% 105% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 10%, transparent) 0%, transparent 72%),
+    var(--panel);
+}
+:root[data-resolved-theme="dark"] .matches-featured .overview-match {
+  background:
+    radial-gradient(58% 95% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 14%, transparent) 0%, transparent 72%),
+    radial-gradient(58% 95% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 14%, transparent) 0%, transparent 72%),
+    var(--panel);
+}
+:root[data-resolved-theme="dark"] .matches-featured .overview-match.is-home-win {
+  background:
+    radial-gradient(62% 105% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 17%, transparent) 0%, transparent 72%),
+    radial-gradient(50% 85% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 4%, transparent) 0%, transparent 70%),
+    var(--panel);
+}
+:root[data-resolved-theme="dark"] .matches-featured .overview-match.is-away-win {
+  background:
+    radial-gradient(50% 85% at 15% 42%, color-mix(in srgb, var(--home-tint, var(--accent)) 4%, transparent) 0%, transparent 70%),
+    radial-gradient(62% 105% at 85% 42%, color-mix(in srgb, var(--away-tint, var(--accent)) 17%, transparent) 0%, transparent 72%),
+    var(--panel);
+}
+.matches-featured .overview-match__club .team-logo { width: 2.75rem; height: 2.75rem; }
+.matches-featured .overview-match__score { font-size: 2.25rem; }
+.matches-featured .overview-match__time { font-size: 1.5rem; }
 /* The winner's club colour washes in from its side, as on Ukens kamp. */
 section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
-  background: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
+  background-image: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
 }
 section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
-  background: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
+  background-image: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
 }
 :root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
-  background: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
+  background-image: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
 }
 :root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
-  background: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
+  background-image: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
 }
 @media (min-width: 960px) {
   .matches-layout {
@@ -1577,7 +1624,7 @@ section[data-section="matches"] #odds-legend {
   section[data-section="matches"] #odds-legend > .label { flex-basis: 100%; }
 }
 section[data-section="matches"] .matches-card .played-card.is-own {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 .played-card__side.is-own-side .played-card__team-name {
   color: var(--accent-ink);
@@ -1640,6 +1687,31 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   .matches-bar__nav .played-nav__btn { flex: none; padding-inline: 0.6rem; }
   .matches-bar__nav .played-nav__pick { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   section[data-section="matches"] .matches-card .played-card { padding: 0.65rem 0.75rem; }
+  .matches-featured .overview-match { padding: 0.85rem 1rem 0.95rem; gap: 0.7rem; }
+  .matches-featured .overview-match:active { background-color: var(--panel-sunk); }
+  .matches-featured .overview-card__head .overview-card__open { font-size: 0.8125rem; }
+  .matches-featured .overview-card__head .overview-card__caption { font-size: 0.75rem; }
+  .matches-featured .overview-match__body { gap: 0.7rem; }
+  .matches-featured .overview-match__board { gap: 0.5rem; }
+  .matches-featured .overview-match__club { gap: 0.35rem; }
+  .matches-featured .overview-match__club .team-logo { width: 2.5rem; height: 2.5rem; }
+  .matches-featured .overview-match__name { font-size: 0.875rem; line-height: 1.2; text-wrap: balance; }
+  .matches-featured .overview-match__sub { font-size: 0.6875rem; line-height: 1.25; text-wrap: balance; white-space: normal; }
+  .matches-featured .overview-match__score { font-size: 2rem; }
+  .matches-featured .overview-match__time { font-size: 1.375rem; }
+  .matches-featured .overview-match .odds { height: 1.625rem; border-radius: 7px; }
+  .matches-featured .overview-match__notes { padding-top: 0.65rem; gap: 0.35rem; }
+  .matches-featured .overview-match__note { font-size: 0.8125rem; line-height: 1.38; }
+}
+@media (max-width: 380px) {
+  .matches-featured .overview-match { padding: 0.75rem 0.85rem 0.85rem; gap: 0.6rem; }
+  .matches-featured .overview-match__board { gap: 0.35rem; }
+  .matches-featured .overview-match__club .team-logo { width: 2.125rem; height: 2.125rem; }
+  .matches-featured .overview-match__name { font-size: 0.8125rem; }
+  .matches-featured .overview-match__score { font-size: 1.75rem; }
+  .matches-featured .overview-match__time { font-size: 1.25rem; }
+  .matches-featured .overview-match__xg { font-size: 0.625rem; }
+  .matches-featured .overview-match__note { font-size: 0.75rem; }
 }
 
 .fixtures { display: flex; flex-direction: column; }

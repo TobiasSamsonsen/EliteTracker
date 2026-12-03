@@ -325,9 +325,15 @@ function stakeSentences(report, fixture) {
   }
   return [fixture.home_id, fixture.away_id].map((id) => best.get(String(id))).filter(Boolean).map((stake) => {
     const band = { label: stake.band_label, first: stake.band_first, last: stake.band_last, tone: stake.band_tone };
+    const relegation = stake.band_tone === 'relegation';
     return {
       band,
-      text: t('overview.stake', { band: bandEdgeName(band), team: stake.team, win: pct(stake.p_favourable, 0), loss: pct(stake.p_unfavourable, 0) }),
+      text: t('overview.stake', {
+        band: bandEdgeName(band),
+        team: stake.team,
+        win: pct(relegation ? stake.p_unfavourable : stake.p_favourable, 0),
+        loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable, 0),
+      }),
     };
   });
 }
@@ -382,7 +388,11 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
     ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id) : openDivisionView(report.league.slug, 'matches'))
     : onOpen;
   if (typeof linkToMatch === 'function') linkToMatch(block, match.match_id);
-  block.appendChild(overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction));
+  const head = overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction);
+  const chevron = el('span', 'overview-match__chevron', '›');
+  chevron.setAttribute('aria-hidden', 'true');
+  head.appendChild(chevron);
+  block.appendChild(head);
   const home = { team_id: match.home_id, team: match.home };
   const away = { team_id: match.away_id, team: match.away };
   const body = el('div', 'overview-match__body');
@@ -398,12 +408,21 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
   } else {
     const hero = resultHero(report, result);
     const diff = match.home_goals - match.away_goals;
+    if (diff > 0) block.classList.add('is-home-win');
+    else if (diff < 0) block.classList.add('is-away-win');
     // The dash in a span of its own: the figure type's tight tracking pressed it against the goals.
+    const center = el('div', 'overview-match__center');
     const score = el('b', 'overview-match__score', String(match.home_goals));
     score.append(el('span', 'overview-match__dash', '–'), String(match.away_goals));
+    center.appendChild(score);
+    if (match.xg) {
+      const xg = el('span', 'overview-match__xg', `xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}`);
+      xg.title = t('played.xgHint');
+      center.appendChild(xg);
+    }
     board.append(
       matchSide(home, hero.items[0].sub, `is-home${diff < 0 ? ' is-lost' : ''}`),
-      score,
+      center,
       matchSide(away, hero.items[2].sub, `is-away${diff > 0 ? ' is-lost' : ''}`));
     body.append(board);
     if (hero.note) notes.push({ band: result.shift?.move >= 0.02 ? result.shift.band : null, text: hero.note });

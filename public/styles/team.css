@@ -393,7 +393,7 @@ section[data-section="team"] > .panel {
 .team-last { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
 .team-last__item {
   appearance: none;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
@@ -404,9 +404,20 @@ section[data-section="team"] > .panel {
   min-width: 0;
   padding: 0.55rem 0.35rem;
   cursor: pointer;
-  transition: border-color 0.15s var(--ease), transform 0.15s var(--ease);
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.team-last__item:hover { background: var(--panel-sunk); }
+@media (hover: hover) {
+  .team-last__item:hover {
+    background: var(--panel-sunk);
+    border-color: var(--rule);
+    transform: translateY(-1px);
+  }
+  .team-last__item:hover .team-last__opp { color: var(--ink); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-last__item { transition: none; }
+  .team-last__item:hover { transform: none; }
+}
 .team-results.is-preview .team-match:nth-child(n+4),
 .team-results.is-preview > :not(.team-matches) { display: none; }
 .team-last__opp {
