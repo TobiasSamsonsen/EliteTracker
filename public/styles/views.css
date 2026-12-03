@@ -1725,10 +1725,15 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   max-width: 400px;
   flex: 1 1 300px;
 }
-/* In the Kamper list an upcoming match's bar stays short, so its teams sit
-   near where a played match's teams sit around the score. */
+/* In the Kamper list an upcoming match's bar takes the width left after
+   reserving room for the longest club names, ratings and stake dots on both
+   sides, so bars stay wide and aligned across rows on desktop and yield
+   cleanly on narrow two-column viewports. */
 @media (min-width: 761px) {
-  section[data-section="matches"] .matches-card .fixture__odds-col { flex: 0 0 168px; min-width: 0; }
+  section[data-section="matches"] .matches-card .fixture__odds-col {
+    flex: 0 1 clamp(168px, calc(100% - 26rem), 330px);
+    min-width: 0;
+  }
 }
 
 .fixture__mods {
@@ -2202,6 +2207,46 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   section[data-section="matches"] #fixtures .played-card__side--away .played-card__rating { margin-left: auto; }
   section[data-section="matches"] #fixtures .played-card__side .team-logo { width: 40px; height: 40px; }
   section[data-section="matches"] #fixtures .played-card__score { font-size: 1.375rem; }
+  /* Upcoming matches on phones: slightly smaller crests, reserve fixed room
+     for crest + rating on each side, and tuck stake dots beneath the rating so
+     every row gets the same, wider, centred odds bar regardless of stakes. */
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) { gap: 0.5rem; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side { gap: 0.35rem; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side .team-logo { width: 32px; height: 32px; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .fixture__odds-col {
+    flex: 0 1 clamp(88px, calc(100% - 9.75rem), 360px);
+    min-width: 0;
+  }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) {
+    display: grid;
+    grid-template-columns: auto auto;
+    align-content: center;
+    align-items: center;
+    column-gap: 0.35rem;
+    row-gap: 0.15rem;
+  }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) { justify-content: end; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) { justify-content: start; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .played-card__team { grid-column: 2; grid-row: 1 / 3; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .played-card__rating-value { grid-column: 1; grid-row: 1; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .stake-dots { grid-column: 1; grid-row: 2; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .played-card__team { grid-column: 1; grid-row: 1 / 3; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__rating-value { line-height: 1.1; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .played-card__rating-value { grid-column: 2; grid-row: 1; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .stake-dots { grid-column: 2; grid-row: 2; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) .played-card__rating-value {
+    align-self: end;
+    justify-self: center;
+  }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) .stake-dots {
+    flex-direction: row;
+    align-self: start;
+    justify-self: center;
+  }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot + .stake-dot::after,
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot:has(+ .stake-dot)::after {
+    inset: -12px -1px;
+  }
 
   .compare__team { padding: 0.6rem 0.7rem; gap: 0.4rem; }
   .compare__team .team-logo { width: 36px; height: 36px; }
