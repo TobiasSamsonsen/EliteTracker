@@ -92,7 +92,8 @@ section[data-section="team"] > .panel {
 .team-header {
   background: radial-gradient(65% 130% at 8% 0%, color-mix(in srgb, var(--club-tint, var(--accent)) 9%, transparent) 0%, transparent 65%), var(--panel);
   border: 1px solid var(--rule);
-  border-radius: var(--radius);
+  border-radius: var(--radius) var(--radius) 0 0;
+  border-bottom: 0;
   box-shadow: var(--surface-highlight), var(--shadow);
   overflow: clip;
 }
@@ -113,8 +114,11 @@ section[data-section="team"] > .panel {
   display: flex;
   gap: 0;
   padding-inline: 0;
-  border-top: 1px solid var(--rule);
-  background: transparent;
+  margin-top: calc(-1 * var(--space-4));
+  border: 1px solid var(--rule);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -237,12 +241,25 @@ section[data-section="team"] > .panel {
   background: var(--panel-sunk);
   border-color: var(--rule);
 }
-/* On a phone the header is the pre-refresh layout, back, crest and name on one row,
-   the rating and its rank under them, with the three actions (your club, compare,
-   share) stacked down the right edge beside both rows, so the name keeps the width.
-   Every button there is the same 36px square, in the back button's style. */
+/* On a phone the header is compact: back, crest and name on row 1,
+   rating on the left and the three 44px action buttons in a horizontal row on
+   row 2. The tab bar sticks under the masthead as you scroll. */
 @media (max-width: 760px) {
-  .team-summary { padding: var(--space-4); }
+  .team-header {
+    border-radius: var(--radius);
+    border-bottom: 1px solid var(--rule);
+  }
+  .team-tabs {
+    position: sticky;
+    top: var(--masthead-h, 52px);
+    z-index: 25;
+    margin-top: calc(-1 * var(--space-2));
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+  .team-summary { padding: var(--space-3) var(--space-4); }
   .team-summary__name-block { gap: 0.25rem; }
   .team-summary__own-words,
   .team-summary__compare-words { display: none; }
@@ -251,12 +268,12 @@ section[data-section="team"] > .panel {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "back crest name actions"
+      "back crest name name"
       "rating rating rating actions";
     align-items: center;
-    gap: 0.75rem 0.5rem;
+    gap: 0.5rem 0.5rem;
   }
-  .team-summary__header > .team-back { grid-area: back; width: 36px; height: 36px; }
+  .team-summary__header > .team-back { grid-area: back; min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
   .team-summary__header > .team-logo--large { grid-area: crest; width: 36px; height: 36px; }
   .team-summary__header .team-summary__name-block { display: contents; }
   .team-summary__header .team-summary__name {
@@ -272,22 +289,27 @@ section[data-section="team"] > .panel {
   }
   .team-summary__header .team-summary__actions {
     grid-area: actions;
-    flex-direction: column;
-    align-self: start;
+    flex-direction: row;
+    align-self: center;
+    justify-self: end;
     margin: 0;
-    gap: 0.3rem;
+    gap: 0.35rem;
   }
   .team-summary__header .team-summary__rating-block {
     grid-area: rating;
+    align-items: flex-start;
     margin-left: 0;
   }
+  .team-summary__header .team-summary__rating { font-size: 2rem; }
+  .team-summary__header .team-summary__trend { font-size: 2rem; }
   .team-summary__actions > :is(.team-summary__own, .team-summary__compare),
   .team-summary .team-summary__actions > .share-btn {
     display: inline-grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
-    min-height: 0;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     border: 1px solid var(--rule);
     border-radius: var(--radius-sm);
