@@ -1113,34 +1113,71 @@ body[data-viz="mountain"] > footer { display: none; }
   #standings th:last-child .sort-btn { padding-right: 0.5rem; }
 }
 
-/* A tablet: the full desktop column set needs about 860px, so below 1024px the
-   ledger columns phones already drop (GF/GA, form, attack and defence; xG for
-   and against) go here too, and the table takes the room it has instead of a
-   720px floor. Nothing scrolls sideways. */
+/* Container-driven progressive column scaling: the table adapts to the actual
+   inline width of #table .panel (excluding scrollbars and accounting for the
+   desktop right-hand rail at >= 1100px), strictly adding stats as room grows. */
+#table .panel {
+  container-type: inline-size;
+  container-name: standings-box;
+}
+
 @media (max-width: 1023px) {
   table.standings { min-width: 0; }
-  table.standings .col--extra { display: none; }
   /* Header buttons are as wide as their label, not the 44px touch minimum. */
   #standings .sort-btn { min-width: 0; }
 }
-/* The goals column (62-23): goals for and against in one, as on FotMob's table.
-   It needs 400px on a phone; the projected one (xG) needs 520px, and does not
-   fit between 761 and 819px. */
-@media (max-width: 399px) { table.standings .col--goals { display: none; } }
-@media (max-width: 519px), (min-width: 761px) and (max-width: 819px) { table.standings .col--xg { display: none; } }
 
-/* A tablet: the cells are a little tighter and the bar column a little
-   narrower, so the columns fit from 761px. */
-@media (min-width: 761px) and (max-width: 1023px) {
-  table.standings th, table.standings td { padding-inline: 0.35rem; }
-  #standings .sort-btn { padding-inline: 0.35rem; }
-  .standings .season-end { min-width: 7.5rem; }
-  .season-bar { min-width: 7rem; }
+@container standings-box (max-width: 819px) {
+  .standings th.season-end, .standings td.season-end { min-width: 9rem; width: 9rem; }
+  .season-bar { min-width: 0; }
 }
-/* The narrowest phones: cells a little tighter still. */
-@media (max-width: 380px) {
-  .standings th.season-end, .standings td.season-end { min-width: 5rem; width: 5rem; }
+@container standings-box (max-width: 640px) {
+  #standings .num { width: auto; }
+  #standings td.num, #standings th.num { font-size: 0.75rem; }
+  #standings th, #standings td { padding-inline: 0.22rem; }
+  #standings .sort-btn { padding-inline: 0.22rem; min-width: 0; }
+  #standings td.col--rating { padding-left: 1.05rem; padding-right: 0.4rem; }
+  #standings th.col--rating .sort-btn { padding-left: 1.05rem; padding-right: 0.4rem; }
+  .standings th.season-end, .standings td.season-end { min-width: 6.5rem; width: 6.5rem; }
+  .season-bar { min-width: 0; height: 1rem; }
+  #standings[data-view="current"] .form__chips { gap: 3px; }
+  #standings[data-view="current"] .form__chip { width: 1.12rem; height: 1.12rem; border-radius: 5px; font-size: 0.625rem; }
 }
+@container standings-box (max-width: 520px) {
+  #standings[data-view="strength"] .attack-defence-pill { width: 3.6rem; min-width: 0; box-sizing: border-box; padding: 0; font-variant-numeric: tabular-nums; }
+}
+@container standings-box (max-width: 479px) {
+  #standings[data-view="current"] .form__chip:nth-last-child(n+5) { display: none; }
+}
+@container standings-box (max-width: 459px) {
+  #standings[data-view="prediction"] .col--xg { display: none; }
+  .standings th.season-end, .standings td.season-end { min-width: 5.2rem; width: 5.2rem; }
+}
+@container standings-box (max-width: 429px) {
+  #standings[data-view="current"] .form__chip:nth-last-child(n+4) { display: none; }
+}
+@container standings-box (max-width: 420px) {
+  #standings th, #standings td { padding-inline: 0.16rem; }
+  #standings .sort-btn { padding-inline: 0.16rem; }
+  #standings .team-logo { width: 17px; height: 17px; }
+  #standings td.club { font-size: 0.8125rem; }
+}
+@container standings-box (max-width: 389px) {
+  #standings[data-view="current"] .col--goals { display: none; }
+}
+@container standings-box (max-width: 384px) {
+  #standings[data-view="prediction"] .col--rating { display: none; }
+}
+@container standings-box (max-width: 374px) {
+  .standings th.season-end, .standings td.season-end { min-width: 4.8rem; width: 4.8rem; }
+}
+@container standings-box (max-width: 349px) {
+  #standings[data-view="current"] .col--wdl { display: none; }
+}
+@container standings-box (max-width: 344px) {
+  #standings[data-view="prediction"] .col--xgd { display: none; }
+}
+
 /* Under 360px the small crests go, so the names keep their room and the table
    keeps its seven values: a name identifies a club as well as its crest. */
 @media (max-width: 339px) {
@@ -1214,10 +1251,7 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
   .table-control-btn__long { display: none; }
   .table-control-btn__short { display: inline; }
   #standings tbody tr:not(.zone-divider) > :is(td, th) { height: 44px; }
-  #standings[data-view="current"] :is(.col--wdl, .col--goals, .col--rating) { display: none; }
-  #standings[data-view="current"] .form:not([hidden]) { display: table-cell; }
-  #standings[data-view="current"] .form__chips { gap: 1px; }
-  #standings[data-view="current"] .form__chip { width: 0.8rem; height: 0.8rem; border-radius: 2px; font-size: 0.5rem; }
+  #standings[data-view="current"] .form:not([hidden]),
   #standings[data-view="strength"] .col--extra:not([hidden]) { display: table-cell; }
   /* Strength: each figure centred under its heading (the headings centre),
      the last column clear of the screen's edge (the hidden columns after it
@@ -1227,22 +1261,7 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
   #standings[data-view="strength"] td.col--rating { white-space: nowrap; }
   #standings[data-view="strength"] :is(td, th).col--defence { padding-right: 0.75rem; }
   #standings[data-view="strength"] :is(.col--rating, .col--extra) .sort-btn__label { letter-spacing: 0.02em; }
-  /* The pills one width with even figures, so each column is a straight line
-     down the table, not a zigzag of "+1 %" beside "−30 %". */
-  #standings[data-view="strength"] .attack-defence-pill { width: 3.6rem; min-width: 0; box-sizing: border-box; padding: 0; font-variant-numeric: tabular-nums; }
   #standings[data-view="strength"] td.col--rating { font-variant-numeric: tabular-nums; }
-  #standings[data-view="prediction"] :is(.col--rating, .col--xg, .col--xgd) { display: none; }
-}
-/* Room to spare from 540px: Table adds wins, draws and losses (keeping club names
-   readable beside crests on 360px–539px phones). Prediction adds projected GD from 375px. */
-@media (min-width: 540px) and (max-width: 760px) {
-  #standings[data-view="current"] .col--wdl:not([hidden]) { display: table-cell; }
-}
-@media (min-width: 375px) and (max-width: 760px) {
-  #standings[data-view="prediction"] .col--xgd:not([hidden]) { display: table-cell; }
-}
-@media (min-width: 430px) and (max-width: 760px) {
-  #standings[data-view="current"] .col--goals:not([hidden]) { display: table-cell; }
 }
 
 /* On a phone the Fix pill and the bar sit in the middle of their columns, and
@@ -1273,11 +1292,6 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
 #standings[data-view="current"] .form__chip:last-child::after {
   content: ""; position: absolute; left: 3px; right: 3px; bottom: -5px;
   height: 2px; border-radius: 1px; background: var(--ink-muted);
-}
-@media (max-width: 760px) {
-  #standings[data-view="current"] .form__chips { gap: 3px; }
-  #standings[data-view="current"] .form__chip { width: 1.15rem; height: 1.15rem; border-radius: 5px; font-size: 0.625rem; }
-  #standings[data-view="current"] .form__chip:nth-last-child(n+4) { display: none; }
 }
 
 /* Every figure column centred, heading and values alike, as FotMob's are:

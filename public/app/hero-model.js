@@ -411,37 +411,91 @@ function renderRace(report) {
   const match = null;
   const movers = state.activeView === 'table' ? heroMovers(report) : null;
   if (state.activeView === 'table') {
-    // One slim line above the table: the leader and the gap, what is left,
-    // and the month's movers inline rather than as two big cards.
+    // Three scannable interactive summary cards above the table: Leader (with
+    // points, lead, and matches left) + Climber and Faller (last 5 Elo moves).
     box.className = 'race race--summary';
+    box.onclick = null;
     const table = [...report.table].sort((a, b) => a.position - b.position);
     const [first, second] = table;
     const left = report.model?.matches_remaining ?? 0;
-    const parts = [];
-    const clubChip = (row, text, cls = '') => {
-      const b = el('button', `race-summary__club ${cls}`.trim());
-      b.type = 'button';
+    const cards = [];
+
+    const makeCard = ({ cls, eyebrow, dot = false, meta = '', row, sub = '', valueEl }) => {
+      const card = el('button', `summary-card ${cls}`.trim());
+      card.type = 'button';
+      card.addEventListener('click', () => openTeamView(row.team_id, row.team));
+
+      const head = el('div', 'summary-card__head');
+      const eye = el('span', 'summary-card__eyebrow');
+      if (dot) {
+        const d = el('span', 'summary-card__dot');
+        d.setAttribute('aria-hidden', 'true');
+        eye.appendChild(d);
+      }
+      eye.appendChild(document.createTextNode(eyebrow));
+      head.appendChild(eye);
+      if (meta) head.appendChild(el('span', 'summary-card__meta', meta));
+
+      const body = el('div', 'summary-card__body');
+      const club = el('div', 'summary-card__club');
       const crest = teamLogo(row.team_id, row.team);
-      if (crest) b.appendChild(crest);
-      b.appendChild(el('span', 'race-summary__name', row.team));
-      if (text) b.appendChild(el('b', 'race-summary__fig', text));
-      b.addEventListener('click', () => openTeamView(row.team_id, row.team));
-      return b;
+      if (crest) club.appendChild(crest);
+      const info = el('div', 'summary-card__info');
+      info.appendChild(el('span', 'summary-card__name', row.team));
+      if (sub) info.appendChild(el('span', 'summary-card__sub', sub));
+      club.appendChild(info);
+      body.append(club, valueEl);
+
+      card.append(head, body);
+      return card;
     };
+
     if (first) {
-      const item = el('span', 'race-summary__item');
-      item.appendChild(el('span', 'race-summary__label', t(left ? 'hero.summary.leader' : 'hero.summary.champion')));
-      item.appendChild(clubChip(first, second ? `+${first.points - second.points}` : ''));
-      parts.push(item);
+      let sub = '';
+      if (first.played > 0 && second) {
+        const gap = first.points - second.points;
+        sub = gap > 0
+          ? t('hero.summary.aheadOf', { n: gap, team: second.team })
+          : t('hero.summary.levelWith', { team: second.team });
+      } else if (first.rating != null) {
+        sub = `${t('table.col.ratingShort')} ${num(Math.round(first.rating))}`;
+      }
+      const val = el('div', 'summary-card__value');
+      val.append(
+        el('b', 'summary-card__num', num(first.points)),
+        el('span', 'summary-card__unit', t('th.points')),
+      );
+      cards.push(makeCard({
+        cls: 'summary-card--leader',
+        eyebrow: t(left ? 'hero.summary.leader' : 'hero.summary.champion'),
+        dot: true,
+        meta: left > 0 ? t(left === 1 ? 'share.matchLeft' : 'share.matchesLeft', { n: left }) : '',
+        row: first,
+        sub,
+        valueEl: val,
+      }));
     }
-    if (left) parts.push(el('span', 'race-summary__item race-summary__muted', t('share.matchesLeft', { n: left })));
+
     for (const m of movers?.items || []) {
-      const item = el('span', 'race-summary__item');
-      item.appendChild(el('span', 'race-summary__label', t(m.tone === 'up' ? 'overview.climber' : 'overview.faller')));
-      item.appendChild(clubChip(m.row, `${m.figure}`, `is-${m.tone}`));
-      parts.push(item);
+      const { direction } = trendDegree(m.change, TREND_CUTS);
+      const val = el('div', `summary-card__value summary-card__value--${m.tone}`);
+      val.setAttribute('aria-label', signed(m.change));
+      const arrow = el('span', 'summary-card__arrow');
+      arrow.innerHTML = trendArrowSVG(direction);
+      arrow.setAttribute('aria-hidden', 'true');
+      val.append(arrow, el('b', 'summary-card__num', num(Math.abs(Math.round(m.change)))));
+      cards.push(makeCard({
+        cls: `summary-card--mover is-${m.tone}`,
+        eyebrow: t(m.tone === 'up' ? 'overview.climber' : 'overview.faller'),
+        meta: t('hero.summary.lastFive'),
+        row: m.row,
+        sub: m.sub,
+        valueEl: val,
+      }));
     }
-    box.replaceChildren(...parts);
+
+    box.dataset.count = String(cards.length);
+    box.replaceChildren(...cards);
     return;
   }
   box.className = 'race';

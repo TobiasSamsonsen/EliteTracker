@@ -601,20 +601,8 @@ table.standings td.form .form__chips { justify-content: center; }
 .table-grid-btn:hover .table-grid-btn__arrow { transform: translateX(3px); }
 @media (pointer: coarse), (max-width: 760px) {
   .table-grid-btn { min-height: 44px; }
-  .race-summary__club {
-    min-height: 44px;
-    padding: 0.25rem 0.35rem;
-  }
 }
 @media (max-width: 760px) {
-  .hero__summary {
-    padding: 0.5rem 0.75rem;
-    gap: 0.25rem 0.75rem;
-  }
-  .race-summary__item {
-    gap: 0.35rem;
-    font-size: 0.78125rem;
-  }
   section[data-section="table"] .panel__head {
     padding: 0.75rem 0.9rem;
     gap: 0.5rem;
@@ -1901,11 +1889,11 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   }
   .played-card__side .team-logo { width: 28px; height: 28px; }
 
-  /* Played Results, Next Up, What-If and Team views: crest only, and a bigger one.
-     In Kamper (#fixtures), keep compact club names visible under the crest so readers
-     do not have to memorize every badge. */
-  :is(#played-results, #whatif-list, #team-content) .played-card__team { position: relative; }
-  :is(#played-results, #whatif-list, #team-content) .played-card__team .played-card__team-name {
+  /* Played Results, the Kamper list and Next Up: crest only, and a bigger one. The name
+     button stays, stretched invisibly over the crest, so a tap still opens
+     the club, focus rings the crest and a screen reader still reads the name. */
+  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team { position: relative; }
+  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name {
     position: absolute;
     inset: 0;
     max-width: none;
@@ -1913,33 +1901,8 @@ section[data-section="matches"] .matches-card .played-card.is-own {
     color: transparent;
     border-radius: 6px;
   }
-  :is(#played-results, #whatif-list, #team-content) .played-card__side .team-logo { width: 36px; height: 36px; }
+  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__side .team-logo { width: 36px; height: 36px; }
   :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card { gap: 0.25rem; }
-  section[data-section="matches"] #fixtures .played-card__team {
-    position: relative;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-  section[data-section="matches"] #fixtures .played-card__side--home .played-card__team {
-    flex-direction: column-reverse;
-  }
-  section[data-section="matches"] #fixtures .played-card__team .played-card__team-name {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.15;
-    max-width: 4.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    text-align: center;
-  }
-  section[data-section="matches"] #fixtures .played-card__team .played-card__team-name::before {
-    content: "";
-    position: absolute;
-    inset: -4px -2px;
-  }
 }
 
 @media (max-width: 480px) {
@@ -2275,21 +2238,22 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   .played-card__score { font-size: 1.125rem; }
   .played-card__rating-value { font-size: 0.9375rem; }
   .played-card__delta { font-size: 0.75rem; }
-  /* The Kamper list on mobile: compact crest + short club name under it,
-     with ratings at the outer edges and score/odds in the middle. */
-  section[data-section="matches"] #fixtures .played-card__matchup { gap: 0.4rem; }
-  section[data-section="matches"] #fixtures .played-card__side { gap: 0.4rem; min-width: 0; }
+  /* The Kamper list, crests only: the row spreads over the card's width, each
+     rating out at its edge, crest and score larger around the middle. */
+  section[data-section="matches"] #fixtures .played-card__matchup { gap: 0.75rem; }
+  section[data-section="matches"] #fixtures .played-card__side { gap: 0.75rem; }
   section[data-section="matches"] #fixtures .played-card__side--home .played-card__rating { margin-right: auto; }
   section[data-section="matches"] #fixtures .played-card__side--away .played-card__rating { margin-left: auto; }
-  section[data-section="matches"] #fixtures .played-card__side .team-logo { width: 28px; height: 28px; }
-  section[data-section="matches"] #fixtures .played-card__score { font-size: 1.25rem; }
-  /* Upcoming matches on phones: compact crests + names, reserve room for
-     crest + rating on each side, and tuck stake dots beneath the rating. */
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) { gap: 0.35rem; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side { gap: 0.3rem; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side .team-logo { width: 26px; height: 26px; }
+  section[data-section="matches"] #fixtures .played-card__side .team-logo { width: 40px; height: 40px; }
+  section[data-section="matches"] #fixtures .played-card__score { font-size: 1.375rem; }
+  /* Upcoming matches on phones: slightly smaller crests, reserve fixed room
+     for crest + rating on each side, and tuck stake dots beneath the rating so
+     every row gets the same, wider, centred odds bar regardless of stakes. */
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) { gap: 0.5rem; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side { gap: 0.35rem; }
+  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side .team-logo { width: 32px; height: 32px; }
   section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .fixture__odds-col {
-    flex: 0 1 clamp(84px, calc(100% - 11rem), 320px);
+    flex: 0 1 clamp(88px, calc(100% - 9.75rem), 360px);
     min-width: 0;
   }
   section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) {
