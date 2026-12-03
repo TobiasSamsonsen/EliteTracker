@@ -302,3 +302,109 @@ html { scroll-behavior: smooth; }
   .explore-fact__value { font-size: 1.05rem; }
   .explore-fact__text { grid-column: 1 / -1; }
 }
+
+/* ----- Native mobile app shell, chrome, sheets & tactile polish ----- */
+@media (max-width: 760px) {
+  /* 1. Bottom-bar clearance & safe-area breathing room */
+  main {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* 2. Frosted-glass masthead & tighter vertical rhythm */
+  .masthead {
+    background: var(--paper);
+    background: color-mix(in srgb, var(--paper) 84%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+    border-bottom: 1px solid var(--rule);
+  }
+  .masthead__inner {
+    min-height: 48px;
+    padding-block: 0.45rem;
+  }
+
+  /* 3. Bottom sheets (phoneMenu & pick-menu) native polish */
+  .menu-scrim {
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  .popover-menu.is-sheet {
+    border-top: 1px solid var(--rule-strong);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
+    padding: 0.5rem 0.85rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  }
+  .popover-menu.is-sheet::before {
+    width: 2.5rem;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ink-faint);
+    opacity: 0.45;
+    margin: 0.2rem auto 0.65rem;
+  }
+  .popover-menu.is-sheet .popover-menu__btn {
+    min-height: 48px;
+    padding: 0.65rem 0.85rem;
+    border-radius: 10px;
+    font-size: 0.9375rem;
+    border-bottom: 1px solid var(--rule);
+    transition: background 0.12s var(--ease), transform 0.1s var(--ease);
+  }
+  .popover-menu.is-sheet .popover-menu__btn:last-child {
+    border-bottom: 0;
+  }
+  .popover-menu.is-sheet .popover-menu__btn:active {
+    background: var(--panel-sunk);
+    transform: scale(0.985);
+  }
+
+  /* 4. Native tactile press feedback on interactive controls & cards */
+  .switch button:active,
+  .table-control-btn:active,
+  .hero-title-part:active,
+  .played-nav__btn:active,
+  .grid-anim-btn:active {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  .mover-card:active,
+  .overview-card:active,
+  .fixture:active,
+  .played-card:active,
+  .explore-card:active,
+  .ladder__row:active {
+    transform: scale(0.985);
+    opacity: 0.92;
+  }
+
+  /* 5. Horizontal scroller momentum & subtle edge fade */
+  .team-tabs,
+  .overview-clubs,
+  .ptabs {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+  }
+  .scroller {
+    scroll-snap-type: x proximity;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobilebar__item:active,
+  .sheet__item:active,
+  .popover-menu.is-sheet .popover-menu__btn:active,
+  .switch button:active,
+  .table-control-btn:active,
+  .hero-title-part:active,
+  .played-nav__btn:active,
+  .grid-anim-btn:active,
+  .mover-card:active,
+  .overview-card:active,
+  .fixture:active,
+  .played-card:active,
+  .explore-card:active,
+  .ladder__row:active {
+    transform: none !important;
+  }
+}
