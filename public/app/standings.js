@@ -169,6 +169,14 @@ function toggleTableView(view) {
   }
   if (state.reports) renderStandings(state.reports[state.league]);
   else applyTableView();
+  const tbody = $('#standings tbody');
+  if (tbody) {
+    tbody.classList.remove('is-mode-swap');
+    void tbody.offsetWidth;
+    tbody.classList.add('is-mode-swap');
+    clearTimeout(tbody._modeTimer);
+    tbody._modeTimer = setTimeout(() => tbody.classList.remove('is-mode-swap'), 190);
+  }
 }
 
 /* Crossing 760px changes which views the table has (Strength is a phone's):

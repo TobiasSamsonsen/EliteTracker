@@ -63,6 +63,7 @@ function openPickMenu(anchor, { label, options, value, onPick }) {
   const spaceBelow = window.innerHeight - rect.bottom - 14;
   if (spaceBelow < menu.offsetHeight && rect.top > spaceBelow) {          // more room above: open upward
     menu.style.top = `${Math.max(8, rect.top - 6 - menu.offsetHeight)}px`;
+    menu.dataset.side = 'top';
   }
   pickMenuEl = menu;
   pickAnchorEl = anchor;

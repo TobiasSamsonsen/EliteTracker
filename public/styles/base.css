@@ -166,7 +166,13 @@
   --display: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
   --body: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --dur-fast: 140ms;
+  --dur-mid: 220ms;
+  --dur-slow: 340ms;
 }
 
 /* Dark palette. data-resolved-theme is set by the head script (before first
@@ -539,8 +545,8 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
   ::view-transition-group(content) { animation: none; overflow: visible; }
   ::view-transition-old(content),
   ::view-transition-new(content) { height: auto; width: 100%; }
-  ::view-transition-old(content) { animation: view-out 140ms var(--ease) both; }
-  ::view-transition-new(content) { animation: view-in 200ms var(--ease) both; }
+  ::view-transition-old(content) { animation: view-out 140ms var(--ease-in) both; }
+  ::view-transition-new(content) { animation: view-in 240ms var(--ease-out) both; }
   /* The group stands at the new view's place, at the top of the page, so
      the old picture is lifted by as far as the page was scrolled
      (--view-scroll, from switchView): it leaves from where it stood rather
@@ -558,9 +564,15 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
   ::view-transition-group(tabbar),
   ::view-transition-new(masthead),
   ::view-transition-new(tabbar) { animation: none; }
+  /* Chromium drops descendant backdrop-filter render passes mid-ViewTransition
+     inside #content; keep sticky in-content bars opaque during transitions. */
+  :root:active-view-transition #content :is(.matches-bar, .team-tabs, .pnav) {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
-@keyframes view-out { to { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * -12px)); } }
-@keyframes view-in { from { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * 12px)); } }
+@keyframes view-out { to { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * -18px)); } }
+@keyframes view-in { from { opacity: 0; transform: translateX(calc(var(--view-dir, 1) * 18px)); } }
 @keyframes view-out-y { to { opacity: 0; transform: translateY(calc(var(--view-dir, 1) * -40px)); } }
 @keyframes view-in-y { from { opacity: 0; transform: translateY(calc(var(--view-dir, 1) * min(20vh, 160px))); } }
 @keyframes fade-out { to { opacity: 0; } }
@@ -569,34 +581,44 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
 @media (prefers-reduced-motion: no-preference) {
   /* A phone's More-sheet views: the page rises from below going to one, as
      the sheet did, and sinks coming back (switchView). */
-  :root[data-transition="vertical"]::view-transition-old(content) { animation-name: view-out-y; }
-  :root[data-transition="vertical"]::view-transition-new(content) { animation-name: view-in-y; animation-duration: 320ms; }
+  :root[data-transition="vertical"]::view-transition-old(content) { animation-name: view-out-y; animation-duration: 160ms; animation-timing-function: var(--ease-in); }
+  :root[data-transition="vertical"]::view-transition-new(content) { animation-name: view-in-y; animation-duration: 280ms; animation-timing-function: var(--ease-out); }
 
   /* An Explore view grows out of its card's thumbnail and shrinks back into
      it (openExplore); around it the page only crossfades. Both pictures fill
      the morphing box, cropped from the top, so neither is squashed. */
-  :root[data-transition="explore"]::view-transition-old(content) { animation: fade-out 160ms var(--ease) both; }
-  :root[data-transition="explore"]::view-transition-new(content) { animation: fade-in 260ms var(--ease) 120ms both; }
-  ::view-transition-group(explore-open) { animation-duration: 440ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+  :root[data-transition="explore"]::view-transition-old(content) { animation: fade-out 160ms var(--ease-in) both; }
+  :root[data-transition="explore"]::view-transition-new(content) { animation: fade-in 260ms var(--ease-out) 100ms both; }
+  ::view-transition-group(explore-open) { animation-duration: 420ms; animation-timing-function: var(--ease-out); }
   ::view-transition-old(explore-open),
   ::view-transition-new(explore-open) { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  ::view-transition-old(explore-open) { animation: fade-out 220ms var(--ease) both; }
-  ::view-transition-new(explore-open) { animation: fade-in 320ms var(--ease) 60ms both; }
+  ::view-transition-old(explore-open) { animation: fade-out 200ms var(--ease-in) both; }
+  ::view-transition-new(explore-open) { animation: fade-in 300ms var(--ease-out) 60ms both; }
 
   /* Opening & closing Team view: subtle native drill-in/out scale + fade while
      the 16-club quick switcher glides smoothly to its new spot. */
-  :root[data-transition="team-in"]::view-transition-old(content) { animation: team-out-bg 160ms var(--ease) both; }
-  :root[data-transition="team-in"]::view-transition-new(content) { animation: team-in-fg 220ms var(--ease) both; }
-  :root[data-transition="team-out"]::view-transition-old(content) { animation: team-out-fg 160ms var(--ease) both; }
-  :root[data-transition="team-out"]::view-transition-new(content) { animation: team-in-bg 200ms var(--ease) both; }
-  ::view-transition-group(club-strip) { animation-duration: 280ms; animation-timing-function: var(--ease); }
+  :root[data-transition="team-in"]::view-transition-old(content) { animation: team-out-bg 160ms var(--ease-in) both; }
+  :root[data-transition="team-in"]::view-transition-new(content) { animation: team-in-fg 240ms var(--ease-out) both; }
+  :root[data-transition="team-out"]::view-transition-old(content) { animation: team-out-fg 160ms var(--ease-in) both; }
+  :root[data-transition="team-out"]::view-transition-new(content) { animation: team-in-bg 220ms var(--ease-out) both; }
+  ::view-transition-group(club-strip) { animation-duration: 300ms; animation-timing-function: var(--ease-out); }
   ::view-transition-old(club-strip) { display: none; }
   ::view-transition-new(club-strip) { animation: none; height: 100%; }
+
+  /* Match Detail drill-in / drill-out: directional depth glide. */
+  :root[data-transition="drill-in"]::view-transition-old(content) { animation: drill-out-bg 160ms var(--ease-in) both; }
+  :root[data-transition="drill-in"]::view-transition-new(content) { animation: drill-in-fg 240ms var(--ease-out) both; }
+  :root[data-transition="drill-out"]::view-transition-old(content) { animation: drill-out-fg 160ms var(--ease-in) both; }
+  :root[data-transition="drill-out"]::view-transition-new(content) { animation: drill-in-bg 220ms var(--ease-out) both; }
 }
 @keyframes team-in-fg { from { opacity: 0; transform: scale(0.985); } }
 @keyframes team-out-bg { to { opacity: 0; transform: scale(0.99); } }
 @keyframes team-out-fg { to { opacity: 0; transform: scale(0.985); } }
 @keyframes team-in-bg { from { opacity: 0; transform: scale(0.99); } }
+@keyframes drill-in-fg { from { opacity: 0; transform: translateX(16px) scale(0.99); } }
+@keyframes drill-out-bg { to { opacity: 0; transform: translateX(-10px) scale(0.99); } }
+@keyframes drill-out-fg { to { opacity: 0; transform: translateX(16px) scale(0.99); } }
+@keyframes drill-in-bg { from { opacity: 0; transform: translateX(-10px) scale(0.99); } }
 
   /* Table view toggle: unified matte --radius-sm segmented control. */
   .table-controls {
@@ -1244,4 +1266,16 @@ section { margin-block: clamp(1.5rem, 3vw, 2.25rem); }
   display: inline-flex;
   align-items: center;
   gap: 0.35em;
+}
+.has-ui-arrow .ui-ico {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+@media (hover: hover) {
+  .has-ui-arrow:hover .ui-ico--arrow-right { transform: translateX(3px); }
+  .has-ui-arrow:hover .ui-ico--arrow-left { transform: translateX(-3px); }
+  .has-ui-arrow:hover .ui-ico--chevron-right { transform: translateX(2.5px); }
+  .has-ui-arrow:hover .ui-ico--chevron-left { transform: translateX(-2.5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .has-ui-arrow:hover .ui-ico { transform: none; }
 }

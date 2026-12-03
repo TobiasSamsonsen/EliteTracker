@@ -237,9 +237,9 @@
 /* ---- the match card ----------------------------------------------------------------------- */
 
 .pcard { padding: 0.8rem 1rem 0.55rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
-  transition: border-color 150ms var(--ease); }
+  transition: border-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out); }
 .pcard[data-state="tipped"] { border-color: var(--rule-strong); }
-@media (hover: hover) { .pcard:is([data-state="tipped"], [data-state="untouched"]):hover { border-color: var(--rule-strong); } }
+@media (hover: hover) { .pcard:is([data-state="tipped"], [data-state="untouched"]):hover { border-color: var(--rule-strong); box-shadow: var(--shadow); } }
 
 /* Home left, away right: the same sides as the bar's blue and red ends. */
 .pmatch { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.6rem; margin-bottom: 0.6rem; }
@@ -1301,7 +1301,7 @@ section[data-section="predict"] > .panel.predict .ptut {
     height: 44px;
   }
   section[data-section="predict"] > .panel.predict > .pfine {
-    padding: var(--space-3) 0 var(--space-5);
+    padding: var(--space-3) 0 var(--space-6);
   }
   section[data-section="predict"] > .panel.predict .ptut { padding: var(--space-4); }
 }

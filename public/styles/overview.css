@@ -63,7 +63,10 @@ section[data-section="overview"] > .panel {
   transform: translateY(-1px);
 }
 .overview-clubs__btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
-.overview-clubs__btn .team-logo { max-width: 30px; max-height: 26px; width: auto; height: auto; object-fit: contain; }
+.overview-clubs__btn .team-logo { max-width: 30px; max-height: 26px; width: auto; height: auto; object-fit: contain; transition: transform 160ms var(--ease-out); }
+@media (hover: hover) {
+  .overview-clubs__btn:hover .team-logo { transform: scale(1.1); }
+}
 .overview-clubs__btn.is-own,
 .overview-clubs__btn.is-current {
   border-color: var(--accent);
@@ -857,6 +860,7 @@ section[data-section="overview"] > .panel {
 .overview-title__club:not(:first-child) .overview-title__figure { color: var(--ink-muted); }
 .overview-title__club .overview-race__name { max-width: 100%; }
 .overview-title__bar { display: flex; gap: 4px; height: 14px; }
+.overview-title__bar > * { transform-origin: left; animation: bar-grow-x 380ms var(--ease-out) both; }
 /* The favourite's share in the title gold, the rest of the field in one dim
    slate (no medal colour: not silver, not a second gold), the clubs not shown
    as the bare track. */
@@ -1054,13 +1058,11 @@ section[data-section="overview"] > .panel {
     overflow-x: auto;
     scroll-snap-type: x proximity;
     gap: 2px;
-    padding: 0.35rem 1.25rem 0.35rem 0.35rem;
+    padding: 0.35rem;
     /* Snap to inside the padding: without it the first crest snapped flush
        to the strip's edge, scrolling its padding (and the pill's edge) away. */
     scroll-padding-inline: 0.35rem;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
   }
   .overview-clubs::-webkit-scrollbar { display: none; }
   .overview-clubs__btn { flex: 0 0 44px; width: 44px; min-height: 44px; scroll-snap-align: start; }
@@ -1126,10 +1128,8 @@ section[data-section="overview"] > .panel {
     scroll-snap-type: x proximity;
     overscroll-behavior-x: contain;
     gap: var(--space-3);
-    padding: 0 1.25rem var(--space-1) 0;
+    padding: 0 0 var(--space-1);
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
   }
   .overview__tools::-webkit-scrollbar { display: none; }
   .overview-tool { flex: 0 0 14.5rem; scroll-snap-align: start; }
@@ -1224,9 +1224,10 @@ section[data-section="overview"] > .panel {
   background: var(--panel-sunk);
   color: var(--ink);
   cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 100ms var(--ease-out);
 }
 .share-btn:hover { background: var(--panel); border-color: var(--rule-strong); }
+.share-btn:active { transform: scale(0.95); }
 .share-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* In an overview card's head: above the card's stretched button, beside the arrow. */
 .overview-card__head .share-btn { position: relative; z-index: 1; width: 32px; height: 32px; border-radius: 8px; margin: -0.25rem 0 -0.25rem var(--space-2); }
@@ -1235,7 +1236,7 @@ section[data-section="overview"] > .panel {
 /* The share sheet: a dialog over a scrim, a bottom sheet on a phone. Above
    the What it takes popup (90), whose share button opens it. */
 .share-sheet { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: var(--space-4); }
-.share-sheet__scrim { position: absolute; inset: 0; background: rgb(4 8 16 / 0.6); }
+.share-sheet__scrim { position: absolute; inset: 0; background: rgb(4 8 16 / 0.6); animation: scrim-in 200ms var(--ease-out) both; }
 .share-sheet__panel {
   position: relative;
   display: grid;
@@ -1252,11 +1253,15 @@ section[data-section="overview"] > .panel {
   border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--shadow);
+  animation: dialog-in 200ms var(--ease-out) both;
 }
+.share-sheet.is-closing .share-sheet__scrim { animation: scrim-out 160ms var(--ease-in) both; }
+.share-sheet.is-closing .share-sheet__panel { animation: dialog-out 150ms var(--ease-in) both; }
 .share-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .share-sheet__title { font-size: 1.25rem; }
-.share-sheet__close { appearance: none; width: 2rem; height: 2rem; border: 0; border-radius: 999px; background: none; color: var(--ink-muted); font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.share-sheet__close { appearance: none; width: 2rem; height: 2rem; border: 0; border-radius: 999px; background: none; color: var(--ink-muted); font-size: 1.5rem; line-height: 1; cursor: pointer; transition: background 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out); }
 .share-sheet__close:hover { color: var(--ink); background: var(--panel-sunk); }
+.share-sheet__close:active { transform: scale(0.94); }
 /* The preview takes the chosen format's shape, never taller than about half
    the screen (a story stays in view beside its controls). */
 .share-sheet__figure {
@@ -1288,8 +1293,10 @@ section[data-section="overview"] > .panel {
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
+  transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
 .share-sheet__btn:hover:not(:disabled) { border-color: var(--accent); }
+.share-sheet__btn:active:not(:disabled) { transform: scale(0.97); }
 .share-sheet__btn.is-primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .share-sheet__btn:disabled { opacity: 0.5; cursor: default; }
 .share-sheet__btn[hidden] { display: none; }
@@ -1315,8 +1322,9 @@ section[data-section="overview"] > .panel {
     width: 100%;
     border-radius: 20px 20px 0 0;
     padding: 0.5rem var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
-    animation: sheet-up 0.18s var(--ease);
+    animation: sheet-up 260ms var(--ease-out) both;
   }
+  .share-sheet.is-closing .share-sheet__panel { animation: sheet-down 170ms var(--ease-in) both; }
   .share-sheet__panel > .sheet__grip { display: block; margin: 0.15rem auto 0.2rem; }
   .share-sheet__close { width: 44px; height: 44px; display: inline-grid; place-items: center; }
 }

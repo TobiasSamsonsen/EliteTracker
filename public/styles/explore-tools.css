@@ -550,7 +550,7 @@ body.has-scenario { overflow: hidden; }
   place-items: center;
   padding: 1rem;
 }
-.scenario__scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.55); }
+.scenario__scrim { position: absolute; inset: 0; background: rgb(0 0 0 / 0.55); animation: scrim-in 200ms var(--ease-out) both; }
 .scenario__panel {
   position: relative;
   width: min(36rem, 100%);
@@ -564,8 +564,9 @@ body.has-scenario { overflow: hidden; }
   padding: 1.25rem 1.25rem 1.5rem;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .scenario__panel { animation: scenario-in 0.18s var(--ease); }
-  @keyframes scenario-in { from { opacity: 0; transform: translateY(8px); } }
+  .scenario__panel { animation: dialog-in 200ms var(--ease-out) both; }
+  .scenario.is-closing .scenario__scrim { animation: scrim-out 160ms var(--ease-in) both; }
+  .scenario.is-closing .scenario__panel { animation: dialog-out 150ms var(--ease-in) both; }
 }
 
 .scenario__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
@@ -597,8 +598,10 @@ body.has-scenario { overflow: hidden; }
   font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
+  transition: color 140ms var(--ease-out), border-color 140ms var(--ease-out), background 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
-.scenario__close:hover { color: var(--ink); border-color: var(--rule-strong); }
+.scenario__close:hover { color: var(--ink); border-color: var(--rule-strong); background: var(--panel-sunk); }
+.scenario__close:active { transform: scale(0.94); }
 
 .scenario__hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.5rem 1.1rem; margin-top: 1rem; }
 .scenario__figure {
@@ -635,8 +638,10 @@ body.has-scenario { overflow: hidden; }
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: filter 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
 .scenario__lock:hover { filter: brightness(1.08); }
+.scenario__lock:active { transform: scale(0.97); }
 .scenario__close:focus-visible, .scenario__lock:focus-visible, .scenario-all summary:focus-visible, .scenario__about summary:focus-visible {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
@@ -754,7 +759,9 @@ body.has-scenario { overflow: hidden; }
     max-height: 94dvh;
     border-radius: var(--radius) var(--radius) 0 0;
     padding: 0 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up 260ms var(--ease-out) both;
   }
+  .scenario.is-closing .scenario__panel { animation: sheet-down 170ms var(--ease-in) both; }
   .scenario__top {
     position: sticky;
     top: 0;
@@ -786,6 +793,7 @@ body.has-scenario { overflow: hidden; }
    sheets (phoneMenu): full width over a scrim, a grip on top, rows a finger
    tall, clear of the home indicator. */
 .menu-scrim { position: fixed; inset: 0; z-index: 55; background: rgb(0 0 0 / 0.45); }
+.menu-scrim:not([hidden]) { animation: scrim-in 180ms var(--ease-out) both; }
 .menu-scrim[hidden] { display: none; }
 .popover-menu.is-sheet, .compare__menu.is-sheet {
   position: fixed;
@@ -800,7 +808,7 @@ body.has-scenario { overflow: hidden; }
   padding: 0 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   border-width: 1px 0 0;
   border-radius: 14px 14px 0 0;
-  animation: sheet-up 0.18s var(--ease);
+  animation: sheet-up 260ms var(--ease-out) both;
 }
 .is-sheet::before {
   content: "";

@@ -430,6 +430,9 @@ function openCompareMenu(box, side) {
   });
 }
 
+let lastCompareOdds = null;
+let compareSwapped = false;
+
 function renderCompare(report) {
   const holder = $('#compare-output');
   holder.replaceChildren();
@@ -485,8 +488,17 @@ function renderCompare(report) {
     const swap = a.value;
     a.value = b.value;
     b.value = swap;
+    compareSwapped = true;
     renderCompare(report);
   });
+  if (compareSwapped) {
+    compareSwapped = false;
+    const ico = swapBtn.querySelector('svg');
+    if (ico) {
+      ico.classList.add('is-spinning');
+      ico.addEventListener('animationend', () => ico.classList.remove('is-spinning'), { once: true });
+    }
+  }
   teamsRow.appendChild(homeBlock);
   teamsRow.appendChild(swapBtn);
   teamsRow.appendChild(awayBlock);
@@ -514,7 +526,20 @@ function renderCompare(report) {
   matchBlock.appendChild(teamsRow);
   matchBlock.appendChild(el('p', 'compare__note', t('compare.note', { team: homeName })));
 
-  matchBlock.appendChild(oddsBar(homeName, awayName, entry));
+  const bar = oddsBar(homeName, awayName, entry);
+  const nextOdds = [entry.home_win, entry.draw, entry.away_win];
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (lastCompareOdds && !reducedMotion) {
+    const segs = [...bar.querySelectorAll('.odds__seg')];
+    const prevOdds = lastCompareOdds;
+    segs.forEach((seg, i) => { seg.style.flex = `${Math.max(prevOdds[i], 0.001)}`; });
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!bar.isConnected) return;
+      segs.forEach((seg, i) => { seg.style.flex = `${Math.max(nextOdds[i], 0.001)}`; });
+    }));
+  }
+  lastCompareOdds = nextOdds;
+  matchBlock.appendChild(bar);
   const linesWrap = el('div', 'compare__scorelines');
   linesWrap.appendChild(el('div', 'compare__scorelines-label', t('compare.scorelines')));
   const lines = el('div', 'compare__scorelines-chips');

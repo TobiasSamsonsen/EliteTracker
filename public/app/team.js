@@ -164,6 +164,8 @@ function renderTeamView(report) {
     button.setAttribute('aria-pressed', String(key === state.teamTab));
     button.addEventListener('click', () => {
       if (state.teamTab === key) return;
+      const prevIdx = tabs.findIndex(([k]) => k === state.teamTab);
+      const nextIdx = tabs.findIndex(([k]) => k === key);
       state.teamTab = key;
       track('select_team_tab', { tab: key });
       for (const other of bar.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
@@ -174,6 +176,11 @@ function renderTeamView(report) {
       content.style.minHeight = `${content.offsetHeight}px`;
       drawTab();
       content.style.minHeight = '';
+      tabBody.style.setProperty('--swap-dir', nextIdx > prevIdx ? '1' : '-1');
+      tabBody.classList.remove('is-swap-in');
+      void tabBody.offsetWidth;
+      tabBody.classList.add('is-swap-in');
+      tabBody.addEventListener('animationend', () => tabBody.classList.remove('is-swap-in'), { once: true });
     });
     bar.appendChild(button);
   }
@@ -236,8 +243,16 @@ function renderTeamSummary(teamId, row, career, report, container) {
     ownBtn.replaceChildren(starSpan, el('span', 'team-summary__own-words', words));
   };
   ownBtn.addEventListener('click', () => {
-    setOwnClub(ownClub() === String(teamId) ? null : String(teamId));
+    const turningOn = ownClub() !== String(teamId);
+    setOwnClub(turningOn ? String(teamId) : null);
     paintOwn();
+    if (turningOn) {
+      const star = ownBtn.querySelector('.team-summary__own-star');
+      if (star) {
+        star.classList.add('is-pop');
+        star.addEventListener('animationend', () => star.classList.remove('is-pop'), { once: true });
+      }
+    }
   });
   paintOwn();
   // The club's actions in one row: your club, then the share button (renderTeamView).

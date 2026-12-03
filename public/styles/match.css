@@ -79,25 +79,27 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas: ". away" "home cells";
   gap: 0.35rem 0.5rem;
-  max-width: 300px;
+  width: 100%;
+  max-width: 256px;
 }
 .match-grid__axis { font-size: 0.6875rem; font-weight: 600; color: var(--ink-faint); }
 .match-grid__axis--away { grid-area: away; padding-left: 1.6rem; }
-.match-grid__axis--home { grid-area: home; writing-mode: vertical-rl; transform: rotate(180deg); text-align: right; padding-bottom: 1.6rem; }
+.match-grid__axis--home { grid-area: home; writing-mode: vertical-rl; transform: rotate(180deg); justify-content: flex-end; padding-bottom: 1.6rem; }
+.match-grid__axis--home .ui-ico { transform: rotate(180deg); }
 .match-grid__cells { grid-area: cells; display: grid; grid-template-columns: 1.25rem repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .match-grid__head { display: grid; place-items: center; font-size: 0.6875rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .match-grid__cell {
   aspect-ratio: 1;
   display: grid; place-items: center;
   border-radius: 5px;
-  font-size: 0.6875rem; font-weight: 600; font-variant-numeric: tabular-nums;
+  font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--accent) var(--level, 0%), var(--panel-sunk));
   color: var(--ink-muted);
 }
 .match-grid__cell.is-strong { color: #fff; }
 .match-grid__cell.is-result { outline: 2px solid var(--ink); outline-offset: -2px; color: var(--ink); font-weight: 800; }
 .match-grid__cell.is-result.is-strong { color: #fff; }
-@media (max-width: 760px) { .match-grid { max-width: 320px; margin-inline: auto; } }
+@media (max-width: 760px) { .match-grid { width: 100%; max-width: 256px; margin-inline: auto; } }
 
 /* The two sides: bars grow out from the middle, the leader's at full tone. */
 .match-cmp { display: grid; gap: var(--space-3); }
@@ -207,13 +209,13 @@ body[data-view="match"] .hero { display: none; }
 
 /* Grid with the likeliest scores beside it (under it on a phone). */
 .match-grid-wrap { display: grid; gap: var(--space-5); align-items: start; }
-@media (min-width: 761px) { .match-grid-wrap { grid-template-columns: 300px minmax(0, 1fr); } }
+@media (min-width: 761px) { .match-grid-wrap { grid-template-columns: 260px minmax(0, 1fr); } }
 .match-top { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; align-content: start; }
 .match-top__title { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 0.15rem; }
 .match-top__item { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr) 3.5rem; gap: var(--space-3); align-items: center; font-variant-numeric: tabular-nums; }
 .match-top__score { font-weight: 800; font-size: 0.9375rem; }
 .match-top__bar { height: 8px; border-radius: 4px; background: var(--panel-sunk); overflow: hidden; }
-.match-top__fill { display: block; height: 100%; border-radius: 4px; }
+.match-top__fill { display: block; height: 100%; border-radius: 4px; transform-origin: left; animation: bar-grow-x 380ms var(--ease-out) calc(var(--i, 0) * 30ms) both; }
 .match-top__fill--home { background: var(--home); }
 .match-top__fill--draw { background: var(--draw); }
 .match-top__fill--away { background: var(--away); }
@@ -235,7 +237,7 @@ body[data-view="match"] .hero { display: none; }
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--band, var(--accent)) 45%, transparent);
 }
 .match-stakes__track { position: relative; height: 8px; border-radius: 4px; background: var(--panel-sunk); }
-.match-stakes__fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--band, var(--accent)); }
+.match-stakes__fill { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--band, var(--accent)); transform-origin: left; animation: bar-grow-x 420ms var(--ease-out) both; }
 .match-stakes__was { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
 .match-stakes__figs { display: flex; align-items: baseline; gap: 0.4rem; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 .match-stakes__from { color: var(--ink-muted); }

@@ -50,6 +50,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 .explore-switcher::-webkit-scrollbar { display: none; }
 .explore-switcher__btn {
   appearance: none;
+  flex: none;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -72,8 +73,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 @media (pointer: coarse), (max-width: 760px) {
   .explore-switcher {
     padding-inline: var(--space-3);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+    scroll-padding-inline: var(--space-3);
   }
   .explore-switcher__btn { min-height: 44px; }
 }
@@ -169,7 +169,9 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   color: var(--ink);
   box-shadow: var(--shadow);
 }
+.facts-dialog[open] { animation: dialog-in 200ms var(--ease-out) both; }
 .facts-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.facts-dialog[open]::backdrop { animation: scrim-in 200ms var(--ease-out) both; }
 .facts-dialog__head {
   display: flex;
   align-items: center;
@@ -190,8 +192,10 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   font-size: 1.35rem;
   line-height: 1;
   cursor: pointer;
+  transition: background 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
 .facts-dialog__close:hover { background: color-mix(in oklab, var(--ink) 11%, var(--panel)); }
+.facts-dialog__close:active { transform: scale(0.94); }
 .facts-dialog .explore-facts { margin: 0; padding: 1rem 1.1rem 1.2rem; border: 0; }
 
 @media (max-width: 1000px) {
@@ -202,16 +206,29 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
    shows, as the views' Explore further cards, so the tools fit a screen or
    two rather than one card each. */
 @media (max-width: 760px) {
-  .explore-gallery { grid-template-columns: 1fr; padding: var(--space-2); gap: 0; }
+  .explore-gallery {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 0;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    box-shadow: var(--surface-highlight), var(--shadow);
+    overflow: clip;
+  }
   .explore-card {
     grid-template-columns: 7rem minmax(0, 1fr);
     grid-template-rows: auto auto;
     align-content: center;
     gap: 0.15rem var(--space-3);
-    padding: var(--space-2);
-    border-radius: 12px;
+    padding: 0.7rem 0.85rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
-  .explore-card + .explore-card { border-top: 1px solid var(--rule); border-radius: 0; }
+  .explore-card:hover { transform: none; box-shadow: none; }
+  .explore-card + .explore-card { border-top: 1px solid var(--rule); }
   /* Scoped to the gallery's cards: the thumbnail class is shared with the
      overview's Explore button and the Explore further cards. */
   .explore-card > .explore-card__thumb { grid-row: 1 / span 2; align-self: center; margin: 0; border-radius: 8px; }
@@ -223,11 +240,11 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
     padding-bottom: var(--space-3);
   }
-  .explore-gallery { padding: var(--space-1) 0; }
+  .explore-gallery { padding: 0; }
   .explore-card {
     grid-template-columns: 5.5rem minmax(0, 1fr);
     gap: 0.1rem 0.65rem;
-    padding: 0.5rem 0.6rem;
+    padding: 0.65rem 0.75rem;
   }
   .explore-card > .explore-card__title { font-size: 0.875rem; line-height: 1.25; }
   .explore-card > .explore-card__desc { font-size: 0.75rem; line-height: 1.3; }
@@ -247,7 +264,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   .chart .attack-map__guide { font-size: 11px; }
 }
 .attack-map__club { cursor: pointer; outline: none; }
-.attack-map__club circle { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1; }
+.attack-map__club circle { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1; transition: stroke 140ms var(--ease-out), stroke-width 140ms var(--ease-out); }
 .attack-map__club:hover circle,
 .attack-map__club:focus-visible circle { stroke: var(--ink); stroke-width: 2; }
 
@@ -476,7 +493,7 @@ body[data-viz="mountain"] > footer { display: none; }
   }
   .ref-table tbody tr > :is(td, th) { height: 44px; }
   .races__row > :is(td, th) { height: 44px; }
-  .races__race, .races__toggle, .luck-how__title,
+  .races__race, .races__toggle,
   .accuracy__jump a, .accuracy__division { min-height: 44px; display: inline-flex; align-items: center; }
   .accuracy__bar {
     position: sticky;
@@ -518,9 +535,33 @@ body[data-viz="mountain"] > footer { display: none; }
 .chart .luck-all__dot:hover .luck-all__mark,
 .chart .luck-all__dot:focus-visible .luck-all__mark { stroke: var(--ink); stroke-width: 2; }
 /* Luck table: how the luck is measured, step by step, above the chart. */
-.luck-how { margin: 0 0 1rem; padding: 0.7rem 0.9rem; background: var(--panel-sunk); border-radius: 10px; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
-.luck-how__title { cursor: pointer; color: var(--ink); font-size: 0.875rem; font-weight: 600; }
-.luck-how__steps { display: grid; gap: 0.35rem; margin: 0.55rem 0 0; padding-left: 1.25rem; }
+.luck-how { margin: 0 0 1rem; padding: 0; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+.luck-how__title {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.luck-how__title::-webkit-details-marker { display: none; }
+.luck-how__title::after {
+  content: "";
+  flex: none;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 1.75px solid var(--ink-muted);
+  border-bottom: 1.75px solid var(--ink-muted);
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 160ms var(--ease-out);
+}
+.luck-how[open] > .luck-how__title::after { transform: translateY(0.1rem) rotate(-135deg); }
+.luck-how__steps { display: grid; gap: 0.35rem; margin: 0; padding: 0 0.9rem 0.85rem 2rem; }
 .luck-how__steps b { color: var(--ink); font-weight: 600; }
 
 /* Referee tracker (Explore + Team view tab) */
@@ -597,7 +638,7 @@ body[data-viz="mountain"] > footer { display: none; }
 .ref-vbar, .ref-divbar { display: inline-flex; align-items: center; gap: 0.45rem; justify-content: flex-end; }
 .ref-vbar__num { min-width: 2.3rem; text-align: right; }
 .ref-vbar__track { position: relative; width: 48px; height: 6px; border-radius: 999px; background: var(--panel-sunk); overflow: hidden; flex-shrink: 0; }
-.ref-vbar__fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); opacity: 0.85; }
+.ref-vbar__fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); opacity: 0.85; transform-origin: left; animation: bar-grow-x 360ms var(--ease-out) both; }
 .ref-vbar__fill--muted { background: var(--ink-faint); opacity: 0.6; }
 .ref-vbar__fill--subtle { background: var(--seq-4); opacity: 0.75; }
 .ref-divbar__track { position: relative; width: 44px; height: 4px; border-radius: 999px; background: var(--panel-sunk); overflow: hidden; flex-shrink: 0; }

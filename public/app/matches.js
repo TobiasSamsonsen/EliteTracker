@@ -416,7 +416,13 @@ function renderMatches(report) {
   const fixtures = items.filter((item) => !item.played).map((item) => item.match);
   $('#fixture-count').textContent = t('matches.count', { played: results.length, upcoming: fixtures.length });
 
-  const go = (week) => () => { state.matchesOwnOnly = false; state.matchesWeek = week; renderMatches(report); renderRace(report); };
+  const go = (week) => () => {
+    matchesSwapDir = week > state.matchesWeek ? 1 : week < state.matchesWeek ? -1 : 0;
+    state.matchesOwnOnly = false;
+    state.matchesWeek = week;
+    renderMatches(report);
+    renderRace(report);
+  };
   if (navHost) {
     if (ownRow) {
       const ownBtn = el('button', 'matches-own-toggle', t('matches.filter.ownOnly', { club: shortName(ownRow.team) }));
@@ -471,8 +477,18 @@ function renderMatches(report) {
     holder.appendChild(group);
   }
   $('#odds-legend').hidden = !fixtures.length;
+  if (matchesSwapDir) {
+    holder.style.setProperty('--swap-dir', String(matchesSwapDir));
+    holder.classList.remove('is-swap-in');
+    void holder.offsetWidth;
+    holder.classList.add('is-swap-in');
+    holder.addEventListener('animationend', () => holder.classList.remove('is-swap-in'), { once: true });
+    matchesSwapDir = 0;
+  }
   renderMatchesSidebar(report, Boolean(fixtures.length || firstUpcoming), state.matchesWeek);
 }
+
+let matchesSwapDir = 0;
 
 /* Matches bucketed by ISO week, weeks in the order the list first meets them. */
 function groupByWeek(matches) {

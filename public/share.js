@@ -148,7 +148,7 @@ function closeShareSheet() {
    Share (the browser's sheet, where it takes files) and Download; then the
    link with Copy and, where the browser has one, Share. */
 function openShareSheet({ url, title, image }, opener) {
-  shareClose?.();
+  shareClose?.({ instant: true });
   const root = el('div', 'share-sheet');
   const scrim = el('div', 'share-sheet__scrim');
   const panel = el('div', 'share-sheet__panel');
@@ -283,14 +283,29 @@ function openShareSheet({ url, title, image }, opener) {
   const release = trapFocus(panel);
   const onKey = (event) => { if (event.key === 'Escape') closeShareSheet(); };
   document.addEventListener('keydown', onKey);
-  shareClose = () => {
+  let shareClosing = false;
+  shareClose = ({ instant = false } = {}) => {
+    if (shareClosing) {
+      if (instant && root.isConnected) root.remove();
+      return;
+    }
+    shareClosing = true;
     release?.();
     document.removeEventListener('keydown', onKey);
-    root.remove();
-    for (const src of previews) URL.revokeObjectURL(src);
     shareClose = null;
-    if (typeof syncSheetLock === 'function') syncSheetLock();
-    opener?.focus();
+    const finish = () => {
+      root.remove();
+      for (const src of previews) URL.revokeObjectURL(src);
+      if (typeof syncSheetLock === 'function') syncSheetLock();
+      opener?.focus();
+    };
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (instant || reduced || panel.classList.contains('is-dismissed')) {
+      finish();
+      return;
+    }
+    root.classList.add('is-closing');
+    setTimeout(finish, 160);
   };
   scrim.addEventListener('click', () => closeShareSheet());
   close.addEventListener('click', () => closeShareSheet());

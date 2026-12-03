@@ -338,7 +338,7 @@ function matchGridCard(match, played, priced) {
   const N = 6;
   const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
   const wrap = el('div', 'match-grid');
-  wrap.appendChild(el('span', 'match-grid__axis match-grid__axis--away', `${match.away} →`));
+  wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--away'), `${match.away} →`, 12));
   const table = el('div', 'match-grid__cells');
   table.style.setProperty('--n', String(N));
   table.appendChild(el('span', 'match-grid__corner', ''));
@@ -356,7 +356,7 @@ function matchGridCard(match, played, priced) {
       table.appendChild(cell);
     }
   }
-  wrap.appendChild(el('span', 'match-grid__axis match-grid__axis--home', `↓ ${match.home}`));
+  wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--home'), `↓ ${match.home}`, 12));
   wrap.appendChild(table);
   // Beside the grid (under it on a phone): the five likeliest scores as a
   // ranked list, each with a bar on the likeliest's scale.
@@ -365,8 +365,9 @@ function matchGridCard(match, played, priced) {
   top.sort((a, b) => b.p - a.p);
   const list = el('ol', 'match-top');
   list.appendChild(el('li', 'match-top__title', t('compare.scorelines')));
-  for (const { i, j, p } of top.slice(0, 5)) {
+  top.slice(0, 5).forEach(({ i, j, p }, idx) => {
     const item = el('li', 'match-top__item');
+    item.style.setProperty('--i', String(idx));
     if (played && match.home_goals === i && match.away_goals === j) item.classList.add('is-result');
     const bar = el('span', 'match-top__bar');
     const fill = el('b', `match-top__fill match-top__fill--${i > j ? 'home' : i === j ? 'draw' : 'away'}`);
@@ -374,7 +375,7 @@ function matchGridCard(match, played, priced) {
     bar.appendChild(fill);
     item.append(el('span', 'match-top__score', `${i}–${j}`), bar, el('span', 'match-top__pct', pct(p, 1)));
     list.appendChild(item);
-  }
+  });
   const body = el('div', 'match-grid-wrap');
   body.append(wrap, list);
   card.appendChild(body);
@@ -459,12 +460,15 @@ function matchStakesCard(report, match, played) {
     if (crest) head.appendChild(crest);
     head.append(el('span', 'match-stakes__team', entry.team), el('span', 'match-stakes__band', shortBandLabel(bandObj, report)));
     row.appendChild(head);
+    const relegation = entry.band_tone === 'relegation';
+    const pWin = relegation ? entry.p_unfavourable : entry.p_favourable;
+    const pLoss = relegation ? entry.p_favourable : entry.p_unfavourable;
     if (played) {
       const isHome = String(entry.team_id) === String(match.home_id);
       const result = outcome === 'draw' ? 'draw' : (outcome === 'home') === isHome ? 'win' : 'loss';
-      const now = result === 'draw' ? entry.p_draw : result === 'win' ? entry.p_favourable : entry.p_unfavourable;
+      const now = result === 'draw' ? entry.p_draw : result === 'win' ? pWin : pLoss;
       if (now == null) continue;
-      row.classList.add(now >= entry.p_baseline ? 'is-up' : 'is-down');
+      row.classList.add((relegation ? now <= entry.p_baseline : now >= entry.p_baseline) ? 'is-up' : 'is-down');
       // One track, 0-100 %: the chance before as a tick, after as the fill.
       const track = el('div', 'match-stakes__track');
       const fill = el('b', 'match-stakes__fill');
@@ -488,11 +492,15 @@ function matchStakesCard(report, match, played) {
         node.append(el('span', 'match-stakes__tile-label', label), el('b', '', pct(p, 1)));
         return node;
       };
-      const tone = (p) => (p > entry.p_baseline + 0.005 ? 'is-up' : p < entry.p_baseline - 0.005 ? 'is-down' : '');
+      const tone = (p) => {
+        const d = p - entry.p_baseline;
+        if (Math.abs(d) <= 0.005) return '';
+        return (relegation ? d < 0 : d > 0) ? 'is-up' : 'is-down';
+      };
       tiles.appendChild(tile(t('match.now'), entry.p_baseline, 'is-now'));
-      tiles.appendChild(tile(t('match.ifWin'), entry.p_favourable, tone(entry.p_favourable)));
+      tiles.appendChild(tile(t('match.ifWin'), pWin, tone(pWin)));
       if (entry.p_draw != null) tiles.appendChild(tile(t('match.ifDraw'), entry.p_draw, tone(entry.p_draw)));
-      tiles.appendChild(tile(t('match.ifLoss'), entry.p_unfavourable, tone(entry.p_unfavourable)));
+      tiles.appendChild(tile(t('match.ifLoss'), pLoss, tone(pLoss)));
       row.appendChild(tiles);
     }
     body.appendChild(row);

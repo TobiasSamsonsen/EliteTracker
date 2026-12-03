@@ -226,11 +226,15 @@ section[data-section="team"] > .panel {
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease);
+  transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease), transform 100ms var(--ease-out);
 }
+.team-summary__own:active,
+.team-summary__compare:active { transform: scale(0.96); }
 .team-summary__own:hover,
 .team-summary__compare:hover { color: var(--ink); border-color: var(--rule-strong); }
 .team-summary__own[aria-pressed="true"] { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
+.team-summary__own-star { display: inline-flex; align-items: center; }
+.team-summary__own-star.is-pop { animation: star-pop 320ms var(--ease-spring); }
 .team-summary__own-words { margin-left: 0.1rem; }
 .team-summary__compare:focus-visible,
 .team-summary__own:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
@@ -1908,6 +1912,8 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   top: 0;
   bottom: 0;
   border-radius: 999px;
+  transform-origin: left;
+  animation: bar-grow-x 380ms var(--ease-out) both;
 }
 .disc-bar__fill--good { background: var(--outcome-good); }
 .disc-bar__fill--bad { background: var(--outcome-bad); }

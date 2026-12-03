@@ -1013,7 +1013,7 @@ function openPredict(from, focus = null) {
 }
 
 function switchView(view, { dir } = {}) {
-  closeSheet();
+  closeSheet({ instant: true });
   if (anim.playing && view !== state.activeView) animStop();
   const order = VIEW_ORDER;
   const from = order.indexOf(state.activeView);
@@ -1043,7 +1043,11 @@ function switchView(view, { dir } = {}) {
   const root = document.documentElement;
   // The old view's picture leaves from where it stood (see "Switching tab").
   root.style.setProperty('--view-scroll', `${window.scrollY}px`);
-  if (vertical) {
+  if (view === 'match' && state.activeView !== 'match') {
+    root.dataset.transition = 'drill-in';
+  } else if (state.activeView === 'match' && view !== 'match') {
+    root.dataset.transition = 'drill-out';
+  } else if (vertical) {
     root.dataset.transition = 'vertical';
     root.style.setProperty('--view-dir', inSheet(view) ? '1' : '-1');
   } else {
@@ -1492,7 +1496,7 @@ function closeAllMenus() {
   menuFocusCleanup?.();
   menuFocusCleanup = null;
   hideMenuScrim();
-  closeSheet();
+  closeSheet({ instant: true });
   syncSheetLock();
 }
 
@@ -1531,11 +1535,17 @@ function positionPopover(menu, anchor) {
 }
 
 let sheetFocusCleanup = null;
+let sheetCloseTimer = 0;
 
 function openSheet() {
   const sheet = $('#more-sheet');
   const btn = $('#more-button');
   if (!sheet) return;
+  if (sheetCloseTimer) {
+    clearTimeout(sheetCloseTimer);
+    sheetCloseTimer = 0;
+  }
+  sheet.classList.remove('is-closing');
   sheet.hidden = false;
   if (btn) btn.setAttribute('aria-expanded', 'true');
   sheetFocusCleanup = trapFocus(sheet.querySelector('.sheet__panel'));
@@ -1543,21 +1553,33 @@ function openSheet() {
   syncSheetLock();
 }
 
-function closeSheet() {
+function closeSheet({ instant = false } = {}) {
   const sheet = $('#more-sheet');
   const btn = $('#more-button');
   if (!sheet || sheet.hidden) return;
-  const hadFocus = sheet.contains(document.activeElement);
-  sheet.hidden = true;
-  if (sheetFocusCleanup) {
-    sheetFocusCleanup();
-    sheetFocusCleanup = null;
+  const finish = () => {
+    sheetCloseTimer = 0;
+    const hadFocus = sheet.contains(document.activeElement);
+    sheet.classList.remove('is-closing');
+    sheet.hidden = true;
+    if (sheetFocusCleanup) {
+      sheetFocusCleanup();
+      sheetFocusCleanup = null;
+    }
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (hadFocus) btn.focus();
+    }
+    syncSheetLock();
+  };
+  if (instant || sheet.classList.contains('is-closing') || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
+    finish();
+    return;
   }
-  if (btn) {
-    btn.setAttribute('aria-expanded', 'false');
-    if (hadFocus) btn.focus();
-  }
-  syncSheetLock();
+  sheet.classList.add('is-closing');
+  if (sheetCloseTimer) clearTimeout(sheetCloseTimer);
+  sheetCloseTimer = setTimeout(finish, 170);
 }
 
 /* ?view=grid makes any view linkable. Applied early so the first render

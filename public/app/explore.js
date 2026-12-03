@@ -181,6 +181,17 @@ function openExplore(id) {
     $('#explore-body').prepend(box);
     return box;
   };
+  if (from && id && from !== id) {
+    if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      update();
+      return;
+    }
+    const root = document.documentElement;
+    root.style.setProperty('--view-scroll', `${window.scrollY}px`);
+    root.style.setProperty('--view-dir', String(EXPLORE_ITEMS.indexOf(id) > EXPLORE_ITEMS.indexOf(from) ? 1 : -1));
+    document.startViewTransition(update);
+    return;
+  }
   const before = id ? thumb(id) : from && view(from);
   if (!before || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     update();

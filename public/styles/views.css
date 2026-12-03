@@ -205,7 +205,7 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
   }
   .grid-zones .grid-zones__corner { text-align: left; box-shadow: none; padding-left: 1.65rem; }
   .grid-zones { table-layout: fixed; }
-  .grid-zones__club, .grid-zones .grid-zones__corner { width: 42%; text-align: left; }
+  .grid-zones__club, .grid-zones .grid-zones__corner { width: 39%; text-align: left; }
   .grid-zones__open {
     display: flex;
     align-items: center;
@@ -445,6 +445,7 @@ table.standings thead th {
   border-bottom-color: var(--rule-strong);
 }
 
+table.standings tbody tr { transition: background-color 120ms var(--ease-out); }
 table.standings tbody tr:hover { background: var(--panel-sunk); }
 
 /* Sortable headers. A real button so the keyboard and screen readers get it
@@ -531,6 +532,10 @@ table.standings tbody tr.is-peeked td {
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   font-size: 0.8125rem;
+  animation: peek-in 180ms var(--ease-out) both;
+}
+#standings tbody.is-mode-swap td:not([hidden]) {
+  animation: col-fade-in 170ms var(--ease-out) both;
 }
 .table-peek__group { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .table-peek__group .team-logo { width: 16px; height: 16px; }
@@ -1747,12 +1752,11 @@ section[data-section="matches"] .matches-card .played-card.is-own {
     z-index: 12;
     margin-inline: calc(-1 * var(--gutter));
     border-inline: 0;
+    border-top: 0;
     border-radius: 0;
     padding: 0.45rem 0.85rem;
     gap: 0.25rem 0.75rem;
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    background: var(--panel);
   }
   .matches-bar__head { gap: 0.5rem; }
   .matches-bar__head h2 { font-size: 1.0625rem; }
@@ -1972,6 +1976,10 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   display: flex; flex-direction: column; align-items: stretch; gap: 0.6rem;
   background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius);
   padding: 0.9rem 1rem;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+}
+@media (hover: hover) {
+  .compare__team:hover { border-color: var(--rule-strong); transform: translateY(-1px); box-shadow: var(--shadow); }
 }
 .compare__card-main { display: flex; flex-direction: row; align-items: center; gap: 0.75rem; }
 .compare__team .team-logo { width: 48px; height: 48px; flex: none; }
@@ -2006,6 +2014,7 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   flex: none;
 }
 .compare__swap-center:hover { background: var(--panel-sunk); }
+.compare__swap-center svg.is-spinning { animation: swap-spin 260ms var(--ease-spring); }
 .compare__team-text { display: flex; flex-direction: column; align-items: flex-end; gap: 0.15rem; flex: 1; min-width: 0; }
 .compare__team-side { display: inline-flex; align-items: center; gap: 0.28rem; font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-faint); font-weight: 700; }
 .compare__team-name { font-size: 1.15rem; font-weight: 700; line-height: 1.1; }
@@ -2037,12 +2046,14 @@ section[data-section="matches"] .matches-card .played-card.is-own {
   display: flex; flex: 1 1 0; justify-content: center; align-items: baseline; gap: 0.4rem; min-width: 5rem;
   padding: 0.55rem 0.75rem; font-weight: 700; font-size: 1.05rem; font-variant-numeric: tabular-nums;
   background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  animation: col-fade-in 200ms var(--ease-out) both;
 }
 .compare__scoreline-prob { font-size: 0.8rem; font-weight: 600; color: var(--ink-muted); }
 .compare__block { margin-top: 2.25rem; padding-top: 1.75rem; border-top: 1px solid var(--rule); }
 .compare__block:first-child { margin-top: 0.75rem; padding-top: 0; border-top: 0; }
 .compare__subhead { font-size: 0.95rem; font-weight: 700; margin: 0 0 0.5rem; }
 .compare__block .odds { margin-top: 0.75rem; }
+.compare__block .odds__seg { transition: flex 340ms var(--ease-out); }
 .compare-line { fill: none; stroke-width: 2; }
 .compare-line--a { stroke: var(--home); }
 .compare-line--b { stroke: var(--away); }

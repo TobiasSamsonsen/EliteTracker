@@ -541,6 +541,8 @@ function overviewStandingsCard(report, { full = false } = {}) {
   return card;
 }
 
+let overviewSwapDir = 0;
+
 /* Top bar on Overview: inline division switch (Eliteserien | OBOS-ligaen). */
 function overviewTopBar(activeReport) {
   const bar = el('div', 'overview__bar');
@@ -560,6 +562,7 @@ function overviewTopBar(activeReport) {
     btn.append(el('span', 'overview-div-switch__name', rep.league.name), el('span', 'overview-div-switch__sub', sub));
     btn.addEventListener('click', () => {
       if (state.league === slug) return;
+      overviewSwapDir = OVERVIEW_DIVISIONS.indexOf(slug) > OVERVIEW_DIVISIONS.indexOf(state.league) ? 1 : -1;
       showDivision(slug);
       renderOverview();
     });
@@ -896,10 +899,11 @@ function overviewOwnClub() {
     const bestStake = stakes[0];
     if (bestStake) {
       const band = { label: bestStake.band_label, first: bestStake.band_first, last: bestStake.band_last, tone: bestStake.band_tone };
+      const relegation = bestStake.band_tone === 'relegation';
       const stakeEl = el('p', 'overview-own__stake', t('overview.ownStake', {
         band: bandEdgeName(band),
-        win: pct(bestStake.p_favourable, 0),
-        loss: pct(bestStake.p_unfavourable, 0),
+        win: pct(relegation ? bestStake.p_unfavourable : bestStake.p_favourable, 0),
+        loss: pct(relegation ? bestStake.p_favourable : bestStake.p_unfavourable, 0),
       }));
       stakeEl.style.setProperty('--mark', bandColor(band, count));
       matchBox.appendChild(stakeEl);
@@ -1344,10 +1348,20 @@ function renderOverview() {
   const predict = overviewPredict();
   const returningPlayer = hasPredictSession();
   if (predict && returningPlayer) blocks.push(predict);
-  if (activeReport) blocks.push(overviewDivision(activeReport));
+  let divisionNode = null;
+  if (activeReport) {
+    divisionNode = overviewDivision(activeReport);
+    blocks.push(divisionNode);
+  }
   if (predict && !returningPlayer) blocks.push(predict);
   blocks.push(overviewTools());
   body.replaceChildren(...blocks);
+  if (overviewSwapDir && divisionNode) {
+    divisionNode.style.setProperty('--swap-dir', String(overviewSwapDir));
+    divisionNode.classList.add('is-swap-in');
+    divisionNode.addEventListener('animationend', () => divisionNode.classList.remove('is-swap-in'), { once: true });
+  }
+  overviewSwapDir = 0;
 }
 
 /* The Explore tools on both desktop and mobile: ordered by strongest

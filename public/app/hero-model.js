@@ -307,7 +307,8 @@ function scoreResult(report, match, eve) {
   let shift = null;
   for (const entry of entries) {
     const won = outcome === 'draw' ? null : (outcome === 'home_win') === (String(entry.team_id) === String(match.home_id));
-    const is = won == null ? entry.p_draw : won ? entry.p_favourable : entry.p_unfavourable;
+    const relegation = entry.band_tone === 'relegation';
+    const is = won == null ? entry.p_draw : (won !== relegation) ? entry.p_favourable : entry.p_unfavourable;
     if (is == null) continue;
     const move = Math.abs(is - entry.p_baseline);
     if (!shift || move > shift.move) {

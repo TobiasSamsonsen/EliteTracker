@@ -60,13 +60,22 @@ function closeScenario({ restore = true } = {}) {
   const { root, trigger, untrap, onKey } = scenarioState;
   if (!root) return;
   scenarioState.token += 1;
-  root.remove();
-  document.body.classList.remove('has-scenario');
   document.removeEventListener('keydown', onKey);
   untrap?.();
   Object.assign(scenarioState, { root: null, trigger: null, untrap: null, onKey: null });
   scenarioUrl(null);
-  if (restore && trigger?.isConnected) trigger.focus({ preventScroll: true });
+  const finish = () => {
+    root.remove();
+    if (!scenarioState.root) document.body.classList.remove('has-scenario');
+    if (restore && trigger?.isConnected) trigger.focus({ preventScroll: true });
+  };
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!restore || reduced || root.querySelector('.scenario__panel.is-dismissed')) {
+    finish();
+    return;
+  }
+  root.classList.add('is-closing');
+  setTimeout(finish, 160);
 }
 
 function openScenario(report, teamId, position, trigger = null) {
