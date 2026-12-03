@@ -1030,14 +1030,14 @@ section[data-section="overview"] > .panel {
      one slim 40px bar, dot and name on one line. The round goes; the sentence
      right under the switch already says how far the season has come. */
   .overview-div-switch {
-    height: 40px;
+    height: auto;
     padding: 2px;
     background: var(--panel-sunk);
   }
   .overview-div-switch__btn {
     grid-template-columns: auto auto;
     column-gap: 0.45rem;
-    min-height: 0;
+    min-height: 44px;
     padding: 0 0.5rem;
     border-radius: 7px;
   }
