@@ -580,7 +580,8 @@ function renderHero(report) {
       btn.setAttribute('aria-pressed', String(s === report.league.season));
       if (s === report.league.season) btn.setAttribute('aria-current', 'true');
       btn.addEventListener('click', () => {
-        closeAllMenus();
+        if (PHONE_SHEETS.matches && typeof dismissOverlay === 'function') dismissOverlay(closeAllMenus);
+        else closeAllMenus();
         if (s !== state.season) loadSeason(s);
       });
       seasonMenu.appendChild(btn);

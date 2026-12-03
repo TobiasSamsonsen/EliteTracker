@@ -701,7 +701,7 @@ function animSetPlayButtons(playing) {
     const button = $(`#${view}-anim-play`);
     const on = playing && view === animView();
     button.setAttribute('aria-pressed', String(on));
-    button.querySelector('.grid-anim-btn__icon').textContent = on ? '■' : '▶';
+    button.querySelector('.grid-anim-btn__icon').replaceChildren(uiIcon(on ? 'stop' : 'play', 12));
     const label = button.querySelector('.grid-anim-btn__label');
     label.dataset.i18n = on ? 'anim.stop' : 'anim.play';
     label.textContent = t(label.dataset.i18n);

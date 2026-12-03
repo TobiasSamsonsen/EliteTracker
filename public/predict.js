@@ -496,9 +496,10 @@
     oddsBar.setAttribute('aria-hidden', 'true');
     const range = h('input', { type: 'range', class: 'pcard__range', attrs: { 'aria-label': t('predict.slider.label', { home: info.home, away: info.away }) } });
     const drawRange = h('input', { type: 'range', class: 'pcard__range pcard__range--draw' });
+    const loupe = h('div', { class: 'pcard__loupe', attrs: { 'aria-hidden': 'true' } });
     const set = (attrs) => Object.entries(attrs).forEach(([k, v]) => { range[k] = v; });
     const api = {
-      control: h('div', { class: 'pslider' }, oddsBar, range, drawRange),
+      control: h('div', { class: 'pslider' }, loupe, oddsBar, range, drawRange),
       oddsBar,
       range,
       get pos() { return pos; },
@@ -509,6 +510,7 @@
       paint() {
         const p = percentsOf(pos);
         const all = paintBar(oddsBar, p);
+        loupe.textContent = `${p[0]} % · ${p[1]} % · ${p[2]} %`;
         const valueText = t('predict.slider.value', { h: p[0], d: p[1], a: p[2] });
         if (pos.p) {
           set({ min: FREE_MIN, max: 100 - FREE_MIN - p[1], step: 1 });
@@ -947,14 +949,14 @@
     const nav = h('div', { class: 'pnav' },
       h('div', { class: 'pnav__league' }, leagueSwitch(render)),
       h('div', { class: 'pnav__round' },
-        h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at <= 0, attrs: { 'aria-label': t('predict.round.prev') }, on: { click: () => go(at - 1) } }, '‹'),
+        h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at <= 0, attrs: { 'aria-label': t('predict.round.prev') }, on: { click: () => go(at - 1) } }, typeof uiIcon === 'function' ? uiIcon('chevron-left', 16) : '‹'),
         h('div', { class: 'pnav__titles' },
           h('h3', { class: 'pnav__title' }, t('predict.round', { n: round.round }), h('span', { class: 'pnav__caret', attrs: { 'aria-hidden': 'true' } })),
           h('span', { class: 'pnav__dates' }, roundDates(round.closes, round.last || round.closes)),
           statusLine(round),
           pickButton({ cls: 'pnav__pick', label: t('predict.round.pick'), text: '', value: at,
             options: () => leagueRounds(S.league).map((r, i) => ({ value: i, text: roundOptionText(r) })), onPick: go })),
-        h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at >= rounds.length - 1, attrs: { 'aria-label': t('predict.round.next') }, on: { click: () => go(at + 1) } }, '›')),
+        h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at >= rounds.length - 1, attrs: { 'aria-label': t('predict.round.next') }, on: { click: () => go(at + 1) } }, typeof uiIcon === 'function' ? uiIcon('chevron-right', 16) : '›')),
       h('div', { class: 'pnav__side' }, Object.assign(statusBadge(round), { id: 'predict-badge' }),
         status === 'open' || status === 'live' || status === 'partial' ? h('div', { id: 'predict-ring', class: 'pnav__ring' }) : null));
     root.append(nav);
@@ -1468,7 +1470,8 @@
        faster the closer. */
     function autoscroll() {
       const top = (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--predict-top')) || 0) + 56;
-      const bottom = window.innerHeight - (matchMedia('(max-width: 760px)').matches ? 52 : 0) - 56;
+      const barH = matchMedia('(max-width: 760px)').matches ? (document.getElementById('mobilebar')?.offsetHeight || 56) : 0;
+      const bottom = window.innerHeight - barH - 56;
       const speed = drag.y < top ? -(top - drag.y) : drag.y > bottom ? drag.y - bottom : 0;
       if (!speed) return;
       window.scrollBy(0, Math.max(-18, Math.min(18, speed / 3)));

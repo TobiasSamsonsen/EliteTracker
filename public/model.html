@@ -25,9 +25,17 @@
   html[data-lang="no"] body [lang="en"],
   html[data-lang="en"] body [lang="nb"] { display: none !important; }
 
-  .doc { max-width: 54rem; padding-block: 1.25rem 4rem; }
-  .doc__top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
-  .doc__top a { color: var(--ink-muted); text-decoration: none; font-weight: 600; }
+  .doc { max-width: 54rem; padding-block: 0 4rem; }
+  body { padding-bottom: env(safe-area-inset-bottom, 0px) !important; }
+  .doc__top {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    min-height: 48px; padding-block: 0.35rem;
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .doc__top a { color: var(--ink-muted); text-decoration: none; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
   .doc__top a:hover { color: var(--ink); }
   .doc__head { margin-top: 2.25rem; }
   .doc h1 { font-size: clamp(2rem, 6vw, 2.75rem); margin: 0.5rem 0 0.9rem; }
@@ -108,7 +116,7 @@
   .box__stat-lbl { font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.2rem; }
   @media (max-width: 600px) { .box__stats { grid-template-columns: 1fr; } }
 
-  .eq { overflow-x: auto; overflow-y: hidden; margin: 0.9rem 0; padding: 0.15rem 0; }
+  .eq { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; margin: 0.9rem 0; padding: 0.15rem 0; }
   .eq math { font-size: 1.15em; }
   .eq > * + * { margin-top: 0.6rem; }
   /* Equations that stand side by side on a wide screen, each its own line
@@ -116,8 +124,8 @@
   .eq__row { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.6rem 2em; }
   /* Still too wide for the screen: the box scrolls, and a faded edge says
      which way there is more (model.js sets the classes). */
-  .eq.is-clipped-end { mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
-  .eq.is-clipped-start { mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+  .eq.is-clipped-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+  .eq.is-clipped-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
   .eq.is-clipped-start.is-clipped-end { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
   .eq:focus-visible { outline: 2px solid var(--home); outline-offset: 2px; }
 
@@ -201,7 +209,7 @@
 <body>
 <main class="shell doc">
   <nav class="doc__top">
-    <a href="/?view=model">← EliteTracker</a>
+    <a class="has-ui-arrow" href="/?view=model"><svg class="ui-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg>EliteTracker</a>
     <div class="switch" role="group" aria-label="Språk / Language">
       <button type="button" data-lang="no" aria-pressed="true">NO</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -241,7 +249,7 @@
       </li>
     </ul>
   </nav>
-  <a class="toc-jump" href="#innhold" hidden><span aria-hidden="true">↑</span><span lang="nb">Innhold</span><span lang="en">Contents</span></a>
+  <a class="toc-jump" href="#innhold" hidden><svg class="ui-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg><span lang="nb">Innhold</span><span lang="en">Contents</span></a>
 
   <!-- ================================================================ -->
   <section id="kort">
@@ -249,16 +257,16 @@
 
     <div class="flow" aria-hidden="true">
       <div class="flow__node"><span lang="nb">Resultater, xG og markedsverdier</span><span lang="en">Results, xG and squad values</span></div>
-      <div class="flow__arrow">→</div>
+      <div class="flow__arrow" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
       <div class="flow__pair">
         <div class="flow__node flow__node--model"><span lang="nb">Styrkerating (Elo)</span><span lang="en">Strength rating (Elo)</span></div>
         <div class="flow__node flow__node--model"><span lang="nb">Målmodell</span><span lang="en">Goals model</span></div>
       </div>
-      <div class="flow__arrow">→</div>
+      <div class="flow__arrow" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
       <div class="flow__node"><span lang="nb">Odds for hver kamp</span><span lang="en">Odds for every match</span></div>
-      <div class="flow__arrow">→</div>
+      <div class="flow__arrow" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
       <div class="flow__node"><span lang="nb">50&nbsp;000 simulerte sesonger</span><span lang="en">50,000 simulated seasons</span></div>
-      <div class="flow__arrow">→</div>
+      <div class="flow__arrow" aria-hidden="true"><svg class="ui-ico" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></div>
       <div class="flow__node"><span lang="nb">Sjanser i tabellen</span><span lang="en">Chances in the table</span></div>
     </div>
 
@@ -694,7 +702,7 @@
   </section>
 
   <footer class="doc__foot">
-    <a href="/?view=model"><span lang="nb">← Tilbake til modellkortet</span><span lang="en">← Back to the model card</span></a>
+    <a class="has-ui-arrow" href="/?view=model"><svg class="ui-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg><span lang="nb">Tilbake til modellkortet</span><span lang="en">Back to the model card</span></a>
   </footer>
 </main>
 <script src="/thumbs.js" defer></script>

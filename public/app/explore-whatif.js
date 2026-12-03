@@ -361,7 +361,7 @@ function renderWhatIf(report, body) {
   bar.type = 'button';
   // The bar's text says what the changes did; its end says where a tap goes.
   const barText = el('span', 'whatif__bar-text');
-  const barGo = el('span', 'whatif__bar-go', t('whatif.barGo'));
+  const barGo = setArrowLabel(el('span', 'whatif__bar-go'), t('whatif.barGo'), 14);
   barGo.setAttribute('aria-hidden', 'true');
   bar.append(barText, barGo);
   const impact = el('section', 'whatif__impact');
@@ -378,13 +378,43 @@ function renderWhatIf(report, body) {
   // reader was in the matches; the table's "back" button returns there.
   let backTo = null;
   bar.addEventListener('click', () => {
+    if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches) {
+      setMobileTab('table');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     backTo = window.scrollY;
     impact.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   const goBack = () => {
+    if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches) {
+      setMobileTab('matches');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (backTo != null) window.scrollTo({ top: backTo, behavior: 'smooth' });
     else list.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const mobileTabs = el('div', 'whatif-mobile-tabs');
+  const mobileSwitch = el('div', 'switch');
+  mobileSwitch.setAttribute('role', 'group');
+  const mMatchesBtn = el('button', '', t('whatif.tab.matches'));
+  mMatchesBtn.type = 'button';
+  mMatchesBtn.setAttribute('aria-pressed', 'true');
+  const mTableBtn = el('button', '', t('whatif.tab.table'));
+  mTableBtn.type = 'button';
+  mTableBtn.setAttribute('aria-pressed', 'false');
+  const setMobileTab = (tab) => {
+    wrap.dataset.mobileTab = tab;
+    mMatchesBtn.setAttribute('aria-pressed', String(tab === 'matches'));
+    mTableBtn.setAttribute('aria-pressed', String(tab === 'table'));
+  };
+  mMatchesBtn.addEventListener('click', () => setMobileTab('matches'));
+  mTableBtn.addEventListener('click', () => setMobileTab('table'));
+  mobileSwitch.append(mMatchesBtn, mTableBtn);
+  mobileTabs.appendChild(mobileSwitch);
+  wrap.dataset.mobileTab = 'matches';
+  wrap.prepend(mobileTabs);
   // The summary bar sits above the phone's tab bar, whatever height that has.
   const tabs = $('#mobilebar');
   wrap.style.setProperty('--whatif-bar-bottom', `${tabs && getComputedStyle(tabs).display !== 'none' ? tabs.offsetHeight : 0}px`);
@@ -449,7 +479,7 @@ function renderWhatIf(report, body) {
     }
     impact.appendChild(head);
     // On a phone, where the table is below the matches: the way back up.
-    const back = el('button', 'whatif-back', t('whatif.backToMatches'));
+    const back = setArrowLabel(el('button', 'whatif-back'), t('whatif.backToMatches'), 14);
     back.type = 'button';
     back.addEventListener('click', goBack);
     impact.appendChild(back);
@@ -482,6 +512,7 @@ function renderWhatIf(report, body) {
     barText.textContent = line;
     bar.setAttribute('aria-label', `${line} ${t('whatif.barGo')}`);
     bar.classList.toggle('is-quiet', !locks.size);
+    mTableBtn.textContent = locks.size ? `${t('whatif.tab.table')} (${locks.size})` : t('whatif.tab.table');
 
     const table = el('table', 'whatif-table');
     const headRow = el('tr');

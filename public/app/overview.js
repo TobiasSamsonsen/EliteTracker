@@ -389,7 +389,8 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
     : onOpen;
   if (typeof linkToMatch === 'function') linkToMatch(block, match.match_id);
   const head = overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction);
-  const chevron = el('span', 'overview-match__chevron', '›');
+  const chevron = el('span', 'overview-match__chevron');
+  chevron.appendChild(uiIcon('chevron-right', 15));
   chevron.setAttribute('aria-hidden', 'true');
   head.appendChild(chevron);
   block.appendChild(head);
@@ -479,7 +480,7 @@ function overviewStandingsCard(report, { full = false } = {}) {
   const card = el('div', 'overview-card overview-standings');
   const head = overviewCardHead(t('tab.table'), full ? t('overview.tableFinal') : live ? t('overview.standingsCaption') : t('overview.tableFinal'),
     () => openDivisionView(slug, 'table'));
-  const fullBtn = el('button', 'overview-card__action', t('overview.fullTable'));
+  const fullBtn = setArrowLabel(el('button', 'overview-card__action'), t('overview.fullTable'), 14);
   fullBtn.type = 'button';
   fullBtn.addEventListener('click', () => openDivisionView(slug, 'table'));
   head.append(fullBtn);
@@ -656,11 +657,33 @@ function overviewDivision(report) {
   const races = live ? overviewRaces(report) : overviewOutcomes(report);
   const topCards = [];
   if (lead) topCards.push(lead);
-  for (const entry of races) topCards.push(overviewRaceCard(report, entry, !live));
-  if (topCards.length) {
+  const raceCards = races.map((entry) => overviewRaceCard(report, entry, !live));
+  if (lead || raceCards.length) {
     const row = el('div', 'overview__top-row');
-    row.dataset.count = String(topCards.length);
-    for (const card of topCards) row.appendChild(card);
+    row.dataset.count = String((lead ? 1 : 0) + raceCards.length);
+    if (lead) row.appendChild(lead);
+    if (raceCards.length) {
+      const secWrap = el('div', 'overview__secondary-races');
+      const track = el('div', 'overview__races-track');
+      for (const card of raceCards) track.appendChild(card);
+      secWrap.appendChild(track);
+      if (raceCards.length > 1) {
+        const dots = el('div', 'overview__races-dots');
+        dots.setAttribute('aria-hidden', 'true');
+        const dotEls = raceCards.map((_, i) => {
+          const d = el('span', `overview__races-dot${i === 0 ? ' is-active' : ''}`);
+          dots.appendChild(d);
+          return d;
+        });
+        track.addEventListener('scroll', () => {
+          const w = track.clientWidth || 1;
+          const idx = Math.max(0, Math.min(dotEls.length - 1, Math.round(track.scrollLeft / w)));
+          dotEls.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+        }, { passive: true });
+        secWrap.appendChild(dots);
+      }
+      row.appendChild(secWrap);
+    }
     group.appendChild(row);
   }
 
@@ -692,7 +715,8 @@ function overviewTile(title, fact, go, className = '') {
   const text = el('span', 'overview-link__text');
   text.append(el('span', 'overview-link__title', title));
   if (fact) text.append(el('span', 'overview-link__fact', fact));
-  const arrow = el('span', 'overview-link__arrow', '→');
+  const arrow = el('span', 'overview-link__arrow');
+  arrow.appendChild(uiIcon('arrow-right', 15));
   arrow.setAttribute('aria-hidden', 'true');
   button.append(text, arrow);
   button.addEventListener('click', go);
@@ -1331,7 +1355,7 @@ function renderOverview() {
 function overviewTools() {
   const tools = el('div', 'overview__division overview__explore');
   const head = el('div', 'overview__division-head');
-  const all = el('button', 'team-mini__full', t('overview.allTools'));
+  const all = setArrowLabel(el('button', 'team-mini__full'), t('overview.allTools'), 14);
   all.type = 'button';
   all.addEventListener('click', () => switchView('explore'));
   head.append(el('h2', 'overview__division-name', t('overview.tools')), all);

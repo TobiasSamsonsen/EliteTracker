@@ -13,7 +13,7 @@
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
   opacity: 0;
   transition: opacity 0.1s var(--ease);
-  max-width: 240px;
+  max-width: min(calc(100vw - 24px), 340px);
 }
 
 #tooltip[data-show="true"] { opacity: 1; }
@@ -105,7 +105,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius);
   padding: 0.35rem 0.9rem;
-  min-height: 40px;
+  min-height: 44px;
   cursor: pointer;
 }
 .status__retry:hover { border-color: var(--ink-faint); }
@@ -585,34 +585,29 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   /* A tighter masthead on small screens. Theme and language are in the More
      sheet on a phone, so the settings button goes: the mark, the name and the
      division and season pill get the bar to themselves. */
-  .masthead__inner { gap: 0.7rem 1rem; min-height: 0; padding-block: 0.7rem; }
+  .masthead__inner { gap: 0.5rem 0.75rem; height: 52px; min-height: 52px; padding-block: 0; }
   #settings-btn { display: none; }
   .wordmark { font-size: 0.95rem; }
   .masthead__views .switch button { padding: 0.3rem 0.5rem; font-size: 0.75rem; }
 
-}
-
-@media (max-width: 480px) {
-  /* A phone has no width to spare on margins: the page gutter costs 32px of a
-     375px screen, which is most of a table column. */
-  :root { --gutter: 0.75rem; }
-
-  /* A view's panel runs edge to edge, as an app's sheet does: a card inside
-     a card cost the cards in it (the overview's races, a club's figures) the
-     gutter twice over. Rules above and below still part it from the page. */
-  /* Not Overview and the club page: their panel is flattened away, so their
-     cards keep the page gutter instead of touching the screen edge. */
+  /* A view's panel runs edge to edge on phones (<=760px), as an app's sheet
+     does: a card inside a card cost the cards in it the gutter twice over.
+     Not Overview, Team, or Match: their panel is flattened away. */
   main section:not([data-section="overview"], [data-section="team"], [data-section="match"]) .panel {
     margin-inline: calc(-1 * var(--gutter));
     border-inline: 0;
     border-radius: 0;
     box-shadow: none;
   }
-  /* Where the hero is empty (the views listed under "The league hero only
-     where it is the page's own story"), the panel starts under the masthead,
-     as Explore's does, not a strip of page below it: the empty hero gives
-     back #content's gap. */
-  body:is([data-view="overview"], [data-view="team"], [data-view="ladder"], [data-view="compare"], [data-view="model"], [data-view="explore"]) #content > .hero { margin-bottom: -1rem; }
+  /* Where the hero is empty, the view starts flush below the masthead. */
+  body:is([data-view="overview"], [data-view="team"], [data-view="match"], [data-view="grid"], [data-view="ladder"], [data-view="compare"], [data-view="model"], [data-view="explore"], [data-view="predict"]) #content > .hero { margin-bottom: -1rem; }
+  body:is([data-view="grid"], [data-view="ladder"], [data-view="compare"], [data-view="predict"], [data-view="explore"]:not([data-viz=""])) #content { padding-top: 0; }
+}
+
+@media (max-width: 480px) {
+  /* A phone has no width to spare on margins: the page gutter costs 32px of a
+     375px screen, which is most of a table column. */
+  :root { --gutter: 0.75rem; }
 
   /* Less generous panel padding so the wide tables and controls get the
      maximum usable width on small phones. */

@@ -266,20 +266,20 @@ section[data-section="team"] > .panel {
 
   .team-summary .team-summary__header {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas:
-      "back crest name name"
-      "rating rating rating actions";
+      "crest name actions"
+      "rating rating actions";
     align-items: center;
-    gap: 0.5rem 0.5rem;
+    gap: 0.45rem 0.65rem;
   }
-  .team-summary__header > .team-back { grid-area: back; min-width: 44px; min-height: 44px; width: 44px; height: 44px; }
-  .team-summary__header > .team-logo--large { grid-area: crest; width: 36px; height: 36px; }
+  #team-content .team-back { display: none; }
+  .team-summary__header > .team-logo--large { grid-area: crest; width: 40px; height: 40px; }
   .team-summary__header .team-summary__name-block { display: contents; }
   .team-summary__header .team-summary__name {
     grid-area: name;
-    font-size: 1.125rem;
-    line-height: 1.15;
+    font-size: 1.5rem;
+    line-height: 1.2;
     white-space: normal;
     overflow-wrap: normal; /* whole words only: fitClubName (team.js) sizes a long word to fit */
     word-break: normal;
@@ -289,16 +289,26 @@ section[data-section="team"] > .panel {
   }
   .team-summary__header .team-summary__actions {
     grid-area: actions;
-    flex-direction: row;
+    flex-direction: column;
     align-self: center;
     justify-self: end;
     margin: 0;
-    gap: 0.35rem;
+    gap: 0.3rem;
   }
   .team-summary__header .team-summary__rating-block {
     grid-area: rating;
-    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.45rem;
     margin-left: 0;
+  }
+  .team-summary__header .team-summary__rating-pos {
+    line-height: 1.2;
+  }
+  .team-summary__header .team-summary__form {
+    flex-basis: 100%;
+    margin-top: 0.1rem;
   }
   .team-summary__header .team-summary__rating { font-size: 2rem; }
   .team-summary__header .team-summary__trend { font-size: 2rem; }
@@ -724,7 +734,20 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   .team-match__label { grid-area: opp; align-self: end; }
   .team-match__date { grid-area: date; align-self: start; font-size: 0.75rem; }
   .team-match__result, .team-match__odds { grid-area: result; }
-  .team-match__odds { width: 8.5rem; }
+  .team-match__odds { width: 6.75rem; }
+  .team-mini__row, .stake__who { min-height: 44px; display: inline-flex; align-items: center; }
+  .season-row-head { display: none; }
+  .season-row-compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.75rem;
+    min-height: 48px;
+    padding: 0.6rem 0.75rem;
+  }
+  .season-row-compact__season { width: auto; min-width: 0; }
+  .season-row-compact__main { grid-column: 1 / -1; justify-content: space-between; min-width: 0; gap: 0.5rem; }
+  .season-row-compact__rating { min-width: 0; flex: 1 1 auto; justify-content: flex-end; }
+  .season-row-compact__change { min-width: 3.5rem; }
   .team-match__xg { display: none; }
   .team-section__header:has(.team-match__legend) { flex-wrap: wrap; row-gap: 0.4rem; }
   .team-match__legend { flex-basis: 100%; }
@@ -735,6 +758,32 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   }
   /* Right-aligned, so the scores end under the end of the odds bar they belong to. */
   .team-match__lines { grid-area: lines; margin-top: 0.35rem; justify-content: flex-end; }
+  .team-fc-fixtures .team-match {
+    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
+    grid-template-areas:
+      "venue crest opp"
+      "venue crest date"
+      "result result result";
+    row-gap: 0.25rem;
+  }
+  .team-fc-fixtures .team-match--lines {
+    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
+    grid-template-areas:
+      "venue crest opp"
+      "venue crest date"
+      "result result result"
+      "lines lines lines";
+  }
+  .team-fc-fixtures .team-match__odds {
+    width: 100%;
+    margin-top: 0.35rem;
+  }
+  .team-fc-fixtures .team-match__odds .odds { height: 0.5625rem; }
+  .team-fc-fixtures .team-match__pcts { font-size: 0.8125rem; }
+  .team-fc-fixtures .team-match__lines {
+    margin-top: 0.3rem;
+    justify-content: flex-start;
+  }
 }
 
 /* Matches: a part-played week puts a clean sentence-case heading over its results and fixtures. */
@@ -1602,8 +1651,8 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
   .team-mini .team-mini__row .team-mini__extra { display: none; }
   .team-mini__row { grid-template-columns: 1.5rem minmax(0, 1fr) 2rem 2.5rem 2.75rem; }
   .team-overview .team-card .team-match__odds { width: 11rem; }
+  .team-hub__links { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 }
-.team-hub__links { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 
 /* ---------- team discipline tab ------------------------------------ */
 

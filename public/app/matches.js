@@ -376,6 +376,28 @@ function renderMatches(report) {
   holder.replaceChildren();
   if (navHost) navHost.replaceChildren();
   const { timeline, weeks, byWeek, firstUpcoming, current, index } = matchesTimeline(report);
+  if (holder && !holder.dataset.weekSwipe) {
+    holder.dataset.weekSwipe = '1';
+    let sx = 0; let sy = 0; let active = false;
+    holder.addEventListener('touchstart', (e) => {
+      if (typeof PHONE_SHEETS === 'undefined' || !PHONE_SHEETS.matches || e.touches.length !== 1) return;
+      if (e.target.closest('.odds, button')) return;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+      active = true;
+    }, { passive: true });
+    holder.addEventListener('touchend', (e) => {
+      if (!active || !e.changedTouches.length) return;
+      active = false;
+      const dx = e.changedTouches[0].clientX - sx;
+      const dy = Math.abs(e.changedTouches[0].clientY - sy);
+      if (Math.abs(dx) > 55 && Math.abs(dx) > dy * 1.5) {
+        const cur = matchesTimeline(state.reports[state.league]);
+        const next = Math.max(0, Math.min(cur.weeks.length - 1, cur.index + (dx < 0 ? 1 : -1)));
+        if (next !== cur.index) { state.matchesWeek = next; renderMatches(state.reports[state.league]); }
+      }
+    }, { passive: true });
+  }
   if (!timeline.length) {
     $('#fixture-count').textContent = '';
     holder.appendChild(el('p', 'muted', t('played.empty')));
@@ -414,7 +436,7 @@ function renderMatches(report) {
     // Turn the week label into a clickable picker (pick-menu.js) to jump to any week.
     const labelSpan = pager.querySelector('.played-nav__label');
     if (labelSpan && typeof openPickMenu === 'function') {
-      const pickBtn = el('button', 'played-nav__label played-nav__pick', `${labelSpan.textContent} ▾`);
+      const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
       pickBtn.type = 'button';
       pickBtn.setAttribute('aria-label', t('matches.pickWeek'));
       pickBtn.addEventListener('click', () => {
@@ -472,8 +494,8 @@ function groupByWeek(matches) {
    missing handler disables that side. */
 function pageNav(label, onPrev, onNext, [prevText, nextText] = [t('played.prev'), t('played.next')]) {
   const nav = el('div', 'played-nav');
-  const prev = el('button', 'played-nav__btn', prevText);
-  const next = el('button', 'played-nav__btn', nextText);
+  const prev = setArrowLabel(el('button', 'played-nav__btn'), prevText, 14);
+  const next = setArrowLabel(el('button', 'played-nav__btn'), nextText, 14);
   for (const [button, handler] of [[prev, onPrev], [next, onNext]]) {
     button.type = 'button';
     button.disabled = !handler;

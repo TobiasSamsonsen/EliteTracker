@@ -258,6 +258,9 @@ function mountainScene(canvas) {
   const controls = new THREE.OrbitControls(camera, canvas);
   controls.enableDamping = true;
   controls.dampingFactor = 0.08;
+  controls.minDistance = 12;
+  controls.maxDistance = 120;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04;
   // Orbit around the mountain and zoom in/out only; no panning the view
   // around, on desktop or mobile alike.
   controls.enablePan = false;
@@ -299,7 +302,7 @@ function mountainScene(canvas) {
   canvas.addEventListener('pointerdown', (event) => { downAt = [event.clientX, event.clientY]; });
   canvas.addEventListener('pointermove', (event) => { if (event.buttons) hideTooltip(); else hover(event); });
   canvas.addEventListener('pointerup', (event) => {
-    if (downAt && Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) < 5) hover(event);
+    if (downAt && Math.hypot(event.clientX - downAt[0], event.clientY - downAt[1]) < 12) hover(event);
   });
   canvas.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') hideTooltip(); });
   return s;

@@ -228,6 +228,141 @@ function shareText(p) {
    eliminated clubs beyond the featured set use a quiet muted grey. */
 const raceColour = (index) => (index < 8 ? `var(--race-${index + 1})` : 'var(--ink-faint)');
 
+/* Touch-first SVG chart scrub helper: tap locks a point, horizontal drag scrubs
+   with axis lock while vertical drag still scrolls the page, and touch lift keeps
+   the readout pinned until a tap outside. */
+function attachChartScrub(overlay, { onMove, onEnd }) {
+  if (!overlay) return;
+  overlay.style.touchAction = 'pan-y';
+  let startX = 0;
+  let startY = 0;
+  let scrubbing = false;
+  let touchPinned = false;
+  overlay.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch') {
+      startX = event.clientX;
+      startY = event.clientY;
+      scrubbing = false;
+      touchPinned = true;
+      onMove(event);
+    }
+  });
+  overlay.addEventListener('pointermove', (event) => {
+    if (event.pointerType === 'touch') {
+      if (!touchPinned) return;
+      const dx = Math.abs(event.clientX - startX);
+      const dy = Math.abs(event.clientY - startY);
+      if (!scrubbing && dx > 8 && dx > dy) {
+        scrubbing = true;
+        try { overlay.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+      }
+      if (scrubbing) {
+        event.preventDefault();
+        onMove(event);
+      }
+      return;
+    }
+    onMove(event);
+  });
+  overlay.addEventListener('pointerup', (event) => {
+    if (event.pointerType === 'touch') { scrubbing = false; return; }
+  });
+  overlay.addEventListener('pointerleave', (event) => {
+    if (event.pointerType !== 'touch') onEnd();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'touch' && touchPinned && !overlay.contains(event.target)) {
+      touchPinned = false;
+      onEnd();
+    }
+  }, { passive: true });
+}
+
+/* Unified crisp geometric inline SVG icons (replacing font-dependent text arrows). */
+const UI_ICON_PATHS = {
+  'arrow-right': '<path d="M3 8h10M9 4l4 4-4 4"/>',
+  'arrow-left': '<path d="M13 8H3M7 4L3 8l4 4"/>',
+  'arrow-up': '<path d="M8 13V3M4 7l4-4 4 4"/>',
+  'arrow-down': '<path d="M8 3v10M4 9l4 4 4-4"/>',
+  'chevron-right': '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  'chevron-left': '<path d="M10 3.5L5.5 8 10 12.5"/>',
+  swap: '<path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3"/>',
+  play: '<path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor" stroke="none"/>',
+  stop: '<rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/>',
+  star: '<path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6z"/>',
+  'star-filled': '<path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6z" fill="currentColor"/>',
+};
+function uiIcon(name, size = 14) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('class', `ui-ico ui-ico--${name}`);
+  svg.innerHTML = UI_ICON_PATHS[name] || '';
+  return svg;
+}
+function setArrowLabel(node, text, size = 14) {
+  const str = String(text || '');
+  const lead = { '← ': 'arrow-left', '↑ ': 'arrow-up', '↓ ': 'arrow-down' };
+  const trail = { ' →': 'arrow-right', ' ↓': 'arrow-down', ' ↑': 'arrow-up' };
+  for (const [prefix, icon] of Object.entries(lead)) {
+    if (str.startsWith(prefix)) {
+      node.classList.add('has-ui-arrow');
+      node.replaceChildren(uiIcon(icon, size), document.createTextNode(str.slice(prefix.length)));
+      return node;
+    }
+  }
+  for (const [suffix, icon] of Object.entries(trail)) {
+    if (str.endsWith(suffix)) {
+      node.classList.add('has-ui-arrow');
+      node.replaceChildren(document.createTextNode(str.slice(0, -suffix.length)), uiIcon(icon, size));
+      return node;
+    }
+  }
+  node.textContent = str;
+  return node;
+}
+
+/* Pinned inline readout card for touch chart inspection (replaces hover-only
+   floating tooltips and prevents first-tap accidental navigation). */
+function chartReadoutBar(hintText) {
+  const bar = el('div', 'chart-readout');
+  bar.setAttribute('aria-live', 'polite');
+  const body = el('div', 'chart-readout__body', hintText || '');
+  const action = el('button', 'chart-readout__action');
+  action.type = 'button';
+  action.hidden = true;
+  bar.append(body, action);
+  return {
+    el: bar,
+    set(html, { actionLabel = null, onAction = null } = {}) {
+      body.innerHTML = html;
+      if (actionLabel && onAction) {
+        setArrowLabel(action, actionLabel, 13);
+        action.onclick = onAction;
+        action.hidden = false;
+      } else {
+        action.hidden = true;
+        action.onclick = null;
+      }
+      bar.classList.add('is-active');
+    },
+    clear() {
+      body.textContent = hintText || '';
+      action.hidden = true;
+      action.onclick = null;
+      bar.classList.remove('is-active');
+    },
+  };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,

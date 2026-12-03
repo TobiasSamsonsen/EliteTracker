@@ -141,6 +141,20 @@ CHECK_JS = r"""(phone) => {
         if (!seen.has(key)) { seen.add(key); out.small.push(key); }
       }
     }
+    // 4. Mobile-first guards: >=16px inputs (iOS zoom) and active switcher pill visibility.
+    for (const inp of document.querySelectorAll('input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"])')) {
+      if (!shown(inp) || inp.closest('[hidden], [inert], .visually-hidden')) continue;
+      const fs = parseFloat(getComputedStyle(inp).fontSize) || 16;
+      if (fs < 15.5) out.small.push(describe(inp) + ' font-size=' + fs.toFixed(1) + 'px (<16)');
+    }
+    const sw = document.querySelector('.explore-switcher');
+    if (shown(sw)) {
+      const act = sw.querySelector('[aria-pressed="true"]');
+      if (shown(act)) {
+        const sr = sw.getBoundingClientRect(), ar = act.getBoundingClientRect();
+        if (ar.right < sr.left + 4 || ar.left > sr.right - 4) out.offscreen.push('explore-switcher active pill offscreen');
+      }
+    }
   }
   return out;
 }"""

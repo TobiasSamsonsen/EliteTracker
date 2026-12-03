@@ -44,6 +44,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   padding: 0.5rem var(--space-5);
   border-bottom: 1px solid var(--rule);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scrollbar-width: none;
 }
 .explore-switcher::-webkit-scrollbar { display: none; }
@@ -69,8 +70,16 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--rule));
 }
 @media (pointer: coarse), (max-width: 760px) {
-  .explore-switcher { padding-inline: var(--space-3); }
+  .explore-switcher {
+    padding-inline: var(--space-3);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+  }
   .explore-switcher__btn { min-height: 44px; }
+}
+@media (max-width: 760px) {
+  body[data-view="explore"]:not([data-viz=""]) .explore-back,
+  body[data-view="explore"]:not([data-viz=""]) #explore-title { display: none; }
 }
 
 .explore-card {
@@ -396,7 +405,8 @@ body[data-viz="mountain"] > footer { display: none; }
   cursor: pointer;
 }
 .mountain__select:hover { border-color: var(--rule-strong); }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 760px) {
+  .mountain__where .mountain__select,
   .mountain__select,
   .mountain__chip:not(.mountain__gear) { height: 44px; }
 }
@@ -417,12 +427,68 @@ body[data-viz="mountain"] > footer { display: none; }
   .mountain__readout b { font-size: 1.1rem; }
   .mountain__gear { right: 0.75rem; bottom: 0.75rem; }
   .mountain__controls {
-    inset: auto 0.75rem calc(var(--mountain-bottom, 0px) + 4.5rem) auto;
-    width: min(24rem, calc(100vw - 1.5rem));
+    inset: auto 0 0 0;
+    width: 100%;
+    max-height: 78dvh;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    padding: 0.85rem 1rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up 0.18s var(--ease);
   }
+  .facts-dialog {
+    margin: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 82dvh;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: sheet-up 0.18s var(--ease);
+  }
+  .facts-dialog__close { width: 44px; height: 44px; display: inline-grid; place-items: center; }
 }
 
-/* Explore: a note above or under a view. */
+@media (max-width: 760px) {
+  .explore-card .explore-card__title { font-size: 0.9375rem; }
+  .explore-card { position: relative; padding-right: 1.75rem; }
+  .explore-card::after {
+    content: "";
+    position: absolute;
+    right: 0.75rem;
+    top: 50%;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.75px solid currentColor;
+    border-bottom: 1.75px solid currentColor;
+    transform: translateY(-50%) rotate(-45deg);
+    color: var(--ink-faint);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+  .ref-table th:first-child,
+  .ref-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: var(--panel);
+  }
+  .ref-table tbody tr > :is(td, th) { height: 44px; }
+  .races__row > :is(td, th) { height: 44px; }
+  .races__race, .races__toggle, .luck-how__title,
+  .accuracy__jump a, .accuracy__division { min-height: 44px; display: inline-flex; align-items: center; }
+  .accuracy__bar {
+    position: sticky;
+    top: var(--masthead-h, 52px);
+    z-index: 10;
+    background: color-mix(in srgb, var(--panel) 94%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+  .calibration__panel .chart { max-width: 320px; }
+  .scorecard .explore-facts__grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+}
 .explore-note { margin: 0.75rem 0 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.45; }
 .explore-note--lead { margin: 0 0 0.6rem; }
 

@@ -144,9 +144,6 @@ function attachSheetDrag(panel, { scrim = null, dismiss, handle = null } = {}) {
 }
 
 function initMobileGestures() {
-  // Only on mobile
-  if (window.innerWidth > 760) return;
-
   const content = $('#content');
   const mobilebar = $('#mobilebar');
   const sheet = $('#more-sheet');
@@ -174,6 +171,7 @@ function initMobileGestures() {
   const overlayOpen = () => !$('#more-sheet')?.hidden
     || !!document.querySelector('.scenario, .menu-scrim:not([hidden]), .share-sheet:not([hidden]), .popover-menu:not([hidden])');
   content.addEventListener('touchstart', (e) => {
+    if (!PHONE_SHEETS.matches) return;
     if (window.scrollY > 0) return; // Only at top of page
     // The mountain locks the page at the top, so every downward drag that
     // turns it would otherwise pull to refresh.
@@ -262,6 +260,7 @@ function initMobileGestures() {
 
   // --- Swipe Navigation on Bottom Bar ---
   mobilebar?.addEventListener('touchstart', (e) => {
+    if (!PHONE_SHEETS.matches) return;
     const target = e.target.closest('.mobilebar__item[data-view]');
     if (!target) return;
     swipeState.startX = e.touches[0].clientX;
@@ -284,7 +283,7 @@ function initMobileGestures() {
     // Visual feedback on the bar items
     const threshold = 50;
     if (Math.abs(deltaX) > threshold) {
-      const direction = deltaX > 0 ? 1 : -1; // right = previous, left = next
+      const direction = deltaX > 0 ? -1 : 1; // right = previous, left = next
       const currentIndex = viewsInBar.indexOf(state.activeView);
       const nextIndex = (currentIndex + direction + viewsInBar.length) % viewsInBar.length;
       const nextView = viewsInBar[nextIndex];
@@ -298,7 +297,7 @@ function initMobileGestures() {
     const deltaX = swipeState.currentX - swipeState.startX;
     const threshold = 50;
     if (Math.abs(deltaX) > threshold) {
-      const direction = deltaX > 0 ? 1 : -1;
+      const direction = deltaX > 0 ? -1 : 1; // right = previous, left = next
       const currentIndex = viewsInBar.indexOf(state.activeView);
       const nextIndex = (currentIndex + direction + viewsInBar.length) % viewsInBar.length;
       const nextView = viewsInBar[nextIndex];

@@ -40,6 +40,7 @@ const state = {
   // Active view tab: 'overview', 'grid', 'table', 'ladder', 'matches', 'compare', 'explore', 'team', 'model'
   // ?view= still wins -- see applyViewParameter.
   activeView: 'overview',
+  lastPrimaryView: 'table',
   // Open visualisation in the explore view (?viz=); null shows the gallery.
   exploreItem: null,
   raceBand: null,
@@ -279,11 +280,12 @@ function safeBottom() {
    if's bar), or the screen's foot above its inset. */
 function bottomObstacle() {
   let floor = window.innerHeight - safeBottom();
-  for (const node of document.querySelectorAll('#mobilebar, .whatif__bar')) {
+  for (const node of document.querySelectorAll('#mobilebar, .whatif__bar, .mountain__transport, .mountain__readout')) {
     if (node.hidden || node.closest('[hidden]')) continue;
     const rect = node.getBoundingClientRect();
-    if (!rect.height || getComputedStyle(node).position !== 'fixed') continue;
-    if (rect.bottom >= window.innerHeight - 4 - safeBottom() && rect.top < floor) floor = rect.top;
+    const pos = getComputedStyle(node).position;
+    if (!rect.height || (pos !== 'fixed' && pos !== 'absolute' && pos !== 'sticky')) continue;
+    if (rect.top < floor && rect.bottom > window.innerHeight - 160) floor = rect.top;
   }
   return floor;
 }
@@ -412,10 +414,67 @@ const dismissSheet = () => dismissOverlay(() => closeSheet());
 const shareOpen = () => typeof shareClose === 'function' && Boolean(shareClose);   // share.js
 function openOverlays() {
   const sheet = $('#more-sheet');
-  return (scenarioState.root ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0);
+  const scrimOpen = Boolean(typeof menuScrimEl !== 'undefined' && menuScrimEl && !menuScrimEl.hidden);
+  return (scenarioState.root ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0) + (scrimOpen ? 1 : 0);
 }
 function overlayOpen() {
   return openOverlays() > 0;
+}
+function syncSheetLock() {
+  document.body.classList.toggle('has-sheet', PHONE_SHEETS.matches && overlayOpen());
+}
+
+let mobileDrillCleanup = null;
+function setMobileDrillBar(config) {
+  if (mobileDrillCleanup) {
+    mobileDrillCleanup();
+    mobileDrillCleanup = null;
+  }
+  let bar = $('#masthead-drill');
+  if (!bar) {
+    const inner = $('.masthead__inner');
+    if (inner) {
+      bar = el('div', 'masthead__drill');
+      bar.id = 'masthead-drill';
+      bar.hidden = true;
+      const b = el('button', 'masthead__back');
+      b.id = 'masthead-back';
+      b.type = 'button';
+      b.setAttribute('aria-label', t('team.back'));
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+      const m = el('div', 'masthead__drill-mid');
+      m.id = 'masthead-drill-mid';
+      const e = el('div', 'masthead__drill-end');
+      e.id = 'masthead-drill-end';
+      bar.append(b, m, e);
+      const wm = inner.querySelector('.wordmark');
+      if (wm) wm.after(bar);
+      else inner.prepend(bar);
+    }
+  }
+  const backBtn = $('#masthead-back');
+  const mid = $('#masthead-drill-mid');
+  const end = $('#masthead-drill-end');
+  if (!bar || !backBtn || !mid || !end) return;
+  if (!config || !PHONE_SHEETS.matches) {
+    document.body.classList.remove('has-drill-bar', 'has-drill-bar--no-pickers');
+    bar.hidden = true;
+    mid.replaceChildren();
+    end.replaceChildren();
+    backBtn.onclick = null;
+    return;
+  }
+  document.body.classList.add('has-drill-bar');
+  document.body.classList.toggle('has-drill-bar--no-pickers', !config.keepPickers);
+  bar.hidden = false;
+  backBtn.onclick = config.back || null;
+  mid.replaceChildren();
+  if (config.mid) mid.append(config.mid);
+  end.replaceChildren();
+  for (const node of config.actions || []) {
+    if (node) end.append(node);
+  }
+  if (typeof config.cleanup === 'function') mobileDrillCleanup = config.cleanup;
 }
 
 /* The links on Matches and Table into the Explore tools. */
@@ -783,6 +842,7 @@ function render() {
   }
 
   // View-specific renders
+  setMobileDrillBar(null);
   // Clear skeletons from previous view
   clearSkeleton(state._prevActiveView);
   clearSkeleton(state.activeView);
@@ -1102,6 +1162,20 @@ function wire() {
   });
   document.fonts?.ready.then(fitViews);
 
+  // Sync --masthead-h so sticky sub-bars (.team-tabs, etc.) never tuck under the masthead.
+  const mastheadEl = $('.masthead');
+  if (mastheadEl && typeof ResizeObserver === 'function') {
+    const syncMastheadH = () => {
+      const h = Math.round(mastheadEl.getBoundingClientRect().height);
+      if (h > 0) document.documentElement.style.setProperty('--masthead-h', `${h}px`);
+    };
+    syncMastheadH();
+    new ResizeObserver(syncMastheadH).observe(mastheadEl);
+  }
+  PHONE_SHEETS.addEventListener('change', () => {
+    if (state.reports) render();
+  });
+
   // Mobile More button: toggle the sheet.
   const moreButton = $('#more-button');
   const moreSheet = $('#more-sheet');
@@ -1338,6 +1412,10 @@ const VIEW_ORDER = ['overview', 'table', 'matches', 'predict', 'explore', 'grid'
 function reserveMastheadEnd() {
   const end = $('.masthead__end');
   if (!end) return;
+  if (PHONE_SHEETS.matches) {
+    end.style.minWidth = '';
+    return;
+  }
   end.style.minWidth = '';
   document.body.classList.add('masthead-measure');
   const width = end.getBoundingClientRect().width;
@@ -1382,8 +1460,13 @@ function markActiveView() {
   }
   // The mobile bar shows four views; when the current one lives in the sheet,
   // More carries the mark so the bar is never blank.
-  // A single match is opened from Kamper, so Kamper keeps the mark there.
-  const barView = state.activeView === 'match' ? 'matches' : state.activeView;
+  // A single match is opened from Kamper; a club keeps its originating primary tab.
+  if (['overview', 'table', 'matches', 'predict'].includes(state.activeView)) {
+    state.lastPrimaryView = state.activeView;
+  }
+  const barView = state.activeView === 'match' ? 'matches'
+    : state.activeView === 'team' ? (state.lastPrimaryView || 'table')
+      : state.activeView;
   const barItems = [...document.querySelectorAll('.mobilebar__item[data-view]')];
   for (const button of barItems) {
     if (button.dataset.view === barView) button.setAttribute('aria-pressed', 'true');
@@ -1402,6 +1485,7 @@ function closeAllMenus() {
   for (const menu of document.querySelectorAll('.popover-menu')) menu.hidden = true;
   for (const part of document.querySelectorAll('.hero-title-part')) part.setAttribute('aria-expanded', 'false');
   if (typeof closePickMenu === 'function') closePickMenu();
+  if (typeof closeCompareMenu === 'function') closeCompareMenu();
   const btn = $('#settings-btn');
   if (btn) btn.setAttribute('aria-expanded', 'false');
   $('#views-more')?.setAttribute('aria-expanded', 'false');
@@ -1409,29 +1493,34 @@ function closeAllMenus() {
   menuFocusCleanup = null;
   hideMenuScrim();
   closeSheet();
+  syncSheetLock();
 }
 
 /* On a phone a picker (division, season, a club to compare) opens as a
    bottom sheet over a scrim, as the More sheet does, instead of a dropdown
    as narrow as the pill that opened it. */
 let menuScrimEl = null;
-function phoneMenu(menu, close) {
+function phoneMenu(menu, close, { handle = null } = {}) {
   if (!PHONE_SHEETS.matches) return;
   if (!menuScrimEl) {
     menuScrimEl = el('div', 'menu-scrim');
     menuScrimEl.setAttribute('aria-hidden', 'true');
     document.body.appendChild(menuScrimEl);
   }
+  const dismiss = () => dismissOverlay(() => close());
   menuScrimEl.hidden = false;
-  menuScrimEl.onclick = (event) => { event.stopPropagation(); close(); };
-  for (const prop of ['top', 'left', 'right', 'width']) menu.style[prop] = '';
+  menuScrimEl.onclick = (event) => { event.stopPropagation(); dismiss(); };
+  for (const prop of ['top', 'left', 'right', 'width', 'minWidth']) menu.style[prop] = '';
   menu.classList.add('is-sheet');
-  attachSheetDrag(menu, { scrim: menuScrimEl, dismiss: close });
+  attachSheetDrag(menu, { scrim: menuScrimEl, dismiss, handle });
+  pushOverlay('menu');
+  syncSheetLock();
   menu.querySelector('[aria-current="true"], [aria-selected="true"]')?.scrollIntoView({ block: 'center' });
 }
 function hideMenuScrim() {
   if (menuScrimEl) menuScrimEl.hidden = true;
   for (const menu of document.querySelectorAll('.is-sheet')) menu.classList.remove('is-sheet');
+  syncSheetLock();
 }
 
 function positionPopover(menu, anchor) {
@@ -1451,6 +1540,7 @@ function openSheet() {
   if (btn) btn.setAttribute('aria-expanded', 'true');
   sheetFocusCleanup = trapFocus(sheet.querySelector('.sheet__panel'));
   pushOverlay('sheet');
+  syncSheetLock();
 }
 
 function closeSheet() {
@@ -1467,6 +1557,7 @@ function closeSheet() {
     btn.setAttribute('aria-expanded', 'false');
     if (hadFocus) btn.focus();
   }
+  syncSheetLock();
 }
 
 /* ?view=grid makes any view linkable. Applied early so the first render

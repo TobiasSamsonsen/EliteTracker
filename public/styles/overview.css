@@ -161,6 +161,9 @@ section[data-section="overview"] > .panel {
 .overview__top-row[data-count="2"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .overview__top-row[data-count="3"] { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); }
 .overview__top-row[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview__secondary-races,
+.overview__races-track { display: contents; }
+.overview__races-dots { display: none; }
 .overview__top-row > .overview-title {
   display: flex;
   flex-direction: column;
@@ -1051,17 +1054,62 @@ section[data-section="overview"] > .panel {
     overflow-x: auto;
     scroll-snap-type: x proximity;
     gap: 2px;
-    padding: 0.35rem;
+    padding: 0.35rem 1.25rem 0.35rem 0.35rem;
     /* Snap to inside the padding: without it the first crest snapped flush
        to the strip's edge, scrolling its padding (and the pill's edge) away. */
     scroll-padding-inline: 0.35rem;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
   }
   .overview-clubs::-webkit-scrollbar { display: none; }
   .overview-clubs__btn { flex: 0 0 44px; width: 44px; min-height: 44px; scroll-snap-align: start; }
   .overview-clubs__btn:hover { transform: none; }
-  .overview__main { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-  .overview__side { gap: var(--space-3); }
+  /* Mobile Overview order: Title Race -> Match of the Week -> Secondary Races carousel -> Standings -> Movers */
+  .overview__top-row,
+  .overview__main,
+  .overview__side { display: contents; }
+  .overview__division > .overview__top-row > .overview-title,
+  .overview__division > .overview__top-row > .overview-champion { order: 1; }
+  .overview__division .overview-match { order: 2; }
+  .overview__division .overview__secondary-races {
+    order: 3;
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .overview__races-track {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    gap: var(--space-3);
+    scrollbar-width: none;
+  }
+  .overview__races-track::-webkit-scrollbar { display: none; }
+  .overview__races-track > * {
+    flex: 0 0 100%;
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  .overview__races-dots {
+    display: flex;
+    justify-content: center;
+    gap: 0.35rem;
+  }
+  .overview__races-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--rule-strong);
+    transition: width 0.2s var(--ease), background 0.2s var(--ease);
+  }
+  .overview__races-dot.is-active {
+    width: 18px;
+    background: var(--accent);
+  }
+  .overview__division .overview-standings { order: 4; }
+  .overview__division .overview-movers { order: 5; }
   .overview-standings { padding: var(--space-3) var(--space-4); }
   .overview-standings__cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .overview-standings__cols > :nth-child(2) { border-left: 0; padding-left: 0; }
@@ -1076,9 +1124,12 @@ section[data-section="overview"] > .panel {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
     gap: var(--space-3);
-    padding-bottom: var(--space-1);
+    padding: 0 1.25rem var(--space-1) 0;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent 100%);
   }
   .overview__tools::-webkit-scrollbar { display: none; }
   .overview-tool { flex: 0 0 14.5rem; scroll-snap-align: start; }
@@ -1256,9 +1307,18 @@ section[data-section="overview"] > .panel {
   font: inherit;
   font-size: 0.8125rem;
 }
+.share-sheet__panel > .sheet__grip { display: none; }
 @media (max-width: 760px) {
   .share-sheet { place-items: end stretch; padding: 0; }
-  .share-sheet__panel { width: 100%; border-radius: var(--radius) var(--radius) 0 0; padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)); }
+  .share-sheet__scrim { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  .share-sheet__panel {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 0.5rem var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    animation: sheet-up 0.18s var(--ease);
+  }
+  .share-sheet__panel > .sheet__grip { display: block; margin: 0.15rem auto 0.2rem; }
+  .share-sheet__close { width: 44px; height: 44px; display: inline-grid; place-items: center; }
 }
 /* Sammenlign's match heading with its share button at the right. */
 .compare__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

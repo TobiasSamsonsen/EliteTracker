@@ -500,7 +500,7 @@ function dividerRow(boundary) {
       barWrap.appendChild(seasonBarEl(row, report));
       barGroup.append(el('span', 'table-peek__label', `${t('table.col.seasonEnd')}:`), barWrap);
       box.appendChild(barGroup);
-      const openBtn = el('button', 'table-peek__open', t('table.peek.clubPage'));
+      const openBtn = setArrowLabel(el('button', 'table-peek__open'), t('table.peek.clubPage'), 14);
       openBtn.type = 'button';
       openBtn.addEventListener('click', (e) => { e.stopPropagation(); openTeamView(row.team_id, row.team); });
       box.appendChild(openBtn);

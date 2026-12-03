@@ -150,7 +150,8 @@ function matchHeader(report, match, played, priced) {
   // the middle, and the date (with the kick-off before the match) centred on
   // a line of its own above the board.
   const title = [report.league.name, match.round ? t('played.round', { n: match.round }) : ''].filter(Boolean).join(' · ');
-  top.append(back, el('span', 'match-head__title', title), el('span', 'match-head__spacer'));
+  const matchShare = shareButton({ title: `${match.home} – ${match.away}` });
+  top.append(back, el('span', 'match-head__title', title), matchShare);
   head.appendChild(top);
   head.appendChild(el('div', 'match-head__date', longDate(match.date) + (!played && match.time ? ` · ${match.time}` : '')));
 
@@ -189,6 +190,27 @@ function matchHeader(report, match, played, priced) {
     mid,
     club(match.away_id, match.away, priced?.awayRating));
   head.appendChild(board);
+
+  // Native mobile drill-in top bar: '< Back' | round (morphs to mini-score on scroll) | Share.
+  if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
+    const drillTitle = el('span', 'masthead__title', title);
+    const compactScore = played ? `${match.home} ${match.home_goals}–${match.away_goals} ${match.away}` : `${match.home} – ${match.away}`;
+    let io = null;
+    if (typeof IntersectionObserver === 'function') {
+      io = new IntersectionObserver((entries) => {
+        const visible = entries[0]?.isIntersecting ?? true;
+        drillTitle.textContent = visible ? title : compactScore;
+      }, { rootMargin: '-56px 0px 0px 0px', threshold: 0 });
+      io.observe(board);
+    }
+    setMobileDrillBar({
+      back: () => goBackOr(() => switchView('matches')),
+      mid: drillTitle,
+      actions: [shareButton({ title: `${match.home} – ${match.away}` })],
+      keepPickers: false,
+      cleanup: () => io?.disconnect(),
+    });
+  }
   return head;
 }
 
@@ -250,7 +272,7 @@ function matchOddsCard(match, played, priced, report) {
     const line = el('p', 'match-card__foot match-crowd');
     const pc = (v) => pct(v / 100);
     line.append(el('span', '', t('match.crowd', { h: pc(crowd.h), d: pc(crowd.d), a: pc(crowd.a), n: num(crowd.n) })));
-    const go = el('button', 'match-crowd__go', t('match.crowdGo'));
+    const go = setArrowLabel(el('button', 'match-crowd__go'), t('match.crowdGo'), 14);
     go.type = 'button';
     go.addEventListener('click', () => openPredict('match_crowd'));
     line.append(go);
@@ -454,7 +476,7 @@ function matchStakesCard(report, match, played) {
       const diff = (now - entry.p_baseline) * 100;
       figs.append(
         el('span', 'match-stakes__from', pct(entry.p_baseline, 1)),
-        el('span', 'match-stakes__arrow', '→'),
+        (() => { const a = el('span', 'match-stakes__arrow'); a.appendChild(uiIcon('arrow-right', 14)); return a; })(),
         el('b', 'match-stakes__to', pct(now, 1)),
         el('span', 'match-stakes__diff', `${diff >= 0 ? '+' : '−'}${num(Math.abs(diff), 1)} ${t('match.pp')}`));
       row.append(track, figs);

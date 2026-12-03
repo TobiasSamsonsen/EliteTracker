@@ -55,7 +55,7 @@
     var langHint = document.createElement('link');
     langHint.rel = 'preload';
     langHint.as = 'script';
-    langHint.href = '/i18n/' + initLang + '.js';
+    langHint.href = initLang === 'en' ? '/i18n/en.js' : '/i18n/no.js';
     document.head.appendChild(langHint);
   } catch (e) {}
 </script>
@@ -78,6 +78,13 @@
 <header class="masthead">
   <div class="shell masthead__inner">
     <a href="/" class="wordmark"><svg class="wordmark__mark" viewBox="5 5 22 22" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="6" height="6" rx="1.2" class="wordmark__lead"/><rect x="13" y="5.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="5.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="5.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.2"/><rect x="20.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="5.5" y="20.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="13" y="20.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="20.5" width="6" height="6" rx="1.2"/></svg><b class="wordmark__name">EliteTracker</b> <span id="model-badge"></span></a>
+    <div class="masthead__drill" id="masthead-drill" hidden>
+      <button type="button" class="masthead__back" id="masthead-back" data-i18n="team.back" data-i18n-attr="aria-label" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="masthead__drill-mid" id="masthead-drill-mid"></div>
+      <div class="masthead__drill-end" id="masthead-drill-end"></div>
+    </div>
     <div class="masthead__views">
       <div class="switch" role="group" data-i18n="aria.chooseView" data-i18n-attr="aria-label" aria-label="Choose a view">
         <span class="switch__thumb" aria-hidden="true" hidden></span>
@@ -249,7 +256,7 @@
                 <button type="button" data-grid-mode="all" aria-pressed="false"><span data-i18n="grid.zone.all">All places</span></button>
               </div>
               <div class="label" id="grid-count"></div>
-              <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true">▶</span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+              <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
             </div>
           </div>
           <div class="grid-anim-bar" id="grid-anim-controls" hidden>
@@ -290,7 +297,7 @@
                 <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
                 <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
               </div>
-              <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Finish grid</span><span class="table-grid-btn__arrow" aria-hidden="true">→</span></button>
+              <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Finish grid</span><span class="table-grid-btn__arrow" aria-hidden="true"><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></button>
             </div>
           </div>
           <div class="scroller">
@@ -372,10 +379,10 @@
             <p data-i18n="ladder.desc">Every club in both divisions on one rating scale.</p>
           </div>
           <div class="panel__tools">
-            <button type="button" class="grid-anim-btn" id="ladder-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true">▶</span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+            <button type="button" class="grid-anim-btn" id="ladder-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
           </div>
         </div>
-        <nav class="tool-links" data-tools="attack" data-place="top" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
+        <nav class="tool-links" data-tools="attack" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
         <div class="grid-anim-bar" id="ladder-anim-controls" hidden>
           <span class="grid-anim-bar__when" id="ladder-anim-when"></span>
           <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="ladder-anim-fill"></span></span>
@@ -466,7 +473,7 @@
         <div class="model-flow">
           <div class="model-flow__head">
             <div class="label" data-i18n="model.howItWorks">How it works</div>
-            <a class="model-flow__cta" href="/model.html" data-i18n="model.howLink">How the model works, in plain words and with every formula →</a>
+            <a class="model-flow__cta" href="/model.html"><span data-i18n="model.howLink">How the model works, in plain words and with every formula</span><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
           </div>
           <ol class="steps model-flow__steps">
             <li>

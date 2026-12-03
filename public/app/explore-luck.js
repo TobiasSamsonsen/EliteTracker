@@ -230,9 +230,29 @@ function drawLuckSeason(report, wrap, rows) {
     value.textContent = signed(row.luck, 1);
     g.appendChild(value);
     const tip = t('luck.tip', { points: row.points, usual: num(row.usual, 1), luck: signed(row.luck, 1), n: row.matches });
+    const tipHtml = `<b>${esc(row.team)}</b><br>${tip}<br><span class="tooltip__muted">${luckUsualText(row)}</span>`;
     g.setAttribute('aria-label', `${row.team}: ${tip}. ${luckUsualText(row)}`);
-    attachTip(g, `<b>${esc(row.team)}</b><br>${tip}<br><span class="tooltip__muted">${luckUsualText(row)}</span>`);
-    g.addEventListener('click', () => openTeamView(row.team_id, row.team));
+    attachTip(g, tipHtml);
+    g.addEventListener('click', (event) => {
+      if (typeof coarsePointer !== 'undefined' && coarsePointer.matches) {
+        if (svg.dataset.selectedClub !== String(row.team_id)) {
+          event.preventDefault();
+          svg.dataset.selectedClub = String(row.team_id);
+          let readout = wrap.querySelector('.chart-readout');
+          if (!readout && typeof chartReadoutBar === 'function') {
+            const bar = chartReadoutBar();
+            svg.before(bar.el);
+            svg._readout = bar;
+          }
+          svg._readout?.set(tipHtml, {
+            actionLabel: t('chart.openClub'),
+            onAction: () => openTeamView(row.team_id, row.team),
+          });
+          return;
+        }
+      }
+      openTeamView(row.team_id, row.team);
+    });
     g.addEventListener('keydown', (event) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       event.preventDefault();

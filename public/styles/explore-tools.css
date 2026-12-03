@@ -261,10 +261,30 @@
   }
   .whatif__bar.is-quiet { color: var(--ink-muted); font-weight: 500; }
 }
+.whatif-mobile-tabs { display: none; }
 @media (max-width: 760px) {
+  .whatif { padding: 0.5rem 0 1rem; gap: 0.75rem; }
+  .whatif-mobile-tabs {
+    display: flex;
+    margin-inline: 1rem;
+  }
+  .whatif-mobile-tabs .switch { width: 100%; }
+  .whatif-mobile-tabs .switch button { flex: 1; min-height: 44px; }
+  .whatif[data-mobile-tab="matches"] .whatif__impact { display: none; }
+  .whatif[data-mobile-tab="table"] .whatif__matches,
+  .whatif[data-mobile-tab="table"] .whatif__bar { display: none; }
+  .whatif__bar.is-quiet { display: none; }
+  .whatif__matches,
+  .whatif__impact { border-inline: 0; border-radius: 0; }
   .whatif-step__value { font-size: 1.25rem; }
-  .whatif-step__btn { width: 2.25rem; }
+  .whatif-step__btn { width: 2.75rem; height: 2.75rem; }
+  .whatif-flag, .whatif-chip, .whatif-tool, .whatif-reset, .whatif-impact__meta { min-height: 44px; }
+  .whatif-impact__actions .share-btn { width: 44px; height: 44px; }
   .whatif-table .whatif-table__club { min-width: 6.75rem; }
+  .whatif-table__wrap {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .whatif-card, .whatif-table__wrap { transition: none; }
@@ -325,7 +345,44 @@
 .runin__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .runin__table { border-collapse: separate; border-spacing: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .runin__table th { padding: 0.2rem 0.35rem; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
+.runin__corner { position: sticky; left: 0; z-index: 3; background: var(--panel); text-align: left; }
 .runin__club { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; gap: 0.35rem; min-width: 8.5rem; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer; }
+.runin__club-code { display: none; font-weight: 700; }
+.runin__how { margin-bottom: 0.6rem; }
+.runin__how-title {
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.runin__how-title::-webkit-details-marker { display: none; }
+.runin__how-title::before {
+  content: "";
+  display: inline-block;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s var(--ease);
+}
+.runin__how[open] > .runin__how-title::before { transform: rotate(45deg); }
+@media (max-width: 760px) {
+  .runin__club { min-width: 4.5rem; min-height: 40px; }
+  .runin__club-full { display: none; }
+  .runin__club-code { display: inline; }
+  .runin__cell { height: 2.5rem; }
+  .runin__scroll {
+    overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+  }
+}
 .runin__club:hover span { text-decoration: underline; }
 .runin__club .team-logo, .runin__cell .team-logo { width: 16px; height: 16px; }
 .runin__avg { padding: 0 0.4rem; color: var(--ink-muted); text-align: right; }
@@ -462,8 +519,15 @@
 .playoff__survival-stay { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 760px) {
-  .playoff { padding: 0.75rem 0.75rem 1rem; }
-  .playoff__waffle { grid-template-columns: repeat(10, minmax(0, 1fr)); max-width: 17rem; }
+  .playoff { padding: 0.75rem 1rem 1rem; }
+  .playoff__view > .playoff__headline { margin-top: 0; }
+  .playoff__lead { display: none; }
+  .playoff__waffle { grid-template-columns: repeat(10, minmax(0, 1fr)); width: 100%; max-width: 17rem; margin-inline: auto; }
+  .playoff__rounds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; min-width: 0; }
+  .playoff__rounds--ladder .playoff__round { margin-top: 0; }
+  .playoff__round { width: 100%; }
+  .playoff__rounds--ladder .playoff__round:not(:last-child) .playoff__match::after { display: none; }
+  .playoff__all > summary, .playoff__how > summary { min-height: 44px; display: flex; align-items: center; }
   .playoff__sides { grid-template-columns: 1fr; }
   .playoff__survival-row { grid-template-columns: 1fr auto; row-gap: 0.35rem; }
   .playoff__survival-row .playoff__split { grid-column: 1 / -1; grid-row: 3; }

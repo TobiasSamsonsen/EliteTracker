@@ -225,6 +225,14 @@ function renderExplore(report) {
   if (item !== 'whatif') whatIfLeave();
 
   // Horizontal quick-switcher bar when an Explore tool is open (1-click hop between tools).
+  if (item && item !== 'mountain' && typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
+    setMobileDrillBar({
+      back: () => goBackOr(() => openExplore(null)),
+      mid: el('span', 'masthead__title', t(`explore.${item}.title`)),
+      actions: [],
+      keepPickers: true,
+    });
+  }
   const panel = body.closest('.panel');
   let switcher = panel?.querySelector('.explore-switcher');
   if (item && panel) {
@@ -233,14 +241,26 @@ function renderExplore(report) {
       switcher.setAttribute('aria-label', t('explore.title'));
       body.before(switcher);
     }
-    switcher.replaceChildren();
-    for (const id of EXPLORE_ITEMS) {
-      const btn = el('button', 'explore-switcher__btn', t(`explore.${id}.title`));
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(id === item));
-      btn.addEventListener('click', () => { if (id !== item) openExplore(id); });
-      switcher.appendChild(btn);
+    const existing = switcher.querySelectorAll('.explore-switcher__btn');
+    if (existing.length !== EXPLORE_ITEMS.length) {
+      switcher.replaceChildren();
+      for (const id of EXPLORE_ITEMS) {
+        const btn = el('button', 'explore-switcher__btn', t(`explore.${id}.title`));
+        btn.type = 'button';
+        btn.dataset.toolId = id;
+        btn.setAttribute('aria-pressed', String(id === item));
+        btn.addEventListener('click', () => { if (id !== state.exploreItem) openExplore(id); });
+        switcher.appendChild(btn);
+      }
+    } else {
+      for (const btn of existing) {
+        const id = btn.dataset.toolId;
+        btn.textContent = t(`explore.${id}.title`);
+        btn.setAttribute('aria-pressed', String(id === item));
+      }
     }
+    const activeBtn = switcher.querySelector('[aria-pressed="true"]');
+    if (activeBtn) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
   } else if (switcher) {
     switcher.remove();
   }

@@ -79,7 +79,14 @@ function renderRunIn(report, body) {
 function drawRunIn(report, content, average) {
   const rows = runInRows(report.table, report.fixtures || [], average ? averageSidePrice(report) : null);
   const wrap = el('div', 'runin__view');
-  wrap.appendChild(el('p', 'explore-note explore-note--lead', t(`runin.note.${average ? 'average' : 'team'}`)));
+  if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches) {
+    const details = el('details', 'runin__how');
+    details.appendChild(el('summary', 'runin__how-title', t('runin.how')));
+    details.appendChild(el('p', 'explore-note explore-note--lead', t(`runin.note.${average ? 'average' : 'team'}`)));
+    wrap.appendChild(details);
+  } else {
+    wrap.appendChild(el('p', 'explore-note explore-note--lead', t(`runin.note.${average ? 'average' : 'team'}`)));
+  }
   const scroller = el('div', 'runin__scroll');
   const table = el('table', 'runin__table');
   table.setAttribute('aria-label', t('runin.aria'));
@@ -94,7 +101,9 @@ function drawRunIn(report, content, average) {
     const name = el('th', 'runin__club');
     const crest = teamLogo(row.team_id, row.team, true);
     if (crest) name.appendChild(crest);
-    name.appendChild(el('span', '', row.team));
+    const shortCode = typeof clubCode === 'function' ? clubCode(row.team) : row.team.slice(0, 3).toUpperCase();
+    name.appendChild(el('span', 'runin__club-full', row.team));
+    name.appendChild(el('span', 'runin__club-code', shortCode));
     name.addEventListener('click', () => openTeamView(row.team_id, row.team));
     tr.appendChild(name);
     tr.appendChild(el('td', 'runin__avg', num(row.points, 2)));

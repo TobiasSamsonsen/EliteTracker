@@ -158,6 +158,7 @@
 
   --measure: 68ch;
   --gutter: clamp(1rem, 4vw, 3rem);
+  --masthead-h: 56px;
   /* Panels and cards; controls use --radius-sm. */
   --radius: 16px;
   --radius-sm: 10px;
@@ -335,7 +336,7 @@ main:focus { outline: none; }
 
 /* The sticky masthead (and the phone bottom bar, below) would otherwise
    cover whatever keyboard focus or a skip link scrolls to (WCAG 2.4.11). */
-html { scroll-padding-top: 76px; }
+html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
 @media (max-width: 760px) {
   html { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
 }
@@ -1231,3 +1232,16 @@ section { margin-block: clamp(1.5rem, 3vw, 2.25rem); }
   .race__club.is-separator { display: none; }
 }
 #hero-race .race__note { font-size: 0.8125rem; }
+
+.ui-ico {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  vertical-align: -0.15em;
+}
+.has-ui-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}

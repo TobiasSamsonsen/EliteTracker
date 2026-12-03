@@ -8,24 +8,50 @@
 <meta name="description" content="Hvilke data EliteTracker samler inn, og hvorfor.">
 <meta name="color-scheme" content="light dark">
 <script>
-  /* Same theme resolution as the front page, so the choice carries over. */
+  /* Same theme and language resolution as the front page, so choices carry over. */
   var choice = localStorage.getItem('elitetracker-theme');
   document.documentElement.dataset.resolvedTheme = choice === 'light' || choice === 'dark' ? choice
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  var language = localStorage.getItem('lang') === 'en' ? 'en' : 'no';
+  document.documentElement.dataset.lang = language;
+  document.documentElement.lang = language === 'en' ? 'en' : 'nb';
 </script>
 <link rel="stylesheet" href="/styles/base.css">
 <style>
-  .privacy { max-width: var(--measure); padding-block: 2rem 4rem; }
-  .privacy h1 { font-size: 1.75rem; margin: 1.5rem 0 0.25rem; }
+  html[data-lang="no"] main section[lang="en"],
+  html[data-lang="en"] main section[lang="nb"] { display: none; }
+  .privacy {
+    max-width: var(--measure);
+    padding: 0 max(1rem, env(safe-area-inset-right, 0px)) calc(3rem + env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px));
+  }
+  .privacy__top {
+    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    min-height: 48px; padding-block: 0.35rem;
+    background: color-mix(in srgb, var(--paper) 90%, transparent);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--rule);
+  }
+  .privacy__back {
+    min-height: 44px; display: inline-flex; align-items: center;
+    color: var(--ink-muted); text-decoration: none; font-weight: 600;
+  }
+  .privacy__back:hover { color: var(--ink); }
+  .privacy h1 { font-size: 1.75rem; margin: 1.25rem 0 0.25rem; }
   .privacy h2 { font-size: 1.125rem; margin: 1.75rem 0 0.25rem; }
   .privacy p, .privacy li { color: var(--ink-muted); }
   .privacy a { color: var(--ink); }
-  .privacy section + section { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
 </style>
 </head>
 <body>
 <main class="shell privacy">
-  <a href="/">← EliteTracker</a>
+  <div class="privacy__top">
+    <a class="privacy__back has-ui-arrow" href="/"><svg class="ui-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg>EliteTracker</a>
+    <div class="switch switch--lang" role="group" aria-label="Language">
+      <button type="button" data-lang="no" aria-pressed="true">NO</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
 
   <section lang="nb">
     <h1>Personvern</h1>
@@ -114,6 +140,23 @@
     link.href = 'mailto:' + address;
     link.textContent = address;
   });
+  var langBtns = document.querySelectorAll('[data-lang]');
+  function setPrivacyLang(lang) {
+    document.documentElement.dataset.lang = lang;
+    document.documentElement.lang = lang === 'en' ? 'en' : 'nb';
+    try { localStorage.setItem('lang', lang); } catch (e) {}
+    langBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+  }
+  setPrivacyLang(document.documentElement.dataset.lang || 'no');
+  langBtns.forEach(function (b) { b.addEventListener('click', function () { setPrivacyLang(b.dataset.lang); }); });
+  var enLink = document.querySelector('a[href="#en"]');
+  if (enLink) {
+    enLink.addEventListener('click', function (e) {
+      e.preventDefault();
+      setPrivacyLang('en');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 </script>
 </body>
 </html>

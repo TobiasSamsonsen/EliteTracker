@@ -632,12 +632,14 @@ async function renderRaces(report, body) {
     return best;
   };
 
-  scrubRect.addEventListener('pointermove', (event) => showScrubAt(event, nearestIdx(event.clientX)));
-  scrubRect.addEventListener('pointerleave', () => {
-    crosshair.setAttribute('hidden', '');
-    scrubLayer.replaceChildren();
-    whenEl.textContent = layerText(layers[last]);
-    hideTooltip();
+  attachChartScrub(scrubRect, {
+    onMove: (event) => showScrubAt(event, nearestIdx(event.clientX)),
+    onEnd: () => {
+      crosshair.setAttribute('hidden', '');
+      scrubLayer.replaceChildren();
+      whenEl.textContent = layerText(layers[last]);
+      hideTooltip();
+    },
   });
   scrubRect.addEventListener('click', (event) => {
     const r = svg.getBoundingClientRect();
@@ -692,7 +694,8 @@ async function renderRaces(report, body) {
       }
       cell.appendChild(el('span', 'races__club-name', s.team));
       if (teamRows.has(id)) {
-        const openBtn = el('button', 'races__open-club', '›');
+        const openBtn = el('button', 'races__open-club');
+        openBtn.appendChild(uiIcon('chevron-right', 16));
         openBtn.type = 'button';
         openBtn.setAttribute('aria-label', t('races.openClub', { team: s.team }));
         openBtn.title = t('races.openClub', { team: s.team });

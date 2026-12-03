@@ -275,14 +275,15 @@ html { scroll-behavior: smooth; }
 
 /* Phones: the sheets run edge to edge, so the page's top gap above them read
    as an empty strip under the masthead; a small one is enough. */
-@media (max-width: 480px) {
+@media (max-width: 760px) {
+  :root { --masthead-h: 52px; }
   #content { padding-top: var(--space-3); }
-}
-
-/* The Explore gallery's panel is flattened away, so it keeps the page gutter
-   on a phone (the edge-to-edge sheet rule left its title at the screen edge). */
-@media (max-width: 480px) {
   section[data-section="explore"]:has(.explore-gallery) > .panel { margin-inline: 0; }
+  body.has-sheet { overflow: hidden; }
+}
+@media (min-width: 761px) {
+  .ptr-indicator { display: none; }
+  .masthead__drill { display: none !important; }
 }
 
 /* Key figures on a phone: a list with hairlines rather than a stack of tall
@@ -319,8 +320,122 @@ html { scroll-behavior: smooth; }
     border-bottom: 1px solid var(--rule);
   }
   .masthead__inner {
-    min-height: 48px;
-    padding-block: 0.45rem;
+    height: 52px;
+    min-height: 52px;
+    padding-block: 0;
+  }
+  .league-picker .hero-title-part {
+    min-height: 34px;
+    padding: 0.2rem 0.6rem;
+    position: relative;
+  }
+  .league-picker .hero-title-part::before {
+    content: "";
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  /* Native drill-in top bar (Team, Match, Explore tools) */
+  .masthead__drill {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+  }
+  .masthead__drill[hidden] { display: none; }
+  body.has-drill-bar .wordmark { display: none; }
+  body.has-drill-bar--no-pickers .masthead__end { display: none; }
+  .masthead__back,
+  .masthead__drill-btn {
+    appearance: none;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.12s var(--ease), transform 0.1s var(--ease);
+  }
+  .masthead__back { margin-left: -0.5rem; }
+  .masthead__back:active,
+  .masthead__drill-btn:active,
+  .masthead__title-btn:active {
+    background: var(--panel-sunk);
+    transform: scale(0.95);
+  }
+  .masthead__drill-btn[aria-pressed="true"] { color: var(--accent-ink); }
+  .masthead__drill-mid {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
+  }
+  .masthead__title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .masthead__title-btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-height: 44px;
+    min-width: 44px;
+    max-width: 100%;
+    padding: 0 0.45rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: 0.9375rem;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    transition: background 0.12s var(--ease), transform 0.1s var(--ease);
+  }
+  .masthead__title-btn .team-logo { width: 22px; height: 22px; flex: none; object-fit: contain; }
+  .masthead__title-btn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .masthead__title-btn::after {
+    content: "";
+    flex: none;
+    width: 0.34em;
+    height: 0.34em;
+    margin-bottom: 0.2em;
+    border-right: 0.14em solid currentColor;
+    border-bottom: 0.14em solid currentColor;
+    transform: rotate(45deg);
+    opacity: 0.6;
+  }
+  .masthead__drill-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.1rem;
+    flex: none;
+    margin-right: -0.35rem;
+  }
+  .masthead__drill-end:empty { display: none; }
+  .masthead__drill-end .share-btn {
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
   }
 
   /* 3. Bottom sheets (phoneMenu & pick-menu) native polish */
@@ -372,10 +487,50 @@ html { scroll-behavior: smooth; }
   .fixture:active,
   .played-card:active,
   .explore-card:active,
-  .ladder__row:active {
+  .ladder__row:active,
+  .summary-card:active,
+  .overview-clubs__btn:active {
     transform: scale(0.985);
     opacity: 0.92;
   }
+
+  /* Pinned inline chart readout bar on touch */
+  .chart-readout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--rule);
+    background: var(--panel-sunk);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    color: var(--ink-muted);
+  }
+  .chart-readout.is-active {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--rule));
+  }
+  .chart-readout__body { min-width: 0; flex: 1; }
+  .chart-readout__action {
+    appearance: none;
+    flex: none;
+    min-height: 36px;
+    padding: 0.25rem 0.65rem;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chart-readout__action[hidden] { display: none; }
 
   /* 5. Horizontal scroller momentum & subtle edge fade */
   .team-tabs,

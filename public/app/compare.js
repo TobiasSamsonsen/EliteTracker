@@ -122,7 +122,7 @@ function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   text.appendChild(sideEl);
   text.appendChild(el('div', 'compare__team-name', name));
   text.appendChild(el('div', 'compare__team-rating', String(Math.round(rating))));
-  const clubLink = el('button', 'compare__club-link', t('compare.openClub'));
+  const clubLink = setArrowLabel(el('button', 'compare__club-link'), t('compare.openClub'), 14);
   clubLink.type = 'button';
   clubLink.addEventListener('click', (event) => {
     event.stopPropagation();
@@ -158,9 +158,7 @@ function oddsBar(homeName, awayName, entry, { labels = true } = {}) {
     segment.dataset.outcome = outcome;
     segment.style.flex = `${Math.max(value, 0.001)}`;
     segment.textContent = labels && value >= 0.12 ? pct(value, 0) : '';
-    segment.addEventListener('pointerenter', (event) => showTooltip(event, `<b>${esc(who)}</b><br>${pct(value, 1)}`));
-    segment.addEventListener('pointermove', moveTooltip);
-    segment.addEventListener('pointerleave', hideTooltip);
+    attachTip(segment, `<b>${esc(who)}</b><br>${pct(value, 1)}`);
     odds.appendChild(segment);
   }
   return odds;
@@ -285,62 +283,151 @@ function compareMenuKey(event) {
 }
 
 function compareMenuScroll(event) {
-  if (compareMenuEl && compareMenuEl.contains(event.target)) return;
+  if (!compareMenuEl) return;
+  if (compareMenuEl.classList.contains('is-sheet') || compareMenuEl.contains(event.target)) return;
   closeCompareMenu();
 }
 
-function openCompareMenu(box, side, report) {
-  closeCompareMenu();
-  const menu = el('div', 'compare__menu');
-  menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-label', t('compare.chooseClub'));
-  menu.dataset.side = side;
-  const select = side === 'home' ? $('#compare-a') : $('#compare-b');
-  const otherId = side === 'home' ? $('#compare-b').value : $('#compare-a').value;
-  let selectedIndex = -1;
-  const teams = allTeams();
-  for (let i = 0; i < teams.length; i++) {
-    const team = teams[i];
-    const option = el('button', 'compare__option');
-    option.type = 'button';
-    option.setAttribute('role', 'option');
-    option.id = `compare-option-${side}-${team.team_id}`;
-    if (team.team_id === otherId) option.disabled = true;
-    if (team.team_id === select.value) {
-      option.setAttribute('aria-selected', 'true');
-      selectedIndex = i;
+function allTeamsWithLeague() {
+  const seen = new Set();
+  const teams = [];
+  for (const [slug, report] of Object.entries(state.reports || {})) {
+    for (const row of report.table || []) {
+      const id = String(row.team_id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      teams.push({ ...row, _league: slug });
     }
-    const crest = teamLogo(team.team_id, team.team, true);
-    if (crest) option.appendChild(crest);
-    option.appendChild(el('span', 'compare__option-name', team.team));
-    option.addEventListener('click', () => {
-      select.value = team.team_id;
-      select.dispatchEvent(new Event('change'));
-      closeCompareMenu();
+  }
+  teams.sort((a, b) => a.team.localeCompare(b.team, 'nb'));
+  return teams;
+}
+
+function openClubPickerSheet({ anchor, label, selectedId, disabledId = null, onPick }) {
+  closeCompareMenu();
+  const isPhone = typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches;
+  const menu = el('div', 'compare__menu popover-menu');
+  menu.setAttribute('role', 'listbox');
+  menu.setAttribute('aria-label', label || t('compare.chooseClub'));
+
+  const teams = allTeamsWithLeague();
+  let filterLeague = 'all';
+  let query = '';
+  const optionsWrap = el('div', 'compare__options');
+
+  const dismissAndClose = () => {
+    if (menu.classList.contains('is-sheet') && typeof dismissOverlay === 'function') dismissOverlay(closeCompareMenu);
+    else closeCompareMenu();
+  };
+
+  const renderOptions = () => {
+    optionsWrap.replaceChildren();
+    const q = query.trim().toLowerCase();
+    const filtered = teams.filter((team) => {
+      if (filterLeague !== 'all' && team._league !== filterLeague) return false;
+      if (q && !team.team.toLowerCase().includes(q)) return false;
+      return true;
     });
-    menu.appendChild(option);
+    if (!filtered.length) {
+      optionsWrap.appendChild(el('p', 'compare__empty', t('clubPicker.empty')));
+      return;
+    }
+    for (const team of filtered) {
+      const option = el('button', 'compare__option');
+      option.type = 'button';
+      option.setAttribute('role', 'option');
+      option.id = `club-picker-opt-${team.team_id}`;
+      if (disabledId != null && String(team.team_id) === String(disabledId)) option.disabled = true;
+      if (selectedId != null && String(team.team_id) === String(selectedId)) {
+        option.setAttribute('aria-selected', 'true');
+      }
+      const crest = teamLogo(team.team_id, team.team, true);
+      if (crest) option.appendChild(crest);
+      option.appendChild(el('span', 'compare__option-name', team.team));
+      if (isPhone && filterLeague === 'all') {
+        const divTag = el('span', `compare__option-div compare__option-div--${team._league === 'eliteserien' ? '1' : '2'}`,
+          team._league === 'eliteserien' ? 'ES' : 'OBOS');
+        option.appendChild(divTag);
+      }
+      option.addEventListener('click', () => {
+        dismissAndClose();
+        onPick(String(team.team_id), team.team);
+      });
+      optionsWrap.appendChild(option);
+    }
+  };
+
+  if (isPhone) {
+    const head = el('div', 'compare__menu-head');
+    const grip = el('div', 'sheet__grip');
+    grip.setAttribute('aria-hidden', 'true');
+    const search = el('input', 'compare__search');
+    search.type = 'search';
+    search.placeholder = t('clubPicker.search');
+    search.setAttribute('aria-label', t('clubPicker.search'));
+    search.autocomplete = 'off';
+    search.addEventListener('input', () => { query = search.value; renderOptions(); });
+
+    const filters = el('div', 'compare__filters');
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', t('ladder.filter.label'));
+    for (const [slug, text] of [['all', t('ladder.filter.all')], ['eliteserien', 'Eliteserien'], ['obosligaen', 'OBOS-ligaen']]) {
+      const btn = el('button', 'compare__filter-btn', text);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(slug === filterLeague));
+      btn.addEventListener('click', () => {
+        filterLeague = slug;
+        for (const other of filters.children) other.setAttribute('aria-pressed', String(other === btn));
+        renderOptions();
+      });
+      filters.appendChild(btn);
+    }
+    head.append(grip, search, filters);
+    menu.appendChild(head);
   }
-  const rect = box.getBoundingClientRect();
-  menu.style.position = 'fixed';
-  menu.style.top = `${rect.bottom + 6}px`;
-  menu.style.left = `${rect.left}px`;
-  menu.style.width = `${rect.width}px`;
-  menu.style.setProperty('--menu-left', `${rect.left}px`);
-  menu.style.setProperty('--menu-width', `${rect.width}px`);
+
+  renderOptions();
+  menu.appendChild(optionsWrap);
+
+  if (anchor && !isPhone) {
+    const rect = anchor.getBoundingClientRect();
+    menu.style.position = 'fixed';
+    menu.style.top = `${rect.bottom + 6}px`;
+    menu.style.left = `${rect.left}px`;
+    menu.style.width = `${rect.width}px`;
+    menu.style.setProperty('--menu-left', `${rect.left}px`);
+    menu.style.setProperty('--menu-width', `${rect.width}px`);
+  }
   document.body.appendChild(menu);
-  phoneMenu(menu, closeCompareMenu);
+  phoneMenu(menu, closeCompareMenu, { handle: '.compare__menu-head' });
   compareMenuEl = menu;
-  compareMenuActiveIndex = selectedIndex;
-  if (selectedIndex >= 0) {
-    const selectedOption = menu.querySelector('[aria-selected="true"]');
-    if (selectedOption) menu.setAttribute('aria-activedescendant', selectedOption.id);
-  }
   compareMenuFocusCleanup = trapFocus(menu);
+  const selectedOption = menu.querySelector('[aria-selected="true"]');
+  if (selectedOption) {
+    menu.setAttribute('aria-activedescendant', selectedOption.id);
+    selectedOption.scrollIntoView({ block: 'center' });
+    selectedOption.focus({ preventScroll: true });
+  }
   setTimeout(() => {
     document.addEventListener('pointerdown', compareMenuOutside, true);
     document.addEventListener('keydown', compareMenuKey);
     window.addEventListener('scroll', compareMenuScroll, true);
   }, 0);
+}
+
+function openCompareMenu(box, side) {
+  const select = side === 'home' ? $('#compare-a') : $('#compare-b');
+  const otherId = side === 'home' ? $('#compare-b').value : $('#compare-a').value;
+  openClubPickerSheet({
+    anchor: box,
+    label: t('compare.chooseClub'),
+    selectedId: select.value,
+    disabledId: otherId,
+    onPick: (nextId) => {
+      select.value = nextId;
+      select.dispatchEvent(new Event('change'));
+    },
+  });
 }
 
 function renderCompare(report) {
@@ -388,7 +475,8 @@ function renderCompare(report) {
   const teamsRow = el('div', 'compare__teams');
   const homeBlock = compareTeamBlock(homeId, homeName, homeRating, teamLogo(homeId, homeName), t('compare.home'), true);
   const awayBlock = compareTeamBlock(awayId, awayName, awayRating, teamLogo(awayId, awayName), t('compare.away'), false);
-  const swapBtn = el('button', 'compare__swap-center', '⇄');
+  const swapBtn = el('button', 'compare__swap-center');
+  swapBtn.appendChild(uiIcon('swap', 16));
   swapBtn.type = 'button';
   swapBtn.setAttribute('aria-label', t('compare.swap'));
   swapBtn.addEventListener('click', () => {

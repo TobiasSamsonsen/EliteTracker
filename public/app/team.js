@@ -101,6 +101,16 @@ function renderTeamView(report) {
     clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
   }
 
+  // Native mobile drill-in top bar: '< Back' on the left, league/season picker on the right.
+  if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
+    setMobileDrillBar({
+      back: () => closeTeamView(),
+      mid: null,
+      actions: [],
+      keepPickers: true,
+    });
+  }
+
   const tabs = TEAM_TABS.filter(([key]) => key !== 'forecast' || (row && report.model?.matches_remaining > 0));
   if (!tabs.some(([key]) => key === state.teamTab)) state.teamTab = 'overview';
   const bar = el('div', 'team-tabs');
@@ -157,6 +167,10 @@ function renderTeamView(report) {
       state.teamTab = key;
       track('select_team_tab', { tab: key });
       for (const other of bar.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
+      button.scrollIntoView({ inline: 'center', block: 'nearest' });
+      const barTop = bar.getBoundingClientRect().top;
+      const mastH = document.querySelector('.masthead')?.offsetHeight || 52;
+      if (barTop < mastH + 4) window.scrollTo({ top: window.scrollY + barTop - mastH - 8, behavior: 'smooth' });
       content.style.minHeight = `${content.offsetHeight}px`;
       drawTab();
       content.style.minHeight = '';
@@ -215,8 +229,11 @@ function renderTeamSummary(teamId, row, career, report, container) {
     const mine = ownClub() === String(teamId);
     const words = mine ? t('team.own.is') : t('team.own.make');
     ownBtn.setAttribute('aria-pressed', String(mine));
+    ownBtn.setAttribute('aria-label', words);
     ownBtn.title = words;
-    ownBtn.replaceChildren(el('span', 'team-summary__own-star', mine ? '★' : '☆'), el('span', 'team-summary__own-words', words));
+    const starSpan = el('span', 'team-summary__own-star');
+    starSpan.appendChild(uiIcon(mine ? 'star-filled' : 'star', 16));
+    ownBtn.replaceChildren(starSpan, el('span', 'team-summary__own-words', words));
   };
   ownBtn.addEventListener('click', () => {
     setOwnClub(ownClub() === String(teamId) ? null : String(teamId));
@@ -229,9 +246,14 @@ function renderTeamSummary(teamId, row, career, report, container) {
   nameBlock.appendChild(actions);
   header.appendChild(nameBlock);
 
-  // Rating block: [arrow + rating] / position
+  // Rating block: [rating + arrow] / position
   const ratingBlock = el('div', 'team-summary__rating-block');
   const ratingLine = el('div', 'team-summary__rating-line');
+  const rating = Math.round(row?.rating || career?.current_rating || 0);
+  const ratingEl = el('span', 'team-summary__rating', String(rating));
+  ratingEl.tabIndex = 0;
+  attachTip(ratingEl, () => t('team.ratingTip'));
+  ratingLine.appendChild(ratingEl);
   const teamName = row?.team || career?.team;
   const trend = computeRatingTrend(teamName, report);
   if (trend) {
@@ -245,11 +267,6 @@ function renderTeamSummary(teamId, row, career, report, container) {
     attachTip(trendEl, trend.tip);
     ratingLine.appendChild(trendEl);
   }
-  const rating = Math.round(row?.rating || career?.current_rating || 0);
-  const ratingEl = el('span', 'team-summary__rating', String(rating));
-  ratingEl.tabIndex = 0;
-  attachTip(ratingEl, () => t('team.ratingTip'));
-  ratingLine.appendChild(ratingEl);
   ratingBlock.appendChild(ratingLine);
   // Rank by rating across both divisions, like the ladder
   const allTeams = state.reports
@@ -450,7 +467,7 @@ function renderTeamMiniTable(row, report, container) {
   const section = el('div', 'team-section team-mini-card');
   const head = el('div', 'team-section__header');
   head.appendChild(el('div', 'label', report.league.name));
-  const full = el('button', 'team-mini__full', t('team.fullTable'));
+  const full = setArrowLabel(el('button', 'team-mini__full'), t('team.fullTable'), 14);
   full.type = 'button';
   full.addEventListener('click', () => switchView('table'));
   head.appendChild(full);
@@ -1389,7 +1406,7 @@ async function renderTeamReferees(teamId, teamName, report, content) {
       // Band 5: Link to Explore > Referees > Club discipline
       if (typeof openTool === 'function') {
         const foot = el('div', 'disc-foot');
-        const link = el('button', 'team-mini__full', `${t('referees.teamCard.compareAll')} →`);
+        const link = setArrowLabel(el('button', 'team-mini__full'), `${t('referees.teamCard.compareAll')} →`, 14);
         link.type = 'button';
         link.addEventListener('click', () => {
           state.refereeSection = 'clubs';

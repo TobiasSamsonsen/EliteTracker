@@ -162,13 +162,16 @@ function openShareSheet({ url, title, image }, opener) {
   close.type = 'button';
   close.setAttribute('aria-label', t('share.close'));
   head.append(heading, close);
-  panel.appendChild(head);
+  const grip = el('div', 'sheet__grip');
+  grip.setAttribute('aria-hidden', 'true');
+  panel.append(grip, head);
 
   let file = null;
   const previews = [];
   if (image) {
     const siteTheme = document.documentElement.dataset.resolvedTheme === 'light' ? 'light' : 'dark';
-    let format = shareStored('shareFormat', 'wide', Object.keys(SHARE_FORMATS));
+    const defaultFmt = typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches ? 'portrait' : 'wide';
+    let format = shareStored('shareFormat', defaultFmt, Object.keys(SHARE_FORMATS));
     let theme = shareStored('shareTheme', siteTheme, ['dark', 'light']);
     const figure = el('figure', 'share-sheet__figure');
     const status = el('p', 'share-sheet__status', t('share.making'));
@@ -274,6 +277,9 @@ function openShareSheet({ url, title, image }, opener) {
 
   root.append(scrim, panel);
   document.body.appendChild(root);
+  if (typeof attachSheetDrag === 'function') {
+    attachSheetDrag(panel, { scrim, dismiss: closeShareSheet, handle: '.sheet__grip, .share-sheet__head' });
+  }
   const release = trapFocus(panel);
   const onKey = (event) => { if (event.key === 'Escape') closeShareSheet(); };
   document.addEventListener('keydown', onKey);
@@ -283,11 +289,13 @@ function openShareSheet({ url, title, image }, opener) {
     root.remove();
     for (const src of previews) URL.revokeObjectURL(src);
     shareClose = null;
+    if (typeof syncSheetLock === 'function') syncSheetLock();
     opener?.focus();
   };
   scrim.addEventListener('click', () => closeShareSheet());
   close.addEventListener('click', () => closeShareSheet());
   if (typeof pushOverlay === 'function') pushOverlay('share');      // Back closes it (app.js)
+  if (typeof syncSheetLock === 'function') syncSheetLock();
 }
 
 /* ---------- drawing ----------------------------------------------------- */

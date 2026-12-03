@@ -97,7 +97,7 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-grid__cell.is-strong { color: #fff; }
 .match-grid__cell.is-result { outline: 2px solid var(--ink); outline-offset: -2px; color: var(--ink); font-weight: 800; }
 .match-grid__cell.is-result.is-strong { color: #fff; }
-@media (max-width: 760px) { .match-grid { max-width: 320px; } }
+@media (max-width: 760px) { .match-grid { max-width: 320px; margin-inline: auto; } }
 
 /* The two sides: bars grow out from the middle, the leader's at full tone. */
 .match-cmp { display: grid; gap: var(--space-3); }
@@ -152,21 +152,23 @@ section[data-section="matches"] .matches-card .played-card.is-match-link { posit
 }
 @media (hover: hover) and (min-width: 761px) {
   section[data-section="matches"] .matches-card .played-card.is-match-link::after {
-    content: "›";
+    content: "";
     position: absolute;
     right: 0.9rem;
     top: 50%;
-    transform: translate(-3px, -50%);
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.75px solid currentColor;
+    border-bottom: 1.75px solid currentColor;
+    transform: translate(-3px, -50%) rotate(-45deg);
     opacity: 0;
     color: var(--ink-faint);
-    font-size: 1.125rem;
-    line-height: 1;
     pointer-events: none;
     transition: opacity 0.15s var(--ease), transform 0.15s var(--ease), color 0.15s var(--ease);
   }
   section[data-section="matches"] .matches-card .played-card.is-match-link:hover::after {
     opacity: 1;
-    transform: translate(0, -50%);
+    transform: translate(0, -50%) rotate(-45deg);
     color: var(--accent-ink);
   }
 }
@@ -176,6 +178,8 @@ body[data-view="match"] .hero { display: none; }
 
 @media (max-width: 760px) {
   .match-card { padding: var(--space-3) var(--space-4); }
+  .match-head__top { display: none; }
+  .match-head__date { margin-top: 0; padding-top: 0; border-top: 0; }
   .match-head__board { gap: var(--space-2); }
   .match-head__club .team-logo { width: 44px; height: 44px; }
   .match-head__name { font-size: 0.9375rem; }
@@ -272,9 +276,14 @@ body[data-view="match"] .hero { display: none; }
 
 /* Header, FotMob's order: back | competition and round, centred | room;
    then the date centred over the board. */
-.match-head__top { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) 2.25rem; align-items: center; gap: var(--space-2); }
+.match-head__top { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: var(--space-2); }
+.match-head__top .share-btn { justify-self: end; }
 .match-head__title { text-align: center; font-size: 0.875rem; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-head__date { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--rule); text-align: center; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) {
+  body.has-drill-bar .match-head__top { display: none; }
+  body.has-drill-bar .match-head__date { margin-top: 0; padding-top: 0; border-top: 0; }
+}
 
 /* The forecast on the xG track: a hollow ring at the goals expected. */
 .match-xg__expected { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid var(--ink); background: var(--panel); }
@@ -318,9 +327,13 @@ body[data-view="match"] .hero { display: none; }
   transition: opacity 0.15s var(--ease), transform 0.15s var(--ease), color 0.15s var(--ease);
 }
 .match-h2h__row.is-match-link .match-h2h__spacer::after {
-  content: "›";
-  font-size: 1rem;
-  line-height: 1;
+  content: "";
+  display: inline-block;
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.75px solid currentColor;
+  border-bottom: 1.75px solid currentColor;
+  transform: rotate(-45deg);
 }
 @media (hover: hover) {
   .match-h2h__row.is-match-link:hover {
@@ -338,11 +351,53 @@ body[data-view="match"] .hero { display: none; }
     color: var(--accent-ink);
   }
 }
+@media (hover: none), (max-width: 760px) {
+  section[data-section="matches"] .matches-card .played-card.is-match-link {
+    padding-right: 1.5rem;
+  }
+  section[data-section="matches"] .matches-card .played-card.is-match-link::after {
+    content: "";
+    position: absolute;
+    right: 0.6rem;
+    top: 50%;
+    width: 0.42rem;
+    height: 0.42rem;
+    border-right: 1.75px solid currentColor;
+    border-bottom: 1.75px solid currentColor;
+    transform: translateY(-50%) rotate(-45deg);
+    opacity: 0.55;
+    color: var(--ink-faint);
+    pointer-events: none;
+  }
+  .match-h2h__row.is-match-link .match-h2h__spacer { opacity: 0.45; transform: none; }
+  .match-h2h__row.is-match-link:active,
+  .team-match.is-match-link:active,
+  section[data-section="matches"] .matches-card .played-card.is-match-link:active {
+    background-color: var(--panel-sunk);
+  }
+  .match-ref__name,
+  .match-crowd__go {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .match-ref__name::after {
+    content: "";
+    display: inline-block;
+    width: 0.38rem;
+    height: 0.38rem;
+    margin-left: 0.4rem;
+    border-right: 1.65px solid currentColor;
+    border-bottom: 1.65px solid currentColor;
+    transform: rotate(-45deg);
+    color: var(--ink-faint);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .is-match-link,
   section[data-section="matches"] .matches-card .played-card.is-match-link::after,
   .match-h2h__row.is-match-link .match-h2h__spacer { transition: none; }
-  section[data-section="matches"] .matches-card .played-card.is-match-link:hover::after { transform: translate(0, -50%); }
+  section[data-section="matches"] .matches-card .played-card.is-match-link:hover::after { transform: translate(0, -50%) rotate(-45deg); }
   .match-h2h__row.is-match-link:hover .match-h2h__spacer { transform: none; }
 }
 

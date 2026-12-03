@@ -423,7 +423,7 @@ function scenarioFill(body, report, club, analysis) {
   }
   const prepared = whatIfPrepare(report);
   const deciders = scenarioDeciders(prepared, analysis);
-  const lock = el('button', 'scenario__lock', `${t('scenario.lock')} →`);
+  const lock = setArrowLabel(el('button', 'scenario__lock'), `${t('scenario.lock')} →`, 14);
   lock.type = 'button';
   lock.addEventListener('click', () => lockScenario(prepared, [...analysis.own, ...deciders.map((d) => d.f)], analysis.typical));
   body.replaceChildren(

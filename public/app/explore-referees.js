@@ -301,7 +301,7 @@ function renderPairingDrawer(rows, referee, teamId, opts) {
 
   const actions = el('div', 'ref-drawer__actions');
   if (onNavigate) {
-    const navBtn = el('button', 'ref-inline-btn', t(context === 'team' ? 'referees.drawer.openRef' : 'referees.drawer.openClub'));
+    const navBtn = setArrowLabel(el('button', 'ref-inline-btn'), t(context === 'team' ? 'referees.drawer.openRef' : 'referees.drawer.openClub'), 14);
     navBtn.type = 'button';
     navBtn.addEventListener('click', onNavigate);
     actions.appendChild(navBtn);
@@ -527,7 +527,10 @@ function refHeroCard(label, value, detail, opts = {}) {
     card.addEventListener('click', onClick);
   }
   card.appendChild(el('span', 'ref-hero-card__label', label));
-  card.appendChild(el('strong', `ref-hero-card__value${tone ? ` ${tone}` : ''}`, value));
+  const valEl = el('strong', `ref-hero-card__value${tone ? ` ${tone}` : ''}`);
+  if (value instanceof Node) valEl.appendChild(value);
+  else valEl.textContent = String(value);
+  card.appendChild(valEl);
   if (club) {
     const clubRow = el('span', 'ref-hero-card__club');
     const logo = el('img', '', '');
@@ -592,9 +595,15 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
     ));
   }
   if (varStats) {
+    const varVal = document.createDocumentFragment();
+    varVal.append(
+      `${num(varStats.preVar.redMatchPct, 1)} % `,
+      uiIcon('arrow-right', 18),
+      ` ${num(varStats.varEra.redMatchPct, 1)} %`,
+    );
     hero.appendChild(refHeroCard(
       t('referees.hero.varLabel'),
-      `${num(varStats.preVar.redMatchPct, 1)} % → ${num(varStats.varEra.redMatchPct, 1)} %`,
+      varVal,
       t('referees.hero.varDetail', {
         preR: num(varStats.preVar.redsPerMatch, 2),
         varR: num(varStats.varEra.redsPerMatch, 2),

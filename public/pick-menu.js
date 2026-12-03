@@ -42,7 +42,9 @@ function openPickMenu(anchor, { label, options, value, onPick }) {
     btn.setAttribute('aria-pressed', String(option.value === value));
     if (option.value === value) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => {
-      closePickMenu({ refocus: true });
+      const isSheet = menu.classList.contains('is-sheet');
+      if (isSheet && typeof dismissOverlay === 'function') dismissOverlay(() => closePickMenu({ refocus: true }));
+      else closePickMenu({ refocus: true });
       if (option.value !== value) onPick(option.value);
     });
     menu.appendChild(btn);
