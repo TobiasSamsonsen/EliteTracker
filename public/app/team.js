@@ -87,7 +87,7 @@ function renderTeamView(report) {
   if (summaryHead) summaryHead.prepend(back);
   else headerCard.prepend(back);
   // Shared as the club's card (share.js) while it plays in the season shown,
-  // else as the link; beside "Make this your club" and Compare.
+  // else as the link; beside Compare.
   const clubActions = headerCard.querySelector('.team-summary__actions');
   if (clubActions) {
     const compareBtn = el('button', 'team-summary__compare');
@@ -228,36 +228,8 @@ function renderTeamSummary(teamId, row, career, report, container) {
   const nameEl = el('h3', 'team-summary__name', row?.team || career?.team || 'Unknown');
   fitClubName(nameEl);
   nameBlock.appendChild(nameEl);
-  // Your club: the hero follows its races first.
-  const ownBtn = el('button', 'team-summary__own');
-  ownBtn.type = 'button';
-  // The star alone on a phone; the words stay for a screen reader.
-  const paintOwn = () => {
-    const mine = ownClub() === String(teamId);
-    const words = mine ? t('team.own.is') : t('team.own.make');
-    ownBtn.setAttribute('aria-pressed', String(mine));
-    ownBtn.setAttribute('aria-label', words);
-    ownBtn.title = words;
-    const starSpan = el('span', 'team-summary__own-star');
-    starSpan.appendChild(uiIcon(mine ? 'star-filled' : 'star', 16));
-    ownBtn.replaceChildren(starSpan, el('span', 'team-summary__own-words', words));
-  };
-  ownBtn.addEventListener('click', () => {
-    const turningOn = ownClub() !== String(teamId);
-    setOwnClub(turningOn ? String(teamId) : null);
-    paintOwn();
-    if (turningOn) {
-      const star = ownBtn.querySelector('.team-summary__own-star');
-      if (star) {
-        star.classList.add('is-pop');
-        star.addEventListener('animationend', () => star.classList.remove('is-pop'), { once: true });
-      }
-    }
-  });
-  paintOwn();
-  // The club's actions in one row: your club, then the share button (renderTeamView).
+  // The club's actions in one row: Compare, then the share button (renderTeamView).
   const actions = el('div', 'team-summary__actions');
-  actions.appendChild(ownBtn);
   nameBlock.appendChild(actions);
   header.appendChild(nameBlock);
 

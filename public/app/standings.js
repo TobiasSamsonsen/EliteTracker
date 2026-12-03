@@ -331,14 +331,11 @@ function dividerRow(boundary) {
      return tr;
    }
 
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
   const sorted = sortedStandings(rows);
   for (let visualIndex = 0; visualIndex < sorted.length; visualIndex++) {
     const row = sorted[visualIndex];
     const zone = zoneFor(bands, row.position);
     const tr = el('tr');
-    const isOwn = ownId && String(row.team_id) === ownId;
-    if (isOwn) tr.classList.add('is-own');
     const band = bandFor(bands, row.position);
 
     const position = el('td', 'pos');
@@ -363,7 +360,6 @@ function dividerRow(boundary) {
     const crest = teamLogo(row.team_id, row.team, true);
     if (crest) clubButton.appendChild(crest);
     clubButton.appendChild(el('span', 'club-btn__name', row.team));
-    if (isOwn) clubButton.appendChild(el('span', 'club-btn__star', '★'));
     clubButton.addEventListener('click', (event) => {
       event.stopPropagation();
       openTeamView(row.team_id, row.team);

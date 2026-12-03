@@ -401,14 +401,13 @@ function placeLadderStem(stem, team, layout) {
   stem.style.height = `${team._stemH}px`;
 }
 
-function createLadderMarker(team, layout, ownId) {
+function createLadderMarker(team, layout) {
   if (layout.compact) {
     const wrap = el('span', 'ladder__marker ladder__marker--compact');
     wrap.dataset.tier = String(team.tier);
     wrap.dataset.side = team._side;
     wrap.dataset.teamId = team.teamId;
     wrap.setAttribute('aria-hidden', 'true');
-    if (ownId && team.teamId === ownId) wrap.classList.add('is-own');
     wrap.appendChild(el('span', 'ladder__pip'));
     return wrap;
   }
@@ -419,7 +418,6 @@ function createLadderMarker(team, layout, ownId) {
   wrap.dataset.side = team._side;
   wrap.dataset.teamId = team.teamId;
   wrap.dataset.team = team.team;
-  if (ownId && team.teamId === ownId) wrap.classList.add('is-own');
 
   const badge = el('span', 'ladder__badge');
   const img = el('img');
@@ -428,11 +426,6 @@ function createLadderMarker(team, layout, ownId) {
   img.loading = 'lazy';
   badge.appendChild(img);
   wrap.appendChild(badge);
-  if (ownId && team.teamId === ownId) {
-    const star = el('span', 'ladder__own-star', '★');
-    star.setAttribute('aria-hidden', 'true');
-    wrap.appendChild(star);
-  }
   return wrap;
 }
 
@@ -450,7 +443,6 @@ function placeLadderMarker(wrap, team, layout) {
 function renderLadderStrip(track, teams, layout, stats, { animate = false } = {}) {
   track.replaceChildren();
   renderLadderAxisDOM(track, layout, stats);
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
   const els = new Map();
   const stems = new Map();
 
@@ -467,7 +459,7 @@ function renderLadderStrip(track, teams, layout, stats, { animate = false } = {}
   }
 
   for (const team of teams) {
-    const marker = createLadderMarker(team, layout, ownId);
+    const marker = createLadderMarker(team, layout);
     placeLadderMarker(marker, team, layout);
     track.appendChild(marker);
     els.set(team.teamId, marker);
@@ -530,7 +522,6 @@ function renderLadderList(listEl, teams, layout, stats) {
   }
   body.appendChild(scaleBg);
 
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
   const rows = new Map();
   for (const team of teams) {
     const row = el('button', 'ladder__row');
@@ -539,7 +530,6 @@ function renderLadderList(listEl, teams, layout, stats) {
     row.dataset.teamId = team.teamId;
     row.dataset.team = team.team;
     row.setAttribute('aria-label', ladderAriaLabel(team));
-    if (ownId && team.teamId === ownId) row.classList.add('is-own');
 
     const rankStr = typeof rankText === 'function' ? rankText(team._rank) : `${team._rank}.`;
     const rank = el('span', 'ladder__row-rank', rankStr);
@@ -550,11 +540,6 @@ function renderLadderList(listEl, teams, layout, stats) {
     img.alt = '';
     img.loading = 'lazy';
     club.append(img, el('span', 'ladder__row-name', team.team));
-    if (ownId && team.teamId === ownId) {
-      const star = el('span', 'ladder__row-star', '★');
-      star.setAttribute('aria-hidden', 'true');
-      club.appendChild(star);
-    }
 
     const ratingCell = el('span', 'ladder__row-rating');
     ratingCell.appendChild(el('span', 'ladder__row-val', num(Math.round(team.rating))));

@@ -148,12 +148,9 @@ function buildGrid(report, tableData, record = null) {
   head.appendChild(headRow);
   table.appendChild(head);
 
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
-
   const body = el('tbody');
   for (const row of rows) {
     const tr = el('tr');
-    if (ownId && String(row.team_id) === ownId) tr.classList.add('is-own');
     const rowIndex = rows.indexOf(row);
     tr.dataset.row = String(rowIndex);
     bodyRows.push(tr);
@@ -161,7 +158,6 @@ function buildGrid(report, tableData, record = null) {
     label.scope = 'row';
     label.appendChild(el('span', 'pos', String(row.position)));
     label.appendChild(sideBlock(row.team, row.team_id, true, 'grid__team-name'));
-    if (ownId && String(row.team_id) === ownId) label.appendChild(el('span', 'club-btn__star', '★'));
     // The phone's full grid names the club in three letters (clubCode).
     const code = el('span', 'grid__code', clubCode(row.team));
     code.setAttribute('aria-hidden', 'true');

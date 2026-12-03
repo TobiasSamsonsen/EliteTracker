@@ -208,9 +208,8 @@ section[data-section="team"] > .panel {
 /* Outranks the general .share-btn rule's auto margin, which would push it right. */
 .team-summary .team-summary__actions > .share-btn { margin: 0; }
 
-/* Unified action geometry: Follow, Compare, and Share share identical 36px height,
+/* Unified action geometry: Compare and Share share identical 36px height,
    --radius-sm corners, and matte --panel-sunk surface. */
-.team-summary__own,
 .team-summary__compare {
   appearance: none;
   display: inline-flex;
@@ -228,16 +227,9 @@ section[data-section="team"] > .panel {
   cursor: pointer;
   transition: color 0.15s var(--ease), border-color 0.15s var(--ease), background 0.15s var(--ease), transform 100ms var(--ease-out);
 }
-.team-summary__own:active,
 .team-summary__compare:active { transform: scale(0.96); }
-.team-summary__own:hover,
 .team-summary__compare:hover { color: var(--ink); border-color: var(--rule-strong); }
-.team-summary__own[aria-pressed="true"] { color: var(--accent-ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
-.team-summary__own-star { display: inline-flex; align-items: center; }
-.team-summary__own-star.is-pop { animation: star-pop 320ms var(--ease-spring); }
-.team-summary__own-words { margin-left: 0.1rem; }
-.team-summary__compare:focus-visible,
-.team-summary__own:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.team-summary__compare:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .team-summary .team-summary__actions > .share-btn {
   width: 36px;
   height: 36px;
@@ -265,7 +257,6 @@ section[data-section="team"] > .panel {
   }
   .team-summary { padding: var(--space-3) var(--space-4); }
   .team-summary__name-block { gap: 0.25rem; }
-  .team-summary__own-words,
   .team-summary__compare-words { display: none; }
 
   .team-summary .team-summary__header {
@@ -316,7 +307,7 @@ section[data-section="team"] > .panel {
   }
   .team-summary__header .team-summary__rating { font-size: 2rem; }
   .team-summary__header .team-summary__trend { font-size: 2rem; }
-  .team-summary__actions > :is(.team-summary__own, .team-summary__compare),
+  .team-summary__actions > .team-summary__compare,
   .team-summary .team-summary__actions > .share-btn {
     display: inline-grid;
     place-items: center;

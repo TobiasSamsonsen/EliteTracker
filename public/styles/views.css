@@ -103,7 +103,6 @@ table.grid tbody th .team-logo {
 
 .cell--invert { color: var(--cell-ink-invert); }
 .cell--empty { color: transparent; }
-table.grid tbody tr.is-own th { color: var(--accent-ink); font-weight: 700; }
 section[data-section="grid"] .panel__head p { max-width: 44ch; }
 .grid-anim-btn {
   border-radius: var(--radius-sm) !important;
@@ -495,16 +494,6 @@ table.standings tbody tr:hover { background: var(--panel-sunk); }
   /* Rightmost column (Defence / Forsvar): keep overhanging sort caret inside the table box. */
   .table-layout table.standings td.col--defence,
   .table-layout table.standings thead th.col--defence .sort-btn { padding-inline: 0.95rem; }
-}
-table.standings tbody tr.is-own {
-  background: color-mix(in srgb, var(--accent) 7%, var(--panel));
-}
-table.standings tbody tr.is-own .club-btn__name { font-weight: 700; color: var(--accent-ink); }
-.club-btn__star {
-  margin-left: 0.3rem;
-  font-size: 0.75rem;
-  color: var(--accent-ink);
-  flex: none;
 }
 
 #standings thead th.num .sort-btn { justify-content: flex-end; }
@@ -1068,26 +1057,6 @@ table.standings .zone-divider__wrap::after {
   display: block;
 }
 
-.ladder__marker.is-own .ladder__badge {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
-.ladder__own-star {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 9px;
-  line-height: 14px;
-  text-align: center;
-  pointer-events: none;
-}
-
 /* Hover / focus highlight state */
 .ladder__track.is-hovering .ladder__marker:not(.is-highlighted) { opacity: 0.35; }
 .ladder__marker.is-highlighted,
@@ -1182,13 +1151,6 @@ table.standings .zone-divider__wrap::after {
   background: var(--m-tier);
   opacity: 0.85;
   box-shadow: 0 0 0 1px var(--panel-sunk);
-}
-
-.ladder__marker--compact.is-own .ladder__pip {
-  width: 7px;
-  height: 14px;
-  background: var(--accent);
-  opacity: 1;
 }
 
 /* ----- Scannable ranked list with proportional scale track ----- */
@@ -1294,10 +1256,6 @@ table.standings .zone-divider__wrap::after {
   background: var(--panel-sunk);
 }
 
-.ladder__row.is-own {
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-}
-
 .ladder__row-rank {
   font-size: 0.75rem;
   font-weight: 600;
@@ -1326,12 +1284,6 @@ table.standings .zone-divider__wrap::after {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.ladder__row-star {
-  color: var(--accent-ink);
-  font-size: 0.75rem;
-  flex: none;
 }
 
 .ladder__row-rating {
@@ -1620,25 +1572,6 @@ section[data-section="matches"] .matches-card .played-card--away-win[style*="--w
   opacity: 0.65;
   flex: none;
 }
-.matches-own-toggle {
-  appearance: none;
-  min-height: 36px;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
-  background: var(--panel-sunk);
-  color: var(--ink-muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
-}
-.matches-own-toggle[aria-pressed="true"] {
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-}
 .matches-date-head {
   padding: 0.45rem 1.15rem;
   background: var(--panel-sunk);
@@ -1654,7 +1587,7 @@ section[data-section="matches"] .played-card__rating-value {
 }
 section[data-section="matches"] .played-card__delta { font-size: 0.75rem; }
 @media (pointer: coarse), (max-width: 760px) {
-  .played-nav__pick, .matches-own-toggle { min-height: 44px; }
+  .played-nav__pick { min-height: 44px; }
 }
 .matches-card {
   background: var(--panel);
@@ -1687,13 +1620,6 @@ section[data-section="matches"] #odds-legend {
 /* On a phone the label takes its own line, so the three outcomes stay on one. */
 @media (max-width: 480px) {
   section[data-section="matches"] #odds-legend > .label { flex-basis: 100%; }
-}
-section[data-section="matches"] .matches-card .played-card.is-own {
-  background-color: color-mix(in srgb, var(--accent) 7%, transparent);
-}
-.played-card__side.is-own-side .played-card__team-name {
-  color: var(--accent-ink);
-  font-weight: 700;
 }
 .matches-aside { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 .matches-aside .overview-match__board { gap: var(--space-2); }

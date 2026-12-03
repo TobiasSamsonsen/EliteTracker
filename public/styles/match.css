@@ -139,9 +139,6 @@ section[data-section="matches"] .matches-card .played-card.is-match-link { posit
   section[data-section="matches"] .matches-card .played-card.is-match-link:hover {
     background-color: var(--panel-sunk);
   }
-  section[data-section="matches"] .matches-card .played-card.is-own.is-match-link:hover {
-    background-color: color-mix(in srgb, var(--accent) 12%, var(--panel-sunk));
-  }
   .overview-match.is-match-link:hover {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
     box-shadow: var(--surface-highlight), var(--shadow-hover);

@@ -296,7 +296,10 @@ html { scroll-behavior: smooth; }
 /* Key figures on a phone: a list with hairlines rather than a stack of tall
    cards -- the figure and its label on one line, the sentence under them. */
 @media (max-width: 760px) {
-  .explore-facts__grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .explore-facts__grid,
+  .explore-facts__grid[data-count] { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .explore-facts__grid[data-count] > .explore-fact,
+  .explore-facts__grid[data-count] > .explore-fact:nth-child(n) { grid-column: auto; }
   .explore-facts .explore-fact {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;

@@ -56,8 +56,7 @@ same query):
   (`attachSheetDrag`). Touch readouts park above whatever is docked at the
   foot (`bottomObstacle`: the tab bar, What if's bar, the consent banner, the
   home indicator).
-- *Overview.* The reader's own club (`overviewOwnClub`) leads where one is
-  set; each division then shows the title race, the match of the week and the
+- *Overview.* Each division shows the title race, the match of the week and the
   movers (side by side), and the other races.
 - *Finish grid.* Zones (default) or All places (`gridMode`, kept per
   browser): Zones is a column per thing to win or lose (`gridZoneColumns`:
@@ -80,7 +79,7 @@ same query):
   likeliest score for that result) and its bar leads to the table of
   chances, which has a way back.
 - *Club page.* The head is one row: back, the crest (44px), the name (two
-  lines at most) and the star and share buttons at the right; the rating
+  lines at most) and the compare and share buttons at the right; the rating
   and its rank under it.
 - *Explore.* A view's *Explore further* cards (`.tool-links`,
   `renderToolLinks`) stand under the panel's head on a desktop or a tablet

@@ -162,13 +162,11 @@ function fixtureModifiers(fixture) {
 }
 
 function buildFixtureCard(fixture, stakes, report) {
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
-  const isOwn = ownId && (String(fixture.home_id) === ownId || String(fixture.away_id) === ownId);
-  const card = el('div', `played-card${isOwn ? ' is-own' : ''}`);
+  const card = el('div', 'played-card');
   card.appendChild(el('div', 'played-card__date', formatDate(fixture.date) + (fixture.time ? ` \u00b7 ${fixture.time}` : '')));
 
   const matchup = el('div', 'played-card__matchup');
-  const homeSide = el('div', `played-card__side played-card__side--home${ownId && String(fixture.home_id) === ownId ? ' is-own-side' : ''}`);
+  const homeSide = el('div', 'played-card__side played-card__side--home');
   homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
   const homeName = sideBlock(fixture.home, fixture.home_id, false);
   homeSide.appendChild(homeName);
@@ -178,7 +176,7 @@ function buildFixtureCard(fixture, stakes, report) {
   oddsCol.appendChild(oddsBar(fixture.home, fixture.away, fixture));
   matchup.appendChild(oddsCol);
 
-  const awaySide = el('div', `played-card__side played-card__side--away${ownId && String(fixture.away_id) === ownId ? ' is-own-side' : ''}`);
+  const awaySide = el('div', 'played-card__side played-card__side--away');
   const awayName = sideBlock(fixture.away, fixture.away_id, true);
   awaySide.appendChild(awayName);
   awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
@@ -234,9 +232,7 @@ function buildFixtureCard(fixture, stakes, report) {
 /* A completed match: score in the middle, each side's rating after the match
    with the delta the result produced on the outside. */
 function playedCard(match, ratingChanges) {
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
-  const isOwn = ownId && (String(match.home_id) === ownId || String(match.away_id) === ownId);
-  const card = el('div', `played-card${isOwn ? ' is-own' : ''}`);
+  const card = el('div', 'played-card');
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
   // The winner's colours wash in from its own side, as Ukens kamp's do.
@@ -260,10 +256,10 @@ function playedCard(match, ratingChanges) {
   };
 
   const matchup = el('div', 'played-card__matchup');
-  const homeSide = el('div', `played-card__side played-card__side--home${ownId && String(match.home_id) === ownId ? ' is-own-side' : ''}`);
+  const homeSide = el('div', 'played-card__side played-card__side--home');
   homeSide.appendChild(ratingBlock(match.home_id));
   homeSide.appendChild(sideBlock(match.home, match.home_id, false));
-  const awaySide = el('div', `played-card__side played-card__side--away${ownId && String(match.away_id) === ownId ? ' is-own-side' : ''}`);
+  const awaySide = el('div', 'played-card__side played-card__side--away');
   awaySide.appendChild(sideBlock(match.away, match.away_id, true));
   awaySide.appendChild(ratingBlock(match.away_id));
   matchup.appendChild(homeSide);
@@ -305,7 +301,7 @@ function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
   const aside = $('#matches-aside');
   const featuredHost = $('#matches-featured');
   if (featuredHost) {
-    const mobileFeatured = !state.matchesOwnOnly && typeof overviewMatch === 'function' ? overviewMatch(report, week) : null;
+    const mobileFeatured = typeof overviewMatch === 'function' ? overviewMatch(report, week) : null;
     if (mobileFeatured) {
       featuredHost.replaceChildren(mobileFeatured);
       featuredHost.hidden = false;
@@ -405,39 +401,22 @@ function renderMatches(report) {
     return;
   }
   state.matchesWeek = index;
-  const ownId = typeof ownClub === 'function' ? ownClub() : null;
-  const ownRow = ownId ? report.table?.find((r) => String(r.team_id) === ownId) : null;
-  if (!ownRow) state.matchesOwnOnly = false;
-
-  const items = state.matchesOwnOnly
-    ? timeline.filter(({ match }) => String(match.home_id) === ownId || String(match.away_id) === ownId)
-    : byWeek.get(weeks[state.matchesWeek]);
+  const items = byWeek.get(weeks[state.matchesWeek]);
   const results = items.filter((item) => item.played).map((item) => item.match);
   const fixtures = items.filter((item) => !item.played).map((item) => item.match);
   $('#fixture-count').textContent = t('matches.count', { played: results.length, upcoming: fixtures.length });
 
   const go = (week) => () => {
     matchesSwapDir = week > state.matchesWeek ? 1 : week < state.matchesWeek ? -1 : 0;
-    state.matchesOwnOnly = false;
     state.matchesWeek = week;
     renderMatches(report);
     renderRace(report);
   };
   if (navHost) {
-    if (ownRow) {
-      const ownBtn = el('button', 'matches-own-toggle', t('matches.filter.ownOnly', { club: shortName(ownRow.team) }));
-      ownBtn.type = 'button';
-      ownBtn.setAttribute('aria-pressed', String(Boolean(state.matchesOwnOnly)));
-      ownBtn.addEventListener('click', () => {
-        state.matchesOwnOnly = !state.matchesOwnOnly;
-        renderMatches(report);
-      });
-      navHost.appendChild(ownBtn);
-    }
     const pager = pageNav(
       t('played.week', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
-      !state.matchesOwnOnly && state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
-      !state.matchesOwnOnly && state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
+      state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
+      state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
     );
     // Turn the week label into a clickable picker (pick-menu.js) to jump to any week.
     const labelSpan = pager.querySelector('.played-nav__label');

@@ -1,33 +1,18 @@
 /* ---------- hero & model card ------------------------------------- */
 
-/* The reader's own club, remembered on this device only. */
-const OWN_CLUB_KEY = 'elitetracker-own-club';
-function ownClub() {
-  try { return localStorage.getItem(OWN_CLUB_KEY); } catch { return null; }
-}
-function setOwnClub(teamId) {
-  try {
-    if (teamId) localStorage.setItem(OWN_CLUB_KEY, teamId);
-    else localStorage.removeItem(OWN_CLUB_KEY);
-  } catch { /* private window: the choice lasts this page only */ }
-}
-
 /* The hero's race: the clubs still contending for one band, side by side. A
    band is open while some club's chance of it lies between 10 % and 95 %. A
    club from 95 % up is through (the site's one threshold for "as good as
    certain"): shown first and muted, so a band of several places shows how
    many are left. One from 5 % up is shown as a contender, so an open race
-   has its outsiders too. The reader's own club's first open band comes
-   first, and the race is then that club and its RACE_RIVALS nearest in
-   chance; else the first open band down the table, so a settled title hands
-   over to the places below it, and a club in no open band is left out of
-   it. Null once every band is settled or the season is over. */
+   has its outsiders too. The first open band down the table is shown, so a
+   settled title hands over to the places below it. Null once every band is
+   settled or the season is over. */
 const RACE_OPEN = 0.1;
 const RACE_SHOWN = 0.05;
 const RACE_SETTLED = 0.95;
-const RACE_RIVALS = 2;
 
-function heroRace(report, ownId) {
+function heroRace(report) {
   // A finished season is told by its champion, even while a relegation
   // play-off against the division below is still simulated.
   if (report.model.matches_remaining === 0) return null;
@@ -36,36 +21,19 @@ function heroRace(report, ownId) {
     const chance = bandChance(row, band, slug);
     return chance > RACE_OPEN && chance < RACE_SETTLED;
   };
-  const ownRow = ownId ? report.table.find((row) => String(row.team_id) === ownId) : null;
   const bands = report.league.bands;
-  const ownBand = ownRow && bands.find((b) => open(ownRow, b));
-  const band = ownBand || bands.find((b) => report.table.some((row) => open(row, b)));
+  const band = bands.find((b) => report.table.some((row) => open(row, b)));
   if (!band) return null;
-  // A club in no open band has no place in another band's race.
-  const own = ownBand ? ownRow : null;
   const ranked = report.table
     .map((row) => ({ row, chance: bandChance(row, band, slug) }))
     .filter(({ chance }) => chance > RACE_SHOWN)
     .sort((a, b) => b.chance - a.chance);
-  // The reader's own club is the race: it and its closest rivals, the club
-  // next above it in chance and the club next below, or the nearest two on
-  // the one side when it leads or trails the band.
-  if (own) {
-    const ownChance = bandChance(own, band, slug);
-    const others = ranked.filter(({ row, chance }) => row !== own && chance < RACE_SETTLED);
-    const above = others.filter(({ chance }) => chance >= ownChance).reverse();
-    const below = others.filter(({ chance }) => chance < ownChance);
-    const rivals = (above.length && below.length ? [above[0], below[0]] : above.length ? above : below)
-      .slice(0, RACE_RIVALS);
-    const field = [{ row: own, chance: ownChance }, ...rivals].sort((a, b) => b.chance - a.chance);
-    return { band, through: [], contenders: field, own };
-  }
   // Clubs through first: in a band of several places they show how many are
   // still to play for. Then the contenders, fewer the more are through.
   const through = ranked.filter(({ chance }) => chance >= RACE_SETTLED);
   const room = Math.max(2, 6 - through.length);
   const contenders = ranked.filter(({ chance }) => chance < RACE_SETTLED).slice(0, room);
-  return { band, through, contenders, own };
+  return { band, through, contenders };
 }
 
 /* The movers, for the table: the clubs whose rating rose and fell most over
@@ -342,14 +310,14 @@ function resultHero(report, { match, odds, shift, tail }) {
 /* The race, as the hero draws it: its band, or the champion once every band
    is settled. */
 function heroRaceModel(report) {
-  const race = heroRace(report, ownClub());
+  const race = heroRace(report);
   const bare = (chance) => pct(chance).replace(percentSign(), '');
   if (race) {
     return {
       label: race.band.tone === 'champion' ? t('hero.race.title') : bandName(race.band),
       items: [
         ...race.through.map(({ row, chance }) => ({ row, figure: bare(chance), unit: '%', through: true })),
-        ...race.contenders.map(({ row, chance }) => ({ row, figure: bare(chance), unit: '%', own: row === race.own })),
+        ...race.contenders.map(({ row, chance }) => ({ row, figure: bare(chance), unit: '%' })),
       ],
     };
   }
@@ -375,7 +343,7 @@ function heroRaceModel(report) {
 function raceList(hero) {
   const list = el('ol', 'race__clubs');
   for (const item of hero.items) {
-    const li = el('li', ['race__club', item.own && 'is-own', item.through && 'is-through', item.draw && 'is-draw', item.separator && 'is-separator', item.tone && `is-${item.tone}`].filter(Boolean).join(' '));
+    const li = el('li', ['race__club', item.through && 'is-through', item.draw && 'is-draw', item.separator && 'is-separator', item.tone && `is-${item.tone}`].filter(Boolean).join(' '));
     const value = el('b', 'race__value', item.figure);
     value.appendChild(el('small', '', item.unit));
     if (item.through) value.appendChild(el('span', 'visually-hidden', ` (${t('hero.race.through')})`));
@@ -387,12 +355,6 @@ function raceList(hero) {
     const crest = item.row && teamLogo(item.row.team_id, item.row.team, true);
     if (crest) name.appendChild(crest);
     name.appendChild(document.createTextNode(item.row ? item.row.team : item.name));
-    if (item.own) {
-      const star = el('span', 'race__own', '★');
-      star.title = t('hero.race.own');
-      star.setAttribute('aria-label', t('hero.race.own'));
-      name.appendChild(star);
-    }
     li.append(name, value);
     if (item.sub) li.appendChild(el('span', 'race__sub', item.sub));
     list.appendChild(li);

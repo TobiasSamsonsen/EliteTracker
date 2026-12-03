@@ -64,6 +64,9 @@ WebGL on the main page.
   Taken out of the hero on 2026-10-23 so the hero is only the race. Could
   return as item 2's data-written headline, as a line in the rewind panel
   beside "Live — 184 matches played", or in the model card.
+- *Favorite club ("Din klubb" / `ownClub`)*: removed on 2026-12-03 and queued
+  for a full functional and visual rework in `docs/ui-ideas.md` ("Planned
+  milestone: Favorite Club Rework").
 
 ---
 

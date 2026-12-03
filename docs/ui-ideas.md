@@ -23,6 +23,13 @@ Redo `/sammenlign` from the ground up to match the new FotMob-inspired design sy
 - Side-by-side Elo, Attack, Defence, and recent form comparison bars.
 - Cleaner, flattened Rating-over-time chart card without nested-panel clutter.
 
+## Planned milestone: Favorite Club ("Din klubb") Rework (2026-12-03)
+
+Rework how choosing and displaying a favorite club works and looks across the site:
+- **Why the first version was removed:** The previous `elitetracker-own-club` star toggle was buried on club pages, rendered a large standalone overview card that clashed with the editorial layout, and scattered ad-hoc `★` markers and `is-own` tints across views.
+- **How it should work:** Easy discovery and management (pick, switch, or clear from Overview, header/settings, or a club page; evaluate single primary club vs multi-club follow; align with the Predict profile's club where signed in).
+- **How it should look:** Cohesive visual language matching the current design system — compact, non-intrusive Overview integration, and restrained accent treatment across Table, Matches (including club filtering), Finish Grid, and Ladder without raw Unicode `★` clutter.
+
 ---
 
 ## From StatsUltra's Eliteserien forecast (2026-10-27)
@@ -117,9 +124,7 @@ Ordered by how much I would do them first. The top five are marked.
 11. **More in an opened match.** Both teams to score, over 2.5 goals, expected
     goals and a "top game" badge. The score grid in `model.js` gives the first
     two; the match of the week already picks a top game. Size S.
-12. **Your club everywhere.** The starred club highlighted in every table and
-    its own range laid over the charts. We have the star (it steers the hero);
-    this carries it into the table, ladder and charts. Size S to M.
+12. **Your club everywhere.** *(First version removed 2026-12-03; superseded by the planned "Favorite Club Rework" milestone above.)* Highlighting the reader's chosen club across Overview, Table, Matches, Finish Grid, Ladder, and charts with a cleaner UX and visual design. Size S to M.
 13. **Share as an image.** A share button on the table, a head-to-head and a
     random season that renders a card. A growth feature, not a data one; needs
     a case for any image library (`AGENTS.md`). Size M.

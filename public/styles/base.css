@@ -804,7 +804,6 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
 }
 .race__name { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.875rem; font-weight: 600; color: var(--ink); }
 .race__name .team-logo { width: 18px; height: 18px; }
-.race__own { color: var(--accent-ink); }
 .race__club.is-draw .race__value { color: var(--ink-muted); }
 .race__club:is(.is-up, .is-down) { border-top: 0; padding-top: 0; min-width: 0; }
 .race__club.is-up .race__value { color: var(--outcome-good-ink); }

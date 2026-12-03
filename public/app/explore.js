@@ -336,6 +336,7 @@ function exploreFacts(facts) {
   const box = el('div', 'explore-facts');
   box.appendChild(el('h3', 'explore-facts__title', t('explore.facts')));
   const grid = el('div', 'explore-facts__grid');
+  grid.dataset.count = String(facts.length);
   for (const { value, label, text } of facts) {
     const fact = el('div', 'explore-fact');
     fact.appendChild(el('b', 'explore-fact__value', value));

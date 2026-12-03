@@ -148,13 +148,39 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 .explore-empty { margin: 0; padding: 1.25rem; color: var(--ink-muted); }
 
 /* Key figures: a number, what it is, and a sentence on reading it. */
-.explore-facts { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.explore-facts { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); container-type: inline-size; container-name: explore-facts; }
 .explore-facts__title { margin: 0 0 0.75rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.explore-facts__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
+.explore-facts__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.75rem; }
+.explore-facts__grid[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.explore-facts__grid[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.explore-facts__grid[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.explore-facts__grid[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.explore-facts__grid[data-count="5"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.explore-facts__grid[data-count="5"] > .explore-fact:first-child { grid-column: 1 / -1; }
+.explore-facts__grid[data-count="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .explore-fact { display: grid; align-content: start; gap: 0.2rem; padding: 0.8rem 0.9rem; background: var(--panel-sunk); border-radius: 10px; }
 .explore-fact__value { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .explore-fact__label { font-size: 0.8125rem; font-weight: 600; }
 .explore-fact__text { margin: 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.4; }
+@container explore-facts (min-width: 680px) {
+  .explore-facts__grid[data-count="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .explore-facts__grid[data-count="5"] > .explore-fact,
+  .explore-facts__grid[data-count="5"] > .explore-fact:first-child { grid-column: span 2; }
+  .explore-facts__grid[data-count="5"] > .explore-fact:nth-child(n + 4) { grid-column: span 3; }
+}
+@container explore-facts (max-width: 879px) {
+  .explore-facts__grid[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container explore-facts (max-width: 819px) {
+  .explore-facts__grid[data-count="6"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container explore-facts (max-width: 659px) {
+  .explore-facts__grid[data-count="3"] { grid-template-columns: minmax(0, 1fr); }
+}
+@container explore-facts (max-width: 479px) {
+  .explore-facts__grid[data-count] { grid-template-columns: minmax(0, 1fr); }
+  .explore-facts__grid[data-count] > .explore-fact:first-child { grid-column: auto; }
+}
 
 /* The figures again, on demand: a dialog. */
 
@@ -504,7 +530,6 @@ body[data-viz="mountain"] > footer { display: none; }
     backdrop-filter: blur(10px);
   }
   .calibration__panel .chart { max-width: 320px; }
-  .scorecard .explore-facts__grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
 }
 .explore-note { margin: 0.75rem 0 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.45; }
 .explore-note--lead { margin: 0 0 0.6rem; }
@@ -832,8 +857,6 @@ body[data-viz="mountain"] > footer { display: none; }
 .scorecard__swatch--diag { width: 14px; height: 0; border-top: 2px dashed var(--rule-strong); }
 .scorecard__swatch--last { width: 2px; height: 12px; border-radius: 1px; background: var(--ink); }
 .scorecard__note { margin: 0; }
-/* Six key figures: three a row on a wide screen, not five and one. */
-.scorecard .explore-facts__grid { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 
 /* Model accuracy, a panel of the model card: scope bar, jump links, and three
    numbered sections. */
@@ -924,7 +947,6 @@ body[data-viz="mountain"] > footer { display: none; }
 .calibration__ours th, .calibration__ours td { font-weight: 700; }
 .calibration__market-start th, .calibration__market-start td { border-top: 2px solid var(--rule-strong); }
 .calibration__glossary { margin-top: 0.5rem; }
-.calibration__staking .explore-facts__grid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
 
 /* Model accuracy, first part: every model version's odds on the xG seasons. */
 .versions { padding: 0.75rem 1rem 1rem; }
