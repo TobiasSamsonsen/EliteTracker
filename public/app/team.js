@@ -163,7 +163,7 @@ function renderTeamView(report) {
     });
     bar.appendChild(button);
   }
-  headerCard.appendChild(bar);
+  content.appendChild(bar);
   content.appendChild(tabBody);
   drawTab();
 }

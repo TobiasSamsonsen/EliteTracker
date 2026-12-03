@@ -210,6 +210,19 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   .explore-card > .explore-card__desc { align-self: start; font-size: 0.8125rem; }
   .explore-card:hover > .explore-card__thumb { transform: none; box-shadow: none; }
 }
+@media (max-width: 480px) {
+  section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
+    padding-bottom: var(--space-3);
+  }
+  .explore-gallery { padding: var(--space-1) 0; }
+  .explore-card {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 0.1rem 0.65rem;
+    padding: 0.5rem 0.6rem;
+  }
+  .explore-card > .explore-card__title { font-size: 0.875rem; line-height: 1.25; }
+  .explore-card > .explore-card__desc { font-size: 0.75rem; line-height: 1.3; }
+}
 
 /* Attack vs defence */
 .attack-map { padding: 0.75rem 1rem 1rem; }

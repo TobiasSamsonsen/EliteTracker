@@ -1153,6 +1153,37 @@ section[data-section="predict"] > .panel.predict > .pfine {
 section[data-section="predict"] > .panel.predict .ptut {
   padding: var(--space-6);
 }
+@media (max-width: 760px) {
+  #predict-tabs {
+    padding-inline: var(--space-2);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #predict-tabs::-webkit-scrollbar { display: none; }
+  #predict-tabs .switch {
+    gap: 0.25rem;
+    width: 100%;
+  }
+  #predict-tabs .switch button {
+    flex: 1 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.65rem 0.45rem;
+    font-size: 0.8125rem;
+  }
+  .ptut {
+    margin-bottom: var(--space-5);
+  }
+  .pbtn.ptut__skip,
+  .ptut__skip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+  }
+}
 @media (max-width: 640px) {
   section[data-section="predict"] > .panel.predict > .panel__head > div:first-child {
     grid-template-columns: 1fr;
@@ -1164,7 +1195,6 @@ section[data-section="predict"] > .panel.predict .ptut {
     justify-self: start;
     margin-top: var(--space-2);
   }
-  #predict-tabs { padding-inline: var(--space-4); }
   section[data-section="predict"] > .panel.predict .ptut { padding: var(--space-4); }
 }
 .pbtn, .pbtn--small, .ppick { border-radius: var(--radius-sm) !important; }
