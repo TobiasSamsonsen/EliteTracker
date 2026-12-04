@@ -489,6 +489,11 @@ body[data-view="match"] .hero { display: none; }
 .match-ref__side--away .match-ref__got { flex-direction: row-reverse; }
 .match-ref__gotnone { font-weight: 700; color: var(--ink); }
 .match-ref__side--away .match-ref__chips { justify-content: flex-end; }
+/* Phones: the reasons stack, one per line, each on its side's edge. */
+@media (max-width: 760px) {
+  .match-ref__chips { flex-direction: column; align-items: flex-start; }
+  .match-ref__side--away .match-ref__chips { align-items: flex-end; }
+}
 
 /* The working, folded. */
 .match-ref__how { margin-top: var(--space-1); border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); }
