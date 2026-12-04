@@ -1317,6 +1317,12 @@ section[data-section="predict"] > .panel.predict .ptut {
     -webkit-backdrop-filter: blur(12px);
     backdrop-filter: blur(12px);
   }
+  /* With your side card above it (it comes first under 1000 px), the bar is not under the tabs:
+     taking the gap back would pull it over the card. */
+  section[data-section="predict"] > .panel.predict > .playout[data-side="true"] .pnav {
+    margin-top: 0;
+    border-top: 1px solid var(--rule);
+  }
   section[data-section="predict"] > .panel.predict .pnav__league .switch button {
     min-height: 44px;
     padding-inline: 0.5rem;
