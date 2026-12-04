@@ -38,3 +38,21 @@ GA4 stream `G-RCMKSGYDSJ` ran behind a consent bar from 2026-10 to 2026-11-29. T
 code, the consent bar and its texts are gone; `forgetGoogleAnalytics()` deletes the
 `_ga` cookies and the stored consent answer in returning readers' browsers. The GA
 property itself is kept as an archive until the owner deletes it.
+
+## SEO baseline, 2026-12-04 deploy
+
+Changes: OBOS-ligaen title leads with "odds", `/?league=obosligaen` redirects to
+`/obos-ligaen/`, search titles for `/utforsk/dommere/` and `/utforsk/nedrykkskvalik/`,
+WebSite `alternateName`. Indexing requested for those pages and `/` the same day.
+
+Before (Search Console):
+- OBOS query cluster, 28 days: about 160 impressions, 0 clicks; "odds" queries at
+  position 45-50, the bare league name about 16.
+- `/?league=obosligaen` 361 impressions at 26.9 vs `/obos-ligaen/` 21 at 34.5 (90 days).
+- `/utforsk/dommere/`: 63 impressions at 5.7, 0 clicks (90 days).
+- Site, 90 days: 17 clicks, 647 impressions, position 19.5.
+- Non-indexed rows: `/i18n/` 404 (guessed folder), `http://elitetracker.no/` redirect,
+  `/?view=grid` alternate canonical. None needs action.
+
+Compare 2-4 weeks on: Performance > Compare, page `/obos-ligaen/`, query containing "obos".
+If the "odds" queries are still past 30, the next lever is OBOS text and internal links.
