@@ -925,11 +925,15 @@ function render() {
   // One search result per division: the canonical keeps only the league, so
   // view, team, season and rewind links all fold into their division's page.
   const meta = { league: report.league.name, season: report.league.season, chances: t(`meta.chances.${state.league}`) };
-  document.title = t('meta.title', meta);
+  // A division may carry its own search title (OBOS-ligaen leads with "odds").
+  const leagueTitle = `meta.title.${state.league}`;
+  document.title = t(t(leagueTitle) !== leagueTitle ? leagueTitle : 'meta.title', meta);
   if (state.activeView === 'team' && state.teamFocusId) {
     document.title = t('meta.team.title', { team: teamNameById(state.teamFocusId), season: meta.season });
   } else if (state.activeView === 'explore' && EXPLORE_ITEMS.includes(state.exploreItem)) {
-    document.title = t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
+    const seo = `explore.${state.exploreItem}.seo`;
+    document.title = t(seo) !== seo ? t(seo, meta)
+      : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
   if (state.activeView === 'match' && typeof findMatch === 'function') {
     const found = state.matchId ? findMatch(state.matchId) : null;
