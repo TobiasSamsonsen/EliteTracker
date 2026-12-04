@@ -399,9 +399,13 @@ function boardWindow(rows, mine, { top = 10, around = 5, always = () => false } 
 
 /* The share of players you beat (0..100), from a board's 101 percentile cut-offs. Up to 101 players
    the cut-offs are the players' own sorted scores, so the share is exact (the others below you
-   over the others); with more it is read off the cut-offs. */
+   over the others); with more it is read off the cut-offs. The board rounds its cut-offs to 4 decimals and
+   its rows to 3, so a score within 0.001 of a cut-off is a tie, not a win: else your own entry counts as
+   someone you beat. */
+const BEAT_EPS = 0.001;
 function beatShare(pct, value, players) {
   if (!pct || !pct.length) return null;
+  value -= BEAT_EPS;
   if (Number.isInteger(players) && players >= 1 && players <= 101) {
     if (players === 1) return 0;
     const last = players - 1;

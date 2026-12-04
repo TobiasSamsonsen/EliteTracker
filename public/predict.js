@@ -2171,9 +2171,10 @@
     }
 
     const points = totalPoints(mine.n, mine.b);
-    const beat = board ? beatShare(board.pct, points, board.players) : null;
     // Rank among people: the board's own ranks also count the model and the crowd rows.
     const own = board && S.ownHash ? board.rows.find((r) => r.u === S.ownHash) : null;
+    // Your share is read against the board's snapshot, with the board's own score for you, as the leaderboard does.
+    const beat = board ? beatShare(board.pct, own ? rowPts(own) : points, board.players) : null;
     const big = h('strong', { class: 'pside__score', data: { tone: points < 0 ? 'bad' : 'even' } }, ptsText(points));
     countUp(big, points, `${season}_${league}`);
     card.append(h('div', { class: 'pside__hero' }, big, h('span', { class: 'pside__label' },

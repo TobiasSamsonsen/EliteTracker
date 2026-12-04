@@ -349,6 +349,11 @@ test('the share you beat is exact for a small field and read off the cut-offs fo
   assert.equal(util.beatShare(pct, 0.4, 3), 100);          // above both others
   assert.equal(util.beatShare(pct, 0.1, 3), 50);
   assert.equal(util.beatShare(pct, -0.3, 3), 0);
+  // your own unrounded score is not a player you beat: the board rounds its cut-offs (4 dp) and rows (3 dp)
+  const six = [10, 20, 30, 35, 42.6873, 50];
+  const pct6 = Array.from({ length: 101 }, (_, p) => six[Math.round((p / 100) * 5)]);
+  assert.equal(util.beatShare(pct6, 42.68734, 6), 80);
+  assert.equal(util.beatShare(pct6, 42.688, 6), 80);
   assert.equal(util.beatShare(Array(101).fill(0.2), 0.2, 1), 0);
   const even = Array.from({ length: 101 }, (_, i) => -0.5 + i / 100);
   assert.equal(util.beatShare(even, 0, 5000), util.beatShare(even, 0));       // many players: the old reading
