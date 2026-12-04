@@ -267,12 +267,11 @@
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) { flex-wrap: nowrap; }
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) .pcard__status { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
   .pcard__read { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pcard__readlong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .pcard__status:not([data-state="error"]) .pcard__save { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .pcard__acts { flex: none; flex-wrap: nowrap; }
-  .pcard__clear { width: 44px; min-width: 44px; padding: 0; font-size: 0; }
-  .pcard__reset[data-short] { font-size: 0; }
-  .pcard__reset[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
-  .pcard__clear::before { content: "\00d7"; font-size: 1.375rem; font-weight: 500; line-height: 1; }
+  .pcard__iconbtn { width: 44px; min-width: 44px; padding: 0; gap: 0; }
+  .pcard__iconbtn .pcard__btnword { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 /* A touch screen: every button answers a press (the site turns the tap flash off) with a scale, which
    moves nothing around it; and a hover colour does not stick after the finger lifts. */
@@ -287,6 +286,8 @@
 }
 /* The guide's demo says "Hjemmelaget" / "Bortelaget" with no crest: a size down keeps each on one line at 360 px. */
 @media (max-width: 400px) { .pguide__demo .pteam { font-size: 0.875rem; } }
+/* A 360 px phone: a size down again, so "Sarpsborg 08" and "Kristiansund" stay on one line beside the time. */
+@media (max-width: 380px) { .pteam { font-size: 0.875rem; gap: 0.35rem; } .pcard .pcrest { --crest: 22px; } }
 
 /* styles.css turns every .odds into a scroller with 8px padding on a phone (for the matches
    view's glow); the game's bars are not scrollers, and the handle's tab must not be clipped. */
@@ -343,6 +344,11 @@
 .pslider:has(.pcard__range--draw:focus-visible) .odds__seg[data-outcome="draw"] { --pgrip-l: var(--accent); --pgrip-r: var(--accent); }
 .pslider:focus-within .pcard__bar { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
+.pcard__readshort { display: none; }
+@media (max-width: 480px) { .pcard__readshort { display: inline; } }
+/* "Fjern tips" and "Modellens uavgjort" are words on a wide screen and icons on a phone (below). */
+.pcard__iconbtn svg { display: none; }
+@media (max-width: 480px) { .pcard__iconbtn svg { display: block; } }
 /* Under the bar, one line: the save dot and your pick in words on the left, the actions on the right. */
 .pcard__foot { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; flex-wrap: wrap; min-height: 2.5rem; padding-top: 0.15rem; }
 .pcard__status { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.4rem; min-width: 0; font-size: 0.875rem; }

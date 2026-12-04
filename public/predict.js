@@ -566,6 +566,13 @@
     const pct = Math.max(home, away);
     return t(`predict.read.${pct >= 60 ? 'strong' : lead >= 15 ? 'fav' : 'slight'}`, { team, p: pct });
   }
+  /* The same in a few words, for a phone's one-line card foot: who, and how likely. */
+  function pickReadingShort(p, info) {
+    const [home, draw, away] = p;
+    if (draw >= home && draw >= away) return t('predict.read.drawShort', { p: draw });
+    if (Math.abs(home - away) < 6) return t('predict.read.even');
+    return t('predict.read.short', { team: home > away ? info.home : info.away, p: Math.max(home, away) });
+  }
   const favouriteOf = (p) => (p[1] >= p[0] && p[1] >= p[2] ? 1 : p[0] >= p[2] ? 0 : 2);
 
   function buildCard(round, record, slot, info) {
@@ -606,13 +613,13 @@
 
     const panelId = `pp-${key}-${slot}`;
     // Back to the model's draw: only on the curve, once an end has been dragged.
-    const resetFine = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__reset', data: { short: t('predict.fine.resetShort') }, on: { click: () => {
+    const resetFine = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__reset pcard__iconbtn', attrs: { title: t('predict.fine.reset') }, on: { click: () => {
       const was = snapshot();
       slider.pos = { g: slider.pos.g, k: DRAW_TENTHS.normal };
       fine = false; fineButton.setAttribute('aria-pressed', 'false'); panel.hidden = true; hint.hidden = true;
       touch(); release();
       showUndo(was);
-    } } }, t('predict.fine.reset'));
+    } } }, typeof uiIcon === 'function' ? uiIcon('reset', 16) : null, h('span', { class: 'pcard__btnword' }, t('predict.fine.reset')));
     const inputs = {};
     const readout = h('div', { class: 'pcard__readout' });
     for (const outcome of ['h', 'd', 'a']) {
@@ -658,7 +665,8 @@
     const reading = h('span', { class: 'pcard__read' });
     const saveWord = h('span', { class: 'pcard__save', attrs: { 'aria-live': 'polite' } });
     const status = h('span', { class: 'pcard__status' }, reading, saveWord);
-    const clearButton = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__clear', hidden: true, attrs: { title: t('predict.clear') }, on: { click: () => clearPick() } }, t('predict.clear'));
+    const clearButton = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__clear pcard__iconbtn', hidden: true, attrs: { title: t('predict.clear') }, on: { click: () => clearPick() } },
+      typeof uiIcon === 'function' ? uiIcon('close', 16) : null, h('span', { class: 'pcard__btnword' }, t('predict.clear')));
     // A drag or a reset to the model's draw that moved a pick that was already there can be taken back for a few seconds.
     let undoState = null;
     let undoTimer = 0;
@@ -701,7 +709,11 @@
       ['h', 'd', 'a'].forEach((o, i) => { if (document.activeElement !== inputs[o]) inputs[o].value = String(p[i]); });
       card.dataset.state = tipped ? 'tipped' : 'untouched';
       const numbers = `${t('predict.h')} ${p[0]} · ${t('predict.d')} ${p[1]} · ${t('predict.a')} ${p[2]}`;
-      reading.textContent = !tipped ? t('predict.untipped') : allShown ? pickReading(p, info) : `${pickReading(p, info)} · ${numbers}`;
+      // A phone shows the short words (or, when a segment is too narrow to carry its own number, the three
+      // numbers alone); the full sentence stays in the card for everyone else and for screen readers.
+      const long = !tipped ? t('predict.untipped') : allShown ? pickReading(p, info) : `${pickReading(p, info)} · ${numbers}`;
+      const short = !tipped ? long : allShown ? pickReadingShort(p, info) : numbers;
+      reading.replaceChildren(h('span', { class: 'pcard__readlong' }, long), h('span', { class: 'pcard__readshort', attrs: { 'aria-hidden': 'true' } }, short));
       clearButton.hidden = !tipped;
       // A tiny tap on a phone when the pick swings to the other side.
       const now_ = favouriteOf(p);

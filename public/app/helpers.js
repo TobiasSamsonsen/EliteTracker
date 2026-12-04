@@ -286,6 +286,8 @@ const UI_ICON_PATHS = {
   'arrow-down': '<path d="M8 3v10M4 9l4 4 4-4"/>',
   'chevron-right': '<path d="M6 3.5L10.5 8 6 12.5"/>',
   'chevron-left': '<path d="M10 3.5L5.5 8 10 12.5"/>',
+  close: '<path d="M4 4l8 8M12 4l-8 8"/>',
+  reset: '<path d="M3.2 8a4.8 4.8 0 1 0 1.4-3.4M3.2 2.6v2.9h2.9"/>',
   swap: '<path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3"/>',
   play: '<path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor" stroke="none"/>',
   stop: '<rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/>',
