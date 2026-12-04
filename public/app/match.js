@@ -699,6 +699,85 @@ function refereeKey(name) {
   return parts.length ? `${parts[0]} ${parts[parts.length - 1]}` : folded;
 }
 
+/* The referee card, built to be read at a glance: who and his style on top with his two rates against
+   the division; then the match's expected cards as one big figure on a gauge against the league (and,
+   once played, what it got); each side's share as card pips with its one or two biggest reasons; the
+   full factor table folded away. Neutral: amber marks more cards, never a club. */
+const REF_REASON_MIN = 0.05;      // a factor shows as a reason from ±5 %
+const REF_PIPS_MAX = 6;
+
+function signedPct(factor) {
+  const d = Math.round((factor - 1) * 100);
+  return `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d)}${percentSign()}`;
+}
+
+function refReason(key, factor) {
+  const chip = el('span', 'match-ref__chip' + (factor >= 1 ? ' is-up' : ' is-down'));
+  chip.append(el('span', '', t('match.ref.chip.' + key)), el('b', '', signedPct(factor)));
+  return chip;
+}
+
+/* Expected cards as card shapes: one per card, the last filled by its fraction (2.3: two and a third). */
+function refCardPips(value) {
+  const row = el('span', 'match-ref__pips');
+  row.setAttribute('aria-hidden', 'true');
+  const n = Math.min(REF_PIPS_MAX, Math.ceil(value - 1e-9));
+  for (let i = 0; i < n; i += 1) {
+    const pip = el('i', 'match-ref__pip');
+    pip.style.setProperty('--fill', String(Math.max(0, Math.min(1, value - i))));
+    row.appendChild(pip);
+  }
+  return row;
+}
+
+/* The cards a side got, as solid yellow and red cards (a 0 for none). */
+function refGotCards(yellow, red) {
+  const row = el('span', 'match-ref__got');
+  row.appendChild(el('span', 'match-ref__gotlabel', t('match.ref.gotLabel')));
+  const cards = el('span', 'match-ref__pips');
+  for (let i = 0; i < yellow; i += 1) cards.appendChild(el('i', 'match-ref__pip match-ref__pip--yellow'));
+  for (let i = 0; i < red; i += 1) cards.appendChild(el('i', 'match-ref__pip match-ref__pip--red'));
+  if (!yellow && !red) cards.appendChild(el('span', 'match-ref__gotnone', '0'));
+  row.appendChild(cards);
+  return row;
+}
+
+/* The match total on a 0-to-max track: filled to the expected cards, a tick at the league average
+   (labelled under the track) and, once played, a marker at what the match got (labelled above). */
+function refGauge(total, league, got) {
+  const top = Math.max(6, Math.ceil(Math.max(total, league ?? 0, got ?? 0) + 0.5));
+  const at = (v) => `${Math.max(0, Math.min(100, (v / top) * 100))}%`;
+  const labelAt = (v) => `${Math.max(9, Math.min(91, (v / top) * 100))}%`;
+  const gauge = el('div', 'match-ref__gauge' + (got != null ? ' has-got' : ''));
+  gauge.setAttribute('role', 'img');
+  gauge.setAttribute('aria-label', t(got != null ? 'match.ref.gaugeAriaGot' : 'match.ref.gaugeAria',
+    { x: num(total, 1), l: num(league ?? 0, 1), n: got ?? 0 }));
+  const track = el('div', 'match-ref__track');
+  const fill = el('i', 'match-ref__fill');
+  fill.style.width = at(total);
+  track.appendChild(fill);
+  if (league != null) {
+    const tick = el('i', 'match-ref__tick');
+    tick.style.left = at(league);
+    track.appendChild(tick);
+  }
+  if (got != null) {
+    const mark = el('i', 'match-ref__mark');
+    mark.style.left = at(got);
+    track.appendChild(mark);
+    const gotLabel = el('span', 'match-ref__gaugelabel match-ref__gaugelabel--got', t('match.ref.xGot', { n: got }));
+    gotLabel.style.left = labelAt(got);
+    gauge.appendChild(gotLabel);
+  }
+  gauge.appendChild(track);
+  if (league != null) {
+    const avgLabel = el('span', 'match-ref__gaugelabel match-ref__gaugelabel--avg', t('match.ref.avg', { v: num(league, 1) }));
+    avgLabel.style.left = labelAt(league);
+    gauge.appendChild(avgLabel);
+  }
+  return gauge;
+}
+
 function matchRefereeCard(report, match, played, priced) {
   const data = matchReferees();
   if (!data) return null;
@@ -728,92 +807,128 @@ function matchRefereeCard(report, match, played, priced) {
   const avg = per(league);
   const card = matchCard(t('match.ref.title'), '');
   card.classList.add('match-ref');
+
+  // Who: name (opens the Dommere tool), sample, and his style in a word.
   const head = el('div', 'match-ref__head');
+  const who = el('div', 'match-ref__who');
   const link = el('button', 'match-ref__name', name);
   link.type = 'button';
   link.addEventListener('click', () => openTool('referees'));
-  head.append(link, me.n ? el('span', 'match-ref__sample', t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }))
-    : el('span', 'match-ref__sample', t('match.ref.new')));
-  card.appendChild(head);
+  who.append(link, el('span', 'match-ref__sample', me.n
+    ? t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }) : t('match.ref.new')));
+  head.appendChild(who);
   if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
     const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
-    card.appendChild(el('p', 'match-ref__style', t('referees.style.' + key)));
+    head.appendChild(el('span', 'match-ref__style', t('referees.style.' + key)));
   }
-  const facts = el('dl', 'match-ref__facts');
-  const fact = (label, value, avgValue) => {
-    const box = el('div', 'match-ref__fact');
-    box.append(el('dt', '', label), el('dd', '', value), el('span', 'match-ref__avg', t('match.ref.avg', { v: avgValue })));
-    facts.appendChild(box);
-  };
+  card.appendChild(head);
+
+  // His two rates against the division, as small tiles.
   if (me.n) {
+    const facts = el('dl', 'match-ref__facts');
+    const fact = (label, value, avgValue, extra) => {
+      const box = el('div', 'match-ref__fact');
+      const line = el('dd', '');
+      line.append(el('b', '', value), el('span', 'match-ref__avg', t('match.ref.avg', { v: avgValue })));
+      box.append(el('dt', '', label), line);
+      if (extra) box.appendChild(el('span', 'match-ref__here', extra));
+      facts.appendChild(box);
+    };
     fact(t('match.ref.cards'), num(me.cards, 1), num(avg.cards, 1));
-    if (me.fouls != null && avg.fouls != null) fact(t('match.ref.fouls'), num(me.fouls, 1), num(avg.fouls, 1));
+    if (me.fouls != null && avg.fouls != null) {
+      const foulsHere = here && here.home_fouls != null && here.away_fouls != null
+        ? t('match.ref.foulsHere', { n: here.home_fouls + here.away_fouls }) : '';
+      fact(t('match.ref.fouls'), num(me.fouls, 1), num(avg.fouls, 1), foulsHere);
+    }
     card.appendChild(facts);
   }
-  if (here) {
-  // This match against his average.
-  const parts = [t('match.ref.yellow', { n: here.home_yellow + here.away_yellow }), t('match.ref.red', { n: here.home_red + here.away_red })];
-  if (here.home_fouls != null && here.away_fouls != null) parts.push(t('match.ref.foulsN', { n: here.home_fouls + here.away_fouls }));
-  card.appendChild(el('p', 'match-card__foot match-ref__match', t('match.ref.inMatch') + ': ' + parts.join(' · ')));
-  }
-  // Expected cards: each side's own card rate, the cards its opponent usually draws, the referee's card
-  // rate and the away/underdog tilt every referee shares (expectedCards, explore-referees-data.js). A league
-  // with no referee rows (OBOS-ligaen) falls back to the shared tilt alone (REF_BIAS).
+
+  // Expected cards (expectedCards, explore-referees-data.js). A league with no referee rows (OBOS-ligaen)
+  // falls back to the shared away/underdog tilt alone (REF_BIAS): no gauge average, no reasons.
   const odds = priced?.odds || (match.home_win != null ? { home_win: match.home_win, draw: match.draw, away_win: match.away_win } : null);
-  if (odds) {
-    const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);   // home minus away
-    const model = typeof expectedCards === 'function'
-      ? expectedCards(rows, leagueSlug, cutoff, match.home_id, match.away_id, name, xpGap) : null;
-    const homeCards = model ? model.home.mu : REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
-    const awayCards = model ? model.away.mu : REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
-    const section = el('div', 'match-ref__bias');
-    section.appendChild(el('h3', 'match-ref__sub', t('match.ref.biasTitle')));
-    if (model) {
-      let line = t('match.ref.xTotal', { x: num(homeCards + awayCards, 1), l: num(model.league, 1) });
-      if (here) line += ' · ' + t('match.ref.xGot', { n: here.home_yellow + here.away_yellow + here.home_red + here.away_red });
-      section.appendChild(el('p', 'match-ref__xtotal', line));
-    }
-    const row = el('div', 'match-ref__biasrow');
-    const side = (id, clubName, value) => {
-      const box = el('div', 'match-ref__biasside');
-      const crest = teamLogo(id, clubName);
-      if (crest) box.appendChild(crest);
-      box.append(el('span', 'match-ref__clubname', clubName), el('b', 'match-ref__biasval', num(value, 1)));
-      return box;
-    };
-    row.append(side(match.home_id, match.home, homeCards), side(match.away_id, match.away, awayCards));
-    section.appendChild(row);
-    // The split as one bar: each side's share of the expected cards.
-    const bar = el('div', 'match-ref__biasbar');
-    bar.setAttribute('role', 'img');
-    bar.setAttribute('aria-label', t('match.ref.biasAria', { home: match.home, h: num(homeCards, 1), away: match.away, a: num(awayCards, 1) }));
-    const homeSeg = el('i', 'match-ref__biasseg match-ref__biasseg--home');
-    homeSeg.style.flex = String(homeCards);
-    const awaySeg = el('i', 'match-ref__biasseg match-ref__biasseg--away');
-    awaySeg.style.flex = String(awayCards);
-    bar.append(homeSeg, awaySeg);
-    section.appendChild(bar);
-    if (model) {
-      // Why: each factor as a multiplier on an average side's cards, home and away.
-      const why = el('div', 'match-ref__why');
-      why.append(el('span', ''), el('span', 'match-ref__whyhead', t('match.ref.why.home')), el('span', 'match-ref__whyhead', t('match.ref.why.away')));
-      const mult = (v) => {
-        const cell = el('span', 'match-ref__whyval', '×' + num(v, 2));
-        if (v >= 1.05) cell.classList.add('is-up'); else if (v <= 0.95) cell.classList.add('is-down');
-        return cell;
-      };
-      for (const [key, h, a] of [
-        ['ref', model.referee, model.referee],
-        ['own', model.home.own, model.away.own],
-        ['opp', model.home.opp, model.away.opp],
-        ['venue', model.home.venue, model.away.venue],
-        ...(model.rivalry > 0 ? [['derby', model.derby, model.derby]] : []),
-      ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), mult(h), mult(a));
-      section.appendChild(why);
-    }
-    section.appendChild(el('p', 'match-card__foot match-ref__key', t(model ? 'match.ref.biasText' : 'match.ref.biasTextTilt')));
-    card.appendChild(section);
+  if (!odds) return card;
+  const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);   // home minus away
+  const model = typeof expectedCards === 'function'
+    ? expectedCards(rows, leagueSlug, cutoff, match.home_id, match.away_id, name, xpGap) : null;
+  const homeCards = model ? model.home.mu : REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
+  const awayCards = model ? model.away.mu : REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
+  const total = homeCards + awayCards;
+  const got = here ? here.home_yellow + here.away_yellow + here.home_red + here.away_red : null;
+
+  const section = el('div', 'match-ref__x');
+  const hero = el('div', 'match-ref__hero');
+  const figure = el('div', 'match-ref__total');
+  figure.append(el('b', 'match-ref__totalval', num(total, 1)), el('span', 'match-ref__totallabel', t('match.ref.xLabel')));
+  hero.appendChild(figure);
+  if (model) {
+    const diff = total - model.league;
+    const vs = el('span', 'match-ref__vs' + (diff >= 0.05 ? ' is-up' : diff <= -0.05 ? ' is-down' : ''),
+      Math.abs(diff) < 0.05 ? t('match.ref.level') : t(diff > 0 ? 'match.ref.above' : 'match.ref.below', { d: num(Math.abs(diff), 1) }));
+    hero.appendChild(vs);
   }
+  section.appendChild(hero);
+  section.appendChild(refGauge(total, model ? model.league : null, got));
+
+  // What moves both sides alike: the referee and a derby.
+  if (model) {
+    const shared = [];
+    if (Math.abs(model.referee - 1) >= REF_REASON_MIN) shared.push(refReason('ref', model.referee));
+    if (model.rivalry > 0) shared.push(refReason('derby', model.derby));
+    if (shared.length) {
+      const row = el('div', 'match-ref__chips match-ref__chips--shared');
+      row.append(...shared);
+      section.appendChild(row);
+    }
+  }
+
+  // Each side: crest and name, its expected cards as a figure and as pips, what it got, its reasons.
+  const sides = el('div', 'match-ref__sides');
+  const side = (key, id, clubName, value) => {
+    const box = el('div', `match-ref__side match-ref__side--${key}`);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('match.ref.sideAria', { team: clubName, x: num(value, 1) }));
+    const top = el('div', 'match-ref__club');
+    const crest = teamLogo(id, clubName);
+    if (crest) top.appendChild(crest);
+    top.appendChild(el('span', 'match-ref__clubname', clubName));
+    const line = el('div', 'match-ref__sideline');
+    line.append(el('b', 'match-ref__sideval', num(value, 1)), refCardPips(value));
+    box.append(top, line);
+    if (here) box.appendChild(refGotCards(here[key + '_yellow'], here[key + '_red']));
+    if (model) {
+      const reasons = [['own', model[key].own], ['opp', model[key].opp], ['venue', model[key].venue]]
+        .filter(([, f]) => Math.abs(f - 1) >= REF_REASON_MIN)
+        .sort((x, y) => Math.abs(y[1] - 1) - Math.abs(x[1] - 1))
+        .slice(0, 2);
+      if (reasons.length) {
+        const chips = el('div', 'match-ref__chips');
+        chips.append(...reasons.map(([k, f]) => refReason(k, f)));
+        box.appendChild(chips);
+      }
+    }
+    return box;
+  };
+  sides.append(side('home', match.home_id, match.home, homeCards), side('away', match.away_id, match.away, awayCards));
+  section.appendChild(sides);
+
+  // The full working, folded: every factor for both sides and one short line on what it rests on.
+  const how = el('details', 'match-ref__how');
+  how.appendChild(el('summary', 'match-ref__howtitle', t('match.ref.how')));
+  if (model) {
+    const why = el('div', 'match-ref__why');
+    why.append(el('span', ''), el('span', 'match-ref__whyhead', t('match.ref.why.home')), el('span', 'match-ref__whyhead', t('match.ref.why.away')));
+    for (const [key, h, aw] of [
+      ['ref', model.referee, model.referee],
+      ['own', model.home.own, model.away.own],
+      ['opp', model.home.opp, model.away.opp],
+      ['venue', model.home.venue, model.away.venue],
+      ...(model.rivalry > 0 ? [['derby', model.derby, model.derby]] : []),
+    ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), el('span', 'match-ref__whyval', '×' + num(h, 2)), el('span', 'match-ref__whyval', '×' + num(aw, 2)));
+    how.appendChild(why);
+  }
+  how.appendChild(el('p', 'match-ref__hownote', t(model ? 'match.ref.howNote' : 'match.ref.howTilt')));
+  section.appendChild(how);
+  card.appendChild(section);
   return card;
 }
 

@@ -4518,7 +4518,9 @@ outside derbies. Caveat: the ratings are a judgement call, and the interaction w
 **Implemented (2026-12-04, not yet pushed):** rivalry × closeness is in the match view's expected cards. The
 constants were refitted on all of 2020–2026: b0 0.3839, away 0.1253, underdog 0.0624, club 0.8556, opponent
 drawn 0.6554, referee 1.3278, derby 0.4294. A "Derby" row is shown in the breakdown when the pair has a
-rating. The ratings are in `experiments/improvements/rivalries.py`, mirrored as `RIVALRY` in
+rating. The referee card was reworked to read at a glance (2026-12-04): a big total on a gauge
+against the league with a "got" marker, card pips per side with the biggest one or two reasons as
+±% chips, and the factor table folded under "How it is worked out", with no paragraphs. The ratings are in `experiments/improvements/rivalries.py`, mirrored as `RIVALRY` in
 `explore-referees-data.js` and checked by the node test.
 
 ### Multi-section Referee & Discipline UI plan & status (2026-11-26)

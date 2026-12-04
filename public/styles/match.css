@@ -422,62 +422,88 @@ body[data-view="match"] .hero { display: none; }
 .match-who__go:hover .overview-predict__cta svg { transform: translateX(3px); }
 .match-who__go:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 
-/* Referee: name and sample, his style in a word, two figures against the division, this match, and
-   each club's plain record with him. Neutral: no colour judges either club. */
-.match-ref { display: grid; gap: var(--space-2); }
+/* Referee, read at a glance: who and his style, his two rates as tiles, the match's expected cards as a big
+   figure on a gauge against the league, each side as card pips with its biggest reasons, the working folded.
+   Neutral: amber marks more cards, never a club; yellow and red are the cards themselves. */
+.match-ref { --card-yellow: #f6c21c; --card-red: #e0262f; --card-edge: color-mix(in srgb, #f6c21c 75%, transparent); --amber-tint: 18%; display: grid; gap: var(--space-3); }
+:root[data-resolved-theme="dark"] .match-ref { --card-edge: color-mix(in srgb, #f6c21c 60%, transparent); --amber-tint: 12%; }
 .match-ref .match-card__head { margin-bottom: 0; }
-.match-ref__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem var(--space-3); }
-.match-ref__name { appearance: none; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; font-size: 1rem; font-weight: 800; cursor: pointer; text-align: left; }
-.match-ref__name:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
+.match-ref__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.match-ref__who { display: grid; gap: 0.1rem; min-width: 0; }
+.match-ref__name { appearance: none; border: 0; background: none; padding: 0; color: var(--ink); font: inherit; font-family: var(--display); font-size: 1.0625rem; font-weight: 800; cursor: pointer; text-align: left; }
+.match-ref__name:hover { color: var(--accent-ink); }
 .match-ref__name:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .match-ref__sample { font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.match-ref__style { justify-self: start; margin: 0; padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--panel-sunk); border: 1px solid var(--rule); font-size: 0.75rem; font-weight: 700; color: var(--ink); }
-.match-ref__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0.25rem 0 0; }
-.match-ref__fact { display: grid; gap: 0.05rem; }
+.match-ref__style { flex: none; padding: 0.2rem 0.65rem; border-radius: 999px; background: var(--panel-sunk); border: 1px solid var(--rule); font-size: 0.75rem; font-weight: 700; color: var(--ink); }
+
+.match-ref__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+.match-ref__fact { display: grid; align-content: start; gap: 0.1rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); }
 .match-ref__fact dt { font-size: 0.6875rem; color: var(--ink-faint); }
-.match-ref__fact dd { margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.match-ref__avg { font-size: 0.6875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.match-ref__match { margin-top: 0; }
-.match-ref__sub { margin: var(--space-2) 0 0; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
-.match-ref__clubs { display: grid; }
-.match-ref__club { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); padding: 0.4rem 0; border-top: 1px solid var(--rule); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
-.match-ref__club:first-child { border-top: 0; }
-.match-ref__club .team-logo { width: 20px; height: 20px; object-fit: contain; }
-.match-ref__clubname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.match-ref__record { font-weight: 700; }
-.match-ref__cardsclub { font-size: 0.75rem; color: var(--ink-muted); }
-/* Expected referee bias: each side's expected cards, the split as one bar, and a line on what it is. */
-.match-ref__bias { display: grid; gap: var(--space-2); }
-.match-ref__biasrow { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.match-ref__biasside { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); font-size: 0.8125rem; }
-.match-ref__biasside:last-child { grid-template-columns: auto minmax(0, 1fr) 20px; }
-.match-ref__biasside:last-child .team-logo { order: 3; }
-.match-ref__biasside:last-child .match-ref__clubname { order: 2; text-align: right; }
-.match-ref__biasside:last-child .match-ref__biasval { order: 1; }
-.match-ref__biasside .team-logo { width: 20px; height: 20px; object-fit: contain; }
-.match-ref__biasval { font-family: var(--display); font-size: 1.125rem; font-weight: 800; font-variant-numeric: tabular-nums; }
-.match-ref__biasbar { display: flex; gap: 3px; height: 8px; }
-.match-ref__biasseg { display: block; border-radius: 4px; }
-.match-ref__biasseg--home { background: var(--home); }
-.match-ref__biasseg--away { background: var(--away); }
-.match-ref__xtotal { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.match-ref__why { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-3); row-gap: 2px; font-size: 0.75rem; align-items: baseline; }
+.match-ref__fact dd { margin: 0; display: flex; align-items: baseline; gap: 0.4rem; flex-wrap: wrap; }
+.match-ref__fact dd b { font-family: var(--display); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.match-ref__avg, .match-ref__here { font-size: 0.6875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+
+.match-ref__x { display: grid; gap: var(--space-2); padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.match-ref__hero { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.match-ref__total { display: flex; align-items: baseline; gap: 0.45rem; }
+.match-ref__totalval { font-family: var(--display); font-size: 2.25rem; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.match-ref__totallabel { font-size: 0.875rem; font-weight: 600; color: var(--ink-muted); }
+.match-ref__vs { padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--panel-sunk); color: var(--ink-muted); border: 1px solid var(--rule); }
+.match-ref__vs.is-up { background: color-mix(in srgb, var(--card-yellow) 26%, transparent); border-color: color-mix(in srgb, var(--card-yellow) 55%, transparent); color: var(--ink); }
+
+/* The gauge: room above for "got" and below for "avg", both centred on their point. */
+.match-ref__gauge { position: relative; padding: 0.15rem 0 1.15rem; }
+.match-ref__gauge.has-got { padding-top: 1.2rem; }
+.match-ref__track { position: relative; height: 10px; border-radius: 999px; background: var(--panel-sunk); box-shadow: inset 0 0 0 1px var(--rule); }
+.match-ref__fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--card-yellow) 55%, transparent), var(--card-yellow)); transform-origin: left; animation: bar-grow-x 420ms var(--ease-out) both; }
+.match-ref__tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.match-ref__mark { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--panel); border: 3px solid var(--ink); box-sizing: border-box; }
+.match-ref__gaugelabel { position: absolute; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 600; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.match-ref__gaugelabel--avg { bottom: 0; }
+.match-ref__gaugelabel--got { top: 0; color: var(--ink); font-weight: 700; }
+
+/* Reasons: a word and a signed percentage. */
+.match-ref__chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.match-ref__chip { display: inline-flex; align-items: baseline; gap: 0.3rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.6875rem; color: var(--ink-muted); background: var(--panel-sunk); border: 1px solid var(--rule); white-space: nowrap; }
+.match-ref__chip b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.match-ref__chip.is-up { background: color-mix(in srgb, var(--card-yellow) var(--amber-tint), transparent); border-color: color-mix(in srgb, var(--card-yellow) 45%, transparent); }
+
+/* The two sides, mirrored: crest toward the outside edge, pips filling toward it. */
+.match-ref__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-1); }
+.match-ref__side { display: grid; gap: 0.35rem; align-content: start; min-width: 0; }
+.match-ref__side--away { justify-items: end; text-align: right; }
+.match-ref__club { display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.8125rem; font-weight: 700; }
+.match-ref__side--away .match-ref__club { flex-direction: row-reverse; }
+.match-ref__club .team-logo { width: 20px; height: 20px; flex: none; object-fit: contain; }
+.match-ref__clubname { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.match-ref__sideline { display: flex; align-items: center; gap: 0.5rem; }
+.match-ref__side--away .match-ref__sideline { flex-direction: row-reverse; }
+.match-ref__sideval { font-family: var(--display); font-size: 1.375rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.match-ref__pips { display: inline-flex; gap: 3px; align-items: center; }
+.match-ref__side--away .match-ref__pips { flex-direction: row-reverse; }
+.match-ref__pip { display: block; width: 10px; height: 14px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--card-edge); background: linear-gradient(var(--pip-dir, 90deg), var(--card-yellow) calc(var(--fill, 0) * 100%), transparent 0); }
+.match-ref__side--away .match-ref__pip { --pip-dir: 270deg; }
+.match-ref__pip--yellow { --fill: 1; box-shadow: none; }
+.match-ref__pip--red { box-shadow: none; background: var(--card-red); }
+.match-ref__got { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.6875rem; color: var(--ink-muted); }
+.match-ref__side--away .match-ref__got { flex-direction: row-reverse; }
+.match-ref__gotnone { font-weight: 700; color: var(--ink); }
+.match-ref__side--away .match-ref__chips { justify-content: flex-end; }
+
+/* The working, folded. */
+.match-ref__how { margin-top: var(--space-1); border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); }
+.match-ref__howtitle { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 40px; padding: 0.4rem 0.75rem; cursor: pointer; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
+.match-ref__howtitle::-webkit-details-marker { display: none; }
+.match-ref__howtitle::after { content: ""; flex: none; width: 0.4rem; height: 0.4rem; border-right: 1.75px solid var(--ink-muted); border-bottom: 1.75px solid var(--ink-muted); transform: translateY(-0.1rem) rotate(45deg); transition: transform 160ms var(--ease-out); }
+.match-ref__how[open] > .match-ref__howtitle::after { transform: translateY(0.1rem) rotate(-135deg); }
+.match-ref__howtitle:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; border-radius: var(--radius-sm); }
+.match-ref__why { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-3); row-gap: 3px; padding: 0 0.75rem; font-size: 0.75rem; align-items: baseline; }
 .match-ref__whyhead { font-size: 0.6875rem; font-weight: 700; color: var(--ink-muted); text-align: right; }
 .match-ref__whylabel { color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-ref__whyval { text-align: right; font-variant-numeric: tabular-nums; }
-.match-ref__whyval.is-up { font-weight: 700; color: var(--ink); }
-.match-ref__whyval.is-down { opacity: 0.7; }
-.match-ref__key { margin-top: var(--space-1, 0.25rem); font-size: 0.6875rem; }
+.match-ref__hownote { margin: 0; padding: 0.5rem 0.75rem 0.65rem; font-size: 0.6875rem; color: var(--ink-faint); }
 
 /* Long names ("Sarpsborg 08") wrap instead of being cut. Earlier meetings: a name may take two lines in
    its column; expected bias: crest and name on one line, the figure under them, mirrored for the away side. */
 .match-h2h__team { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: anywhere; }
-.match-ref__biasside,
-.match-ref__biasside:last-child { grid-template-columns: 20px minmax(0, 1fr); grid-template-areas: "crest name" ". val"; row-gap: 0.1rem; align-items: center; }
-.match-ref__biasside:last-child { grid-template-columns: minmax(0, 1fr) 20px; grid-template-areas: "name crest" "val ."; }
-.match-ref__biasside .team-logo { grid-area: crest; order: 0; }
-.match-ref__biasside .match-ref__clubname { grid-area: name; order: 0; white-space: normal; overflow: visible; line-height: 1.2; }
-.match-ref__biasside .match-ref__biasval { grid-area: val; order: 0; }
-.match-ref__biasside:last-child .match-ref__clubname,
-.match-ref__biasside:last-child .match-ref__biasval { text-align: right; }
 .match-h2h__fig span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; }
