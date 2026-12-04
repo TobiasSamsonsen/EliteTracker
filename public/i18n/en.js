@@ -794,7 +794,7 @@ const translationsEn = {
   'referees.col.fpc': 'Fouls/card',
   'referees.col.awayGap': 'Away−Home',
   'referees.table.title': 'All referees',
-  'referees.table.lead': 'Click a referee to open their club breakdown.',
+  'referees.table.lead': 'Per match, recent matches weigh more: a match counts half as much once the referee has done 25 more.',
   'referees.badge.matches': '{n} matches',
   'referees.badge.cards': '{v} cards/m',
   'referees.badge.reds': '{v} reds/m',

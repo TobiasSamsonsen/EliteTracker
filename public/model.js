@@ -4,18 +4,18 @@
    numbers. */
 
 // The version the page's text describes; a newer one in the report raises a note.
-const PAGE_VERSION = 'elo-v19.0';
+const PAGE_VERSION = 'elo-v19.1';
 // Not in the report: the xG margin and its smoothing (model/elo.py) and the
 // grid's goal cap (model/attack_defence.py).
 const XG_MARGIN = 0.12;
 const XG_SMOOTHING = 0.25;
 const GOAL_CAP = 8;
-// elo-v19.0's settings, for the figures until the report is in (or if it
+// elo-v19.1's settings, for the figures until the report is in (or if it
 // never comes).
 const DEFAULTS = {
   k_factor: 30, home_advantage: 60, xg_alpha: 0.3, draw_base: 0.26, draw_scale: 375,
   stakes: { elo: 30, goals: 0.05, tau: 0.8, from: 24 },
-  attack_defence: { base: 0.37, home: 0.22, rho: -0.05, spread: 1.1, outcome_blend: 0.25 },
+  attack_defence: { base: 0.37, home: 0.22, rho: -0.05, spread: 1.1, total_spread: 0.8, outcome_blend: 0.25 },
 };
 
 /* ---------- the model's arithmetic ---------------------------------- */
@@ -70,6 +70,16 @@ function goalRates(home, away, ad) {
   const lam = Math.exp(ad.base + ad.home + ad.spread * (home[0] - away[1] + home[2] - away[3]));
   const mu = Math.exp(ad.base + ad.spread * (away[0] - home[1] + away[2] - home[3]));
   return [lam, mu];
+}
+
+/* model/attack_defence.py scoreline_rates: the scorelines' rates, the match's
+   level stretched by total_spread instead of spread (the odds keep spread). */
+function scorelineRates([lam, mu], ad) {
+  const spread = ad.spread ?? 1;
+  const total = ad.total_spread ?? spread;
+  if (total === spread) return [lam, mu];
+  const shift = Math.exp((total / spread - 1) * ((Math.log(lam) + Math.log(mu)) / 2 - ad.base - ad.home / 2));
+  return [lam * shift, mu * shift];
 }
 
 function poisson(mean, cap) {
@@ -567,7 +577,8 @@ function setupMatch(root) {
     const grid = scoreGrid(lam, mu, ad.rho);
     const own = gridOdds(grid);
     const blended = blendOdds(elo, own, ad.outcome_blend);
-    const cells = scorelines(grid, blended);
+    const [goalLam, goalMu] = scorelineRates([lam, mu], ad);
+    const cells = scorelines(scoreGrid(goalLam, goalMu, ad.rho), blended);
 
     chart.replaceChildren();
     const bars = document.createElement('div');
@@ -586,7 +597,7 @@ function setupMatch(root) {
         surface: edge ? t('surface', { s: fmt(edge) }) : '',
         stakes: stakes ? t('stakes', { s: signed(stakes, 1) }) : '',
       }),
-      t('goalsLine', { home: home.team, away: away.team, lam: fmt(lam, 2), mu: fmt(mu, 2) }),
+      t('goalsLine', { home: home.team, away: away.team, lam: fmt(goalLam, 2), mu: fmt(goalMu, 2) }),
       t('top', { list: top }),
     ];
     if (fixture) {

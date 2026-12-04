@@ -6,7 +6,9 @@ import pytest
 
 from elitetracker.model.attack_defence import (
     ADConfig, AttackDefence, blend_outcomes, man_advantage, conditional_scorelines, outcome_probabilities, score_grid, top_scorelines,
+    scoreline_rates,
 )
+
 from elitetracker.model.career import SeasonSlice
 from elitetracker.model.probabilities import MatchProbabilities
 from elitetracker.normalize.matches import Match
@@ -282,6 +284,23 @@ def test_spread_stretches_predictions_but_not_what_the_ratings_learn():
     assert math.isclose(math.log(lam_wide) - cfg.base - cfg.home, 1.5 * (math.log(lam_plain) - cfg.base - cfg.home))
     assert math.isclose(math.log(mu_wide) - cfg.base, 1.5 * (math.log(mu_plain) - cfg.base))
     assert wide.predict("A", "B", "2020-03-02").home_win > plain.predict("A", "B", "2020-03-02").home_win
+
+
+def test_scoreline_rates_stretch_the_level_and_keep_the_split():
+    """elo-v19.1: the scorelines' rates stretch the match's level by
+    total_spread instead of spread; both sides move by one factor."""
+    cfg = ADConfig(spread=1.1, total_spread=0.8, home_beta=0.4)
+    lam, mu = 2.6, 1.5
+    goal_lam, goal_mu = scoreline_rates(lam, mu, cfg, elo_gap=0.3)
+    assert math.isclose(goal_lam / goal_mu, lam / mu)
+    home = cfg.home * (1 + cfg.home_beta * 0.3)
+    level = lambda a, b: (math.log(a) + math.log(b)) / 2 - cfg.base - home / 2
+    assert math.isclose(level(goal_lam, goal_mu), 0.8 / 1.1 * level(lam, mu))
+    # a high-scoring match comes down, a low-scoring one goes up
+    assert goal_lam + goal_mu < lam + mu
+    low = scoreline_rates(1.0, 0.7, cfg)
+    assert sum(low) > 1.7
+    assert scoreline_rates(lam, mu, ADConfig(spread=1.1, total_spread=1.1)) == (lam, mu)
 
 
 def test_keeping_lowers_the_other_sides_rate_once_its_window_is_half_full():

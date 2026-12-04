@@ -201,6 +201,21 @@ test('spread stretches attack - defence the way model/attack_defence.py does', (
   assert.deepEqual(scoreGrid({ ...MODEL, attack_defence: { ...MODEL.attack_defence, spread: 1 } }, 'A', 'B'), scoreGrid(MODEL, 'A', 'B'));
 });
 
+test('the scorelines stretch the match level by total_spread, as model/attack_defence.py scoreline_rates does', () => {
+  const s = GOLDEN.app.scoreline_grid;
+  const model = { ...MODEL, attack_defence: { ...MODEL.attack_defence, total_spread: s.total_spread } };
+  const elo = matchOdds(model, GOLDEN.app.ratings[0], GOLDEN.app.ratings[1]);
+  const grid = scoreGrid(model, 'A', 'B', elo.gap / 400);
+  for (const key of ['0-0', '1-1', '2-1']) {
+    const [i, j] = key.split('-').map(Number);
+    assert.ok(Math.abs(grid[i][j] - s[key]) < 1e-12, key);
+  }
+  // The odds keep spread: total_spread never reaches them.
+  const odds = blendOdds(model, elo, 'A', 'B');
+  assert.ok(Math.abs(odds.home_win - s.odds[0]) < 1e-12 && Math.abs(odds.draw - s.odds[1]) < 1e-12);
+  assert.deepEqual(scoreGrid(model, 'A', 'B', elo.gap / 400, true), scoreGrid(MODEL, 'A', 'B', elo.gap / 400));
+});
+
 test("the other side's keeping lowers a side's expected goals, as model/attack_defence.py does", () => {
   const home = (grid) => grid.reduce((sum, row, i) => sum + row.slice(0, i).reduce((a, b) => a + b, 0), 0);
   const teams = { ...MODEL.attack_defence.teams, B: [...MODEL.attack_defence.teams.B, 0, 0.2] };
@@ -1728,6 +1743,15 @@ test('referee aggregation computes benefit/drawback, home bias, and fouls per ca
   assert.equal(overview[0].foulsPerMatch, 24);
   assert.equal(overview[0].foulsPerCard, 8);
   assert.ok(Math.abs(overview[0].homeBias - (3 - 3.3)) < 1e-9);
+  assert.equal(overview[0].awayHomeCardGap, 0);   // m1 away-home -1, m2 +1
+  // Recent matches weighted up: half-life 1 match gives m1 weight 0.5, m2 weight 1.
+  const recent = refereeOverview(rows, { half: 1 })[0];
+  assert.equal(recent.matches, 2);
+  assert.equal(recent.cards, 6);
+  assert.ok(Math.abs(recent.awayHomeCardGap - (0.5 * -1 + 1) / 1.5) < 1e-9);
+  assert.ok(Math.abs(recent.goalsPerMatch - (0.5 * 3 + 2) / 1.5) < 1e-9);
+  assert.equal(recent.foulsPerMatch, 24);   // m1 alone has fouls
+  assert.equal(recent.foulsPerCard, 8);
 
   const byClub = refereeTeamRows(rows, 'Ref A');
   const viking = byClub.find((r) => r.team_id === '1');
@@ -2157,4 +2181,15 @@ test('expectedCards matches the Python reference (referee_card_fixtures.py)', ()
     assert.ok(got.home.where < 1 && got.away.where > 1, 'home below an average side, away above');
   }
   assert.equal(expectedCards(rows, 'obosligaen', '2026-07-01', 1, 2, 'X', 0), null);
+});
+
+test('match kits: the away side changes shirt only on a clash', () => {
+  const { matchKits, clubAccent } = helpers;
+  const VIKING = 8478, ROSENBORG = 8422, MOLDE = 9917, VALERENGA = 8007, FREDRIKSTAD = 8417;
+  assert.equal(matchKits(VIKING, MOLDE).home, clubAccent(VIKING));
+  assert.equal(matchKits(ROSENBORG, VIKING).away, clubAccent(VIKING));
+  assert.equal(matchKits(MOLDE, VIKING).away, '#e5e7eb');
+  assert.equal(matchKits(VALERENGA, VIKING).away, '#e5e7eb');
+  assert.equal(matchKits(ROSENBORG, FREDRIKSTAD).away, '#dc2626');
+  assert.deepEqual(matchKits(1, 2), { home: null, away: null });
 });

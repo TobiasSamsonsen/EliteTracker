@@ -98,6 +98,18 @@ class ADConfig:
     # 1.10 from prior seasons, grid capped there): -0.0011 log loss out of sample
     # (t -3.0), Brier t -2.6, RPS t -2.3, negative in both halves. 1.0 is elo-v11.
     spread: float = 1.10
+    # elo-v19.1: the scoreline grid's own stretch of how many goals a match
+    # has. Each side's stretched term splits into the match's level
+    # (home_side + away_side) / 2 and its tilt (home_side - away_side) / 2;
+    # `spread` stretches both for the odds, which keep it, while the
+    # scorelines stretch the level by `total_spread` instead
+    # (`scoreline_rates`). At 1.10 the expected totals were too spread (a
+    # Poisson slope of goals on expected total 0.51; quintiles 2.49 -> 2.84
+    # scored, 3.85 -> 3.39). Walk-forward 2019+ (picks 0.6-0.8): total-goals
+    # log loss -0.0096 (t -5.4, both halves), exact score -0.0105 (t -5.7);
+    # 0.80 is the picks shrunk toward 1.10. Equal to `spread`: elo-v19.0.
+    # See PROJECT_STATUS.md, "The total's own spread".
+    total_spread: float = 0.80
     # The offseason pull aims at the division mean shifted by value_pull * v,
     # v = log(squad value / the division's geometric mean) from Transfermarkt's
     # page for the season before (set before the season starts, so no
@@ -181,6 +193,19 @@ def score_grid(lam: float, mu: float, rho: float, cap: int = GOAL_CAP) -> list[l
     grid = [[p_home[i] * p_away[j] * max(tau(i, j, lam, mu, rho), 0.0) for j in range(cap + 1)] for i in range(cap + 1)]
     total = sum(map(sum, grid))
     return [[value / total for value in row] for row in grid]
+
+
+def scoreline_rates(lam: float, mu: float, config: ADConfig, elo_gap: float = 0.0) -> tuple[float, float]:
+    """The rates behind the published scorelines, from the rates behind the
+    odds (`AttackDefence.rates` at `elo_gap`): the match's level stretched
+    by `total_spread` instead of `spread`, both sides by the same factor, so
+    the split between them stays. The table stakes cancel in the level."""
+    if config.total_spread == config.spread:
+        return lam, mu
+    home = config.home * (1.0 + config.home_beta * elo_gap)
+    level = (math.log(lam) + math.log(mu)) / 2 - config.base - home / 2
+    shift = math.exp((config.total_spread / config.spread - 1.0) * level)
+    return lam * shift, mu * shift
 
 
 def outcome_probabilities(grid: list[list[float]]) -> MatchProbabilities:

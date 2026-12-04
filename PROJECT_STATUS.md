@@ -83,7 +83,8 @@ reports and `careers.json` carry them).
 | elo-v16.1 | 2026-10-27 | c3dae7e | minor | the prediction's expected points the median of the simulated seasons' points, the mean breaking ties in the order (ratings and match odds unchanged; the backtest is under "xPts and the expected place as medians") |
 | elo-v17.0 | 2026-11-21 | f73c54f | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
 | elo-v18.0 | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
-| elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" -- **the deployed version** |
+| elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
+| elo-v19.1 | -- | not yet committed | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" -- **pending deployment; elo-v19.0 is the deployed version** |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -4342,6 +4343,152 @@ in the walk-forwards above, so it is not clean; 2027 will be):
 Same sign and about the same size in 2026 for B, which proves nothing yet (3 clubs for A, 455 matches
 for B, both partly seen); the point of the file is that 2027 can be checked without a new sweep.
 
+## 🧪 A pairing's own goal tendency in the goals model (2026-12-04) - rejected; one lead on totals
+
+The idea: some pairings usually see many goals and some few, so the grid's expected total
+could lean toward what the two clubs' earlier meetings produced. Tested on elo-v19.0
+(`experiments/improvements/pairing_goals.py`, output in `out/pairing_goals.txt`; harness identity
+0.0). Prediction only: both rates scaled by exp(d), so the ratings learn as shipped and the
+home/away split stays as it is. With the split fixed, the exact-score log loss moves exactly as the
+total-goals one does, so it is not reported separately. Main form: d = log((G + s) / (E + s)) over
+the pair's earlier meetings, with G the goals scored and E the grid's expected total before each
+match. This is a Gamma-Poisson posterior with prior strength s goals. 2016+, n 5,264 (4,731 with an
+earlier meeting, 1,684 with 8 or more).
+
+**No persistence beyond the model.** Correlation between a pairing's earlier residual (goals minus
+expected) and the next meeting's: -0.016 (1+ meetings), -0.027 (4+), -0.015 (8+), all inside 2 SE.
+Pairings in the top third of earlier residual (+0.66 goals a match) score -0.04 against the grid
+next time; the bottom third (-0.68) score +0.03.
+
+| variant (s = 80, the mildest) | total goals LL (t) | O/U 2.5 LL (t) | 1X2 blend LL (t) | walk-forward pick |
+|---|---|---|---|---|
+| unordered pair | +0.00306 (+3.31) | +0.00185 (+2.54) | +0.00006 (+0.36) | never (base every season) |
+| half-life 3 y | +0.00171 (+2.73) | +0.00092 (+1.87) | -0.00004 (-0.37) | never |
+| last 5 y only | +0.00294 (+3.33) | +0.00166 (+2.42) | -0.00005 (-0.31) | never |
+| same home side | +0.00117 (+1.57) | +0.00075 (+1.30) | +0.00001 (+0.06) | never |
+| xG of the meetings, not goals | +0.00038 (+0.96) | +0.00003 (+0.09) | -0.00001 (-0.11) | never |
+
+Smaller s is worse at every step: unordered s = 5 gives total +0.0526 (t +11.6). Nothing is picked
+out of sample on any goal score.
+
+**The literal form**, pulling the expected total toward the pair's raw goals per meeting with weight
+a·n/(n+4), looks helpful (a 0.1: total -0.00116, t -3.30; halves +0.34/-4.57). The control shows
+why. The same pull toward the **league's** goals per match over the last 365 days does better:
+-0.00185 (t -8.75, both halves). The pair's own average is worse than the league's (+0.00069,
+t +2.14). Any gain comes from pulling toward a typical total, not from the pairing.
+
+**Lead (tested below): the grid's totals are too spread.** Pulling every match's expected
+total toward the league mean (weight a, home/away split kept) improves totals in both leagues and
+both halves:
+
+| a | total LL (t) | O/U 2.5 LL (t) | 1X2 blend LL (t) |
+|---|---|---|---|
+| 0.25 | -0.00663 (-7.52) | -0.00413 (-5.95) | |
+| 0.5 | -0.00930 (-5.31) | -0.00596 (-4.35) | +0.00050 (+1.71) |
+| 0.75 | -0.00795 (-3.02) | -0.00547 (-2.69) | +0.00094 (+2.17) |
+
+Walk-forward with a picked from {0.1, 0.25, 0.5}: total -0.01083 (t -4.74, halves -3.42/-3.39). The
+spread of the grid's expected total (sd 0.51 goals) is wider than the data supports. The likely
+source is `ADConfig.spread` 1.10, which de-shrinks both sides for the 1X2. The same pull costs the
+1X2 a little, since it moves the draw. A fix would therefore shrink the total and leave the outcome
+odds alone. It would matter for the scoreline grid, the expected goals shown and Predict's
+scorelines, not for the published odds. `MODEL_VERSION` unchanged (nothing shipped).
+
+### The total's own spread, tested (2026-12-04, `experiments/improvements/spread_split.py`)
+
+Each side's rating sum splits into S = (home_side + away_side)/2 (how many goals) and D = (home_side -
+away_side)/2 (who scores them). The shipped model stretches both by `spread` 1.10. Here S takes its
+own `spread_s` and D keeps 1.10, so log lam = base + home + spread_s·S + 1.10·D and log mu = base +
+spread_s·S - 1.10·D. Prediction only: a replay through `rates_hook` matches the re-pricing to 9e-16.
+Shipped calibration by quintile of expected total (2016+): 2.49 -> 2.84 scored, 2.80 -> 2.88,
+3.00 -> 3.03, 3.24 -> 3.30, 3.85 -> 3.39. High totals are over-called and low ones under-called.
+
+| spread_s | total LL (t; halves) | O/U 2.5 (t) | exact score (t) | 1X2 LL (t) | 1X2 Brier | 1X2 RPS |
+|---|---|---|---|---|---|---|
+| 0.5 | -0.00793 (-3.55; -0.88/-3.95) | -0.00580 (-3.27) | -0.00794 (-3.55) | +0.00048 (+1.22) | +0.00021 | -0.00000 |
+| 0.7 | -0.00827 (-5.53; -2.20/-5.43) | -0.00564 (-4.78) | -0.00828 (-5.53) | +0.00023 (+0.89) | +0.00009 | -0.00001 |
+| 0.8 | -0.00731 (-6.50; -2.84/-6.15) | -0.00489 (-5.52) | -0.00731 (-6.50) | +0.00014 (+0.72) | +0.00004 | -0.00002 |
+| 0.9 | -0.00560 (-7.45; -3.48/-6.86) | -0.00369 (-6.25) | -0.00561 (-7.46) | +0.00007 (+0.55) | +0.00002 | -0.00001 |
+| 1.0 | -0.00316 (-8.39; -4.10/-7.56) | -0.00206 (-6.96) | -0.00317 (-8.40) | +0.00003 (+0.38) | +0.00000 | -0.00001 |
+
+Walk-forward (picked on total-goals LL from prior seasons: 0.8, 0.8, 0.7, 0.7, 0.6, 0.7, 0.7, 0.6),
+2019+, n 3,824: total -0.01048 (t -5.60, halves -5.12/-3.41), O/U -0.00735 (t -5.02), exact -0.01049
+(t -5.60). The 1X2 blend is level: LL +0.00022 (t +0.69), Brier +0.00009, RPS -0.00001.
+
+Both leagues gain at 0.8: Eliteserien total -0.0074 (t -4.6), OBOS-ligaen -0.0060 (t -4.2). At 0.8
+the quintiles read 2.68 -> 2.83 up to 3.72 -> 3.43, with sd(E) 0.51 -> 0.39.
+
+Scored as published (the grid scaled per outcome to the odds, `conditional_scorelines`), the gain is
+the same whether the odds come from the new grid (coupled) or stay the shipped ones (decoupled, 1X2
+identical to the bit). At 0.8: coupled total -0.00699 (t -6.30), decoupled -0.00667 (t -6.20).
+Decoupled walk-forward: total -0.00962 (t -5.36), exact -0.01053 (t -5.74).
+
+Variants not better: shrinking only S's deviation from the division's own level (walk-forward total
+-0.01050, t -4.16, with a worse 1X2 at +0.00079, t +1.87); re-tuning D's spread at the same time
+(1.0 or 1.3 hurt the 1X2; 1.2 is level).
+
+Finer sweep (0.05 steps): the in-sample optimum is flat between 0.60 and 0.70 (total -0.00848 at 0.60,
+-0.00847 at 0.65). Walk-forward picks 0.80, 0.80, 0.75, 0.70, 0.65, 0.65, 0.65, 0.65, and the gain is
+the 0.1 grid's (total -0.01056, t -5.73). Held fixed over 2019+: 0.7 -0.01069, 0.8 -0.00919.
+Per season, 0.8 is better in 10 of 11 (2018 +0.0001). By season the best value runs from 0.50 to 0.95.
+
+A Poisson fit of goals on log expected total gives a slope of 1 when calibrated. Shipped: 0.51 (se
+0.05); at 0.8: 0.69. The slope is the same in both leagues (0.48 / 0.53), with and without a
+newcomer to the division (0.53 / 0.50), and is not worse late in the season (both sides with 8+
+matches: 0.53). The over-spread is global, not early-season rating noise, so a global knob fits.
+
+Verdict: the goals forecasts (total, over/under, exact score) clearly gain from a one-knob change.
+Coupled, the 1X2 log loss is worse at every value (walk-forward +0.00022, t +0.69), so coupled fails
+the cheap-change rule on the published odds. Decoupled (odds bit-identical, `spread_s` only in the
+scoreline grid) passes on its own scores. The advisor's call (2026-12-04): decoupled at 0.8, if the
+second rate pair goes through one shared function in a few lines; otherwise hold.
+
+**Implemented as elo-v19.1 (2026-12-04, decoupled, `total_spread` 0.80).** `attack_defence.scoreline_rates`
+is the one shared function. `pricing.match_odds` blends the odds from the `spread` grid and returns the
+scoreline grid as `Priced.grid`; `simulation.season._fixtures` draws scorelines from that grid. The
+browser ports follow (`compare.js` `scoreGrid`, with `forOdds` for `blendOdds`; `model.js`
+`scorelineRates`). The report carries `attack_defence.total_spread`; older reports without it keep
+the single grid. Checked through the production path (`walk_forward` + `match_odds`, 2016+, n
+5,264): odds identical on every match; as published, total goals -0.00667 (t -6.20), over/under 2.5
+-0.00438 (t -5.45), exact score -0.00732 (t -6.66). That is the experiment's decoupled 0.8 to the
+digit.
+
+## 🧪 Rivalry as a signal for results (2026-12-04) - no signal, rejected
+
+The 0-1 rivalry ratings set for the referee cards' derby term (`experiments/improvements/rivalries.py`)
+were tested against goals and outcomes (`experiments/improvements/rivalry_signal.py`, output in
+`out/rivalry_signal.txt`). Baseline: the published blend and the elo-v19.1 scoreline grid scaled to the
+odds. 2016+: 435 matches with a rated pair (409 in Eliteserien), 126 rated 0.7 or more. The earlier
+derby test by distance (Rank 8, under 35 km) was rejected too, at +0.00001 walk-forward.
+
+Observed minus predicted, by band (±2 SE):
+
+| rivalry | n | goals | home win | draw | favourite's points |
+|---|---|---|---|---|---|
+| none | 4,829 | -0.05 ± 0.05 | +0.010 ± 0.014 | +0.001 ± 0.012 | +0.03 ± 0.04 |
+| 0.3-0.5 | 273 | +0.02 ± 0.20 | -0.013 ± 0.056 | +0.030 ± 0.053 | +0.09 ± 0.15 |
+| 0.6-0.75 | 68 | -0.25 ± 0.41 | +0.036 ± 0.113 | -0.031 ± 0.093 | -0.15 ± 0.30 |
+| 0.8-1.0 | 94 | -0.15 ± 0.35 | +0.013 ± 0.100 | -0.024 ± 0.084 | +0.09 ± 0.27 |
+
+Slopes per unit of rivalry over all matches: goals -0.10 (t -0.65), home win -0.015 (t -0.38), draw
++0.007 (t +0.20), favourite's points +0.007 (t +0.07). Derbies are neither calmer, more even, nor
+higher-scoring than the model already says. The home side does not lose its edge, and the underdog
+does no better.
+
+One-knob variants, scored on the rated matches and picked walk-forward (2019+, n 327):
+
+| family | best in-sample (t) | walk-forward |
+|---|---|---|
+| goals: both scoreline rates × e^(g·r) | g -0.05: total -0.00115 (-0.52) | total +0.00622 (+1.26) |
+| home damper: home × e^(-c·r), away × e^(c·r) | c -0.1: LL +0.00081 (+0.35) | LL +0.00115 (+0.61) |
+| draw lift: draw × e^(d·r) | d 0.1: LL -0.00002 (-0.02) | LL +0.00277 (+1.25) |
+| tempering toward even: p^(1 - k·r) | k -0.1: LL +0.00004 (+0.04) | LL +0.00238 (+1.01) |
+
+Every walk-forward is worse than the shipped model. One cell stands out: in the 0.8-1.0 derbies, xG
+runs 0.44 below the expected total (±0.28, n 58). The goals scored do not follow it (-0.15 ± 0.35), and
+it is one cell of about 25 read, so it is noted, not pursued. Rivalry stays in the referee cards only.
+`MODEL_VERSION` unchanged.
+
 ## 🎮 Predict, the prediction game (2026-11-23): shipped (`1385be3`), no model change
 
 `docs/predict.md` has what exists; `docs/predict-plan.md` the reasoning. `MODEL_VERSION` is
@@ -4482,6 +4629,37 @@ against the league, the actual count for a played match, and a ×-factor breakdo
 discipline, opponent provokes, venue + strength). `expectedCards` in `public/app/explore-referees-data.js`
 is checked against `referee_card_fixtures.py` (`tests/fixtures/expected_cards.json`). OBOS-ligaen has
 no referee rows, so it keeps the shared tilt.
+
+**Referee rates weighted to recent matches (display, 2026-12-04).** The match view's cards and fouls tiles
+and style word, and the Dommere view's style map and table, now weigh recent matches up: a decayed
+average over the referee's own matches, unshrunk (`refereeOverview(rows, { half })`, `REF_DISPLAY_HALF`).
+The alternative was a rolling window of seasons, rejected: a whole season drops out at once, and early in a
+season there is little to go on. A first pass used the model's half-life of 60. That was too slow for a
+display: Kringstad (2023–24 2.59/2.80 cards a match, 2025–26 4.19 over 32, as FotMob's 4.1) read 3.54,
+because 60 of his matches is almost four seasons. Re-test of shorter half-lives, walk-forward 2022–2026
+(`experiments/improvements/referee_display_half.py`; club 38/15). Columns: the unshrunk rate's squared error against the next
+match's total cards (1,074 matches with 10+ earlier for the referee); the expected-cards deviance per side
+against half-life 60, shrink 40 (t):
+
+| Half-life | Kringstad | Next-match error | Expected cards Δ (t) |
+|---|---|---|---|
+| 8 | – | 3.349 | −6.4 (−1.08) |
+| 12 | 4.20 | 3.330 | −4.6 (−1.08) |
+| 17 | 3.99 | 3.324 | −3.1 (−1.04) |
+| **25** | **3.80** | **3.322** | −1.7 (−0.99) |
+| 34 | 3.68 | 3.322 | −0.9 (−0.95) |
+| 60 | 3.54 | 3.323 | 0 |
+| ∞ | 3.39 | 3.325 | +1.1 (+0.83) |
+
+**Display ships at 25**: it ties 34 as the best predictor of the next match and follows a change of style
+twice as fast as 60. Every half-life from 17 to 60 is within noise. The expected cards keep 60: shorter is
+never significant (|t| ≤ 1.1), most of its gain is from 2025, and changing it would mean refitting the model.
+Fouls take the same half-life, one rule for the page. Their next-match error by half-life: 8 28.66, 12 28.64,
+17 28.77, 25 28.97, 34 29.13, 60 29.34, ∞ 29.68. Fouls drift faster and 12 is best, but 25 is within 1 % of
+it and clearly ahead of 60 or a plain average.
+The match view's tiles now read only matches before the one shown (they included the match itself and
+later ones). The Dommere overview has dropped its season switch (all seasons / this season); Klubber and
+the team view keep theirs. No MODEL_VERSION bump (display only).
 
 **Table stakes on top of the shipped expected cards — rejected (2026-12-04,
 `experiments/improvements/referee_card_stakes.py`).** Standings were rebuilt before each match day from the

@@ -791,7 +791,7 @@ const translationsNo = {
   'referees.col.fpc': 'Frisp./kort',
   'referees.col.awayGap': 'Borte−hjemme',
   'referees.table.title': 'Alle dommere',
-  'referees.table.lead': 'Klikk på en dommer for å se klubboversikten.',
+  'referees.table.lead': 'Per kamp, der nyere kamper teller mer: en kamp teller halvparten så mye når dommeren har dømt 25 kamper til.',
   'referees.badge.matches': '{n} kamper',
   'referees.badge.cards': '{v} kort/k',
   'referees.badge.reds': '{v} røde/k',

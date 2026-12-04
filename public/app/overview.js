@@ -378,11 +378,10 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
   const match = fixture || result?.match;
   if (!match) return null;
   const block = el('div', `overview-card overview-match${result ? ' is-played' : ''}`);
-  if (typeof clubAccent === 'function') {
-    const ht = clubAccent(match.home_id);
-    const at = clubAccent(match.away_id);
-    if (ht) block.style.setProperty('--home-tint', ht);
-    if (at) block.style.setProperty('--away-tint', at);
+  if (typeof matchKits === 'function') {
+    const kits = matchKits(match.home_id, match.away_id);
+    if (kits.home) block.style.setProperty('--home-tint', kits.home);
+    if (kits.away) block.style.setProperty('--away-tint', kits.away);
   }
   const openAction = onOpen === undefined
     ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id) : openDivisionView(report.league.slug, 'matches'))

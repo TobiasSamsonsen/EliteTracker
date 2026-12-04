@@ -135,10 +135,10 @@ function matchCard(title, note) {
 
 function matchHeader(report, match, played, priced) {
   const head = el('div', 'match-card match-head');
-  const ht = typeof clubAccent === 'function' ? clubAccent(match.home_id) : null;
-  const at = typeof clubAccent === 'function' ? clubAccent(match.away_id) : null;
-  if (ht) head.style.setProperty('--home-tint', ht);
-  if (at) head.style.setProperty('--away-tint', at);
+  // Each side's wash is the shirt it plays this match in.
+  const kits = typeof matchKits === 'function' ? matchKits(match.home_id, match.away_id) : {};
+  if (kits.home) head.style.setProperty('--home-tint', kits.home);
+  if (kits.away) head.style.setProperty('--away-tint', kits.away);
 
   const top = el('div', 'match-head__top');
   const back = el('button', 'team-back match-head__back');
@@ -795,7 +795,10 @@ function matchRefereeCard(report, match, played, priced) {
   if (!name || name === 'Unknown') return null;
   const leagueSlug = here?.league || report.league?.slug;
   const cutoff = here?.date || match.date;
-  const league = rows.filter((r) => r.league === leagueSlug);
+  // Only matches before this one. His rates weigh recent matches up (half-life REF_DISPLAY_HALF of his
+  // matches, unshrunk); the league's average is every earlier match.
+  const day = String(cutoff).slice(0, 10);
+  const league = rows.filter((r) => r.league === leagueSlug && r.date < day);
   const his = league.filter((r) => r.referee === name);
   const per = (list) => {
     const withFouls = list.filter((r) => r.home_fouls != null && r.away_fouls != null);
@@ -803,7 +806,8 @@ function matchRefereeCard(report, match, played, priced) {
     const fouls = withFouls.reduce((s, r) => s + r.home_fouls + r.away_fouls, 0);
     return { n: list.length, cards: list.length ? cards / list.length : 0, fouls: withFouls.length ? fouls / withFouls.length : null };
   };
-  const me = per(his);
+  const mine = his.length ? refereeOverview(his, { half: REF_DISPLAY_HALF })[0] : null;
+  const me = mine ? { n: mine.matches, cards: mine.cardsPerMatch, fouls: mine.foulsPerMatch } : { n: 0, cards: 0, fouls: null };
   const avg = per(league);
   // The sample is the card's note, as the earlier meetings' count is: the name stays under the title.
   const card = matchCard(t('match.ref.title'), me.n

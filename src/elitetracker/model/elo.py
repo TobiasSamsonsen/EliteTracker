@@ -240,7 +240,13 @@ from dataclasses import dataclass, replace
 # elo-v19.0: penalty xG counts 1.5 times in the xG the model learns from
 # (`PENALTY_XG_WEIGHT`, `model_xg`; npxG filled into xg.json for Eliteserien
 # 2020-2026). See PROJECT_STATUS.md, "Penalty xG at 1.5".
-MODEL_VERSION = "elo-v19.0"
+#
+# elo-v19.1: the published scorelines take their own grid, the match's level
+# (how many goals) stretched by `ADConfig.total_spread` 0.80 instead of
+# `spread` 1.10 (`attack_defence.scoreline_rates`): the expected totals were
+# too spread. Ratings and match odds unchanged; the season simulation draws
+# its scorelines from that grid, so goal difference and its tiebreak move.
+MODEL_VERSION = "elo-v19.1"
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

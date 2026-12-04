@@ -240,9 +240,10 @@ function playedCard(match, ratingChanges) {
   const card = el('div', 'played-card');
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
-  // The winner's colours wash in from its own side, as Ukens kamp's do.
-  if (match.home_goals !== match.away_goals && typeof clubAccent === 'function') {
-    const tint = clubAccent(match.home_goals > match.away_goals ? match.home_id : match.away_id);
+  // The winner's shirt for this match washes in from its own side, as Ukens kamp's do.
+  if (match.home_goals !== match.away_goals && typeof matchKits === 'function') {
+    const kits = matchKits(match.home_id, match.away_id);
+    const tint = match.home_goals > match.away_goals ? kits.home : kits.away;
     if (tint) card.style.setProperty('--win-tint', tint);
   }
   card.appendChild(el('div', 'played-card__date', formatDate(match.date) + (match.round ? ` \u00b7 ${t('played.round', { n: match.round })}` : '')));

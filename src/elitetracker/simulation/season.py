@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from elitetracker.model.attack_defence import GOAL_CAP, AttackDefence
+from elitetracker.model.attack_defence import GOAL_CAP, AttackDefence, scoreline_rates
 from elitetracker.model.career import team_ids
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.pricing import blend_weight, elo_odds, goal_rates
@@ -276,29 +276,35 @@ def _fixtures(
     STAKES_GAPS value, for the run-in (`model.stakes`)."""
     unplayed = [match for match in matches if not match.played]
 
-    def priced(match: Match, gaps: list[float]) -> list[tuple[tuple[float, float, float], tuple[float, float], float]]:
-        """(Elo odds, goal rates, blend weight) for `match` at each stakes gap."""
+    def priced(match: Match, gaps: list[float]) -> list[tuple[tuple[float, float, float], tuple[float, float], float, float]]:
+        """(Elo odds, goal rates, blend weight, rating gap) for `match` at each stakes gap."""
         home_id, away_id = team_ids(match)
         odds = [elo_odds(match, ratings[home_id], ratings[away_id], config, league, stakes=g) for g in gaps]
-        return [((o.home_win, o.draw, o.away_win), rates, blend_weight(o, ad))
+        return [((o.home_win, o.draw, o.away_win), rates, blend_weight(o, ad), o.rating_gap)
                 for o, rates in zip(odds, goal_rates(odds, ad, match, gaps))]
 
-    home, away, lam, mu, elo, weight = [], [], [], [], [], []
+    home, away, lam, mu, elo, weight, goal_lam, goal_mu = [], [], [], [], [], [], [], []
     for match in unplayed:
         home_id, away_id = team_ids(match)
-        ((odds, rates, w),) = priced(match, [0.0])
+        ((odds, rates, w, gap),) = priced(match, [0.0])
         home.append(index_of[home_id])
         away.append(index_of[away_id])
         lam.append(rates[0])
         mu.append(rates[1])
         elo.append(odds)
         weight.append(w)
+        scoring = scoreline_rates(*rates, ad.config, gap)
+        goal_lam.append(scoring[0])
+        goal_mu.append(scoring[1])
     count = len(unplayed)
     lam = np.array(lam, dtype=float)
     mu = np.array(mu, dtype=float)
     weight = np.array(weight, dtype=float).reshape(count, 1)
     grid = _score_grids(lam, mu, ad.config.rho)
     own, odds = _blended(grid, np.array(elo, dtype=float).reshape(count, 3), weight if blend else None)
+    # The scorelines' own grid (`pricing.match_odds`): how many goals, not who wins.
+    goals = _score_grids(np.array(goal_lam, dtype=float), np.array(goal_mu, dtype=float), ad.config.rho)
+    goals_own = np.stack([goals[:, cells].sum(axis=1) for cells in _BY_OUTCOME], axis=1)
     days = {date: index for index, date in enumerate(sorted({match.date for match in unplayed}))}
     day = np.array([days[match.date] for match in unplayed], dtype=np.intp)
     run_in = np.zeros(0, dtype=np.intp)
@@ -317,23 +323,23 @@ def _fixtures(
         if len(run_in):
             rows = np.repeat(run_in, len(STAKES_GAPS))
             shifted = [row for f in run_in for row in priced(unplayed[f], STAKES_GAPS.tolist())]
-            shifted_elo = np.array([odds for odds, _, _ in shifted], dtype=float)
-            shifted_lam = np.array([rates[0] for _, rates, _ in shifted], dtype=float)
-            shifted_mu = np.array([rates[1] for _, rates, _ in shifted], dtype=float)
-            shifted_weight = np.array([w for _, _, w in shifted], dtype=float).reshape(len(rows), 1)
+            shifted_elo = np.array([odds for odds, _, _, _ in shifted], dtype=float)
+            shifted_lam = np.array([rates[0] for _, rates, _, _ in shifted], dtype=float)
+            shifted_mu = np.array([rates[1] for _, rates, _, _ in shifted], dtype=float)
+            shifted_weight = np.array([w for _, _, w, _ in shifted], dtype=float).reshape(len(rows), 1)
             _, shifted_odds = _blended(_score_grids(shifted_lam, shifted_mu, ad.config.rho),
                                        shifted_elo, shifted_weight if blend else None)
             shape = (len(run_in), len(STAKES_GAPS))
             stakes_home_win = shifted_odds[:, 0].reshape(shape)
             stakes_home_or_draw = (shifted_odds[:, 0] + shifted_odds[:, 1]).reshape(shape)
     # conditional_scorelines then the per-outcome tables: within an outcome the
-    # cells keep the grid's own proportions, so each table is the grid's cells
-    # of that result over their total (an outcome the grid gives no mass, which
-    # Poisson cells never quite are, falls back to its last scoreline).
+    # cells keep the scoreline grid's own proportions, so each table is its
+    # cells of that result over their total (an outcome the grid gives no
+    # mass, which Poisson cells never quite are, falls back to its last scoreline).
     chances = np.zeros((count, 3, TABLE_WIDTH))
     for code, cells in enumerate(_BY_OUTCOME):
-        total = own[:, code:code + 1]
-        chances[:, code, :len(cells)] = grid[:, cells] / np.where(total > 0, total, 1.0)
+        total = goals_own[:, code:code + 1]
+        chances[:, code, :len(cells)] = goals[:, cells] / np.where(total > 0, total, 1.0)
         chances[total[:, 0] <= 0, code, len(cells) - 1] = 1.0
     accept, alias = _alias_tables(chances.reshape(count * 3, TABLE_WIDTH))
     return Fixtures(

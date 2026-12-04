@@ -53,50 +53,91 @@ function esc(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/* Authentic Norwegian club primary accents for subtle ambient washes on the
-   club header and featured match cards (FotMob / Apple Sports style). */
-const CLUB_COLORS = {
-  8402: '#facc15', // Bodø/Glimt
-  8478: '#1e4b8f', // Viking
-  8422: '#94a3b8', // Rosenborg
-  8468: '#dc2626', // Brann
-  9917: '#2563eb', // Molde
-  8476: '#eab308', // Lillestrøm
-  8608: '#ef4444', // Tromsø
-  8007: '#1d4ed8', // Vålerenga
-  8417: '#dc2626', // Fredrikstad
-  8448: '#16a34a', // HamKam
-  8509: '#2563eb', // Sarpsborg 08
-  8609: '#2563eb', // Sandefjord
-  2305: '#dc2626', // KFUM
-  8605: '#1e40af', // Kristiansund
-  8404: '#f97316', // Aalesund
-  9919: '#facc15', // Start
-  7988: '#94a3b8', // Odd
-  8180: '#1e3a8a', // Strømsgodset
-  9918: '#2563eb', // Stabæk
-  8512: '#94a3b8', // Haugesund
-  8531: '#dc2626', // Bryne
-  8179: '#dc2626', // Kongsvinger
-  10224: '#dc2626', // Lyn
-  8616: '#64748b', // Sogndal
-  6563: '#2563eb', // Ranheim
-  8405: '#eab308', // Moss
-  4722: '#eab308', // Egersund
-  9812: '#facc15', // Raufoss
-  6541: '#92400e', // Mjøndalen
-  10021: '#f97316', // Åsane
-  7937: '#2563eb', // Hødd
-  8421: '#dc2626', // Skeid
-  8133: '#38bdf8', // Sandnes Ulf
-  6561: '#94a3b8', // Levanger
-  4249: '#64748b', // Strømmen
-  10232: '#eab308', // Ull/Kisa
-  2303: '#facc15', // Jerv
+/* Club kits for the ambient washes on the club header and the match cards
+   (FotMob / Apple Sports style): [home, away] per club, each a colour family
+   from KIT_COLOURS or a [family, hex] pair when the club's own shade matters.
+   The family decides clashes; the hex is what gets painted. White kits paint a
+   pale grey so the wash still reads on a light panel. */
+const KIT_COLOURS = {
+  blue: '#1d4ed8',
+  navy: '#1e3a8a',
+  sky: '#38bdf8',
+  white: '#e5e7eb',
+  black: '#1f2937',
+  red: '#dc2626',
+  yellow: '#facc15',
+  green: '#16a34a',
+  orange: '#f97316',
+  brown: '#92400e',
 };
 
+const CLUB_KITS = {
+  8402: ['yellow', 'white'], // Bodø/Glimt
+  8478: [['navy', '#1e4b8f'], 'white'], // Viking
+  8422: ['white', 'black'], // Rosenborg
+  8468: ['red', 'white'], // Brann
+  9917: ['blue', 'white'], // Molde
+  8476: ['yellow', 'black'], // Lillestrøm
+  8608: ['red', 'white'], // Tromsø
+  8007: ['navy', 'white'], // Vålerenga
+  8417: ['white', 'red'], // Fredrikstad
+  8448: ['green', 'white'], // HamKam
+  8509: ['blue', 'white'], // Sarpsborg 08
+  8609: ['blue', 'white'], // Sandefjord
+  2305: ['red', 'white'], // KFUM
+  8605: ['navy', 'white'], // Kristiansund
+  8404: ['orange', 'white'], // Aalesund
+  9919: ['yellow', 'black'], // Start
+  7988: ['white', 'black'], // Odd
+  8180: ['navy', 'white'], // Strømsgodset
+  9918: ['blue', 'white'], // Stabæk
+  8512: ['white', 'navy'], // Haugesund
+  8531: ['red', 'white'], // Bryne
+  8179: ['red', 'white'], // Kongsvinger
+  10224: ['red', 'white'], // Lyn
+  8616: ['white', 'black'], // Sogndal
+  6563: ['blue', 'white'], // Ranheim
+  8405: ['yellow', 'white'], // Moss
+  4722: ['yellow', 'blue'], // Egersund
+  9812: ['yellow', 'blue'], // Raufoss
+  6541: ['brown', 'white'], // Mjøndalen
+  10021: ['orange', 'white'], // Åsane
+  7937: ['blue', 'white'], // Hødd
+  8421: ['red', 'white'], // Skeid
+  8133: ['sky', 'white'], // Sandnes Ulf
+  6561: ['white', 'blue'], // Levanger
+  4249: ['white', 'black'], // Strømmen
+  10232: ['yellow', 'blue'], // Ull/Kisa
+  2303: ['yellow', 'white'], // Jerv
+};
+
+/* Blue and navy are one family for a clash: a dark-blue side never meets a
+   royal-blue one in its home shirt. */
+const KIT_CLASH_FAMILY = { navy: 'blue' };
+
+function kitOf(teamId, which) {
+  const kits = CLUB_KITS[String(teamId)];
+  if (!kits) return null;
+  const kit = kits[which === 'away' ? 1 : 0];
+  const [family, hex] = Array.isArray(kit) ? kit : [kit, KIT_COLOURS[kit]];
+  return { family: KIT_CLASH_FAMILY[family] || family, hex };
+}
+
+/* A club's own colour, its home shirt: the club header and anything that
+   stands for the club rather than one match. */
 function clubAccent(teamId) {
-  return CLUB_COLORS[String(teamId)] || null;
+  return kitOf(teamId, 'home')?.hex || null;
+}
+
+/* The shirts a match is played in: the home side wears its home kit; the away
+   side wears its home kit too unless that clashes with the home side's, then
+   its away kit. So Viking are blue at home, blue away at a white side and white
+   away at a blue one. */
+function matchKits(homeId, awayId) {
+  const home = kitOf(homeId, 'home');
+  let away = kitOf(awayId, 'home');
+  if (home && away && home.family === away.family) away = kitOf(awayId, 'away');
+  return { home: home?.hex || null, away: away?.hex || null };
 }
 
 /* ---------- bands ------------------------------------------------- */
@@ -371,5 +412,6 @@ if (typeof module !== 'undefined') {
     esc, bandFor, zoneFor, thresholdPosition, bandName, bandEdgeName, shortBandLabel,
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
+    clubAccent, matchKits,
   };
 }

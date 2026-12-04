@@ -709,6 +709,7 @@ def build_report(
                 "base": ad.config.base,
                 "rho": ad.config.rho,
                 "spread": ad.config.spread,
+                "total_spread": ad.config.total_spread,
                 "k": ad.config.k,
                 "k_shots": ad.config.k_shots,
                 "alpha": ad.config.alpha,

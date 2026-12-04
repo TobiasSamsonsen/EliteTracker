@@ -450,7 +450,9 @@ async function renderReferees(report, body, opts = {}) {
     const allSpan = seasons.length >= 2 ? `${seasons[0]}–${seasons[seasons.length - 1]}` : t('referees.scope.all');
     const seasonNow = Number(report.league.season);
     const rightBar = el('div', 'ref-topbar__right');
-    if (state.refereeSection === 'overview' && state.refereeScope === 'all') {
+    // Referees read every season, recent matches weighted up (refereeOverview); the season switch is the clubs'.
+    const clubsView = state.refereeSection === 'clubs';
+    if (!clubsView) {
       rightBar.appendChild(refereeSwitchGroup(
         t('referees.active.label'),
         [['all', t('referees.active.all')], ['active', t('referees.active.only', { season: seasonNow })]],
@@ -458,23 +460,25 @@ async function renderReferees(report, body, opts = {}) {
         (val) => { state.refereeActiveOnly = (val === 'active'); renderReferees(report, body); },
       ));
     }
-    rightBar.appendChild(refereeSwitchGroup(
-      t('referees.scope.label'),
-      [['all', allSpan], ['season', String(report.league.season)]],
-      state.refereeScope,
-      (val) => {
-        state.refereeScope = val;
-        state.refereeMinMatches = val === 'all' ? 5 : 0;
-        state.refereePairingTeam = null;
-        renderReferees(report, body);
-      },
-    ));
+    if (clubsView) {
+      rightBar.appendChild(refereeSwitchGroup(
+        t('referees.scope.label'),
+        [['all', allSpan], ['season', String(report.league.season)]],
+        state.refereeScope,
+        (val) => {
+          state.refereeScope = val;
+          state.refereeMinMatches = val === 'all' ? 5 : 0;
+          state.refereePairingTeam = null;
+          renderReferees(report, body);
+        },
+      ));
+    }
     topbar.appendChild(rightBar);
     wrap.appendChild(topbar);
 
     const filtered = refereeFilter(payload.rows, {
       league: report.league.slug,
-      season: state.refereeScope === 'season' ? report.league.season : 'all',
+      season: clubsView && state.refereeScope === 'season' ? report.league.season : 'all',
       asof: report.league.asof || null,
     });
     if (!filtered.length) {
@@ -547,9 +551,8 @@ function refHeroCard(label, value, detail, opts = {}) {
 
 function renderRefOverviewSection(report, wrap, filtered, rerender) {
   const seasonNow = Number(report.league.season);
-  const allRefs = refereeOverview(filtered);
-  const minFloor = state.refereeScope === 'all' ? 10 : 0;
-  const baseRefs = minFloor ? refereeMinFilter(allRefs, minFloor) : allRefs;
+  const allRefs = refereeOverview(filtered, { half: REF_DISPLAY_HALF });
+  const baseRefs = refereeMinFilter(allRefs, 10);
   const displayRefs = state.refereeActiveOnly
     ? baseRefs.filter((r) => r.seasonMax >= seasonNow)
     : baseRefs;
@@ -570,7 +573,7 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
     ? filtered.reduce((s, r) => s + (r.away_yellow + r.away_red) - (r.home_yellow + r.home_red), 0) / totalMatches
     : 0;
   const redStats = redCardImpact(filtered);
-  const varStats = state.refereeScope === 'all' ? varEraComparison(filtered) : null;
+  const varStats = varEraComparison(filtered);
 
   const hero = el('div', 'ref-hero-grid');
   hero.appendChild(refHeroCard(
@@ -629,7 +632,7 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
   wrap.appendChild(styleSec);
 
   const legend = el('div', 'ref-legend');
-  if (state.refereeScope === 'all' && !state.refereeActiveOnly) {
+  if (!state.refereeActiveOnly) {
     legend.innerHTML = `<span class="ref-legend__item"><i class="ref-legend__dot ref-legend__dot--active"></i>${esc(t('referees.style.legendActive', { season: seasonNow }))}</span>`
       + `<span class="ref-legend__item"><i class="ref-legend__dot ref-legend__dot--past"></i>${esc(t('referees.style.legendPast'))}</span>`;
   }
@@ -645,7 +648,7 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
   wrap.appendChild(tableSec);
 
   // 4. Bottom Editorial Row: Season Trends + Card-Heaviest Matches
-  const seasons = state.refereeScope === 'all' ? seasonDisciplineRows(filtered) : [];
+  const seasons = seasonDisciplineRows(filtered);
   const feisty = feistiestMatches(filtered, 5);
   if (seasons.length >= 2 || feisty.length) {
     const split = el('div', `ref-split-row${seasons.length >= 2 ? '' : ' ref-split-row--single'}`);

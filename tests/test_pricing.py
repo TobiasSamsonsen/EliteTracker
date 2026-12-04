@@ -14,7 +14,8 @@ from pathlib import Path
 import pytest
 
 from elitetracker.model.attack_defence import (
-    ADConfig, AttackDefence, blend_outcomes, conditional_scorelines, outcome_probabilities, score_grid, top_scorelines,
+    ADConfig, AttackDefence, blend_outcomes, conditional_scorelines, outcome_probabilities, score_grid, scoreline_rates,
+    top_scorelines,
 )
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.pricing import SURFACE_LEAGUE, elo_odds, match_odds
@@ -23,7 +24,7 @@ from elitetracker.model.stakes import STAKES_ELO, STAKES_GOALS, pressure
 from elitetracker.normalize.matches import Match
 from elitetracker.normalize.surfaces import SURFACE_EDGE
 from elitetracker.pipeline import _fixtures_payload
-from elitetracker.simulation.season import _fixtures
+from elitetracker.simulation.season import _BY_OUTCOME, _CELLS, _fixtures
 
 GOLDEN = Path(__file__).with_name("fixtures") / "match_odds.json"
 
@@ -50,7 +51,8 @@ def app_state():
     config = EloConfig(home_advantage=m["home_advantage"], home_advantage_beta=m["home_advantage_beta"],
                        draw_base=m["draw_base"], draw_scale=m["draw_scale"])
     ad = AttackDefence(ADConfig(home=ad_m["home"], home_beta=ad_m["home_beta"], base=ad_m["base"], rho=ad_m["rho"],
-                                spread=ad_m["spread"], blend_gamma=ad_m["blend_gamma"]))
+                                spread=ad_m["spread"], total_spread=ad_m.get("total_spread", ad_m["spread"]),
+                                blend_gamma=ad_m["blend_gamma"]))
     ad.start_season(2026)
     for team, (attack, defence) in ad_m["teams"].items():
         ad.attack[team], ad.defence[team] = attack, defence
@@ -80,6 +82,8 @@ def golden() -> dict:
             "given": odds(given),
             "scorelines": [[i, j, p] for (i, j), p in top_scorelines(grid, given, 5)],
             "odds": odds(match_odds(elo, ad, match).odds),
+            # elo-v19.1: the scorelines' own grid at total_spread 0.8 (the odds unchanged).
+            "scoreline_grid": scoreline_case(ad, elo, match),
         },
         "page": {
             "config": PAGE_CONFIG,
@@ -93,6 +97,16 @@ def golden() -> dict:
             "stakes": stakes_case(page),
         },
     }
+
+
+def scoreline_case(ad, elo, match):
+    ad = AttackDefence(replace(ad.config, total_spread=0.8))
+    ad.start_season(2026)
+    for team, (attack, defence) in APP_MODEL["attack_defence"]["teams"].items():
+        ad.attack[team], ad.defence[team] = attack, defence
+    priced = match_odds(elo, ad, match)
+    return {"total_spread": 0.8, "0-0": priced.grid[0][0], "1-1": priced.grid[1][1], "2-1": priced.grid[2][1],
+            "odds": [priced.odds.home_win, priced.odds.draw, priced.odds.away_win]}
 
 
 def stakes_case(page):
@@ -163,6 +177,37 @@ def test_the_published_fixtures_and_the_season_simulation_agree(home_beta, blend
     for match, home_win in zip(matches, simulated.home_win):
         elo = elo_odds(match, ratings[match.home_id], ratings[match.away_id], config, "obosligaen")
         assert float(home_win) == pytest.approx(match_odds(elo, ad, match).odds.home_win, abs=1e-12)
+
+
+def test_total_spread_moves_the_scorelines_not_the_odds():
+    """elo-v19.1: the published odds never read total_spread; the scoreline
+    grid is the one at scoreline_rates, and the season simulation draws its
+    scorelines from that same grid."""
+    config, ad = app_state()
+    ad.config = replace(ad.config, spread=1.1, total_spread=1.1)
+    level = replace(ad.config, total_spread=0.8)
+    matches = [fixture("A", "B", match_id="1"), fixture("B", "A", match_id="2")]
+    ratings = {"A": 1720.0, "B": 1480.0}
+    for match in matches:
+        elo = elo_odds(match, ratings[match.home_id], ratings[match.away_id], config)
+        before = match_odds(elo, ad, match)
+        ad.config = level
+        after = match_odds(elo, ad, match)
+        rates = ad.rates(match.home_id, match.away_id, match.date, elo_gap=elo.rating_gap)
+        assert after.odds == before.odds
+        assert after.grid == score_grid(*scoreline_rates(*rates, level, elo.rating_gap), level.rho)
+        assert after.grid != before.grid
+        ad.config = replace(level, total_spread=1.1)
+    ad.config = level
+    simulated = _fixtures(matches, ratings, {"A": 0, "B": 1}, config, ad)
+    for f, match in enumerate(matches):
+        priced = match_odds(elo_odds(match, ratings[match.home_id], ratings[match.away_id], config), ad, match)
+        published = conditional_scorelines(priced.grid, priced.odds)
+        odds = [float(simulated.home_win[f]), float(simulated.home_or_draw[f] - simulated.home_win[f])]
+        odds.append(1.0 - sum(odds))
+        for code, cells in enumerate(_BY_OUTCOME):
+            for slot, cell in enumerate(cells):
+                assert odds[code] * simulated.chances[f, code, slot] == pytest.approx(published[_CELLS[cell]], abs=1e-12)
 
 
 def test_a_published_fixture_names_the_terms_that_moved_its_odds():

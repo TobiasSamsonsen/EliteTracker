@@ -37,7 +37,10 @@ Its rates make a Dixon-Coles score grid (0-8 goals a side).
    at, with the stakes on the goals too, into the score grid.
 3. **Blend** (`match_odds`): Elo odds and the grid's own, geometrically, at
    `OUTCOME_BLEND` on Elo; the scorelines take who-wins from the blend and
-   how-many from the grid.
+   how-many from a second grid, the match's level (half the two sides' summed
+   attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead
+   of `spread` 1.10 (`attack_defence.scoreline_rates`, elo-v19.1). The odds
+   never read it; the season simulation draws its scorelines from it.
 
 The goals side's `home_beta` and the blend's `blend_gamma` read the gap the
 Elo odds were priced at, surface edge and stakes included; both are 0 today. The season simulation does steps 2-3 as

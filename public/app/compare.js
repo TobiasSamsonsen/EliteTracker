@@ -61,7 +61,7 @@ function matchOdds(model, homeRating, awayRating) {
 /* Scoreline grid ported from model/attack_defence.py: Poisson goals at each
    side's expected rate with the Dixon-Coles low-score correction, 0-8 goals
    each way, renormalised. */
-function scoreGrid(model, homeId, awayId, eloGap) {
+function scoreGrid(model, homeId, awayId, eloGap, forOdds = false) {
   const ad = model.attack_defence;
   // [attack, defence, finishing, keeping]; reports before elo-v14.0 carry no keeping.
   const [homeAttack, homeDefence, homeFinishing, homeKeeping] = ad.teams[homeId] || [0, 0, 0, 0];
@@ -69,8 +69,18 @@ function scoreGrid(model, homeId, awayId, eloGap) {
   const gap = eloGap || 0;
   const effective_home = ad.home * (1 + (ad.home_beta || 0) * gap);
   const spread = ad.spread ?? 1;
-  const lam = Math.exp(ad.base + effective_home + spread * (homeAttack - awayDefence + (homeFinishing || 0) - (awayKeeping || 0)));
-  const mu = Math.exp(ad.base + spread * (awayAttack - homeDefence + (awayFinishing || 0) - (homeKeeping || 0)));
+  let lam = Math.exp(ad.base + effective_home + spread * (homeAttack - awayDefence + (homeFinishing || 0) - (awayKeeping || 0)));
+  let mu = Math.exp(ad.base + spread * (awayAttack - homeDefence + (awayFinishing || 0) - (homeKeeping || 0)));
+  // The scorelines' grid stretches the match's level by total_spread instead
+  // (model/attack_defence.py scoreline_rates, elo-v19.1); the odds' grid
+  // (`forOdds`) keeps spread. Reports before it carry no total_spread.
+  const totalSpread = ad.total_spread ?? spread;
+  if (!forOdds && totalSpread !== spread) {
+    const level = (Math.log(lam) + Math.log(mu)) / 2 - ad.base - effective_home / 2;
+    const shift = Math.exp((totalSpread / spread - 1) * level);
+    lam *= shift;
+    mu *= shift;
+  }
   const fact = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
   const pois = (k, rate) => Math.exp(-rate) * rate ** k / fact[k];
   const tau = (i, j) => (i === 0 && j === 0 ? 1 - lam * mu * ad.rho
@@ -86,7 +96,7 @@ function scoreGrid(model, homeId, awayId, eloGap) {
    own win/draw/loss sums, weight on Elo from the report. Ported from
    model/attack_defence.py blend_outcomes. */
 function blendOdds(model, odds, homeId, awayId) {
-  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400);
+  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400, true);
   const own = { home_win: 0, draw: 0, away_win: 0 };
   grid.forEach((row, i) => row.forEach((p, j) => { own[i > j ? 'home_win' : i === j ? 'draw' : 'away_win'] += p; }));
   const gamma = model.attack_defence.blend_gamma || 0;

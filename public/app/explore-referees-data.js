@@ -79,9 +79,25 @@ function refereeFilter(rows, { league, season, asof } = {}) {
   });
 }
 
-function refereeOverview(rows) {
+/* Per referee. Counts and totals are plain; with `half`, the per-match rates weigh recent matches up:
+   a match counts half as much once the referee has done `half` more. */
+function refereeOverview(rows, { half = 0 } = {}) {
+  const weight = new Map();
+  if (half > 0) {
+    const dec = 0.5 ** (1 / half);
+    const sorted = [...(rows || [])].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1
+      : String(a.match_id) < String(b.match_id) ? -1 : String(a.match_id) > String(b.match_id) ? 1 : 0));
+    const left = new Map();
+    for (const r of sorted) left.set(r.referee, (left.get(r.referee) || 0) + 1);
+    for (const r of sorted) {
+      const n = left.get(r.referee) - 1;
+      left.set(r.referee, n);
+      weight.set(r, dec ** n);
+    }
+  }
   const byRef = new Map();
   for (const r of rows || []) {
+    const w = weight.get(r) ?? 1;
     const cur = byRef.get(r.referee) || {
       referee: r.referee,
       matches: 0,
@@ -102,8 +118,12 @@ function refereeOverview(rows) {
       awayFouls: 0,
       foulsMatches: 0,
       cardsWithFouls: 0,
+      // The same sums weighted (w = 1 without `half`): the per-match rates read these.
+      w: { matches: 0, goals: 0, homeBias: 0, reds: 0, homeCards: 0, awayCards: 0, fouls: 0, homeFouls: 0, awayFouls: 0, foulsMatches: 0, cardsWithFouls: 0 },
     };
+    const W = cur.w;
     cur.matches += 1;
+    W.matches += w;
     if (r.season < cur.seasonMin) cur.seasonMin = r.season;
     if (r.season > cur.seasonMax) cur.seasonMax = r.season;
     cur.goals += (r.home_goals || 0) + (r.away_goals || 0);
@@ -111,13 +131,23 @@ function refereeOverview(rows) {
     else if (r.home_goals === r.away_goals) { cur.draws += 1; cur.homePts += 1; }
     else { cur.awayWins += 1; }
     cur.homeXpts += r.home_xpts;
+    W.goals += w * ((r.home_goals || 0) + (r.away_goals || 0));
+    W.homeBias += w * ((r.home_goals > r.away_goals ? 3 : r.home_goals === r.away_goals ? 1 : 0) - r.home_xpts);
     const matchYellows = r.home_yellow + r.away_yellow;
     const matchReds = r.home_red + r.away_red;
     cur.yellows += matchYellows;
     cur.reds += matchReds;
     cur.homeCards += r.home_yellow + r.home_red;
     cur.awayCards += r.away_yellow + r.away_red;
+    W.reds += w * matchReds;
+    W.homeCards += w * (r.home_yellow + r.home_red);
+    W.awayCards += w * (r.away_yellow + r.away_red);
     if (r.home_fouls != null && r.away_fouls != null) {
+      W.fouls += w * (r.home_fouls + r.away_fouls);
+      W.homeFouls += w * r.home_fouls;
+      W.awayFouls += w * r.away_fouls;
+      W.foulsMatches += w;
+      W.cardsWithFouls += w * (matchYellows + matchReds);
       cur.fouls += r.home_fouls + r.away_fouls;
       cur.homeFouls += r.home_fouls;
       cur.awayFouls += r.away_fouls;
@@ -128,23 +158,26 @@ function refereeOverview(rows) {
   }
   return [...byRef.values()]
     .map((row) => {
+      const { w: W, ...rest } = row;
       const cards = row.yellows + row.reds;
       const homeBias = row.homePts - row.homeXpts;
+      const per = (x) => (W.matches ? x / W.matches : 0);
+      const perF = (x) => (row.foulsMatches ? x / W.foulsMatches : null);
       return {
-        ...row,
+        ...rest,
         cards,
         homeBias,
-        homeBiasPerMatch: row.matches ? homeBias / row.matches : 0,
-        goalsPerMatch: row.matches ? row.goals / row.matches : 0,
-        homeCardsPerMatch: row.matches ? row.homeCards / row.matches : 0,
-        awayCardsPerMatch: row.matches ? row.awayCards / row.matches : 0,
-        awayHomeCardGap: row.matches ? (row.awayCards - row.homeCards) / row.matches : 0,
-        redsPerMatch: row.matches ? row.reds / row.matches : 0,
-        cardsPerMatch: row.matches ? cards / row.matches : 0,
-        foulsPerMatch: row.foulsMatches ? row.fouls / row.foulsMatches : null,
-        homeFoulsPerMatch: row.foulsMatches ? row.homeFouls / row.foulsMatches : null,
-        awayFoulsPerMatch: row.foulsMatches ? row.awayFouls / row.foulsMatches : null,
-        foulsPerCard: row.foulsMatches && row.cardsWithFouls > 0 ? row.fouls / row.cardsWithFouls : null,
+        homeBiasPerMatch: per(W.homeBias),
+        goalsPerMatch: per(W.goals),
+        homeCardsPerMatch: per(W.homeCards),
+        awayCardsPerMatch: per(W.awayCards),
+        awayHomeCardGap: per(W.awayCards - W.homeCards),
+        redsPerMatch: per(W.reds),
+        cardsPerMatch: per(W.homeCards + W.awayCards),
+        foulsPerMatch: perF(W.fouls),
+        homeFoulsPerMatch: perF(W.homeFouls),
+        awayFoulsPerMatch: perF(W.awayFouls),
+        foulsPerCard: row.foulsMatches && W.cardsWithFouls > 0 ? W.fouls / W.cardsWithFouls : null,
       };
     })
     .sort((a, b) => b.matches - a.matches || a.referee.localeCompare(b.referee));
@@ -607,6 +640,10 @@ function refereeScatterLabels(rows) {
    Walk-forward on 2022-2026 it beats the tilt alone by 71 deviance (t -4.5, all five seasons); the
    derby factor adds -13.3 more (t -2.66, all five; referee_card_derbies.py).
    Null when the league has no earlier matches (OBOS-ligaen has no referee rows yet). */
+/* The referee's own rates on display (match view tiles, Dommere view): half-life in his matches. Shorter
+   than the model's refHalf: 25 predicts his next match's cards best of 8-60 (and ties 34), and follows a
+   change of style twice as fast (PROJECT_STATUS.md, "Referee rates weighted to recent matches"). */
+const REF_DISPLAY_HALF = 25;
 const CARD_MODEL = {
   b0: 0.3839, away: 0.1253, underdog: 0.0624, club: 0.8556, drawn: 0.6554, referee: 1.3278, derby: 0.4294,
   clubHalf: 38, clubShrink: 15, refHalf: 60, refShrink: 40,
