@@ -259,6 +259,8 @@
   .pteam { gap: 0.4rem; font-size: 0.9375rem; }
   .pmatch__score { font-size: 1.125rem; }
 }
+/* The guide's demo says "Hjemmelaget" / "Bortelaget" with no crest: a size down keeps each on one line at 360 px. */
+@media (max-width: 400px) { .pguide__demo .pteam { font-size: 0.875rem; } }
 
 /* styles.css turns every .odds into a scroller with 8px padding on a phone (for the matches
    view's glow); the game's bars are not scrollers, and the handle's tab must not be clipped. */
@@ -1260,7 +1262,6 @@ section[data-section="predict"] > .panel.predict .ptut {
     min-height: 44px;
   }
   section[data-section="predict"] > .panel.predict > .panel__head {
-    margin-inline: calc(-1 * var(--gutter));
     border-inline: 0;
     border-top: 0;
     border-radius: 0;
@@ -1271,9 +1272,12 @@ section[data-section="predict"] > .panel.predict .ptut {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "league round ring";
     gap: 0.25rem;
-    margin: 0 calc(-1 * var(--gutter)) var(--space-3);
+    /* Straight under the tabs (the panel's 1rem row gap and the layout's top padding taken back),
+       so the head, tabs and round bar read as one block. */
+    margin: calc(-1rem - var(--space-2)) calc(-1 * var(--gutter)) var(--space-3);
     padding: 0.4rem var(--gutter);
     border-inline: 0;
+    border-top: 0;
     border-radius: 0;
     background: color-mix(in srgb, var(--panel) 94%, transparent);
     -webkit-backdrop-filter: blur(12px);
@@ -1307,7 +1311,7 @@ section[data-section="predict"] > .panel.predict .ptut {
      borders do not touch the screen's edges (the round bar bleeds back out to them). */
   section[data-section="predict"] > .panel.predict > .playout { padding-inline: var(--gutter); }
   section[data-section="predict"] > .panel.predict > .pfine {
-    padding: var(--space-3) var(--gutter) var(--space-6);
+    padding: var(--space-3) var(--gutter) 0;
   }
   section[data-section="predict"] > .panel.predict .ptut { padding: var(--space-4); }
 }
