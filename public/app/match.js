@@ -701,8 +701,8 @@ function refereeKey(name) {
 
 /* The referee card, built to be read at a glance: who and his style on top with his two rates against
    the division; then the match's expected cards as one big figure on a gauge against the league (and,
-   once played, what it got); each side's share as card pips with its one or two biggest reasons; the
-   full factor table folded away. Neutral: amber marks more cards, never a club. */
+   once played, what it got); each side's share as card pips with its one or two biggest reasons.
+   Neutral: amber marks more cards, never a club. */
 const REF_REASON_MIN = 0.05;      // a factor shows as a reason from ±5 %
 const REF_PIPS_MAX = 6;
 
@@ -913,24 +913,6 @@ function matchRefereeCard(report, match, played, priced) {
   sides.append(side('home', match.home_id, match.home, homeCards), side('away', match.away_id, match.away, awayCards));
   section.appendChild(sides);
 
-  // The full working, folded: every factor for both sides and one short line on what it rests on.
-  const how = el('details', 'match-ref__how');
-  how.appendChild(el('summary', 'match-ref__howtitle', t('match.ref.how')));
-  if (model) {
-    const why = el('div', 'match-ref__why');
-    why.append(el('span', ''), el('span', 'match-ref__whyhead', t('match.ref.why.home')), el('span', 'match-ref__whyhead', t('match.ref.why.away')));
-    for (const [key, h, aw] of [
-      ['ref', model.referee, model.referee],
-      ['own', model.home.own, model.away.own],
-      ['opp', model.home.opp, model.away.opp],
-      ['where', model.home.where, model.away.where],
-      ['strength', model.home.strength, model.away.strength],
-      ...(model.rivalry > 0 ? [['derby', model.derby, model.derby]] : []),
-    ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), el('span', 'match-ref__whyval', '×' + num(h, 2)), el('span', 'match-ref__whyval', '×' + num(aw, 2)));
-    how.appendChild(why);
-  }
-  how.appendChild(el('p', 'match-ref__hownote', t(model ? 'match.ref.howNote' : 'match.ref.howTilt')));
-  section.appendChild(how);
   card.appendChild(section);
   return card;
 }
