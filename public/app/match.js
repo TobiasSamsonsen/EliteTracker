@@ -805,18 +805,17 @@ function matchRefereeCard(report, match, played, priced) {
   };
   const me = per(his);
   const avg = per(league);
-  const card = matchCard(t('match.ref.title'), '');
+  // The sample is the card's note, as the earlier meetings' count is: the name stays under the title.
+  const card = matchCard(t('match.ref.title'), me.n
+    ? t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }) : t('match.ref.new'));
   card.classList.add('match-ref');
 
-  // Who: name (opens the Dommere tool), sample, and his style in a word.
+  // Who: name (opens the Dommere tool) and his style in a word.
   const head = el('div', 'match-ref__head');
-  const who = el('div', 'match-ref__who');
   const link = el('button', 'match-ref__name', name);
   link.type = 'button';
   link.addEventListener('click', () => openTool('referees'));
-  who.append(link, el('span', 'match-ref__sample', me.n
-    ? t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }) : t('match.ref.new')));
-  head.appendChild(who);
+  head.appendChild(link);
   if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
     const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
     head.appendChild(el('span', 'match-ref__style', t('referees.style.' + key)));
