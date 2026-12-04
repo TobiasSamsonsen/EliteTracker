@@ -18,6 +18,7 @@
   const store = safeStorage();
   const LEAGUES = ['eliteserien', 'obosligaen'];
   const LEAGUE_NAME = { eliteserien: 'Eliteserien', obosligaen: 'OBOS-ligaen' };
+  const LEAGUE_SHORT = { eliteserien: 'Elite', obosligaen: 'OBOS' };
   const SAVE_DELAY = 700;
 
   const S = {
@@ -871,7 +872,7 @@
 
   function leagueSwitch(onPick) {
     return h('div', { class: 'switch', attrs: { role: 'group', 'aria-label': t('predict.division') } },
-      LEAGUES.map((league) => h('button', { type: 'button', data: { league }, attrs: { 'aria-pressed': String(S.league === league) },
+      LEAGUES.map((league) => h('button', { type: 'button', data: { league, short: LEAGUE_SHORT[league] }, attrs: { 'aria-pressed': String(S.league === league) },
         on: { click: () => { S.league = league; store.set('predict.league', league); onPick(); } } }, LEAGUE_NAME[league])));
   }
 

@@ -251,12 +251,13 @@
 .pmatch__time--live { color: var(--outcome-bad-ink); font-weight: 800; }
 .pmatch__score { font-size: 1.4rem; font-weight: 900; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; text-align: center; }
 
-/* On a phone the time (or score) gets its own line, so the club names keep theirs. */
+/* On a phone the card stays one line of clubs with the time (or score) between them: a little
+   tighter, so the longest names (Strømsgodset, Kristiansund) still fit at 360 px. */
 @media (max-width: 480px) {
-  .pmatch { grid-template-columns: 1fr 1fr; grid-template-areas: "centre centre" "home away"; row-gap: 0.3rem; }
-  .pmatch .pteam--home { grid-area: home; }
-  .pmatch .pteam--away { grid-area: away; }
-  .pmatch .pmatch__time, .pmatch .pmatch__score { grid-area: centre; }
+  .pcard { padding-inline: 0.85rem; }
+  .pmatch { column-gap: 0.4rem; }
+  .pteam { gap: 0.4rem; font-size: 0.9375rem; }
+  .pmatch__score { font-size: 1.125rem; }
 }
 
 /* styles.css turns every .odds into a scroller with 8px padding on a phone (for the matches
@@ -1266,11 +1267,10 @@ section[data-section="predict"] > .panel.predict .ptut {
   }
   section[data-section="predict"] > .panel.predict .pnav {
     top: var(--masthead-h, 52px);
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "league ring"
-      "round round";
-    gap: 0.35rem 0.5rem;
+    /* One row (league, round, ring), so the matches start right under the masthead. */
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "league round ring";
+    gap: 0.25rem;
     margin: 0 calc(-1 * var(--gutter)) var(--space-3);
     padding: 0.4rem var(--gutter);
     border-inline: 0;
@@ -1281,8 +1281,8 @@ section[data-section="predict"] > .panel.predict .ptut {
   }
   section[data-section="predict"] > .panel.predict .pnav__league .switch button {
     min-height: 44px;
-    padding-inline: 0.6rem;
-    font-size: 0.8125rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
   }
   section[data-section="predict"] > .panel.predict .pnav .pring {
     width: 42px;
@@ -1290,20 +1290,31 @@ section[data-section="predict"] > .panel.predict .ptut {
   }
   section[data-section="predict"] > .panel.predict .pnav__round {
     grid-area: round;
-    width: 100%;
-    justify-content: space-between;
-    gap: 0.25rem;
+    justify-self: center;
+    min-width: 0;
+    gap: 0;
   }
   section[data-section="predict"] > .panel.predict .pnav__round .pbtn--icon {
     min-width: 44px;
     width: 44px;
     min-height: 44px;
     height: 44px;
+    border-color: transparent;
+    background: none;
   }
+  section[data-section="predict"] > .panel.predict .pnav__titles { padding-inline: 0.1rem; }
+  /* The panel is flush with the screen on a phone: its content keeps the page's gutter, so the cards'
+     borders do not touch the screen's edges (the round bar bleeds back out to them). */
+  section[data-section="predict"] > .panel.predict > .playout { padding-inline: var(--gutter); }
   section[data-section="predict"] > .panel.predict > .pfine {
-    padding: var(--space-3) 0 var(--space-6);
+    padding: var(--space-3) var(--gutter) var(--space-6);
   }
   section[data-section="predict"] > .panel.predict .ptut { padding: var(--space-4); }
+}
+/* A narrow phone: the round bar's division switch says Elite / OBOS (the full name stays the button's text). */
+@media (max-width: 400px) {
+  section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short] { font-size: 0; }
+  section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
 }
 .pbtn, .pbtn--small, .ppick { border-radius: var(--radius-sm) !important; }
 .ptut__demo, .pguide__demo {
