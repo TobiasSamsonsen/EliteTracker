@@ -687,7 +687,11 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
     const o = (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club;
     const d = (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn;
     const venue = Math.exp(M.away * away + M.underdog * under);
-    return { mu: Math.exp(M.b0) * o * d * venue * refFactor * derby, own: o, opp: d, venue };
+    // For display, venue split in two and centred on an average side (neither home nor away):
+    // where = home x0.94 / away x1.06, strength = the underdog tilt; where x strength x exp(away/2) = venue.
+    const where = Math.exp(M.away * (away - 0.5));
+    const strength = Math.exp(M.underdog * under);
+    return { mu: Math.exp(M.b0) * o * d * venue * refFactor * derby, own: o, opp: d, venue, where, strength };
   };
   return {
     league: 2 * lc,

@@ -896,10 +896,13 @@ function matchRefereeCard(report, match, played, priced) {
     box.append(top, line);
     if (here) box.appendChild(refGotCards(here[key + '_yellow'], here[key + '_red']));
     if (model) {
-      const reasons = [['own', model[key].own], ['opp', model[key].opp], ['venue', model[key].venue]]
+      // Home/away and strength always show; own discipline and provocation from ±5 %. Biggest first.
+      const s = model[key];
+      const strengthKey = s.strength >= 1.005 ? 'underdog' : s.strength <= 0.995 ? 'favourite' : 'even';
+      const reasons = [['own', s.own], ['opp', s.opp]]
         .filter(([, f]) => Math.abs(f - 1) >= REF_REASON_MIN)
-        .sort((x, y) => Math.abs(y[1] - 1) - Math.abs(x[1] - 1))
-        .slice(0, 2);
+        .concat([[key, s.where], [strengthKey, s.strength]])
+        .sort((x, y) => Math.abs(y[1] - 1) - Math.abs(x[1] - 1));
       if (reasons.length) {
         const chips = el('div', 'match-ref__chips');
         chips.append(...reasons.map(([k, f]) => refReason(k, f)));
@@ -921,7 +924,8 @@ function matchRefereeCard(report, match, played, priced) {
       ['ref', model.referee, model.referee],
       ['own', model.home.own, model.away.own],
       ['opp', model.home.opp, model.away.opp],
-      ['venue', model.home.venue, model.away.venue],
+      ['where', model.home.where, model.away.where],
+      ['strength', model.home.strength, model.away.strength],
       ...(model.rivalry > 0 ? [['derby', model.derby, model.derby]] : []),
     ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), el('span', 'match-ref__whyval', '×' + num(h, 2)), el('span', 'match-ref__whyval', '×' + num(aw, 2)));
     how.appendChild(why);
