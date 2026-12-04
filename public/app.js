@@ -51,6 +51,8 @@ const state = {
   teamTab: 'overview',
   // Week index on the Matches timeline; null opens on the current week.
   matchesWeek: null,
+  // The week Back to the Matches view returns to (from its history entry), used once by render.
+  matchesWeekBack: null,
   // The what-if page: match_id -> locked [home, away] score, and its own week index.
   whatIfLocks: new Map(),
   // The locks the auto-fill set, which its button can take away again.
@@ -880,7 +882,8 @@ function render() {
       }
       break;
     case 'matches':
-      if (state._prevActiveView !== 'matches') state.matchesWeek = null;
+      if (state._prevActiveView !== 'matches') state.matchesWeek = state.matchesWeekBack;
+      state.matchesWeekBack = null;
       renderMatches(report);
       renderOddsLegend(report);
       break;
@@ -976,9 +979,11 @@ function render() {
   const key = pageKeyOf(params);
   const here = window.history.state || {};
   if (lastPageKey !== null && key !== lastPageKey) {
-    // A new page. Remember where the old one was scrolled to; an overlay's entry becomes the new page's.
+    // A new page. Remember where the old one was scrolled to (and the Matches view its week, so Back from a
+    // match lands on the week it was opened from); an overlay's entry becomes the new page's.
     if (!here.overlay) {
-      window.history.replaceState({ ...here, y: scrolled }, '');
+      const week = state._prevActiveView === 'matches' && state.matchesWeek != null ? { week: state.matchesWeek } : {};
+      window.history.replaceState({ ...here, y: scrolled, ...week }, '');
       window.history.pushState({ n: historyDepth() + 1 }, '', address);
     } else {
       window.history.replaceState({ n: here.n }, '', address);
@@ -1358,6 +1363,7 @@ function restoreFromAddress(entry) {
     state.teamFocusId = null;
     state.exploreItem = null;
     applyViewParameter();
+    if (state.activeView === 'matches' && Number.isInteger(entry?.week)) state.matchesWeek = state.matchesWeekBack = entry.week;
     if (state.activeView === 'team') applyTeamParameter();
     if (state.activeView !== 'team' || !state.teamFocusId) render();
     window.scrollTo({ top: (entry && entry.y) || 0, behavior: 'instant' });
