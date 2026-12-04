@@ -59,7 +59,9 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- data/normalized data/xg.json data/red_cards.json data/referees.json; then
+          # referees_upcoming.json too: a referee swapped before kick-off changes nothing else, and its
+          # "checked" stamps must land or every run asks FotMob again.
+          if git diff --quiet -- data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json; then
             echo "No match-data changes; nothing to commit."
             exit 0
           fi

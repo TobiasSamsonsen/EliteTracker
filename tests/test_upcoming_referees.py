@@ -41,6 +41,29 @@ def test_only_the_coming_week_is_asked_and_rechecks_wait(tmp_path):
     assert json.loads(path.read_text(encoding="utf-8"))["b"]["referee"] == "Tore Hansen"
 
 
+def test_late_swaps_are_caught_near_and_after_kick_off(tmp_path):
+    path = tmp_path / "up.json"
+    path.write_text(json.dumps({"a": {"referee": "Espen Eskaas", "checked": "2026-12-02T00:00:00Z"}}), encoding="utf-8")
+    asked = []
+    name = {"now": "Espen Eskaas"}
+    fetch = lambda mid: (asked.append(mid), payload(name["now"]))[1]
+    soon = [match("a", 0.25)]   # six hours out: a named referee is asked again after 3 hours
+    assert update_upcoming_referees(soon, path, now=NOW, fetch=fetch, delay=0) == 1
+    assert update_upcoming_referees(soon, path, now=NOW + timedelta(hours=2), fetch=fetch, delay=0) == 0
+    name["now"] = "Sigurd Smehus Kringstad"
+    assert update_upcoming_referees(soon, path, now=NOW + timedelta(hours=3), fetch=fetch, delay=0) == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["a"]["referee"] == "Sigurd Smehus Kringstad"
+    # Kicked off, result not in: asked once after kick-off, then not again; the entry stays.
+    asked.clear()
+    after = NOW + timedelta(hours=6, minutes=15)
+    assert update_upcoming_referees(soon, path, now=after, fetch=fetch, delay=0) == 1
+    assert update_upcoming_referees(soon, path, now=after + timedelta(hours=1), fetch=fetch, delay=0) == 0
+    assert asked == ["a"] and "a" in json.loads(path.read_text(encoding="utf-8"))
+    # Six hours past kick-off it leaves the file.
+    update_upcoming_referees(soon, path, now=NOW + timedelta(hours=12, minutes=1), fetch=fetch, delay=0)
+    assert json.loads(path.read_text(encoding="utf-8")) == {}
+
+
 def test_played_matches_leave_the_file(tmp_path):
     path = tmp_path / "up.json"
     path.write_text(json.dumps({"a": {"referee": "X", "checked": "2026-12-01T00:00:00Z"}}), encoding="utf-8")

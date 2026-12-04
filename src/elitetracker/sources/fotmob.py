@@ -336,6 +336,9 @@ UPCOMING_AHEAD = timedelta(days=7)      # fotmob names the referee within the we
                                         # all eight named two to four days out, round 30 eleven days out none)
 UPCOMING_RECHECK_NONE = timedelta(hours=12)   # not named yet: look again twice a day
 UPCOMING_RECHECK_NAMED = timedelta(hours=24)  # named: once a day, for a late change
+UPCOMING_SOON = timedelta(hours=12)           # in the last 12 hours before kick-off a named one is asked
+UPCOMING_RECHECK_SOON = timedelta(hours=3)    # every 3 hours (Molde-Viking, 4 Dec 2026: swapped on match day)
+UPCOMING_LIVE = timedelta(hours=6)            # kicked off, result not in yet: asked once more after kick-off
 
 
 def referee_name(data: dict[str, Any]) -> str | None:
@@ -350,8 +353,10 @@ def update_upcoming_referees(matches, path: Path = UPCOMING_REFEREES_PATH, *, no
                              fetch=None, delay: float = 4.0) -> int:
     """The referee appointed to each match kicking off in the next week (`referees_upcoming.json`:
     match id -> {referee, checked}), for the match view before kick-off. Display only: the model never
-    reads it. A match not named yet is asked about again after 12 hours, a named one after 24; played
-    or past matches leave the file. Returns how many pages were fetched. Never raises."""
+    reads it. A match not named yet is asked about again after 12 hours, a named one after 24 (3 in the
+    last 12 hours before kick-off), and every match once more after kick-off, when the page names the
+    referee on the pitch; played matches, and any six hours past kick-off, leave the file. Returns how
+    many pages were fetched. Never raises."""
     now = now or datetime.now(timezone.utc)
     fetch = fetch or fetch_match_payload
     try:
@@ -362,13 +367,18 @@ def update_upcoming_referees(matches, path: Path = UPCOMING_REFEREES_PATH, *, no
     fetched = 0
     for match in matches:
         kickoff = _kickoff(match)
-        if match.played or kickoff is None or not (now < kickoff <= now + UPCOMING_AHEAD):
+        if match.played or kickoff is None or not (now - UPCOMING_LIVE < kickoff <= now + UPCOMING_AHEAD):
             continue
         entry = data.get(match.match_id) or {}
         checked = entry.get("checked")
         last = datetime.fromisoformat(checked.replace("Z", "+00:00")) if checked else None
-        wait = UPCOMING_RECHECK_NAMED if entry.get("referee") else UPCOMING_RECHECK_NONE
-        if last is None or now - last >= wait:
+        if kickoff <= now:
+            due = last is None or last < kickoff
+        else:
+            wait = (UPCOMING_RECHECK_NONE if not entry.get("referee")
+                    else UPCOMING_RECHECK_SOON if kickoff - now <= UPCOMING_SOON else UPCOMING_RECHECK_NAMED)
+            due = last is None or now - last >= wait
+        if due:
             if fetched:
                 time.sleep(delay)
             try:
