@@ -1658,8 +1658,6 @@ const translationsNo = {
   'predict.board.hero.lead': 'Du leder ledertavla. Hold stillingen.',
   'predict.board.hero.model.beat': 'Du er {pts} poeng foran modellen',
   'predict.board.hero.model.behind': '{pts} poeng til modellen',
-  'predict.board.cols.more': 'Flere kolonner',
-  'predict.board.cols.fewer': 'Færre kolonner',
   'predict.board.hero.behind': '{pts} poeng foran {name}',
   'predict.board.podium': 'Topp tre',
   'predict.board.how': 'Slik regnes poengene',

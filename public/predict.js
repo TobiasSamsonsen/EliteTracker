@@ -1773,16 +1773,12 @@
       if (!row) { all = true; paintRows(); row = tbody.querySelector('[data-mine="true"]'); }
       if (row) { row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); row.focus({ preventScroll: true }); }
     } } }, t('predict.board.jump')) : null;
-    // On a phone the table keeps rank, name, points and accuracy; this brings the rest back (scrolling sideways).
+    // On a phone the table keeps rank, name, points and accuracy (predict.css).
     const wrap = h('div', { class: 'pboard' });
-    const cols = h('button', { type: 'button', class: 'pbtn pbtn--small pboard__cols', on: { click: () => {
-      const wide = wrap.classList.toggle('pboard--wide');
-      cols.textContent = t(wide ? 'predict.board.cols.fewer' : 'predict.board.cols.more');
-    } } }, t('predict.board.cols.more'));
     paintHead();
     paintRows();
     if (close) wrap.dataset.hero = 'true';
-    wrap.append(...[close, onPodium ? podiumOf(podiumRows, place, isMine) : null].filter(Boolean), h('div', { class: 'pboard__tools' }, jump, cols),
+    wrap.append(...[close, onPodium ? podiumOf(podiumRows, place, isMine) : null].filter(Boolean), h('div', { class: 'pboard__tools' }, jump),
       h('div', { class: 'pscroll', hidden: Boolean(onPodium) && board.rows.filter((row) => !onPodium.has(row)).length === 0 }, h('table', {}, h('thead', {}, headRow), tbody)),
       h('div', { class: 'pboard__foot' }, toggle,
         h('p', { class: 'pboard__note' }, t(league ? 'predict.leagues.note' : 'predict.board.note', { players: groupThousands(board.players || 0, lang()) })),

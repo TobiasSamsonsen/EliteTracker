@@ -1000,16 +1000,14 @@ iframe[src^="https://accounts.google.com"] {
 .pboard__close { margin: 0 0 0.6rem; font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pboard__tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
 .pboard__tools:empty { display: none; }
-.pboard__cols { display: none; }
 @media (max-width: 640px) {
-  .pboard__cols { display: inline-flex; }
-  .pboard:not(.pboard--wide) .pboard__n { display: none; }
-  .pboard:not(.pboard--wide) table { min-width: 0; }
+  .pboard .pboard__n { display: none; }
+  .pboard table { min-width: 0; }
   .pboard th, .pboard td { padding: 0 0.4rem; }
-  .pboard:not(.pboard--wide) .pboard__name { min-width: 0; }
+  .pboard .pboard__name { min-width: 0; }
   /* What the rank, points and accuracy columns, the report flag and the gutters leave: 84px on a
      360px phone (the old fixed 5.5rem ran the table 3px wide there), more on a wider one. */
-  .pboard:not(.pboard--wide) .pboard__nick { display: inline-block; max-width: max(5rem, calc(100vw - 17.25rem)); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .pboard .pboard__nick { display: inline-block; max-width: max(5rem, calc(100vw - 17.25rem)); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 }
 
 /* ---- your season: the accuracy chart ---------------------------------------------------------------- */

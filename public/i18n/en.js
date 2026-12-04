@@ -1661,8 +1661,6 @@ const translationsEn = {
   'predict.board.hero.lead': 'You lead the board. Hold on to it.',
   'predict.board.hero.model.beat': 'You are {pts} points ahead of the model',
   'predict.board.hero.model.behind': '{pts} points to the model',
-  'predict.board.cols.more': 'More columns',
-  'predict.board.cols.fewer': 'Fewer columns',
   'predict.board.hero.behind': '{pts} points ahead of {name}',
   'predict.board.podium': 'Top three',
   'predict.board.how': 'How points work',
