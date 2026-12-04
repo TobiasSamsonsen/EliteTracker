@@ -1320,8 +1320,20 @@ section[data-section="predict"] > .panel.predict .ptut {
   /* With your side card above it (it comes first under 1000 px), the bar is not under the tabs:
      taking the gap back would pull it over the card. */
   section[data-section="predict"] > .panel.predict > .playout[data-side="true"] .pnav {
-    margin-top: 0;
-    border-top: 1px solid var(--rule);
+    margin: 0 0 var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    transition: margin 220ms var(--ease), border-radius 220ms var(--ease), border-color 220ms var(--ease);
+  }
+  /* Stuck under the masthead: it grows to the screen's width and loses its corners. */
+  section[data-section="predict"] > .panel.predict > .playout[data-side="true"] .pnav[data-stuck="true"] {
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: 0;
+    border-inline-color: transparent;
+    border-top-color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    section[data-section="predict"] > .panel.predict > .playout[data-side="true"] .pnav { transition: none; }
   }
   section[data-section="predict"] > .panel.predict .pnav__league .switch button {
     min-height: 44px;

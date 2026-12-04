@@ -3034,6 +3034,7 @@
     else if (S.tab === 'how') renderHow(root);
     else renderMe(root);
     renderSide();
+    markStuck();
     markFocus(root);
     if (S.note) toast(S.note.text, S.note.kind);
   }
@@ -3117,6 +3118,20 @@
     document.documentElement.style.setProperty('--predict-top', `${height}px`);
   }
   window.addEventListener('resize', () => { if (active) measureMasthead(); });
+
+  /* The round bar is a card on the page and the full-width header once it sticks: data-stuck says which. */
+  function markStuck() {
+    const nav = document.querySelector('#predict-view .pnav');
+    if (!nav) return;
+    const top = parseFloat(getComputedStyle(nav).top);
+    const stuck = Number.isFinite(top) && nav.getBoundingClientRect().top <= top + 1;
+    if ((nav.dataset.stuck === 'true') !== stuck) nav.dataset.stuck = String(stuck);
+  }
+  let stuckFrame = 0;
+  window.addEventListener('scroll', () => {
+    if (!active || stuckFrame) return;
+    stuckFrame = requestAnimationFrame(() => { stuckFrame = 0; markStuck(); });
+  }, { passive: true });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') flushAll();
