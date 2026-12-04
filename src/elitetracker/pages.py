@@ -161,8 +161,6 @@ def render_page(template: str, *, path: str, title: str, description: str, route
         page, r"<noscript>.*?</noscript>",
         f'<noscript><div class="shell"><h1>{esc(heading)}</h1><p>{esc(description)}</p>{list_html}'
         "<p>Slå på JavaScript for å se rating, tabeller og kampodds.</p></div></noscript>", "<noscript>")
-    # The template's own canonical and og:url are the front page's; each route states its own.
-    page = re.sub(r'<link rel="canonical" href="[^"]*">\n?|<meta property="og:url" content="[^"]*">\n?', "", page)
     head_extra = (
         f'<link rel="canonical" href="{SITE}{path}">\n'
         f'<meta property="og:url" content="{SITE}{path}">\n'
