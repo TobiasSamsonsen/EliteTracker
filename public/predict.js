@@ -606,7 +606,7 @@
 
     const panelId = `pp-${key}-${slot}`;
     // Back to the model's draw: only on the curve, once an end has been dragged.
-    const resetFine = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__reset', on: { click: () => {
+    const resetFine = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__reset', data: { short: t('predict.fine.resetShort') }, on: { click: () => {
       const was = snapshot();
       slider.pos = { g: slider.pos.g, k: DRAW_TENTHS.normal };
       fine = false; fineButton.setAttribute('aria-pressed', 'false'); panel.hidden = true; hint.hidden = true;
@@ -658,7 +658,7 @@
     const reading = h('span', { class: 'pcard__read' });
     const saveWord = h('span', { class: 'pcard__save', attrs: { 'aria-live': 'polite' } });
     const status = h('span', { class: 'pcard__status' }, reading, saveWord);
-    const clearButton = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__clear', hidden: true, on: { click: () => clearPick() } }, t('predict.clear'));
+    const clearButton = h('button', { type: 'button', class: 'pbtn pbtn--small pcard__clear', hidden: true, attrs: { title: t('predict.clear') }, on: { click: () => clearPick() } }, t('predict.clear'));
     // A drag or a reset to the model's draw that moved a pick that was already there can be taken back for a few seconds.
     let undoState = null;
     let undoTimer = 0;
@@ -938,17 +938,27 @@
     return h('span', { class: 'pnav__status', data: { status, soon: String(soon) } }, text);
   }
 
+  // A new round or division picked from the bar while it is stuck to the top: the new list starts right
+  // under the bar, not somewhere in its middle at the old scroll position.
+  function toListStart() {
+    const nav = document.querySelector('#predict-view .pnav');
+    const next = nav && nav.nextElementSibling;
+    if (!next) return;
+    const gap = next.getBoundingClientRect().top - nav.getBoundingClientRect().bottom;
+    if (gap < 0) window.scrollBy({ top: gap - 12, behavior: 'instant' });
+  }
+
   function renderTip(root) {
     const rounds = leagueRounds(S.league);
     if (S.indexError || !rounds.length) { root.append(leagueSwitch(render), emptyState(S.indexError, loadAndRender, 'predict.empty.rounds')); return; }
     const round = currentRound(S.league);
     const at = rounds.indexOf(round);
     const status = roundStatus(round, now());
-    const go = (to) => { S.roundAt[S.league] = to; render(); };
+    const go = (to) => { S.roundAt[S.league] = to; render(); toListStart(); };
     // One bar that stays in view: the division on the left, the round in the middle (its name opens the
     // list of rounds), and how long it stays open and how much of it you have tipped on the right.
     const nav = h('div', { class: 'pnav' },
-      h('div', { class: 'pnav__league' }, leagueSwitch(render)),
+      h('div', { class: 'pnav__league' }, leagueSwitch(() => { render(); toListStart(); })),
       h('div', { class: 'pnav__round' },
         h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at <= 0, attrs: { 'aria-label': t('predict.round.prev') }, on: { click: () => go(at - 1) } }, typeof uiIcon === 'function' ? uiIcon('chevron-left', 16) : '‹'),
         h('div', { class: 'pnav__titles' },

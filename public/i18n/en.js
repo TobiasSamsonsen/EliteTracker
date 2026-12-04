@@ -1472,6 +1472,7 @@ const translationsEn = {
   'predict.report.already': 'You have already reported this name.',
   'predict.draft.locked': 'A match you had tipped started before the tip was saved, so that tip was not kept.',
   'predict.fine.reset': 'Model’s draw',
+  'predict.fine.resetShort': 'Reset',
   'predict.title': 'Predict',
   'predict.short': 'Predict the round vs the model',
   'predict.foot.age': 'The game is for people aged 13 or over.',

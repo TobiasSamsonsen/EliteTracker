@@ -1469,6 +1469,7 @@ const translationsNo = {
   'predict.report.already': 'Du har allerede rapportert dette navnet.',
   'predict.draft.locked': 'En kamp du hadde tippet startet før tipset ble lagret, så det tipset ble ikke beholdt.',
   'predict.fine.reset': 'Modellens uavgjort',
+  'predict.fine.resetShort': 'Nullstill',
   'predict.title': 'Predict',
   'predict.short': 'Tipp runden mot modellen',
   'predict.foot.age': 'Spillet er for deg som er 13 år eller eldre.',

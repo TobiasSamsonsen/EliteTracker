@@ -259,6 +259,32 @@
   .pteam { gap: 0.4rem; font-size: 0.9375rem; }
   .pmatch__score { font-size: 1.125rem; }
 }
+/* A phone: the line under the bar never wraps, so a card keeps its height when it is tipped and the
+   actions (Finjuster rightmost) never move under a thumb. The pick in words gives way (the bar shows
+   the numbers), the save word is the dot's colour (still read out; an error shows in full), and
+   "Fjern tips" is a 44 px cross. */
+@media (max-width: 480px) {
+  .pcard__foot:not(:has(.pcard__status[data-state="error"])) { flex-wrap: nowrap; }
+  .pcard__foot:not(:has(.pcard__status[data-state="error"])) .pcard__status { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
+  .pcard__read { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pcard__status:not([data-state="error"]) .pcard__save { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pcard__acts { flex: none; flex-wrap: nowrap; }
+  .pcard__clear { width: 44px; min-width: 44px; padding: 0; font-size: 0; }
+  .pcard__reset[data-short] { font-size: 0; }
+  .pcard__reset[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
+  .pcard__clear::before { content: "\00d7"; font-size: 1.375rem; font-weight: 500; line-height: 1; }
+}
+/* A touch screen: every button answers a press (the site turns the tap flash off) with a scale, which
+   moves nothing around it; and a hover colour does not stick after the finger lifts. */
+@media (hover: none) {
+  .predict .pbtn:not([aria-pressed="true"]):not(.pbtn--primary):not([aria-expanded="true"]):not(.pbtn--danger):hover { background: var(--panel); border-color: var(--rule); }
+  .predict .pnav__round .pbtn--icon:hover { background: none; border-color: transparent; }
+}
+@media (pointer: coarse) {
+  .predict .pbtn { transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 100ms var(--ease-out); }
+  .predict .pbtn:not(:disabled):active { transform: scale(0.95); background: var(--panel-sunk); }
+  .predict .pbtn--primary:not(:disabled):active, .predict .pbtn[aria-pressed="true"]:not(:disabled):active { background: color-mix(in srgb, var(--accent) 82%, #000); }
+}
 /* The guide's demo says "Hjemmelaget" / "Bortelaget" with no crest: a size down keeps each on one line at 360 px. */
 @media (max-width: 400px) { .pguide__demo .pteam { font-size: 0.875rem; } }
 
@@ -1269,7 +1295,9 @@ section[data-section="predict"] > .panel.predict .ptut {
   section[data-section="predict"] > .panel.predict .pnav {
     top: var(--masthead-h, 52px);
     /* One row (league, round, ring), so the matches start right under the masthead. */
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    /* The ring's column keeps its width in a round without a ring (a finished one), so the round's
+       arrows never move under a thumb paging through rounds. */
+    grid-template-columns: auto minmax(0, 1fr) 42px;
     grid-template-areas: "league round ring";
     gap: 0.25rem;
     /* Straight under the tabs (the panel's 1rem row gap and the layout's top padding taken back),
