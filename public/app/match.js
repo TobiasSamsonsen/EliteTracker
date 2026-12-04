@@ -807,6 +807,7 @@ function matchRefereeCard(report, match, played, priced) {
         ['own', model.home.own, model.away.own],
         ['opp', model.home.opp, model.away.opp],
         ['venue', model.home.venue, model.away.venue],
+        ...(model.rivalry > 0 ? [['derby', model.derby, model.derby]] : []),
       ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), mult(h), mult(a));
       section.appendChild(why);
     }

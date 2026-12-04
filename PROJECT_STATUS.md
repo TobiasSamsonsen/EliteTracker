@@ -4483,6 +4483,44 @@ discipline, opponent provokes, venue + strength). `expectedCards` in `public/app
 is checked against `referee_card_fixtures.py` (`tests/fixtures/expected_cards.json`). OBOS-ligaen has
 no referee rows, so it keeps the shared tilt.
 
+**Table stakes on top of the shipped expected cards — rejected (2026-12-04,
+`experiments/improvements/referee_card_stakes.py`).** Standings were rebuilt before each match day from the
+referee rows. The boundaries tested were title 1/2, Europe 3/4, play-off 13/14 and relegation 14/15. Scored
+walk-forward on 2022–2026, 1,182 matches; the base deviance is 2366.0. Terms, per side and for the opponent:
+season progress; live (within a third of the points left of a boundary; 88 % of sides); dead (cannot cross
+or be caught at any boundary; 4 %); continuous pressure; six-pointer (both live at the same boundary,
+within 3 points; 23 % of matches). Best: opponent live −3.6 (t −1.18). Every other term was between −2.7
+and +6.9, |t| ≤ 1.42, and none was better in more than 3 of the 5 seasons. Rejected: once club and referee
+rates are in, the table situation says nothing more about cards.
+
+**Derbies and match closeness on top of the shipped expected cards (2026-12-04,
+`experiments/improvements/referee_card_derbies.py`).** Rivalries are rated 0–1, set before scoring from
+web sources and geography. Lillestrøm–Vålerenga is 1.0. Brann–Viking and Strømsgodset–Mjøndalen are 0.9.
+Molde–Rosenborg, Glimt–Tromsø and Fredrikstad–Sarpsborg are 0.85. Start–Jerv 0.8, Molde–Aalesund 0.75,
+Viking–Haugesund/Bryne 0.7, regional pairs 0.3–0.6, the rest 0; the full table is in the script.
+Unmodelled card averages per match: no rivalry 3.17, 0.3–0.5 3.37, 0.6–0.75 3.79, 0.8–1.0 3.96. By
+|xP gap| quartile: 3.32, 3.31, 3.37 and 2.94 (only lopsided matches are calmer). Even derbies average
+4.08 against 3.70 for lopsided ones; for non-derbies it is 3.28 against 3.13. Walk-forward on 2022–2026,
+1,182 matches (182 with any rivalry, 56 rated ≥ 0.7), base 2366.0:
+
+| Added term | Δ deviance (t) | Seasons better (of 5) | Coefficient |
+|---|---|---|---|
+| Rivalry (0–1) | −11.0 (−2.23) | 5 | +0.21 (a 1.0 derby ×1.23 per side) |
+| Derby indicator (≥ 0.7) | −6.4 (−1.37) | 5 | +0.16 |
+| Closeness exp(−\|gap\|) | −5.7 (−1.03) | 3 (2026 +4.9) | +0.23 |
+| Rivalry + closeness | −16.7 (−2.28) | 4 | +0.21 / +0.22 |
+| **Rivalry × closeness** | **−13.3 (−2.66)** | **5** | +0.42 (an even 1.0 derby ×1.53) |
+| Rivalry + closeness + interaction | −14.3 (−1.95) | 4 | |
+
+Reading: derbies carry more cards than club and referee rates explain, and passing the |t| ≥ 2 bar is
+consistent across all five seasons. Even derbies are the most heated. Closeness alone is not reliable
+outside derbies. Caveat: the ratings are a judgement call, and the interaction was picked from 7 variants.
+**Implemented (2026-12-04, not yet pushed):** rivalry × closeness is in the match view's expected cards. The
+constants were refitted on all of 2020–2026: b0 0.3839, away 0.1253, underdog 0.0624, club 0.8556, opponent
+drawn 0.6554, referee 1.3278, derby 0.4294. A "Derby" row is shown in the breakdown when the pair has a
+rating. The ratings are in `experiments/improvements/rivalries.py`, mirrored as `RIVALRY` in
+`explore-referees-data.js` and checked by the node test.
+
 ### Multi-section Referee & Discipline UI plan & status (2026-11-26)
 
 - **Implemented & verified** ([app.js](public/app.js), [i18n.js](public/i18n.js), [styles.css](public/styles.css), [frontend.test.js](tests/frontend.test.js)):

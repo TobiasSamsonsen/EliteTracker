@@ -603,12 +603,55 @@ function refereeScatterLabels(rows) {
    1,599 matches; mirrored by referee_card_fixtures.py). From matches before the match's day only:
    a side's cards = base x its own card rate x the cards its opponent usually draws x the referee's
    card rate (each against the league, decayed and shrunk) x the away and underdog tilt every referee
-   shares. Walk-forward on 2022-2026 it beats the tilt alone by 71 deviance (t -4.5, all five seasons).
+   shares x a derby factor, exp(0.43 x rivalry x exp(-|xP gap|)), so an even derby runs hottest.
+   Walk-forward on 2022-2026 it beats the tilt alone by 71 deviance (t -4.5, all five seasons); the
+   derby factor adds -13.3 more (t -2.66, all five; referee_card_derbies.py).
    Null when the league has no earlier matches (OBOS-ligaen has no referee rows yet). */
 const CARD_MODEL = {
-  b0: 0.4030, away: 0.1261, underdog: 0.0604, club: 0.8415, drawn: 0.6834, referee: 1.3567,
+  b0: 0.3839, away: 0.1253, underdog: 0.0624, club: 0.8556, drawn: 0.6554, referee: 1.3278, derby: 0.4294,
   clubHalf: 38, clubShrink: 15, refHalf: 60, refShrink: 40,
 };
+/* Rivalry ratings 0-1 (experiments/improvements/rivalries.py: 1 the biggest derby, 0.8-0.9 a named
+   derby, 0.5-0.7 regional, 0.3-0.5 nearby or historic rivals), keyed by the two club ids in order. */
+const RIVALRY = new Map([
+  ['2303|9919', 0.8],
+  ['2305|8007', 0.6],
+  ['2305|8476', 0.3],
+  ['2305|9918', 0.4],
+  ['6541|7988', 0.3],
+  ['6541|8180', 0.9],
+  ['7988|8180', 0.4],
+  ['7988|8609', 0.6],
+  ['7988|9919', 0.3],
+  ['8007|8180', 0.3],
+  ['8007|8422', 0.4],
+  ['8007|8448', 0.3],
+  ['8007|8476', 1],
+  ['8007|9918', 0.5],
+  ['8180|8609', 0.4],
+  ['8402|8422', 0.5],
+  ['8402|8608', 0.85],
+  ['8402|9917', 0.4],
+  ['8404|8605', 0.5],
+  ['8404|9917', 0.75],
+  ['8417|8509', 0.85],
+  ['8422|8468', 0.5],
+  ['8422|8605', 0.4],
+  ['8422|8608', 0.3],
+  ['8422|9917', 0.85],
+  ['8448|8476', 0.5],
+  ['8468|8478', 0.9],
+  ['8468|8512', 0.4],
+  ['8476|9918', 0.3],
+  ['8478|8512', 0.7],
+  ['8478|8531', 0.7],
+  ['8512|8531', 0.5],
+  ['8605|9917', 0.6],
+]);
+function rivalry(a, b) {
+  const [x, y] = [String(a), String(b)].sort();
+  return RIVALRY.get(`${x}|${y}`) || 0;
+}
 function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
   const M = CARD_MODEL;
   const day = String(cutoff).slice(0, 10);
@@ -638,15 +681,19 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
     return (v + shrink * priorRate) / (w + shrink);
   };
   const refFactor = (rate(refs, referee, 2 * lc, M.refShrink) / (2 * lc)) ** M.referee;
+  const riv = rivalry(homeId, awayId);
+  const derby = Math.exp(M.derby * riv * Math.exp(-Math.abs(xpGap)));
   const side = (club, opp, away, under) => {
     const o = (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club;
     const d = (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn;
     const venue = Math.exp(M.away * away + M.underdog * under);
-    return { mu: Math.exp(M.b0) * o * d * venue * refFactor, own: o, opp: d, venue };
+    return { mu: Math.exp(M.b0) * o * d * venue * refFactor * derby, own: o, opp: d, venue };
   };
   return {
     league: 2 * lc,
     referee: refFactor,
+    rivalry: riv,
+    derby,
     home: side(homeId, awayId, 0, -xpGap),
     away: side(awayId, homeId, 1, xpGap),
   };
@@ -658,6 +705,6 @@ if (typeof module !== 'undefined') {
     expandReferees, refereeFilter, refereeOverview, refereePairings,
     clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
     refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
-    refereeScatterLabels, expectedCards,
+    refereeScatterLabels, expectedCards, rivalry,
   };
 }

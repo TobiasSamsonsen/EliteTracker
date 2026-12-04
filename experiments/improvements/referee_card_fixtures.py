@@ -8,7 +8,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 D = json.loads((ROOT / "public" / "data" / "referees.json").read_text(encoding="utf-8"))
-C = dict(b0=0.4030, away=0.1261, underdog=0.0604, club=0.8415, drawn=0.6834, referee=1.3567)
+C = dict(b0=0.3839, away=0.1253, underdog=0.0624, club=0.8556, drawn=0.6554, referee=1.3278, derby=0.4294)
+import sys; sys.path.insert(0, str(Path(__file__).resolve().parent))
+from rivalries import R  # noqa: E402
 CLUB_DEC, CLUB_S, REF_DEC, REF_S = 0.5 ** (1 / 38), 15.0, 0.5 ** (1 / 60), 40.0
 rows = sorted((m for m in D["matches"] if D["leagues"][m[3]] == "eliteserien"), key=lambda m: (m[1], str(m[0])))
 
@@ -30,18 +32,21 @@ def expected(cutoff, home, away, ref, gap):
     lc = tot / n
     rate = lambda v, w, k, prior, s: (v.get(k, 0) + s * prior) / (w.get(k, 0) + s)
     reff = (rate(rv, rw, ref, 2 * lc, REF_S) / (2 * lc)) ** C["referee"]
-    out = {"league": 2 * lc, "referee": reff}
+    riv = R.get(frozenset((home, away)), 0.0)
+    derby = math.exp(C["derby"] * riv * math.exp(-abs(gap)))
+    out = {"league": 2 * lc, "referee": reff, "rivalry": riv, "derby": derby}
     for side, club, opp, aw, und in (("home", home, away, 0, -gap), ("away", away, home, 1, gap)):
         own = (rate(cv, cw, club, lc, CLUB_S) / lc) ** C["club"]
         drawn = (rate(dv, dw, opp, lc, CLUB_S) / lc) ** C["drawn"]
         venue = math.exp(C["away"] * aw + C["underdog"] * und)
-        out[side] = {"mu": math.exp(C["b0"]) * own * drawn * venue * reff, "own": own, "opp": drawn, "venue": venue}
+        out[side] = {"mu": math.exp(C["b0"]) * own * drawn * venue * reff * derby, "own": own, "opp": drawn, "venue": venue}
     return out
 
 if __name__ == "__main__":
     ids = {"3237634", "3237614"}
     by_season = {}
     for m in rows: by_season.setdefault(m[2], []).append(m)
+    ids.add(next(str(m[0]) for m in by_season[2025] if R.get(frozenset((str(m[5]), str(m[6]))), 0) >= 0.85))
     ids.add(str(by_season[2023][0][0])); ids.add(str(by_season[2026][-1][0])); ids.add(str(by_season[2024][120][0]))
     fx = []
     for m in rows:
@@ -52,4 +57,5 @@ if __name__ == "__main__":
                    "expected": expected(m[1], str(m[5]), str(m[6]), ref, gap)})
     fx.append({"match_id": "new-ref", "date": "2026-07-01", "home_id": rows[-1][5], "away_id": rows[-1][6], "referee": "Nobody Newman", "gap": 0.4,
                "expected": expected("2026-07-01", str(rows[-1][5]), str(rows[-1][6]), "Nobody Newman", 0.4)})
-    print(json.dumps(fx, indent=1))
+    rivalry = [[*sorted(k), v] for k, v in sorted(R.items(), key=lambda kv: sorted(kv[0]))]
+    print(json.dumps({"rivalry": rivalry, "cases": fx}, indent=1))
