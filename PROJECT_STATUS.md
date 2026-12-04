@@ -4444,6 +4444,45 @@ helps when shrunk so hard it barely moves the estimate, and −2.3 on one added 
 (about p 0.13). **Not added**: a referee's past card rate does not predict his next matches' cards
 beyond home advantage and strength.
 
+**Re-test with the teams' own stats, walk-forward (2026-12-04, `experiments/improvements/referee_team_card_forecast.py`).**
+The two follow-ups above used a fixed club rate from the fit seasons and tested the referee only on top of
+strength. Here every rate is built from matches before the scored one (club rates decayed, half-life 38
+club matches, shrunk 15 matches to the league; referee rate half-life 60, shrunk 40). The terms are
+combined in one Poisson regression (log factors against the league), refitted before each scored season.
+Eliteserien, scored 2022–2026, 1,182 matches; deviance per side against the shipped tilt (away + gap)
+2437.4; t from per-match differences:
+
+| Added to away + gap | Deviance per side Δ (t) | Match total Δ (t) | Seasons better (of 5) |
+|---|---|---|---|
+| Referee's rate | −22.1 (−2.05) | −22.0 (−2.04) | 4 (2025 +7.1) |
+| Club's own cards rate | −25.6 (−3.79) | −11.4 (−2.11) | 5 |
+| + opponent's cards-drawn rate | −51.8 (−4.68) | −43.2 (−4.75) | 5 |
+| Club and opponent fouls rates (instead of cards) | −22.5 (−1.78) | −23.9 (−2.36) | 4 |
+| **Club cards + opponent cards drawn + referee** | **−71.4 (−4.53)** | **−61.8 (−4.27)** | **5** |
+| All team terms (cards + fouls) + referee | −57.2 (−3.09) | −58.9 (−3.62) | 4 |
+
+Coefficients (last fit): club cards 0.66, opponent cards drawn 0.77, referee 1.33, away +0.11, underdog
++0.06 per xP. Half-lives 19 / 76 give the same order; no decay is weaker (−45 for the full model).
+Reading: what predicts a side's cards is its own discipline and how much the opponent provokes, and once
+those are in, the referee's rate adds about −20 more in every season. On top of the strength tilt alone
+the referee was mixed (2025 worse, as the earlier 2025–2026 test found). Fouls add nothing once cards
+are in. Cards are not a model input, so this needs no MODEL_VERSION bump.
+
+**Fine sweep** (`experiments/improvements/referee_card_sweep.py`; 600 settings: club half-life 19–114,
+club shrink 5–40, referee half-life 30–∞, referee shrink 10–160; tuned walk-forward on 2022–2024, then
+scored on 2025–2026, held out, 462 matches). The surface is flat. The best setting (19 / 25 / ∞ / 10) is
+only −2.0 in tuning against the first pass (38 / 15 / 60 / 40) and +0.9 (t +0.37) on the held-out seasons.
+On the held-out seasons both beat away + gap alone: −28.2 (t −2.52) for the first pass, −27.3 for the
+best. The first-pass constants stay.
+
+**Shipped as display (2026-12-04):** the match view's referee card ("Expected cards") now shows each
+side's expected cards from this model, refitted on all of Eliteserien 2020–2026 (b0 0.4030, away 0.1261,
+underdog 0.0604 per xP, club 0.8415, opponent drawn 0.6834, referee 1.3567). It also shows the match total
+against the league, the actual count for a played match, and a ×-factor breakdown (referee, own
+discipline, opponent provokes, venue + strength). `expectedCards` in `public/app/explore-referees-data.js`
+is checked against `referee_card_fixtures.py` (`tests/fixtures/expected_cards.json`). OBOS-ligaen has
+no referee rows, so it keeps the shared tilt.
+
 ### Multi-section Referee & Discipline UI plan & status (2026-11-26)
 
 - **Implemented & verified** ([app.js](public/app.js), [i18n.js](public/i18n.js), [styles.css](public/styles.css), [frontend.test.js](tests/frontend.test.js)):

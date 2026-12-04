@@ -756,17 +756,23 @@ function matchRefereeCard(report, match, played, priced) {
   if (here.home_fouls != null && here.away_fouls != null) parts.push(t('match.ref.foulsN', { n: here.home_fouls + here.away_fouls }));
   card.appendChild(el('p', 'match-card__foot match-ref__match', t('match.ref.inMatch') + ': ' + parts.join(' · ')));
   }
-  // Expected referee bias: the tilt every referee shares, from home advantage and the strength gap
-  // (PROJECT_STATUS.md, "Referee bias in decisions, not results"). Eliteserien 2020-2026: an evenly
-  // matched home side gets 1.54 cards, the away side x1.087, and the weaker side x1.115 per expected point
-  // of gap. Nothing here is about this referee: no individual referee is detectably more biased.
+  // Expected cards: each side's own card rate, the cards its opponent usually draws, the referee's card
+  // rate and the away/underdog tilt every referee shares (expectedCards, explore-referees-data.js). A league
+  // with no referee rows (OBOS-ligaen) falls back to the shared tilt alone (REF_BIAS).
   const odds = priced?.odds || (match.home_win != null ? { home_win: match.home_win, draw: match.draw, away_win: match.away_win } : null);
   if (odds) {
     const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);   // home minus away
-    const homeCards = REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
-    const awayCards = REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
+    const model = typeof expectedCards === 'function'
+      ? expectedCards(rows, leagueSlug, cutoff, match.home_id, match.away_id, name, xpGap) : null;
+    const homeCards = model ? model.home.mu : REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
+    const awayCards = model ? model.away.mu : REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
     const section = el('div', 'match-ref__bias');
     section.appendChild(el('h3', 'match-ref__sub', t('match.ref.biasTitle')));
+    if (model) {
+      let line = t('match.ref.xTotal', { x: num(homeCards + awayCards, 1), l: num(model.league, 1) });
+      if (here) line += ' · ' + t('match.ref.xGot', { n: here.home_yellow + here.away_yellow + here.home_red + here.away_red });
+      section.appendChild(el('p', 'match-ref__xtotal', line));
+    }
     const row = el('div', 'match-ref__biasrow');
     const side = (id, clubName, value) => {
       const box = el('div', 'match-ref__biasside');
@@ -787,7 +793,24 @@ function matchRefereeCard(report, match, played, priced) {
     awaySeg.style.flex = String(awayCards);
     bar.append(homeSeg, awaySeg);
     section.appendChild(bar);
-    section.appendChild(el('p', 'match-card__foot match-ref__key', t('match.ref.biasText')));
+    if (model) {
+      // Why: each factor as a multiplier on an average side's cards, home and away.
+      const why = el('div', 'match-ref__why');
+      why.append(el('span', ''), el('span', 'match-ref__whyhead', t('match.ref.why.home')), el('span', 'match-ref__whyhead', t('match.ref.why.away')));
+      const mult = (v) => {
+        const cell = el('span', 'match-ref__whyval', '×' + num(v, 2));
+        if (v >= 1.05) cell.classList.add('is-up'); else if (v <= 0.95) cell.classList.add('is-down');
+        return cell;
+      };
+      for (const [key, h, a] of [
+        ['ref', model.referee, model.referee],
+        ['own', model.home.own, model.away.own],
+        ['opp', model.home.opp, model.away.opp],
+        ['venue', model.home.venue, model.away.venue],
+      ]) why.append(el('span', 'match-ref__whylabel', t('match.ref.why.' + key)), mult(h), mult(a));
+      section.appendChild(why);
+    }
+    section.appendChild(el('p', 'match-card__foot match-ref__key', t(model ? 'match.ref.biasText' : 'match.ref.biasTextTilt')));
     card.appendChild(section);
   }
   return card;

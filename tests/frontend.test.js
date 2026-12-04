@@ -52,7 +52,7 @@ const {
   refereeMinFilter, expandReferees, refereeFilter, refereeOverview, refereePairings,
   clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
   refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
-  refereeScatterLabels, refereeChanceSd, refereeChanceBand, refereeClubBaseline,
+  refereeScatterLabels, refereeChanceSd, refereeChanceBand, refereeClubBaseline, expectedCards,
 } = require('../public/app/explore-referees-data.js');
 
 const match = (date, home, away, hg, ag) =>
@@ -2139,4 +2139,18 @@ test('layoutLadder produces valid split-axis coordinates, stems, and compact mod
   const narrow = layoutLadder(teams, { clientWidth: 360 });
   assert.equal(narrow.compact, true);
   assert.equal(narrow.heightPx, 78);
+});
+
+test('expectedCards matches the Python reference (referee_card_fixtures.py)', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'referees.json'), 'utf8'));
+  const rows = expandReferees(data);
+  const fixtures = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'expected_cards.json'), 'utf8'));
+  for (const f of fixtures) {
+    const got = expectedCards(rows, 'eliteserien', f.date, f.home_id, f.away_id, f.referee, f.gap);
+    if (f.expected === null) { assert.equal(got, null, f.match_id); continue; }
+    const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${f.match_id} ${what}: ${a} vs ${b}`);
+    close(got.league, f.expected.league, 'league'); close(got.referee, f.expected.referee, 'referee');
+    for (const s of ['home', 'away']) for (const k of ['mu', 'own', 'opp', 'venue']) close(got[s][k], f.expected[s][k], s + '.' + k);
+  }
+  assert.equal(expectedCards(rows, 'obosligaen', '2026-07-01', 1, 2, 'X', 0), null);
 });

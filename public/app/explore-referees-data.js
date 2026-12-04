@@ -598,12 +598,66 @@ function refereeScatterLabels(rows) {
   }));
 }
 
+/* The match view's expected cards per side (PROJECT_STATUS.md, "Re-test with the teams' own stats";
+   experiments/improvements/referee_team_card_forecast.py, constants refitted on Eliteserien 2020-2026,
+   1,599 matches; mirrored by referee_card_fixtures.py). From matches before the match's day only:
+   a side's cards = base x its own card rate x the cards its opponent usually draws x the referee's
+   card rate (each against the league, decayed and shrunk) x the away and underdog tilt every referee
+   shares. Walk-forward on 2022-2026 it beats the tilt alone by 71 deviance (t -4.5, all five seasons).
+   Null when the league has no earlier matches (OBOS-ligaen has no referee rows yet). */
+const CARD_MODEL = {
+  b0: 0.4030, away: 0.1261, underdog: 0.0604, club: 0.8415, drawn: 0.6834, referee: 1.3567,
+  clubHalf: 38, clubShrink: 15, refHalf: 60, refShrink: 40,
+};
+function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
+  const M = CARD_MODEL;
+  const day = String(cutoff).slice(0, 10);
+  const prior = (rows || []).filter((r) => r.league === league && r.date < day)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.match_id) < String(b.match_id) ? -1 : 1));
+  if (!prior.length) return null;
+  const clubDec = 0.5 ** (1 / M.clubHalf);
+  const refDec = 0.5 ** (1 / M.refHalf);
+  const own = new Map(); const drawn = new Map(); const refs = new Map();
+  const add = (map, key, x, dec) => {
+    const cur = map.get(key) || [0, 0];
+    map.set(key, [cur[0] * dec + x, cur[1] * dec + 1]);
+  };
+  let total = 0;
+  for (const r of prior) {
+    const hc = r.home_yellow + r.home_red;
+    const ac = r.away_yellow + r.away_red;
+    const h = String(r.home_id); const a = String(r.away_id);
+    add(own, h, hc, clubDec); add(drawn, h, ac, clubDec);
+    add(own, a, ac, clubDec); add(drawn, a, hc, clubDec);
+    add(refs, r.referee, hc + ac, refDec);
+    total += hc + ac;
+  }
+  const lc = total / (2 * prior.length);
+  const rate = (map, key, priorRate, shrink) => {
+    const [v, w] = map.get(key) || [0, 0];
+    return (v + shrink * priorRate) / (w + shrink);
+  };
+  const refFactor = (rate(refs, referee, 2 * lc, M.refShrink) / (2 * lc)) ** M.referee;
+  const side = (club, opp, away, under) => {
+    const o = (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club;
+    const d = (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn;
+    const venue = Math.exp(M.away * away + M.underdog * under);
+    return { mu: Math.exp(M.b0) * o * d * venue * refFactor, own: o, opp: d, venue };
+  };
+  return {
+    league: 2 * lc,
+    referee: refFactor,
+    home: side(homeId, awayId, 0, -xpGap),
+    away: side(awayId, homeId, 1, xpGap),
+  };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     refereeMinFilter, refereeChanceSd, refereeChanceBand, refereeClubBaseline,
     expandReferees, refereeFilter, refereeOverview, refereePairings,
     clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
     refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
-    refereeScatterLabels,
+    refereeScatterLabels, expectedCards,
   };
 }
