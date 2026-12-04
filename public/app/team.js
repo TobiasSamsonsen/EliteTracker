@@ -429,8 +429,9 @@ function renderTeamGlance(teamId, report, container) {
       item.appendChild(el('span', 'team-last__opp', shortName(opponent)));
       // The chip is the match: it opens the match view (the opponent's page
       // is one tap further, from the match header).
+      if (match.match_id) item.dataset.matchOpen = String(match.match_id);
       item.addEventListener('click', () => (typeof openMatchView === 'function' && match.match_id
-        ? openMatchView(match.match_id) : openTeamView(opponentId, opponent)));
+        ? openMatchView(match.match_id, item) : openTeamView(opponentId, opponent)));
       chips.appendChild(item);
     }
     card.appendChild(chips);

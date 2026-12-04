@@ -384,7 +384,7 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
     if (kits.away) block.style.setProperty('--away-tint', kits.away);
   }
   const openAction = onOpen === undefined
-    ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id) : openDivisionView(report.league.slug, 'matches'))
+    ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id, block) : openDivisionView(report.league.slug, 'matches'))
     : onOpen;
   if (typeof linkToMatch === 'function') linkToMatch(block, match.match_id);
   const head = overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction);

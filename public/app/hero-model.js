@@ -466,7 +466,9 @@ function renderRace(report) {
   const pick = match && typeof openMatchView === 'function' ? weekMatch(report) : null;
   const pickId = pick?.result?.match?.match_id || pick?.fixture?.match_id || null;
   box.classList.toggle('is-match-link', Boolean(pickId));
-  box.onclick = pickId ? (event) => { if (!event.target.closest('button, a')) openMatchView(pickId); } : null;
+  if (pickId) box.dataset.matchOpen = String(pickId);
+  else delete box.dataset.matchOpen;
+  box.onclick = pickId ? (event) => { if (!event.target.closest('button, a')) openMatchView(pickId, box); } : null;
   const hero = match || heroRaceModel(report);
   const list = raceList(hero);
   box.dataset.count = String(hero.items.length);

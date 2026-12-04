@@ -1023,6 +1023,69 @@ function runTeamTransition(kind, update) {
   });
 }
 
+/* Into and out of a match: the match view grows out of the card pressed and shrinks back into that
+   card on the page returned to. A window clipped to the card's box opens to the whole view, the view
+   settling from a little small around the card's centre, as the page behind sinks back; closing runs
+   it the other way, the match view above the page (see "A match opens out of its card"). The card is
+   the one handed in, else the one on the page carrying the match's data-match-open, else the point
+   last pressed; with none on screen the view drills sideways as before. */
+let lastPress = null;
+function matchCardRect(node) {
+  if (!node?.isConnected) return null;
+  const r = node.getBoundingClientRect();
+  if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return null;
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0 };
+}
+function matchCardOnPage(id) {
+  if (!id) return null;
+  for (const node of document.querySelectorAll(`#content [data-match-open="${CSS.escape(String(id))}"]`)) {
+    const rect = matchCardRect(node);
+    if (rect) return rect;
+  }
+  return null;
+}
+function pressRect() {
+  if (!lastPress || performance.now() - lastPress.at > 1500) return null;
+  const s = 24;
+  return { left: lastPress.x - s, top: lastPress.y - s, right: lastPress.x + s, bottom: lastPress.y + s, radius: s };
+}
+// The card as seen from a picture of #content standing at `box`: the clip that leaves only the card, and its centre.
+function cardFrame(card, box) {
+  const top = card.top - box.top;
+  const left = card.left - box.left;
+  return {
+    clip: `inset(${top}px ${box.width - (card.right - box.left)}px ${box.height - (card.bottom - box.top)}px ${left}px round ${card.radius}px)`,
+    origin: `${(card.left + card.right) / 2 - box.left}px ${(card.top + card.bottom) / 2 - box.top}px`,
+  };
+}
+function runMatchTransition(kind, update, { origin = null, matchId = null } = {}) {
+  if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    update();
+    return;
+  }
+  const root = document.documentElement;
+  const content = $('#content');
+  const before = content.getBoundingClientRect();
+  const from = kind === 'match-in' ? (matchCardRect(origin) || matchCardOnPage(matchId) || pressRect()) : null;
+  root.style.setProperty('--view-scroll', `${window.scrollY}px`);
+  root.dataset.transition = kind === 'match-in' ? 'drill-in' : 'drill-out';
+  document.startViewTransition(() => {
+    update();
+    const after = content.getBoundingClientRect();
+    // The old picture stands where the old page stood, however far the new one is scrolled.
+    root.style.setProperty('--view-scroll', `${after.top - before.top}px`);
+    const card = from || (kind === 'match-out' ? matchCardOnPage(matchId) : null);
+    if (!card) return;
+    const old = cardFrame(card, before);
+    const next = cardFrame(card, after);
+    root.style.setProperty('--mo-old-clip', old.clip);
+    root.style.setProperty('--mo-old-origin', old.origin);
+    root.style.setProperty('--mo-new-clip', next.clip);
+    root.style.setProperty('--mo-new-origin', next.origin);
+    root.dataset.transition = kind;
+  }).finished.finally(() => { delete root.dataset.transition; });
+}
+
 // Switch the active view: shared by top-strip/bar clicks and the bar swipe.
 // The page slides the way the tabs run (a swipe passes its own way, so the
 // page follows the finger); see "Switching tab" in the stylesheet. On a
@@ -1037,7 +1100,7 @@ function openPredict(from, focus = null) {
   switchView('predict');
 }
 
-function switchView(view, { dir } = {}) {
+function switchView(view, { dir, origin } = {}) {
   closeSheet({ instant: true });
   if (anim.playing && view !== state.activeView) animStop();
   const order = VIEW_ORDER;
@@ -1056,7 +1119,7 @@ function switchView(view, { dir } = {}) {
     hideTooltip();
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
-  if (state.activeView === 'team' && view !== 'team') {
+  if (state.activeView === 'team' && view !== 'team' && view !== 'match') {
     runTeamTransition('team-out', update);
     return;
   }
@@ -1065,14 +1128,14 @@ function switchView(view, { dir } = {}) {
     update();
     return;
   }
+  if ((view === 'match') !== (state.activeView === 'match')) {
+    runMatchTransition(view === 'match' ? 'match-in' : 'match-out', update, { origin, matchId: state.matchId });
+    return;
+  }
   const root = document.documentElement;
   // The old view's picture leaves from where it stood (see "Switching tab").
   root.style.setProperty('--view-scroll', `${window.scrollY}px`);
-  if (view === 'match' && state.activeView !== 'match') {
-    root.dataset.transition = 'drill-in';
-  } else if (state.activeView === 'match' && view !== 'match') {
-    root.dataset.transition = 'drill-out';
-  } else if (vertical) {
+  if (vertical) {
     root.dataset.transition = 'vertical';
     root.style.setProperty('--view-dir', inSheet(view) ? '1' : '-1');
   } else {
@@ -1326,13 +1389,18 @@ function wire() {
     if (link) openTool(link.dataset.openTool);
   });
 
-  window.addEventListener('popstate', (event) => restoreFromAddress(event.state));
+  window.addEventListener('popstate', (event) => restoreFromAddress(event.state, event.hasUAVisualTransition));
+  // Where the reader last pressed: a match opened with no card to grow from grows from there.
+  document.addEventListener('pointerdown', (event) => {
+    lastPress = { x: event.clientX, y: event.clientY, at: performance.now() };
+  }, { capture: true, passive: true });
 }
 
 /* Back and Forward: the page the address names. A popup or sheet open over the page closes first (Back
    from it stays on the page); a different page (view, tool, club) is read back from the query, whatever it
    leaves out reset to its default. The game's own entries (a tab's #hash) are its own. */
-function restoreFromAddress(entry) {
+/* `uaTransition`: the browser has already animated the step (a phone's swipe back), so no transition runs. */
+function restoreFromAddress(entry, uaTransition = false) {
   if (!booted || !state.reports[state.league]) return;
   const params = new URLSearchParams(window.location.search);
   const ownStep = overlaySteppedBack;      // an overlay's ×, scrim or Escape stepping off its entry (dismissOverlay)
@@ -1354,6 +1422,9 @@ function restoreFromAddress(entry) {
   if (anim.playing) animStop();
   const wasTeam = state.activeView === 'team';
   const nextIsTeam = params.get('view') === 'team' || Boolean(params.get('team'));
+  const wasMatch = state.activeView === 'match';
+  const nextIsMatch = params.get('view') === 'match';
+  const matchId = wasMatch ? state.matchId : params.get('match');
   const doRestore = () => {
     const league = params.get('league');
     state.league = league && state.reports[league] ? league : 'eliteserien';
@@ -1368,8 +1439,12 @@ function restoreFromAddress(entry) {
     if (state.activeView !== 'team' || !state.teamFocusId) render();
     window.scrollTo({ top: (entry && entry.y) || 0, behavior: 'instant' });
   };
-  const go = () => {
-    if (wasTeam !== nextIsTeam) runTeamTransition(wasTeam ? 'team-out' : 'team-in', doRestore);
+  const go = (animate = true) => {
+    // A match grows from and shrinks into its card, the club's page included.
+    if (wasMatch !== nextIsMatch) {
+      if (animate && !uaTransition) runMatchTransition(wasMatch ? 'match-out' : 'match-in', doRestore, { matchId });
+      else doRestore();
+    } else if (wasTeam !== nextIsTeam) runTeamTransition(wasTeam ? 'team-out' : 'team-in', doRestore);
     else doRestore();
   };
   // The entry's season comes back too: an earlier meeting opened from the
@@ -1381,7 +1456,8 @@ function restoreFromAddress(entry) {
     // The view and match first: the season load draws the page, and that draw
     // must be of the entry being returned to, or it would push a new one.
     applyViewParameter();
-    loadSeason(wanted).then(() => { if (Number(state.season) === wanted) go(); });
+    // That load has drawn the page already: nothing is left to grow or shrink.
+    loadSeason(wanted).then(() => { if (Number(state.season) === wanted) go(false); });
     return;
   }
   go();

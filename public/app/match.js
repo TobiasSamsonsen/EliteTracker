@@ -19,12 +19,13 @@ function findMatch(id) {
   return null;
 }
 
-function openMatchView(id) {
+/* `origin`: the card pressed, which the view grows out of (runMatchTransition). */
+function openMatchView(id, origin = null) {
   const found = findMatch(id);
   if (!found) return;
   state.matchId = String(id);
   if (found.slug !== state.league) state.league = found.slug;
-  switchView('match');
+  switchView('match', { origin });
 }
 
 /* Clicking a card (not a button or link inside it) opens its match. */
@@ -80,15 +81,17 @@ async function openMeeting(m) {
 function linkToMatch(node, id) {
   if (!id) return;
   node.classList.add('is-match-link');
+  // The card the match view shrinks back into when it closes (matchCardOnPage).
+  node.dataset.matchOpen = String(id);
   node.tabIndex = 0;
   node.setAttribute('role', 'link');
   node.title = t('match.open');
   node.addEventListener('keydown', (event) => {
-    if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMatchView(id); }
+    if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMatchView(id, node); }
   });
   node.addEventListener('click', (event) => {
     if (event.target.closest('button, a, input, select')) return;
-    openMatchView(id);
+    openMatchView(id, node);
   });
 }
 
