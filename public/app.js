@@ -338,6 +338,17 @@ document.addEventListener('pointermove', (event) => {
 }, { passive: true });
 
 
+/* The title and description the page was served with (pages.py writes one
+   pair per route page, index.html holds the front page's). While the reader
+   is on that page, in the current season and in Norwegian, they stand:
+   Google reads the rendered page, and the generic runtime copy would
+   otherwise replace each page's own search text. */
+const SHIPPED_HEAD = {
+  path: window.location.pathname,
+  title: document.title,
+  desc: document.querySelector('meta[name=description]')?.content || '',
+};
+
 /* Address of the page on show. build_site writes a static page for each
    club of the current season and each Explore tool (pages.py); the app keeps
    the view in the query as well, so a link that predates the pages, or one to
@@ -941,6 +952,11 @@ function render() {
   }
   if (state.activeView === 'predict') document.title = window.PredictGame?.title() || `${t('predict.title')} — EliteTracker`;
   document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline') : t('meta.desc', meta);
+  if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
+      && report.league.season === report.league.current_season && state.activeView !== 'match') {
+    document.title = SHIPPED_HEAD.title;
+    document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
+  }
   // The newest result the numbers rest on (the report holds no build time).
   const through = report.league.matchdays?.at(-1)?.date;
   $('#footer-data').textContent = through

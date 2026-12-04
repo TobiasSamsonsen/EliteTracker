@@ -181,15 +181,15 @@ def _club_copy(row: dict[str, Any], body: dict[str, Any], league_name: str) -> t
     elo = _number(row["rating"])
     played_out = not (body.get("model") or {}).get("matches_remaining")
     if played_out:
-        title = f"{team} {season}: plass {row['position']}, Elo {elo} — EliteTracker"
-        description = (f"{team} endte på {row['position']}. plass i {league_name} {season}. "
-                       f"Elo-rating {elo}, kamper, odds og sesonghistorikk.")
+        title = f"{team} {season}: rating, kampodds og sesongen i tall"
+        description = (f"Hvor god er {team} egentlig? Elo-rating, odds for hver kamp og hele "
+                       f"sesongen i {league_name} {season}, sammenlignet med resten av ligaen.")
         return title, description
     top = row["position_probabilities"][0]
     chance = _number(100 * top, 1)
     expected = _number(sum((i + 1) * p for i, p in enumerate(row["position_probabilities"])), 1)
     what = "gullsjanse" if body["league"]["slug"] == "eliteserien" else "sjanse for førsteplass"
-    title = f"{team} {season}: {chance} % {what}, Elo {elo} — EliteTracker"
+    title = f"{team} {season}: {chance} % {what}, Elo {elo}"
     description = (f"{team} i {league_name} {season}: {chance} % {what}, forventet sluttplass {expected} "
                    f"og Elo-rating {elo}. Kampodds, kamper og sesonghistorikk.")
     return title, description
@@ -225,8 +225,8 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
                 title = norwegian_copy(i18n_source, f"meta.title.{slug}").replace("{season}", str(season))
             except KeyError:
                 title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
-            description = (f"ELO-rating og simulert sluttplassering for {league_name} {season}: "
-                           "tabell, sjansen for opprykk, kvalik og nedrykk, kampodds og alle sesonger siden 2015.")
+            description = (f"Tabell, odds for hver kamp og sjansen for opprykk, kvalik og nedrykk for hvert lag "
+                           f"i {league_name} {season}. Beregnet med Elo og xG, oppdatert etter hver runde.")
             items = [f"{short_name(row['team'])} (Elo {_number(row['rating'])})" for row in ordered]
             put(league_path, title=title, description=description,
                 route={"league": slug}, heading=f"{league_name} {season}", items=items,
