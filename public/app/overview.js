@@ -918,7 +918,8 @@ function fillPredictInvite(card, nowMs = Date.now()) {
   card.classList.add('overview-predict--invite');
   card.dataset.state = 'invite';
   const head = overviewCardHead(t('overview.predict.title'), null, () => openPredict('overview'));
-  const rest = el('button', 'overview-predict__rest', '×');
+  const rest = el('button', 'overview-predict__rest');
+  rest.appendChild(uiIcon('close', 14));
   rest.type = 'button';
   rest.setAttribute('aria-label', t('overview.predict.rest'));
   rest.title = t('overview.predict.rest');

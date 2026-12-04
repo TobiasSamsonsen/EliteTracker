@@ -637,7 +637,7 @@ section[data-section="overview"] > .panel {
   .overview-predict__side .overview-predict__fig span span { overflow: visible; }
   .overview-predict__side .overview-predict__fig[data-kind="acc"] { display: none; }
   .overview-predict__phone { display: inline; }
-  .overview-predict__check { width: 1.75rem; height: 1.75rem; translate: 0 -0.1rem; }
+  .overview-predict__check { width: 1.75rem; height: 1.75rem; translate: none; }
   .overview-predict__check svg { width: 1rem; height: 1rem; }
 }
 @media (max-width: 480px) {
@@ -646,7 +646,7 @@ section[data-section="overview"] > .panel {
   .overview-predict__stat .overview-predict__long { display: none; }
   /* Columns as wide as their figures, the spare room shared evenly: equal thirds left "12." a wide
      empty column and pressed "+612.4" against its hairline at 320px. */
-  .overview-predict__season { grid-template-columns: repeat(3, auto); }
+  .overview-predict__season { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .overview-predict__stat strong { font-size: 1.125rem; font-variation-settings: "wdth" 110; }
 }
 /* The narrowest phones: the invite's question in narrower type, so it keeps to one line. */
@@ -668,7 +668,7 @@ section[data-section="overview"] > .panel {
 .overview-predict--invite > .overview-predict__body { grid-column: 1; grid-row: 2; gap: 0.35rem; }
 .overview-predict__new { display: inline-block; margin-left: 0.5rem; padding: 0.1rem 0.45rem; border-radius: 999px; background: var(--accent); color: var(--on-accent);
   font-size: 0.625rem; font-weight: 800; line-height: 1.3; letter-spacing: 0.1em; text-transform: uppercase; vertical-align: 1px; }
-.overview-predict__rest { position: relative; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; margin: -0.4rem -0.5rem -0.4rem 0;
+.overview-predict__rest { position: relative; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; margin: -0.4rem -0.5rem -0.4rem 0;
   border: 0; border-radius: 999px; background: none; color: var(--ink-faint); font: inherit; font-size: 1.125rem; line-height: 1; cursor: pointer; }
 .overview-predict__rest:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .overview-predict__rest:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
