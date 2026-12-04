@@ -1,7 +1,9 @@
 """Reference for the match view's expected cards (public/app/explore-referees-data.js, expectedCards)
 and the node test's fixtures. Same model as referee_team_card_forecast.py's shipped row, with a strict
 date cutoff (matches before the match's day only), rows in (date, match id) order.
-Run: python experiments/improvements/referee_card_fixtures.py > tests/fixtures/expected_cards.json"""
+Run: python experiments/improvements/referee_card_fixtures.py > tests/fixtures/expected_cards.json
+It also writes tests/fixtures/referee_card_rows.json: the Eliteserien rows the cases read, in referees.json's
+format with only what expectedCards uses (CI has no public/data, which the site build makes)."""
 from __future__ import annotations
 import json, math
 from pathlib import Path
@@ -57,5 +59,10 @@ if __name__ == "__main__":
                    "expected": expected(m[1], str(m[5]), str(m[6]), ref, gap)})
     fx.append({"match_id": "new-ref", "date": "2026-07-01", "home_id": rows[-1][5], "away_id": rows[-1][6], "referee": "Nobody Newman", "gap": 0.4,
                "expected": expected("2026-07-01", str(rows[-1][5]), str(rows[-1][6]), "Nobody Newman", 0.4)})
+    last = max(f["date"] for f in fx)
+    keep = [[*m[:7], 0, 0, 0, 0, *m[11:15]] for m in rows if m[1] < last]
+    out = {"leagues": D["leagues"], "referees": D["referees"], "matches": keep}
+    (ROOT / "tests" / "fixtures" / "referee_card_rows.json").write_text(
+        json.dumps(out, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     rivalry = [[*sorted(k), v] for k, v in sorted(R.items(), key=lambda kv: sorted(kv[0]))]
     print(json.dumps({"rivalry": rivalry, "cases": fx}, indent=1))

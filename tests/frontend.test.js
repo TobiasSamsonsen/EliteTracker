@@ -2166,7 +2166,8 @@ test('layoutLadder produces valid split-axis coordinates, stems, and compact mod
 });
 
 test('expectedCards matches the Python reference (referee_card_fixtures.py)', () => {
-  const data = JSON.parse(fs.readFileSync(path.join(PUBLIC_DIR, 'data', 'referees.json'), 'utf8'));
+  // The card rows the cases read, frozen by referee_card_fixtures.py (public/data is built, not in git).
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'referee_card_rows.json'), 'utf8'));
   const rows = expandReferees(data);
   const { rivalry: table, cases } = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'expected_cards.json'), 'utf8'));
   for (const [a, b, v] of table) { assert.equal(rivalry(a, b), v); assert.equal(rivalry(b, a), v); }
