@@ -1024,11 +1024,11 @@ function runTeamTransition(kind, update) {
 }
 
 /* Into and out of a match: the match view grows out of the card pressed and shrinks back into that
-   card on the page returned to. A window clipped to the card's box opens to the whole view, the view
-   settling from a little small around the card's centre, as the page behind sinks back; closing runs
-   it the other way, the match view above the page (see "A match opens out of its card"). The card is
-   the one handed in, else the one on the page carrying the match's data-match-open, else the point
-   last pressed; with none on screen the view drills sideways as before. */
+   card on the page returned to. A window clipped to the card's box opens to the whole view as the
+   page behind fades; closing runs it the other way, the match view above the page (see "A match
+   opens out of its card"). The card is the one handed in, else the one on the page carrying the
+   match's data-match-open, else the point last pressed; with none on screen the view drills
+   sideways as before. */
 let lastPress = null;
 function matchCardRect(node) {
   if (!node?.isConnected) return null;
@@ -1049,14 +1049,11 @@ function pressRect() {
   const s = 24;
   return { left: lastPress.x - s, top: lastPress.y - s, right: lastPress.x + s, bottom: lastPress.y + s, radius: s };
 }
-// The card as seen from a picture of #content standing at `box`: the clip that leaves only the card, and its centre.
-function cardFrame(card, box) {
+// The card as seen from a picture of #content standing at `box`: the clip that leaves only the card.
+function cardClip(card, box) {
   const top = card.top - box.top;
   const left = card.left - box.left;
-  return {
-    clip: `inset(${top}px ${box.width - (card.right - box.left)}px ${box.height - (card.bottom - box.top)}px ${left}px round ${card.radius}px)`,
-    origin: `${(card.left + card.right) / 2 - box.left}px ${(card.top + card.bottom) / 2 - box.top}px`,
-  };
+  return `inset(${top}px ${box.width - (card.right - box.left)}px ${box.height - (card.bottom - box.top)}px ${left}px round ${card.radius}px)`;
 }
 function runMatchTransition(kind, update, { origin = null, matchId = null } = {}) {
   if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1076,12 +1073,8 @@ function runMatchTransition(kind, update, { origin = null, matchId = null } = {}
     root.style.setProperty('--view-scroll', `${after.top - before.top}px`);
     const card = from || (kind === 'match-out' ? matchCardOnPage(matchId) : null);
     if (!card) return;
-    const old = cardFrame(card, before);
-    const next = cardFrame(card, after);
-    root.style.setProperty('--mo-old-clip', old.clip);
-    root.style.setProperty('--mo-old-origin', old.origin);
-    root.style.setProperty('--mo-new-clip', next.clip);
-    root.style.setProperty('--mo-new-origin', next.origin);
+    root.style.setProperty('--mo-old-clip', cardClip(card, before));
+    root.style.setProperty('--mo-new-clip', cardClip(card, after));
     root.dataset.transition = kind;
   }).finished.finally(() => { delete root.dataset.transition; });
 }

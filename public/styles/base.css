@@ -606,15 +606,15 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
   ::view-transition-new(club-strip) { animation: none; height: 100%; }
 
   /* A match opens out of its card and closes back into it (runMatchTransition sets the card's box
-     as a clip, --mo-*-clip, and its centre, --mo-*-origin, for each picture). Opening, a window the
-     card's size and shape opens to the whole view, which settles from a little small, as the page
-     behind sinks back and fades; closing, the match view (above the page) narrows back to the card
-     and fades into it while the page comes forward. Each window carries the page colour so the
-     page behind does not show through the gaps between panels. */
-  :root[data-transition="match-in"]::view-transition-old(content) { transform-origin: var(--mo-old-origin); animation: match-recede 320ms var(--ease-in) both; }
-  :root[data-transition="match-in"]::view-transition-new(content) { background: var(--paper); transform-origin: var(--mo-new-origin); animation: match-open 440ms var(--ease-out) both; }
-  :root[data-transition="match-out"]::view-transition-old(content) { z-index: 1; background: var(--paper); transform-origin: var(--mo-old-origin); animation: match-close 360ms var(--ease-out) both; }
-  :root[data-transition="match-out"]::view-transition-new(content) { transform-origin: var(--mo-new-origin); animation: match-return 360ms var(--ease-out) both; }
+     as a clip, --mo-*-clip, for each picture). The clip is the only motion, nothing scales: opening,
+     a window the card's size and shape opens to the whole view as the page behind fades; closing,
+     the match view (above the page) narrows back to the card and fades into it over the page
+     returned to, which stands still. Each window carries the page colour so the page behind does
+     not show through the gaps between panels. */
+  :root[data-transition="match-in"]::view-transition-old(content) { animation: fade-out 280ms var(--ease-in) both; }
+  :root[data-transition="match-in"]::view-transition-new(content) { background: var(--paper); animation: match-open 280ms var(--ease-out) both; }
+  :root[data-transition="match-out"]::view-transition-old(content) { z-index: 1; background: var(--paper); animation: match-close 240ms var(--ease-out) both; }
+  :root[data-transition="match-out"]::view-transition-new(content) { animation: none; }
 
   /* With no card on screen to come from or go to: a directional depth glide. */
   :root[data-transition="drill-in"]::view-transition-old(content) { animation: drill-out-bg 160ms var(--ease-in) both; }
@@ -627,17 +627,16 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
 @keyframes team-out-fg { to { opacity: 0; transform: scale(0.985); } }
 @keyframes team-in-bg { from { opacity: 0; transform: scale(0.99); } }
 @keyframes match-open {
-  from { clip-path: var(--mo-new-clip); transform: scale(0.94); opacity: 0; }
-  30% { opacity: 1; }
-  to { clip-path: inset(0 round 0); transform: none; opacity: 1; }
+  from { clip-path: var(--mo-new-clip); opacity: 0; }
+  12% { opacity: 1; }
+  to { clip-path: inset(0 round 0); opacity: 1; }
 }
-@keyframes match-recede { to { opacity: 0; transform: scale(0.96); } }
 @keyframes match-close {
-  from { clip-path: inset(0 round 0); transform: none; opacity: 1; }
-  65% { opacity: 1; }
-  to { clip-path: var(--mo-old-clip); transform: scale(0.94); opacity: 0; }
+  from { clip-path: inset(0 round 0); opacity: 1; }
+  50% { opacity: 1; }
+  85% { opacity: 0; }
+  to { clip-path: var(--mo-old-clip); opacity: 0; }
 }
-@keyframes match-return { from { opacity: 0; transform: scale(0.96); } }
 @keyframes drill-in-fg { from { opacity: 0; transform: translateX(16px) scale(0.99); } }
 @keyframes drill-out-bg { to { opacity: 0; transform: translateX(-10px) scale(0.99); } }
 @keyframes drill-out-fg { to { opacity: 0; transform: translateX(16px) scale(0.99); } }
