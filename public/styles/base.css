@@ -606,14 +606,25 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
   ::view-transition-new(club-strip) { animation: none; height: 100%; }
 
   /* A match opens out of its card and closes back into it (runMatchTransition sets the card's box
-     as a clip, --mo-*-clip, for each picture). The clip is the only motion, nothing scales: opening,
-     a window the card's size and shape opens to the whole view as the page behind fades; closing,
-     the match view (above the page) narrows back to the card and fades into it over the page
-     returned to, which stands still. Each window carries the page colour so the page behind does
-     not show through the gaps between panels. */
-  :root[data-transition="match-in"]::view-transition-old(content) { animation: fade-out 280ms var(--ease-in) both; }
-  :root[data-transition="match-in"]::view-transition-new(content) { background: var(--paper); animation: match-open 280ms var(--ease-out) both; }
-  :root[data-transition="match-out"]::view-transition-old(content) { z-index: 1; background: var(--paper); animation: match-close 240ms var(--ease-out) both; }
+     as insets from each picture's edges, --mo-old-* and --mo-new-*). The window is the only motion,
+     nothing scales, and it only goes half the way, so it hints at the card rather than flying out
+     of it: opening, a window halfway between the card and the whole view opens to the whole view,
+     in at once, as the page behind fades out; closing, the match view (above the page) narrows
+     halfway back toward the card as it fades out over the page returned to, which stands still. The window is a mask, not a clip, so its edges are
+     soft: a feather (--mo-f) wide at the card that narrows to nothing at the full view. Each window
+     carries the page colour so the page behind does not show through the gaps between panels. */
+  :root[data-transition="match-in"]::view-transition-new(content),
+  :root[data-transition="match-out"]::view-transition-old(content) {
+    mask-image:
+      linear-gradient(to right, transparent calc(var(--mo-l) - var(--mo-f) / 2), #000 calc(var(--mo-l) + var(--mo-f) / 2),
+        #000 calc(100% - var(--mo-r) - var(--mo-f) / 2), transparent calc(100% - var(--mo-r) + var(--mo-f) / 2)),
+      linear-gradient(to bottom, transparent calc(var(--mo-t) - var(--mo-f) / 2), #000 calc(var(--mo-t) + var(--mo-f) / 2),
+        #000 calc(100% - var(--mo-b) - var(--mo-f) / 2), transparent calc(100% - var(--mo-b) + var(--mo-f) / 2));
+    mask-composite: intersect;
+  }
+  :root[data-transition="match-in"]::view-transition-old(content) { animation: fade-out 160ms var(--ease-in) both; }
+  :root[data-transition="match-in"]::view-transition-new(content) { background: var(--paper); animation: match-open 220ms var(--ease-out) both; }
+  :root[data-transition="match-out"]::view-transition-old(content) { z-index: 1; background: var(--paper); animation: match-close 200ms var(--ease-out) both; }
   :root[data-transition="match-out"]::view-transition-new(content) { animation: none; }
 
   /* With no card on screen to come from or go to: a directional depth glide. */
@@ -626,16 +637,22 @@ html { scroll-padding-top: calc(var(--masthead-h, 56px) + 12px); }
 @keyframes team-out-bg { to { opacity: 0; transform: scale(0.99); } }
 @keyframes team-out-fg { to { opacity: 0; transform: scale(0.985); } }
 @keyframes team-in-bg { from { opacity: 0; transform: scale(0.99); } }
+/* The match window's insets and feather, registered so they animate (see "A match opens out of its card"). */
+@property --mo-t { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mo-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mo-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mo-l { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --mo-f { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @keyframes match-open {
-  from { clip-path: var(--mo-new-clip); opacity: 0; }
-  12% { opacity: 1; }
-  to { clip-path: inset(0 round 0); opacity: 1; }
+  from { --mo-t: calc(var(--mo-new-t) / 2); --mo-r: calc(var(--mo-new-r) / 2); --mo-b: calc(var(--mo-new-b) / 2); --mo-l: calc(var(--mo-new-l) / 2); --mo-f: 40px; opacity: 0; }
+  15% { opacity: 1; }
+  to { --mo-t: 0px; --mo-r: 0px; --mo-b: 0px; --mo-l: 0px; --mo-f: 0px; opacity: 1; }
 }
 @keyframes match-close {
-  from { clip-path: inset(0 round 0); opacity: 1; }
-  50% { opacity: 1; }
-  85% { opacity: 0; }
-  to { clip-path: var(--mo-old-clip); opacity: 0; }
+  from { --mo-t: 0px; --mo-r: 0px; --mo-b: 0px; --mo-l: 0px; --mo-f: 0px; opacity: 1; }
+  30% { opacity: 1; }
+  75% { opacity: 0; }
+  to { --mo-t: calc(var(--mo-old-t) / 2); --mo-r: calc(var(--mo-old-r) / 2); --mo-b: calc(var(--mo-old-b) / 2); --mo-l: calc(var(--mo-old-l) / 2); --mo-f: 40px; opacity: 0; }
 }
 @keyframes drill-in-fg { from { opacity: 0; transform: translateX(16px) scale(0.99); } }
 @keyframes drill-out-bg { to { opacity: 0; transform: translateX(-10px) scale(0.99); } }

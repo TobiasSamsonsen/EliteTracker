@@ -1049,11 +1049,11 @@ function pressRect() {
   const s = 24;
   return { left: lastPress.x - s, top: lastPress.y - s, right: lastPress.x + s, bottom: lastPress.y + s, radius: s };
 }
-// The card as seen from a picture of #content standing at `box`: the clip that leaves only the card.
-function cardClip(card, box) {
-  const top = card.top - box.top;
-  const left = card.left - box.left;
-  return `inset(${top}px ${box.width - (card.right - box.left)}px ${box.height - (card.bottom - box.top)}px ${left}px round ${card.radius}px)`;
+// The card as seen from a picture of #content standing at `box`: its insets from the picture's edges,
+// set as --mo-{which}-t/r/b/l for the window's mask.
+function setCardInsets(root, which, card, box) {
+  const insets = { t: card.top - box.top, r: box.right - card.right, b: box.bottom - card.bottom, l: card.left - box.left };
+  for (const [side, px] of Object.entries(insets)) root.style.setProperty(`--mo-${which}-${side}`, `${px}px`);
 }
 function runMatchTransition(kind, update, { origin = null, matchId = null } = {}) {
   if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1073,8 +1073,8 @@ function runMatchTransition(kind, update, { origin = null, matchId = null } = {}
     root.style.setProperty('--view-scroll', `${after.top - before.top}px`);
     const card = from || (kind === 'match-out' ? matchCardOnPage(matchId) : null);
     if (!card) return;
-    root.style.setProperty('--mo-old-clip', cardClip(card, before));
-    root.style.setProperty('--mo-new-clip', cardClip(card, after));
+    setCardInsets(root, 'old', card, before);
+    setCardInsets(root, 'new', card, after);
     root.dataset.transition = kind;
   }).finished.finally(() => { delete root.dataset.transition; });
 }
