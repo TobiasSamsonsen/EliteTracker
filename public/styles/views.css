@@ -2224,7 +2224,7 @@ section[data-section="matches"] #odds-legend {
   cursor: pointer;
 }
 
-.played-card__team-name:hover { text-decoration: underline; }
+button.played-card__team-name:hover { text-decoration: underline; }
 
 .played-card__side .team-logo {
   width: 22px;

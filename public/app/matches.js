@@ -1,13 +1,18 @@
 /* ---------- fixtures ---------------------------------------------- */
 
 /* One half of a matchup: name button and crest, both opening the club's focus
-   view. The crest sits toward the centre of the card, so away flips the order. */
-function sideBlock(name, id, away, nameClass = 'played-card__team-name') {
+   view. The crest sits toward the centre of the card, so away flips the order.
+   In a match card (toTeam false) the name is plain text and the crest inert: a
+   tap anywhere on the card opens the match, and the match view links the clubs. */
+function sideBlock(name, id, away, nameClass = 'played-card__team-name', { toTeam = true } = {}) {
   const team = el('span', 'played-card__team');
-  const nameBtn = el('button', nameClass, name);
-  nameBtn.addEventListener('click', () => openTeamView(id, name));
+  const nameBtn = el(toTeam ? 'button' : 'span', nameClass, name);
+  if (toTeam) nameBtn.addEventListener('click', () => openTeamView(id, name));
   const crest = teamLogo(id, name);
-  if (crest) {
+  if (crest && !toTeam) {
+    crest.alt = '';
+    crest.setAttribute('aria-hidden', 'true');
+  } else if (crest) {
     crest.addEventListener('click', () => openTeamView(id, name));
     crest.style.cursor = 'pointer';
     // The name button beside it is the control; the crest is a mouse extra.
@@ -168,7 +173,7 @@ function buildFixtureCard(fixture, stakes, report) {
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
   homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
-  const homeName = sideBlock(fixture.home, fixture.home_id, false);
+  const homeName = sideBlock(fixture.home, fixture.home_id, false, undefined, { toTeam: !fixture.match_id });
   homeSide.appendChild(homeName);
   matchup.appendChild(homeSide);
 
@@ -177,7 +182,7 @@ function buildFixtureCard(fixture, stakes, report) {
   matchup.appendChild(oddsCol);
 
   const awaySide = el('div', 'played-card__side played-card__side--away');
-  const awayName = sideBlock(fixture.away, fixture.away_id, true);
+  const awayName = sideBlock(fixture.away, fixture.away_id, true, undefined, { toTeam: !fixture.match_id });
   awaySide.appendChild(awayName);
   awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
   matchup.appendChild(awaySide);
@@ -258,9 +263,9 @@ function playedCard(match, ratingChanges) {
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
   homeSide.appendChild(ratingBlock(match.home_id));
-  homeSide.appendChild(sideBlock(match.home, match.home_id, false));
+  homeSide.appendChild(sideBlock(match.home, match.home_id, false, undefined, { toTeam: !match.match_id }));
   const awaySide = el('div', 'played-card__side played-card__side--away');
-  awaySide.appendChild(sideBlock(match.away, match.away_id, true));
+  awaySide.appendChild(sideBlock(match.away, match.away_id, true, undefined, { toTeam: !match.match_id }));
   awaySide.appendChild(ratingBlock(match.away_id));
   matchup.appendChild(homeSide);
   const score = el('div', 'played-card__score', `${match.home_goals}\u2013${match.away_goals}`);

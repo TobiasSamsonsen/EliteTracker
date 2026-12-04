@@ -632,13 +632,25 @@ function renderCompare(report) {
         card.appendChild(el('div', 'played-card__date', `${formatDate(m.date)} \u00b7 ${m.season}`));
         const matchup = el('div', 'played-card__matchup');
         const homeSide = el('div', 'played-card__side played-card__side--home');
-        homeSide.appendChild(sideBlock(m.home, m.home_id, false));
+        // The meeting opens its match (the match view links the clubs), not a club.
+        const toMatch = typeof openMeeting === 'function';
+        homeSide.appendChild(sideBlock(m.home, m.home_id, false, undefined, { toTeam: !toMatch }));
         matchup.appendChild(homeSide);
         matchup.appendChild(el('div', 'played-card__score', `${m.home_goals}\u2013${m.away_goals}`));
         const awaySide = el('div', 'played-card__side played-card__side--away');
-        awaySide.appendChild(sideBlock(m.away, m.away_id, true));
+        awaySide.appendChild(sideBlock(m.away, m.away_id, true, undefined, { toTeam: !toMatch }));
         matchup.appendChild(awaySide);
         card.appendChild(matchup);
+        if (toMatch) {
+          card.classList.add('is-match-link');
+          card.tabIndex = 0;
+          card.setAttribute('role', 'link');
+          card.title = t('match.open');
+          card.addEventListener('click', () => openMeeting(m));
+          card.addEventListener('keydown', (event) => {
+            if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMeeting(m); }
+          });
+        }
         list.appendChild(card);
       }
     };

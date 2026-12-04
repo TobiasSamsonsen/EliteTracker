@@ -1466,7 +1466,7 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
   const row = el('div', 'team-match');
   row.appendChild(el('span', 'team-match__date', formatDate(match.date)));
   row.appendChild(venueIcon(home, { className: 'team-match__venue' }));
-  const opponent = sideBlock(home ? match.away : match.home, home ? match.away_id : match.home_id, true, 'team-match__name');
+  const opponent = sideBlock(home ? match.away : match.home, home ? match.away_id : match.home_id, true, 'team-match__name', { toTeam: !match.match_id });
   opponent.classList.add('team-match__opponent');
   // The name and any stake dot share a box, so a narrow screen can stand the
   // crest beside both lines while the dot stays with the name.
