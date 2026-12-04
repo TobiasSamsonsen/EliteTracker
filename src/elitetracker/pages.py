@@ -161,6 +161,8 @@ def render_page(template: str, *, path: str, title: str, description: str, route
         page, r"<noscript>.*?</noscript>",
         f'<noscript><div class="shell"><h1>{esc(heading)}</h1><p>{esc(description)}</p>{list_html}'
         "<p>Slå på JavaScript for å se rating, tabeller og kampodds.</p></div></noscript>", "<noscript>")
+    # The template's own canonical and og:url are the front page's; each route states its own.
+    page = re.sub(r'<link rel="canonical" href="[^"]*">\n?|<meta property="og:url" content="[^"]*">\n?', "", page)
     head_extra = (
         f'<link rel="canonical" href="{SITE}{path}">\n'
         f'<meta property="og:url" content="{SITE}{path}">\n'
@@ -221,9 +223,12 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         league_path = "/" if slug == "eliteserien" else f"/{club_slug(league_name)}/"
         ordered = sorted(body["table"], key=lambda row: row["position"])
         if slug != "eliteserien":  # the first division is the front page, "/"
-            title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
+            try:  # a division's own search title, as app.js shows it
+                title = norwegian_copy(i18n_source, f"meta.title.{slug}").replace("{season}", str(season))
+            except KeyError:
+                title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
             description = (f"ELO-rating og simulert sluttplassering for {league_name} {season}: "
-                           "sjansen for opprykk og nedrykk, kampodds og alle sesonger siden 2015.")
+                           "tabell, sjansen for opprykk, kvalik og nedrykk, kampodds og alle sesonger siden 2015.")
             items = [f"{short_name(row['team'])} (Elo {_number(row['rating'])})" for row in ordered]
             put(league_path, title=title, description=description,
                 route={"league": slug}, heading=f"{league_name} {season}", items=items,
@@ -253,7 +258,11 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         name = norwegian_copy(i18n_source, f"explore.{item}.title")
         description = norwegian_copy(i18n_source, f"explore.{item}.desc")
         tool_links.append((f"/utforsk/{slug}/", name, f"explore.{item}.title"))
-        put(f"/utforsk/{slug}/", title=f"{name} — {first['league']['name']} {season} — EliteTracker",
+        try:  # a tool's own search title, as app.js shows it
+            tool_title = norwegian_copy(i18n_source, f"explore.{item}.seo").replace("{season}", str(season))
+        except KeyError:
+            tool_title = f"{name} — {first['league']['name']} {season} — EliteTracker"
+        put(f"/utforsk/{slug}/", title=tool_title,
             description=description, route={"view": "explore", "viz": item}, heading=name,
             jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
 
