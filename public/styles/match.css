@@ -80,7 +80,7 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas: ". away" "home cells";
+  grid-template-areas: ". away" "home cells" ". note";
   gap: 0.35rem 0.5rem;
   width: 100%;
   max-width: 256px;
@@ -89,6 +89,8 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-grid__axis--away { grid-area: away; padding-left: 1.6rem; }
 .match-grid__axis--home { grid-area: home; writing-mode: vertical-rl; transform: rotate(180deg); justify-content: flex-end; padding-bottom: 1.6rem; }
 .match-grid__axis--home .ui-ico { transform: rotate(180deg); }
+/* Under the cells, centred on the score columns (past the row heads). */
+.match-grid__note { grid-area: note; padding-left: 1.6rem; text-align: center; font-size: 0.75rem; color: var(--ink-faint); }
 .match-grid__cells { grid-area: cells; display: grid; grid-template-columns: 1.25rem repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .match-grid__head { display: grid; place-items: center; font-size: 0.6875rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .match-grid__cell {
@@ -96,12 +98,36 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
   display: grid; place-items: center;
   border-radius: 5px;
   font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--accent) var(--level, 0%), var(--panel-sunk));
+  background: color-mix(in srgb, var(--tone, var(--accent)) var(--level, 0%), var(--panel-sunk));
+  /* Each cell in its outcome's colour (the odds bar's) at a lightness set by
+     the chance alone (oklch), so a grey draw and a red or blue win of the same
+     chance read equally deep: --l0 at none, --l1 at the likeliest. */
+  --l0: 0.975; --l1: 0.44; --cs: 2.5;
+  background: oklch(from var(--tone, var(--accent)) calc(var(--l0) + (var(--l1) - var(--l0)) * var(--p, 0)) calc(c * min(1, var(--cs) * var(--p, 0))) h);
   color: var(--ink-muted);
 }
+:root[data-resolved-theme="dark"] .match-grid__cell { --l0: 0.26; --l1: 0.68; --cs: 1; }
+.match-grid__cell--home { --tone: var(--home); }
+.match-grid__cell--draw { --tone: var(--draw); }
+.match-grid__cell--away { --tone: var(--away); }
+.match-grid[data-colors="single"] .match-grid__cell { --tone: var(--accent); }
+/* The colour switch: two small icon buttons; the pressed one is lifted on the
+   panel instead of filled with the accent, which would swallow the icons'
+   blue. A taller invisible hit area keeps it easy to tap. */
+.match-card__head .match-grid-colors { margin-left: auto; align-self: center; padding: 2px; gap: 1px; border-radius: 7px; }
+.switch.match-grid-colors button { display: grid; place-items: center; min-height: 0; padding: 4px 6px; border-radius: 5px; }
+.match-grid-colors button::before { content: ""; position: absolute; inset: -10px -1px; }
+.match-grid-colors button .ui-ico { width: 14px; height: 14px; }
+.match-grid-colors button:not([aria-pressed="true"]) svg { opacity: 0.55; transition: opacity 0.15s var(--ease); }
+.match-grid-colors button:hover svg { opacity: 1; }
+.match-grid-colors button[aria-pressed="true"],
+.match-grid-colors .switch__thumb { background: var(--panel); box-shadow: 0 0 0 1px var(--rule-strong), 0 1px 2px rgb(0 0 0 / 0.08); border-radius: 5px; }
+.match-grid__cell.is-mid { color: var(--ink); }
 .match-grid__cell.is-strong { color: #fff; }
+:root[data-resolved-theme="dark"] .match-grid__cell.is-strong { color: #10171b; }
 .match-grid__cell.is-result { outline: 2px solid var(--ink); outline-offset: -2px; color: var(--ink); font-weight: 800; }
 .match-grid__cell.is-result.is-strong { color: #fff; }
+:root[data-resolved-theme="dark"] .match-grid__cell.is-result.is-strong { color: #10171b; }
 @media (max-width: 760px) { .match-grid { width: 100%; max-width: 256px; margin-inline: auto; } }
 
 /* The two sides: bars grow out from the middle, the leader's at full tone. */

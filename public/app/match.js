@@ -341,10 +341,34 @@ function matchXgCard(match, priced) {
    away side's across, each cell its chance; the final score outlined. */
 function matchGridCard(match, played, priced) {
   if (!priced) return null;
-  const card = matchCard(t('match.grid'), t(played ? 'match.gridPlayed' : 'match.gridPre'));
+  const card = matchCard(t('match.grid'));
   const N = 6;
-  const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
+  const colors = matchGridColors();
   const wrap = el('div', 'match-grid');
+  wrap.dataset.colors = colors;
+  // The cells in the outcomes' colours or all in the accent; kept per browser.
+  // Two small icons, each a 2x2 corner of the grid in its colours.
+  const pick = el('div', 'switch match-grid-colors');
+  pick.setAttribute('role', 'group');
+  pick.setAttribute('aria-label', t('match.gridColors'));
+  for (const value of ['multi', 'single']) {
+    const btn = el('button', '');
+    btn.type = 'button';
+    btn.title = t(`match.gridColors.${value}`);
+    btn.setAttribute('aria-label', btn.title);
+    btn.innerHTML = GRID_COLORS_ICONS[value];
+    btn.setAttribute('aria-pressed', String(colors === value));
+    btn.addEventListener('click', () => {
+      if (wrap.dataset.colors === value) return;
+      wrap.dataset.colors = value;
+      for (const other of pick.children) if (other.tagName === 'BUTTON') other.setAttribute('aria-pressed', String(other === btn));
+      try { localStorage.setItem(MATCH_GRID_COLORS_KEY, value); } catch { /* private window */ }
+      paintMatchGrid(card);
+    });
+    pick.appendChild(btn);
+  }
+  card.querySelector('.match-card__head').appendChild(pick);
+  const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
   wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--away'), `${match.away} →`, 12));
   const table = el('div', 'match-grid__cells');
   table.style.setProperty('--n', String(N));
@@ -355,9 +379,14 @@ function matchGridCard(match, played, priced) {
     for (let j = 0; j < N; j++) {
       const p = priced.grid[i][j];
       const level = max > 0 ? p / max : 0;
-      const cell = el('span', 'match-grid__cell', p >= 0.005 ? String(Math.round(p * 100)) : '');
+      const outcome = i > j ? 'home' : i === j ? 'draw' : 'away';
+      const cell = el('span', `match-grid__cell match-grid__cell--${outcome}`, p >= 0.005 ? String(Math.round(p * 100)) : '');
+      cell.dataset.outcome = outcome;
+      cell.dataset.p = level.toFixed(3);
       cell.style.setProperty('--level', `${Math.round(level * 85)}%`);
-      if (level > 0.55) cell.classList.add('is-strong');
+      cell.style.setProperty('--p', level.toFixed(3));
+      if (level > 0.3) cell.classList.add('is-mid');
+      if (level > 0.7) cell.classList.add('is-strong');
       if (played && match.home_goals === i && match.away_goals === j) cell.classList.add('is-result');
       cell.title = `${match.home} ${i}–${j} ${match.away}: ${pct(p, 1)}`;
       table.appendChild(cell);
@@ -365,6 +394,8 @@ function matchGridCard(match, played, priced) {
   }
   wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--home'), `↓ ${match.home}`, 12));
   wrap.appendChild(table);
+  // What the numbers are, centred under the cells.
+  wrap.appendChild(el('span', 'match-grid__note', t(played ? 'match.gridPlayed' : 'match.gridPre')));
   // Beside the grid (under it on a phone): the five likeliest scores as a
   // ranked list, each with a bar on the likeliest's scale.
   const top = [];
@@ -386,7 +417,160 @@ function matchGridCard(match, played, priced) {
   const body = el('div', 'match-grid-wrap');
   body.append(wrap, list);
   card.appendChild(body);
+  paintMatchGrid(card);
   return card;
+}
+
+const MATCH_GRID_COLORS_KEY = 'elitetracker-match-grid-colors';
+// A corner of the scoreline grid: draws on the diagonal, an away win above
+// it, a home win below; one colour fading off the likeliest for single.
+const gridIcon = (fills) => `<svg class="ui-ico" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" focusable="false">${
+  [[0, 0], [8, 0], [0, 8], [8, 8]].map(([x, y], k) => `<rect x="${x}" y="${y}" width="6" height="6" rx="1.5" style="${fills[k]}"/>`).join('')}</svg>`;
+const GRID_COLORS_ICONS = {
+  multi: gridIcon(['fill:var(--draw)', 'fill:var(--away)', 'fill:var(--home)', 'fill:var(--draw)']),
+  single: gridIcon(['fill:var(--accent)', 'fill:var(--accent);opacity:.55', 'fill:var(--accent);opacity:.55', 'fill:var(--accent);opacity:.3']),
+};
+function matchGridColors() {
+  try { return localStorage.getItem(MATCH_GRID_COLORS_KEY) === 'single' ? 'single' : 'multi'; } catch { return 'multi'; }
+}
+
+/* The grid's cells as the eye sees them. Strongly coloured red and blue look
+   lighter than a grey of the same measured lightness (the Helmholtz-Kohlrausch
+   effect), so each cell's CIELAB lightness L* is solved for so that its
+   equivalent lightness after Fairchild & Pirrotta (1991),
+     L** = L* + (2.5 - 0.025 L*) (0.116 |sin((h - 90) / 2)| + 0.085) C*,
+   runs evenly with the chance: from the panel's at none to GRID_TOP at the
+   likeliest, the same for a home win, a draw and an away win. The chroma
+   grows with the chance (all of it by 40 % of the likeliest in light mode,
+   only at the top in dark) and is cut to what sRGB can show at that L*.
+   Painted again when the theme changes; the CSS colour stays the fallback. */
+const GRID_TOP = { light: 42, dark: 62 };
+/* How much of the model's lift each outcome gets, per theme, at 25, 60 and
+   100 % of the likeliest (linear between, held flat outside). Measured by eye
+   on 2026-12-05 on a matching grid, each ring of red and blue turned until it
+   looked as bright as the grey draw cells in the same ring: the model's lift
+   is off for this red and blue, and differently at each strength of colour
+   (in dark mode the strongest cells even read darker than their measured
+   lightness). Draws keep the full lift, the grey they were matched against. */
+const HK_STRENGTH = {
+  light: { home: [1.06, 0.11, 0.54], draw: 1, away: [1.5, 0.39, 0.39] },
+  dark: { home: [-0.16, 0.23, 0.05], draw: 1, away: [0.41, 0.49, -0.15] },
+};
+const HK_RINGS = [0.25, 0.6, 1];
+/* The grey's own top, in equivalent-lightness points above GRID_TOP at the
+   likeliest, faded in from 60 % of it (by eye, 2026-12-05: the grey centre
+   looked a touch dark, in dark mode clearly so). Strength can't do this: the grey has almost no
+   chroma, so the model gives it next to no lift to take away. */
+const DRAW_TOP_LIFT = { light: 2, dark: 6 };
+function hkStrength(s, p) {
+  if (!Array.isArray(s)) return s;
+  if (p <= HK_RINGS[0]) return s[0];
+  for (let k = 1; k < HK_RINGS.length; k++) {
+    if (p <= HK_RINGS[k]) {
+      const t = (p - HK_RINGS[k - 1]) / (HK_RINGS[k] - HK_RINGS[k - 1]);
+      return s[k - 1] + (s[k] - s[k - 1]) * t;
+    }
+  }
+  return s[s.length - 1];
+}
+const lab = (() => {
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  const deg = Math.PI / 180;
+  function hexLinear(hex) {
+    const m = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+    return m ? [0, 2, 4].map((i) => lin(parseInt(m[1].slice(i, i + 2), 16) / 255)) : null;
+  }
+  // OKLCh (Björn Ottosson's OKLab) carries the colour: its hue holds steady
+  // as the lightness moves, where CIELAB's blue turns purple.
+  function oklch([r, g, b]) {
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787405 * b);
+    const A = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+    const B = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+    return { L: 0.2104542553 * l + 0.7936177850 * m - 0.0040720329 * s, C: Math.hypot(A, B), h: Math.atan2(B, A) / deg };
+  }
+  function linear(L, C, h) {
+    const A = C * Math.cos(h * deg), B = C * Math.sin(h * deg);
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+    const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+    const s = (L - 0.0894841775 * A - 1.2914855480 * B) ** 3;
+    return [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+      -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
+    ];
+  }
+  // CIELAB (D65) judges the lightness, since Fairchild & Pirrotta is fitted there.
+  function cielab([r, g, b]) {
+    const f = (t) => (t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116);
+    const fx = f((0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047);
+    const fy = f(0.2126729 * r + 0.7151522 * g + 0.0721750 * b);
+    const fz = f((0.0193339 * r + 0.1191920 * g + 0.9503041 * b) / 1.08883);
+    const a = 500 * (fx - fy), bb = 200 * (fy - fz);
+    return { L: 116 * fy - 16, C: Math.hypot(a, bb), h: Math.atan2(bb, a) / deg };
+  }
+  const equivalent = (rgb, strength = 1) => {
+    const { L, C, h } = cielab(rgb);
+    return L + strength * (2.5 - 0.025 * L) * (0.116 * Math.abs(Math.sin(((h - 90) / 2) * deg)) + 0.085) * C;
+  };
+  const fits = (rgb) => rgb.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
+  function maxChroma(L, h, want) {
+    if (fits(linear(L, want, h))) return want;
+    let lo = 0, hi = want;
+    for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; if (fits(linear(L, mid, h))) lo = mid; else hi = mid; }
+    return lo;
+  }
+  // The colour of hue `h` and (at most) chroma `want` whose equivalent lightness is `target`.
+  function solve(target, want, h, strength) {
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 24; k++) {
+      const mid = (lo + hi) / 2;
+      if (equivalent(linear(mid, maxChroma(mid, h, want), h), strength) < target) lo = mid; else hi = mid;
+    }
+    const L = (lo + hi) / 2;
+    return linear(L, maxChroma(L, h, want), h).map((v) => Math.min(1, Math.max(0, v)));
+  }
+  const css = (rgb) => `rgb(${rgb.map((v) => Math.round(255 * gam(v))).join(' ')})`;
+  const luminance = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return { hexLinear, oklch, cielab, solve, css, luminance };
+})();
+
+function paintMatchGrid(scope = document) {
+  const cells = scope.querySelectorAll('.match-grid__cell[data-p]');
+  if (!cells.length) return;
+  const style = getComputedStyle(document.documentElement);
+  const dark = document.documentElement.dataset.resolvedTheme === 'dark';
+  const panel = lab.hexLinear(style.getPropertyValue('--panel-sunk'));
+  const tones = {};
+  for (const name of ['home', 'draw', 'away', 'accent']) {
+    const rgb = lab.hexLinear(style.getPropertyValue(`--${name}`));
+    tones[name] = rgb && lab.oklch(rgb);
+  }
+  if (!panel || Object.values(tones).some((t) => !t)) return;
+  const bottom = lab.cielab(panel).L;
+  const top = GRID_TOP[dark ? 'dark' : 'light'];
+  const contrast = (y1, y2) => (Math.max(y1, y2) + 0.05) / (Math.min(y1, y2) + 0.05);
+  const inkY = lab.luminance(lab.hexLinear('#10171b'));
+  for (const cell of cells) {
+    const p = Number(cell.dataset.p);
+    // Single colour: every cell in the accent, the model's full lift.
+    const single = cell.closest('.match-grid')?.dataset.colors === 'single';
+    const tone = tones[single ? 'accent' : cell.dataset.outcome];
+    const lift = !single && cell.dataset.outcome === 'draw' ? DRAW_TOP_LIFT[dark ? 'dark' : 'light'] * Math.max(0, (p - 0.6) / 0.4) : 0;
+    const rgb = lab.solve(bottom + (top - bottom) * p + lift, tone.C * Math.min(1, (dark ? 1 : 2.5) * p), tone.h, single ? 1 : hkStrength(HK_STRENGTH[dark ? 'dark' : 'light'][cell.dataset.outcome], p));
+    cell.style.background = lab.css(rgb);
+    // From a third of the likeliest up, white or near-black, whichever reads better.
+    if (p >= 0.3) {
+      const y = lab.luminance(rgb);
+      cell.style.color = contrast(y, 1) >= contrast(y, inkY) ? '#fff' : '#10171b';
+    } else cell.style.removeProperty('color');
+  }
+}
+if (typeof MutationObserver !== 'undefined') {
+  new MutationObserver(() => paintMatchGrid())
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-resolved-theme'] });
 }
 
 /* Rating, attack, defence and points as two bars from the middle, and each
