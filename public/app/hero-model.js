@@ -414,6 +414,8 @@ function renderRace(report) {
     };
 
     if (first) {
+      // The leader's own matches left, not the league's.
+      const own = Math.max(0, (table.length - 1) * 2 - first.played);
       let sub = '';
       if (first.played > 0 && second) {
         const gap = first.points - second.points;
@@ -432,7 +434,7 @@ function renderRace(report) {
         cls: 'summary-card--leader',
         eyebrow: t(left ? 'hero.summary.leader' : 'hero.summary.champion'),
         dot: true,
-        meta: left > 0 ? t(left === 1 ? 'share.matchLeft' : 'share.matchesLeft', { n: left }) : '',
+        meta: left > 0 && own > 0 ? t(own === 1 ? 'share.matchLeft' : 'share.matchesLeft', { n: own }) : '',
         row: first,
         sub,
         valueEl: val,
