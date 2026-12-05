@@ -8,7 +8,7 @@ const EXPLORE_ITEMS = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin',
 const EXPLORE_REWIND = new Set(['attack', 'luck', 'referees', 'whatif', 'playoff']);
 
 function exploreThumb(id) {
-  const svg = svgEl('svg', { class: 'explore-card__thumb', viewBox: '0 0 160 90', 'aria-hidden': 'true' });
+  const svg = svgEl('svg', { class: 'explore-card__thumb', viewBox: '0 0 160 90', 'aria-hidden': 'true', 'data-tool': id });
   if (id === 'mountain') {
     // Horizon baseline + crisp layered Viridis/YlGnBu probability peak.
     svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 81, y2: 81 }));
@@ -158,28 +158,55 @@ function exploreThumb(id) {
   return svg;
 }
 
-/* Open a visualisation (or, with null, go back to the gallery). The card's
-   thumbnail grows into the view it opens, and the view shrinks back into its
-   card on the way back: one shared view-transition name, on the thumbnail
-   before and the view after (or the other way round). The mountain fills the
-   window, so the thumbnail grows to the window. The others run long down the
-   page, so it grows only to the panel's width, in its own 16:9 shape, at the
-   top of the view: a box laid there for the move (.explore-morph) and taken
-   away after it. */
-function openExplore(id) {
+/* Open a visualisation (or, with null, go back to the gallery). From the
+   gallery the tool opens out of its card's thumbnail and Back closes it into
+   that thumbnail again, as a match opens out of its card (runExploreWindow);
+   from one tool to the next the page slides the way the switcher runs. */
+const galleryThumb = (item) => shownCard(document.querySelector(`#content .explore-card[data-item="${item}"] .explore-card__thumb`));
+/* The tool's draw: some load their script or data first, and a picture taken before they are done
+   would open a half-drawn view whose rest pops in after the move. The transition waits for the draw
+   (and a frame for the mountain's canvas), but no longer than EXPLORE_SETTLE_MS. */
+const EXPLORE_SETTLE_MS = 800;
+let exploreDrawn = Promise.resolve();
+function exploreSettled() {
+  const drawn = exploreDrawn.catch(() => {}).then(() => new Promise((done) => {
+    requestAnimationFrame(() => done());
+    setTimeout(done, 50);
+  }));
+  return Promise.race([drawn, new Promise((done) => setTimeout(done, EXPLORE_SETTLE_MS))]);
+}
+/* A tool opened from a card of its own elsewhere (a thumbnail on Overview, Matches, a club's or a
+   match's page, or an Overview race card; openTool), or the Ladder from Overview's movers card (openCardView),
+   grows out of it, and Back to that page closes it into the same one, found by its place among that
+   page's cards for it (each carries data-tool). */
+let toolOpenedFrom = null;
+const toolThumbs = (item) => [...document.querySelectorAll(`#content [data-tool="${item}"]`)];
+// The card a pressed link stands for: the link itself, the thumbnail in it, or the card it heads.
+const toolCardOf = (origin) => (!origin?.matches ? null
+  : origin.matches('[data-tool]') ? origin : origin.querySelector('[data-tool]') || origin.closest('[data-tool]'));
+function toolThumbOnPage(item) {
+  const from = toolOpenedFrom;
+  if (!from || from.id !== item || from.view !== state.activeView) return null;
+  return shownCard(toolThumbs(item)[from.index]);
+}
+function runExploreWindow(item, opening, update, origin = null) {
+  const drawn = () => {
+    update();
+    return opening ? exploreSettled() : undefined;
+  };
+  runWindowTransition(opening, drawn, {
+    from: opening ? (shownCard(origin) || galleryThumb(item)) : viewSection('explore'),
+    find: () => (opening ? viewSection('explore') : (galleryThumb(item) || toolThumbOnPage(item))),
+    fallback: 'explore',
+  });
+}
+function openExplore(id, origin = null) {
   const from = state.exploreItem;
   const update = () => {
     state.exploreItem = id;
     if (id === 'whatif') { state.whatIfWeek = null; state.whatIfView = 'week'; }
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
-  };
-  const thumb = (item) => document.querySelector(`.explore-card[data-item="${item}"] .explore-card__thumb`);
-  const view = (item) => {
-    if (item === 'mountain') return $('.mountain');
-    const box = el('div', 'explore-morph');
-    $('#explore-body').prepend(box);
-    return box;
   };
   if (from && id && from !== id) {
     if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -189,29 +216,17 @@ function openExplore(id) {
     const root = document.documentElement;
     root.style.setProperty('--view-scroll', `${window.scrollY}px`);
     root.style.setProperty('--view-dir', String(EXPLORE_ITEMS.indexOf(id) > EXPLORE_ITEMS.indexOf(from) ? 1 : -1));
-    document.startViewTransition(update);
+    document.startViewTransition(() => {
+      update();
+      return exploreSettled();
+    });
     return;
   }
-  const before = id ? thumb(id) : from && view(from);
-  if (!before || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (!id && !from) {
     update();
     return;
   }
-  const root = document.documentElement;
-  root.style.setProperty('--view-scroll', `${window.scrollY}px`);
-  root.dataset.transition = 'explore';
-  before.style.viewTransitionName = 'explore-open';
-  let after = null;
-  document.startViewTransition(() => {
-    before.style.viewTransitionName = '';
-    update();
-    after = id ? view(id) : thumb(from);
-    if (after) after.style.viewTransitionName = 'explore-open';
-  }).finished.finally(() => {
-    if (after) after.style.viewTransitionName = '';
-    if (after?.classList.contains('explore-morph')) after.remove();
-    delete root.dataset.transition;
-  });
+  runExploreWindow(id || from, Boolean(id), update, origin);
 }
 
 const EXPLORE_SCRIPTS = {
@@ -232,6 +247,7 @@ function renderExplore(report) {
   back.hidden = !item;
   back.onclick = () => goBackOr(() => openExplore(null));
   const body = $('#explore-body');
+  exploreDrawn = Promise.resolve();
   if (item !== 'mountain' && typeof mountainStop === 'function') mountainStop();
   if (item !== 'whatif') whatIfLeave();
 
@@ -296,11 +312,11 @@ function renderExplore(report) {
   if (item === 'attack') return renderAttackMap(report, body);
   if (item === 'whatif') return renderWhatIf(report, body);
   if (item && EXPLORE_SCRIPTS[item]) {
-    if (ready[item]()) return drawItem(item);
+    if (ready[item]()) return (exploreDrawn = Promise.resolve(drawItem(item)));
     const token = ++exploreLoadToken;
     body.replaceChildren(el('p', 'explore-empty', t('status.loading')));
-    loadScriptsInOrder(EXPLORE_SCRIPTS[item]).then(() => {
-      if (token === exploreLoadToken && state.activeView === 'explore' && state.exploreItem === item) drawItem(item);
+    exploreDrawn = loadScriptsInOrder(EXPLORE_SCRIPTS[item]).then(() => {
+      if (token === exploreLoadToken && state.activeView === 'explore' && state.exploreItem === item) return drawItem(item);
     }).catch((error) => {
       if (token !== exploreLoadToken) return;
       console.warn(`[Explore] ${item} could not load`, error);
@@ -324,7 +340,7 @@ function renderExplore(report) {
     if (interactive.has(id)) titleRow.appendChild(el('span', 'explore-card__badge', t('explore.badge.interactive')));
     card.appendChild(titleRow);
     card.appendChild(el('span', 'explore-card__desc', t(`explore.${id}.desc`)));
-    card.addEventListener('click', () => openExplore(id));
+    card.addEventListener('click', () => { toolOpenedFrom = null; openExplore(id); });
     gallery.appendChild(card);
   }
   body.replaceChildren(gallery);

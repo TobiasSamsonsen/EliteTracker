@@ -340,7 +340,7 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
       id: 'whatif',
       label: t('team.hub.whatif'),
       short: t('explore.whatif.short'),
-      go: () => openTool('whatif'),
+      go: (event) => openTool('whatif', event?.currentTarget),
     });
   }
   if (hasUpcoming) {
@@ -355,13 +355,13 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
     id: 'races',
     label: t('team.hub.races'),
     short: t('explore.races.short'),
-    go: () => openTool('races'),
+    go: (event) => openTool('races', event?.currentTarget),
   });
   links.push({
     id: 'luck',
     label: t('team.hub.luck'),
     short: t('explore.luck.short'),
-    go: () => openTool('luck'),
+    go: (event) => openTool('luck', event?.currentTarget),
   });
   if (!links.length) return;
   const hub = el('nav', 'team-hub');

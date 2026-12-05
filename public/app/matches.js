@@ -346,7 +346,7 @@ function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
       }
       list.appendChild(makeTool('predict', t('predict.title'), short, () => openPredict('matches')));
     }
-    list.appendChild(makeTool('whatif', t('explore.whatif.title'), t('explore.whatif.short'), () => openTool('whatif')));
+    list.appendChild(makeTool('whatif', t('explore.whatif.title'), t('explore.whatif.short'), (event) => openTool('whatif', event.currentTarget)));
     card.appendChild(list);
     aside.appendChild(card);
   }

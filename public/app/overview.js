@@ -117,10 +117,10 @@ function openDivisionView(slug, view, tableView) {
 }
 
 /* A race card opens the race lines of its division, on that race. */
-function openRaceLines(slug, band) {
+function openRaceLines(slug, band, origin = null) {
   showDivision(slug);
   state.raceBand = band.label;
-  openTool('races');
+  openTool('races', origin);
 }
 
 /* A club as a button: its crest and name, opening its page. */
@@ -219,7 +219,9 @@ function overviewRaceCard(report, { band, ranked }, finished) {
   const withPlayoff = ranked.some(({ row }) => bandWithPlayoff(row, band, slug));
   const pending = finished && ranked.some(({ chance }) => chance < 0.999);
   const caption = pending ? t('overview.inPlayoff') : !finished && withPlayoff ? t('overview.playoffIncluded') : '';
-  const head = overviewCardHead(bandName(band), caption, () => openRaceLines(slug, band));
+  // The card is the Races tool's (data-tool): the tool opens out of it (openTool).
+  card.dataset.tool = 'races';
+  const head = overviewCardHead(bandName(band), caption, (event) => openRaceLines(slug, band, event.currentTarget));
   // The race as a picture (share.js), as the title race has it.
   head.append(shareButton({
     title: () => `${bandName(band)} · ${report.league.name} ${report.league.season}`,
@@ -277,7 +279,8 @@ function overviewTitleCard(report, { band, ranked }) {
   card.style.setProperty('--band-color', bandColor(band, report.table.length));
   const leaderTint = ranked[0]?.row && typeof clubAccent === 'function' ? clubAccent(ranked[0].row.team_id) : null;
   if (leaderTint) card.style.setProperty('--leader-tint', leaderTint);
-  const head = overviewCardHead(t('hero.race.title'), '', () => openRaceLines(slug, band));
+  card.dataset.tool = 'races';
+  const head = overviewCardHead(t('hero.race.title'), '', (event) => openRaceLines(slug, band, event.currentTarget));
   // The title race as a picture (share.js), or the overview's link, at the
   // head's right.
   head.append(shareButton({
@@ -447,7 +450,12 @@ function overviewMovers(report) {
   const movers = heroMovers(report);
   if (!movers) return null;
   const card = el('div', 'overview-card overview-race overview-movers');
-  card.appendChild(overviewCardHead(t('overview.moversTitle'), t('overview.moversCaption'), () => openDivisionView(report.league.slug, 'ladder')));
+  // The card is the Ladder's (data-tool): the Ladder opens out of it (openCardView).
+  card.dataset.tool = 'ladder';
+  card.appendChild(overviewCardHead(t('overview.moversTitle'), t('overview.moversCaption'), (event) => {
+    showDivision(report.league.slug);
+    openCardView('ladder', event.currentTarget);
+  }));
   const list = el('ol', 'overview-race__list');
   for (const item of movers.items) {
     const li = el('li', 'overview-race__club overview-movers__club');
@@ -1149,7 +1157,7 @@ function overviewTools() {
     const text = el('span', 'overview-tool__text');
     text.append(el('span', 'overview-tool__title', t(`explore.${id}.title`)), el('span', 'overview-tool__desc', t(`explore.${id}.desc`)));
     tool.append(exploreThumb(id), text);
-    tool.addEventListener('click', () => openTool(id));
+    tool.addEventListener('click', (event) => openTool(id, event.currentTarget));
     strip.appendChild(tool);
   }
   tools.append(head, strip);
@@ -1211,7 +1219,7 @@ function renderToolLinks(report) {
         const copy = view ? id : `explore.${id}`;
         const tool = el('button', 'overview-tool');
         tool.type = 'button';
-        if (view) tool.addEventListener('click', () => switchView(id));
+        if (view) tool.addEventListener('click', (event) => openCardView(id, event.currentTarget));
         else tool.dataset.openTool = id;
         const text = el('span', 'overview-tool__text');
         // The phone's pills show a short line in place of the description.

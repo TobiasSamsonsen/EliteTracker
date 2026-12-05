@@ -491,11 +491,23 @@ function setMobileDrillBar(config) {
 }
 
 /* The links on Matches and Table into the Explore tools. */
-function openTool(id) {
+/* `origin`: the link pressed; a thumbnail in it is what the tool grows out of and closes back into. */
+function openTool(id, origin = null) {
   if (anim.playing) animStop();
+  const card = toolCardOf(origin);
+  const index = card ? toolThumbs(id).indexOf(card) : -1;
+  toolOpenedFrom = index >= 0 ? { id, view: state.activeView, index } : null;
   state.activeView = 'explore';
   markActiveView();
-  openExplore(id);
+  openExplore(id, index >= 0 ? card : null);
+}
+
+/* A view opened from a card of its own (the Ladder from Overview's movers card) opens out of it as a tool does. */
+function openCardView(view, origin = null) {
+  const card = toolCardOf(origin);
+  const index = card ? toolThumbs(view).indexOf(card) : -1;
+  toolOpenedFrom = index >= 0 ? { id: view, view: state.activeView, index } : null;
+  switchView(view, { card: index >= 0 ? card : null });
 }
 
 /* Marker colour for a qualification band.
@@ -1023,39 +1035,71 @@ function runTeamTransition(kind, update) {
   });
 }
 
-/* Into and out of a match: the match view grows out of the card pressed and shrinks back into that
-   card on the page returned to. A window clipped to the card's box opens to the whole view as the
-   page behind fades; closing runs it the other way, the match view above the page (see "A match
-   opens out of its card"). The card is the one handed in, else the one on the page carrying the
-   match's data-match-open, else the point last pressed; with none on screen the view drills
-   sideways as before. */
-let lastPress = null;
-function matchCardRect(node) {
+/* A card opening into a whole view, after Android 12's app launch (a container transform): the card
+   pressed is a window that grows to the whole view, the view inside it scaled to the window's width
+   and cropped below, coming in over the card's own picture as the page behind recedes; Back runs it
+   the other way, the window shrinking into the card on the page returned to as that page comes
+   forward. The card and the view's section carry one view-transition-name (card-window), the card on
+   one side of the swap and the section on the other, and animateWindow drives the window's box, both
+   pictures and the page behind (see "A card opens into its view"). A match opens out of its card
+   (runMatchTransition), an Explore tool out of its thumbnail (runExploreWindow). */
+const WINDOW_OPEN = { duration: 450, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+const WINDOW_CLOSE = { duration: 380, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+const WINDOW_RECEDE = 0.94;
+function shownCard(node) {
   if (!node?.isConnected) return null;
   const r = node.getBoundingClientRect();
-  if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return null;
-  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, radius: parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0 };
+  return r.width && r.height && r.bottom > 0 && r.top < window.innerHeight ? node : null;
 }
+/* A match can have more than one card on a page (the match of the week and its row in the list): the
+   one opened from is remembered by its place among them, so closing goes back into that one, or, with
+   it on the page but off screen, into none. */
+let matchOpenedFrom = null;
+const matchCards = (id) => [...document.querySelectorAll(`#content [data-match-open="${CSS.escape(String(id))}"]`)];
 function matchCardOnPage(id) {
   if (!id) return null;
-  for (const node of document.querySelectorAll(`#content [data-match-open="${CSS.escape(String(id))}"]`)) {
-    const rect = matchCardRect(node);
-    if (rect) return rect;
+  const cards = matchCards(id);
+  if (matchOpenedFrom?.id === String(id) && cards[matchOpenedFrom.index]) return shownCard(cards[matchOpenedFrom.index]);
+  return cards.find(shownCard) || null;
+}
+const viewSection = (name) => shownCard(document.querySelector(`#content [data-section="${name}"]`));
+function animateWindow(opening, { card, view, radius, before, after }) {
+  const html = document.documentElement;
+  const vh = window.innerHeight;
+  const timing = opening ? WINDOW_OPEN : WINDOW_CLOSE;
+  const run = (pseudo, keyframes, opts) => html.animate(keyframes, { ...timing, fill: 'both', pseudoElement: pseudo, ...opts });
+  const fade = (pseudo, keyframes) => run(pseudo, keyframes, { easing: 'linear' });
+  // The window ends (or starts) as the part of the view on screen, never the whole page-tall view.
+  const shown = { left: view.left, right: view.right, top: Math.max(view.top, 0), bottom: Math.min(view.bottom, vh) };
+  const [a, b] = opening ? [card, shown] : [shown, card];
+  const box = (r, rad) => ({ transform: `translate(${r.left}px, ${r.top}px)`, width: `${r.right - r.left}px`, height: `${r.bottom - r.top}px`, borderRadius: `${rad}px` });
+  run('::view-transition-group(card-window)', [box(a, opening ? radius : 0), box(b, opening ? 0 : radius)]);
+  // The view fills the window's width; scrolled, its part above the screen stays above the window.
+  const hidden = shown.top - view.top;
+  const lift = (r) => ({ transform: `translateY(${-hidden * (r.right - r.left) / (view.right - view.left)}px)` });
+  const viewPic = `::view-transition-${opening ? 'new' : 'old'}(card-window)`;
+  const cardPic = `::view-transition-${opening ? 'old' : 'new'}(card-window)`;
+  run(viewPic, [lift(a), lift(b)]);
+  // The page behind recedes about the middle of the screen (its picture's top stands where the page's did).
+  const recede = (top) => ({ transformOrigin: `50% ${vh / 2 - top}px` });
+  if (opening) {
+    // The view (above the card in the window, on the page colour) comes in over the card, which stays.
+    fade(viewPic, [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1 }]);
+    run('::view-transition-old(content)', [{ ...recede(before.top), transform: 'scale(1)' }, { ...recede(before.top), transform: `scale(${WINDOW_RECEDE})` }]);
+    fade('::view-transition-old(content)', [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }]);
+    fade('::view-transition-new(content)', [{ opacity: 0 }, { opacity: 0, offset: 0.6 }, { opacity: 1 }]);
+  } else {
+    // The card (above the view) comes in as the window nears its size; the view goes only once it is covered.
+    fade(cardPic, [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.75 }, { opacity: 1 }]);
+    fade(viewPic, [{ opacity: 1 }, { opacity: 1, offset: 0.9 }, { opacity: 0 }]);
+    run('::view-transition-new(content)', [{ ...recede(after.top), transform: `scale(${WINDOW_RECEDE})` }, { ...recede(after.top), transform: 'scale(1)' }]);
+    fade('::view-transition-old(content)', [{ opacity: 1 }, { opacity: 0, offset: 0.2 }, { opacity: 0 }]);
   }
-  return null;
 }
-function pressRect() {
-  if (!lastPress || performance.now() - lastPress.at > 1500) return null;
-  const s = 24;
-  return { left: lastPress.x - s, top: lastPress.y - s, right: lastPress.x + s, bottom: lastPress.y + s, radius: s };
-}
-// The card as seen from a picture of #content standing at `box`: its insets from the picture's edges,
-// set as --mo-{which}-t/r/b/l for the window's mask.
-function setCardInsets(root, which, card, box) {
-  const insets = { t: card.top - box.top, r: box.right - card.right, b: box.bottom - card.bottom, l: card.left - box.left };
-  for (const [side, px] of Object.entries(insets)) root.style.setProperty(`--mo-${which}-${side}`, `${px}px`);
-}
-function runMatchTransition(kind, update, { origin = null, matchId = null } = {}) {
+/* `from`: what is named on the side being left (the card opening, the view's section closing);
+   `find`: the same on the side arrived at, after the update. With either missing the page takes
+   the `fallback` transition (a data-transition value) instead. */
+function runWindowTransition(opening, update, { from = null, find = () => null, fallback } = {}) {
   if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     update();
     return;
@@ -1063,20 +1107,58 @@ function runMatchTransition(kind, update, { origin = null, matchId = null } = {}
   const root = document.documentElement;
   const content = $('#content');
   const before = content.getBoundingClientRect();
-  const from = kind === 'match-in' ? (matchCardRect(origin) || matchCardOnPage(matchId) || pressRect()) : null;
+  const oldNode = shownCard(from);
+  const oldBox = oldNode?.getBoundingClientRect();
+  // Read now: the draw may take the card off the page.
+  const cardRadius = (node) => parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
+  const openRadius = opening && oldNode ? cardRadius(oldNode) : 0;
+  if (oldNode) oldNode.style.viewTransitionName = 'card-window';
   root.style.setProperty('--view-scroll', `${window.scrollY}px`);
-  root.dataset.transition = kind === 'match-in' ? 'drill-in' : 'drill-out';
-  document.startViewTransition(() => {
-    update();
+  if (fallback) root.dataset.transition = fallback;
+  else delete root.dataset.transition;
+  let newNode = null;
+  let frame = null;
+  const transition = document.startViewTransition(async () => {
+    if (oldNode) oldNode.style.viewTransitionName = '';
+    // An update may hand back a promise of its draw (an Explore tool loading): the pictures wait for it.
+    await update();
     const after = content.getBoundingClientRect();
     // The old picture stands where the old page stood, however far the new one is scrolled.
     root.style.setProperty('--view-scroll', `${after.top - before.top}px`);
-    const card = from || (kind === 'match-out' ? matchCardOnPage(matchId) : null);
-    if (!card) return;
-    setCardInsets(root, 'old', card, before);
-    setCardInsets(root, 'new', card, after);
-    root.dataset.transition = kind;
-  }).finished.finally(() => { delete root.dataset.transition; });
+    if (!oldNode) return;
+    newNode = find();
+    if (!newNode) return;
+    newNode.style.viewTransitionName = 'card-window';
+    const newBox = newNode.getBoundingClientRect();
+    frame = {
+      card: opening ? oldBox : newBox,
+      view: opening ? newBox : oldBox,
+      radius: opening ? openRadius : cardRadius(newNode),
+      before,
+      after,
+    };
+    root.dataset.transition = opening ? 'window-in' : 'window-out';
+  });
+  transition.ready.then(() => { if (frame) animateWindow(opening, frame); }).catch(() => {});
+  transition.finished.finally(() => {
+    if (newNode) newNode.style.viewTransitionName = '';
+    delete root.dataset.transition;
+  });
+}
+/* Into and out of a match: out of the card pressed (else the one on the page carrying the match's
+   data-match-open) and back into it; with none on screen the view drills sideways. */
+function runMatchTransition(kind, update, { origin = null, matchId = null } = {}) {
+  const opening = kind === 'match-in';
+  if (opening) {
+    const card = shownCard(origin) || matchCardOnPage(matchId);
+    const index = card && matchId ? matchCards(matchId).indexOf(card) : -1;
+    matchOpenedFrom = index >= 0 ? { id: String(matchId), index } : null;
+  }
+  runWindowTransition(opening, update, {
+    from: opening ? (shownCard(origin) || matchCardOnPage(matchId)) : viewSection('match'),
+    find: () => (opening ? viewSection('match') : matchCardOnPage(matchId)),
+    fallback: opening ? 'drill-in' : 'drill-out',
+  });
 }
 
 // Switch the active view: shared by top-strip/bar clicks and the bar swipe.
@@ -1093,7 +1175,7 @@ function openPredict(from, focus = null) {
   switchView('predict');
 }
 
-function switchView(view, { dir, origin } = {}) {
+function switchView(view, { dir, origin, card } = {}) {
   closeSheet({ instant: true });
   if (anim.playing && view !== state.activeView) animStop();
   const order = VIEW_ORDER;
@@ -1112,6 +1194,10 @@ function switchView(view, { dir, origin } = {}) {
     hideTooltip();
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
+  if (card && view !== state.activeView) {
+    runWindowTransition(true, update, { from: card, find: () => viewSection(view), fallback: 'explore' });
+    return;
+  }
   if (state.activeView === 'team' && view !== 'team' && view !== 'match') {
     runTeamTransition('team-out', update);
     return;
@@ -1379,14 +1465,10 @@ function wire() {
 
   document.addEventListener('click', (event) => {
     const link = event.target.closest('[data-open-tool]');
-    if (link) openTool(link.dataset.openTool);
+    if (link) openTool(link.dataset.openTool, link);
   });
 
   window.addEventListener('popstate', (event) => restoreFromAddress(event.state, event.hasUAVisualTransition));
-  // Where the reader last pressed: a match opened with no card to grow from grows from there.
-  document.addEventListener('pointerdown', (event) => {
-    lastPress = { x: event.clientX, y: event.clientY, at: performance.now() };
-  }, { capture: true, passive: true });
 }
 
 /* Back and Forward: the page the address names. A popup or sheet open over the page closes first (Back
@@ -1432,10 +1514,26 @@ function restoreFromAddress(entry, uaTransition = false) {
     if (state.activeView !== 'team' || !state.teamFocusId) render();
     window.scrollTo({ top: (entry && entry.y) || 0, behavior: 'instant' });
   };
+  // An Explore tool opened from or closed to the gallery (not one tool to another).
+  const nextPage = pageParams();
+  const wasTool = state.activeView === 'explore' ? state.exploreItem : null;
+  const nextTool = nextPage.get('view') === 'explore' && EXPLORE_ITEMS.includes(nextPage.get('viz')) ? nextPage.get('viz') : null;
+  const toolStep = state.activeView === 'explore' && nextPage.get('view') === 'explore' && !wasTool !== !nextTool;
+  // Back from a tool (or the Ladder) to the page whose card it was opened from.
+  const leaving = state.activeView === 'explore' ? wasTool : state.activeView;
+  const toolBack = Boolean(leaving) && toolOpenedFrom?.id === leaving && (nextPage.get('view') || '') !== state.activeView;
   const go = (animate = true) => {
+    if (toolBack) {
+      if (!animate || uaTransition) doRestore();
+      else if (wasTool) runExploreWindow(wasTool, false, doRestore);
+      else runWindowTransition(false, doRestore, { from: viewSection(leaving), find: () => toolThumbOnPage(leaving), fallback: 'explore' });
     // A match grows from and shrinks into its card, the club's page included.
-    if (wasMatch !== nextIsMatch) {
+    } else if (wasMatch !== nextIsMatch) {
       if (animate && !uaTransition) runMatchTransition(wasMatch ? 'match-out' : 'match-in', doRestore, { matchId });
+      else doRestore();
+    } else if (toolStep) {
+      // An Explore tool grows from and shrinks into its thumbnail.
+      if (animate && !uaTransition) runExploreWindow(wasTool || nextTool, Boolean(nextTool), doRestore);
       else doRestore();
     } else if (wasTeam !== nextIsTeam) runTeamTransition(wasTeam ? 'team-out' : 'team-in', doRestore);
     else doRestore();

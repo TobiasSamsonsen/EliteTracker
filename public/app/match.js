@@ -182,7 +182,10 @@ function matchHeader(report, match, played, priced) {
   const board = el('div', 'match-head__board');
   const mid = el('div', 'match-head__mid');
   if (played) {
-    mid.appendChild(el('div', 'match-head__score', `${match.home_goals}–${match.away_goals}`));
+    // The dash in a span of its own, as on the match of the week: the tight tracking pressed it against the goals.
+    const score = el('div', 'match-head__score', String(match.home_goals));
+    score.append(el('span', 'match-head__dash', '–'), String(match.away_goals));
+    mid.appendChild(score);
     mid.appendChild(el('div', 'match-head__sub', match.xg ? `${t('match.fulltime')} · xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}` : t('match.fulltime')));
   } else {
     mid.appendChild(el('div', 'match-head__time', match.time || '–'));
@@ -608,7 +611,7 @@ function matchLinksCard(report, match, played) {
     if (crest) well.appendChild(crest);
     return well;
   };
-  link(thumb('whatif'), t('match.link.whatif'), t('explore.whatif.short'), () => openTool('whatif'));
+  link(thumb('whatif'), t('match.link.whatif'), t('explore.whatif.short'), (event) => openTool('whatif', event.currentTarget));
   const homeRow = report.table.find((r) => String(r.team_id) === String(match.home_id));
   const compareThumb = typeof buildCompareThumb === 'function'
     ? buildCompareThumb(match.home_id, match.home, { team_id: match.away_id, team: match.away, rating: report.table.find((r) => String(r.team_id) === String(match.away_id))?.rating }, homeRow, report)
