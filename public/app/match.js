@@ -776,7 +776,8 @@ function matchH2hCard(match) {
    page, the two crests over the odds for Compare). */
 function matchLinksCard(report, match, played) {
   const card = matchCard(t('match.links'), '');
-  const list = el('nav', 'matches-side-card__list match-links');
+  card.classList.add('match-links-card');
+  const list = el('nav', 'match-links');
   const link = (thumb, title, short, onClick) => {
     const b = el('button', 'overview-tool');
     b.type = 'button';
@@ -1129,13 +1130,13 @@ function renderMatchView() {
     played ? matchXgCard(match, priced) : null,
     matchGridCard(match, played, priced),
     matchCompareCard(report, match),
+    matchLinksCard(report, match, played),
   ].filter(Boolean));
   side.append(...[
     matchWhoCard(report, match, played),
     matchStakesCard(report, match, played),
     matchRefereeCard(report, match, played, priced),
     matchH2hCard(match),
-    matchLinksCard(report, match, played),
   ].filter(Boolean));
   const split = el('div', 'match-split');
   split.append(main, side);
