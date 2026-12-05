@@ -989,6 +989,19 @@ function fillPredictOffseason(card) {
   return true;
 }
 
+/* The signed-in card appears after its read, above the rest of the Overview. Back to a scrolled Overview
+   (from a match, say) the scroll is already restored by then, so the page would jump down by the card's
+   height: when the card lands above the viewport, the scroll moves by what the content below it moved
+   (nothing when the browser's own scroll anchoring has already done it). */
+function revealPredictCard(card) {
+  const anchor = card.nextElementSibling || card.parentElement;
+  const before = anchor && window.scrollY > 0 ? anchor.getBoundingClientRect().top : null;
+  card.hidden = false;
+  if (before === null || card.getBoundingClientRect().top >= 0) return;
+  const shift = anchor.getBoundingClientRect().top - before;
+  if (shift) window.scrollBy({ top: shift, behavior: 'instant' });
+}
+
 function overviewPredict() {
   const card = el('div', 'overview-card overview-race overview-predict');
   if (!hasPredictSession()) return !predictInviteResting() && (fillPredictInvite(card) || fillPredictOffseason(card)) ? card : null;
@@ -1063,7 +1076,7 @@ function overviewPredict() {
       // What comes next between seasons: the table game, with next season's fixtures.
       body.appendChild(el('p', 'overview-predict__sub overview-predict__next', t('overview.predict.offNext', { season: season.season + 1 })));
       card.appendChild(body);
-      card.hidden = false;
+      revealPredictCard(card);
       return;
     }
     // Right: your place on the season board, then what the last scored round came to.
@@ -1095,7 +1108,7 @@ function overviewPredict() {
       side.appendChild(result);
     }
     if (side.children.length) card.appendChild(side);
-    card.hidden = false;
+    revealPredictCard(card);
   }).catch(() => { /* the card is a convenience: no card */ });
   return card;
 }
