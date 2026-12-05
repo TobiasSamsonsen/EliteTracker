@@ -2232,6 +2232,17 @@ button.played-card__team-name:hover { text-decoration: underline; }
   flex-shrink: 0;
 }
 
+/* Beside the name (wider than a phone), the rating stands on the name's
+   baseline: centred, the smaller figure sat a pixel or two high. The name's
+   line is the crest's height, so it stays centred on the crest, and so does
+   a decisive dot. */
+@media (min-width: 761px) {
+  .played-card__side > :is(.played-card__rating-value, .played-card__rating, .played-card__team) { align-self: baseline; }
+  .played-card__team { align-items: baseline; }
+  .played-card__team > .team-logo { align-self: center; }
+  .played-card__team > .played-card__team-name { line-height: 22px; }
+}
+
 /* Rating block on the outside */
 .played-card__rating {
   display: flex;
