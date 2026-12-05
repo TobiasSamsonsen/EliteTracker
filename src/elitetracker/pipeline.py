@@ -1696,6 +1696,9 @@ def _results_payload(
             "home_goals": match.home_goals,
             "away_goals": match.away_goals,
         }
+        # The kick-off, beside the date in the match view; left out where none was published.
+        if match.time:
+            result["time"] = match.time
         # Shown under the score so a rating move reads against the chances as
         # well as the result; left out where the match has no xG.
         shots = shots_of.get(match.match_id)

@@ -156,7 +156,8 @@ function matchHeader(report, match, played, priced) {
   const matchShare = shareButton({ title: `${match.home} – ${match.away}` });
   top.append(back, el('span', 'match-head__title', title), matchShare);
   head.appendChild(top);
-  head.appendChild(el('div', 'match-head__date', longDate(match.date) + (!played && match.time ? ` · ${match.time}` : '')));
+  // The kick-off once: between the clubs before the match, beside the date after it (the score takes the middle).
+  head.appendChild(el('div', 'match-head__date', longDate(match.date) + (played && match.time ? ` · ${match.time}` : '')));
 
   const changes = played ? buildRatingChanges(state.careers) : null;
   const row = (id) => report.table.find((r) => String(r.team_id) === String(id));
