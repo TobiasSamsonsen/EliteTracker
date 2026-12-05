@@ -53,7 +53,15 @@ def seasons_on_disk(out_dir: Path) -> list[int]:
     return sorted(found)
 
 
-def write_timelines(out_dir: Path, rebuilt: set[int]) -> list[str]:
+def _public(payload: Any, root: Path | None) -> Any:
+    """The site's own ids (public_ids.py): the reports on disk carry them already, but an
+    archived past season built before the switch does not."""
+    from elitetracker.pipeline import NORMALIZED_DIR
+    from elitetracker.public_ids import publish
+    return publish(payload, root or NORMALIZED_DIR)
+
+
+def write_timelines(out_dir: Path, rebuilt: set[int], root: Path | None = None) -> list[str]:
     """Write `timeline-<season>.json` for every season that lacks one or whose
     reports were just rebuilt; returns the names written.
 
@@ -70,7 +78,7 @@ def write_timelines(out_dir: Path, rebuilt: set[int]) -> list[str]:
         payload = timeline_payload(out_dir, season)
         if payload is None:
             continue
-        path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        path.write_text(json.dumps(_public(payload, root), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         written.append(path.name)
     return written
 
@@ -141,12 +149,12 @@ def summary_payload(out_dir: Path) -> dict[str, Any] | None:
     return {"seasons": seasons} if seasons else None
 
 
-def write_summary(out_dir: Path) -> str | None:
+def write_summary(out_dir: Path, root: Path | None = None) -> str | None:
     """Write `seasons-summary.json` from the live reports on disk (always: the
     current season's changes with every result). Returns the name written."""
     payload = summary_payload(out_dir)
     if payload is None:
         return None
     path = out_dir / summary_name()
-    path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    path.write_text(json.dumps(_public(payload, root), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return path.name

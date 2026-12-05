@@ -822,6 +822,21 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**The site's own ids (December 2026):** the published JSON, the crest files and `?match=` carry our ids
+(`public_ids.py`: club slugs from `TEAM_SLUGS`, matches as 8 base32 characters of a salted SHA-256), and
+fotmob's stay inside. No model number moved (all 117 current-season files identical to a HEAD build once
+mapped), so no version bump.
+- [ ] Before the deploy that ships it: run `past-seasons.yml` so the archive carries the new ids (the old
+      archive's past seasons would show fotmob ids and miss their crests).
+- [ ] Predict still writes fotmob ids to Firestore (round slots, reveals, table games); the site maps them
+      through `/data/legacy-ids.json`. Switch `predict/sync.py` to public ids after the 2026 season's last
+      match (2026-12-13), rewriting the stored 2026 `fixtures/`/`reveal/` docs and static reveal files, and
+      keeping the 2026 table game's picks scorable.
+- [ ] Around 2026-12-27, and only after the Predict switch above (Predict's crests and the match view's
+      crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
+      `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,
+      predict.js), and the file's handling in build_site and the server.
+
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.
        Flat surface (t=−0.24 at best β).  See "elo-v12 candidates" section.

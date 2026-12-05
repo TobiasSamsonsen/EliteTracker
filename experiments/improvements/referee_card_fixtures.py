@@ -13,6 +13,8 @@ D = json.loads((ROOT / "public" / "data" / "referees.json").read_text(encoding="
 C = dict(b0=0.3839, away=0.1253, underdog=0.0624, club=0.8556, drawn=0.6554, referee=1.3278, derby=0.4294)
 import sys; sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rivalries import R  # noqa: E402
+from elitetracker.pipeline import NORMALIZED_DIR  # noqa: E402
+from elitetracker.public_ids import publish  # noqa: E402  (the site's ids, as the frontend sees them)
 CLUB_DEC, CLUB_S, REF_DEC, REF_S = 0.5 ** (1 / 38), 15.0, 0.5 ** (1 / 60), 40.0
 rows = sorted((m for m in D["matches"] if D["leagues"][m[3]] == "eliteserien"), key=lambda m: (m[1], str(m[0])))
 
@@ -63,6 +65,6 @@ if __name__ == "__main__":
     keep = [[*m[:7], 0, 0, 0, 0, *m[11:15]] for m in rows if m[1] < last]
     out = {"leagues": D["leagues"], "referees": D["referees"], "matches": keep}
     (ROOT / "tests" / "fixtures" / "referee_card_rows.json").write_text(
-        json.dumps(out, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+        json.dumps(publish(out, NORMALIZED_DIR), separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     rivalry = [[*sorted(k), v] for k, v in sorted(R.items(), key=lambda kv: sorted(kv[0]))]
-    print(json.dumps({"rivalry": rivalry, "cases": fx}, indent=1))
+    print(json.dumps(publish({"rivalry": rivalry, "cases": fx}, NORMALIZED_DIR), indent=1))

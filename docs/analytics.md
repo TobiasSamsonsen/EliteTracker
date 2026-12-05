@@ -9,7 +9,11 @@ Code: `public/app/gestures-analytics.js` (`pageView()`, `track()`).
 - Loaded on `elitetracker.no` only, for every reader: it sets no cookie and stores
   nothing in the browser, so ekomloven § 3-15 does not ask for consent.
 - `data-auto-track="false"`: page views come from `pageView()`, once per page, with
-  the query kept (each `?view=` is its own page) and `?asof=` dropped.
+  the query kept and `?asof=` dropped. A route page is its path (`/klubb/viking/`,
+  `/utforsk/hva-om/`, `/predict/`, `/obos-ligaen/`): the query holds only what the path
+  cannot (season, lock, compare, ...). Before the December 2026 deploy the same pages
+  also carried `?view=team&team=Viking` and the like; add both forms when comparing
+  across it. Match pages changed id in the same deploy (fotmob's number to our hash).
 - Events: every `track(name, params)` call, with `view` added.
 - The owner's visits: `?intern=1` sets `umami.disabled`, Umami's own off switch; `?intern=` itself is left out of the tracked address.
 

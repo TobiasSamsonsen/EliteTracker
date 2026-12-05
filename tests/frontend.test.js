@@ -2186,7 +2186,7 @@ test('expectedCards matches the Python reference (referee_card_fixtures.py)', ()
 
 test('match kits: the away side changes shirt only on a clash', () => {
   const { matchKits, clubAccent } = helpers;
-  const VIKING = 8478, ROSENBORG = 8422, MOLDE = 9917, VALERENGA = 8007, FREDRIKSTAD = 8417;
+  const VIKING = 'viking', ROSENBORG = 'rosenborg', MOLDE = 'molde', VALERENGA = 'valerenga', FREDRIKSTAD = 'fredrikstad';
   assert.equal(matchKits(VIKING, MOLDE).home, clubAccent(VIKING));
   assert.equal(matchKits(ROSENBORG, VIKING).away, clubAccent(VIKING));
   assert.equal(matchKits(MOLDE, VIKING).away, '#e5e7eb');

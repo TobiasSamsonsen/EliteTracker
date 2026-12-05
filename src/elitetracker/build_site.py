@@ -47,6 +47,7 @@ for _threads in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 from elitetracker.bundles import write_summary, write_timelines
 from elitetracker.model.elo import MODEL_VERSION, EloConfig
+from elitetracker.public_ids import legacy_payload, publish
 from elitetracker.pages import build_pages
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
@@ -96,9 +97,13 @@ def matchday_dates(root: Path, season: int) -> list[str]:
     return sorted(dates)
 
 
-def write_payload(path: Path, payload: Any) -> int:
-    """Write `payload` as compact JSON; returns the bytes written."""
-    blob = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+LEGACY_IDS_NAME = "legacy-ids.json"
+
+
+def write_payload(path: Path, payload: Any, root: Path = NORMALIZED_DIR) -> int:
+    """Write `payload` as compact JSON, with the site's own ids in place of the
+    sources' (public_ids.py); returns the bytes written."""
+    blob = json.dumps(publish(payload, root), ensure_ascii=False).encode("utf-8")
     path.write_bytes(blob)
     return len(blob)
 
@@ -265,11 +270,11 @@ def _build_view(spec: tuple[int, str | None, bool]) -> str:
         for slug in LEAGUE_SPECS
     }
     name = f"report-{season}-{asof}.json" if asof else f"report-{season}.json"
-    write_payload(_OUT / name, report)
+    write_payload(_OUT / name, report, _ROOT)
     if is_default:
         # The frontend's first request asks for a fixed name, so the current
         # season is written twice rather than redirected.
-        write_payload(_OUT / "report.json", report)
+        write_payload(_OUT / "report.json", report, _ROOT)
     return name
 
 
@@ -379,33 +384,33 @@ def build_site(
     # own inputs rather than on any view's date prefix.
     careers_digest = careers_stamp(root, season_regression=season_regression)
     if previous.get("careers.json") != careers_digest or not (out_dir / "careers.json").exists():
-        write_payload(out_dir / "careers.json", careers_payload(careers, root=root))
+        write_payload(out_dir / "careers.json", careers_payload(careers, root=root), root)
     stamps["careers.json"] = careers_digest
     # The all-time meetings, which only Compare reads: a file of their own, fetched
     # when Compare wants it, so they stay off the careers every page loads.
     if previous.get("h2h.json") != careers_digest or not (out_dir / "h2h.json").exists():
-        write_payload(out_dir / "h2h.json", h2h_payload(root))
+        write_payload(out_dir / "h2h.json", h2h_payload(root), root)
     stamps["h2h.json"] = careers_digest
     # Every match's rating change against expectation, which only a club's
     # history reads: the same inputs as the careers.
     if previous.get("performance.json") != careers_digest or not (out_dir / "performance.json").exists():
-        write_payload(out_dir / "performance.json", performance_payload(root))
+        write_payload(out_dir / "performance.json", performance_payload(root), root)
     stamps["performance.json"] = careers_digest
 
     ref_digest = referees_stamp(root, season_regression=season_regression)
     if previous.get("referees.json") != ref_digest or not (out_dir / "referees.json").exists():
-        write_payload(out_dir / "referees.json", referees_payload(root))
+        write_payload(out_dir / "referees.json", referees_payload(root), root)
     stamps["referees.json"] = ref_digest
 
     # The compact per-season timelines the animation and the mountain read.
     # Built from the report files on disk, for the seasons just rebuilt and for
     # any season (a past one from the archive) that has none yet.
-    written = write_timelines(out_dir, {spec[0] for spec in specs})
+    written = write_timelines(out_dir, {spec[0] for spec in specs}, root)
     if written:
         print(f"wrote {len(written)} timeline(s)", flush=True)
     # The Luck table's and the scorecard's slice of every season, rewritten each
     # build: the current season's part changes with every result.
-    write_summary(out_dir)
+    write_summary(out_dir, root)
 
     # One entry page per club, tool and division, and the sitemap, next to
     # index.html (skipped where there is none, e.g. a build into a scratch dir).
@@ -415,7 +420,11 @@ def build_site(
 
     # The Explore view's match-odds calibration: one walk-forward over every
     # season (about a second), so it is simply rewritten each build.
-    write_payload(out_dir / "calibration.json", calibration_payload(root=root))
+    write_payload(out_dir / "calibration.json", calibration_payload(root=root), root)
+
+    # Old (fotmob) id -> new, for links shared before the switch and Predict's
+    # rounds; removed by hand (public_ids.LEGACY_IDS_UNTIL says when and how).
+    (out_dir / LEGACY_IDS_NAME).write_text(json.dumps(legacy_payload(root), separators=(",", ":")), encoding="utf-8")
 
     # Only written once the build succeeded: a manifest that claimed a view was
     # written when it was not would let the next run skip a missing file.

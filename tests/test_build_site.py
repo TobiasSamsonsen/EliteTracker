@@ -52,7 +52,7 @@ class _SyncPool:
 def stubbed(monkeypatch, tmp_path):
     written = []
 
-    def fake_write(path, _payload):
+    def fake_write(path, _payload, _root=None):
         written.append(path.name)
         return 100
 

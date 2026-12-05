@@ -376,10 +376,14 @@
     return all;                       // every segment shows its number
   }
 
-  /* A club's crest from the site's own logos (by fotmob id); gone quietly when there is none. */
+  /* A club's crest from the site's own logos (by club id); gone quietly when there is none. A round
+     written before the site's own ids names the club by its old number: share.js's publicTeamId
+     maps it until the legacy map goes (2026-12-27). */
   function crest(id, size = 24) {
     if (!id) return null;
-    const img = h('img', { class: 'pcrest', src: `/logos/${id}.webp`, alt: '', width: size, height: size, loading: 'lazy', decoding: 'async' });
+    const legacy = /^\d+$/.test(String(id)) && typeof publicTeamId === 'function';
+    const img = h('img', { class: 'pcrest', src: legacy ? undefined : `/logos/${id}.webp`, alt: '', width: size, height: size, loading: 'lazy', decoding: 'async' });
+    if (legacy) publicTeamId(id).then((key) => { img.src = `/logos/${key}.webp`; });
     img.style.setProperty('--crest', `${size}px`);
     img.addEventListener('error', () => img.remove());
     return img;

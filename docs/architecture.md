@@ -70,6 +70,12 @@ shadow computation: `pricing.py` has no crowd term.
 
 ## Seams worth knowing
 
+- **Public ids** (`public_ids.py`). Inside, clubs and matches keep fotmob's ids;
+  every payload the site publishes goes through `publish` (`build_site.write_payload`,
+  `bundles`, the local server), which swaps in club slugs (`TEAM_SLUGS`, also the
+  crest file names) and hashed match ids. A club new to either division needs a
+  line in `TEAM_SLUGS`, or the build fails.
+
 - **Match odds** (`model/pricing.py`). The published fixtures, the season
   simulation, the play-offs and the backtest price a match through it:
   `elo_odds` for the Elo side, `match_odds` for the published odds. Add a

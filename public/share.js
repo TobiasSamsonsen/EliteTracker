@@ -329,11 +329,29 @@ function shareImage(src) {
   return shareImages.get(src);
 }
 
+/* The site's ids replaced the old numeric ones (December 2026). While /data/legacy-ids.json is
+   written (public_ids.LEGACY_IDS_UNTIL says until when) an old id, from a shared
+   link or a Predict round written before the switch, still resolves through it.
+   Remove with that file (app.js migrateLegacyParams, match.js, predict.js). */
+let legacyIdsLoad = null;
+function legacyIds() {
+  if (!legacyIdsLoad) {
+    legacyIdsLoad = fetch('/data/legacy-ids.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+  return legacyIdsLoad;
+}
+async function publicTeamId(id) {
+  if (!/^\d+$/.test(String(id))) return id;
+  const map = await legacyIds();
+  return (map && map.teams[id]) || id;
+}
+
 /* A club's crest for the canvas: the large one kept for pictures
    (logos/share, 256 pixels), else the site's own PNG (192). The pages show
    the small WebP; these load only when a picture is drawn. */
 async function shareCrest(teamId) {
   if (!teamId) return null;
+  teamId = await publicTeamId(teamId);
   return (await shareImage(`/logos/share/${teamId}.png`)) || shareImage(`/logos/${teamId}.png`);
 }
 

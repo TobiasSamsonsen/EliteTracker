@@ -6,7 +6,7 @@ from elitetracker.api import server
 
 def test_every_name_the_static_build_writes_is_served(monkeypatch, tmp_path):
     written = []
-    monkeypatch.setattr(build_site, "write_payload", lambda path, _payload: written.append(path.name) or 1)
+    monkeypatch.setattr(build_site, "write_payload", lambda path, _payload, *_root: written.append(path.name) or 1)
     for stub in ("build_report", "build_history_snapshot", "build_all_careers", "careers_payload", "h2h_payload", "referees_payload", "performance_payload", "calibration_payload"):
         monkeypatch.setattr(build_site, stub, lambda *a, **kw: {})
     monkeypatch.setattr(build_site, "matchday_dates", lambda root, season: ["2026-05-01"])

@@ -72,43 +72,43 @@ const KIT_COLOURS = {
 };
 
 const CLUB_KITS = {
-  8402: ['yellow', 'white'], // Bodø/Glimt
-  8478: [['navy', '#1e4b8f'], 'white'], // Viking
-  8422: ['white', 'black'], // Rosenborg
-  8468: ['red', 'white'], // Brann
-  9917: ['blue', 'white'], // Molde
-  8476: ['yellow', 'black'], // Lillestrøm
-  8608: ['red', 'white'], // Tromsø
-  8007: ['navy', 'white'], // Vålerenga
-  8417: ['white', 'red'], // Fredrikstad
-  8448: ['green', 'white'], // HamKam
-  8509: ['blue', 'white'], // Sarpsborg 08
-  8609: ['blue', 'white'], // Sandefjord
-  2305: ['red', 'white'], // KFUM
-  8605: ['navy', 'white'], // Kristiansund
-  8404: ['orange', 'white'], // Aalesund
-  9919: ['yellow', 'black'], // Start
-  7988: ['white', 'black'], // Odd
-  8180: ['navy', 'white'], // Strømsgodset
-  9918: ['blue', 'white'], // Stabæk
-  8512: ['white', 'navy'], // Haugesund
-  8531: ['red', 'white'], // Bryne
-  8179: ['red', 'white'], // Kongsvinger
-  10224: ['red', 'white'], // Lyn
-  8616: ['white', 'black'], // Sogndal
-  6563: ['blue', 'white'], // Ranheim
-  8405: ['yellow', 'white'], // Moss
-  4722: ['yellow', 'blue'], // Egersund
-  9812: ['yellow', 'blue'], // Raufoss
-  6541: ['brown', 'white'], // Mjøndalen
-  10021: ['orange', 'white'], // Åsane
-  7937: ['blue', 'white'], // Hødd
-  8421: ['red', 'white'], // Skeid
-  8133: ['sky', 'white'], // Sandnes Ulf
-  6561: ['white', 'blue'], // Levanger
-  4249: ['white', 'black'], // Strømmen
-  10232: ['yellow', 'blue'], // Ull/Kisa
-  2303: ['yellow', 'white'], // Jerv
+  'bodo-glimt': ['yellow', 'white'], // Bodø/Glimt
+  'viking': [['navy', '#1e4b8f'], 'white'], // Viking
+  'rosenborg': ['white', 'black'], // Rosenborg
+  'brann': ['red', 'white'], // Brann
+  'molde': ['blue', 'white'], // Molde
+  'lillestrom': ['yellow', 'black'], // Lillestrøm
+  'tromso': ['red', 'white'], // Tromsø
+  'valerenga': ['navy', 'white'], // Vålerenga
+  'fredrikstad': ['white', 'red'], // Fredrikstad
+  'hamkam': ['green', 'white'], // HamKam
+  'sarpsborg-08': ['blue', 'white'], // Sarpsborg 08
+  'sandefjord': ['blue', 'white'], // Sandefjord
+  'kfum': ['red', 'white'], // KFUM
+  'kristiansund': ['navy', 'white'], // Kristiansund
+  'aalesund': ['orange', 'white'], // Aalesund
+  'start': ['yellow', 'black'], // Start
+  'odd': ['white', 'black'], // Odd
+  'stromsgodset': ['navy', 'white'], // Strømsgodset
+  'stabaek': ['blue', 'white'], // Stabæk
+  'haugesund': ['white', 'navy'], // Haugesund
+  'bryne': ['red', 'white'], // Bryne
+  'kongsvinger': ['red', 'white'], // Kongsvinger
+  'lyn': ['red', 'white'], // Lyn
+  'sogndal': ['white', 'black'], // Sogndal
+  'ranheim': ['blue', 'white'], // Ranheim
+  'moss': ['yellow', 'white'], // Moss
+  'egersund': ['yellow', 'blue'], // Egersund
+  'raufoss': ['yellow', 'blue'], // Raufoss
+  'mjondalen': ['brown', 'white'], // Mjøndalen
+  'asane': ['orange', 'white'], // Åsane
+  'hodd': ['blue', 'white'], // Hødd
+  'skeid': ['red', 'white'], // Skeid
+  'sandnes-ulf': ['sky', 'white'], // Sandnes Ulf
+  'levanger': ['white', 'blue'], // Levanger
+  'strommen': ['white', 'black'], // Strømmen
+  'ull-kisa': ['yellow', 'blue'], // Ull/Kisa
+  'jerv': ['yellow', 'white'], // Jerv
 };
 
 /* Blue and navy are one family for a clash: a dark-blue side never meets a
@@ -219,7 +219,8 @@ function clubSlug(name) {
    written: view, tool and club. */
 let lastPageKey = null;
 function pageKeyOf(params) {
-  return [params.get('view') || '', params.get('viz') || '', params.get('team') || '', params.get('match') || ''].join('|');
+  // The club by slug: the path names it so (/klubb/viking/), the query by name (team=Viking).
+  return [params.get('view') || '', params.get('viz') || '', clubSlug(params.get('team') || ''), params.get('match') || ''].join('|');
 }
 // How many entries of the app lie behind this one (0 on a page opened by a link); kept in the entry's state.
 function historyDepth() {

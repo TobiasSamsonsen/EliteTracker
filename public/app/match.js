@@ -235,6 +235,12 @@ function predictCrowd(report, match) {
     fetch(`/data/predict/reveal/${key}.json`)
       .then((response) => (response.ok ? response.json() : null))
       .catch(() => null)
+      // A round written before the site's own ids names its matches by their old numbers (until 2026-12-27).
+      .then(async (doc) => {
+        const map = doc && typeof legacyIds === 'function' ? await legacyIds() : null;
+        if (map) for (const m of Object.values(doc.matches || {})) m.id = map.matches[m.id] || m.id;
+        return doc;
+      })
       .then((doc) => {
         predictReveals.set(key, doc || null);
         if (doc && state.activeView === 'match') renderMatchView();

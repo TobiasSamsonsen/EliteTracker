@@ -89,7 +89,7 @@ const anim = state.anim;
 
 function localeDate() { return currentLang === 'no' ? 'nb-NO' : 'en-GB'; }
 
-/* fotmob stores clubs under their registered names. These are what people
+/* The source stores clubs under their registered names. These are what people
    actually call them -- HamKam brands itself that way, and "Odds Ballklubb"
    is the formal form of a club everyone calls Odd. Applied once to the
    payload rather than at each render, so the table, ladder, results, compare
@@ -151,14 +151,16 @@ const el = (tag, className, text) => {
 };
 
 /* Club crests, served locally from the prebuilt logo bundle so the page stays
-   dependency-free at render time. Keyed by the same fotmob team id the data
-   uses, so a missing crest fails silently rather than breaking a row. */
+   dependency-free at render time. Keyed by the same club id the data uses
+   (public_ids.TEAM_SLUGS), so a missing crest fails silently rather than breaking a row. */
 /* `decorative`: the club's name is written beside the crest, so a screen
    reader would hear it twice; the crest then has no alt text of its own. */
 const teamLogo = (teamId, name, decorative = false) => {
   if (!teamId) return null;
   const img = el('img', 'team-logo');
-  img.src = `/logos/${teamId}.webp`;
+  // A Predict round written before the site's own ids names the club by its old number (until 2026-12-27).
+  if (/^\d+$/.test(String(teamId)) && typeof publicTeamId === 'function') publicTeamId(teamId).then((key) => { img.src = `/logos/${key}.webp`; });
+  else img.src = `/logos/${teamId}.webp`;
   img.alt = decorative ? '' : name;
   img.loading = 'lazy';
   img.title = name;
@@ -363,6 +365,27 @@ const EXPLORE_SLUGS = {
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
 
 
+/* What a route page's path says, as the query would say it: routePath read backwards. A club is
+   named by its slug, which applyTeamParameter matches as it matches a name. */
+function routeOfPath(pathname) {
+  const club = /^\/klubb\/([a-z0-9-]+)\/?$/.exec(pathname);
+  if (club) return { view: 'team', team: club[1] };
+  const tool = /^\/utforsk\/([a-z0-9-]+)\/?$/.exec(pathname);
+  const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
+  if (item) return { view: 'explore', viz: item };
+  if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
+  if (/^\/obos-ligaen\/?$/.test(pathname)) return { league: 'obosligaen' };
+  return {};
+}
+
+/* The query without what the path already says: /klubb/viking/, not /klubb/viking/?view=team&team=Viking. */
+function queryBesidePath(params, route) {
+  const said = routeOfPath(route);
+  for (const key of Object.keys(said)) params.delete(key);
+  if (said.view) for (const key of ['view', 'team', 'viz']) params.delete(key);
+  return params;
+}
+
 function routePath() {
   if (state.activeView === 'team' && state.teamFocusId) {
     const slug = clubSlug(String(teamNameById(state.teamFocusId)));
@@ -380,6 +403,11 @@ function routePath() {
    address is the whole truth, and a stale route must not answer for it. */
 function pageParams() {
   const params = new URLSearchParams(window.location.search);
+  // The path names the page (render leaves out of the query what it says); an old link
+  // with ?view=team&team=Viking on it still wins, as it names the page itself.
+  if (!params.has('view') && !params.has('team')) {
+    for (const [key, value] of Object.entries(routeOfPath(window.location.pathname))) if (!params.has(key)) params.set(key, value);
+  }
   if (booted) return params;
   try {
     const route = JSON.parse(document.querySelector('meta[name="et-route"]')?.content || '{}');
@@ -793,7 +821,8 @@ function renderWithoutReport() {
   const params = new URLSearchParams(window.location.search);
   params.set('view', state.activeView);
   const path = state.activeView === 'predict' ? '/predict/' : window.location.pathname;
-  window.history.replaceState(window.history.state, '', `${path}?${params.toString()}${window.location.hash}`);
+  const query = queryBesidePath(params, path).toString();
+  window.history.replaceState(window.history.state, '', `${path}${query ? `?${query}` : ''}${window.location.hash}`);
   if (state.activeView === 'predict') renderPredict();
 }
 
@@ -985,10 +1014,13 @@ function render() {
   }
   const route = routePath();
   canonical.href = `https://elitetracker.no${route}`;
+  // The page's key is read with the view and club in it, before the path takes them over.
+  const key = pageKeyOf(params);
+  queryBesidePath(params, route);
+  const query = params.toString();
   // The game's own addresses (#boards, #leagues, #me, ...) are not another view's.
   const hash = state.activeView !== 'predict' && PREDICT_HASHES.has(window.location.hash.slice(1)) ? '' : window.location.hash;
-  const address = `${route}?${params.toString()}${hash}`;
-  const key = pageKeyOf(params);
+  const address = `${route}${query ? `?${query}` : ''}${hash}`;
   const here = window.history.state || {};
   if (lastPageKey !== null && key !== lastPageKey) {
     // A new page. Remember where the old one was scrolled to (and the Matches view its week, so Back from a
@@ -1477,7 +1509,7 @@ function wire() {
 /* `uaTransition`: the browser has already animated the step (a phone's swipe back), so no transition runs. */
 function restoreFromAddress(entry, uaTransition = false) {
   if (!booted || !state.reports[state.league]) return;
-  const params = new URLSearchParams(window.location.search);
+  const params = pageParams();
   const ownStep = overlaySteppedBack;      // an overlay's ×, scrim or Escape stepping off its entry (dismissOverlay)
   overlaySteppedBack = false;
   // Landed on an overlay's own entry (Back from the share sheet over the popup): only what lies above it closes.
@@ -1584,7 +1616,8 @@ function applyTeamParameter() {
   const wanted = pageParams().get('team');
   if (!wanted) return;
   const pool = state.careers?.teams || Object.values(state.reports).flatMap((r) => r.table);
-  const club = pool.find((team) => team.team.toLowerCase() === wanted.toLowerCase());
+  const club = pool.find((team) => team.team.toLowerCase() === wanted.toLowerCase())
+    || pool.find((team) => clubSlug(team.team) === clubSlug(wanted));
   if (club) openTeamView(club.team_id, club.team);
 }
 
@@ -1775,6 +1808,21 @@ function closeSheet({ instant = false } = {}) {
   sheetCloseTimer = setTimeout(finish, 170);
 }
 
+/* A link shared before the site had ids of its own names a match by its old numeric id
+   (?match=, ?lock=): rewritten to ours through /data/legacy-ids.json while it is
+   written (public_ids.LEGACY_IDS_UNTIL); remove with that file. */
+async function migrateLegacyParams() {
+  const params = new URLSearchParams(window.location.search);
+  const match = params.get('match');
+  const lock = params.get('lock');
+  if (!/^\d+$/.test(match || '') && !/(^|,)\d+:/.test(lock || '')) return;
+  const map = typeof legacyIds === 'function' ? await legacyIds() : null;
+  if (!map) return;
+  if (match && map.matches[match]) params.set('match', map.matches[match]);
+  if (lock) params.set('lock', lock.split(',').map((part) => part.replace(/^\d+(?=:)/, (id) => map.matches[id] || id)).join(','));
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}${window.location.hash}`);
+}
+
 /* ?view=grid makes any view linkable. Applied early so the first render
    shows the requested view instead of the default table. */
 function applyViewParameter() {
@@ -1891,6 +1939,7 @@ async function boot() {
     $('#content').hidden = false;
 
     // Read before the first render, which rewrites the query string.
+    await migrateLegacyParams();
     const params = pageParams();
     for (const r of Object.values(state.reports)) for (const row of r.table) routeClubs.add(clubSlug(row.team));
     applyLeagueParameter();
@@ -1900,7 +1949,7 @@ async function boot() {
     // season), so that one link waits for it.
     // (a club in this season's tables, which a club page names, need not wait for it)
     const wantedClub = params.get('team')?.toLowerCase();
-    const inTables = Object.values(state.reports).some((r) => r.table.some((row) => row.team.toLowerCase() === wantedClub));
+    const inTables = Object.values(state.reports).some((r) => wantedClub && r.table.some((row) => row.team.toLowerCase() === wantedClub || clubSlug(row.team) === clubSlug(wantedClub)));
     if (wantedClub && !inTables) await attachCareers(careersLoad);
     applyTeamParameter();
 

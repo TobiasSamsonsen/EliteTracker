@@ -176,7 +176,7 @@ function playoffBracket(report, grid, tie) {
     return box;
   };
 
-  // The play-off's matches fotmob lists (`tie.matches`): a bracket match takes the
+  // The play-off's matches as listed (`tie.matches`): a bracket match takes the
   // one among its pairings, the tie its two legs (the pairing that meets twice).
   const fixtures = tie.matches || [];
   const pairing = (fixture) => `${fixture.home}|${fixture.away}`;
@@ -225,7 +225,7 @@ function playoffBracket(report, grid, tie) {
   return wrap;
 }
 
-/* One play-off match as fotmob lists it: the score once played, else its kickoff
+/* One play-off match as listed: the score once played, else its kickoff
    (the date only where it is not the one the round's heading already gives). */
 function playoffFixture(tie, fixture, roundDate) {
   const home = tie.teams[fixture.home] || fixture.home;

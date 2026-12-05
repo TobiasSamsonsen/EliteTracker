@@ -1,186 +1,186 @@
 {
  "rivalry": [
   [
-   "2303",
-   "9919",
+   "jerv",
+   "start",
    0.8
   ],
   [
-   "2305",
-   "8007",
+   "kfum",
+   "valerenga",
    0.6
   ],
   [
-   "2305",
-   "8476",
+   "kfum",
+   "lillestrom",
    0.3
   ],
   [
-   "2305",
-   "9918",
+   "kfum",
+   "stabaek",
    0.4
   ],
   [
-   "6541",
-   "7988",
+   "mjondalen",
+   "odd",
    0.3
   ],
   [
-   "6541",
-   "8180",
+   "mjondalen",
+   "stromsgodset",
    0.9
   ],
   [
-   "7988",
-   "8180",
+   "odd",
+   "stromsgodset",
    0.4
   ],
   [
-   "7988",
-   "8609",
+   "odd",
+   "sandefjord",
    0.6
   ],
   [
-   "7988",
-   "9919",
+   "odd",
+   "start",
    0.3
   ],
   [
-   "8007",
-   "8180",
+   "valerenga",
+   "stromsgodset",
    0.3
   ],
   [
-   "8007",
-   "8422",
+   "valerenga",
+   "rosenborg",
    0.4
   ],
   [
-   "8007",
-   "8448",
+   "valerenga",
+   "hamkam",
    0.3
   ],
   [
-   "8007",
-   "8476",
+   "valerenga",
+   "lillestrom",
    1.0
   ],
   [
-   "8007",
-   "9918",
+   "valerenga",
+   "stabaek",
    0.5
   ],
   [
-   "8180",
-   "8609",
+   "stromsgodset",
+   "sandefjord",
    0.4
   ],
   [
-   "8402",
-   "8422",
+   "bodo-glimt",
+   "rosenborg",
    0.5
   ],
   [
-   "8402",
-   "8608",
+   "bodo-glimt",
+   "tromso",
    0.85
   ],
   [
-   "8402",
-   "9917",
+   "bodo-glimt",
+   "molde",
    0.4
   ],
   [
-   "8404",
-   "8605",
+   "aalesund",
+   "kristiansund",
    0.5
   ],
   [
-   "8404",
-   "9917",
+   "aalesund",
+   "molde",
    0.75
   ],
   [
-   "8417",
-   "8509",
+   "fredrikstad",
+   "sarpsborg-08",
    0.85
   ],
   [
-   "8422",
-   "8468",
+   "rosenborg",
+   "brann",
    0.5
   ],
   [
-   "8422",
-   "8605",
+   "rosenborg",
+   "kristiansund",
    0.4
   ],
   [
-   "8422",
-   "8608",
+   "rosenborg",
+   "tromso",
    0.3
   ],
   [
-   "8422",
-   "9917",
+   "rosenborg",
+   "molde",
    0.85
   ],
   [
-   "8448",
-   "8476",
+   "hamkam",
+   "lillestrom",
    0.5
   ],
   [
-   "8468",
-   "8478",
+   "brann",
+   "viking",
    0.9
   ],
   [
-   "8468",
-   "8512",
+   "brann",
+   "haugesund",
    0.4
   ],
   [
-   "8476",
-   "9918",
+   "lillestrom",
+   "stabaek",
    0.3
   ],
   [
-   "8478",
-   "8512",
+   "viking",
+   "haugesund",
    0.7
   ],
   [
-   "8478",
-   "8531",
+   "viking",
+   "bryne",
    0.7
   ],
   [
-   "8512",
-   "8531",
+   "haugesund",
+   "bryne",
    0.5
   ],
   [
-   "8605",
-   "9917",
+   "kristiansund",
+   "molde",
    0.6
   ]
  ],
  "cases": [
   {
-   "match_id": "3237634",
+   "match_id": "u4fqcmu3",
    "date": "2020-06-16",
-   "home_id": "9918",
-   "away_id": "6541",
+   "home_id": "stabaek",
+   "away_id": "mjondalen",
    "referee": "Tore Hansen",
    "gap": 0.901,
    "expected": null
   },
   {
-   "match_id": "3237614",
+   "match_id": "dutpy3ty",
    "date": "2020-08-22",
-   "home_id": "8180",
-   "away_id": "8478",
+   "home_id": "stromsgodset",
+   "away_id": "viking",
    "referee": "Kai Erik Steen",
    "gap": 1.1360000000000001,
    "expected": {
@@ -203,11 +203,11 @@
    }
   },
   {
-   "match_id": "4077000",
+   "match_id": "j3bdo42t",
    "date": "2023-04-10",
-   "home_id": "8422",
-   "away_id": "8478",
-   "referee": "Espen Esk\u00e5s",
+   "home_id": "rosenborg",
+   "away_id": "viking",
+   "referee": "Espen Eskås",
    "gap": 1.346,
    "expected": {
     "league": 3.1522070015220702,
@@ -229,10 +229,10 @@
    }
   },
   {
-   "match_id": "4385580",
+   "match_id": "ook4fas4",
    "date": "2024-07-21",
-   "home_id": "8448",
-   "away_id": "8417",
+   "home_id": "hamkam",
+   "away_id": "fredrikstad",
    "referee": "Daniel Higraff",
    "gap": 0.006999999999999895,
    "expected": {
@@ -255,11 +255,11 @@
    }
   },
   {
-   "match_id": "4695378",
+   "match_id": "d2rcxiiu",
    "date": "2025-04-27",
-   "home_id": "8422",
-   "away_id": "9917",
-   "referee": "Espen Esk\u00e5s",
+   "home_id": "rosenborg",
+   "away_id": "molde",
+   "referee": "Espen Eskås",
    "gap": 0.9079999999999999,
    "expected": {
     "league": 3.167525773195876,
@@ -281,11 +281,11 @@
    }
   },
   {
-   "match_id": "5105063",
+   "match_id": "ae6zog6v",
    "date": "2026-11-29",
-   "home_id": "9919",
-   "away_id": "8509",
-   "referee": "J\u00f8rgen Haugen",
+   "home_id": "start",
+   "away_id": "sarpsborg-08",
+   "referee": "Jørgen Haugen",
    "gap": -0.395,
    "expected": {
     "league": 3.238244514106583,
@@ -309,8 +309,8 @@
   {
    "match_id": "new-ref",
    "date": "2026-07-01",
-   "home_id": "9919",
-   "away_id": "8509",
+   "home_id": "start",
+   "away_id": "sarpsborg-08",
    "referee": "Nobody Newman",
    "gap": 0.4,
    "expected": {
