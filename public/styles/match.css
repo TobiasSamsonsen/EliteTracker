@@ -479,6 +479,10 @@ body[data-view="match"] .hero { display: none; }
 .match-ref__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
 .match-ref__name { appearance: none; border: 0; background: none; padding: 0; min-width: 0; color: var(--ink); font: inherit; font-size: 0.9375rem; font-weight: 700; cursor: pointer; text-align: left; }
 .match-ref__name:hover { color: var(--accent-ink); }
+a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text-decoration: none; }
+.match-ref__chevron { display: inline-flex; color: var(--ink-faint); transition: color 150ms var(--ease), transform 150ms var(--ease); }
+.match-ref__name:hover .match-ref__chevron { color: var(--accent-ink); transform: translateX(2px); }
+@media (prefers-reduced-motion: reduce) { .match-ref__chevron { transition: none; } .match-ref__name:hover .match-ref__chevron { transform: none; } }
 .match-ref__name:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 .match-ref__style { flex: none; padding: 0.2rem 0.65rem; border-radius: 999px; background: var(--panel-sunk); border: 1px solid var(--rule); font-size: 0.75rem; font-weight: 700; color: var(--ink); }
 

@@ -1059,7 +1059,15 @@ function matchRefereeCard(report, match, played, priced) {
 
   // Who: name (opens his page, when he has one) and his style in a word.
   const head = el('div', 'match-ref__head');
-  head.appendChild(refereeLink(name, 'match', 'match-ref__name'));
+  const nameLink = refereeLink(name, 'match', 'match-ref__name');
+  // A chevron, as on the matches view's match of the week, says the name opens his page.
+  if (nameLink.tagName === 'A') {
+    const chevron = el('span', 'match-ref__chevron');
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.appendChild(uiIcon('chevron-right', 15));
+    nameLink.appendChild(chevron);
+  }
+  head.appendChild(nameLink);
   if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
     const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
     head.appendChild(el('span', 'match-ref__style', t('referees.style.' + key)));
