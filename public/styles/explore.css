@@ -1613,6 +1613,10 @@ body.has-drill-bar .ref-page__top > .team-back { display: none; }
 /* Four figures against the league, as tiles: two a row on a phone, four on a wider screen. */
 .ref-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; }
 .ref-tile { display: grid; align-content: start; gap: 0.1rem; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); min-width: 0; }
+.ref-tile--pick { font: inherit; color: inherit; text-align: left; background: none; cursor: pointer; transition: border-color 120ms, background 120ms; }
+.ref-tile--pick:hover { border-color: var(--ink-faint); }
+.ref-tile--pick[aria-pressed="true"] { border-color: var(--ink); background: var(--panel-sunk); }
+.ref-tile--pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ref-tile__label { font-size: 0.75rem; color: var(--ink-muted); }
 .ref-tile__value { font-family: var(--display); font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
 .ref-tile__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; font-size: 0.75rem; }

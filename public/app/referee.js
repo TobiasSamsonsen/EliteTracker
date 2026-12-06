@@ -102,7 +102,8 @@ function refRateBar(label, value, avgValue, digits, max) {
 
 /* 1. The answer first: name, matches and style, then the verdict (stricter, milder or like an average
    referee, past chance or not), where he stands among the other referees, and its figures against the
-   league. Between rounds, one line says no match is appointed yet. */
+   league, each a button that shows that stat in the strip. Between rounds, one line says no match is
+   appointed yet. */
 function refPageHeader(box, ctx) {
   const { name, es, mine, avg, avgPlain, upcoming } = ctx;
   const head = el('header', 'ref-page__head');
@@ -135,19 +136,37 @@ function refPageHeader(box, ctx) {
   if (style) sub.appendChild(el('span', 'ref-page__style', t('referees.style.' + style)));
   head.appendChild(sub);
 
-  refVerdict(head, ctx);
+  const showStat = refVerdict(head, ctx);
 
   if (me) {
     const tiles = el('div', 'ref-tiles');
-    tiles.appendChild(refTile(t('referee.rate.cards'), me.cardsPerMatch, avg.cards, 1));
-    tiles.appendChild(refTile(t('referee.rate.reds'), me.redsPerMatch, avg.reds, 2));
-    if (me.foulsPerMatch != null && avg.fouls != null) tiles.appendChild(refTile(t('referee.rate.fouls'), me.foulsPerMatch, avg.fouls, 1));
-    if (me.foulsPerCard != null && avg.foulsPerCard != null) tiles.appendChild(refTile(t('referee.rate.fpc'), me.foulsPerCard, avg.foulsPerCard, 1));
+    const add = (key, label, value, avgValue, digits) => {
+      const tile = refTile(label, value, avgValue, digits, showStat ? key : null);
+      if (showStat) {
+        tile.addEventListener('click', () => {
+          if (!showStat(key)) return;
+          refStat = key;
+          for (const b of tiles.children) b.setAttribute('aria-pressed', String(b === tile));
+        });
+        tile.setAttribute('aria-pressed', String(key === refStat));
+      }
+      tiles.appendChild(tile);
+    };
+    add('cards', t('referee.rate.cards'), me.cardsPerMatch, avg.cards, 1);
+    add('reds', t('referee.rate.reds'), me.redsPerMatch, avg.reds, 2);
+    if (me.foulsPerMatch != null && avg.fouls != null) add('fouls', t('referee.rate.fouls'), me.foulsPerMatch, avg.fouls, 1);
+    if (me.foulsPerCard != null && avg.foulsPerCard != null) add('fpc', t('referee.rate.fpc'), me.foulsPerCard, avg.foulsPerCard, 1);
     const withPens = es.filter((r) => r.home_pens != null && r.away_pens != null);
     if (withPens.length >= 5 && avgPlain.pens != null) {
-      tiles.appendChild(refTile(t('referee.rate.pens'), withPens.reduce((s, r) => s + r.home_pens + r.away_pens, 0) / withPens.length, avgPlain.pens, 2));
+      add('pens', t('referee.rate.pens'), withPens.reduce((s, r) => s + r.home_pens + r.away_pens, 0) / withPens.length, avgPlain.pens, 2);
     }
     head.appendChild(tiles);
+    // A stat chosen on another referee's page that this one lacks: back to cards.
+    if (showStat && ![...tiles.children].some((b) => b.getAttribute('aria-pressed') === 'true')) {
+      refStat = 'cards';
+      tiles.firstChild.setAttribute('aria-pressed', 'true');
+      showStat('cards');
+    }
   }
   if (!upcoming.length) {
     const next = el('p', 'ref-page__nextline');
@@ -162,9 +181,11 @@ function refPageHeader(box, ctx) {
 }
 
 /* A figure against the league: the value, then how far above or below the average it is, in words as
-   well as an arrow, so the colour is never the only cue. */
-function refTile(label, value, avgValue, digits) {
-  const tile = el('div', 'ref-tile');
+   well as an arrow, so the colour is never the only cue. With `key`, a button that shows the stat in the
+   strip above (refVerdict). */
+function refTile(label, value, avgValue, digits, key = null) {
+  const tile = el(key ? 'button' : 'div', key ? 'ref-tile ref-tile--pick' : 'ref-tile');
+  if (key) tile.type = 'button';
   tile.appendChild(el('span', 'ref-tile__label', label));
   tile.appendChild(el('span', 'ref-tile__value', num(value, digits)));
   const meta = el('span', 'ref-tile__meta');
@@ -181,8 +202,12 @@ function refTile(label, value, avgValue, digits) {
 
 /* The verdict on his cards against an average referee in the same matches, and a strip of every referee
    with a page on the same scale: him in ink with the 95 % range of his average, the others grey, each a
-   way to his own page. No verdict before REF_PAGE_FROM priced matches. */
-function refVerdict(head, { name, strictness }) {
+   way to his own page. No verdict before REF_PAGE_FROM priced matches. Returns a function that redraws the
+   strip for another stat (the tiles under it: cards against an average referee, or a rate against the
+   league in each referee's own seasons), or null with no strip. */
+let refStat = 'cards';               // the stat the strip shows, kept from one referee's page to the next
+const REF_STAT_DIGITS = { cards: 1, reds: 2, fouls: 1, fpc: 1, pens: 2 };
+function refVerdict(head, { name, strictness, league }) {
   const meStrict = strictness.find((s) => s.referee === name);
   const verdict = strictnessVerdict(meStrict);
   if (!verdict) return;
@@ -200,19 +225,80 @@ function refVerdict(head, { name, strictness }) {
   const pages = new Set(typeof refereePageNames === 'function' ? refereePageNames(state.referees?.rows || []) : []);
   const peers = strictness.filter((s) => s.referee !== name && s.matches >= REF_PAGE_FROM && pages.has(s.referee));
   head.appendChild(wrap);
-  if (peers.length >= 3) refPeerStrip(wrap, meStrict, peers, { lo, hi, name });
+  if (peers.length < 3) return null;
+  let strip = null;
+  const show = (key) => {
+    let opts;
+    if (key === 'cards') {
+      opts = { me: meStrict, peers, lo, hi, digits: 1, title: t('referee.peers.title', { n: peers.length + 1 }),
+        aria: t('referee.peers.aria'), ends: [t('referee.peers.milder'), t('referee.peers.stricter')],
+        tip: (p) => t('referee.peers.tip', { d: signed(p.diff, 1), n: p.matches }),
+        tipMe: t('referee.peers.tipMe', { d: signed(meStrict.diff, 1), lo: signed(lo, 1), hi: signed(hi, 1), n: meStrict.matches }) };
+    } else {
+      const all = refStatPeers(key, league, new Set([name, ...peers.map((p) => p.referee)]));
+      const me = all.find((p) => p.referee === name);
+      const others = all.filter((p) => p.referee !== name);
+      if (!me || others.length < 3) return false;
+      const d = REF_STAT_DIGITS[key];
+      const stat = t(`referee.rate.${key}`);
+      opts = { me, peers: others, lo: me.diff, hi: me.diff, digits: d, title: t('referee.peers.titleStat', { stat, n: others.length + 1 }),
+        aria: t('referee.peers.ariaStat', { stat }), ends: [t('referee.peers.fewer'), t('referee.peers.more')],
+        tip: (p) => t('referee.peers.tipStat', { v: num(p.value, d), d: signed(p.diff, d), n: p.matches }),
+        tipMe: t('referee.peers.tipStat', { v: num(me.value, d), d: signed(me.diff, d), n: me.matches }) };
+    }
+    const next = refPeerStrip(opts, name);
+    if (strip) strip.replaceWith(next); else wrap.appendChild(next);
+    strip = next;
+    refPeerDraw(strip, opts, name);
+    return true;
+  };
+  if (!show(refStat)) { refStat = 'cards'; show('cards'); }
+  return show;
+}
+
+/* Each referee's `key` rate against the league in his own seasons (refereeBenchmark), as on his tiles:
+   weighted as the tiles are, penalties plain and from 5 matches with them. Only the names in `names`. */
+function refStatPeers(key, league, names) {
+  const byRef = new Map();
+  for (const r of league) {
+    if (!names.has(r.referee)) continue;
+    if (!byRef.has(r.referee)) byRef.set(r.referee, []);
+    byRef.get(r.referee).push(r);
+  }
+  const out = [];
+  for (const [referee, ms] of byRef) {
+    if (key === 'pens') {
+      const w = ms.filter((r) => r.home_pens != null && r.away_pens != null);
+      const b = refereeBenchmark(ms, league).pens;
+      if (w.length < 5 || b == null) continue;
+      const value = w.reduce((s, r) => s + r.home_pens + r.away_pens, 0) / w.length;
+      out.push({ referee, value, diff: value - b, matches: w.length });
+      continue;
+    }
+    const [field, avgKey] = { reds: ['redsPerMatch', 'reds'], fouls: ['foulsPerMatch', 'fouls'], fpc: ['foulsPerCard', 'foulsPerCard'] }[key];
+    const row = refereeOverview(ms, { half: REF_DISPLAY_HALF })[0];
+    const b = refereeBenchmark(ms, league, { half: REF_DISPLAY_HALF })[avgKey];
+    if (row?.[field] == null || b == null) continue;
+    out.push({ referee, value: row[field], diff: row[field] - b, matches: key === 'reds' ? row.matches : row.foulsMatches });
+  }
+  return out;
+}
+
+/* The strip's frame, put in the page before refPeerDraw measures its width. */
+function refPeerStrip({ title, aria }) {
+  const fig = el('figure', 'ref-peers');
+  fig.appendChild(el('figcaption', 'ref-peers__title', title));
+  fig.appendChild(svgEl('svg', { class: 'chart ref-peers__svg', role: 'group', 'aria-label': aria }));
+  return fig;
 }
 
 let armedPeer = null;             // the grey dot a first tap showed, which a second tap opens
-function refPeerStrip(wrap, me, peers, { lo, hi, name }) {
-  const fig = el('figure', 'ref-peers');
-  fig.appendChild(el('figcaption', 'ref-peers__title', t('referee.peers.title', { n: peers.length + 1 })));
-  const svg = svgEl('svg', { class: 'chart ref-peers__svg', role: 'group', 'aria-label': t('referee.peers.aria') });
-  fig.appendChild(svg);
-  wrap.appendChild(fig);
+function refPeerDraw(fig, { me, peers, lo, hi, ends, tip: tipOf, tipMe: meTip, digits }, name) {
+  const svg = fig.querySelector('svg');
   const width = Math.max(280, Math.round(fig.getBoundingClientRect().width || 600));
-  const extent = Math.max(...peers.map((p) => Math.abs(p.diff)), Math.abs(lo), Math.abs(hi), 0.5);
-  const lim = Math.ceil(extent * 2) / 2;
+  const extent = Math.max(...peers.map((p) => Math.abs(p.diff)), Math.abs(lo), Math.abs(hi), digits === 1 ? 0.5 : 0.05);
+  const step = digits === 1 ? 2 : 20;
+  const lim = Math.ceil(extent * step * 1.05) / step;
   const pad = { left: 12, right: 12 };
   const x = (v) => pad.left + ((v + lim) / (2 * lim)) * (width - pad.left - pad.right);
   // A beeswarm: each grey dot takes the row nearest the axis where it touches no other; row 0 is his,
@@ -245,14 +331,14 @@ function refPeerStrip(wrap, me, peers, { lo, hi, name }) {
   const y0 = top;
   svg.appendChild(svgEl('line', { class: 'ref-peers__zero', x1: x(0), x2: x(0), y1: labelH + 2, y2: height - 20 }));
   svg.appendChild(svgEl('text', { class: 'tick', x: x(0), y: height - 8, 'text-anchor': 'middle' })).textContent = t('referee.peers.avg');
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: height - 8 })).textContent = t('referee.peers.milder');
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: width - pad.right, y: height - 8, 'text-anchor': 'end' })).textContent = t('referee.peers.stricter');
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: height - 8 })).textContent = ends[0];
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: width - pad.right, y: height - 8, 'text-anchor': 'end' })).textContent = ends[1];
   for (const p of placed) {
     const g = svgEl('g', { class: 'ref-peers__peer', tabindex: 0, role: 'link' });
     const cy = y0 + p.level * rowH;
     g.appendChild(svgEl('circle', { class: 'ref-peers__hit', cx: p.cx, cy, r: 11 }));
     g.appendChild(svgEl('circle', { class: 'ref-peers__dot', cx: p.cx, cy, r }));
-    const tip = t('referee.peers.tip', { d: signed(p.diff, 1), n: p.matches });
+    const tip = tipOf(p);
     g.setAttribute('aria-label', `${p.referee}: ${tip}`);
     // A tap first shows who the dot is; a second tap on it opens his page. A mouse opens it at once.
     let touch = false;
@@ -266,10 +352,11 @@ function refPeerStrip(wrap, me, peers, { lo, hi, name }) {
     g.addEventListener('keydown', (event) => { if (event.key === 'Enter') open(); });
     svg.appendChild(g);
   }
-  svg.appendChild(svgEl('line', { class: 'ref-peers__range', x1: x(lo), x2: x(hi), y1: y0, y2: y0 }));
-  for (const v of [lo, hi]) svg.appendChild(svgEl('line', { class: 'ref-peers__range', x1: x(v), x2: x(v), y1: y0 - 4, y2: y0 + 4 }));
+  if (hi > lo) {
+    svg.appendChild(svgEl('line', { class: 'ref-peers__range', x1: x(lo), x2: x(hi), y1: y0, y2: y0 }));
+    for (const v of [lo, hi]) svg.appendChild(svgEl('line', { class: 'ref-peers__range', x1: x(v), x2: x(v), y1: y0 - 4, y2: y0 + 4 }));
+  }
   const meDot = svgEl('circle', { class: 'ref-peers__me', cx: mx, cy: y0, r: 6.5, tabindex: 0 });
-  const meTip = t('referee.peers.tipMe', { d: signed(me.diff, 1), lo: signed(lo, 1), hi: signed(hi, 1), n: me.matches });
   meDot.setAttribute('aria-label', `${name}: ${meTip}`);
   attachTip(meDot, `<b>${esc(name)}</b><br>${esc(meTip)}`);
   svg.appendChild(meDot);
