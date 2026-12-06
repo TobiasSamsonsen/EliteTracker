@@ -767,7 +767,7 @@ function renderWhatIf(report, body) {
     state.whatIfWeek = index;
     const go = (week) => () => { state.whatIfWeek = week; paintMatches(); };
     list.appendChild(pageNav(
-      t('played.week', { n: weeks[index] }) + (index === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
+      t('matches.approxRound', { n: weeks[index] }) + (index === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
       index > 0 ? go(index - 1) : null,
       index < weeks.length - 1 ? go(index + 1) : null,
     ));

@@ -151,6 +151,7 @@ function buildGrid(report, tableData, record = null) {
   const body = el('tbody');
   for (const row of rows) {
     const tr = el('tr');
+    if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const rowIndex = rows.indexOf(row);
     tr.dataset.row = String(rowIndex);
     bodyRows.push(tr);

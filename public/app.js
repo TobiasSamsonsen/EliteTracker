@@ -371,6 +371,9 @@ const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
 };
+const VIEW_SLUGS = {
+  table: 'tabell', matches: 'kamper', compare: 'sammenlign',
+};
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
 // Slugs of the referees that have a page (pages.py: 10+ Eliteserien matches), set when referees.json lands
 // (refereePageNames in referee.js); until then a referee keeps the /dommer/ path the page opened on.
@@ -388,6 +391,9 @@ function routeOfPath(pathname) {
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
+  const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
+  const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
+  if (view) return { view };
   if (/^\/obos-ligaen\/?$/.test(pathname)) return { league: 'obosligaen' };
   return {};
 }
@@ -411,6 +417,8 @@ function routePath() {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {
     return '/predict/';
+  } else if (VIEW_SLUGS[state.activeView]) {
+    return `/${VIEW_SLUGS[state.activeView]}/`;
   }
   return state.league === 'eliteserien' ? '/' : '/obos-ligaen/';
 }
@@ -1123,8 +1131,27 @@ function render() {
   }
   lastPageKey = key;
   // After the title, which the page view carries.
+  syncFavoriteClubUi();
   pageView();
   state._prevActiveView = state.activeView;
+}
+
+function syncFavoriteClubUi() {
+  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+  const favName = favId && typeof teamNameById === 'function' ? teamNameById(favId) : null;
+  for (const btn of [$('#settings-fav-btn'), $('#sheet-fav-btn')]) {
+    if (!btn) continue;
+    btn.replaceChildren();
+    if (favId && favName) {
+      const crest = teamLogo(favId, favName, true);
+      if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); btn.appendChild(crest); }
+      btn.appendChild(el('span', '', shortName(favName)));
+      btn.classList.add('has-fav');
+    } else {
+      btn.appendChild(el('span', '', t('fav.pick')));
+      btn.classList.remove('has-fav');
+    }
+  }
 }
 
 /* Shared enter/exit View Transition for Team view: glides .overview-clubs
@@ -1533,7 +1560,36 @@ function wire() {
   for (const select of [$('#compare-a'), $('#compare-b')]) {
     select.addEventListener('change', () => {
       renderCompare(state.reports[state.league]);
-      track('compare_clubs', { club_a: $('#compare-a').selectedOptions[0]?.text, club_b: $('#compare-b').selectedOptions[0]?.text });
+      const a = $('#compare-a');
+      const b = $('#compare-b');
+      track('compare_clubs', {
+        club_a: (typeof teamNameById === 'function' && teamNameById(a.value)) || a.selectedOptions[0]?.text,
+        club_b: (typeof teamNameById === 'function' && teamNameById(b.value)) || b.selectedOptions[0]?.text,
+        venue: state.compareVenue || 'home',
+      });
+    });
+  }
+
+  for (const btn of [$('#settings-fav-btn'), $('#sheet-fav-btn')]) {
+    if (!btn) continue;
+    btn.addEventListener('click', () => {
+      const current = getFavoriteClub();
+      const options = [];
+      if (current) options.push({ value: '', text: t('fav.none') });
+      for (const slug of ['eliteserien', 'obosligaen']) {
+        const rep = state.reports?.[slug];
+        if (!rep?.table?.length) continue;
+        const div = slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
+        const sorted = [...rep.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
+        for (const row of sorted) options.push({ value: String(row.team_id), text: `${row.team} · ${div}` });
+      }
+      if (!options.length || typeof openPickMenu !== 'function') return;
+      openPickMenu(btn, {
+        label: t('fav.pick'),
+        value: current || '',
+        options,
+        onPick: (val) => setFavoriteClub(val || null),
+      });
     });
   }
 

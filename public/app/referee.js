@@ -386,8 +386,16 @@ function refPageUpcoming(box, { name, rows, upcoming }) {
   const sec = refSection(box, 'ref-page__next', t('referee.next.title'), null, 'next');
   const list = el('div', 'ref-appoint__list');
   for (const { f, slug } of upcoming) {
-    const row = el('div', 'ref-appoint__row ref-appoint__row--own');
-    row.appendChild(refMatchButton('ref-appoint__match', f, [refFixtureLabel(f), el('span', 'ref-appoint__when', refFixtureWhen(f.date, f.time))]));
+    const opens = typeof findMatch === 'function' && findMatch(f.match_id);
+    const row = el(opens ? 'button' : 'div', opens ? 'ref-appoint__row ref-appoint__row--own ref-appoint__row--btn' : 'ref-appoint__row ref-appoint__row--own');
+    if (opens) {
+      row.type = 'button';
+      row.dataset.matchOpen = String(f.match_id);
+      row.addEventListener('click', () => openMatchView(f.match_id, row, 'referee'));
+    }
+    const matchInfo = el('span', 'ref-appoint__match');
+    matchInfo.append(refFixtureLabel(f), el('span', 'ref-appoint__when', refFixtureWhen(f.date, f.time)));
+    row.appendChild(matchInfo);
     if (f.home_win != null) {
       const xpGap = (3 * f.home_win + f.draw) - (3 * f.away_win + f.draw);
       const model = expectedCards(rows, slug, f.date, f.home_id, f.away_id, name, xpGap);
@@ -398,6 +406,12 @@ function refPageUpcoming(box, { name, rows, upcoming }) {
         nums.appendChild(x);
         row.appendChild(nums);
       }
+    }
+    if (opens) {
+      const chev = el('span', 'ref-match__chev');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      row.appendChild(chev);
     }
     list.appendChild(row);
   }
@@ -776,7 +790,7 @@ function refPageMatches(box, ctx) {
         nums.appendChild(tick);
       }
       meta.appendChild(nums);
-      list.appendChild(refMatchButton('ref-matches__row ref-matches__match', m, [refFixtureLabel(m, `${m.home_goals}–${m.away_goals}`), meta]));
+      list.appendChild(refMatchButton('ref-matches__row ref-matches__match', m, [refFixtureLabel(m, `${m.home_goals}–${m.away_goals}`), meta], { allowPast: true }));
     }
     if (pages > 1) {
       list.appendChild(paginator(page, pages, (p) => {

@@ -1615,13 +1615,41 @@ test('club slugs fold æøå and punctuation, the same as pages.py', () => {
 test('a referee page path reads back as its view and slug, and the slug is pages.py\'s', () => {
   const appCode = fs.readFileSync(path.join(PUBLIC_DIR, 'app.js'), 'utf8');
   const slugs = appCode.match(/const EXPLORE_SLUGS = \{[\s\S]*?\};/)[0];
+  const viewSlugs = appCode.match(/const VIEW_SLUGS = \{[\s\S]*?\};/)[0];
   const fn = appCode.match(/function routeOfPath\(pathname\) \{[\s\S]*?\n\}/)[0];
-  const routeOfPath = new Function(`${slugs}\n${fn}\nreturn routeOfPath;`)();
+  const routeOfPath = new Function(`${slugs}\n${viewSlugs}\n${fn}\nreturn routeOfPath;`)();
   assert.equal(clubSlug('Marius Hansen Grøtta'), 'marius-hansen-grotta');
   assert.equal(clubSlug('Sivert Øksnes Amland'), 'sivert-oksnes-amland');
   assert.deepEqual(routeOfPath(`/dommer/${clubSlug('Marius Hansen Grøtta')}/`), { view: 'referee', ref: 'marius-hansen-grotta' });
   assert.deepEqual(routeOfPath('/klubb/viking/'), { view: 'team', team: 'viking' });
+  assert.deepEqual(routeOfPath('/tabell/'), { view: 'table' });
+  assert.deepEqual(routeOfPath('/kamper/'), { view: 'matches' });
+  assert.deepEqual(routeOfPath('/sammenlign/'), { view: 'compare' });
   assert.deepEqual(routeOfPath('/dommer/'), {});
+});
+
+test('favorite club helpers persist, match and clear cleanly', () => {
+  const { FAV_CLUB_KEY, getFavoriteClub, setFavoriteClub, isFavoriteClub } = require(path.join(PUBLIC_DIR, 'app', 'helpers.js'));
+  const store = new Map();
+  global.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+  };
+  try {
+    assert.equal(getFavoriteClub(), null);
+    assert.equal(isFavoriteClub('viking'), false);
+    setFavoriteClub('viking');
+    assert.equal(store.get(FAV_CLUB_KEY), 'viking');
+    assert.equal(getFavoriteClub(), 'viking');
+    assert.equal(isFavoriteClub('viking'), true);
+    assert.equal(isFavoriteClub('brann'), false);
+    setFavoriteClub(null);
+    assert.equal(getFavoriteClub(), null);
+    assert.equal(isFavoriteClub('viking'), false);
+  } finally {
+    delete global.localStorage;
+  }
 });
 
 test('esc makes a club name safe to put in the tooltip markup', () => {

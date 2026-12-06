@@ -628,15 +628,26 @@ function refFixtureLabel(m, score = null) {
   return box;
 }
 
-/* A match of the loaded season opens its Match View; an older one has nowhere to go. */
-function refMatchButton(cls, m, content) {
-  const opens = typeof findMatch === 'function' && findMatch(m.match_id);
-  const node = el(opens ? 'button' : 'div', cls);
+/* A match of the loaded season opens its Match View; with allowPast, an older season loads via openMeeting. */
+function refMatchButton(cls, m, content, { allowPast = false } = {}) {
+  const inSeason = typeof findMatch === 'function' && findMatch(m.match_id);
+  const canOpenPast = !inSeason && allowPast && typeof openMeeting === 'function' && m.season && m.home_id && m.away_id;
+  const opens = Boolean(inSeason || canOpenPast);
+  const node = el(opens ? 'button' : 'div', opens ? `${cls} is-openable` : cls);
   if (opens) {
     node.type = 'button';
-    node.addEventListener('click', () => openMatchView(m.match_id, node));
+    if (inSeason) node.dataset.matchOpen = String(m.match_id);
+    node.addEventListener('click', () => (inSeason
+      ? openMatchView(m.match_id, node, state.activeView)
+      : openMeeting(m, state.activeView)));
   }
   node.append(...content);
+  if (opens) {
+    const chev = el('span', 'ref-match__chev');
+    chev.setAttribute('aria-hidden', 'true');
+    chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+    node.appendChild(chev);
+  }
   return node;
 }
 

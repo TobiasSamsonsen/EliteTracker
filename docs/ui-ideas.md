@@ -21,12 +21,11 @@ Redone `/sammenlign` (`?view=compare`) to match the Match View / FotMob-inspired
 - Flattened hero with kit-colour washes, 64 px crests, inline searchable & Eliteserien/OBOS-filtered club picker (desktop + phone), center expected-goals (`xG`) readout, swap button, PNG share button, and 3-way venue switch (`[Club A home] | [Neutral] | [Club B home]`).
 - 2-column desktop split (`1fr` main + sticky `320px` sidebar): Odds bar, 6×6 OKLCh Poisson scoreline grid + top-5 bars, side-by-side Elo/Attack/Defence/Points/Form bars (unified 32-club scale on cross-division pairs), Rating History with `All` / `3 seasons` / `1 season` filter, Expected Cards / Derby Heat sidebar card (Eliteserien pairs), upgraded paginated H2H card, and club quick-links.
 
-## Planned milestone: Favorite Club ("Din klubb") Rework (2026-12-03)
+## BUILT: Favorite Club ("Din klubb") Rework (2026-12-06)
 
-Rework how choosing and displaying a favorite club works and looks across the site:
-- **Why the first version was removed:** The previous `elitetracker-own-club` star toggle was buried on club pages, rendered a large standalone overview card that clashed with the editorial layout, and scattered ad-hoc `★` markers and `is-own` tints across views.
-- **How it should work:** Easy discovery and management (pick, switch, or clear from Overview, header/settings, or a club page; evaluate single primary club vs multi-club follow; align with the Predict profile's club where signed in).
-- **How it should look:** Cohesive visual language matching the current design system — compact, non-intrusive Overview integration, and restrained accent treatment across Table, Matches (including club filtering), Finish Grid, and Ladder without raw Unicode `★` clutter.
+Reworked how choosing and displaying a favorite club works and looks across the site (`elitetracker-favorite-club` in `localStorage`):
+- **Discovery & management:** Follow/Following SVG button on club pages (`.team-summary__fav`), "Din klubb" / "Your club" club picker in both Settings (`#settings-menu`) and mobile More sheet (`#more-sheet`), plus a compact top-bar shortcut pill (`.overview-fav-pill`) and subtle accent indicator dot on Overview's club strip.
+- **Restrained highlighting:** Shared `--fav-bg` / `--fav-border` tokens across Table, Matches (with a "Kun [Club]" / "Only [Club]" season-wide match filter toggle), Finish Grid, and Ladder — no standalone Overview card and no raw Unicode `★` clutter.
 
 ---
 

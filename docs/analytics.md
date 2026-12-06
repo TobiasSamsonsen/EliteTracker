@@ -85,3 +85,11 @@ Before:
 Compare in 2-4 weeks, with `referee_open` events and the `/dommer/` pages' views beside the bounce rate
 (the in-list profile became a page per referee the same day, before release). Off season the appointments
 block shows the last round of 2026, and nothing once 2027 has started but has no refereed result yet.
+
+## Check-in, 2026-12-06 (Umami & Search Console)
+
+- **Umami Cloud (live since 2026-11-28, 30d):** 40 visitors, 45 visits, 98 views, 64 % bounce (67 % in last 7d), 23 s avg visit duration (up from 14 s early baseline). Top pages: `/` (40 views, 50 % bounce, 22 s), `/utforsk/dommere/` (20 views, 69 % bounce, 42 s — down from 82 % / 22 s), `/predict/` (5 views, 75 % bounce, 14 s), `/klubb/*` (21 views across 9 clubs), `/dommer/*` (4 views on day 1). 82 % `google.com`, 57 % mobile.
+- **Search Console (through 2026-12-04):** 90d: 23 clicks, 738 impressions, 3.1 % CTR, pos 18.4 (up from 17 clicks / 647 imp / pos 19.5). 28d: 16 clicks, 522 impressions, pos 17.1. Indexing (30 Nov): 44 indexed, 3 benign not-indexed.
+- **Tracked events & routes added (2026-12-06):**
+  - Clean static routes `/tabell/`, `/kamper/`, `/sammenlign/` (`pages.py` `VIEWS`, `app.js` `VIEW_SLUGS`) so Table, Matches, and Compare split out of `/` in Umami and have dedicated search entry pages.
+  - `match_open` (`{ from }`) in `public/app/match.js`, `compare_clubs` swap/venue tracking in `compare.js` & `app.js`, and `set_favorite_club` (`{ club }`) in `helpers.js`.

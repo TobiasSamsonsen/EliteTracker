@@ -57,6 +57,12 @@ EXPLORE = {
     "playoff": "nedrykkskvalik",
 }
 
+VIEWS = {
+    "table": "tabell",
+    "matches": "kamper",
+    "compare": "sammenlign",
+}
+
 LEAGUE_NAMES = {"eliteserien": "Eliteserien", "obosligaen": "OBOS-ligaen"}
 
 
@@ -192,9 +198,116 @@ def _club_copy(row: dict[str, Any], body: dict[str, Any], league_name: str) -> t
     expected = _number(sum((i + 1) * p for i, p in enumerate(row["position_probabilities"])), 1)
     what = "gullsjanse" if body["league"]["slug"] == "eliteserien" else "sjanse for førsteplass"
     title = f"{team} {season}: {chance} % {what}, Elo {elo}"
-    description = (f"{team} i {league_name} {season}: {chance} % {what}, forventet sluttplass {expected} "
-                   f"og Elo-rating {elo}. Kampodds, kamper og sesonghistorikk.")
+    description = (f"{team} i {league_name} {season}: tabell, {chance} % {what}, forventet sluttplass {expected} "
+                   f"og Elo-rating {elo}. Kampodds, kommende kamper og sesonghistorikk.")
     return title, description
+
+
+def _fixture_line(f: dict[str, Any], prefix: str = "") -> str:
+    home, away = short_name(f["home"]), short_name(f["away"])
+    date = f.get("date", "")
+    lead = f"{prefix}{date}: " if date else prefix
+    if f.get("home_win") is not None and f.get("draw") is not None and f.get("away_win") is not None:
+        h = _number(100 * f["home_win"], 0)
+        d = _number(100 * f["draw"], 0)
+        a = _number(100 * f["away_win"], 0)
+        return f"{lead}{home}–{away} (odds {h} % / {d} % / {a} %)"
+    return f"{lead}{home}–{away}"
+
+
+def _result_line(m: dict[str, Any]) -> str:
+    home, away = short_name(m["home"]), short_name(m["away"])
+    date = m.get("date", "")
+    lead = f"{date}: " if date else ""
+    return f"{lead}{home} {m['home_goals']}–{m['away_goals']} {away}"
+
+
+def _club_items(row: dict[str, Any], body: dict[str, Any], league_name: str) -> list[str]:
+    """Static `<noscript>` summary for one club page: standings, chances, and next/recent matches."""
+    season = body["league"]["season"]
+    slug = body["league"]["slug"]
+    team = short_name(row["team"])
+    elo = _number(row["rating"])
+    items: list[str] = []
+    if row.get("points") is not None and row.get("played") is not None:
+        gd = row.get("goal_difference")
+        gd_str = f", målforskjell {'+' if gd > 0 else ''}{gd}" if gd is not None else ""
+        items.append(f"{row['position']}. plass i {league_name} {season}: {row['points']} poeng ({row['played']} kamper{gd_str}), Elo {elo}")
+    else:
+        items.append(f"{row['position']}. plass i {league_name} {season}, Elo {elo}")
+
+    remaining = (body.get("model") or {}).get("matches_remaining") or 0
+    if remaining > 0 and row.get("position_probabilities"):
+        parts: list[str] = []
+        if slug == "eliteserien":
+            parts.append(f"{_number(100 * row['position_probabilities'][0], 1)} % gullsjanse")
+        elif row.get("promotion_probability") is not None:
+            parts.append(f"{_number(100 * row['promotion_probability'], 1)} % opprykkssjanse")
+        else:
+            parts.append(f"{_number(100 * row['position_probabilities'][0], 1)} % sjanse for førsteplass")
+        if row.get("relegation_probability") is not None:
+            parts.append(f"{_number(100 * row['relegation_probability'], 1)} % nedrykkssjanse")
+        items.append(f"{team}: " + ", ".join(parts))
+
+    tid = row.get("team_id")
+    def _involves(m: dict[str, Any]) -> bool:
+        if tid is not None and (m.get("home_id") is not None or m.get("away_id") is not None):
+            return str(m.get("home_id")) == str(tid) or str(m.get("away_id")) == str(tid)
+        return short_name(m.get("home", "")) == team or short_name(m.get("away", "")) == team
+
+    fixtures = sorted((f for f in (body.get("fixtures") or []) if _involves(f)), key=lambda f: f.get("date", ""))
+    if fixtures:
+        for f in fixtures[:3]:
+            items.append(_fixture_line(f, "Neste kamp "))
+    else:
+        results = sorted(
+            (m for m in (body.get("results") or []) if _involves(m) and m.get("home_goals") is not None),
+            key=lambda m: m.get("date", ""), reverse=True,
+        )
+        for m in results[:3]:
+            items.append(_result_line(m))
+    return items
+
+
+def _playoff_items(body: dict[str, Any]) -> list[str]:
+    """Static `<noscript>` summary for `/utforsk/nedrykkskvalik/`: play-off matches and top pairings."""
+    po = body.get("relegation_playoff") or {}
+    teams = po.get("teams") or {}
+    name = lambda s: short_name(teams.get(s, s))  # noqa: E731
+    items: list[str] = []
+    for m in po.get("matches") or []:
+        home, away = name(m.get("home", "")), name(m.get("away", ""))
+        date = m.get("date", "")
+        lead = f"{date}: " if date else ""
+        if m.get("home_goals") is not None and m.get("away_goals") is not None:
+            items.append(f"Kvalikkamp {lead}{home} {m['home_goals']}–{m['away_goals']} {away}")
+        else:
+            items.append(f"Kommende kvalikkamp {lead}{home}–{away}")
+    pairs = sorted(po.get("pairs") or [], key=lambda p: p.get("p", 0), reverse=True)
+    for pair in pairs[:6]:
+        top, bottom = name(pair.get("top", "")), name(pair.get("bottom", ""))
+        p = _number(100 * pair.get("p", 0), 1)
+        stay = _number(100 * pair.get("stay", 0), 1)
+        items.append(f"{top}–{bottom} ({p} % sjanse for oppgjør, {top} holder plassen i {stay} %)")
+    return items
+
+
+def _table_row_line(row: dict[str, Any], slug: str, remaining: int) -> str:
+    team = short_name(row["team"])
+    elo = _number(row["rating"])
+    if row.get("points") is None:
+        return f"{team} (Elo {elo})"
+    parts = [f"{row['position']}. {team}: {row['points']} p", f"Elo {elo}"]
+    if remaining > 0:
+        if slug == "obosligaen" and row.get("promotion_probability") is not None:
+            parts.append(f"{_number(100 * row['promotion_probability'], 1)} % opprykk")
+        elif slug == "eliteserien" and row.get("position_probabilities"):
+            top = row["position_probabilities"][0]
+            if top >= 0.01:
+                parts.append(f"{_number(100 * top, 1)} % gull")
+        if row.get("relegation_probability") is not None and row["relegation_probability"] >= 0.01:
+            parts.append(f"{_number(100 * row['relegation_probability'], 1)} % nedrykk")
+    return ", ".join(parts)
 
 
 _MONTHS = ("januar", "februar", "mars", "april", "mai", "juni", "juli", "august",
@@ -327,7 +440,10 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
                 title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
             description = (f"Tabell, odds for hver kamp og sjansen for opprykk, kvalik og nedrykk for hvert lag "
                            f"i {league_name} {season}. Beregnet med Elo og xG, oppdatert etter hver runde.")
-            items = [f"{short_name(row['team'])} (Elo {_number(row['rating'])})" for row in ordered]
+            remaining = (body.get("model") or {}).get("matches_remaining") or 0
+            items = [_table_row_line(row, slug, remaining) for row in ordered]
+            for f in sorted(body.get("fixtures") or [], key=lambda x: x.get("date", ""))[:5]:
+                items.append(_fixture_line(f, "Kommende kamp "))
             put(league_path, title=title, description=description,
                 route={"league": slug}, heading=f"{league_name} {season}", items=items,
                 jsonld=[breadcrumbs([home, (league_path, league_name)])])
@@ -343,6 +459,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
                 team_ld["alternateName"] = row["team"]
             put(path, title=title, description=description,
                 route={"league": slug, "view": "team", "team": team}, heading=f"{team} {season}",
+                items=_club_items(row, body, league_name),
                 jsonld=[team_ld, breadcrumbs([home, (league_path, league_name), (path, team)])])
         league_groups.append({
             "title": f"{league_name} {season}",
@@ -362,8 +479,43 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             tool_title = f"{name} — {first['league']['name']} {season} — EliteTracker"
         put(f"/utforsk/{slug}/", title=tool_title,
             description=description, route={"view": "explore", "viz": item}, heading=name,
-            items=_referee_items(data_dir, first) if item == "referees" else None,
+            items=_referee_items(data_dir, first) if item == "referees"
+            else _playoff_items(first) if item == "playoff" else None,
             jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
+
+    # Main views with clean static paths for SEO and analytics.
+    first_remaining = (first.get("model") or {}).get("matches_remaining") or 0
+    first_ordered = sorted(first["table"], key=lambda r: r["position"])
+    table_items = [_table_row_line(r, "eliteserien", first_remaining) for r in first_ordered]
+    put(f"/{VIEWS['table']}/",
+        title=f"Tabell {first['league']['name']} {season}: poeng, rating og prognose — EliteTracker",
+        description=(f"Live tabell, forventede poeng (xPts), Elo-rating og plasseringssjanser for alle lag i "
+                     f"{first['league']['name']} {season}."),
+        route={"view": "table"}, heading=f"Tabell {first['league']['name']} {season}",
+        items=table_items, jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell")])])
+
+    first_fixtures = sorted(first.get("fixtures") or [], key=lambda x: x.get("date", ""))
+    if first_fixtures:
+        match_items = [_fixture_line(f) for f in first_fixtures[:10]]
+    else:
+        first_results = sorted(
+            (m for m in (first.get("results") or []) if m.get("home_goals") is not None),
+            key=lambda x: x.get("date", ""), reverse=True,
+        )
+        match_items = [_result_line(m) for m in first_results[:10]]
+    put(f"/{VIEWS['matches']}/",
+        title=f"Kamper og odds i {first['league']['name']} {season} — EliteTracker",
+        description=(f"Kommende kamper, modellens kampodds, forventede mål (xG) og spilte resultater i "
+                     f"{first['league']['name']} {season}."),
+        route={"view": "matches"}, heading=f"Kamper i {first['league']['name']} {season}",
+        items=match_items or None, jsonld=[breadcrumbs([home, (f"/{VIEWS['matches']}/", "Kamper")])])
+
+    put(f"/{VIEWS['compare']}/",
+        title=f"Sammenlign klubber i Eliteserien og OBOS-ligaen {season} — EliteTracker",
+        description=(f"Sammenlign to klubber i Eliteserien og OBOS-ligaen {season}: kampodds, 6x6 resultatmatrise, "
+                     f"forventede mål (xG), Elo-historikk og innbyrdes oppgjør."),
+        route={"view": "compare"}, heading=f"Sammenlign klubber {season}",
+        jsonld=[breadcrumbs([home, (f"/{VIEWS['compare']}/", "Sammenlign")])])
 
     # A page per referee, under the Dommere tool in the breadcrumbs.
     referee_links: list[tuple[str, str]] = []
@@ -379,7 +531,14 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     put("/predict/", title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=norwegian_copy(i18n_source, "predict.tagline"), route={"view": "predict"}, heading="Predict")
 
+    view_links = [
+        (f"/{VIEWS['table']}/", "Tabell", "tab.table"),
+        (f"/{VIEWS['matches']}/", "Kamper", "tab.matches"),
+        (f"/{VIEWS['compare']}/", "Sammenlign", "tab.compare"),
+        ("/predict/", "Predict", "tab.predict"),
+    ]
     links_html = links_block(league_groups + [
+        {"title": "Sider", "items": view_links},
         {"title": "Utforsk", "title_i18n": "tab.explore", "items": tool_links},
         {"title": "Dommere", "title_i18n": "footer.referees", "href": hub[0],
          "items": sorted(referee_links, key=lambda pair: _nb_sort_key(pair[1]))},

@@ -288,18 +288,27 @@ function playedCard(match, ratingChanges) {
    and Next forward, as on FotMob. It opens on the week of the next fixture --
    which in mid-round also holds the results already in -- or, once the season
    is over, on its last week. */
-/* Results and fixtures on one timeline, bucketed by ISO week, with the week
-   the view opens on: the next fixture's, or the last once the season is
-   over. The matches view and its hero share it. */
+/* Results and fixtures on one timeline, bucketed into chronological ~Rounds
+   (half the division's clubs per bucket, e.g. 8 matches for 16 clubs), with
+   the ~Round the view opens on: the next fixture's, or the last once the
+   season is over. The matches view and its hero share it. */
 function matchesTimeline(report, week = state.matchesWeek) {
   const played = (report.results || []).map((match) => ({ match, played: true }));
   const upcoming = (report.fixtures || []).map((match) => ({ match, played: false }));
   const timeline = [...played, ...upcoming].sort((a, b) =>
     `${a.match.date} ${a.match.time || ''}`.localeCompare(`${b.match.date} ${b.match.time || ''}`));
-  const { weeks, byWeek } = groupByWeek(timeline.map((item) => ({ ...item, date: item.match.date })));
-  const firstUpcoming = timeline.find((item) => !item.played);
-  const current = firstUpcoming ? weeks.indexOf(isoWeek(firstUpcoming.match.date)) : weeks.length - 1;
-  const index = Math.max(0, Math.min(week ?? current, weeks.length - 1));
+  const perRound = Math.max(1, Math.floor((report.table?.length || 16) / 2));
+  const weeks = [];
+  const byWeek = new Map();
+  for (let i = 0; i < timeline.length; i += perRound) {
+    const k = Math.floor(i / perRound) + 1;
+    weeks.push(k);
+    byWeek.set(k, timeline.slice(i, i + perRound).map((item) => ({ ...item, date: item.match.date })));
+  }
+  const firstUpcomingIdx = timeline.findIndex((item) => !item.played);
+  const firstUpcoming = firstUpcomingIdx >= 0 ? timeline[firstUpcomingIdx] : undefined;
+  const current = firstUpcomingIdx >= 0 ? Math.floor(firstUpcomingIdx / perRound) : Math.max(0, weeks.length - 1);
+  const index = Math.max(0, Math.min(week ?? current, Math.max(0, weeks.length - 1)));
   return { timeline, weeks, byWeek, firstUpcoming, current, index };
 }
 
@@ -353,10 +362,11 @@ function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
 }
 
 function appendGroupedMatches(container, list, buildCard) {
-  let lastDate = null;
+  let lastGroup = null;
   for (const item of list) {
-    if (item.date !== lastDate) {
-      lastDate = item.date;
+    const groupKey = `${item.date}|${item.round || ''}`;
+    if (groupKey !== lastGroup) {
+      lastGroup = groupKey;
       const label = formatDate(item.date) + (item.round ? ` · ${t('played.round', { n: item.round })}` : '');
       container.appendChild(el('div', 'matches-date-head', label));
     }
@@ -394,9 +404,20 @@ function renderMatches(report) {
       const dx = e.changedTouches[0].clientX - sx;
       const dy = Math.abs(e.changedTouches[0].clientY - sy);
       if (Math.abs(dx) > 55 && Math.abs(dx) > dy * 1.5) {
-        const cur = matchesTimeline(state.reports[state.league]);
-        const next = Math.max(0, Math.min(cur.weeks.length - 1, cur.index + (dx < 0 ? 1 : -1)));
-        if (next !== cur.index) { state.matchesWeek = next; renderMatches(state.reports[state.league]); }
+        const rep = state.reports[state.league];
+        if (state.matchesFavOnly) {
+          const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+          const involves = (m) => favId && (String(m.home_id) === String(favId) || String(m.away_id) === String(favId));
+          const total = (rep.fixtures || []).filter(involves).length + (rep.results || []).filter((m) => involves(m) && m.home_goals != null).length;
+          const pages = Math.max(1, Math.ceil(total / MATCHES_FAV_PAGE_SIZE));
+          const curPage = state.matchesFavPage != null ? state.matchesFavPage : pages - 1;
+          const nextPage = Math.max(0, Math.min(pages - 1, curPage + (dx < 0 ? 1 : -1)));
+          if (nextPage !== curPage) { matchesSwapDir = nextPage > curPage ? 1 : -1; state.matchesFavPage = nextPage; renderMatches(rep); }
+        } else {
+          const cur = matchesTimeline(rep);
+          const next = Math.max(0, Math.min(cur.weeks.length - 1, cur.index + (dx < 0 ? 1 : -1)));
+          if (next !== cur.index) { state.matchesWeek = next; renderMatches(rep); }
+        }
       }
     }, { passive: true });
   }
@@ -418,50 +439,144 @@ function renderMatches(report) {
     renderMatches(report);
     renderRace(report);
   };
-  if (navHost) {
-    const pager = pageNav(
-      t('played.week', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
-      state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
-      state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
-    );
-    // Turn the week label into a clickable picker (pick-menu.js) to jump to any week.
-    const labelSpan = pager.querySelector('.played-nav__label');
-    if (labelSpan && typeof openPickMenu === 'function') {
-      const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
-      pickBtn.type = 'button';
-      pickBtn.setAttribute('aria-label', t('matches.pickWeek'));
-      pickBtn.addEventListener('click', () => {
-        openPickMenu(pickBtn, {
-          label: t('matches.pickWeek'),
-          value: String(state.matchesWeek),
-          options: weeks.map((w, i) => ({
-            value: String(i),
-            text: t('played.week', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
-          })),
-          onPick: (val) => go(Number(val))(),
-        });
+  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+  const favRow = favId ? (report.table || []).find((r) => String(r.team_id) === String(favId)) : null;
+  if (!favRow && state.matchesFavOnly) { state.matchesFavOnly = false; state.matchesFavPage = null; }
+  const favOnly = Boolean(favRow && state.matchesFavOnly);
+
+  const matchesBar = document.querySelector('.matches-bar');
+  const matchesHead = matchesBar?.querySelector('.matches-bar__head');
+  if (matchesBar) matchesBar.classList.toggle('has-fav', Boolean(favRow));
+  if (matchesHead) {
+    matchesHead.querySelector('.matches-fav-filter')?.remove();
+    if (favRow) {
+      const filterBtn = el('button', `matches-fav-filter${favOnly ? ' is-active' : ''}`);
+      filterBtn.type = 'button';
+      filterBtn.setAttribute('aria-pressed', String(favOnly));
+      const crest = teamLogo(favRow.team_id, favRow.team, true);
+      if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); filterBtn.appendChild(crest); }
+      filterBtn.appendChild(el('span', '', t('fav.onlyClub', { team: shortName(favRow.team) })));
+      filterBtn.addEventListener('click', () => {
+        state.matchesFavOnly = !state.matchesFavOnly;
+        state.matchesFavPage = null;
+        renderMatches(report);
       });
-      labelSpan.replaceWith(pickBtn);
+      matchesHead.appendChild(filterBtn);
     }
-    navHost.appendChild(pager);
+  }
+
+  const involvesFav = (m) => favId && (String(m.home_id) === String(favId) || String(m.away_id) === String(favId));
+  const markFav = (card, m) => { if (involvesFav(m)) card.classList.add('is-fav'); return card; };
+
+  let shownResults = results;
+  let shownFixtures = fixtures;
+  let favPage = 0;
+  let favTotalPages = 1;
+  if (favOnly) {
+    const allFavResults = [...(report.results || [])].filter((m) => involvesFav(m) && m.home_goals != null).sort((a, b) => a.date.localeCompare(b.date));
+    const allFavFixtures = [...(report.fixtures || [])].filter(involvesFav).sort((a, b) => a.date.localeCompare(b.date));
+    const favAll = [
+      ...allFavResults.map((match) => ({ played: true, match })),
+      ...allFavFixtures.map((match) => ({ played: false, match })),
+    ];
+    favTotalPages = Math.max(1, Math.ceil(favAll.length / MATCHES_FAV_PAGE_SIZE));
+    const firstUpIdx = favAll.findIndex((x) => !x.played);
+    const defaultPage = firstUpIdx >= 0
+      ? Math.max(0, favTotalPages - 1 - Math.floor((favAll.length - 1 - firstUpIdx) / MATCHES_FAV_PAGE_SIZE))
+      : favTotalPages - 1;
+    favPage = Math.max(0, Math.min(state.matchesFavPage != null ? state.matchesFavPage : defaultPage, favTotalPages - 1));
+    state.matchesFavPage = favPage;
+    const end = favAll.length - (favTotalPages - 1 - favPage) * MATCHES_FAV_PAGE_SIZE;
+    const start = Math.max(0, end - MATCHES_FAV_PAGE_SIZE);
+    const pageSlice = favAll.slice(start, end);
+    shownFixtures = pageSlice.filter((x) => !x.played).map((x) => x.match);
+    shownResults = pageSlice.filter((x) => x.played).map((x) => x.match);
+    $('#fixture-count').textContent = t('matches.count', { played: allFavResults.length, upcoming: allFavFixtures.length });
+  }
+
+  const goFav = (nextPage) => () => {
+    matchesSwapDir = nextPage > favPage ? 1 : nextPage < favPage ? -1 : 0;
+    state.matchesFavPage = nextPage;
+    renderMatches(report);
+  };
+
+  if (navHost) {
+    if (favOnly) {
+      const pager = pageNav(
+        t('page.of', { n: favPage + 1, total: favTotalPages }),
+        favPage > 0 ? goFav(favPage - 1) : null,
+        favPage < favTotalPages - 1 ? goFav(favPage + 1) : null,
+      );
+      const labelSpan = pager.querySelector('.played-nav__label');
+      if (labelSpan && favTotalPages > 1 && typeof openPickMenu === 'function') {
+        const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
+        pickBtn.type = 'button';
+        pickBtn.setAttribute('aria-label', t('page.of', { n: favPage + 1, total: favTotalPages }));
+        pickBtn.addEventListener('click', () => {
+          openPickMenu(pickBtn, {
+            label: shortName(favRow.team),
+            value: String(favPage),
+            options: Array.from({ length: favTotalPages }, (_, i) => ({
+              value: String(i),
+              text: t('page.of', { n: i + 1, total: favTotalPages }),
+            })),
+            onPick: (val) => goFav(Number(val))(),
+          });
+        });
+        labelSpan.replaceWith(pickBtn);
+      }
+      navHost.appendChild(pager);
+    } else {
+      const pager = pageNav(
+        t('matches.approxRound', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
+        state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
+        state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
+      );
+      // Turn the ~Round label into a clickable picker (pick-menu.js) to jump to any ~Round.
+      const labelSpan = pager.querySelector('.played-nav__label');
+      if (labelSpan && typeof openPickMenu === 'function') {
+        const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
+        pickBtn.type = 'button';
+        pickBtn.setAttribute('aria-label', t('matches.pickRound'));
+        pickBtn.addEventListener('click', () => {
+          openPickMenu(pickBtn, {
+            label: t('matches.pickRound'),
+            value: String(state.matchesWeek),
+            options: weeks.map((w, i) => ({
+              value: String(i),
+              text: t('matches.approxRound', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
+            })),
+            onPick: (val) => go(Number(val))(),
+          });
+        });
+        labelSpan.replaceWith(pickBtn);
+      }
+      navHost.appendChild(pager);
+    }
   }
 
   // Group results and upcoming fixtures into clean, unified FotMob-style cards
   // with date sub-headers instead of repeating the date on every row.
-  if (results.length) {
+  if (favOnly && shownFixtures.length) {
+    const group = el('div', 'matches-card');
+    group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
+    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report), fixture));
+    holder.appendChild(group);
+  }
+  if (shownResults.length) {
     const group = el('div', 'matches-card');
     group.appendChild(el('div', 'matches-card__head', t('matches.results')));
     const ratingChanges = buildRatingChanges(state.careers);
-    appendGroupedMatches(group, results, (match) => playedCard(match, ratingChanges));
+    appendGroupedMatches(group, shownResults, (match) => markFav(playedCard(match, ratingChanges), match));
     holder.appendChild(group);
   }
-  if (fixtures.length) {
+  if (!favOnly && shownFixtures.length) {
     const group = el('div', 'matches-card');
     group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
-    appendGroupedMatches(group, fixtures, (fixture) => buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report));
+    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report), fixture));
     holder.appendChild(group);
   }
-  $('#odds-legend').hidden = !fixtures.length;
+  $('#odds-legend').hidden = !shownFixtures.length;
   if (matchesSwapDir) {
     holder.style.setProperty('--swap-dir', String(matchesSwapDir));
     holder.classList.remove('is-swap-in');
@@ -473,6 +588,7 @@ function renderMatches(report) {
   renderMatchesSidebar(report, Boolean(fixtures.length || firstUpcoming), state.matchesWeek);
 }
 
+const MATCHES_FAV_PAGE_SIZE = 8;
 let matchesSwapDir = 0;
 
 /* Matches bucketed by ISO week, weeks in the order the list first meets them. */

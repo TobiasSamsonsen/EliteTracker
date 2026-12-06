@@ -1290,3 +1290,9 @@ section { margin-block: clamp(1.5rem, 3vw, 2.25rem); }
 @media (prefers-reduced-motion: reduce) {
   .has-ui-arrow:hover .ui-ico { transform: none; }
 }
+
+/* Favorite club ("Din klubb") tokens */
+:root {
+  --fav-bg: color-mix(in srgb, var(--accent) 9%, transparent);
+  --fav-border: color-mix(in srgb, var(--accent) 42%, var(--rule));
+}

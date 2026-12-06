@@ -162,7 +162,13 @@
 
   function saveDraft(key) {
     const draft = S.drafts[key] || {};
-    if (Object.keys(draft).length) store.set(draftKey(client.uid, key), JSON.stringify(draft)); else store.remove(draftKey(client.uid, key));
+    if (Object.keys(draft).length) {
+      store.set(draftKey(client.uid, key), JSON.stringify(draft));
+      if (store.get('predict.intro') !== 'seen') {
+        store.set('predict.intro', 'seen');
+        document.querySelector('.pintro')?.remove();
+      }
+    } else store.remove(draftKey(client.uid, key));
   }
 
   function fixtureStamp(round) {
@@ -986,6 +992,14 @@
         h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at >= rounds.length - 1, attrs: { 'aria-label': t('predict.round.next') }, on: { click: () => go(at + 1) } }, typeof uiIcon === 'function' ? uiIcon('chevron-right', 16) : '›')),
       h('div', { class: 'pnav__side' }, Object.assign(statusBadge(round), { id: 'predict-badge' }),
         status === 'open' || status === 'live' || status === 'partial' ? h('div', { id: 'predict-ring', class: 'pnav__ring' }) : null));
+    if (tutorialDue()) {
+      const intro = h('div', { class: 'pintro' },
+        h('span', { class: 'pintro__text' }, t('predict.intro.hint')),
+        h('div', { class: 'pintro__actions' },
+          h('button', { type: 'button', class: 'pintro__guide', on: { click: () => { S.replay = true; S.tut = null; openTab('how'); } } }, t('predict.intro.guide')),
+          h('button', { type: 'button', class: 'pintro__close', attrs: { 'aria-label': t('predict.tut.close') }, on: { click: () => { store.set('predict.intro', 'seen'); intro.remove(); } } }, '×')));
+      root.append(intro);
+    }
     root.append(nav);
     // Placeholder cards with the real cards' shape, so nothing jumps when they arrive.
     const skeleton = h('div', { class: 'pround', attrs: { 'aria-busy': 'true', 'aria-label': t('predict.loading') } },
@@ -2451,7 +2465,7 @@
   }
   function tutorialOn() {
     if (S.replay && S.tab !== 'how') S.replay = false;
-    return Boolean(S.replay) || (tutorialDue() && (['tip', 'table', 'how'].includes(S.tab) || (S.tab === 'leagues' && Boolean(S.pendingJoin))));
+    return Boolean(S.replay) || (tutorialDue() && S.tab === 'leagues' && Boolean(S.pendingJoin));
   }
 
   function renderTutorial(root) {

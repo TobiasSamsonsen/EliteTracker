@@ -90,13 +90,31 @@ function renderTeamView(report) {
   // else as the link; beside Compare.
   const clubActions = headerCard.querySelector('.team-summary__actions');
   if (clubActions) {
+    if (typeof isFavoriteClub === 'function' && typeof setFavoriteClub === 'function') {
+      const fav = isFavoriteClub(teamId);
+      const favBtn = el('button', `team-summary__fav${fav ? ' is-fav' : ''}`);
+      favBtn.type = 'button';
+      favBtn.setAttribute('aria-pressed', String(fav));
+      favBtn.title = t(fav ? 'fav.following' : 'fav.follow');
+      favBtn.setAttribute('aria-label', t(fav ? 'fav.unfollowAria' : 'fav.followAria', { team: teamName }));
+      favBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 1.5l2 4.1 4.5.65-3.25 3.17.77 4.48L8 11.78 3.98 13.9l.77-4.48L1.5 6.25 6 5.6 8 1.5z" fill="${fav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+      favBtn.appendChild(el('span', 'team-summary__fav-words', t(fav ? 'fav.following' : 'fav.follow')));
+      favBtn.addEventListener('click', () => setFavoriteClub(fav ? null : teamId));
+      clubActions.appendChild(favBtn);
+    }
     const compareBtn = el('button', 'team-summary__compare');
     compareBtn.type = 'button';
     compareBtn.title = t('team.compare');
     compareBtn.setAttribute('aria-label', t('team.compare'));
     compareBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     compareBtn.appendChild(el('span', 'team-summary__compare-words', t('team.compare')));
-    compareBtn.addEventListener('click', () => openCompareWith(teamId));
+    compareBtn.addEventListener('click', () => {
+      const nextFix = [...(report.fixtures || [])]
+        .filter((f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId))
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+      const nextOppId = nextFix ? (String(nextFix.home_id) === String(teamId) ? nextFix.away_id : nextFix.home_id) : null;
+      openCompareWith(teamId, nextOppId);
+    });
     clubActions.appendChild(compareBtn);
     clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
   }
@@ -406,6 +424,14 @@ function renderTeamGlance(teamId, report, container) {
       list.appendChild(line);
     });
     card.appendChild(list);
+    const nextOppId = String(next.home_id) === String(teamId) ? next.away_id : next.home_id;
+    const nextOppName = shortName(String(next.home_id) === String(teamId) ? next.away : next.home);
+    if (nextOppId && typeof openCompareWith === 'function') {
+      const cmp = setArrowLabel(el('button', 'team-mini__full team-next__compare'), t('team.compareNext', { opponent: nextOppName }), 14);
+      cmp.type = 'button';
+      cmp.addEventListener('click', () => openCompareWith(teamId, nextOppId));
+      card.appendChild(cmp);
+    }
     section.appendChild(card);
   }
   if (last.length) {
@@ -1495,6 +1521,12 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
       delta.title = t('team.ratingAfter', { n: info.rating });
       result.appendChild(delta);
     }
+    if (match.match_id) {
+      const chev = el('span', 'team-match__chev');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      result.appendChild(chev);
+    }
     row.appendChild(result);
   } else {
     const [win, loss] = home ? [match.home_win, match.away_win] : [match.away_win, match.home_win];
@@ -1529,6 +1561,12 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
     const stake = (report.high_stakes || []).find((entry) =>
       String(entry.match_id) === String(match.match_id) && String(entry.team_id) === String(teamId));
     if (stake) label.appendChild(stakeDot(stake, report.table.length));
+    if (match.match_id) {
+      const chev = el('span', 'team-match__chev');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      label.appendChild(chev);
+    }
   }
   if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
   return row;

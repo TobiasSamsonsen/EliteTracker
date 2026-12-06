@@ -336,6 +336,7 @@ function dividerRow(boundary) {
     const row = sorted[visualIndex];
     const zone = zoneFor(bands, row.position);
     const tr = el('tr');
+    if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const band = bandFor(bands, row.position);
 
     const position = el('td', 'pos');

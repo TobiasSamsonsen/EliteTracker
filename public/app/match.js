@@ -20,9 +20,11 @@ function findMatch(id) {
 }
 
 /* `origin`: the card pressed, which the view grows out of (runMatchTransition). */
-function openMatchView(id, origin = null) {
+function openMatchView(id, origin = null, from = null) {
   const found = findMatch(id);
   if (!found) return;
+  const source = from || state.activeView || 'unknown';
+  if (typeof track === 'function') track('match_open', { from: source });
   state.matchId = String(id);
   if (found.slug !== state.league) state.league = found.slug;
   switchView('match', { origin });
@@ -42,9 +44,10 @@ function findMeeting(m) {
   return null;
 }
 
-async function openMeeting(m) {
+async function openMeeting(m, from = null) {
+  const source = from || state.activeView || 'h2h';
   const hit = findMeeting(m);
-  if (hit) { openMatchView(hit.match_id); return; }
+  if (hit) { openMatchView(hit.match_id, null, source); return; }
   if (Number(m.season) === Number(state.season) || typeof loadSeason !== 'function') return;
   // Find the match id in that season's report first (the fetch is cached, so
   // loadSeason reuses it), then load the season with the new match already
@@ -72,6 +75,7 @@ async function openMeeting(m) {
   lastPageKey = pageKeyOf(params);
   state.matchId = id;
   state.activeView = 'match';
+  if (typeof track === 'function') track('match_open', { from: source });
   await loadSeason(Number(m.season));
   window.scrollTo({ top: 0, behavior: 'instant' });
   const found = findMatch(id);

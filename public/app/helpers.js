@@ -408,6 +408,43 @@ function chartReadoutBar(hintText) {
   };
 }
 
+const FAV_CLUB_KEY = 'elitetracker-favorite-club';
+
+function getFavoriteClub() {
+  if (typeof state !== 'undefined' && state.favoriteClub !== undefined) return state.favoriteClub;
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(FAV_CLUB_KEY) : null;
+    return raw ? String(raw) : null;
+  } catch { return null; }
+}
+
+function setFavoriteClub(teamId) {
+  const next = teamId ? String(teamId) : null;
+  try {
+    if (typeof localStorage !== 'undefined') {
+      if (next) localStorage.setItem(FAV_CLUB_KEY, next);
+      else localStorage.removeItem(FAV_CLUB_KEY);
+    }
+  } catch { /* storage blocked */ }
+  if (typeof state !== 'undefined') {
+    state.favoriteClub = next;
+    if (!next) state.matchesFavOnly = false;
+  }
+  if (typeof track === 'function') {
+    const club = next && typeof teamNameById === 'function' ? teamNameById(next) : (next || 'none');
+    track('set_favorite_club', { club });
+  }
+  if (typeof syncFavoriteClubUi === 'function') syncFavoriteClubUi();
+  if (typeof render === 'function' && typeof state !== 'undefined' && state.reports?.[state.league]) render();
+  return next;
+}
+
+function isFavoriteClub(teamId) {
+  if (!teamId) return false;
+  const fav = getFavoriteClub();
+  return Boolean(fav && String(fav) === String(teamId));
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,
@@ -415,5 +452,6 @@ if (typeof module !== 'undefined') {
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,
+    FAV_CLUB_KEY, getFavoriteClub, setFavoriteClub, isFavoriteClub,
   };
 }

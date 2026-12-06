@@ -1578,6 +1578,12 @@ body.has-drill-bar .ref-page__top > .team-back { display: none; }
 .ref-page__none { margin: 0; font-size: 0.875rem; color: var(--ink-muted); }
 .ref-page__noise { margin: 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--rule-strong); background: var(--panel-sunk); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
 .ref-appoint__row--own { grid-template-columns: minmax(0, 1fr) auto; }
+.ref-appoint__row--btn { width: 100%; grid-template-columns: minmax(0, 1fr) auto auto; font: inherit; color: var(--ink); text-align: left; cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+.ref-appoint__row--btn:hover, .ref-appoint__row--btn:focus-visible { border-color: var(--accent); background: var(--panel); }
+.ref-match__chev { display: inline-flex; align-items: center; color: var(--ink-faint); flex-shrink: 0; transition: transform 0.14s ease, color 0.14s ease; }
+.ref-appoint__row--btn:hover .ref-match__chev, button.is-openable:hover .ref-match__chev { color: var(--ink); transform: translateX(2px); }
+button.ref-matches__match.is-openable { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.5rem; width: 100%; }
+button.ref-matches__match.is-openable .ref-match__chev { grid-column: 2; grid-row: 1 / span 2; }
 .ref-page__nextline { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding-top: 0.65rem; border-top: 1px solid var(--rule); font-size: 0.8125rem; color: var(--ink-muted); }
 .ref-page__nextline svg { flex: none; color: var(--ink-faint); }
 .ref-page__clubs-body { display: grid; gap: 0.5rem; min-width: 0; }

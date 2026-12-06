@@ -1527,21 +1527,36 @@ section[data-section="matches"] .matches-card .played-card--away-win[style*="--w
 }
 .matches-main { display: grid; gap: var(--space-3); min-width: 0; }
 .matches-bar {
+  position: sticky;
+  top: calc(var(--masthead-h, 56px) + 6px);
+  z-index: 12;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2) var(--space-4);
-  padding: 0.85rem 1.15rem;
-  background: var(--panel);
+  padding: 0.75rem 1.15rem;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
-.matches-bar__head { display: flex; align-items: baseline; gap: var(--space-3); }
+.matches-bar.has-fav {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+.matches-bar__head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.matches-bar.has-fav .matches-bar__head { width: 100%; }
 .matches-bar__head h2 { font-size: 1.25rem; margin: 0; }
-.matches-bar__nav { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.matches-bar__head .matches-fav-filter { margin-left: auto; }
+.matches-bar__nav { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); }
+.matches-bar.has-fav .matches-bar__nav { width: 100%; }
+.matches-bar.has-fav .matches-bar__nav .played-nav { width: 100%; justify-content: space-between; }
 .matches-bar__nav .played-nav { padding: 0; border-bottom: 0; gap: 0.5rem; }
-.matches-bar__nav .played-nav__label { font-size: 0.875rem; flex: 0 1 auto; white-space: nowrap; }
+.matches-bar__nav .played-nav__label { font-size: 0.875rem; flex: 0 1 auto; white-space: nowrap; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; }
 .played-nav__pick {
   appearance: none;
   display: inline-flex;
@@ -1681,14 +1696,16 @@ section[data-section="matches"] #odds-legend {
     border-top: 0;
     border-radius: 0;
     padding: 0.45rem 0.85rem;
-    gap: 0.25rem 0.75rem;
-    background: var(--panel);
+    gap: 0.35rem 0.75rem;
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
   }
-  .matches-bar__head { gap: 0.5rem; }
+  .matches-bar__head { width: 100%; gap: 0.5rem; }
   .matches-bar__head h2 { font-size: 1.0625rem; }
+  .matches-bar__head .matches-fav-filter { min-height: 44px; padding: 0 0.7rem; }
   .matches-bar__nav { width: 100%; }
   .matches-bar__nav .played-nav { justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0; gap: 0.35rem; }
   .matches-bar__nav .played-nav__btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 0.65rem; }
+  .matches-bar__nav .played-nav__label,
   .matches-bar__nav .played-nav__pick { flex: 1 1 auto; min-width: 0; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   section[data-section="matches"] .matches-card .played-card { padding: 0.6rem 0.65rem; }
   .matches-featured .overview-match { padding: 0.85rem 1rem 0.95rem; gap: 0.7rem; }
@@ -2740,3 +2757,108 @@ footer a { color: var(--ink); }
 }
 /* Ukens kamp in the Kamper sidebar: each side's pre-match chance on one line. */
 .matches-aside .overview-match__sub { white-space: nowrap; }
+
+/* ---------- Favorite club ("Din klubb") & Next-match compare ---------- */
+.fav-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.fav-pick-btn:hover, .fav-pick-btn:focus-visible { border-color: var(--accent); color: var(--ink); }
+.fav-pick-btn.has-fav { color: var(--ink); border-color: var(--fav-border); background: var(--fav-bg); }
+.fav-pick-btn img { width: 16px; height: 16px; object-fit: contain; }
+
+.team-next__compare {
+  display: inline-flex;
+  margin-top: 0.6rem;
+  font-size: 0.82rem;
+}
+
+.overview-fav-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 34px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--fav-border);
+  border-radius: 999px;
+  background: var(--fav-bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.overview-fav-pill:hover, .overview-fav-pill:focus-visible { border-color: var(--accent); }
+.overview-fav-pill img { width: 16px; height: 16px; object-fit: contain; }
+.overview-fav-pill__arrow { color: var(--accent-ink); }
+
+.overview-clubs__btn.is-fav {
+  position: relative;
+  border-color: var(--fav-border);
+  background: var(--fav-bg);
+}
+.overview-clubs__btn.is-fav::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+#standings tbody tr.is-fav { background: var(--fav-bg); }
+#standings tbody tr.is-fav td.club { font-weight: 700; }
+
+#grid tbody tr.is-fav th.team-col,
+#grid tbody tr.is-fav td:first-child { background: var(--fav-bg); font-weight: 700; color: var(--accent-ink); }
+
+.matches-fav-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 32px;
+  padding: 0 0.65rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.matches-fav-filter img { width: 16px; height: 16px; object-fit: contain; }
+.matches-fav-filter:hover, .matches-fav-filter:focus-visible { border-color: var(--accent); color: var(--ink); }
+.matches-fav-filter.is-active { border-color: var(--fav-border); background: var(--fav-bg); color: var(--accent-ink); }
+
+.fixture.is-fav, .played.is-fav {
+  background: var(--fav-bg);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.ladder__club.is-fav .ladder__badge {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.ladder__club.is-fav .ladder__name {
+  font-weight: 700;
+  color: var(--accent-ink);
+}

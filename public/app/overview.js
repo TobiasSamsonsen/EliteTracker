@@ -576,6 +576,21 @@ function overviewTopBar(activeReport) {
     nav.appendChild(btn);
   }
   bar.appendChild(nav);
+  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+  if (favId) {
+    const favName = typeof teamNameById === 'function' ? teamNameById(favId) : null;
+    if (favName) {
+      const pill = el('button', 'overview-fav-pill');
+      pill.type = 'button';
+      pill.setAttribute('aria-label', t('fav.openAria', { team: favName }));
+      const crest = teamLogo(favId, favName, true);
+      if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); pill.appendChild(crest); }
+      pill.appendChild(el('span', 'overview-fav-pill__name', shortName(favName)));
+      pill.appendChild(el('span', 'overview-fav-pill__arrow', '→'));
+      pill.addEventListener('click', () => openTeamView(favId, favName));
+      bar.appendChild(pill);
+    }
+  }
   return bar;
 }
 
@@ -626,7 +641,8 @@ function overviewClubStrip(report, { activeTeamId = null } = {}) {
   const clubs = [...report.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
   for (const row of clubs) {
     const isCurrent = activeId && String(row.team_id) === activeId;
-    const btn = el('button', `overview-clubs__btn${isCurrent ? ' is-current' : ''}`);
+    const isFav = typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id);
+    const btn = el('button', `overview-clubs__btn${isCurrent ? ' is-current' : ''}${isFav ? ' is-fav' : ''}`);
     btn.type = 'button';
     btn.setAttribute('aria-label', row.team);
     btn.setAttribute('aria-pressed', String(Boolean(isCurrent)));

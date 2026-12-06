@@ -42,6 +42,8 @@ def test_names_and_slugs_agree_with_app_js():
     assert dict(re.findall(r"'([^']+)':\s*'([^']+)'", short)) == pages.SHORT_NAMES
     slugs = re.search(r"const EXPLORE_SLUGS = \{(.*?)\};", APP, re.DOTALL)[1]
     assert dict(re.findall(r"(\w+):\s*'([^']+)'", slugs)) == pages.EXPLORE
+    view_slugs = re.search(r"const VIEW_SLUGS = \{(.*?)\};", APP, re.DOTALL)[1]
+    assert dict(re.findall(r"(\w+):\s*'([^']+)'", view_slugs)) == pages.VIEWS
 
 
 def test_every_tool_has_norwegian_copy_in_i18n():
@@ -91,13 +93,16 @@ def test_build_pages_writes_a_page_per_club_tool_and_division(tmp_path):
     written = pages.build_pages(site, data)
 
     assert "/obos-ligaen/" in written
+    assert "/tabell/" in written and "/kamper/" in written and "/sammenlign/" in written
     assert "/klubb/bodo-glimt/" in written and "/klubb/hamkam/" in written and "/klubb/aalesund/" in written
     assert "/utforsk/hva-om/" in written
     glimt = (site / "klubb" / "bodo-glimt" / "index.html").read_text(encoding="utf-8")
     assert "57.5 % gullsjanse, Elo 1890" in glimt
+    assert "1. plass i Eliteserien 2026" in glimt
     assert '"team": "HamKam"' in (site / "klubb" / "hamkam" / "index.html").read_text(encoding="utf-8").replace("&quot;", '"')
     sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
     assert "<loc>https://elitetracker.no/klubb/hamkam/</loc>" in sitemap and "<loc>https://elitetracker.no/</loc>" in sitemap
+    assert "<loc>https://elitetracker.no/tabell/</loc>" in sitemap and "<loc>https://elitetracker.no/sammenlign/</loc>" in sitemap
     assert "<loc>https://elitetracker.no/predict/</loc>" in sitemap
 
 

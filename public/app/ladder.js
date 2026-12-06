@@ -418,6 +418,7 @@ function createLadderMarker(team, layout) {
   wrap.dataset.side = team._side;
   wrap.dataset.teamId = team.teamId;
   wrap.dataset.team = team.team;
+  if (typeof isFavoriteClub === 'function' && isFavoriteClub(team.teamId)) wrap.classList.add('is-fav');
 
   const badge = el('span', 'ladder__badge');
   const img = el('img');

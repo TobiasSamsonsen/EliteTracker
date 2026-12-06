@@ -1388,3 +1388,50 @@ section[data-section="predict"] > .panel.predict .ptut {
 /* A match arriving from the Match View's "Hvem vinner?": marked for a moment, the side picked in words. */
 .pcard.is-focused { box-shadow: 0 0 0 2px var(--accent); transition: box-shadow 0.6s var(--ease, ease); }
 .pcard__lean { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--accent-ink); }
+
+/* Compact dismissible first-visit hint above the live round bar (replaces blocking tutorial wall) */
+.pintro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.55rem 0.75rem;
+  margin-bottom: 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  font-size: 0.84rem;
+  color: var(--ink-muted);
+}
+.pintro__text { min-width: 0; line-height: 1.35; }
+.pintro__actions { display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
+.pintro__guide {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pintro__guide:hover { text-decoration: underline; text-underline-offset: 2px; }
+.pintro__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.pintro__close:hover { background: var(--rule); color: var(--ink); }
+@media (max-width: 600px) {
+  .pintro { flex-wrap: wrap; padding: 0.5rem 0.65rem; font-size: 0.8rem; }
+}

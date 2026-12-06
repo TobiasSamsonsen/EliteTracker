@@ -633,6 +633,14 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
     a.value = b.value;
     b.value = swap;
     compareSwapped = true;
+    if (typeof track === 'function') {
+      track('compare_clubs', {
+        club_a: (typeof teamNameById === 'function' && teamNameById(a.value)) || a.selectedOptions[0]?.text,
+        club_b: (typeof teamNameById === 'function' && teamNameById(b.value)) || b.selectedOptions[0]?.text,
+        venue: state.compareVenue || 'home',
+        action: 'swap',
+      });
+    }
     renderCompare(report);
   });
   if (compareSwapped) {
