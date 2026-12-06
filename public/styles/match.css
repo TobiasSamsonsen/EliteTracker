@@ -428,17 +428,6 @@ body[data-view="match"] .hero { display: none; }
     display: inline-flex;
     align-items: center;
   }
-  .match-ref__name::after {
-    content: "";
-    display: inline-block;
-    width: 0.38rem;
-    height: 0.38rem;
-    margin-left: 0.4rem;
-    border-right: 1.65px solid currentColor;
-    border-bottom: 1.65px solid currentColor;
-    transform: rotate(-45deg);
-    color: var(--ink-faint);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .is-match-link,

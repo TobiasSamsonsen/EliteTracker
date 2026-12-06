@@ -582,8 +582,22 @@ if (typeof MutationObserver !== 'undefined') {
 /* Rating, attack, defence and points as two bars from the middle, and each
    side's last five. Attack and defence as the table shows them: per cent
    better than the division's average. */
-function matchCompareCard(report, match) {
-  const rows = report.table;
+/* For a result, the two sides as they stood the evening before (that day's report, as the stakes card
+   reads it) and their form from the results before it: not as they stand now. */
+function matchCompareCard(report, match, played) {
+  let source = report;
+  if (played) {
+    const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
+    const eve = divisionOnDay(report, day);
+    if (eve === undefined) {
+      const card = matchCard(t('match.compare'), '');
+      card.appendChild(el('p', 'match-card__empty', t('match.loading')));
+      return card;
+    }
+    if (!eve?.table?.length) return null;
+    source = eve;
+  }
+  const rows = source.table;
   const find = (id) => rows.find((r) => String(r.team_id) === String(id));
   const home = find(match.home_id);
   const away = find(match.away_id);
@@ -618,7 +632,7 @@ function matchCompareCard(report, match) {
     line(t('team.attack'), attack(home), attack(away), (v) => 50 + v, pctText),
     line(t('team.defence'), defence(home), defence(away), (v) => 50 + v, pctText),
     line(t('match.points'), home.points, away.points, (v) => (v / Math.max(home.points, away.points, 1)) * 100, (v) => String(v)));
-  const forms = formByTeam(report.results);
+  const forms = formByTeam(played ? (report.results || []).filter((r) => r.date < match.date) : report.results);
   const formRow = el('div', 'match-cmp__row match-cmp__row--form');
   formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
   formRow.append(formChipsEl(forms[match.home]), el('span', ''), formChipsEl(forms[match.away]));
@@ -1199,7 +1213,7 @@ function renderMatchView() {
     matchOddsCard(match, played, priced, report),
     played ? matchXgCard(match, priced) : null,
     matchGridCard(match, played, priced),
-    matchCompareCard(report, match),
+    matchCompareCard(report, match, played),
     matchLinksCard(report, match, played),
   ].filter(Boolean));
   side.append(...[

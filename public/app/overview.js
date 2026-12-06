@@ -1069,9 +1069,6 @@ function overviewPredict() {
       if (place) stat(placeText, placeLabel(place.players));
       stat(signed(season.pts), t('predict.recap.pts'), season.pts < -0.05 ? 'bad' : 'good');
       stat(percentText(season.acc, currentLang, 1), t('predict.recap.acc'));
-      stat(num(season.rounds), t('overview.predict.roundsPlayed'));
-      stat(signed(season.best.pts), t('overview.predict.bestRound', { round: season.best.round }));
-      stat(t('overview.predict.beatValue', { n: season.beat, total: season.rounds }), t('overview.predict.beatModel'));
       body.appendChild(strip);
       // What comes next between seasons: the table game, with next season's fixtures.
       body.appendChild(el('p', 'overview-predict__sub overview-predict__next', t('overview.predict.offNext', { season: season.season + 1 })));
