@@ -75,11 +75,39 @@ def ep_tables(lh: float, la: float) -> tuple[np.ndarray, np.ndarray]:
     return _ep_tables_cached(round(max(0.0, float(lh)), 6), round(max(0.0, float(la)), 6))
 
 
+def _ep_tables_batch(lh: np.ndarray, la: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorised DP over N (lh, la) rate pairs at once: returns `(vh, va)` of
+    shape `(N, T_END + 1, 2 * D_MAX + 1)`."""
+    n = len(lh)
+    d = np.arange(-D_MAX, D_MAX + 1)
+    width = len(d)
+    vh = np.empty((n, T_END + 1, width), dtype=float)
+    va = np.empty((n, T_END + 1, width), dtype=float)
+    vh[:, T_END] = np.where(d > 0, 3.0, np.where(d == 0, 1.0, 0.0))
+    va[:, T_END] = np.where(d < 0, 3.0, np.where(d == 0, 1.0, 0.0))
+    lh_c = np.maximum(0.0, np.asarray(lh, dtype=float))
+    la_c = np.maximum(0.0, np.asarray(la, dtype=float))
+    ph = (1.0 - np.exp(-lh_c / T_END))[:, None]
+    pa = (1.0 - np.exp(-la_c / T_END))[:, None]
+    up = ph * (1.0 - pa)
+    down = pa * (1.0 - ph)
+    stay = 1.0 - up - down
+    up0, down0, stay0 = up[:, 0], down[:, 0], stay[:, 0]
+    for t in range(T_END - 1, -1, -1):
+        for v in (vh, va):
+            nxt = v[:, t + 1]
+            v[:, t, 1:-1] = up * nxt[:, 2:] + down * nxt[:, :-2] + stay * nxt[:, 1:-1]
+            v[:, t, 0] = up0 * nxt[:, 1] + (down0 + stay0) * nxt[:, 0]
+            v[:, t, -1] = (up0 + stay0) * nxt[:, -1] + down0 * nxt[:, -2]
+    return vh, va
+
+
 def _wpa_run(
     shots: list[list[Any]],
     home_xg: float,
     away_xg: float,
     scale: tuple[float, float] = (1.0, 1.0),
+    tables: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> tuple[float, float, list[list[Any]]]:
     """Run the shot-by-shot WPA clock and return `(usual_h, usual_a, swings)`.
 
@@ -87,7 +115,7 @@ def _wpa_run(
     (beneficiary_side 0 home, 1 away) for shots with `|swing| >= SWING_THRESHOLD`,
     capped at `MAX_MATCH_SWINGS` largest by magnitude.
     """
-    vh, va = ep_tables(home_xg * scale[0], away_xg * scale[1])
+    vh, va = tables if tables is not None else ep_tables(home_xg * scale[0], away_xg * scale[1])
     times = shot_clock(shots)
     d = 0
     luck_h = 0.0
@@ -186,8 +214,7 @@ def luck_shots_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
                 if g > 0 and x > 0
             }
 
-    out: dict[str, list[float]] = {}
-    swings_out: dict[str, list[list[Any]]] = {}
+    items: list[tuple[str, list[list[Any]], float, float, float, float]] = []
     for s in slices:
         last = finishing.get(s.season - 1, {})
         for m in s.matches:
@@ -198,14 +225,29 @@ def luck_shots_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
             if not xg_vals or not match_shots:
                 continue
             h_xg, a_xg = float(xg_vals[0]), float(xg_vals[1])
-            plain_h, plain_a, _ = _wpa_run(match_shots, h_xg, a_xg, (1.0, 1.0))
             sc_h = math.exp(LUCK_FINISHING * last.get(m.home_id, 0.0))
             sc_a = math.exp(LUCK_FINISHING * last.get(m.away_id, 0.0))
-            scaled_h, scaled_a, swings = _wpa_run(match_shots, h_xg, a_xg, (sc_h, sc_a))
-            out[m.match_id] = [
-                round(plain_h, 4), round(plain_a, 4),
-                round(scaled_h, 4), round(scaled_a, 4),
-            ]
-            if swings:
-                swings_out[m.match_id] = swings
+            items.append((m.match_id, match_shots, h_xg, a_xg, sc_h, sc_a))
+
+    if not items:
+        return {"matches": {}, "swings": {}}
+
+    n = len(items)
+    lh_all = np.array([it[2] for it in items] + [it[2] * it[4] for it in items], dtype=float)
+    la_all = np.array([it[3] for it in items] + [it[3] * it[5] for it in items], dtype=float)
+    vh_all, va_all = _ep_tables_batch(lh_all, la_all)
+
+    out: dict[str, list[float]] = {}
+    swings_out: dict[str, list[list[Any]]] = {}
+    for i, (match_id, match_shots, h_xg, a_xg, sc_h, sc_a) in enumerate(items):
+        plain_h, plain_a, _ = _wpa_run(match_shots, h_xg, a_xg, (1.0, 1.0), tables=(vh_all[i], va_all[i]))
+        scaled_h, scaled_a, swings = _wpa_run(
+            match_shots, h_xg, a_xg, (sc_h, sc_a), tables=(vh_all[n + i], va_all[n + i]),
+        )
+        out[match_id] = [
+            round(plain_h, 4), round(plain_a, 4),
+            round(scaled_h, 4), round(scaled_a, 4),
+        ]
+        if swings:
+            swings_out[match_id] = swings
     return {"matches": out, "swings": swings_out}
