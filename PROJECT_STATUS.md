@@ -2044,6 +2044,15 @@ the seasons added since elo-v12.0. The whole change is negative in both halves
   +0.01. Sofascore's Eliteserien xG (886 matches with both, 3.17 a match against
   FotMob's 3.08, r 0.857) averaged in at 0.25 / 0.5: +0.00010 / +0.00030
   (matches the S4 result in experiments/LOG.md).
+  Re-tested 2026-12-04 on elo-v19.1 as one gain g on every xG the model reads
+  (Elo update, goals-model observation, finishing; xGOT untouched;
+  `experiments/improvements/xg_gain.py`). Goals per stored xG 1.011 over 2,605
+  matches (Eliteserien 1.029, 0.97-1.20 a season, only 2022 far off; OBOS
+  0.981); per the model's xG (penalties x1.5) 0.986. On xG matches: x1.03
+  -0.00025 (t -1.29), x1.06 -0.00039 (t -1.03), x1.10 -0.00044 (t -0.70),
+  x0.95 +0.00065 (t +2.00); all of it in the goals model (Elo part -0.00002).
+  Walk-forward picks jump 0.95-1.10 by season; OOS 2021+ +0.00016 (t +0.32),
+  2022+ +0.00002. No gain: the attack/defence levels learn the scoring rate.
 - **1.6A finishing in the learning rates.** The 0.75 xG + 0.25 goals
   observation does pull a good finisher's attack down against a target that
   includes all of its finishing; weighting finishing by 1 - alpha there (or the
@@ -4589,6 +4598,99 @@ with empty stands still shows it (+0.028, z 2.9), so crowd pressure is not the w
 (trailing sides fouling cynically) is not in the data and may explain part of the underdog effect. Not a
 model change (cards are not a model input); a display candidate: the referee card and the Dommere tool
 could show the league-wide away tilt as context.
+
+**Re-test 2026-12-06: referee × club in decisions, three measures** (`experiments/improvements/referee_club_bias_v2.py`;
+1,604 matches, 3,196 sides, every measure walk-forward by day; for the referee pages). Fixed before running:
+A the club's cards minus its expected cards (the shipped expected-cards model, which already holds club,
+opponent, venue, strength, derby and the referee's own rate); B the club's cards minus its fouls × the
+referee's own cards per foul × the away tilt; C the club's share of the match's fouls minus its usual share.
+Judged on persistence, against a null that shuffles referees among the matches of the same ISO week (500
+runs; H5's within-season shuffle ignored who was working when).
+
+| Measure | Pairings 5+ | Spread that is chance | Spread vs null | Year split r (2020–23 vs 2024–26, 72 pairings) | Walk-forward r (t) |
+|---|---|---|---|---|---|
+| A card residual | 271 | 100 % (τ 0) | below the null, p 0.98 | −0.14 (null +0.02, p 0.93) | −0.028 (t −1.27, p 0.94) |
+| B cards per foul | 271 | 100 % (τ 0) | below the null, p 0.99 | −0.06 (null +0.06, p 0.89) | −0.012 (t −0.55, p 0.95) |
+| C foul share | 271 | 84 % (τ 0.016) | p 0.14 | −0.13 (null −0.07, p 0.67) | +0.033 (t +1.46, p 0.14) |
+
+Against the old numbers (H5 p 0.999, split-half r +0.05 / +0.13, walk-forward t +0.6 to +1.07): the same
+answer on decisions. Cards per foul is as steady as it looks, but per referee, not per pairing: once the
+referee's own rate and the club's are in, what is left between pairings is no larger than chance (A and B
+spread a little less than the shuffles, as H5 did). Foul share keeps a trace (τ 0.016, 1.6 points of share)
+that neither the year split nor the null backs. **No pairing measure ships as a finding.** The referee pages
+show the card residual per club as a funnel against its Poisson band, with the share of chance stated, and
+name no pairing as biased.
+
+**Re-test 2026-12-06: referee × club in results** (`experiments/improvements/referee_results_bias.py`; 1,604
+matches, 3,208 sides; the same week-shuffle null, 500 runs). Re-run because the week null is new (the
+log-loss test above and H3 had weaker nulls), penalties per side are now in the data, and a structural
+hypothesis needs one coefficient instead of 573 free pairings. Fixed before running, all three reported:
+R1 points minus the model's pre-match expected points; R2 what the whistle decided (penalties taken for
+minus against and the opponent's reds minus the side's own, valued in points by one fit over every side,
++0.44 a penalty and +0.50 an opponent's red, minus the same expected walk-forward from both clubs' and the
+referee's own rates; 2,990 sides); R3 the club's fouls committed (z) × the referee's card rate (z) against
+R1, predicted negative. Bar: p < 0.05/3 against the null, and for R1/R2 holding in both year split and
+walk-forward.
+
+| Measure | Spread that is chance | Spread vs null | Year split r (null mean, p) | Walk-forward r, t (p) |
+|---|---|---|---|---|
+| R1 points vs expected | 84 % (τ 0.18 points) | p 0.028 | +0.158 on 72 pairings (−0.002, p 0.062) | +0.025, t +1.12 (p 0.118) |
+| R2 whistle decisions | 100 % (τ 0) | p 0.83 | +0.101 on 67 (−0.007, p 0.20) | −0.006, t −0.25 (p 0.56) |
+| R3 physical × strict | – | – | – | r −0.011, t −0.60 (one-sided p 0.28) |
+
+Power (R1, ±δ points a match planted on 5 % of the 179 pairings with 8+ matches, 40 plants each; detected
+= both year split and walk-forward past the null's 98.3 % point): δ 0.2 and 0.3 never, 0.5 12 %, 0.75 52 %,
+1.0 92 %. Against the old numbers (LL OOS t −0.16, halves +1.04/−1.20; H3 p 0.88; split-half r +0.05/+0.13,
+walk-forward t +0.6 to +1.07): R1 now leans the same way in all three checks, but none passes the bar, so
+**a trace, not a finding**; R2, what a referee controls directly, is pure chance, and the style
+interaction is nothing. The data could only have shown large pairing effects (about ¾ point a match).
+Across the 23 referee pages 27 club pairings sit outside the 95 % band where chance gives about 19 (24 once
+each club's own level against the model is taken out).
+
+Added on the owner's request after the fixed three had run: **R4 rating change minus expected rating change**
+(rows 17/18, the referee tool's old measure). 93 % of the pairing spread is chance (τ 0.88 rating points,
+σ 9.34 a side), spread vs null p 0.24, year split r +0.100 on 72 pairings (null +0.004, p 0.19), walk-forward
+r +0.037, t +1.66 (p 0.050): the same trace as R1, not a finding. **Mean, not median** (the owner's
+suggestion was the median, to stop favourites outperforming against weak sides; the data says the
+reverse). By the side's pre-match expected points, the mean of change minus expected is −0.34 / +0.33 /
+−0.32 / +0.25 / −0.25 / +0.33 from big underdog to big favourite, about zero in every bucket, since the
+expected change is itself a mean. The median is −3.31 / −1.26 / −1.62 / +1.51 / +1.70 / +3.24, and the share
+above zero 32 % to 68 %: a favourite usually gains a little and now and then loses a lot, so its typical
+match is positive. A median would build in the strength bias the measure exists to remove.
+
+Shown on the referee pages as "Resultatene", on the owner's call between the two: points against expected
+points (mean per match), since readers need no explanation of points and it keeps a little more of the
+spread than rating change (84 % chance against 93 %; neither passes). Won-drawn-lost in the tooltip and the
+raw table, the band from the spread of a side's points against expected over the league (1.22), the noise
+sentence first, the mean-not-median reason in a note, no pairing named. Across the 23 pages 27 pairings sit
+outside the 95 % band where chance gives 19.4 (rating change would put 18 there). Found on the way: the penalty backfill read
+the extras file's side 0 as home, where side 1 is (its goals match the home score in 1,123 of 1,153
+decided matches); `referee_details_from_extras.py` now swaps them and rewrote the 1,545 matches. The live
+parser reads `isHome` and was right.
+
+**Re-test 2026-12-06: fouls per card as the strictness measure** (`experiments/improvements/referee_strictness_measures.js`;
+1,598 Eliteserien matches with fouls, 2020–2026; 19 referees with 20+). The question: is a referee's fouls per card (or
+cards per foul) a truer strictness than his cards against the card model, since teams that defend more foul more?
+Reliability across referees, his matches split at random into halves (400 splits, mean r) and earlier against later:
+
+| measure | random split r | early vs late r |
+|---|---|---|
+| cards per match, raw | 0.56 | 0.52 |
+| cards against the card model (the page's verdict) | 0.57 | 0.56 |
+| fouls per card | 0.63 | 0.54 |
+| cards per foul | 0.62 | 0.61 |
+| cards against his fouls × the season's cards per foul | 0.57 | 0.58 |
+| fouls per match (how much he whistles) | 0.70 | 0.50 |
+| fouls per match against the two clubs' foul rates | 0.67 | 0.49 |
+
+Cards per foul against the page's measure, paired bootstrap over referees: −0.04 on one split, 95 % −0.18 to
++0.11: no difference the data can see. Fouls are the referee's own call more than the teams': his fouls per match is
+the most stable trait of all, and taking the clubs out barely moves it (0.70 → 0.67). So dividing by fouls mixes two of
+his choices: one who whistles everything looks mild per foul (across referees, fouls per match against cards per foul
+r −0.26). The team-style worry is already met by the card model (each club's own and drawn card rates, home or away,
+strength gap, derby), and referees meet every club, so raw and adjusted cards rank alike (0.56 against 0.57). Kept:
+the verdict reads cards against the card model; how much he whistles stays its own figure (the fouls tile, the style
+pill). Rejected as the headline measure.
 
 **Follow-up: predicting a match's card split before kick-off** (`experiments/improvements/referee_card_forecast.py`;
 fit 2020–2024, 1,137 matches; scored on 2025–2026, 462 matches; Poisson deviance, lower is better):

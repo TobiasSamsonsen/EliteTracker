@@ -10,6 +10,7 @@ only the head and the `<noscript>` text differ.
     /obos-ligaen/          the second division's front page
     /klubb/<slug>/         one club, for every club in the current season
     /utforsk/<slug>/       one of the Explore tools
+    /dommer/<slug>/        one referee, for every referee with REF_PAGE_FROM Eliteserien matches
     /predict/              the prediction game
 
 `sitemap.xml` is written from the same list, with each page's `lastmod` the
@@ -18,7 +19,8 @@ of links to all of them between the `route-links` markers inside the footer's
 collapsed `<details>` nav: the app's own controls are buttons, which a crawler
 does not follow. Club, division and tool pages also carry JSON-LD (SportsTeam,
 BreadcrumbList). `SHORT_NAMES`, `club_slug` and `EXPLORE` mirror `app.js`
-(`SHORT_NAMES`, `clubSlug`, `EXPLORE_SLUGS`); the tests compare them.
+(`SHORT_NAMES`, `clubSlug`, `EXPLORE_SLUGS`), and `REF_PAGE_FROM` the rule in
+`explore-referees-data.js` (`refereePageNames`); the tests compare them.
 """
 
 from __future__ import annotations
@@ -195,6 +197,104 @@ def _club_copy(row: dict[str, Any], body: dict[str, Any], league_name: str) -> t
     return title, description
 
 
+_MONTHS = ("januar", "februar", "mars", "april", "mai", "juni", "juli", "august",
+           "september", "oktober", "november", "desember")
+
+
+def _referee_items(data_dir: Path, body: dict[str, Any]) -> list[str]:
+    """The Dommere page's text for a crawler: the appointments known now, then every referee of the
+    season with matches and cards per match (plain counts, Eliteserien). `referees.json` rows are
+    [match_id, date, season, league_idx, ref_idx, ..., home_yellow, away_yellow, home_red, away_red, ...]."""
+    path = data_dir / "referees.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    names = data.get("referees") or []
+    season = body["league"]["season"]
+    items: list[str] = []
+    fixtures = {str(f.get("match_id")): f for f in body.get("fixtures") or []}
+    for match_id, referee in (data.get("upcoming") or {}).items():
+        fixture = fixtures.get(str(match_id))
+        if fixture:
+            year, month, day = (int(part) for part in fixture["date"].split("-"))
+            items.append(f"Dommeroppsett {short_name(fixture['home'])}–{short_name(fixture['away'])} "
+                         f"({day}. {_MONTHS[month - 1]} {year}): {referee}")
+    stats: dict[str, list[int]] = {}   # name -> [matches, cards, first season, last season]
+    for row in data.get("matches") or []:
+        if row[3] != 0:
+            continue
+        one = stats.setdefault(names[row[4]], [0, 0, row[2], row[2]])
+        one[0] += 1
+        one[1] += sum(row[11:15])
+        one[2], one[3] = min(one[2], row[2]), max(one[3], row[2])
+    active = sorted((name for name, one in stats.items() if one[3] >= season), key=lambda name: (-stats[name][0], name))
+    for name in active:
+        matches, cards, first, _ = stats[name]
+        items.append(f"{name}: {matches} {'kamp' if matches == 1 else 'kamper'} i Eliteserien siden {first}, {_number(cards / matches, 1)} kort per kamp")
+    return items
+
+
+REF_PAGE_FROM = 10  # Eliteserien matches before a referee gets a page; refereePageNames in explore-referees-data.js
+
+
+def _referee_pages(data_dir: Path, body: dict[str, Any]) -> list[dict[str, Any]]:
+    """One page per referee with REF_PAGE_FROM Eliteserien matches or more in `referees.json`, most
+    matches first: path, name, title, description and the noscript lines (the seasons, the latest
+    matches). Rows: [match_id, date, season, league_idx, ref_idx, home_id, away_id, home_goals,
+    away_goals, _, _, home_yellow, away_yellow, home_red, away_red, home_fouls, away_fouls, ...]."""
+    path = data_dir / "referees.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    names = data.get("referees") or []
+    teams = data.get("teams") or {}
+    team = lambda tid: short_name(teams.get(str(tid), str(tid)))  # noqa: E731
+    es = [row for row in data.get("matches") or [] if row[3] == 0]
+    if not es:
+        return []
+    league_cards = sum(sum(row[11:15]) for row in es) / len(es)
+    by_ref: dict[str, list[list[Any]]] = {}
+    for row in es:
+        by_ref.setdefault(names[row[4]], []).append(row)
+    fixtures = {str(f.get("match_id")): f for f in body.get("fixtures") or []}
+    pages = []
+    for name, rows in sorted(by_ref.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        if len(rows) < REF_PAGE_FROM or name == "Unknown":
+            continue
+        rows.sort(key=lambda row: (row[1], str(row[0])))
+        cards = sum(sum(row[11:15]) for row in rows) / len(rows)
+        reds = sum(row[13] + row[14] for row in rows) / len(rows)
+        first = rows[0][2]
+        stats = (f"{name} har dømt {len(rows)} kamper i Eliteserien siden {first}: "
+                 f"{_number(cards, 1)} kort per kamp (snittet er {_number(league_cards, 1)})")
+        description = f"{stats} og {_number(reds, 2)} røde kort per kamp."
+        upcoming = sorted((f for mid, ref in (data.get("upcoming") or {}).items()
+                           if ref == name and (f := fixtures.get(str(mid)))), key=lambda f: f["date"])
+        items = []
+        if upcoming:
+            f = upcoming[0]
+            year, month, day = (int(part) for part in f["date"].split("-"))
+            next_text = f"{short_name(f['home'])}–{short_name(f['away'])} {day}. {_MONTHS[month - 1]} {year}"
+            # The next match leads: Google cuts a description near 155 characters, and
+            # "hvem dømmer X–Y" is the search that finds this page; the red cards give way.
+            description = f"Dømmer {next_text}. {stats}."
+            items.append(f"Neste kamp: {next_text}")
+        seasons: dict[int, list[int]] = {}
+        for row in rows:
+            one = seasons.setdefault(row[2], [0, 0])
+            one[0] += 1
+            one[1] += sum(row[11:15])
+        for season, (n, c) in sorted(seasons.items(), reverse=True):
+            items.append(f"{season}: {n} {'kamp' if n == 1 else 'kamper'}, {_number(c / n, 1)} kort per kamp")
+        for row in rows[::-1][:10]:
+            year, month, day = (int(part) for part in row[1].split("-"))
+            items.append(f"{day}. {_MONTHS[month - 1]} {year}: {team(row[5])} {row[7]}–{row[8]} {team(row[6])}, "
+                         f"{sum(row[11:13])} gule og {sum(row[13:15])} røde kort")
+        pages.append({"path": f"/dommer/{club_slug(name)}/", "name": name,
+                      "title": f"Dommer {name}: kort og statistikk i Eliteserien", "description": description, "items": items})
+    return pages
+
+
 def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     """Write the route pages and `sitemap.xml` into `site_dir`; returns the
     paths written. Needs `site_dir/index.html` and `data_dir/report.json` (the
@@ -262,13 +362,28 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             tool_title = f"{name} — {first['league']['name']} {season} — EliteTracker"
         put(f"/utforsk/{slug}/", title=tool_title,
             description=description, route={"view": "explore", "viz": item}, heading=name,
+            items=_referee_items(data_dir, first) if item == "referees" else None,
             jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
+
+    # A page per referee, under the Dommere tool in the breadcrumbs.
+    referee_links: list[tuple[str, str]] = []
+    hub = (f"/utforsk/{EXPLORE['referees']}/", norwegian_copy(i18n_source, "explore.referees.title"))
+    for page in _referee_pages(data_dir, first):
+        referee_links.append((page["path"], page["name"]))
+        person = {"@type": "Person", "name": page["name"], "jobTitle": "Fotballdommer", "url": f"{SITE}{page['path']}"}
+        put(page["path"], title=page["title"], description=page["description"],
+            route={"view": "referee", "ref": page["name"]}, heading=page["name"], items=page["items"],
+            jsonld=[person, breadcrumbs([home, hub, (page["path"], page["name"])])])
 
     # The prediction game is a view of the app like the rest (app.js loads its code when it opens).
     put("/predict/", title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=norwegian_copy(i18n_source, "predict.tagline"), route={"view": "predict"}, heading="Predict")
 
-    links_html = links_block(league_groups + [{"title": "Utforsk", "title_i18n": "tab.explore", "items": tool_links}])
+    links_html = links_block(league_groups + [
+        {"title": "Utforsk", "title_i18n": "tab.explore", "items": tool_links},
+        {"title": "Dommere", "title_i18n": "footer.referees", "href": hub[0],
+         "items": sorted(referee_links, key=lambda pair: _nb_sort_key(pair[1]))},
+    ])
     template = with_links(template, links_html)
     if template != template_path.read_text(encoding="utf-8"):
         template_path.write_text(template, encoding="utf-8")  # the front page gets the same links

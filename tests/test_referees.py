@@ -43,7 +43,8 @@ def test_referees_payload_shapes_matches_and_expected_points(tmp_path):
     save_referees(
         {
             "matches": {
-                "m1": {"referee": "Tore Hansen", "yellow": [2, 3], "red": [0, 1], "fouls": [10, 14]},
+                "m1": {"referee": "Tore Hansen", "yellow": [2, 3], "red": [0, 1], "fouls": [10, 14],
+                       "penalties": [1, 0], "cards_at": [[12, 0, "Y"], [80, 1, "R"]]},
             },
             "none": [],
         },
@@ -62,9 +63,12 @@ def test_referees_payload_shapes_matches_and_expected_points(tmp_path):
     assert 0.0 <= row[9] <= 3.0 and 0.0 <= row[10] <= 3.0
     assert row[11:17] == [2, 3, 0, 1, 10, 14]
     # The home side's rating change and the change the model expected; no xG here.
-    assert len(row) == 21
+    assert len(row) == 24
     assert isinstance(row[17], float) and isinstance(row[18], float)
     assert row[19:21] == [None, None]
+    # Penalties taken, and the cards' minutes as minute * 4 + side * 2 + red.
+    assert row[21:23] == [1, 0]
+    assert row[23] == [12 * 4, 80 * 4 + 2 + 1]
 
 
 def test_expected_rating_change_mirrors_the_update():
@@ -119,6 +123,31 @@ def test_backfill_referees_resumes_saves_per_match_and_stops_on_429(tmp_path):
     stored = load_referees(ref_path)
     assert "m2" in stored["matches"]  # saved before hitting 429 on m3
     assert "m3" not in stored["matches"]
+
+
+def test_backfill_referees_details_refetches_only_matches_without_minutes_or_penalties(tmp_path):
+    norm = tmp_path / "normalized"
+    norm.mkdir()
+    matches = [Match(f"m{i}", f"2020-06-1{i}", "18:00", "A", "B", 1, 0, True, home_id="1", away_id="2") for i in (1, 2, 3)]
+    for lg in ("eliteserien", "obosligaen"):
+        (norm / f"{lg}_2020_matches.json").write_text(json.dumps([asdict(m) for m in matches]), encoding="utf-8")
+        (norm / f"{lg}_2014_standings.json").write_text("[]", encoding="utf-8")
+    ref_path = tmp_path / "referees.json"
+    base = {"referee": "Cached", "yellow": [0, 0], "red": [0, 0], "fouls": None}
+    save_referees({"matches": {
+        "m1": {**base, "penalties": [0, 0], "cards_at": []},     # complete: not asked again
+        "m2": {**base, "penalties": [1, 0]},                     # no minutes: asked again
+    }, "none": ["m3"]}, ref_path)
+    reload_inputs()
+    asked = []
+
+    def fake_fetch(mid):
+        asked.append(mid)
+        return {**base, "referee": "Marius Lien", "penalties": [1, 0], "cards_at": [[30, 1, "Y"]]}
+
+    assert backfill_referees("2020", root=norm, path=ref_path, fetch=fake_fetch, sleep=lambda _s: None, details=True) == 0
+    assert asked == ["m2"]
+    assert load_referees(ref_path)["matches"]["m2"]["cards_at"] == [[30, 1, "Y"]]
 
 
 def test_normalize_referee_name_merges_fotmob_spelling_variants():

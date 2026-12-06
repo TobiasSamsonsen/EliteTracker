@@ -214,7 +214,37 @@ def test_update_xg_piggybacks_referees_on_single_request(monkeypatch, tmp_path):
         "yellow": [0, 0],
         "red": [0, 0],
         "fouls": [9, 12],
+        "penalties": [0, 0],
     }
+
+
+def test_parse_match_referee_keeps_penalties_taken_and_card_minutes():
+    from elitetracker.sources.fotmob import parse_match_referee
+
+    payload = {
+        "general": {"homeTeam": {"id": 1}},
+        "content": {
+            "shotmap": {"shots": [
+                {"teamId": 1, "situation": "Penalty"},
+                {"isHome": False, "situation": "Penalty"},
+                {"teamId": 2, "situation": "RegularPlay"},
+            ]},
+            "matchFacts": {
+                "infoBox": {"Referee": {"text": "Espen Eskås"}},
+                "events": {"events": [
+                    {"type": "Goal", "time": 10, "isHome": True},
+                    {"type": "Card", "card": "Yellow", "time": 23, "isHome": True},
+                    {"type": "Card", "card": "YellowRed", "time": 88, "teamId": 2},
+                ]},
+            },
+        },
+    }
+    entry = parse_match_referee(payload)
+    assert entry["penalties"] == [1, 1]
+    assert entry["cards_at"] == [[23, 0, "Y"], [88, 1, "R"]]
+    # A card without a minute: the minutes are not kept at all.
+    payload["content"]["matchFacts"]["events"]["events"].append({"type": "Card", "card": "Yellow", "isHome": True})
+    assert "cards_at" not in parse_match_referee(payload)
 
 
 def test_parse_match_reds_reads_each_red_with_its_minute_and_side():

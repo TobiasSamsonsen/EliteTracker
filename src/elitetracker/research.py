@@ -100,6 +100,7 @@ def backfill_referees(
     delay: float = 4.0,
     limit: int | None = None,
     refresh: bool = False,
+    details: bool = False,
     root: Path = NORMALIZED_DIR,
     path: Path = REFEREES_PATH,
     fetch=fetch_match_referee,
@@ -110,6 +111,8 @@ def backfill_referees(
     Follows docs/data.md scraping rules: one request at a time, jittered wait
     of ``delay`` to ``2 * delay`` seconds between requests (4-8 s by default),
     saved after every match, and stops immediately on HTTP 403 or 429.
+    With ``details``, only stored matches without card minutes or penalties
+    (`cards_at`, `penalties`, for the referee pages) are fetched again.
     """
     import random
 
@@ -117,7 +120,11 @@ def backfill_referees(
     first, last = (parts[0], parts[0]) if len(parts) == 1 else parts
     leagues = {"eliteserien", "obosligaen"} if league == "all" else {league}
     data = load_referees(path)
-    done = set() if refresh else (set(data["matches"]) | set(data["none"]))
+    if details:
+        done = set(data["none"]) | {mid for mid, entry in data["matches"].items()
+                                    if "cards_at" in entry and "penalties" in entry}
+    else:
+        done = set() if refresh else (set(data["matches"]) | set(data["none"]))
     todo = [
         m for s in load_slices(root) if s.league in leagues and first <= s.season <= last
         for m in s.matches if m.played and m.match_id not in done
@@ -157,6 +164,7 @@ def cmd_referees(args: argparse.Namespace) -> int:
         delay=args.delay,
         limit=args.limit,
         refresh=args.refresh,
+        details=args.details,
     )
 
 
@@ -465,6 +473,8 @@ def main(argv: list[str] | None = None) -> int:
     refs.add_argument("--league", default="eliteserien", choices=["eliteserien", "obosligaen", "all"])
     refs.add_argument("--delay", type=float, default=4.0); refs.add_argument("--limit", type=int)
     refs.add_argument("--refresh", action="store_true", help="refetch matches already stored")
+    refs.add_argument("--details", action="store_true",
+                      help="refetch stored matches missing card minutes or penalties (the referee pages)")
     refs.set_defaults(func=cmd_referees)
     obos = sub.add_parser("xg-obos"); obos.add_argument("--seasons", default="2023-2026")
     obos.add_argument("--delay", type=float, default=DEFAULT_DELAY)

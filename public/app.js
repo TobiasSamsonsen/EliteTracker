@@ -14,7 +14,12 @@ const state = {
   refereeScope: 'all',
   refereeMetric: 'perMatch',
   refereeMinMatches: 5,
-  refereeActiveOnly: false,
+  // The Dommere list starts with the season's own referees; its search box.
+  refereeActiveOnly: true,
+  refereeQuery: '',
+  // A referee's page (/dommer/<navn>/): the name (a slug until referees.json names it) and its match list's page.
+  refereeFocus: null,
+  refereeMatchesPage: 0,
   refereeSelected: null,
   refereeClubSelected: null,
   refereePairingMode: 'referee',
@@ -363,6 +368,9 @@ const EXPLORE_SLUGS = {
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
 };
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
+// Slugs of the referees that have a page (pages.py: 10+ Eliteserien matches), set when referees.json lands
+// (refereePageNames in referee.js); until then a referee keeps the /dommer/ path the page opened on.
+const routeReferees = new Set();
 
 
 /* What a route page's path says, as the query would say it: routePath read backwards. A club is
@@ -370,6 +378,8 @@ const routeClubs = new Set(); // slugs of the clubs that have a page, set at boo
 function routeOfPath(pathname) {
   const club = /^\/klubb\/([a-z0-9-]+)\/?$/.exec(pathname);
   if (club) return { view: 'team', team: club[1] };
+  const referee = /^\/dommer\/([a-z0-9-]+)\/?$/.exec(pathname);
+  if (referee) return { view: 'referee', ref: referee[1] };
   const tool = /^\/utforsk\/([a-z0-9-]+)\/?$/.exec(pathname);
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
@@ -382,7 +392,7 @@ function routeOfPath(pathname) {
 function queryBesidePath(params, route) {
   const said = routeOfPath(route);
   for (const key of Object.keys(said)) params.delete(key);
-  if (said.view) for (const key of ['view', 'team', 'viz']) params.delete(key);
+  if (said.view) for (const key of ['view', 'team', 'viz', 'ref']) params.delete(key);
   return params;
 }
 
@@ -390,6 +400,9 @@ function routePath() {
   if (state.activeView === 'team' && state.teamFocusId) {
     const slug = clubSlug(String(teamNameById(state.teamFocusId)));
     if (routeClubs.has(slug)) return `/klubb/${slug}/`;
+  } else if (state.activeView === 'referee' && state.refereeFocus) {
+    const slug = clubSlug(state.refereeFocus);
+    if (routeReferees.has(slug) || (!routeReferees.size && window.location.pathname === `/dommer/${slug}/`)) return `/dommer/${slug}/`;
   } else if (state.activeView === 'explore' && EXPLORE_SLUGS[state.exploreItem]) {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {
@@ -528,6 +541,62 @@ function openTool(id, origin = null) {
   state.activeView = 'explore';
   markActiveView();
   openExplore(id, index >= 0 ? card : null);
+}
+
+/* A referee's page (/dommer/<navn>/). `from` names the link pressed, for the referee_open event. */
+function openRefereeView(name, from = null) {
+  if (!name) return;
+  if (anim.playing) animStop();
+  if (from) track('referee_open', { from });
+  state.refereeFocus = name;
+  state.refereeMatchesPage = 0;
+  state.activeView = 'referee';
+  markActiveView();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/* Whether a referee has a page; the slugs are noted the first time referees.json is asked. */
+function refereeHasPage(name) {
+  if (!name || !state.referees) return false;
+  if (!routeReferees.size && typeof refereePageNames === 'function') for (const n of refereePageNames(state.referees.rows)) routeReferees.add(clubSlug(n));
+  return routeReferees.has(clubSlug(name));
+}
+
+/* A referee's name as a link to his page (a real link, so it opens in a new tab too), or plain text
+   for a referee without one. */
+function refereeLink(name, from, cls = 'ref-link') {
+  if (!refereeHasPage(name)) return el('span', cls, name);
+  const a = el('a', cls, name);
+  a.href = `/dommer/${clubSlug(name)}/`;
+  a.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    openRefereeView(name, from);
+  });
+  return a;
+}
+
+/* The page's code and referees.json come when it first opens (referee.js draws it). */
+let refereePageToken = 0;
+async function renderRefereePage(report) {
+  const box = $('#referee-content');
+  if (!box) return;
+  const token = ++refereePageToken;
+  if (typeof renderRefereeView !== 'function') {
+    box.replaceChildren(el('p', 'explore-empty', t('referees.loading')));
+    try {
+      await loadScriptsInOrder(['/app/explore-referees-data.js', '/app/explore-referees.js', '/app/referee.js']);
+    } catch (error) {
+      console.warn('[Referee] page module could not load', error);
+      track('load_error', { file: 'referee', message: error.message });
+      box.replaceChildren(el('p', 'explore-empty', t('referees.empty')));
+      return;
+    }
+  }
+  if (token !== refereePageToken || state.activeView !== 'referee') return;
+  renderRefereeView(report, box);
 }
 
 /* A view opened from a card of its own (the Ladder from Overview's movers card) opens out of it as a tool does. */
@@ -875,7 +944,7 @@ function render() {
   renderToolLinks(report);
 
   // Hide the rewind timeline on views where it isn't relevant
-  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match']);
+  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee']);
   // In explore only the views of one rewound report follow it (EXPLORE_REWIND);
   // the mountain has its own build-up.
   placeTimeline(!noRewind.has(state.activeView)
@@ -892,6 +961,12 @@ function render() {
   // Team view requires a selected team; fall back to table if none
   if (state.activeView === 'team' && !state.teamFocusId) {
     state.activeView = 'table';
+    markActiveView();
+  }
+  // A referee's page without a referee is the referees' list.
+  if (state.activeView === 'referee' && !state.refereeFocus) {
+    state.activeView = 'explore';
+    state.exploreItem = 'referees';
     markActiveView();
   }
 
@@ -938,6 +1013,9 @@ function render() {
     case 'match':
       renderMatchView();
       break;
+    case 'referee':
+      renderRefereePage(report);
+      break;
     case 'explore':
       renderExplore(report);
       break;
@@ -959,6 +1037,8 @@ function render() {
   } else {
     params.delete('team');
   }
+  if (state.activeView === 'referee' && state.refereeFocus) params.set('ref', state.refereeFocus);
+  else params.delete('ref');
   if (state.activeView === 'match' && state.matchId) params.set('match', state.matchId);
   else params.delete('match');
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
@@ -995,7 +1075,9 @@ function render() {
     if (found) document.title = t('match.meta.title', { home: found.match.home, away: found.match.away, date: formatDate(found.match.date) });
   }
   if (state.activeView === 'predict') document.title = window.PredictGame?.title() || `${t('predict.title')} — EliteTracker`;
-  document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline') : t('meta.desc', meta);
+  if (state.activeView === 'referee' && state.refereeFocus) document.title = t('meta.referee.title', { name: state.refereeFocus });
+  document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline')
+    : state.activeView === 'referee' ? t('meta.referee.desc', { name: state.refereeFocus }) : t('meta.desc', meta);
   if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
       && report.league.season === report.league.current_season && state.activeView !== 'match') {
     document.title = SHIPPED_HEAD.title;
@@ -1540,6 +1622,7 @@ function restoreFromAddress(entry, uaTransition = false) {
     }
     state.teamFocusId = null;
     state.exploreItem = null;
+    state.refereeFocus = null;
     applyViewParameter();
     if (state.activeView === 'matches' && Number.isInteger(entry?.week)) state.matchesWeek = state.matchesWeekBack = entry.week;
     if (state.activeView === 'team') applyTeamParameter();
@@ -1681,8 +1764,10 @@ function fitViews() {
 }
 
 function markActiveView() {
+  // A referee's page belongs to Explore, as the referees' list does.
+  const shown = state.activeView === 'referee' ? 'explore' : state.activeView;
   for (const button of document.querySelectorAll('[data-view]')) {
-    const active = button.dataset.view === state.activeView;
+    const active = button.dataset.view === shown;
     button.setAttribute('aria-pressed', String(active));
     if (active && button.closest('.masthead__views')) {
       button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -1696,7 +1781,7 @@ function markActiveView() {
   }
   const barView = state.activeView === 'match' ? 'matches'
     : state.activeView === 'team' ? (state.lastPrimaryView || 'table')
-      : state.activeView;
+      : shown;
   const barItems = [...document.querySelectorAll('.mobilebar__item[data-view]')];
   for (const button of barItems) {
     if (button.dataset.view === barView) button.setAttribute('aria-pressed', 'true');
@@ -1830,10 +1915,11 @@ function applyViewParameter() {
   const asked = params.get('view');
   // Next Up and Played Results were merged into Matches; old links still land.
   const view = asked === 'next-up' || asked === 'played' ? 'matches' : asked;
-  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match']);
+  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match', 'referee']);
   if (view && validViews.has(view)) {
     state.activeView = view;
     if (view === 'match') state.matchId = params.get('match');
+    if (view === 'referee') state.refereeFocus = params.get('ref');
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
     markActiveView();

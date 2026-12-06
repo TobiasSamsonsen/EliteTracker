@@ -318,12 +318,32 @@ def parse_match_referee(data: dict[str, Any]) -> dict[str, Any] | None:
         elif card in ("Red", "YellowRed"):
             ev_red[side] += 1
 
-    return {
+    entry: dict[str, Any] = {
         "referee": name,
         "yellow": found_stats.get("yellow_cards", ev_yellow),
         "red": found_stats.get("red_cards", ev_red),
         "fouls": found_stats.get("fouls"),
     }
+    # For the referee pages (display only): penalties taken, from the shot map (a penalty is a shot
+    # with situation "Penalty"; one awarded and not taken is not there), and every card's minute as
+    # [minute, side, "Y" or "R"] -- kept only when the events give every card a minute.
+    shots = (content.get("shotmap") or {}).get("shots") or []
+    if shots:
+        pens = [0, 0]
+        for shot in shots:
+            if isinstance(shot, dict) and shot.get("situation") == "Penalty":
+                home = bool(shot["isHome"]) if shot.get("isHome") is not None else str(shot.get("teamId")) == home_team
+                pens[0 if home else 1] += 1
+        entry["penalties"] = pens
+    cards = [event for event in events if isinstance(event, dict) and event.get("type") == "Card"]
+    if events and all(isinstance(event.get("time"), (int, float)) for event in cards):
+        entry["cards_at"] = [
+            [int(event["time"]),
+             0 if (bool(event["isHome"]) if event.get("isHome") is not None else str(event.get("teamId")) == home_team) else 1,
+             "Y" if event.get("card") == "Yellow" else "R"]
+            for event in cards
+        ]
+    return entry
 
 
 def fetch_match_referee(match_id: str) -> dict[str, Any] | None:

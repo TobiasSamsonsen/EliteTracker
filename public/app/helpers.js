@@ -220,7 +220,8 @@ function clubSlug(name) {
 let lastPageKey = null;
 function pageKeyOf(params) {
   // The club by slug: the path names it so (/klubb/viking/), the query by name (team=Viking).
-  return [params.get('view') || '', params.get('viz') || '', clubSlug(params.get('team') || ''), params.get('match') || ''].join('|');
+  return [params.get('view') || '', params.get('viz') || '', clubSlug(params.get('team') || ''), params.get('match') || '',
+    clubSlug(params.get('ref') || '')].join('|');
 }
 // How many entries of the app lie behind this one (0 on a page opened by a link); kept in the entry's state.
 function historyDepth() {

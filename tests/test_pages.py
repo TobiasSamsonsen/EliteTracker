@@ -138,3 +138,55 @@ def test_build_pages_links_every_page_marks_it_up_and_dates_the_sitemap(tmp_path
 
 def test_build_pages_does_nothing_without_a_template_or_a_report(tmp_path):
     assert pages.build_pages(tmp_path, tmp_path) == []
+
+
+def test_referee_items_list_the_appointments_then_the_seasons_referees(tmp_path):
+    def match(mid, season, league, ref, cards):
+        return [mid, f"{season}-05-01", season, league, ref, "a", "b", 1, 0, 1.5, 1.1, *cards, 10, 12, 0.0, 0.0, None, None]
+    (tmp_path / "referees.json").write_text(json.dumps({
+        "referees": ["Ola Nordmann", "Kari Dommer", "Per Pensjonist"],
+        "matches": [
+            match("m1", 2025, 0, 0, [2, 1, 0, 0]),
+            match("m2", 2026, 0, 0, [1, 1, 0, 1]),
+            match("m3", 2026, 0, 1, [3, 3, 0, 0]),
+            match("m4", 2024, 0, 2, [0, 0, 0, 0]),
+            match("m5", 2026, 1, 2, [9, 9, 0, 0]),   # OBOS-ligaen: not counted
+        ],
+        "upcoming": {"f1": "Kari Dommer"},
+    }), encoding="utf-8")
+    body = {"league": {"season": 2026}, "fixtures": [
+        {"match_id": "f1", "date": "2026-12-06", "home": "Hamarkameratene", "away": "Brann"}]}
+
+    assert pages._referee_items(tmp_path, body) == [
+        "Dommeroppsett HamKam–Brann (6. desember 2026): Kari Dommer",
+        "Ola Nordmann: 2 kamper i Eliteserien siden 2025, 3.0 kort per kamp",
+        "Kari Dommer: 1 kamp i Eliteserien siden 2026, 6.0 kort per kamp",
+    ]
+    assert pages._referee_items(tmp_path / "missing", body) == []
+
+
+def test_referee_pages_for_ten_eliteserien_matches_with_their_seasons_and_matches(tmp_path):
+    def match(mid, day, ref, league=0):
+        return [mid, f"2025-05-{day:02d}", 2025, league, ref, "viking", "brann", 2, 1, 1.5, 1.1, 2, 1, 0, 1, 10, 12, 0.0, 0.0, None, None]
+    rows = [match(f"m{i}", i + 1, 0) for i in range(pages.REF_PAGE_FROM)]
+    rows += [match(f"k{i}", i + 1, 1) for i in range(pages.REF_PAGE_FROM - 1)] + [match("o1", 20, 1, league=1)]
+    (tmp_path / "referees.json").write_text(json.dumps({
+        "referees": ["Marius Hansen Grøtta", "Kari Dommer"], "teams": {"viking": "Viking", "brann": "Brann"},
+        "matches": rows, "upcoming": {"f1": "Marius Hansen Grøtta"},
+    }), encoding="utf-8")
+    body = {"league": {"season": 2026}, "fixtures": [
+        {"match_id": "f1", "date": "2026-04-06", "home": "Hamarkameratene", "away": "Brann"}]}
+    found = pages._referee_pages(tmp_path, body)
+    assert [p["path"] for p in found] == ["/dommer/marius-hansen-grotta/"]   # Kari: 9 in Eliteserien
+    page = found[0]
+    assert page["title"] == "Dommer Marius Hansen Grøtta: kort og statistikk i Eliteserien"
+    assert page["description"] == ("Dømmer HamKam–Brann 6. april 2026. Marius Hansen Grøtta har dømt 10 kamper "
+                                   "i Eliteserien siden 2025: 4.0 kort per kamp (snittet er 4.0).")
+    assert page["items"][:2] == ["Neste kamp: HamKam–Brann 6. april 2026", "2025: 10 kamper, 4.0 kort per kamp"]
+    assert page["items"][2] == "10. mai 2025: Viking 2–1 Brann, 3 gule og 1 røde kort"
+    assert pages._referee_pages(tmp_path / "missing", body) == []
+
+
+def test_ref_page_rule_matches_the_browsers():
+    source = (ROOT / "public" / "app" / "explore-referees-data.js").read_text(encoding="utf-8")
+    assert int(re.search(r"const REF_PAGE_FROM = (\d+);", source)[1]) == pages.REF_PAGE_FROM

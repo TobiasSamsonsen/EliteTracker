@@ -31,6 +31,14 @@ database to run; Umami Cloud is free at this size. Cost: one deferred script
   "Uenig med modellen?" button.
 - `sign_up` (method `anonymous`): a first tip, which makes the account (`predict.js`).
 - `predict_pick`: every save of picks.
+
+## Dommere
+
+- `referee_open` with `from`: a referee's page (`/dommer/<navn>/`, referees with 10+ Eliteserien matches)
+  opened from `/utforsk/dommere/` (`appointment`, `list`, `scatter`, `feisty`) or from the Match View's
+  referee name (`match`), or from another referee's page, a dot in its strip of every referee (`referee_peers`).
+  The page is a page view of its own as well; the event says where it came from.
+  (Replaced `referee_profile`, the in-list profile, on 2026-12-06.)
 - Returning players are not something a cookieless counter can see. The hourly job counts them instead:
   `data/predict/engagement.json` has, per round, how many tipped, how many for the first time and how
   many had tipped the division's previous round (counts only; the hashed ids behind them stay in
@@ -60,3 +68,20 @@ Before (Search Console):
 
 Compare 2-4 weeks on: Performance > Compare, page `/obos-ligaen/`, query containing "obos".
 If the "odds" queries are still past 30, the next lever is OBOS text and internal links.
+
+## Dommere redo, 2026-12-06
+
+Changes on `/utforsk/dommere/`: appointments for the coming round first (the last round between
+rounds), a referee list with a profile behind each row and a search box ("Aktive 2026" by default), the
+league's card level, style map, seasons and card-heaviest matches below; the appointments and the
+season's referees in the page's `<noscript>` list; a new meta description naming "dommeroppsett"
+(`explore.referees.desc`). Title, H1 and address unchanged. This overlaps the 2026-12-04 window above.
+
+Before:
+- Search Console, 28 days: 5 clicks, 89 impressions, position 5.4. "dommeroppsett eliteserien" 2 clicks
+  at 6.6, "dommere eliteserien 2026" 1 click at 3.6.
+- Umami, 30 days (data from 2026-11-28): 9 visitors, all from Google, 82 % bounce, 22 s a visit.
+
+Compare in 2-4 weeks, with `referee_open` events and the `/dommer/` pages' views beside the bounce rate
+(the in-list profile became a page per referee the same day, before release). Off season the appointments
+block shows the last round of 2026, and nothing once 2027 has started but has no refereed result yet.

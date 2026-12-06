@@ -67,6 +67,12 @@ function expandReferees(data) {
     away_perf: (row[18] ?? 0) - (row[17] ?? 0),
     home_xg: row[19] ?? null,
     away_xg: row[20] ?? null,
+    // Penalties taken and the cards' minutes, for the referee pages; null where not known.
+    home_pens: row[21] ?? null,
+    away_pens: row[22] ?? null,
+    cards_at: Array.isArray(row[23])
+      ? row[23].map((v) => ({ minute: v >> 2, side: (v >> 1) & 1, red: (v & 1) === 1 }))
+      : null,
   }));
 }
 
@@ -740,8 +746,219 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
   };
 }
 
+/* expectedCards for every match of a division at once, each as of its own day (only earlier days count):
+   one walk in (date, match id) order instead of one pass per match. Map match_id -> { home, away, referee },
+   home and away the sides' expected cards (mu) and referee the referee's factor, as expectedCards gives them;
+   a side's cards with an average referee are mu / referee. The match's xpGap is home_xpts - away_xpts. */
+function expectedCardsSeries(rows, league) {
+  const M = CARD_MODEL;
+  const list = (rows || []).filter((r) => r.league === league)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.match_id) < String(b.match_id) ? -1 : 1));
+  const clubDec = 0.5 ** (1 / M.clubHalf);
+  const refDec = 0.5 ** (1 / M.refHalf);
+  const own = new Map(); const drawn = new Map(); const refs = new Map();
+  const add = (map, key, x, dec) => {
+    const cur = map.get(key) || [0, 0];
+    map.set(key, [cur[0] * dec + x, cur[1] * dec + 1]);
+  };
+  const rate = (map, key, priorRate, shrink) => {
+    const [v, w] = map.get(key) || [0, 0];
+    return (v + shrink * priorRate) / (w + shrink);
+  };
+  const out = new Map();
+  let total = 0; let count = 0;
+  for (let i = 0; i < list.length;) {
+    let j = i;
+    while (j < list.length && list[j].date === list[i].date) j += 1;
+    if (count) {
+      const lc = total / (2 * count);
+      for (let k = i; k < j; k += 1) {
+        const r = list[k];
+        const xpGap = (r.home_xpts || 0) - (r.away_xpts || 0);
+        const refFactor = (rate(refs, r.referee, 2 * lc, M.refShrink) / (2 * lc)) ** M.referee;
+        const derby = Math.exp(M.derby * rivalry(r.home_id, r.away_id) * Math.exp(-Math.abs(xpGap)));
+        const side = (club, opp, away, under) => Math.exp(M.b0)
+          * (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club
+          * (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn
+          * Math.exp(M.away * away + M.underdog * under) * refFactor * derby;
+        out.set(String(r.match_id), { home: side(r.home_id, r.away_id, 0, -xpGap), away: side(r.away_id, r.home_id, 1, xpGap), referee: refFactor });
+      }
+    }
+    for (let k = i; k < j; k += 1) {
+      const r = list[k];
+      const hc = r.home_yellow + r.home_red;
+      const ac = r.away_yellow + r.away_red;
+      const h = String(r.home_id); const a = String(r.away_id);
+      add(own, h, hc, clubDec); add(drawn, h, ac, clubDec);
+      add(own, a, ac, clubDec); add(drawn, a, hc, clubDec);
+      add(refs, r.referee, hc + ac, refDec);
+      total += hc + ac;
+      count += 1;
+    }
+    i = j;
+  }
+  return out;
+}
+
+/* The referees with a page of their own (/dommer/<navn>/): REF_PAGE_FROM Eliteserien matches or more, the
+   rule pages.py writes them by. */
+const REF_PAGE_FROM = 10;
+function refereePageNames(rows) {
+  const count = new Map();
+  for (const r of rows || []) if (r.league === 'eliteserien') count.set(r.referee, (count.get(r.referee) || 0) + 1);
+  return [...count].filter(([name, n]) => n >= REF_PAGE_FROM && name !== 'Unknown').map(([name]) => name);
+}
+
+/* Each referee's cards against what an average referee would have shown in the same matches (the card
+   model without his own factor, as the referee page's dot strip reads it): the mean difference per match
+   and its standard error, from the matches `series` (expectedCardsSeries) prices. */
+function refereeStrictness(rows, series) {
+  const byRef = new Map();
+  for (const r of rows || []) {
+    const x = series.get(String(r.match_id));
+    if (!x) continue;
+    const d = r.home_yellow + r.away_yellow + r.home_red + r.away_red - (x.home + x.away) / x.referee;
+    const cur = byRef.get(r.referee) || { referee: r.referee, matches: 0, sum: 0, sq: 0 };
+    cur.matches += 1; cur.sum += d; cur.sq += d * d;
+    byRef.set(r.referee, cur);
+  }
+  return [...byRef.values()].map(({ referee, matches, sum, sq }) => {
+    const diff = sum / matches;
+    const sd = matches > 1 ? Math.sqrt(Math.max(0, (sq - matches * diff * diff) / (matches - 1))) : null;
+    return { referee, matches, diff, se: sd == null ? null : sd / Math.sqrt(matches) };
+  });
+}
+
+/* Stricter, milder or like an average referee: only a difference chance alone would give less than one
+   time in twenty (1.96 standard errors) gets a side, and only from REF_PAGE_FROM matches. */
+function strictnessVerdict(s) {
+  if (!s || s.se == null || s.matches < REF_PAGE_FROM) return null;
+  if (Math.abs(s.diff) < 1.96 * s.se) return 'even';
+  return s.diff > 0 ? 'stricter' : 'milder';
+}
+
+/* Each club with one referee: its cards against what the card model expected (the club's own rate, its
+   opponent's, home or away, strength, a derby and this referee's own rate are all in it), so what is left
+   is the pairing. `series` is expectedCardsSeries. sd: the spread of a club's cards in one match by chance
+   (Poisson: the square root of the cards expected), for the funnel's band, 1.96 sd / sqrt(n). */
+function refereeClubResiduals(rows, referee, series) {
+  const byClub = new Map();
+  for (const r of rows || []) {
+    if (r.referee !== referee) continue;
+    const x = series.get(String(r.match_id));
+    if (!x) continue;
+    for (const [id, team, got, mu] of [[r.home_id, r.home, r.home_yellow + r.home_red, x.home], [r.away_id, r.away, r.away_yellow + r.away_red, x.away]]) {
+      const cur = byClub.get(id) || { team_id: id, team, matches: 0, cards: 0, expected: 0 };
+      cur.matches += 1; cur.cards += got; cur.expected += mu;
+      byClub.set(id, cur);
+    }
+  }
+  return [...byClub.values()].map((c) => ({
+    ...c,
+    perMatch: (c.cards - c.expected) / c.matches,
+    sd: Math.sqrt(c.expected / c.matches),
+  })).sort((a, b) => b.matches - a.matches || String(a.team).localeCompare(String(b.team)));
+}
+
+/* The league's rates to read one referee's against, like with like: each of his matches stands for its
+   season's league average, weighted as refereeOverview weighs his own matches (with `half`, recent ones
+   count more; without, all alike). League card levels move between seasons, so a plain average over
+   every season would make anyone active in a high-card season look strict. */
+function refereeBenchmark(mine, league, { half = 0 } = {}) {
+  const keys = ['cards', 'reds', 'fouls', 'pens', 'homeCards', 'awayCards', 'homeFouls', 'awayFouls'];
+  const bySeason = new Map();
+  for (const r of league || []) {
+    const s = bySeason.get(r.season) || { n: 0, nf: 0, np: 0, cards: 0, reds: 0, fouls: 0, pens: 0, homeCards: 0, awayCards: 0, homeFouls: 0, awayFouls: 0 };
+    s.n += 1;
+    s.cards += r.home_yellow + r.away_yellow + r.home_red + r.away_red;
+    s.reds += r.home_red + r.away_red;
+    s.homeCards += r.home_yellow + r.home_red;
+    s.awayCards += r.away_yellow + r.away_red;
+    if (r.home_fouls != null && r.away_fouls != null) { s.nf += 1; s.fouls += r.home_fouls + r.away_fouls; s.homeFouls += r.home_fouls; s.awayFouls += r.away_fouls; }
+    if (r.home_pens != null && r.away_pens != null) { s.np += 1; s.pens += r.home_pens + r.away_pens; }
+    bySeason.set(r.season, s);
+  }
+  const rate = (s, key) => {
+    const n = ['fouls', 'homeFouls', 'awayFouls'].includes(key) ? s.nf : key === 'pens' ? s.np : s.n;
+    return n ? s[key] / n : null;
+  };
+  const sorted = [...(mine || [])].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const dec = half > 0 ? 0.5 ** (1 / half) : 1;
+  const sum = Object.fromEntries(keys.map((k) => [k, [0, 0]]));
+  sorted.forEach((r, i) => {
+    const s = bySeason.get(r.season);
+    if (!s) return;
+    const w = dec ** (sorted.length - 1 - i);
+    for (const k of keys) {
+      const v = rate(s, k);
+      if (v != null) { sum[k][0] += w * v; sum[k][1] += w; }
+    }
+  });
+  return Object.fromEntries(keys.map((k) => [k, sum[k][1] ? sum[k][0] / sum[k][1] : null]));
+}
+
+/* How much more a side's cards vary from match to match than Poisson allows (variance over mean of the
+   card model's residuals, every side of every match in `series`; at least 1): the funnel's band widens by
+   its square root, so it holds what chance gives real card counts. */
+function cardDispersion(rows, series) {
+  let sq = 0; let mu = 0;
+  for (const r of rows || []) {
+    const x = series.get(String(r.match_id));
+    if (!x) continue;
+    sq += (r.home_yellow + r.home_red - x.home) ** 2 + (r.away_yellow + r.away_red - x.away) ** 2;
+    mu += x.home + x.away;
+  }
+  return mu ? Math.max(1, sq / mu) : 1;
+}
+
+/* Each club's results with one referee: won-drawn-lost, and points against the points the model expected
+   before kick-off (3 P(win) + P(draw), the rows' xpts), per match. */
+function refereeClubResults(rows, referee) {
+  const byClub = new Map();
+  for (const r of rows || []) {
+    if (r.referee !== referee || r.home_xpts == null || r.away_xpts == null) continue;
+    for (const [id, team, gf, ga, xp] of [[r.home_id, r.home, r.home_goals, r.away_goals, r.home_xpts], [r.away_id, r.away, r.away_goals, r.home_goals, r.away_xpts]]) {
+      const cur = byClub.get(id) || { team_id: id, team, matches: 0, wins: 0, draws: 0, losses: 0, points: 0, expected: 0 };
+      cur.matches += 1;
+      if (gf > ga) { cur.wins += 1; cur.points += 3; } else if (gf === ga) { cur.draws += 1; cur.points += 1; } else cur.losses += 1;
+      cur.expected += xp;
+      byClub.set(id, cur);
+    }
+  }
+  return [...byClub.values()].map((c) => ({ ...c, perMatch: (c.points - c.expected) / c.matches }))
+    .sort((a, b) => b.matches - a.matches || String(a.team).localeCompare(String(b.team)));
+}
+
+/* How far one side's points stray from what the model expected, by chance, in one match: the spread of
+   points minus expected points over every side of `rows` (points are 0, 1 or 3: no Poisson here). */
+function pointsResidualSd(rows) {
+  let n = 0; let sum = 0; let sq = 0;
+  for (const r of rows || []) {
+    if (r.home_xpts == null || r.away_xpts == null) continue;
+    const pts = (gf, ga) => (gf > ga ? 3 : gf === ga ? 1 : 0);
+    for (const d of [pts(r.home_goals, r.away_goals) - r.home_xpts, pts(r.away_goals, r.home_goals) - r.away_xpts]) { n += 1; sum += d; sq += d * d; }
+  }
+  return n > 1 ? Math.sqrt((sq - (sum * sum) / n) / (n - 1)) : 1.2;
+}
+
+/* Cards by quarter of an hour (0-15, ..., 76-90, stoppage time in its half's last block), as shares:
+   from the matches whose card minutes are known. */
+function cardMinuteShares(rows) {
+  const bins = [0, 0, 0, 0, 0, 0];
+  let matches = 0;
+  for (const r of rows || []) {
+    if (!Array.isArray(r.cards_at)) continue;
+    matches += 1;
+    for (const c of r.cards_at) bins[Math.min(5, Math.max(0, Math.ceil(c.minute / 15) - 1))] += 1;
+  }
+  const total = bins.reduce((s, v) => s + v, 0);
+  return { matches, cards: total, shares: bins.map((v) => (total ? v / total : 0)) };
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    expectedCardsSeries, refereePageNames, refereeClubResiduals, cardMinuteShares, REF_PAGE_FROM,
+    refereeBenchmark, cardDispersion, refereeClubResults, pointsResidualSd, refereeStrictness, strictnessVerdict,
     refereeMinFilter, refereeChanceSd, refereeChanceBand, refereeClubBaseline,
     expandReferees, refereeFilter, refereeOverview, refereePairings,
     clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,

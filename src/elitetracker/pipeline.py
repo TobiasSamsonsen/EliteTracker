@@ -1894,7 +1894,11 @@ def referees_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
     [match_id, date, season, league_idx, ref_idx, home_id, away_id,
      home_goals, away_goals, home_xpts, away_xpts,
      home_yellow, away_yellow, home_red, away_red, home_fouls, away_fouls,
-     home_rating_change, home_expected_change, home_xg, away_xg].
+     home_rating_change, home_expected_change, home_xg, away_xg,
+     home_penalties, away_penalties, card_minutes].
+
+    The last three are the referee pages' (null where not known): penalties taken, and every card as
+    minute * 4 + side * 2 + red.
 
     The changes are the home side's (`match_performance`); actual minus
     expected is the referee view's measure.
@@ -1952,6 +1956,9 @@ def referees_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
             round(one.expected, 2),
             round(xg[0], 2) if xg else None,
             round(xg[1], 2) if xg else None,
+            *(entry.get("penalties") or [None, None]),
+            # Card minutes, one int a card: minute * 4 + side * 2 + (1 for a red), None when not known.
+            [m * 4 + s * 2 + (kind == "R") for m, s, kind in entry["cards_at"]] if "cards_at" in entry else None,
         ])
     upcoming_path = Path(root).parent / "referees_upcoming.json"
     try:
@@ -1964,8 +1971,9 @@ def referees_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
         "teams": teams,
         "seasons": sorted(seasons_seen),
         "matches": rows,
-        # The referee appointed to each match of the coming week (display only; the match view).
-        "upcoming": {mid: e["referee"] for mid, e in sorted(upcoming.items()) if e.get("referee")},
+        # The referee appointed to each match of the coming week (display only: the match view and
+        # the Dommere page's appointments), spelt as the rows spell the name.
+        "upcoming": {mid: normalize_referee_name(e["referee"]) for mid, e in sorted(upcoming.items()) if e.get("referee")},
     }
 
 

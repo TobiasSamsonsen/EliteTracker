@@ -637,6 +637,8 @@ body[data-viz="mountain"] > footer { display: none; }
 .chart .ref-season-dot { fill: var(--seq-6); stroke: var(--panel); stroke-width: 1.5; }
 .chart .ref-season-bar { fill: var(--outcome-bad); opacity: 0.45; }
 .chart .ref-season-pt { outline: none; }
+.chart .ref-season-hit { fill: transparent; }
+.chart .ref-season-val { fill: var(--ink); font-weight: 700; }
 .chart .ref-season-pt:hover .ref-season-dot, .chart .ref-season-pt:focus-visible .ref-season-dot { stroke: var(--ink); stroke-width: 2; }
 .ref-club-cell { display: flex; align-items: center; gap: 0.45rem; }
 .ref-table-wrap { overflow-x: auto; margin-top: 0.85rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); }
@@ -650,7 +652,6 @@ body[data-viz="mountain"] > footer { display: none; }
 .ref-table th[aria-sort="descending"]::after { content: ' ▼'; font-size: 0.65rem; }
 .ref-table tbody tr { cursor: pointer; transition: background 0.12s; }
 .ref-table tbody tr:hover, .ref-table tbody tr:focus-visible { background: var(--panel-sunk); outline: none; }
-.ref-table tbody tr.ref-row--active { background: var(--panel-sunk); font-weight: 600; }
 .ref-table tbody tr.ref-row--inactive .ref-name > span:first-child { color: var(--ink-muted); }
 .ref-table td.ref-col--sorted { font-weight: 600; color: var(--ink); }
 .ref-table td.ref-col--sorted.ref-pos { color: var(--outcome-good-ink); }
@@ -668,6 +669,10 @@ body[data-viz="mountain"] > footer { display: none; }
 .ref-divbar__fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; opacity: 0.8; }
 .ref-divbar__fill--away { background: #d97706; }
 .ref-divbar__fill--home { background: var(--ink-faint); }
+.ref-divbar__track--cards { width: 40px; height: 6px; }
+.ref-net-sides { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.1rem 1rem; margin-bottom: -0.2rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; color: var(--ink-muted); }
+.ref-net-sides > span { white-space: nowrap; }
+.ref-net-sides__pos { margin-left: auto; text-align: right; }
 .ref-pos { color: var(--outcome-good-ink); }
 .ref-neg { color: var(--outcome-bad-ink); }
 .ref-picker { display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; }
@@ -794,6 +799,12 @@ body[data-viz="mountain"] > footer { display: none; }
   .ref-hero-grid, .ref-hero-grid--four { grid-template-columns: minmax(0, 1fr); }
   .ref-table th, .ref-table td { padding: 0.4rem 0.45rem; font-size: 0.78rem; }
   .ref-vbar__track, .ref-divbar__track { display: none; }
+  .ref-divbar__track.ref-divbar__track--cards { display: block; width: 32px; }
+  /* The league's three figures: two a row, the third across. */
+  .ref-hero-grid--league { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  .ref-hero-grid--league > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ref-hero-grid--league .ref-hero-card { padding: 0.7rem 0.8rem; }
+  .ref-hero-grid--league .ref-hero-card__value { font-size: 1.4rem; }
   .ref-pairings { grid-template-columns: minmax(0, 1fr); }
   .team-tabs button { padding-inline: 0.25rem; font-size: 0.78rem; min-width: 0; }
   .ref-switch button, .ref-sections button { padding-inline: 0.65rem; }
@@ -808,6 +819,10 @@ body[data-viz="mountain"] > footer { display: none; }
 }
 @media (max-width: 420px) {
   .ref-switch button { padding-inline: 0.5rem; font-size: 0.76rem; }
+  /* A phone gives the match the whole first line; the cards go beside the date and referee. */
+  .ref-feisty-row__match { grid-column: 1 / -1; }
+  .ref-feisty-row__meta { grid-row: 2; }
+  .ref-feisty-row__fouls { display: none; }
 }
 
 /* Prediction scorecard, the pre-season part of the model card's accuracy
@@ -1476,7 +1491,233 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
 .accuracy__part .calibration__panels { margin-inline: 0; max-width: none; }
 .accuracy__part :is(.calibration__note, .calibration__table-wrap) { margin-left: 0; margin-right: 0; }
 
-/* Referees are no longer clickable (the Club x referee section and its dossier are hidden). */
-.ref-table tbody tr:not([tabindex]) { cursor: default; }
-.chart .ref-scatter-dot { cursor: default; }
+/* A referee without a page of his own (under 10 Eliteserien matches) is plain text. */
+.ref-table tbody tr:not(.ref-row--link) { cursor: default; }
 div.ref-feisty-row { cursor: default; }
+
+/* ---------- Dommere: appointments, the referee list's search and profile ---------- */
+.ref-appoint__list { display: grid; gap: 0.45rem; margin-top: 0.75rem; }
+
+/* The slate of appointments: a heading a day, a row a match. A phone reads two lines, the kick-off and the
+   match, then the referee; the cards expected on the right. Wider, one line. */
+.ref-slate { display: grid; gap: 0.4rem; margin-top: 0.6rem; }
+.ref-slate__day { margin: 0.45rem 0 0; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.ref-slate__day:first-child { margin-top: 0; }
+.ref-slate__row { display: grid; grid-template-columns: 2.6rem minmax(0, 1fr) auto; grid-template-areas: "time match match" ". ref nums"; align-items: center; gap: 0.3rem 0.5rem; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel-sunk); }
+/* Played: the score says it, no kick-off column. */
+.ref-slate__row--played { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "match nums" "ref nums"; }
+.ref-slate__match { grid-area: match; display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+button.ref-slate__match { cursor: pointer; }
+button.ref-slate__match:hover .ref-fixture__teams { text-decoration: underline; text-underline-offset: 3px; }
+.ref-slate__time { grid-area: time; font-size: 0.75rem; font-weight: 600; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.ref-slate__ref { grid-area: ref; display: flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.875rem; }
+.ref-slate__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: var(--ink); text-decoration: none; }
+a.ref-slate__name { text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 3px; }
+a.ref-slate__name:hover, a.ref-slate__name:focus-visible { text-decoration-color: currentColor; }
+.ref-slate__tag { flex: none; padding: 0.05rem 0.45rem; border-radius: 999px; border: 1px solid var(--rule); font-size: 0.6875rem; font-weight: 700; color: var(--ink-muted); }
+.ref-slate__tag--stricter { border-color: color-mix(in srgb, #d97706 55%, transparent); color: var(--ink); }
+.ref-slate__tag--stricter::before { content: "▲ "; color: #d97706; font-size: 0.55rem; vertical-align: 0.1em; }
+.ref-slate__tag--milder::before { content: "▼ "; color: var(--ink-faint); font-size: 0.55rem; vertical-align: 0.1em; }
+.ref-slate__nums { grid-area: nums; display: grid; justify-items: end; gap: 0.25rem; font-variant-numeric: tabular-nums; }
+.ref-slate__x { display: inline-flex; align-items: baseline; gap: 0.3rem; white-space: nowrap; }
+.ref-slate__x b { font-family: var(--display); font-size: 1.3rem; font-weight: 800; line-height: 1; }
+.ref-slate__unit { font-size: 0.6875rem; color: var(--ink-muted); }
+.ref-slate__meter { position: relative; width: 4.5rem; height: 4px; border-radius: 999px; background: var(--rule); }
+.ref-slate__meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ink-faint); }
+.ref-slate__meter--more .ref-slate__meter-fill { background: #d97706; }
+.ref-slate__meter-avg { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+@media (min-width: 761px) {
+  .ref-slate__row { grid-template-columns: 2.6rem minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-areas: "time match ref nums"; gap: 0.3rem 0.75rem; padding: 0.6rem 0.85rem; }
+  .ref-slate__row--played { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; grid-template-areas: "match ref nums"; }
+}
+.ref-appoint__row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 0.9rem; padding: 0.55rem 0.75rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel-sunk); }
+.ref-appoint__match, .ref-appoint__ref, .ref-matches__match { display: grid; gap: 0.1rem; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; }
+button.ref-appoint__match, button.ref-appoint__ref, button.ref-matches__match { cursor: pointer; }
+button.ref-appoint__match:hover .ref-fixture__teams, button.ref-appoint__ref:hover .ref-appoint__name,
+button.ref-matches__match:hover .ref-fixture__teams { text-decoration: underline; text-underline-offset: 3px; }
+.ref-appoint__when { font-size: 0.75rem; color: var(--ink-muted); }
+.ref-appoint__name { font-size: 0.875rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ref-appoint__style { font-size: 0.75rem; color: var(--ink-muted); }
+.ref-appoint__nums { display: grid; justify-items: end; gap: 0.15rem; text-align: right; font-variant-numeric: tabular-nums; }
+.ref-appoint__x { display: inline-flex; align-items: baseline; gap: 0.3rem; }
+.ref-appoint__x b { font-family: var(--display); font-size: 1.15rem; font-weight: 800; }
+.ref-appoint__unit, .ref-appoint__rate { font-size: 0.75rem; color: var(--ink-muted); white-space: nowrap; }
+.ref-fixture { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; font-size: 0.875rem; font-weight: 600; }
+.ref-fixture .team-logo { width: 18px; height: 18px; flex: none; object-fit: contain; }
+.ref-fixture__teams { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ref-table-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.ref-search { flex: 1 1 200px; max-width: 280px; min-height: 36px; padding: 0.35rem 0.7rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-sm); background: var(--panel-sunk); color: var(--ink); font: inherit; font-size: 0.875rem; }
+.ref-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ref-search-empty { margin-top: 0.85rem; }
+.ref-table tbody tr { scroll-margin-top: 72px; }
+.ref-name .ref-row__chev { margin-left: 0.45rem; color: var(--ink-faint); font-weight: 600; }
+.ref-row__link { color: inherit; text-decoration: none; }
+.ref-row__link:hover, .ref-row__link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.match-ref__name { color: inherit; text-decoration: none; }
+a.match-ref__name:hover, a.match-ref__name:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- a referee's page (/dommer/<navn>/, referee.js) ---------- */
+.referee-page { display: grid; gap: 1rem; }
+.referee-page > :is(header, section) { margin: 0; }
+/* The league hero is not this page's story; on a phone the top bar carries Back. */
+body[data-view="referee"] .hero { display: none; }
+body.has-drill-bar .ref-page__top > .team-back { display: none; }
+.ref-page__head { display: grid; gap: 0.75rem; padding: 1rem 1.1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.ref-page__top { display: flex; align-items: center; gap: 0.75rem; }
+.ref-page__titles { flex: 1 1 auto; min-width: 0; }
+.ref-page__kicker { margin: 0; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.ref-page__name { margin: 0; font-family: var(--display); font-size: clamp(1.4rem, 4.5vw, 2rem); font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.ref-page__sub { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; margin: 0; font-size: 0.875rem; color: var(--ink-muted); }
+.ref-page__style { padding: 0.15rem 0.6rem; border-radius: 999px; border: 1px solid var(--rule); background: var(--panel-sunk); color: var(--ink); font-size: 0.75rem; font-weight: 700; }
+.ref-page__section { display: grid; gap: 0.5rem; padding: 1rem 1.1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); min-width: 0; }
+.ref-page__section .ref-section-title { margin: 0; }
+.ref-page__section .explore-note { margin: 0; }
+.ref-page__headline { margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.ref-page__headline b { color: #b45309; font-weight: 800; }
+.ref-page__none { margin: 0; font-size: 0.875rem; color: var(--ink-muted); }
+.ref-page__noise { margin: 0; padding: 0.6rem 0.8rem; border-left: 3px solid var(--rule-strong); background: var(--panel-sunk); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.ref-appoint__row--own { grid-template-columns: minmax(0, 1fr) auto; }
+.ref-page__nextline { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding-top: 0.65rem; border-top: 1px solid var(--rule); font-size: 0.8125rem; color: var(--ink-muted); }
+.ref-page__nextline svg { flex: none; color: var(--ink-faint); }
+.ref-page__clubs-body { display: grid; gap: 0.5rem; min-width: 0; }
+.ref-page__clubs-body > .switch { justify-self: start; }
+
+/* The verdict: a chip that says it in words, the difference per match, and why it is or is not past chance. */
+.ref-verdict { display: grid; gap: 0.3rem; padding: 0.85rem 0.9rem 0.6rem; border-radius: var(--radius-sm); background: var(--panel-sunk); }
+.ref-verdict__chip { justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; padding: 0.2rem 0.65rem 0.2rem 0.55rem; border-radius: 999px; border: 1px solid var(--rule-strong); background: var(--panel); font-size: 0.8125rem; font-weight: 700; }
+.ref-verdict__chip::before { content: ""; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--ink-faint); }
+.ref-verdict--stricter .ref-verdict__chip { border-color: color-mix(in srgb, #d97706 55%, transparent); }
+.ref-verdict--stricter .ref-verdict__chip::before { background: #d97706; }
+.ref-verdict--milder .ref-verdict__chip::before { background: var(--ink-muted); }
+.ref-verdict__figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.5rem; margin: 0.15rem 0 0; }
+.ref-verdict__figure b { font-family: var(--display); font-size: 2.25rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
+.ref-verdict__unit { flex: 1 1 12rem; font-size: 0.875rem; color: var(--ink-muted); line-height: 1.3; }
+.ref-verdict__why { margin: 0; font-size: 0.8125rem; color: var(--ink); }
+
+/* Among the other referees: a beeswarm strip, him in ink with his range, the others grey. */
+.ref-peers { margin: 0.35rem 0 0; min-width: 0; }
+.ref-peers__title { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.ref-peers__svg { display: block; width: 100%; height: auto; margin-top: 0.1rem; overflow: visible; }
+.ref-peers__zero { stroke: var(--rule-strong); stroke-width: 1; }
+.ref-peers__peer { cursor: pointer; outline: none; }
+.ref-peers__hit { fill: transparent; }
+.ref-peers__dot { fill: var(--ink-faint); opacity: 0.6; stroke: var(--panel-sunk); stroke-width: 1.5; transition: opacity 0.12s; }
+.ref-peers__peer:hover .ref-peers__dot, .ref-peers__peer:focus-visible .ref-peers__dot { opacity: 1; stroke: var(--ink); }
+.ref-peers__range { stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
+.ref-peers__me { fill: var(--ink); stroke: var(--panel-sunk); stroke-width: 2.5; outline: none; }
+.ref-peers__me:focus-visible { stroke: var(--accent); }
+.ref-peers__name { fill: var(--ink); font-size: 11px; font-weight: 700; }
+.ref-peers__pointer { stroke: var(--ink); stroke-width: 1; opacity: 0.5; }
+
+/* Four figures against the league, as tiles: two a row on a phone, four on a wider screen. */
+.ref-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.ref-tile { display: grid; align-content: start; gap: 0.1rem; padding: 0.55rem 0.7rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); min-width: 0; }
+.ref-tile__label { font-size: 0.75rem; color: var(--ink-muted); }
+.ref-tile__value { font-family: var(--display); font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
+.ref-tile__meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.4rem; font-size: 0.75rem; }
+.ref-tile__delta { font-weight: 700; white-space: nowrap; }
+.ref-tile__delta::before { display: inline-block; margin-right: 0.2rem; font-size: 0.6rem; vertical-align: 0.08em; }
+.ref-tile__delta--up::before { content: "▲"; color: #d97706; }
+.ref-tile__delta--down::before { content: "▼"; color: var(--ink-faint); }
+.ref-tile__delta--even::before { content: "●"; color: var(--ink-faint); }
+.ref-tile__avg { color: var(--ink-faint); white-space: nowrap; }
+
+/* The jump bar: section chips, sticky under the masthead, sideways on a phone. */
+.ref-jump { position: sticky; top: var(--masthead-h, 56px); z-index: 15; display: flex; gap: 0.35rem; margin: -0.35rem 0; padding: 0.35rem 0; overflow-x: auto; scrollbar-width: none; background: color-mix(in srgb, var(--paper) 92%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.ref-jump::-webkit-scrollbar { display: none; }
+/* On the Dommere page the bar sits in the explore panel: its colour, not the page's. */
+.referees .ref-jump { background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.ref-jump__chip { flex: none; min-height: 36px; padding: 0 0.85rem; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--ink-muted); font: inherit; font-size: 0.8125rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color 0.15s var(--ease), border-color 0.15s var(--ease); }
+.ref-jump__chip:hover { color: var(--ink); border-color: var(--rule-strong); }
+.ref-jump__chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ref-jump__chip[aria-current="true"] { color: var(--ink); border-color: var(--ink-muted); background: var(--panel-sunk); }
+:is(.referee-page, .referees) [data-jump] { scroll-margin-top: 3.5rem; }
+
+/* A rate on a track, the league's average a tick. */
+.ref-rates { display: grid; gap: 0.55rem; }
+.ref-rate { display: grid; grid-template-columns: minmax(7.5rem, 11rem) minmax(0, 1fr) 6.5rem; align-items: center; gap: 0.75rem; }
+.ref-rate__label { font-size: 0.8125rem; color: var(--ink-muted); }
+.ref-rate__track { position: relative; height: 10px; border-radius: 999px; background: var(--panel-sunk); }
+.ref-rate__fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--ink-faint); }
+.ref-rate__fill--more { background: #d97706; }
+.ref-rate__avg { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.ref-rate__nums { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.35rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ref-rate__nums b { font-family: var(--display); font-size: 1.05rem; font-weight: 800; }
+.ref-rate__avgtext { font-size: 0.6875rem; color: var(--ink-muted); }
+
+/* Charts. */
+.ref-strip__dot { stroke: var(--panel); stroke-width: 1; }
+.ref-strip__dot--open { cursor: pointer; }
+.ref-strip__dot:hover, .ref-strip__dot:focus-visible { stroke: var(--ink); stroke-width: 1.5; outline: none; }
+.ref-strip__zero { stroke: var(--ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.ref-strip__mean { fill: var(--ink); }
+.ref-strip__meanlabel { font-weight: 700; fill: var(--ink); }
+.ref-page__swatch--me { height: 3px; background: #d97706; }
+.ref-page__swatch--league { height: 2px; background: var(--ink-faint); }
+.ref-page__me-line { fill: none; stroke: #d97706; stroke-width: 2; stroke-linejoin: round; }
+.ref-page__league-line { fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-dasharray: 4 3; }
+.ref-page__me-dot { fill: #d97706; stroke: var(--panel); stroke-width: 2; }
+.ref-funnel__band { fill: var(--panel-sunk); stroke: var(--rule-strong); stroke-width: 1; }
+.ref-funnel__bandlabel { fill: var(--ink-faint); font-style: italic; }
+.ref-funnel__ring { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1; }
+.ref-funnel__club:hover .ref-funnel__ring, .ref-funnel__club:focus-visible .ref-funnel__ring { stroke: var(--ink); stroke-width: 1.5; }
+.ref-funnel__club { outline: none; }
+
+/* When the cards come: six columns. */
+.ref-minutes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; align-items: end; }
+.ref-minutes__col { display: grid; justify-items: center; gap: 0.25rem; }
+.ref-minutes__track { position: relative; width: 100%; max-width: 44px; height: 110px; }
+.ref-minutes__fill { position: absolute; inset: auto 0 0 0; border-radius: 4px 4px 0 0; background: #d97706; }
+.ref-minutes__avg { position: absolute; left: -3px; right: -3px; height: 2px; background: var(--ink); }
+.ref-minutes__pct { font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ref-minutes__label { font-size: 0.6875rem; color: var(--ink-muted); white-space: nowrap; }
+
+.ref-page__raw summary { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
+.ref-raw-table { width: 100%; margin-top: 0.5rem; border-collapse: collapse; font-size: 0.8125rem; }
+.ref-raw-table :is(th, td) { padding: 0.35rem 0.4rem; border-bottom: 1px solid var(--rule); text-align: left; }
+.ref-raw-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.ref-raw-table th { font-size: 0.6875rem; font-weight: 600; color: var(--ink-faint); }
+
+/* Every match. */
+.ref-matches { display: grid; gap: 0.35rem; }
+.ref-matches__season { margin: 0.5rem 0 0.1rem; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.ref-matches .ref-matches__row { display: grid; gap: 0.25rem; width: 100%; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background: var(--panel-sunk); }
+button.ref-matches__row:hover { background: color-mix(in srgb, var(--panel-sunk) 70%, var(--rule)); }
+.ref-matches__meta { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-width: 0; }
+/* Wider than a phone, one line a match: the teams, then the date and the cards. */
+@media (min-width: 601px) {
+  .ref-matches .ref-matches__row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem; }
+  .ref-matches__meta { gap: 1rem; }
+  .ref-matches__nums { min-width: 9.5rem; justify-content: flex-end; }
+}
+.ref-matches__nums { display: flex; align-items: center; gap: 0.4rem; font-variant-numeric: tabular-nums; }
+.ref-matches__pens { font-size: 0.75rem; color: var(--ink-muted); white-space: nowrap; }
+.ref-matches__diff { min-width: 2.6rem; padding: 0.1rem 0.35rem; border-radius: 4px; background: var(--panel); font-size: 0.75rem; font-weight: 700; text-align: center; color: var(--ink-muted); }
+.ref-matches__diff--more { color: #b45309; }
+
+@media (max-width: 600px) {
+  .ref-page__head, .ref-page__section { padding: 0.85rem 0.8rem; }
+  .ref-rate { grid-template-columns: minmax(0, 1fr) auto; gap: 0.3rem 0.6rem; }
+  .ref-rate__track { grid-column: 1 / -1; grid-row: 2; }
+  .ref-jump__chip { min-height: 40px; }
+  .ref-verdict { padding: 0.75rem 0.75rem 0.5rem; }
+  .ref-verdict__figure b { font-size: 2rem; }
+  .ref-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ref-tile__value { font-size: 1.35rem; }
+}
+
+/* VAR from 2023: a thin dashed boundary in the season chart. */
+.ref-var-line { stroke: var(--ink-faint); stroke-width: 1; stroke-dasharray: 3 3; }
+
+@media (max-width: 760px) {
+  .ref-appoint__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .ref-appoint__match { grid-column: 1 / -1; }
+  .ref-search { max-width: none; min-height: 44px; }
+}
+/* A phone keeps the name, matches, cards and reds; the referee's page carries the rest. */
+@media (max-width: 600px) {
+  .ref-table :is(th, td):is(.ref-col-fouls, .ref-col-fpc, .ref-col-awayGap) { display: none; }
+  /* A long name (Mohammad Usman Aslam) wraps rather than pushing the numbers past a 360 px screen. */
+  .ref-table td.ref-col-referee { white-space: normal; }
+}

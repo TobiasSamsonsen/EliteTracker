@@ -862,13 +862,8 @@ let matchRefsPromise = null;
 function matchReferees() {
   if (state.referees) return state.referees;
   if (!matchRefsPromise) {
-    const helper = typeof expandReferees === 'function' ? Promise.resolve() : new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = '/app/explore-referees-data.js';
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
+    // Through loadScript, so the referee page's loader (renderRefereePage) knows it is in and does not load it twice.
+    const helper = typeof expandReferees === 'function' ? Promise.resolve() : loadScript('/app/explore-referees-data.js');
     matchRefsPromise = Promise.all([helper, fetch('/data/referees.json').then((r) => (r.ok ? r.json() : null))])
       .then(([, data]) => {
         if (data && !state.referees) state.referees = { ...data, rows: expandReferees(data) };
@@ -1012,12 +1007,9 @@ function matchRefereeCard(report, match, played, priced) {
     ? t('match.ref.sample', { n: num(me.n), from: Math.min(...his.map((r) => r.season)) }) : t('match.ref.new'));
   card.classList.add('match-ref');
 
-  // Who: name (opens the Dommere tool) and his style in a word.
+  // Who: name (opens his page, when he has one) and his style in a word.
   const head = el('div', 'match-ref__head');
-  const link = el('button', 'match-ref__name', name);
-  link.type = 'button';
-  link.addEventListener('click', () => openTool('referees'));
-  head.appendChild(link);
+  head.appendChild(refereeLink(name, 'match', 'match-ref__name'));
   if (me.n >= REF_STYLE_FROM && me.fouls != null && avg.fouls != null) {
     const key = me.cards >= avg.cards ? (me.fouls >= avg.fouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avg.fouls ? 'qBotRight' : 'qBotLeft');
     head.appendChild(el('span', 'match-ref__style', t('referees.style.' + key)));

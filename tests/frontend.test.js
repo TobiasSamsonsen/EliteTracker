@@ -53,6 +53,8 @@ const {
   clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
   refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
   refereeScatterLabels, refereeChanceSd, refereeChanceBand, refereeClubBaseline, expectedCards, rivalry,
+  expectedCardsSeries, refereePageNames, refereeClubResiduals, cardMinuteShares, REF_PAGE_FROM,
+  refereeBenchmark, cardDispersion, refereeClubResults, pointsResidualSd, refereeStrictness, strictnessVerdict,
 } = require('../public/app/explore-referees-data.js');
 
 const match = (date, home, away, hg, ag) =>
@@ -1563,6 +1565,18 @@ test('club slugs fold æøå and punctuation, the same as pages.py', () => {
   assert.equal(clubSlug('Kvik Halden'), 'kvik-halden');
 });
 
+test('a referee page path reads back as its view and slug, and the slug is pages.py\'s', () => {
+  const appCode = fs.readFileSync(path.join(PUBLIC_DIR, 'app.js'), 'utf8');
+  const slugs = appCode.match(/const EXPLORE_SLUGS = \{[\s\S]*?\};/)[0];
+  const fn = appCode.match(/function routeOfPath\(pathname\) \{[\s\S]*?\n\}/)[0];
+  const routeOfPath = new Function(`${slugs}\n${fn}\nreturn routeOfPath;`)();
+  assert.equal(clubSlug('Marius Hansen Grøtta'), 'marius-hansen-grotta');
+  assert.equal(clubSlug('Sivert Øksnes Amland'), 'sivert-oksnes-amland');
+  assert.deepEqual(routeOfPath(`/dommer/${clubSlug('Marius Hansen Grøtta')}/`), { view: 'referee', ref: 'marius-hansen-grotta' });
+  assert.deepEqual(routeOfPath('/klubb/viking/'), { view: 'team', team: 'viking' });
+  assert.deepEqual(routeOfPath('/dommer/'), {});
+});
+
 test('esc makes a club name safe to put in the tooltip markup', () => {
   assert.equal(esc('Bodø/Glimt'), 'Bodø/Glimt');
   assert.equal(esc('A & B <i>"x"</i>'), 'A &amp; B &lt;i&gt;&quot;x&quot;&lt;/i&gt;');
@@ -1692,7 +1706,9 @@ test('the Overview shows the Predict invite only to a browser with no session', 
    history entry (render's address write), so Back walks the pages the reader opened. */
 test('a history entry is a view, a tool, a club and a match, and nothing else in the address', () => {
   const key = (query) => pageKeyOf(new URLSearchParams(query));
-  assert.equal(key('view=overview'), 'overview|||');
+  assert.equal(key('view=overview'), 'overview||||');
+  assert.notEqual(key('view=referee&ref=Tore Hansen'), key('view=referee&ref=Espen Eskås'), 'each referee is a page');
+  assert.equal(key('view=referee&ref=Marius Hansen Grøtta'), key('view=referee&ref=marius-hansen-grotta'), 'by name or by slug');
   assert.notEqual(key('view=match&match=1'), key('view=match&match=2'), 'each match is a page of its own');
   assert.notEqual(key('view=explore&viz=races'), key('view=explore'), 'a tool is a page of its own');
   assert.notEqual(key('view=team&team=Viking'), key('view=team&team=Brann'), 'so is each club');
@@ -1969,7 +1985,7 @@ test('referee i18n keys exist in both English and Norwegian', () => {
     'referees.active.all', 'referees.active.only', 'referees.mode.byRef', 'referees.mode.byClub',
     'referees.pairings.intro', 'referees.pairings.clickHint', 'referees.pairings.title',
     'referees.clubs.viewChart', 'referees.clubs.viewTable', 'referees.clubs.factBestReds',
-    'referees.style.title', 'referees.seasons.title', 'referees.seasons.legendCards', 'referees.seasons.legendReds',
+    'referees.style.title', 'referees.seasons.title', 'referees.seasons.y', 'referees.seasons.yRed', 'referees.appoint.stricter', 'referees.jump.appoint',
     'referees.feisty.title', 'referees.clubs.scatterTitle', 'referees.clubs.metricReds', 'referees.clubs.netRedsTitle',
     'referees.clubs.metricFpc', 'referees.clubs.netFpcTitle', 'referees.clubs.netFpcLead', 'referees.clubs.netFpcX',
     'referees.clubs.scatterFoulsTitle', 'referees.clubs.scatterFoulsLead', 'referees.clubs.scatterFoulsAria',
@@ -2182,6 +2198,90 @@ test('expectedCards matches the Python reference (referee_card_fixtures.py)', ()
     assert.ok(got.home.where < 1 && got.away.where > 1, 'home below an average side, away above');
   }
   assert.equal(expectedCards(rows, 'obosligaen', '2026-07-01', 1, 2, 'X', 0), null);
+});
+
+test('expectedCardsSeries gives every match what expectedCards gives it, in one walk', () => {
+  const data = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'referee_card_rows.json'), 'utf8'));
+  const rows = expandReferees(data);
+  const series = expectedCardsSeries(rows, 'eliteserien');
+  const es = rows.filter((r) => r.league === 'eliteserien');
+  const firstDay = es.reduce((d, r) => (r.date < d ? r.date : d), '9999');
+  assert.equal(series.size, es.filter((r) => r.date > firstDay).length, 'every match after the first day');
+  for (const r of es.filter((_, i) => i % 53 === 0 && _.date > firstDay)) {
+    const one = expectedCards(rows, 'eliteserien', r.date, r.home_id, r.away_id, r.referee, (r.home_xpts || 0) - (r.away_xpts || 0));
+    const got = series.get(String(r.match_id));
+    for (const [a, b] of [[got.home, one.home.mu], [got.away, one.away.mu], [got.referee, one.referee]]) assert.ok(Math.abs(a - b) < 1e-12, r.match_id);
+  }
+});
+
+test('referee pages: the rule pages.py writes them by, the residuals and the card minutes', () => {
+  const row = (id, ref, league = 'eliteserien') => ({ match_id: id, referee: ref, league, home_id: 'a', away_id: 'b', home: 'A', away: 'B',
+    home_yellow: 2, away_yellow: 1, home_red: 0, away_red: 0 });
+  const rows = [...Array.from({ length: REF_PAGE_FROM }, (_, i) => row(`m${i}`, 'Ola')),
+    ...Array.from({ length: REF_PAGE_FROM - 1 }, (_, i) => row(`n${i}`, 'Kari')), row('o1', 'Kari', 'obosligaen')];
+  assert.deepEqual(refereePageNames(rows), ['Ola'], 'ten Eliteserien matches; OBOS-ligaen does not count');
+  const series = new Map(rows.map((r) => [r.match_id, { home: 1.5, away: 1.5, referee: 1 }]));
+  const clubs = refereeClubResiduals(rows, 'Ola', series);
+  const a = clubs.find((c) => c.team_id === 'a');
+  assert.equal(a.matches, REF_PAGE_FROM);
+  assert.ok(Math.abs(a.perMatch - 0.5) < 1e-12 && Math.abs(a.sd - Math.sqrt(1.5)) < 1e-12);
+  const minutes = cardMinuteShares([{ cards_at: [{ minute: 1 }, { minute: 15 }, { minute: 16 }, { minute: 47 }, { minute: 90 }, { minute: 95 }] }, { cards_at: null }]);
+  assert.equal(minutes.matches, 1);
+  assert.deepEqual(minutes.shares.map((v) => v * 6), [2, 1, 0, 1, 0, 2]);
+});
+
+test('a referee is read against the league in his own seasons, and the funnel band never narrows below Poisson', () => {
+  const m = (id, season, date, cards, ref = 'X') => ({ match_id: id, season, date, referee: ref, home_yellow: cards, away_yellow: 0, home_red: 0, away_red: 0,
+    home_fouls: null, away_fouls: null, home_pens: null, away_pens: null });
+  const league = [m('a', 2020, '2020-05-01', 2, 'Y'), m('b', 2020, '2020-05-02', 2, 'Y'), m('c', 2026, '2026-05-01', 4, 'Y'), m('d', 2026, '2026-05-02', 4)];
+  // Only 2026 for X: the league's 2026 level (4), not the all-season one (3).
+  assert.equal(refereeBenchmark([league[3]], league).cards, 4);
+  const both = [m('e', 2020, '2020-06-01', 1), m('f', 2026, '2026-06-01', 1)];
+  assert.equal(refereeBenchmark(both, league).cards, 3, 'a season each, alike');
+  assert.ok(refereeBenchmark(both, league, { half: 1 }).cards > 3, 'the newer season weighs more');
+  assert.equal(refereeBenchmark(both, league).fouls, null, 'no fouls known');
+  const series = new Map([['a', { home: 1, away: 1 }], ['b', { home: 1, away: 1 }]]);
+  const exact = [m('a', 2020, '2020-05-01', 1), m('b', 2020, '2020-05-02', 1)].map((r) => ({ ...r, away_yellow: 1 }));
+  assert.equal(cardDispersion(exact, series), 1, 'no spread: Poisson stays the floor');
+  const wide = [m('a', 2020, '2020-05-01', 5), m('b', 2020, '2020-05-02', 0)];
+  assert.ok(cardDispersion(wide, series) > 1);
+});
+
+test('a club’s results with a referee: won-drawn-lost, points against expected, and one side’s chance spread', () => {
+  const m = (ref, hg, ag, hx, ax) => ({ referee: ref, home_id: 'a', away_id: 'b', home: 'A', away: 'B', home_goals: hg, away_goals: ag, home_xpts: hx, away_xpts: ax });
+  const rows = [m('X', 2, 0, 1.5, 1.2), m('X', 1, 1, 1.5, 1.2), m('Y', 0, 1, 1.5, 1.2)];
+  const clubs = refereeClubResults(rows, 'X');
+  const a = clubs.find((c) => c.team_id === 'a');
+  assert.deepEqual([a.matches, a.wins, a.draws, a.losses, a.points], [2, 1, 1, 0, 4]);
+  assert.ok(Math.abs(a.perMatch - (4 - 3) / 2) < 1e-12);
+  const b = clubs.find((c) => c.team_id === 'b');
+  assert.deepEqual([b.wins, b.draws, b.losses], [0, 1, 1]);
+  assert.ok(Math.abs(b.perMatch - (1 - 2.4) / 2) < 1e-12);
+  assert.ok(pointsResidualSd(rows) > 0.5 && pointsResidualSd(rows) < 2);
+});
+
+test('a referee’s strictness: cards against an average referee per match, its standard error and a verdict only past chance', () => {
+  const row = (id, ref, cards) => ({ match_id: id, referee: ref, home_yellow: cards, away_yellow: 0, home_red: 0, away_red: 0 });
+  // Expected 3 with an average referee: home 1 + away 2 over a referee factor of 1.
+  const series = new Map();
+  const rows = [];
+  for (let i = 0; i < 12; i += 1) {
+    series.set(`s${i}`, { home: 1, away: 2, referee: 1 });
+    rows.push(row(`s${i}`, 'Strict', i % 2 ? 5 : 4));      // +1.5 a match, steady: past chance
+    series.set(`e${i}`, { home: 1.2, away: 2.4, referee: 1.2 });
+    rows.push(row(`e${i}`, 'Even', i % 2 ? 6 : 0));        // 0 on average, wide: inside chance
+  }
+  rows.push(row('unpriced', 'Strict', 9));                  // no expectation: left out
+  const by = new Map(refereeStrictness(rows, series).map((s) => [s.referee, s]));
+  assert.equal(by.get('Strict').matches, 12);
+  assert.ok(Math.abs(by.get('Strict').diff - 1.5) < 1e-12);
+  assert.ok(Math.abs(by.get('Strict').se - Math.sqrt(12 * 0.25 / 11) / Math.sqrt(12)) < 1e-12);
+  assert.ok(Math.abs(by.get('Even').diff) < 1e-12);
+  assert.equal(strictnessVerdict(by.get('Strict')), 'stricter');
+  assert.equal(strictnessVerdict(by.get('Even')), 'even');
+  assert.equal(strictnessVerdict({ ...by.get('Strict'), diff: -1.5 }), 'milder');
+  assert.equal(strictnessVerdict({ ...by.get('Strict'), matches: 9 }), null, 'too few matches for a verdict');
+  assert.equal(strictnessVerdict(null), null);
 });
 
 test('match kits: the away side changes shirt only on a clash', () => {

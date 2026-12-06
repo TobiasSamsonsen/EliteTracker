@@ -452,14 +452,7 @@ async function renderReferees(report, body, opts = {}) {
     const rightBar = el('div', 'ref-topbar__right');
     // Referees read every season, recent matches weighted up (refereeOverview); the season switch is the clubs'.
     const clubsView = state.refereeSection === 'clubs';
-    if (!clubsView) {
-      rightBar.appendChild(refereeSwitchGroup(
-        t('referees.active.label'),
-        [['all', t('referees.active.all')], ['active', t('referees.active.only', { season: seasonNow })]],
-        state.refereeActiveOnly ? 'active' : 'all',
-        (val) => { state.refereeActiveOnly = (val === 'active'); renderReferees(report, body); },
-      ));
-    }
+    // The referees' own filter (active or all) sits over their list.
     if (clubsView) {
       rightBar.appendChild(refereeSwitchGroup(
         t('referees.scope.label'),
@@ -509,7 +502,7 @@ async function renderReferees(report, body, opts = {}) {
       renderRefPairingsSection(report, wrap, filtered, rerender);
       return;
     }
-    renderRefOverviewSection(report, wrap, filtered, rerender);
+    renderRefOverviewSection(report, wrap, filtered, rerender, payload);
   } finally {
     body.style.minHeight = '';
     if (opts.scrollToDrawer) {
@@ -549,20 +542,209 @@ function refHeroCard(label, value, detail, opts = {}) {
   return card;
 }
 
-function renderRefOverviewSection(report, wrap, filtered, rerender) {
+/* A jump bar: a chip for each section drawn (its data-jump names it), sticky under the masthead, the chip
+   of the section being read marked as you scroll. Placed after `after` (or first in `box`). A long phone
+   page gets to any section in one tap and shows what is further down. One bar lives at a time. */
+let refJumpObserver = null;
+function refJumpBar(box, sections, after = null) {
+  refJumpObserver?.disconnect();
+  refJumpObserver = null;
+  if (sections.length < 3) return null;
+  const nav = el('nav', 'ref-jump');
+  nav.setAttribute('aria-label', t('referee.jump.aria'));
+  const chips = new Map();
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  for (const sec of sections) {
+    const chip = el('button', 'ref-jump__chip', sec.dataset.jump);
+    chip.type = 'button';
+    chip.addEventListener('click', () => sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+    chips.set(sec, chip);
+    nav.appendChild(chip);
+  }
+  box.insertBefore(nav, after ? after.nextSibling : box.firstChild);
+  if (typeof IntersectionObserver !== 'function') return nav;
+  const shown = new Set();
+  const mark = () => {
+    const current = sections.find((sec) => shown.has(sec));
+    for (const [sec, chip] of chips) {
+      if (sec === current) {
+        if (chip.getAttribute('aria-current') !== 'true') {
+          chip.setAttribute('aria-current', 'true');
+          // Keep the marked chip in view in a bar that scrolls sideways.
+          const left = chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2;
+          nav.scrollTo({ left: Math.max(0, left), behavior: reduce ? 'auto' : 'smooth' });
+        }
+      } else chip.removeAttribute('aria-current');
+    }
+  };
+  // A section counts as being read while it crosses a line a third of the way down the screen.
+  refJumpObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (e.isIntersecting) shown.add(e.target);
+      else shown.delete(e.target);
+    }
+    mark();
+  }, { rootMargin: '-33% 0px -66% 0px', threshold: 0 });
+  for (const sec of sections) refJumpObserver.observe(sec);
+  return nav;
+}
+
+/* ---------- Dommere: the page ---------------------------------------------
+   Who referees the coming matches first (what readers search for: "dommeroppsett"), then every
+   referee with a profile behind a tap, then the league's card level, the style map, the seasons
+   and the card-heaviest matches. */
+
+/* An appointed referee as our data spells the name (FotMob's fixture page and its match data differ:
+   "Jørgen" / "Joergen", a middle name or not); refereeKey is match.js's. */
+function refKnownName(payload, appointed) {
+  if (!appointed) return null;
+  const key = refereeKey(appointed);
+  return (payload.referees || []).find((known) => refereeKey(known) === key) || appointed;
+}
+
+/* A referee's style in the style map's words, against the division's average, from REF_STYLE_FROM matches. */
+function refStyleKey(row, avg) {
+  if (!row || row.matches < REF_STYLE_FROM || row.foulsPerMatch == null || avg.fouls == null) return null;
+  const strict = row.cardsPerMatch >= avg.cards;
+  const busy = row.foulsPerMatch >= avg.fouls;
+  return strict ? (busy ? 'qTopRight' : 'qTopLeft') : (busy ? 'qBotRight' : 'qBotLeft');
+}
+
+function refFixtureWhen(date, time) {
+  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString(localeDate(), {
+    weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
+  });
+  return time ? `${day} ${time}` : day;
+}
+
+/* Crest, "Home – Away" (or the score between them), crest. */
+function refFixtureLabel(m, score = null) {
+  const box = el('span', 'ref-fixture');
+  const home = teamLogo(m.home_id, m.home, true);
+  if (home) box.appendChild(home);
+  box.appendChild(el('span', 'ref-fixture__teams', `${m.home} ${score || '–'} ${m.away}`));
+  const away = teamLogo(m.away_id, m.away, true);
+  if (away) box.appendChild(away);
+  return box;
+}
+
+/* A match of the loaded season opens its Match View; an older one has nowhere to go. */
+function refMatchButton(cls, m, content) {
+  const opens = typeof findMatch === 'function' && findMatch(m.match_id);
+  const node = el(opens ? 'button' : 'div', cls);
+  if (opens) {
+    node.type = 'button';
+    node.addEventListener('click', () => openMatchView(m.match_id, node));
+  }
+  node.append(...content);
+  return node;
+}
+
+/* One appointment (or, between rounds, one match of the last round), two lines on a phone: the kick-off
+   and the match across the row, then under the teams the referee (a link to his page, with "streng" or "mild" once his cards against an
+   average referee are past chance, strictnessVerdict). On the right the cards the model expects, with a
+   small bar against the league's average, or, once played, the cards shown. */
+function refAppointRow({ match, name, stats, avg, verdict, expected = null, got = null }) {
+  const row = el('div', `ref-slate__row${got ? ' ref-slate__row--played' : ''}`);
+  const score = got ? `${match.home_goals}–${match.away_goals}` : null;
+  if (!got) row.appendChild(el('span', 'ref-slate__time', match.time || '–'));
+  row.appendChild(refMatchButton('ref-slate__match', match, [refFixtureLabel(match, score)]));
+
+  const who = el('span', 'ref-slate__ref');
+  who.appendChild(refereeLink(name, 'appointment', 'ref-slate__name'));
+  if (!stats) who.appendChild(el('span', 'ref-slate__tag', t('referees.appoint.new')));
+  else if (verdict === 'stricter' || verdict === 'milder') {
+    who.appendChild(el('span', `ref-slate__tag ref-slate__tag--${verdict}`, t(`referees.appoint.${verdict}`)));
+  }
+  row.appendChild(who);
+
+  const nums = el('div', 'ref-slate__nums');
+  if (got) {
+    nums.appendChild(refereeCardPills(got.home_yellow + got.away_yellow, got.home_red + got.away_red));
+  } else if (expected) {
+    const x = el('span', 'ref-slate__x');
+    x.append(el('b', '', num(expected, 1)), el('span', 'ref-slate__unit', t('referees.appoint.expected')));
+    nums.appendChild(x);
+    // How card-heavy against the league's average: a bar from 0 to 6 cards, the average a tick.
+    const meter = el('span', `ref-slate__meter${expected > avg.cards ? ' ref-slate__meter--more' : ''}`);
+    const fill = el('span', 'ref-slate__meter-fill');
+    fill.style.width = `${Math.min(100, (100 * expected) / 6)}%`;
+    const tick = el('span', 'ref-slate__meter-avg');
+    tick.style.left = `${Math.min(100, (100 * avg.cards) / 6)}%`;
+    meter.append(fill, tick);
+    nums.appendChild(meter);
+    nums.title = t('referees.appoint.meterTip', { v: num(expected, 1), avg: num(avg.cards, 1) });
+  }
+  row.appendChild(nums);
+  return row;
+}
+
+/* A day's heading in the slate: "Søndag 6. desember". */
+function refSlateDay(date) {
+  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString(localeDate(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return day.charAt(0).toUpperCase() + day.slice(1);
+}
+
+/* The coming appointments (referees.json "upcoming", from the refresh), or the last round's referees
+   when none is known yet, a day at a time. A rewound page shows the last round as of that day. */
+function renderRefAppointments(report, wrap, payload, filtered, ctx) {
+  const { byName, avg, verdicts, upcomingFixtures } = ctx;
+  const sec = el('section', 'ref-appoint');
+  sec.dataset.jump = t('referees.jump.appoint');
+  const list = el('div', 'ref-slate');
+  let day = null;
+  const dayHead = (date) => {
+    if (date === day) return;
+    day = date;
+    list.appendChild(el('h4', 'ref-slate__day', refSlateDay(date)));
+  };
+  if (upcomingFixtures.length) {
+    sec.append(el('h3', 'ref-section-title', t('referees.appoint.title')),
+      el('p', 'explore-note explore-note--lead', t('referees.appoint.lead')));
+    for (const { fixture: f, name } of upcomingFixtures) {
+      let expected = null;
+      if (f.home_win != null) {
+        const xpGap = (3 * f.home_win + f.draw) - (3 * f.away_win + f.draw);
+        const model = expectedCards(payload.rows, report.league.slug, f.date, f.home_id, f.away_id, name, xpGap);
+        if (model) expected = model.home.mu + model.away.mu;
+      }
+      dayHead(f.date);
+      list.appendChild(refAppointRow({ match: f, name, stats: byName.get(name), avg, verdict: verdicts.get(name), expected }));
+    }
+  } else {
+    const byId = new Map(filtered.map((r) => [String(r.match_id), r]));
+    const done = (report.results || []).filter((r) => byId.has(String(r.match_id)));
+    if (!done.length) return;
+    const round = Math.max(...done.map((r) => r.round || 0));
+    const lastDate = done.reduce((d, r) => (r.date > d ? r.date : d), '');
+    const last = done.filter((r) => (round ? r.round === round : r.date === lastDate))
+      .sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`));
+    sec.append(
+      el('h3', 'ref-section-title', round ? t('referees.appoint.lastTitle', { round }) : t('referees.appoint.lastTitleAny')),
+      el('p', 'explore-note explore-note--lead', t('referees.appoint.lastLead')),
+    );
+    for (const m of last) {
+      const played = byId.get(String(m.match_id));
+      dayHead(m.date);
+      list.appendChild(refAppointRow({ match: m, name: played.referee, stats: byName.get(played.referee), avg, verdict: verdicts.get(played.referee), got: played }));
+    }
+  }
+  sec.appendChild(list);
+  wrap.appendChild(sec);
+}
+
+function renderRefOverviewSection(report, wrap, filtered, rerender, payload) {
   const seasonNow = Number(report.league.season);
   const allRefs = refereeOverview(filtered, { half: REF_DISPLAY_HALF });
+  const byName = new Map(allRefs.map((r) => [r.referee, r]));
   const baseRefs = refereeMinFilter(allRefs, 10);
   const displayRefs = state.refereeActiveOnly
     ? baseRefs.filter((r) => r.seasonMax >= seasonNow)
     : baseRefs;
 
-  // The dossier lived in the hidden Club x referee section: referees are no longer clickable.
-  const openRefDossier = null;
-
-  // 1. 3-Card Editorial Hero Strip
   const totalMatches = filtered.length;
   const totalCards = filtered.reduce((s, r) => s + r.home_yellow + r.away_yellow + r.home_red + r.away_red, 0);
+  const totalReds = filtered.reduce((s, r) => s + r.home_red + r.away_red, 0);
   const foulsRows = filtered.filter((r) => r.home_fouls != null && r.away_fouls != null);
   const totalFouls = foulsRows.reduce((s, r) => s + r.home_fouls + r.away_fouls, 0);
   const cardsWithFouls = foulsRows.reduce((s, r) => s + r.home_yellow + r.away_yellow + r.home_red + r.away_red, 0);
@@ -572,10 +754,71 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
   const awayGapAll = totalMatches
     ? filtered.reduce((s, r) => s + (r.away_yellow + r.away_red) - (r.home_yellow + r.home_red), 0) / totalMatches
     : 0;
+  const avg = { cards: avgCards, fouls: avgFouls, reds: totalMatches ? totalReds / totalMatches : 0, gap: awayGapAll };
+
+  // The appointments known now (not on a rewound page), in kick-off order, by the name our data knows.
+  const upcoming = payload.upcoming || {};
+  const upcomingFixtures = report.league.asof ? [] : (report.fixtures || [])
+    .filter((f) => upcoming[String(f.match_id)])
+    .sort((a, b) => `${a.date}${a.time || ''}`.localeCompare(`${b.date}${b.time || ''}`))
+    .map((fixture) => ({ fixture, name: refKnownName(payload, upcoming[String(fixture.match_id)]) }));
+
+  // Every referee with a page of his own opens it, from anywhere on this one.
+  const openRef = (name, from) => {
+    if (refereeHasPage(name)) openRefereeView(name, from);
+  };
+
+  // Stricter or milder than an average referee in the same matches, once past chance (as on his page).
+  const verdicts = new Map(refereeStrictness(filtered, expectedCardsSeries(filtered, report.league.slug))
+    .map((s) => [s.referee, strictnessVerdict(s)]));
+
+  // 1. Appointments (or the last round)
+  renderRefAppointments(report, wrap, payload, filtered, { byName, avg, verdicts, upcomingFixtures });
+
+  // 2. The referees, each a link to his page
+  const tableSec = el('section', 'ref-subsection');
+  tableSec.dataset.jump = t('referees.jump.table');
+  const tableHead = el('div', 'ref-section-head');
+  const tableTitles = el('div', 'ref-section-head__text');
+  tableTitles.append(el('h3', 'ref-section-title', t('referees.table.title')),
+    el('p', 'explore-note explore-note--lead', t('referees.table.lead')));
+  tableHead.appendChild(tableTitles);
+  tableSec.appendChild(tableHead);
+  const tools = el('div', 'ref-table-tools');
+  const search = el('input', 'ref-search');
+  search.type = 'search';
+  search.placeholder = t('referees.search.placeholder');
+  search.setAttribute('aria-label', t('referees.search.label'));
+  search.value = state.refereeQuery || '';
+  tools.appendChild(search);
+  tools.appendChild(refereeSwitchGroup(
+    t('referees.active.label'),
+    [['active', t('referees.active.only', { season: seasonNow })], ['all', t('referees.active.all')]],
+    state.refereeActiveOnly ? 'active' : 'all',
+    (val) => { state.refereeActiveOnly = (val === 'active'); rerender(); },
+  ));
+  tableSec.appendChild(tools);
+  // Each referee's cards against the league in his own seasons, weighted as his rate is (refereeBenchmark).
+  const rowsByRef = new Map();
+  for (const r of filtered) {
+    if (!rowsByRef.has(r.referee)) rowsByRef.set(r.referee, []);
+    rowsByRef.get(r.referee).push(r);
+  }
+  const bench = new Map(displayRefs.map((r) => [r.referee, refereeBenchmark(rowsByRef.get(r.referee), filtered, { half: REF_DISPLAY_HALF }).cards]));
+  const table = renderVisualRefTable(tableSec, displayRefs, seasonNow, openRef, bench);
+  search.addEventListener('input', () => { state.refereeQuery = search.value; table.refresh(); });
+  wrap.appendChild(tableSec);
+
+  // 3. The league's card level
+  const leagueSec = el('section', 'ref-subsection');
+  leagueSec.dataset.jump = t('referees.jump.league');
+  const seasonsSpan = filtered.length
+    ? `${Math.min(...filtered.map((r) => r.season))}–${Math.max(...filtered.map((r) => r.season))}` : '';
+  leagueSec.append(el('h3', 'ref-section-title', t('referees.league.title')),
+    el('p', 'explore-note explore-note--lead', t('referees.league.lead', { span: seasonsSpan })));
   const redStats = redCardImpact(filtered);
   const varStats = varEraComparison(filtered);
-
-  const hero = el('div', 'ref-hero-grid');
+  const hero = el('div', 'ref-hero-grid ref-hero-grid--league');
   hero.appendChild(refHeroCard(
     t('referees.hero.cardsLabel'),
     num(avgCards, 2),
@@ -619,18 +862,15 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
       t('referees.hero.awayTiltDetail', { n: totalMatches }),
     ));
   }
-  wrap.appendChild(hero);
+  leagueSec.appendChild(hero);
+  wrap.appendChild(leagueSec);
 
-  // 2. Style Map (Active vs Earlier seasons)
+  // 4. Style map
   const styleSec = el('section', 'ref-subsection');
-  const styleHead = el('div', 'ref-section-head');
-  const styleTitles = el('div', 'ref-section-head__text');
-  styleTitles.appendChild(el('h3', 'ref-section-title', t('referees.style.title')));
-  styleTitles.appendChild(el('p', 'explore-note explore-note--lead', t('referees.style.lead')));
-  styleHead.appendChild(styleTitles);
-  styleSec.appendChild(styleHead);
+  styleSec.dataset.jump = t('referees.jump.style');
+  styleSec.append(el('h3', 'ref-section-title', t('referees.style.title')),
+    el('p', 'explore-note explore-note--lead', t('referees.style.lead')));
   wrap.appendChild(styleSec);
-
   const legend = el('div', 'ref-legend');
   if (!state.refereeActiveOnly) {
     legend.innerHTML = `<span class="ref-legend__item"><i class="ref-legend__dot ref-legend__dot--active"></i>${esc(t('referees.style.legendActive', { season: seasonNow }))}</span>`
@@ -638,16 +878,9 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
   }
   legend.innerHTML += `<span class="ref-legend__item">${esc(t('referees.style.legendSize'))}</span>`;
   styleSec.appendChild(legend);
-  drawRefStyleScatter(styleSec, displayRefs, openRefDossier, seasonNow);
+  drawRefStyleScatter(styleSec, displayRefs.filter((r) => r.matches >= 10), (name) => openRef(name, 'scatter'), seasonNow);
 
-  // 3. Visual Referee Ranking Table (replaces separate Away-Home bar chart + plain table)
-  const tableSec = el('section', 'ref-subsection');
-  tableSec.appendChild(el('h3', 'ref-section-title', t('referees.table.title')));
-  tableSec.appendChild(el('p', 'explore-note explore-note--lead', t('referees.table.lead')));
-  renderVisualRefTable(tableSec, displayRefs, openRefDossier, seasonNow);
-  wrap.appendChild(tableSec);
-
-  // 4. Bottom Editorial Row: Season Trends + Card-Heaviest Matches
+  // 5. Season trend and the card-heaviest matches
   const seasons = seasonDisciplineRows(filtered);
   const feisty = feistiestMatches(filtered, 5);
   if (seasons.length >= 2 || feisty.length) {
@@ -656,22 +889,22 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
     wrap.appendChild(split);
     if (seasons.length >= 2) {
       const seasonSec = el('section', 'ref-subsection');
+      seasonSec.dataset.jump = t('referees.jump.seasons');
       split.appendChild(seasonSec);
-      seasonSec.appendChild(el('h3', 'ref-section-title', t('referees.seasons.title')));
-      seasonSec.appendChild(el('p', 'explore-note explore-note--lead', t('referees.seasons.lead')));
+      seasonSec.append(el('h3', 'ref-section-title', t('referees.seasons.title')),
+        el('p', 'explore-note explore-note--lead', t('referees.seasons.lead')));
       drawSeasonDisciplineChart(seasonSec, seasons);
     }
     if (feisty.length) {
       const feistySec = el('section', 'ref-subsection');
-      feistySec.appendChild(el('h3', 'ref-section-title', t('referees.feisty.title')));
-      feistySec.appendChild(el('p', 'explore-note explore-note--lead', t('referees.feisty.lead')));
+      feistySec.dataset.jump = t('referees.jump.feisty');
+      feistySec.append(el('h3', 'ref-section-title', t('referees.feisty.title')),
+        el('p', 'explore-note explore-note--lead', t('referees.feisty.lead')));
       const list = el('div', 'ref-feisty-list');
       for (const m of feisty) {
-        const rowBtn = el(openRefDossier ? 'button' : 'div', 'ref-feisty-row');
-        if (openRefDossier) {
-          rowBtn.type = 'button';
-          rowBtn.addEventListener('click', () => openRefDossier(m.referee));
-        }
+        const rowBtn = el('button', 'ref-feisty-row');
+        rowBtn.type = 'button';
+        rowBtn.addEventListener('click', () => openRef(m.referee, 'feisty'));
         const fixture = el('span', 'ref-feisty-row__match');
         const hLogo = el('img', '', '');
         hLogo.src = `/logos/${m.home_id}.webp`; hLogo.alt = ''; hLogo.width = 18; hLogo.height = 18;
@@ -690,10 +923,16 @@ function renderRefOverviewSection(report, wrap, filtered, rerender) {
       split.appendChild(feistySec);
     }
   }
+  refJumpBar(wrap, [...wrap.querySelectorAll('[data-jump]')], wrap.querySelector('.ref-topbar'));
 }
 
-function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
+/* The referee list: sortable, filtered by the search box, each row opening the referee's page.
+   On a phone the fouls, fouls-per-card and away-home columns give way (the page has them).
+   Returns { refresh } for the search box. */
+function renderVisualRefTable(wrap, rows, seasonNow, openRef, bench = new Map()) {
   const maxAbsGap = Math.max(...rows.map((r) => Math.abs(r.awayHomeCardGap)), 0.5);
+  const devOf = (r) => (bench.get(r.referee) != null ? r.cardsPerMatch - bench.get(r.referee) : null);
+  const maxDev = Math.max(0.3, ...rows.map((r) => Math.abs(devOf(r) ?? 0)));
 
   const tableWrap = el('div', 'ref-table-wrap');
   const table = el('table', 'ref-table ref-table--visual');
@@ -709,6 +948,8 @@ function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
     ['awayGap', 'awayHomeCardGap', true],
   ];
   const tbody = el('tbody');
+  const empty = el('p', 'explore-empty ref-search-empty', t('referees.search.none'));
+  empty.hidden = true;
 
   function sortRows() {
     const { key, dir } = state.refereeSort;
@@ -724,37 +965,61 @@ function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
     });
   }
 
+  const cell = (labelKey, cls, text) => el('td', `ref-col-${labelKey}${cls ? ` ${cls}` : ''}`, text);
+
   function renderBody() {
     tbody.replaceChildren();
     const sortedKey = state.refereeSort.key;
+    const sorted = (k) => (sortedKey === k ? ' ref-col--sorted' : '');
+    const query = refereeKeyLoose(state.refereeQuery || '');
+    let shown = 0;
     for (const row of sortRows()) {
+      if (query && !refereeKeyLoose(row.referee).includes(query)) continue;
+      shown += 1;
       const isActive = row.seasonMax >= seasonNow;
-      const tr = el('tr', isActive ? '' : 'ref-row--inactive');
-      if (onPickRef) {
-        tr.tabIndex = 0;
-        tr.addEventListener('click', () => onPickRef(row.referee));
-        tr.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          event.preventDefault();
-          onPickRef(row.referee);
+      const linked = refereeHasPage(row.referee);
+      const tr = el('tr', `${isActive ? '' : 'ref-row--inactive'}${linked ? ' ref-row--link' : ''}`);
+      // The whole row opens the page; the name is the link itself (a new tab, a crawler).
+      if (linked) {
+        tr.addEventListener('click', (event) => {
+          if (event.target.closest('a')) return;   // the link itself: its own click (a new tab with ctrl or cmd)
+          openRef(row.referee, 'list');
         });
       }
 
-      const nameTd = el('td', `ref-name${sortedKey === 'referee' ? ' ref-col--sorted' : ''}`);
-      nameTd.appendChild(el('span', '', row.referee));
+      const nameTd = cell('referee', `ref-name${sorted('referee')}`);
+      nameTd.appendChild(refereeLink(row.referee, 'list', 'ref-row__link'));
       if (!isActive) {
         const spanTxt = row.seasonMin === row.seasonMax ? String(row.seasonMin) : `${row.seasonMin}–${String(row.seasonMax).slice(2)}`;
         nameTd.appendChild(el('span', 'ref-inactive-tag', spanTxt));
       }
+      if (linked) nameTd.appendChild(el('span', 'ref-row__chev', '›'));
       tr.appendChild(nameTd);
-      tr.appendChild(el('td', `num${sortedKey === 'matches' ? ' ref-col--sorted' : ''}`, String(row.matches)));
-      tr.appendChild(el('td', `num${sortedKey === 'cardsPerMatch' ? ' ref-col--sorted' : ''}`, num(row.cardsPerMatch, 2)));
-      tr.appendChild(el('td', `num${row.redsPerMatch >= 0.17 ? ' ref-neg' : ''}${sortedKey === 'redsPerMatch' ? ' ref-col--sorted' : ''}`, num(row.redsPerMatch, 2)));
-      tr.appendChild(el('td', `num${sortedKey === 'foulsPerMatch' ? ' ref-col--sorted' : ''}`, row.foulsPerMatch != null ? num(row.foulsPerMatch, 1) : '–'));
-      tr.appendChild(el('td', `num${sortedKey === 'foulsPerCard' ? ' ref-col--sorted' : ''}`, row.foulsPerCard != null ? num(row.foulsPerCard, 1) : '–'));
+      tr.appendChild(cell('matches', `num${sorted('matches')}`, String(row.matches)));
+      // Cards per match, and a bar either side of the league's average in his seasons: amber more, grey fewer.
+      const cardsTd = cell('cards', `num ref-bar-cell${sorted('cardsPerMatch')}`);
+      const cardsWrap = el('div', 'ref-divbar');
+      const dev = devOf(row);
+      if (dev != null) {
+        const track = el('span', 'ref-divbar__track ref-divbar__track--cards');
+        track.appendChild(el('span', 'ref-divbar__zero'));
+        const fill = el('span', `ref-divbar__fill ${dev >= 0 ? 'ref-divbar__fill--away' : 'ref-divbar__fill--home'}`);
+        fill.style.width = `${Math.min(50, Math.round((Math.abs(dev) / maxDev) * 50))}%`;
+        if (dev >= 0) fill.style.left = '50%';
+        else fill.style.right = '50%';
+        track.appendChild(fill);
+        cardsWrap.appendChild(track);
+        cardsTd.title = t('referees.cardsTip', { v: num(row.cardsPerMatch, 2), avg: num(bench.get(row.referee), 2) });
+      }
+      cardsWrap.appendChild(el('span', 'ref-vbar__num', num(row.cardsPerMatch, 2)));
+      cardsTd.appendChild(cardsWrap);
+      tr.appendChild(cardsTd);
+      tr.appendChild(cell('reds', `num${row.redsPerMatch >= 0.17 ? ' ref-neg' : ''}${sorted('redsPerMatch')}`, num(row.redsPerMatch, 2)));
+      tr.appendChild(cell('fouls', `num${sorted('foulsPerMatch')}`, row.foulsPerMatch != null ? num(row.foulsPerMatch, 1) : '–'));
+      tr.appendChild(cell('fpc', `num${sorted('foulsPerCard')}`, row.foulsPerCard != null ? num(row.foulsPerCard, 1) : '–'));
 
-      // Away-Home diverging micro-bar (amber for away-more, slate for home-more)
-      const gapTd = el('td', `num ref-bar-cell${sortedKey === 'awayHomeCardGap' ? ' ref-col--sorted' : ''}`);
+      // Away-home diverging micro-bar (amber for away-more, slate for home-more)
+      const gapTd = cell('awayGap', `num ref-bar-cell${sorted('awayHomeCardGap')}`);
       const gapWrap = el('div', 'ref-divbar');
       const gapTrack = el('span', 'ref-divbar__track');
       gapTrack.appendChild(el('span', 'ref-divbar__zero'));
@@ -767,13 +1032,14 @@ function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
       gapWrap.append(gapTrack, el('span', 'ref-vbar__num', signed(row.awayHomeCardGap, 2)));
       gapTd.appendChild(gapWrap);
       tr.appendChild(gapTd);
-
       tbody.appendChild(tr);
     }
+    empty.hidden = shown > 0;
+    tableWrap.hidden = shown === 0;
   }
 
   for (const [labelKey, sortKey, isNum] of cols) {
-    const th = el('th', isNum ? 'num' : '', t(`referees.col.${labelKey}`));
+    const th = el('th', `ref-col-${labelKey}${isNum ? ' num' : ''}`, t(`referees.col.${labelKey}`));
     th.dataset.sort = sortKey;
     th.tabIndex = 0;
     if (labelKey !== 'referee') th.title = t(`referees.colTip.${labelKey}`);
@@ -797,10 +1063,17 @@ function renderVisualRefTable(wrap, rows, onPickRef, seasonNow) {
   }
   thead.appendChild(headRow);
   table.appendChild(thead);
-  renderBody();
   table.appendChild(tbody);
   tableWrap.appendChild(table);
-  wrap.appendChild(tableWrap);
+  wrap.append(tableWrap, empty);
+  renderBody();
+  return { refresh: renderBody };
+}
+
+/* A name for the search box: lower case, æ ø å and accents folded ("grotta" finds Grøtta). */
+function refereeKeyLoose(name) {
+  return String(name).toLowerCase().replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/å/g, 'a')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
 }
 
 function renderRefPairingsSection(report, wrap, filtered, rerender) {
@@ -1143,70 +1416,73 @@ function drawRefStyleScatter(wrap, rows, onPickRef, seasonNow = 0) {
 }
 
 function drawSeasonDisciplineChart(wrap, seasons) {
-  const legend = el('div', 'ref-legend');
-  legend.innerHTML = `<span class="ref-legend__item"><i class="ref-legend__swatch ref-legend__swatch--cards"></i>${esc(t('referees.seasons.legendCards'))}</span>`
-    + `<span class="ref-legend__item"><i class="ref-legend__swatch ref-legend__swatch--reds"></i>${esc(t('referees.seasons.legendReds'))}</span>`;
-  wrap.appendChild(legend);
-
-  const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t('referees.seasons.aria') });
+  // Two panels on one season axis, each with its own scale on the left: cards per match above, red
+  // cards per match below. One axis each, never two scales on one plot.
+  const svg = svgEl('svg', { class: 'chart ref-seasons', role: 'group', 'aria-label': t('referees.seasons.aria') });
   wrap.appendChild(svg);
-  const box = wrap.getBoundingClientRect().width || 520;
-  const narrow = box < SHAPE_NARROW;
-  const width = Math.max(320, Math.min(620, Math.round(box)));
-  const height = 240;
-  const pad = { top: 30, right: 44, bottom: 32, left: 36 };
+  const width = Math.max(300, Math.min(620, Math.round(wrap.getBoundingClientRect().width || 520)));
+  const pad = { left: 34, right: 12 };
+  const top1 = 26; const h1 = 112;
+  const top2 = top1 + h1 + 34; const h2 = 56;
+  const height = top2 + h2 + 26;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-
   const right = width - pad.right;
-  const bottom = height - pad.bottom;
   const stepX = (right - pad.left) / seasons.length;
   const xAt = (i) => pad.left + (i + 0.5) * stepX;
-  const maxC = Math.max(4, Math.ceil(Math.max(...seasons.map((s) => s.cardsPerMatch)) * 2) / 2);
-  const maxR = Math.max(0.25, Math.ceil(Math.max(...seasons.map((s) => s.redsPerMatch)) * 10) / 10);
-  const y = (v) => bottom - (v / maxC) * (bottom - pad.top);
-  const yR = (v) => bottom - (v / maxR) * (bottom - pad.top);
 
-  for (let v = 0; v <= maxC + 1e-9; v += 1) {
-    svg.appendChild(svgEl('line', { class: v ? 'grid-line' : 'axis-line', x1: pad.left, x2: right, y1: y(v), y2: y(v) }));
-    svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y(v) + 3.5, 'text-anchor': 'end' })).textContent = num(v, 0);
+  // Cards: a line, its scale the half-cards around the seasons.
+  const cards = seasons.map((s) => s.cardsPerMatch);
+  const lo = Math.max(0, Math.floor(Math.min(...cards) * 2) / 2);
+  const hi = Math.ceil(Math.max(...cards) * 2) / 2 + 0.25;
+  const y1 = (v) => top1 + h1 - ((v - lo) / (hi - lo)) * h1;
+  for (let v = lo; v <= hi + 1e-9; v += 0.5) {
+    svg.appendChild(svgEl('line', { class: v === lo ? 'axis-line' : 'grid-line', x1: pad.left, x2: right, y1: y1(v), y2: y1(v) }));
+    svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y1(v) + 3.5, 'text-anchor': 'end' })).textContent = num(v, 1);
   }
-  const rStep = maxR > 0.3 ? 0.1 : 0.05;
-  for (let rv = 0; rv <= maxR + 1e-9; rv += rStep * 2) {
-    svg.appendChild(svgEl('text', { class: 'tick ref-season-rtick', x: right + 6, y: yR(rv) + 3.5 })).textContent = num(rv, 2);
-  }
-  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: pad.top - 10 })).textContent = t('referees.seasons.y');
-  svg.appendChild(svgEl('text', { class: 'axis-title ref-season-rtick', x: right, y: pad.top - 10, 'text-anchor': 'end' })).textContent = t('referees.seasons.yRed');
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: top1 - 12 })).textContent = t('referees.seasons.y');
+
+  // Reds: bars from zero.
+  const maxR = Math.max(0.1, Math.ceil(Math.max(...seasons.map((s) => s.redsPerMatch)) * 20) / 20);
+  const y2 = (v) => top2 + h2 - (v / maxR) * h2;
+  svg.appendChild(svgEl('line', { class: 'grid-line', x1: pad.left, x2: right, y1: y2(maxR), y2: y2(maxR) }));
+  svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y2(maxR) + 3.5, 'text-anchor': 'end' })).textContent = num(maxR, 2);
+  svg.appendChild(svgEl('line', { class: 'axis-line', x1: pad.left, x2: right, y1: y2(0), y2: y2(0) }));
+  svg.appendChild(svgEl('text', { class: 'tick', x: pad.left - 6, y: y2(0) + 3.5, 'text-anchor': 'end' })).textContent = '0';
+  svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: top2 - 12 })).textContent = t('referees.seasons.yRed');
 
   const varIdx = seasons.findIndex((s) => s.season === 2023);
-  if (varIdx >= 0) {
-    const vx = xAt(varIdx);
-    svg.appendChild(svgEl('line', { class: 'attack-map__band', x1: vx, x2: vx, y1: pad.top, y2: bottom }));
-    svg.appendChild(svgEl('text', { class: 'tick ref-var-label', x: vx, y: pad.top - 10, 'text-anchor': 'middle' })).textContent = 'VAR';
+  if (varIdx > 0) {
+    // A boundary between the last season without VAR and the first with it, through both panels.
+    const vx = xAt(varIdx) - stepX / 2;
+    svg.appendChild(svgEl('line', { class: 'ref-var-line', x1: vx, x2: vx, y1: top1 - 4, y2: top2 + h2 }));
+    svg.appendChild(svgEl('text', { class: 'tick ref-var-label', x: vx + 4, y: top1 - 12 })).textContent = 'VAR →';
   }
 
-  const pts = seasons.map((s, i) => `${xAt(i)},${y(s.cardsPerMatch)}`).join(' ');
-  svg.appendChild(svgEl('polyline', { class: 'ref-season-line', points: pts }));
-
-  const barW = Math.min(20, Math.max(10, Math.round(stepX * 0.34)));
+  svg.appendChild(svgEl('polyline', { class: 'ref-season-line', points: seasons.map((s, i) => `${xAt(i)},${y1(s.cardsPerMatch)}`).join(' ') }));
+  const barW = Math.min(22, Math.max(8, Math.round(stepX * 0.5)));
+  const last = seasons.length - 1;
   seasons.forEach((s, i) => {
     const cx = xAt(i);
-    const cy = y(s.cardsPerMatch);
     const g = svgEl('g', { class: 'ref-season-pt', tabindex: 0 });
-    const redH = Math.max(2, bottom - yR(s.redsPerMatch));
-    g.appendChild(svgEl('rect', { class: 'ref-season-bar', x: cx - barW / 2, y: bottom - redH, width: barW, height: redH, rx: 2 }));
-    g.appendChild(svgEl('circle', { class: 'ref-season-dot', cx, cy, r: 4.5 }));
-    const lbl = svgEl('text', { class: 'tick', x: cx, y: cy - 8, 'text-anchor': 'middle' });
-    lbl.textContent = num(s.cardsPerMatch, 2);
-    g.appendChild(lbl);
-    const yr = svgEl('text', { class: 'tick', x: cx, y: bottom + 16, 'text-anchor': 'middle' });
-    yr.textContent = String(s.season);
+    // The whole column answers a hover or a tap, not just the dot.
+    g.appendChild(svgEl('rect', { class: 'ref-season-hit', x: cx - stepX / 2, y: top1 - 4, width: stepX, height: top2 + h2 - top1 + 4 }));
+    const redH = Math.max(1.5, y2(0) - y2(s.redsPerMatch));
+    g.appendChild(svgEl('rect', { class: 'ref-season-bar', x: cx - barW / 2, y: y2(0) - redH, width: barW, height: redH, rx: 2 }));
+    g.appendChild(svgEl('circle', { class: 'ref-season-dot', cx, cy: y1(s.cardsPerMatch), r: 4 }));
+    // Direct labels on the first and the latest season only; the rest in the tooltip.
+    if (i === 0 || i === last) {
+      g.appendChild(svgEl('text', { class: 'tick ref-season-val', x: cx, y: y1(s.cardsPerMatch) - 9, 'text-anchor': 'middle' })).textContent = num(s.cardsPerMatch, 2);
+      g.appendChild(svgEl('text', { class: 'tick ref-season-val', x: cx, y: y2(0) - redH - 5, 'text-anchor': 'middle' })).textContent = num(s.redsPerMatch, 2);
+    }
+    const yr = svgEl('text', { class: 'tick', x: cx, y: y2(0) + 16, 'text-anchor': 'middle' });
+    yr.textContent = seasons.length > 8 && width < 420 ? `’${String(s.season).slice(2)}` : String(s.season);
     g.appendChild(yr);
     const tip = t('referees.seasons.tip', {
       s: s.season, c: num(s.cardsPerMatch, 2), y: num(s.yellowsPerMatch, 2), r: num(s.redsPerMatch, 2),
       rpct: num(s.redMatchPct, 1),
       f: s.foulsPerMatch != null ? num(s.foulsPerMatch, 1) : '–', fpc: s.foulsPerCard != null ? num(s.foulsPerCard, 1) : '–',
     });
-    g.setAttribute('aria-label', tip);
+    g.setAttribute('aria-label', `${s.season}: ${tip}`);
     attachTip(g, `<b>${s.season}</b><br>${tip}`);
     svg.appendChild(g);
   });
@@ -1384,7 +1660,7 @@ function renderClubDisciplineSection(report, wrap, filtered, rerender) {
   const mostDrawn = byDrawn[0];
   const bestReds = byNetReds[0];
 
-  const hero = el('div', 'ref-hero-grid');
+  const hero = el('div', 'ref-hero-grid ref-hero-grid--league');
   hero.appendChild(refHeroCard(
     t('referees.clubs.factClean'),
     num(cleanest.cardsForPerMatch, 2),
@@ -1688,13 +1964,22 @@ function drawClubNetChart(wrap, clubs, metric, onPickClub) {
   const digits = meta.digits;
   const sorted = [...rows].sort((a, b) => valueOf(b) - valueOf(a) || a.team.localeCompare(b.team));
 
+  // Which way is which, over the plot in HTML: on a phone the two sides wrap to a line each instead of
+  // running into each other in the middle.
+  const sides = el('div', 'ref-net-sides');
+  sides.append(el('span', '', t('referees.clubs.netNeg')), el('span', 'ref-net-sides__pos', t('referees.clubs.netPos')));
+  wrap.appendChild(sides);
   const svg = svgEl('svg', { class: 'chart', role: 'group', 'aria-label': t(meta.netTitle) });
   wrap.appendChild(svg);
   const box = wrap.getBoundingClientRect().width || 940;
   const narrow = box < SHAPE_NARROW;
   const width = narrow ? Math.round(box) : 940;
   const rowHeight = 25;
-  const pad = { top: 26, bottom: 30, left: narrow ? 136 : 190, right: 48 };
+  const pad = { top: 18, bottom: 30, left: narrow ? 152 : 190, right: 48 };
+  if (!narrow) {
+    sides.style.paddingLeft = `${(100 * pad.left) / width}%`;
+    sides.style.paddingRight = `${(100 * pad.right) / width}%`;
+  }
   const height = pad.top + sorted.length * rowHeight + pad.bottom;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
 
@@ -1710,9 +1995,7 @@ function drawClubNetChart(wrap, clubs, metric, onPickClub) {
     svg.appendChild(svgEl('text', { class: 'tick', x: x(r), y: height - pad.bottom + 14, 'text-anchor': 'middle' })).textContent = r === 0 ? '0' : signed(r, tDigits);
   }
   svg.appendChild(svgEl('text', { class: 'axis-title', x: width - pad.right, y: height - 4, 'text-anchor': 'end' })).textContent = t(meta.netX);
-  svg.appendChild(svgEl('text', { class: 'luck__side', x: x(-reach), y: pad.top - 10 })).textContent = t('referees.clubs.netNeg');
-  svg.appendChild(svgEl('text', { class: 'luck__side', x: x(reach), y: pad.top - 10, 'text-anchor': 'end' })).textContent = t('referees.clubs.netPos');
-  svg.appendChild(svgEl('text', { class: 'luck__side', x: 18, y: pad.top - 10, 'text-anchor': 'end' })).textContent = t('referees.clubs.col.matches');
+  svg.appendChild(svgEl('text', { class: 'luck__side', x: 18, y: pad.top - 8, 'text-anchor': 'end' })).textContent = t('referees.clubs.col.matches');
 
   sorted.forEach((row, i) => {
     const val = valueOf(row);
@@ -1729,7 +2012,7 @@ function drawClubNetChart(wrap, clubs, metric, onPickClub) {
     g.appendChild(count);
     g.appendChild(svgEl('image', { href: `/logos/${row.team_id}.webp`, x: 24, y: top + 3, width: 20, height: 20 }));
     const name = svgEl('text', { class: 'luck__name', x: 50, y: top + 17 });
-    name.textContent = narrow && row.team.length > 11 ? `${row.team.slice(0, 10)}…` : row.team;
+    name.textContent = narrow && row.team.length > 13 ? `${row.team.slice(0, 12)}…` : row.team;
     g.appendChild(name);
     const valNode = svgEl('text', { class: 'luck__value', y: top + 17, x: val >= 0 ? b + 5 : b - 5, 'text-anchor': val >= 0 ? 'start' : 'end' });
     valNode.textContent = signed(val, digits);
