@@ -748,7 +748,8 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
 
 /* expectedCards for every match of a division at once, each as of its own day (only earlier days count):
    one walk in (date, match id) order instead of one pass per match. Map match_id -> { home, away, referee },
-   home and away the sides' expected cards (mu) and referee the referee's factor, as expectedCards gives them;
+   home and away the sides' expected cards (mu), referee the referee's factor and league the day's league
+   cards per match, as expectedCards gives them;
    a side's cards with an average referee are mu / referee. The match's xpGap is home_xpts - away_xpts. */
 function expectedCardsSeries(rows, league) {
   const M = CARD_MODEL;
@@ -781,7 +782,7 @@ function expectedCardsSeries(rows, league) {
           * (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club
           * (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn
           * Math.exp(M.away * away + M.underdog * under) * refFactor * derby;
-        out.set(String(r.match_id), { home: side(r.home_id, r.away_id, 0, -xpGap), away: side(r.away_id, r.home_id, 1, xpGap), referee: refFactor });
+        out.set(String(r.match_id), { home: side(r.home_id, r.away_id, 0, -xpGap), away: side(r.away_id, r.home_id, 1, xpGap), referee: refFactor, league: 2 * lc });
       }
     }
     for (let k = i; k < j; k += 1) {
@@ -798,6 +799,35 @@ function expectedCardsSeries(rows, league) {
     i = j;
   }
   return out;
+}
+
+/* The furthest any match's expected cards (referee and pairing in) have been from the league's average of
+   its day, above or below (expectedCardsSeries): the half-width of an expected-cards scale centred on the
+   average, so the most extreme match ever reaches one end. Kept per rows array and division. */
+const cardReachCache = new WeakMap();
+function expectedCardsReach(rows, league) {
+  if (!rows) return 0;
+  const byLeague = cardReachCache.get(rows) || new Map();
+  cardReachCache.set(rows, byLeague);
+  if (!byLeague.has(league)) {
+    let reach = 0;
+    for (const x of expectedCardsSeries(rows, league).values()) reach = Math.max(reach, Math.abs(x.home + x.away - x.league));
+    byLeague.set(league, reach);
+  }
+  return byLeague.get(league);
+}
+
+/* Where a value sits, in percent, on an expected-cards scale centred on avg and reaching avg +- reach
+   (the value itself widens it if it lies further out). Square-root spaced, so the usual gaps (median
+   0.27 cards against a record 2.03) show: a tenth of the reach goes a third of the way to the end.
+   Returns the place function and the value's and the average's place. */
+function cardScale(value, avg, reach) {
+  const half = Math.max(reach, Math.abs(value - avg), 0.5);
+  const at = (v) => {
+    const d = Math.min(1, Math.abs(v - avg) / half);
+    return 50 + Math.sign(v - avg) * 50 * Math.sqrt(d);
+  };
+  return { at, value: at(value), avg: 50 };
 }
 
 /* The referees with a page of their own (/dommer/<navn>/): REF_PAGE_FROM Eliteserien matches or more, the
@@ -964,6 +994,6 @@ if (typeof module !== 'undefined') {
     expandReferees, refereeFilter, refereeOverview, refereePairings,
     clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
     refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
-    refereeScatterLabels, expectedCards, rivalry,
+    refereeScatterLabels, expectedCards, rivalry, expectedCardsReach, cardScale,
   };
 }

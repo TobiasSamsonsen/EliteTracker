@@ -644,7 +644,7 @@ function refMatchButton(cls, m, content) {
    and the match across the row, then under the teams the referee (a link to his page, with "streng" or "mild" once his cards against an
    average referee are past chance, strictnessVerdict). On the right the cards the model expects, with a
    small bar against the league's average, or, once played, the cards shown. */
-function refAppointRow({ match, name, stats, avg, verdict, expected = null, got = null }) {
+function refAppointRow({ match, name, stats, avg, verdict, expected = null, got = null, reach = 0 }) {
   const row = el('div', `ref-slate__row${got ? ' ref-slate__row--played' : ''}`);
   const score = got ? `${match.home_goals}–${match.away_goals}` : null;
   if (!got) row.appendChild(el('span', 'ref-slate__time', match.time || '–'));
@@ -665,12 +665,16 @@ function refAppointRow({ match, name, stats, avg, verdict, expected = null, got 
     const x = el('span', 'ref-slate__x');
     x.append(el('b', '', num(expected, 1)), el('span', 'ref-slate__unit', t('referees.appoint.expected')));
     nums.appendChild(x);
-    // How card-heavy against the league's average: a bar from 0 to 6 cards, the average a tick.
+    // How card-heavy against the league's average: the average a tick in the middle, the bar out from it,
+    // the ends as far from the average as any match's expected cards have ever been (expectedCardsReach),
+    // square-root spaced so the usual small gaps show (cardScale).
     const meter = el('span', `ref-slate__meter${expected > avg.cards ? ' ref-slate__meter--more' : ''}`);
     const fill = el('span', 'ref-slate__meter-fill');
-    fill.style.width = `${Math.min(100, (100 * expected) / 6)}%`;
+    const sc = cardScale(expected, avg.cards, reach);
+    fill.style.left = `${Math.min(sc.value, sc.avg)}%`;
+    fill.style.width = `${Math.abs(sc.value - sc.avg)}%`;
     const tick = el('span', 'ref-slate__meter-avg');
-    tick.style.left = `${Math.min(100, (100 * avg.cards) / 6)}%`;
+    tick.style.left = `${sc.avg}%`;
     meter.append(fill, tick);
     nums.appendChild(meter);
     nums.title = t('referees.appoint.meterTip', { v: num(expected, 1), avg: num(avg.cards, 1) });
@@ -701,6 +705,7 @@ function renderRefAppointments(report, wrap, payload, filtered, ctx) {
   if (upcomingFixtures.length) {
     sec.append(el('h3', 'ref-section-title', t('referees.appoint.title')),
       el('p', 'explore-note explore-note--lead', t('referees.appoint.lead')));
+    const reach = expectedCardsReach(payload.rows, report.league.slug);
     for (const { fixture: f, name } of upcomingFixtures) {
       let expected = null;
       if (f.home_win != null) {
@@ -709,7 +714,7 @@ function renderRefAppointments(report, wrap, payload, filtered, ctx) {
         if (model) expected = model.home.mu + model.away.mu;
       }
       dayHead(f.date);
-      list.appendChild(refAppointRow({ match: f, name, stats: byName.get(name), avg, verdict: verdicts.get(name), expected }));
+      list.appendChild(refAppointRow({ match: f, name, stats: byName.get(name), avg, verdict: verdicts.get(name), expected, reach }));
     }
   } else {
     const byId = new Map(filtered.map((r) => [String(r.match_id), r]));

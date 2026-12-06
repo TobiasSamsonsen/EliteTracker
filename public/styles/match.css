@@ -506,6 +506,7 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 .match-ref__gauge.has-got { padding-top: 1.2rem; }
 .match-ref__track { position: relative; height: 10px; border-radius: 999px; background: var(--panel-sunk); box-shadow: inset 0 0 0 1px var(--rule); }
 .match-ref__fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--card-yellow) 55%, transparent), var(--card-yellow)); transform-origin: left; animation: bar-grow-x 420ms var(--ease-out) both; }
+.match-ref__fill.is-below { transform-origin: right; background: linear-gradient(270deg, color-mix(in srgb, var(--card-yellow) 55%, transparent), var(--card-yellow)); }
 .match-ref__tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
 .match-ref__mark { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--panel); border: 3px solid var(--ink); box-sizing: border-box; }
 .match-ref__gaugelabel { position: absolute; transform: translateX(-50%); font-size: 0.6875rem; font-weight: 600; color: var(--ink-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

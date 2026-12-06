@@ -935,19 +935,31 @@ function refGotCards(yellow, red) {
   return row;
 }
 
-/* The match total on a 0-to-max track: filled to the expected cards, a tick at the league average
-   (labelled under the track) and, once played, a marker at what the match got (labelled above). */
-function refGauge(total, league, got) {
-  const top = Math.max(6, Math.ceil(Math.max(total, league ?? 0, got ?? 0) + 0.5));
-  const at = (v) => `${Math.max(0, Math.min(100, (v / top) * 100))}%`;
-  const labelAt = (v) => `${Math.max(9, Math.min(91, (v / top) * 100))}%`;
+/* The match total on a track centred on the league average (a tick, labelled under the track), its ends as
+   far from the average as any match's expected cards have ever been (`reach`, expectedCardsReach; square-root
+   spaced, cardScale), filled
+   from the average out to the expected cards; once played, a marker at what the match got (labelled above;
+   the track widens if that lies further out). With no league average, a 0-to-max track as before. */
+function refGauge(total, league, got, reach = 0) {
+  let pos;
+  if (league != null) {
+    const sc = cardScale(total, league, Math.max(reach, got != null ? Math.abs(got - league) : 0));
+    pos = sc.at;
+  } else {
+    const top = Math.max(6, Math.ceil(Math.max(total, got ?? 0) + 0.5));
+    pos = (v) => Math.max(0, Math.min(100, (v / top) * 100));
+  }
+  const at = (v) => `${pos(v)}%`;
+  const labelAt = (v) => `${Math.max(9, Math.min(91, pos(v)))}%`;
   const gauge = el('div', 'match-ref__gauge' + (got != null ? ' has-got' : ''));
   gauge.setAttribute('role', 'img');
   gauge.setAttribute('aria-label', t(got != null ? 'match.ref.gaugeAriaGot' : 'match.ref.gaugeAria',
     { x: num(total, 1), l: num(league ?? 0, 1), n: got ?? 0 }));
   const track = el('div', 'match-ref__track');
-  const fill = el('i', 'match-ref__fill');
-  fill.style.width = at(total);
+  const fill = el('i', 'match-ref__fill' + (league != null && total < league ? ' is-below' : ''));
+  const from = league != null ? pos(league) : 0;
+  fill.style.left = `${Math.min(from, pos(total))}%`;
+  fill.style.width = `${Math.abs(pos(total) - from)}%`;
   track.appendChild(fill);
   if (league != null) {
     const tick = el('i', 'match-ref__tick');
@@ -1120,7 +1132,7 @@ function matchRefereeCard(report, match, played, priced) {
     hero.appendChild(vs);
   }
   section.appendChild(hero);
-  section.appendChild(refGauge(total, model ? model.league : null, got));
+  section.appendChild(refGauge(total, model ? model.league : null, got, model ? expectedCardsReach(rows, leagueSlug) : 0));
 
   // What moves both sides alike: the referee and a derby.
   if (model) {

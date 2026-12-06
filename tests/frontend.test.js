@@ -54,7 +54,7 @@ const {
   refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
   refereeScatterLabels, refereeChanceSd, refereeChanceBand, refereeClubBaseline, expectedCards, rivalry,
   expectedCardsSeries, refereePageNames, refereeClubResiduals, cardMinuteShares, REF_PAGE_FROM,
-  refereeBenchmark, cardDispersion, refereeClubResults, pointsResidualSd, refereeStrictness, strictnessVerdict,
+  refereeBenchmark, cardDispersion, refereeClubResults, expectedCardsReach, cardScale, pointsResidualSd, refereeStrictness, strictnessVerdict,
 } = require('../public/app/explore-referees-data.js');
 
 const match = (date, home, away, hg, ag) =>
@@ -2210,8 +2210,15 @@ test('expectedCardsSeries gives every match what expectedCards gives it, in one 
   for (const r of es.filter((_, i) => i % 53 === 0 && _.date > firstDay)) {
     const one = expectedCards(rows, 'eliteserien', r.date, r.home_id, r.away_id, r.referee, (r.home_xpts || 0) - (r.away_xpts || 0));
     const got = series.get(String(r.match_id));
-    for (const [a, b] of [[got.home, one.home.mu], [got.away, one.away.mu], [got.referee, one.referee]]) assert.ok(Math.abs(a - b) < 1e-12, r.match_id);
+    for (const [a, b] of [[got.home, one.home.mu], [got.away, one.away.mu], [got.referee, one.referee], [got.league, one.league]]) assert.ok(Math.abs(a - b) < 1e-12, r.match_id);
   }
+  const reach = expectedCardsReach(rows, 'eliteserien');
+  const furthest = Math.max(...[...series.values()].map((x) => Math.abs(x.home + x.away - x.league)));
+  assert.equal(reach, furthest, 'the furthest any match has been from its day’s average');
+  assert.equal(cardScale(3, 3, reach).value, 50, 'the average sits in the middle');
+  assert.equal(cardScale(3 + reach, 3, reach).value, 100, 'the furthest match reaches the end');
+  assert.ok(Math.abs(cardScale(3 - reach / 4, 3, reach).value - 25) < 1e-9, 'square-root spaced: a quarter of the reach goes half way');
+  assert.equal(cardScale(3 + 2 * reach, 3, reach).value, 100, 'a value further out widens the scale');
 });
 
 test('referee pages: the rule pages.py writes them by, the residuals and the card minutes', () => {
