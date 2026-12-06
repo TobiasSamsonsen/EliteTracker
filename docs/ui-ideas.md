@@ -15,13 +15,11 @@ Clicking any match (from Overview, Matches, or a Club page) opens a dedicated Ma
 - The Poisson scoreline probability grid (from the model/compare engine).
 - Stakes for both clubs and, once played, final score vs xG and Elo rating movement.
 
-## Planned milestone: Full Compare Page Redesign (2026-12-02)
+## BUILT: Full Compare Page Redesign (2026-12-06)
 
-Redo `/sammenlign` from the ground up to match the new FotMob-inspired design system:
-- Clean side-by-side club header & inline club selector (Home / Away / Neutral venue toggle).
-- Unified 1X2 odds bar + Poisson scoreline probability grid (shared with the dedicated Match View).
-- Side-by-side Elo, Attack, Defence, and recent form comparison bars.
-- Cleaner, flattened Rating-over-time chart card without nested-panel clutter.
+Redone `/sammenlign` (`?view=compare`) to match the Match View / FotMob-inspired design system:
+- Flattened hero with kit-colour washes, 64 px crests, inline searchable & Eliteserien/OBOS-filtered club picker (desktop + phone), center expected-goals (`xG`) readout, swap button, PNG share button, and 3-way venue switch (`[Club A home] | [Neutral] | [Club B home]`).
+- 2-column desktop split (`1fr` main + sticky `320px` sidebar): Odds bar, 6×6 OKLCh Poisson scoreline grid + top-5 bars, side-by-side Elo/Attack/Defence/Points/Form bars (unified 32-club scale on cross-division pairs), Rating History with `All` / `3 seasons` / `1 season` filter, Expected Cards / Derby Heat sidebar card (Eliteserien pairs), upgraded paginated H2H card, and club quick-links.
 
 ## Planned milestone: Favorite Club ("Din klubb") Rework (2026-12-03)
 

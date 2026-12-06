@@ -883,7 +883,10 @@ function matchReferees() {
         if (data && !state.referees) state.referees = { ...data, rows: expandReferees(data) };
       })
       .catch(() => { /* no card; nothing else on the page waits for it */ })
-      .then(() => { if (state.activeView === 'match') renderMatchView(); });
+      .then(() => {
+        if (state.activeView === 'match') renderMatchView();
+        else if (state.activeView === 'compare' && state.reports?.[state.league]) renderCompare(state.reports[state.league]);
+      });
   }
   return null;
 }

@@ -989,11 +989,11 @@ function shareScoreGrid(ctx, gx, gy, side, { home, away, cells }, { u, margin })
    the width so the sides and the odds keep their weight. `home`/`away` carry
    id and name, `odds` home_win/draw/away_win, `cells` the scorelines from
    0-0 to 4-4 (topScorelines with 49). */
-async function shareMatch({ label, home, away, odds, cells = [] }) {
+async function shareMatch({ label, home, away, odds, cells = [], tags = null }) {
   const { ctx, canvas } = await shareCanvas();
   const room = shareFrame(ctx, label);
   const u = shareU();
-  const tags = [t('compare.home'), t('compare.away')];
+  const sideTags = tags || [t('compare.home'), t('compare.away')];
 
   if (!shareTall()) {
     const margin = 62;
@@ -1002,8 +1002,8 @@ async function shareMatch({ label, home, away, odds, cells = [] }) {
     shareScoreGrid(ctx, gx, room.y + margin, side, { home, away, cells }, { u, margin });
     const infoW = gx - margin - 50 - room.x;
     let y = room.y + (room.h - 316) / 2;
-    y += await shareSide(ctx, home, room.x, y, { crest: 60, size: 32, tag: tags[0], color: SC.goodInk, maxWidth: infoW }) + 30;
-    y += await shareSide(ctx, away, room.x, y, { crest: 60, size: 32, tag: tags[1], color: SC.badInk, maxWidth: infoW }) + 34;
+    y += await shareSide(ctx, home, room.x, y, { crest: 60, size: 32, tag: sideTags[0], color: SC.goodInk, maxWidth: infoW }) + 30;
+    y += await shareSide(ctx, away, room.x, y, { crest: 60, size: 32, tag: sideTags[1], color: SC.badInk, maxWidth: infoW }) + 34;
     shareOdds(ctx, room.x, y, infoW, 46, { home, away, odds }, { size: 20, label: 17 });
     return shareBlob(canvas);
   }
@@ -1019,7 +1019,7 @@ async function shareMatch({ label, home, away, odds, cells = [] }) {
   const gap = Math.min(140 * s, (room.h - sidesH - oddsH - margin - side) / 3);
   let y = room.y + gap * 0.5;
   for (const [i, club] of [home, away].entries()) {
-    await shareSide(ctx, club, room.x + room.w * (i ? 0.75 : 0.25), y, { crest, size, tag: tags[i], color: i ? SC.badInk : SC.goodInk, stacked: true, maxWidth: room.w / 2 - 30 });
+    await shareSide(ctx, club, room.x + room.w * (i ? 0.75 : 0.25), y, { crest, size, tag: sideTags[i], color: i ? SC.badInk : SC.goodInk, stacked: true, maxWidth: room.w / 2 - 30 });
   }
   y += sidesH + gap;
   shareOdds(ctx, room.x, y, room.w, barH, { home, away, odds }, { size: 26 * s, label: 22 * s });

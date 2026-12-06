@@ -42,6 +42,10 @@ const state = {
   rewindTimer: null,
   // Key of the league+season the compare pickers were last populated for.
   compareKey: '',
+  // Compare venue ('home' | 'neutral'), rating history range ('all' | '3y' | '1y'), and optional referee.
+  compareVenue: 'home',
+  compareRange: 'all',
+  compareRef: '',
   // Active view tab: 'overview', 'grid', 'table', 'ladder', 'matches', 'compare', 'explore', 'team', 'model'
   // ?view= still wins -- see applyViewParameter.
   activeView: 'overview',
@@ -1043,7 +1047,7 @@ function render() {
   else params.delete('match');
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
   else params.delete('viz');
-  if (state.activeView !== 'compare') params.delete('compare'); // renderCompare writes it
+  if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);
@@ -2122,9 +2126,9 @@ window.addEventListener('resize', () => {
       if (width && (width < SHAPE_NARROW) !== lastTeamChart.narrow) drawTeamChart(lastTeamChart.career);
     }
     if (lastCompareChart?.svg.isConnected) {
-      const { svg, careerA, careerB, labelA, labelB, narrow } = lastCompareChart;
+      const { svg, careerA, careerB, labelA, labelB, range, narrow } = lastCompareChart;
       const width = svg.getBoundingClientRect().width;
-      if (width && (width < SHAPE_NARROW) !== narrow) drawCompareHistory(svg, careerA, careerB, labelA, labelB);
+      if (width && (width < SHAPE_NARROW) !== narrow) drawCompareHistory(svg, careerA, careerB, labelA, labelB, range);
     }
     if (!lastShape || !lastShape.chart.isConnected) return;
     const box = lastShape.chart.getBoundingClientRect().width;

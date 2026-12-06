@@ -122,6 +122,62 @@ function topScorelines(model, odds, homeId, awayId, n = 5) {
   return cells.sort((a, b) => b.probability - a.probability).slice(0, n);
 }
 
+/* Price an imagined match between Club A (left) and Club B (right) at the
+   chosen venue ('home' = A hosts, 'neutral' = neutral ground, 'away' = B hosts).
+   Always returns odds, 9x9 rescaled Poisson grid, and expected goals oriented
+   Left = A (rows, home_win), Right = B (cols, away_win). */
+function priceCompare(model, aId, bId, aRating, bRating, venue = 'home') {
+  const mode = venue === 'neutral' || venue === 'away' ? venue : 'home';
+  let odds;
+  let raw;
+  let edge = 0;
+  let surfaceTeamId = null;
+  let hostId = null;
+
+  if (mode === 'away') {
+    edge = surfaceEdge(model, bId, aId);
+    const elo = matchOdds(model, bRating + edge, aRating);
+    const blended = blendOdds(model, elo, bId, aId);
+    const rawBA = scoreGrid(model, bId, aId, blended.gap / 400);
+    raw = rawBA.map((_, i) => rawBA.map((__, j) => rawBA[j][i]));
+    odds = { gap: -blended.gap, home_win: blended.away_win, draw: blended.draw, away_win: blended.home_win };
+    surfaceTeamId = edge > 0 ? String(bId) : null;
+    hostId = String(bId);
+  } else if (mode === 'neutral') {
+    const neutralModel = {
+      ...model,
+      home_advantage: 0,
+      attack_defence: model.attack_defence ? { ...model.attack_defence, home: 0 } : model.attack_defence,
+    };
+    const elo = matchOdds(neutralModel, aRating, bRating);
+    const blended = blendOdds(neutralModel, elo, aId, bId);
+    raw = scoreGrid(neutralModel, aId, bId, blended.gap / 400);
+    odds = blended;
+  } else {
+    edge = surfaceEdge(model, aId, bId);
+    const elo = matchOdds(model, aRating + edge, bRating);
+    const blended = blendOdds(model, elo, aId, bId);
+    raw = scoreGrid(model, aId, bId, blended.gap / 400);
+    odds = blended;
+    surfaceTeamId = edge > 0 ? String(aId) : null;
+    hostId = String(aId);
+  }
+
+  const outcome = (i, j) => (i > j ? 'home_win' : i === j ? 'draw' : 'away_win');
+  const own = { home_win: 0, draw: 0, away_win: 0 };
+  raw.forEach((row, i) => row.forEach((p, j) => { own[outcome(i, j)] += p; }));
+  const grid = raw.map((row, i) => row.map((p, j) => {
+    const o = outcome(i, j);
+    return own[o] > 0 ? p * (odds[o] / own[o]) : 0;
+  }));
+  const expected = [0, 0];
+  grid.forEach((row, i) => row.forEach((p, j) => {
+    expected[0] += i * p;
+    expected[1] += j * p;
+  }));
+  return { odds, grid, expected, surfaceTeamId, surfaceEdge: edge, hostId, venue: mode };
+}
+
 function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   const block = el('div', `compare__team${isHome === true ? ' compare__team--home' : isHome === false ? ' compare__team--away' : ''}`);
   const main = el('div', 'compare__card-main');
@@ -192,12 +248,22 @@ function populateCompare(report) {
   const byRating = [...allTeams()].sort((x, y) => y.rating - x.rating);
   a.value = byRating[0].team_id;
   b.value = byRating[1]?.team_id || byRating[0].team_id;
-  // A shared link names the pair (?compare=<home id>:<away id>).
-  const [homeId, awayId] = (new URLSearchParams(window.location.search).get('compare') || '').split(':');
+  // A shared link names the pair (?compare=<a id>:<b id>) and optional venue (?venue=neutral).
+  const params = new URLSearchParams(window.location.search);
+  const [homeId, awayId] = (params.get('compare') || '').split(':');
   const has = (select, id) => [...select.options].some((option) => option.value === id);
   if (homeId !== awayId && has(a, homeId) && has(b, awayId)) {
     a.value = homeId;
     b.value = awayId;
+  }
+  const venueParam = params.get('venue');
+  if (venueParam === 'away') {
+    const swap = a.value;
+    a.value = b.value;
+    b.value = swap;
+    state.compareVenue = 'home';
+  } else {
+    state.compareVenue = venueParam === 'neutral' ? 'neutral' : 'home';
   }
 }
 
@@ -231,6 +297,7 @@ function openCompareWith(teamId, rivalId) {
   const targetB = rival ? String(rival.team_id) : b.value;
   if ([...a.options].some((o) => o.value === targetA)) a.value = targetA;
   if (targetB && targetB !== targetA && [...b.options].some((o) => o.value === targetB)) b.value = targetB;
+  state.compareVenue = 'home';
   switchView('compare');
 }
 
@@ -264,6 +331,7 @@ function compareMenuKey(event) {
     return;
   }
   if (!compareMenuEl) return;
+  const inSearch = event.target?.classList?.contains('compare__search');
   const options = [...compareMenuEl.querySelectorAll('[role="option"]:not([disabled])')];
   if (!options.length) return;
   if (event.key === 'ArrowDown') {
@@ -276,17 +344,17 @@ function compareMenuKey(event) {
     compareMenuActiveIndex = Math.max(compareMenuActiveIndex - 1, 0);
     options[compareMenuActiveIndex].focus();
     compareMenuEl.setAttribute('aria-activedescendant', options[compareMenuActiveIndex].id);
-  } else if (event.key === 'Home') {
+  } else if (!inSearch && event.key === 'Home') {
     event.preventDefault();
     compareMenuActiveIndex = 0;
     options[0].focus();
     compareMenuEl.setAttribute('aria-activedescendant', options[0].id);
-  } else if (event.key === 'End') {
+  } else if (!inSearch && event.key === 'End') {
     event.preventDefault();
     compareMenuActiveIndex = options.length - 1;
     options[compareMenuActiveIndex].focus();
     compareMenuEl.setAttribute('aria-activedescendant', options[compareMenuActiveIndex].id);
-  } else if (event.key === 'Enter' || event.key === ' ') {
+  } else if (!inSearch && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault();
     if (compareMenuActiveIndex >= 0) options[compareMenuActiveIndex].click();
   }
@@ -354,7 +422,7 @@ function openClubPickerSheet({ anchor, label, selectedId, disabledId = null, onP
       const crest = teamLogo(team.team_id, team.team, true);
       if (crest) option.appendChild(crest);
       option.appendChild(el('span', 'compare__option-name', team.team));
-      if (isPhone && filterLeague === 'all') {
+      if (filterLeague === 'all') {
         const divTag = el('span', `compare__option-div compare__option-div--${team._league === 'eliteserien' ? '1' : '2'}`,
           team._league === 'eliteserien' ? 'ES' : 'OBOS');
         option.appendChild(divTag);
@@ -367,46 +435,52 @@ function openClubPickerSheet({ anchor, label, selectedId, disabledId = null, onP
     }
   };
 
+  const head = el('div', 'compare__menu-head');
   if (isPhone) {
-    const head = el('div', 'compare__menu-head');
     const grip = el('div', 'sheet__grip');
     grip.setAttribute('aria-hidden', 'true');
-    const search = el('input', 'compare__search');
-    search.type = 'search';
-    search.placeholder = t('clubPicker.search');
-    search.setAttribute('aria-label', t('clubPicker.search'));
-    search.autocomplete = 'off';
-    search.addEventListener('input', () => { query = search.value; renderOptions(); });
-
-    const filters = el('div', 'compare__filters');
-    filters.setAttribute('role', 'group');
-    filters.setAttribute('aria-label', t('ladder.filter.label'));
-    for (const [slug, text] of [['all', t('ladder.filter.all')], ['eliteserien', 'Eliteserien'], ['obosligaen', 'OBOS-ligaen']]) {
-      const btn = el('button', 'compare__filter-btn', text);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(slug === filterLeague));
-      btn.addEventListener('click', () => {
-        filterLeague = slug;
-        for (const other of filters.children) other.setAttribute('aria-pressed', String(other === btn));
-        renderOptions();
-      });
-      filters.appendChild(btn);
-    }
-    head.append(grip, search, filters);
-    menu.appendChild(head);
+    head.appendChild(grip);
   }
+  const search = el('input', 'compare__search');
+  search.type = 'search';
+  search.placeholder = t('clubPicker.search');
+  search.setAttribute('aria-label', t('clubPicker.search'));
+  search.autocomplete = 'off';
+  search.addEventListener('input', () => { query = search.value; compareMenuActiveIndex = -1; renderOptions(); });
+
+  const filters = el('div', 'compare__filters');
+  filters.setAttribute('role', 'group');
+  filters.setAttribute('aria-label', t('ladder.filter.label'));
+  for (const [slug, text] of [['all', t('ladder.filter.all')], ['eliteserien', 'Eliteserien'], ['obosligaen', 'OBOS-ligaen']]) {
+    const btn = el('button', 'compare__filter-btn', text);
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(slug === filterLeague));
+    btn.addEventListener('click', () => {
+      filterLeague = slug;
+      compareMenuActiveIndex = -1;
+      for (const other of filters.children) other.setAttribute('aria-pressed', String(other === btn));
+      renderOptions();
+    });
+    filters.appendChild(btn);
+  }
+  head.append(search, filters);
+  menu.appendChild(head);
 
   renderOptions();
   menu.appendChild(optionsWrap);
 
   if (anchor && !isPhone) {
     const rect = anchor.getBoundingClientRect();
+    const width = Math.max(280, Math.min(360, rect.width));
+    const maxLeft = Math.max(12, window.innerWidth - width - 12);
+    const left = Math.max(12, Math.min(rect.left + (rect.width - width) / 2, maxLeft));
+    const top = Math.min(rect.bottom + 6, Math.max(12, window.innerHeight - 320));
     menu.style.position = 'fixed';
-    menu.style.top = `${rect.bottom + 6}px`;
-    menu.style.left = `${rect.left}px`;
-    menu.style.width = `${rect.width}px`;
-    menu.style.setProperty('--menu-left', `${rect.left}px`);
-    menu.style.setProperty('--menu-width', `${rect.width}px`);
+    menu.style.top = `${top}px`;
+    menu.style.left = `${left}px`;
+    menu.style.width = `${width}px`;
+    menu.style.setProperty('--menu-left', `${left}px`);
+    menu.style.setProperty('--menu-width', `${width}px`);
   }
   document.body.appendChild(menu);
   phoneMenu(menu, closeCompareMenu, { handle: '.compare__menu-head' });
@@ -416,8 +490,9 @@ function openClubPickerSheet({ anchor, label, selectedId, disabledId = null, onP
   if (selectedOption) {
     menu.setAttribute('aria-activedescendant', selectedOption.id);
     selectedOption.scrollIntoView({ block: 'center' });
-    selectedOption.focus({ preventScroll: true });
   }
+  if (!isPhone) search.focus({ preventScroll: true });
+  else if (selectedOption) selectedOption.focus({ preventScroll: true });
   setTimeout(() => {
     document.addEventListener('pointerdown', compareMenuOutside, true);
     document.addEventListener('keydown', compareMenuKey);
@@ -443,55 +518,114 @@ function openCompareMenu(box, side) {
 let lastCompareOdds = null;
 let compareSwapped = false;
 
-function renderCompare(report) {
-  const holder = $('#compare-output');
-  holder.replaceChildren();
+function teamMetaById(id) {
+  for (const [slug, rep] of Object.entries(state.reports || {})) {
+    const row = (rep.table || []).find((r) => String(r.team_id) === String(id));
+    if (row) return { row, slug, report: rep };
+  }
+  return null;
+}
 
-  const aId = $('#compare-a').value;
-  const bId = $('#compare-b').value;
-  // A club cannot play itself.
-  for (const option of $('#compare-a').options) option.disabled = option.value === bId;
-  for (const option of $('#compare-b').options) option.disabled = option.value === aId;
-  const homeId = aId;
-  const awayId = bId;
-  // The pair in the address, so the page can be shared.
-  const pair = new URLSearchParams(window.location.search);
-  pair.set('compare', `${aId}:${bId}`);
-  window.history.replaceState(entryState(), '', `${window.location.pathname}?${pair.toString()}${window.location.hash}`);
-  const homeName = teamNameById(homeId);
-  const awayName = teamNameById(awayId);
+function compareVenueNote(venue, aName, bName, priced, aId) {
+  const parts = [];
+  if (venue === 'neutral') parts.push(t('compare.noteNeutral'));
+  else parts.push(t('compare.note', { team: venue === 'home' ? aName : bName }));
+  if (priced.surfaceEdge > 0 && priced.surfaceTeamId) {
+    const team = String(priced.surfaceTeamId) === String(aId) ? aName : bName;
+    parts.push(t('fixture.surfaceTag', { team, elo: Math.round(priced.surfaceEdge) }));
+  }
+  return parts.join(' · ');
+}
 
-  const homeRating = ratingById(homeId);
-  const awayRating = ratingById(awayId);
-  const edge = surfaceEdge(report.model, homeId, awayId);
-  const odds = blendOdds(report.model, matchOdds(report.model, homeRating + edge, awayRating), homeId, awayId);
-  const entry = { ...odds, scorelines: topScorelines(report.model, odds, homeId, awayId) };
+function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, bMeta, venue, priced }) {
+  const head = el('div', 'match-card match-head compare-head');
+  const kits = typeof matchKits === 'function' ? matchKits(aId, bId) : {};
+  if (kits.home) head.style.setProperty('--home-tint', kits.home);
+  if (kits.away) head.style.setProperty('--away-tint', kits.away);
 
-  // Fictional match: the two clubs, who hosts, and the model's odds + scorelines.
-  const matchBlock = el('div', 'compare__block');
-  // The heading and its share button on one line. The pair is in the address
-  // (?compare=): shared as the match's picture or the link.
-  const matchHead = el('div', 'compare__head');
-  matchHead.appendChild(el('h3', 'compare__subhead', t('compare.match')));
-  matchBlock.appendChild(matchHead);
-  matchHead.appendChild(shareButton({
-    title: `${homeName} – ${awayName}`,
-    image: () => shareMatch({
-      label: `${t('compare.match')} · ${t('share.season', { season: report.league.season })}`,
-      home: { id: homeId, name: homeName, rating: homeRating },
-      away: { id: awayId, name: awayName, rating: awayRating },
-      odds,
-      cells: topScorelines(report.model, odds, homeId, awayId, 49),
-    }),
+  const top = el('div', 'compare-head__top');
+  const titleText = `${t('compare.title')} · ${t('share.season', { season: report.league.season })}`;
+  const shareCells = [];
+  priced.grid.forEach((row, i) => row.forEach((p, j) => {
+    shareCells.push({ home_goals: i, away_goals: j, probability: p });
   }));
+  shareCells.sort((x, y) => y.probability - x.probability);
+  const shareTags = venue === 'neutral'
+    ? [t('compare.venue.neutral'), t('compare.venue.neutral')]
+    : [t('compare.home'), t('compare.away')];
+  const shareLabel = venue === 'neutral'
+    ? `${t('compare.match')} · ${t('compare.neutral')} · ${t('share.season', { season: report.league.season })}`
+    : `${t('compare.match')} · ${t('share.season', { season: report.league.season })}`;
+  const share = shareButton({
+    title: `${aName} – ${bName}`,
+    image: () => shareMatch({
+      label: shareLabel,
+      home: { id: aId, name: aName, rating: aRating },
+      away: { id: bId, name: bName, rating: bRating },
+      odds: priced.odds,
+      cells: shareCells.slice(0, 49),
+      tags: shareTags,
+    }),
+  });
+  top.append(el('span', 'compare-head__spacer'), el('span', 'match-head__title', titleText), share);
+  head.appendChild(top);
 
-  const teamsRow = el('div', 'compare__teams');
-  const homeBlock = compareTeamBlock(homeId, homeName, homeRating, teamLogo(homeId, homeName), t('compare.home'), true);
-  const awayBlock = compareTeamBlock(awayId, awayName, awayRating, teamLogo(awayId, awayName), t('compare.away'), false);
+  const clubBtn = (id, name, rating, meta, side, isHost) => {
+    const btn = el('button', `match-head__club compare-head__club compare-head__club--${side}`);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', `${t('compare.chooseClub')}: ${name}`);
+    btn.setAttribute('aria-haspopup', 'listbox');
+    btn.title = t('compare.chooseClub');
+    const badge = el('span', `compare-head__badge${isHost ? ' is-host' : ''}`);
+    if (isHost) {
+      badge.append(venueIcon(true, { badge: false }), el('span', '', t('compare.home')));
+    } else if (venue === 'neutral') {
+      badge.textContent = t('compare.venue.neutral');
+    } else {
+      badge.append(venueIcon(false, { badge: false }), el('span', '', t('compare.away')));
+    }
+    btn.appendChild(badge);
+    const crest = teamLogo(id, name, true);
+    if (crest) btn.appendChild(crest);
+    btn.appendChild(el('span', 'match-head__name compare-head__name', name));
+    const info = el('span', 'match-head__info');
+    info.appendChild(el('span', '', String(Math.round(rating))));
+    if (meta?.row) {
+      const divShort = meta.slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
+      info.appendChild(el('span', '', `· ${divShort} · ${meta.row.position}.`));
+    }
+    btn.appendChild(info);
+    btn.addEventListener('click', () => {
+      if (compareMenuEl && compareMenuEl.dataset.side === side) closeCompareMenu();
+      else {
+        openCompareMenu(btn, side);
+        if (compareMenuEl) compareMenuEl.dataset.side = side;
+      }
+    });
+    return btn;
+  };
+
+  const board = el('div', 'match-head__board compare-head__board');
+  const mid = el('div', 'match-head__mid compare-head__mid');
+  const xgLine = el('div', 'compare-head__xg');
+  xgLine.append(
+    el('span', 'compare-head__xg-tag', 'xG'),
+    el('span', 'compare-head__xg-val', `${num(priced.expected[0], 1)}`),
+    el('span', 'match-head__dash', '–'),
+    el('span', 'compare-head__xg-val', `${num(priced.expected[1], 1)}`),
+  );
+  xgLine.title = t('compare.xg');
+  mid.appendChild(xgLine);
+  const subText = venue === 'neutral'
+    ? t('compare.neutral')
+    : t('compare.venue.home', { team: venue === 'home' ? shortName(aName) : shortName(bName) });
+  mid.appendChild(el('div', 'match-head__sub compare-head__venue-note', subText));
+
   const swapBtn = el('button', 'compare__swap-center');
   swapBtn.appendChild(uiIcon('swap', 16));
   swapBtn.type = 'button';
   swapBtn.setAttribute('aria-label', t('compare.swap'));
+  swapBtn.title = t('compare.swap');
   swapBtn.addEventListener('click', () => {
     const a = $('#compare-a');
     const b = $('#compare-b');
@@ -509,163 +643,577 @@ function renderCompare(report) {
       ico.addEventListener('animationend', () => ico.classList.remove('is-spinning'), { once: true });
     }
   }
-  teamsRow.appendChild(homeBlock);
-  teamsRow.appendChild(swapBtn);
-  teamsRow.appendChild(awayBlock);
+  mid.appendChild(swapBtn);
 
-  const makePicker = (box, side) => {
-    box.setAttribute('role', 'button');
-    box.setAttribute('tabindex', '0');
-    box.setAttribute('aria-label', t('compare.chooseClub'));
-    box.setAttribute('aria-haspopup', 'listbox');
-    box.title = t('compare.chooseClub');
-    const toggle = () => {
-      if (compareMenuEl && compareMenuEl.dataset.side === side) closeCompareMenu();
-      else openCompareMenu(box, side, report);
-    };
-    box.addEventListener('click', toggle);
-    box.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        toggle();
-      }
+  board.append(
+    clubBtn(aId, aName, aRating, aMeta, 'home', venue === 'home'),
+    mid,
+    clubBtn(bId, bName, bRating, bMeta, 'away', venue === 'away'),
+  );
+  head.appendChild(board);
+
+  // 2-way venue switch: [Club A home] | [Neutral ground]
+  // Home team is always on the left; use the center Swap button to flip who hosts.
+  const venueRow = el('div', 'compare-venue');
+  const sw = el('div', 'switch compare-venue__switch');
+  sw.setAttribute('role', 'group');
+  sw.setAttribute('aria-label', t('compare.venue.label'));
+  for (const [mode, label] of [
+    ['home', t('compare.venue.home', { team: shortName(aName) })],
+    ['neutral', t('compare.neutral')],
+  ]) {
+    const b = el('button', 'compare-venue__btn', label);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(venue === mode));
+    b.addEventListener('click', () => {
+      if (state.compareVenue === mode) return;
+      state.compareVenue = mode;
+      renderCompare(report);
     });
-  };
-  makePicker(homeBlock, 'home');
-  makePicker(awayBlock, 'away');
-  matchBlock.appendChild(teamsRow);
-  matchBlock.appendChild(el('p', 'compare__note', t('compare.note', { team: homeName })));
+    sw.appendChild(b);
+  }
+  venueRow.appendChild(sw);
+  head.appendChild(venueRow);
+  return head;
+}
 
-  const bar = oddsBar(homeName, awayName, entry);
-  const nextOdds = [entry.home_win, entry.draw, entry.away_win];
+function compareOddsCard(aName, bName, aId, venue, priced) {
+  const card = matchCard(t('match.odds'), t('match.oddsModel'));
+  const { odds } = priced;
+  const bar = el('div', 'match-odds compare-odds');
+  const segs = [];
+  for (const [outcome, p] of [['home', odds.home_win], ['draw', odds.draw], ['away', odds.away_win]]) {
+    const s = el('span', 'odds__seg');
+    s.dataset.outcome = outcome;
+    s.style.flex = String(Math.max(p, 0.02));
+    s.title = pct(p, 1);
+    bar.appendChild(s);
+    segs.push(s);
+  }
+  const nextOdds = [odds.home_win, odds.draw, odds.away_win];
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (lastCompareOdds && !reducedMotion) {
-    const segs = [...bar.querySelectorAll('.odds__seg')];
     const prevOdds = lastCompareOdds;
-    segs.forEach((seg, i) => { seg.style.flex = `${Math.max(prevOdds[i], 0.001)}`; });
+    segs.forEach((seg, i) => { seg.style.flex = String(Math.max(prevOdds[i], 0.02)); });
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!bar.isConnected) return;
-      segs.forEach((seg, i) => { seg.style.flex = `${Math.max(nextOdds[i], 0.001)}`; });
+      segs.forEach((seg, i) => { seg.style.flex = String(Math.max(nextOdds[i], 0.02)); });
     }));
   }
   lastCompareOdds = nextOdds;
-  matchBlock.appendChild(bar);
-  const linesWrap = el('div', 'compare__scorelines');
-  linesWrap.appendChild(el('div', 'compare__scorelines-label', t('compare.scorelines')));
-  const lines = el('div', 'compare__scorelines-chips');
-  for (const line of entry.scorelines.slice(0, 4)) {
-    const chip = el('span', 'compare__scoreline');
-    chip.textContent = `${line.home_goals}–${line.away_goals}`;
-    chip.appendChild(el('span', 'compare__scoreline-prob', pct(line.probability, 0)));
-    chip.setAttribute('aria-label', t('aria.scoreline', { score: `${line.home_goals}-${line.away_goals}`, pct: pct(line.probability, 1) }));
-    lines.appendChild(chip);
-  }
-  linesWrap.appendChild(lines);
-  matchBlock.appendChild(linesWrap);
-  holder.appendChild(matchBlock);
+  card.appendChild(bar);
 
-  // Rating history: both clubs overlaid on one time axis.
-  const careerA = careerById(aId);
-  const careerB = careerById(bId);
-  if (careerA && careerB) {
-    const histBlock = el('div', 'compare__block');
-    histBlock.appendChild(el('h3', 'compare__subhead', t('compare.ratingHistory')));
-    const svg = svgEl('svg', { class: 'chart', role: 'img' });
-    svg.setAttribute('aria-label', t('chart.ratingHistoryFor', { home: homeName, away: awayName }));
-    histBlock.appendChild(svg);
-    const legend = el('div', 'legend');
-    legend.appendChild(el('span', 'compare-legend__a', teamNameById(aId)));
-    legend.appendChild(el('span', 'compare-legend__b', teamNameById(bId)));
-    histBlock.appendChild(legend);
-    holder.appendChild(histBlock);
-    // Drawn once on the page, so the chart can take its own width.
-    drawCompareHistory(svg, careerA, careerB, teamNameById(aId), teamNameById(bId));
+  const legend = el('div', 'match-odds__legend');
+  const fig = (outcome, p, label) => {
+    const item = el('div', `match-odds__item match-odds__item--${outcome}`);
+    item.append(el('b', 'match-odds__pct', pct(p, 1)), el('span', 'match-odds__label', label));
+    return item;
+  };
+  legend.append(
+    fig('home', odds.home_win, aName),
+    fig('draw', odds.draw, t('hero.match.draw')),
+    fig('away', odds.away_win, bName),
+  );
+  card.appendChild(legend);
+  card.appendChild(el('p', 'match-card__foot', compareVenueNote(venue, aName, bName, priced, aId)));
+  return card;
+}
+
+function compareGridCard(aName, bName, priced) {
+  const card = matchCard(t('match.grid'));
+  const N = 6;
+  const colors = typeof matchGridColors === 'function' ? matchGridColors() : 'multi';
+  const wrap = el('div', 'match-grid');
+  wrap.dataset.colors = colors;
+  if (typeof GRID_COLORS_ICONS !== 'undefined') {
+    const pick = el('div', 'switch match-grid-colors');
+    pick.setAttribute('role', 'group');
+    pick.setAttribute('aria-label', t('match.gridColors'));
+    for (const value of ['multi', 'single']) {
+      const btn = el('button', '');
+      btn.type = 'button';
+      btn.title = t(`match.gridColors.${value}`);
+      btn.setAttribute('aria-label', btn.title);
+      btn.innerHTML = GRID_COLORS_ICONS[value];
+      btn.setAttribute('aria-pressed', String(colors === value));
+      btn.addEventListener('click', () => {
+        if (wrap.dataset.colors === value) return;
+        wrap.dataset.colors = value;
+        for (const other of pick.children) if (other.tagName === 'BUTTON') other.setAttribute('aria-pressed', String(other === btn));
+        try { localStorage.setItem(MATCH_GRID_COLORS_KEY, value); } catch { /* private window */ }
+        if (typeof paintMatchGrid === 'function') paintMatchGrid(card);
+      });
+      pick.appendChild(btn);
+    }
+    card.querySelector('.match-card__head').appendChild(pick);
+  }
+  const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
+  wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--away'), `${bName} →`, 12));
+  const table = el('div', 'match-grid__cells');
+  table.style.setProperty('--n', String(N));
+  table.appendChild(el('span', 'match-grid__corner', ''));
+  for (let j = 0; j < N; j++) table.appendChild(el('span', 'match-grid__head', String(j)));
+  for (let i = 0; i < N; i++) {
+    table.appendChild(el('span', 'match-grid__head', String(i)));
+    for (let j = 0; j < N; j++) {
+      const p = priced.grid[i][j];
+      const level = max > 0 ? p / max : 0;
+      const outcome = i > j ? 'home' : i === j ? 'draw' : 'away';
+      const cell = el('span', `match-grid__cell match-grid__cell--${outcome}`, p >= 0.005 ? String(Math.round(p * 100)) : '');
+      cell.dataset.outcome = outcome;
+      cell.dataset.p = level.toFixed(3);
+      cell.style.setProperty('--level', `${Math.round(level * 85)}%`);
+      cell.style.setProperty('--p', level.toFixed(3));
+      if (level > 0.3) cell.classList.add('is-mid');
+      if (level > 0.7) cell.classList.add('is-strong');
+      cell.title = `${aName} ${i}–${j} ${bName}: ${pct(p, 1)}`;
+      table.appendChild(cell);
+    }
+  }
+  wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--home'), `↓ ${aName}`, 12));
+  wrap.appendChild(table);
+  wrap.appendChild(el('span', 'match-grid__note', t('compare.gridNote')));
+
+  const top = [];
+  priced.grid.forEach((row, i) => row.forEach((p, j) => top.push({ i, j, p })));
+  top.sort((x, y) => y.p - x.p);
+  const list = el('ol', 'match-top');
+  list.appendChild(el('li', 'match-top__title', t('compare.scorelines')));
+  top.slice(0, 5).forEach(({ i, j, p }, idx) => {
+    const item = el('li', 'match-top__item');
+    item.style.setProperty('--i', String(idx));
+    const bar = el('span', 'match-top__bar');
+    const fill = el('b', `match-top__fill match-top__fill--${i > j ? 'home' : i === j ? 'draw' : 'away'}`);
+    fill.style.width = `${(p / top[0].p) * 100}%`;
+    bar.appendChild(fill);
+    item.append(el('span', 'match-top__score', `${i}–${j}`), bar, el('span', 'match-top__pct', pct(p, 1)));
+    list.appendChild(item);
+  });
+  const body = el('div', 'match-grid-wrap');
+  body.append(wrap, list);
+  card.appendChild(body);
+  if (typeof paintMatchGrid === 'function') paintMatchGrid(card);
+  return card;
+}
+
+function compareStatsCard(report, { aId, bId, aName, bName, aMeta, bMeta }) {
+  if (!aMeta?.row || !bMeta?.row) return null;
+  const sameDiv = aMeta.slug === bMeta.slug;
+  const card = matchCard(t('match.compare'), sameDiv ? '' : t('compare.statsCrossNote'));
+  const pctText = (v) => `${v > 0.5 ? '+' : v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))} %`;
+  const list = el('div', 'match-cmp');
+  const line = (label, av, bv, scale, text) => {
+    const row = el('div', 'match-cmp__row');
+    row.appendChild(el('span', 'match-cmp__label', label));
+    const bars = el('div', 'match-cmp__bars');
+    for (const [v, side] of [[av, 'home'], [bv, 'away']]) {
+      const track = el('i', `match-cmp__track match-cmp__track--${side}`);
+      const fill = el('b', '');
+      fill.style.width = `${Math.max(4, Math.min(100, scale(v)))}%`;
+      track.appendChild(fill);
+      bars.appendChild(track);
+    }
+    row.append(el('span', 'match-cmp__v', text(av)), bars, el('span', 'match-cmp__v match-cmp__v--away', text(bv)));
+    if (av !== bv) row.classList.add(av > bv ? 'is-home-ahead' : 'is-away-ahead');
+    return row;
+  };
+
+  const pool = sameDiv ? aMeta.report.table : allTeams();
+  const lo = Math.min(...pool.map((r) => r.rating)) - 40;
+  const hi = Math.max(...pool.map((r) => r.rating));
+  list.appendChild(line(t('match.elo'), aMeta.row.rating, bMeta.row.rating, (v) => ((v - lo) / (hi - lo || 1)) * 100, (v) => String(Math.round(v))));
+
+  let atkA; let atkB; let defA; let defB;
+  if (sameDiv) {
+    const rows = aMeta.report.table;
+    const avg = (key) => rows.reduce((s, r) => s + (r[key] || 0), 0) / rows.length;
+    const atkAvg = avg('attack');
+    const defAvg = avg('defence');
+    atkA = (aMeta.row.attack / atkAvg - 1) * 100;
+    atkB = (bMeta.row.attack / atkAvg - 1) * 100;
+    defA = (1 - aMeta.row.defence / defAvg) * 100;
+    defB = (1 - bMeta.row.defence / defAvg) * 100;
+  } else {
+    const ad = report.model?.attack_defence;
+    const teams = ad?.teams || {};
+    const vals = Object.values(teams);
+    const spread = ad?.spread ?? 1;
+    const avgA = vals.length ? vals.reduce((s, v) => s + (v[0] || 0), 0) / vals.length : 0;
+    const avgD = vals.length ? vals.reduce((s, v) => s + (v[1] || 0), 0) / vals.length : 0;
+    const va = teams[String(aId)] || [0, 0];
+    const vb = teams[String(bId)] || [0, 0];
+    atkA = (Math.exp(spread * ((va[0] || 0) - avgA)) - 1) * 100;
+    atkB = (Math.exp(spread * ((vb[0] || 0) - avgA)) - 1) * 100;
+    defA = (1 - Math.exp(-spread * ((va[1] || 0) - avgD))) * 100;
+    defB = (1 - Math.exp(-spread * ((vb[1] || 0) - avgD))) * 100;
+  }
+  const atkSpan = Math.max(50, Math.abs(atkA), Math.abs(atkB));
+  const defSpan = Math.max(50, Math.abs(defA), Math.abs(defB));
+  list.append(
+    line(t('team.attack'), atkA, atkB, (v) => 50 + (v / atkSpan) * 50, pctText),
+    line(t('team.defence'), defA, defB, (v) => 50 + (v / defSpan) * 50, pctText),
+  );
+  if (sameDiv) {
+    const maxPts = Math.max(aMeta.row.points, bMeta.row.points, 1);
+    list.appendChild(line(t('match.points'), aMeta.row.points, bMeta.row.points, (v) => (v / maxPts) * 100, (v) => String(v)));
   }
 
-  // Head-to-head: all-time results between the two clubs (h2h.json, fetched on first use).
-  const h2hKey = [aId, bId].sort().join('\t');
+  const formsA = formByTeam(aMeta.report.results || []);
+  const formsB = sameDiv ? formsA : formByTeam(bMeta.report.results || []);
+  const formRow = el('div', 'match-cmp__row match-cmp__row--form');
+  formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
+  formRow.append(formChipsEl(formsA[aName]), el('span', ''), formChipsEl(formsB[bName]));
+  list.appendChild(formRow);
+  card.appendChild(list);
+  return card;
+}
+
+function compareRefereeOptions(rows) {
+  const stats = new Map();
+  let latestSeason = 0;
+  for (const r of rows || []) {
+    if (r.league !== 'eliteserien' || !r.referee || r.referee === 'Unknown') continue;
+    if (r.season > latestSeason) latestSeason = r.season;
+    const cur = stats.get(r.referee) || { n: 0, last: 0 };
+    cur.n += 1;
+    if (r.season > cur.last) cur.last = r.season;
+    stats.set(r.referee, cur);
+  }
+  const active = [];
+  const earlier = [];
+  for (const [name, s] of stats.entries()) {
+    if (s.last === latestSeason) active.push(name);
+    else if (s.n >= 10) earlier.push(name);
+  }
+  active.sort((x, y) => x.localeCompare(y, 'nb'));
+  earlier.sort((x, y) => x.localeCompare(y, 'nb'));
+  return [
+    { value: '', text: t('compare.cardsAvgRef') },
+    ...active.map((name) => ({ value: name, text: name })),
+    ...earlier.map((name) => ({ value: name, text: name })),
+  ];
+}
+
+function compareCardsCard(report, aId, bId, aName, bName, venue, priced) {
+  const data = typeof matchReferees === 'function' ? matchReferees() : null;
+  if (!data?.rows?.length || typeof expectedCards !== 'function') return null;
+  const rows = data.rows;
+  const hasEliteserien = (id) => rows.some((r) => r.league === 'eliteserien' && (String(r.home_id) === String(id) || String(r.away_id) === String(id)));
+  if (!hasEliteserien(aId) || !hasEliteserien(bId)) return null;
+
+  const refOptions = compareRefereeOptions(rows);
+  const chosenRef = refOptions.some((o) => o.value === state.compareRef) ? state.compareRef : '';
+
+  const xpA = 3 * priced.odds.home_win + priced.odds.draw;
+  const xpB = 3 * priced.odds.away_win + priced.odds.draw;
+  const model = expectedCards(rows, 'eliteserien', '9999-12-31', aId, bId, chosenRef || null, xpA - xpB, { neutral: venue === 'neutral' });
+  const sideA = model?.home;
+  const sideB = model?.away;
+  if (!model || !sideA || !sideB) return null;
+
+  const total = sideA.mu + sideB.mu;
+  const card = matchCard(t('compare.cardsTitle'), '');
+  card.classList.add('match-ref', 'compare-cards');
+
+  const pickBtn = el('button', 'compare-ref-pick', chosenRef || t('compare.cardsAvgRef'));
+  pickBtn.type = 'button';
+  pickBtn.setAttribute('aria-haspopup', 'listbox');
+  pickBtn.setAttribute('aria-expanded', 'false');
+  pickBtn.setAttribute('aria-label', t('compare.cardsPickRef'));
+  pickBtn.title = t('compare.cardsPickRef');
+  pickBtn.addEventListener('click', () => {
+    if (typeof openPickMenu === 'function') {
+      openPickMenu(pickBtn, {
+        label: t('compare.cardsPickRef'),
+        options: refOptions,
+        value: chosenRef,
+        onPick: (val) => {
+          state.compareRef = val;
+          renderCompare(report);
+        },
+      });
+    }
+  });
+  card.querySelector('.match-card__head').appendChild(pickBtn);
+
+  const section = el('div', 'match-ref__x compare-cards__body');
+  if (chosenRef) {
+    const his = rows.filter((r) => r.league === 'eliteserien' && r.referee === chosenRef);
+    const mine = his.length && typeof refereeOverview === 'function'
+      ? refereeOverview(his, { half: typeof REF_DISPLAY_HALF !== 'undefined' ? REF_DISPLAY_HALF : 25 })[0]
+      : null;
+    const meta = el('div', 'compare-cards__refmeta');
+    const link = typeof refereeLink === 'function'
+      ? refereeLink(chosenRef, 'compare', 'compare-cards__reflink')
+      : el('span', 'compare-cards__reflink', chosenRef);
+    if (link.tagName === 'A') {
+      const chevron = el('span', 'match-ref__chevron');
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.appendChild(uiIcon('chevron-right', 14));
+      link.appendChild(chevron);
+    }
+    meta.appendChild(link);
+    if (mine) {
+      meta.appendChild(el('span', 'compare-cards__refrate', `${t('compare.cardsPerMatch', { v: num(mine.cardsPerMatch, 1) })} · ${t('match.ref.avg', { v: num(model.league, 1) })}`));
+    }
+    section.appendChild(meta);
+  }
+
+  const hero = el('div', 'match-ref__hero');
+  const figure = el('div', 'match-ref__total');
+  figure.append(el('b', 'match-ref__totalval', num(total, 1)), el('span', 'match-ref__totallabel', t('match.ref.xLabel')));
+  hero.appendChild(figure);
+  const diff = total - model.league;
+  const vs = el('span', 'match-ref__vs' + (diff >= 0.05 ? ' is-up' : diff <= -0.05 ? ' is-down' : ''),
+    Math.abs(diff) < 0.05 ? t('match.ref.level') : t(diff > 0 ? 'match.ref.above' : 'match.ref.below', { d: num(Math.abs(diff), 1) }));
+  hero.appendChild(vs);
+  section.appendChild(hero);
+  section.appendChild(refGauge(total, model.league, null, expectedCardsReach(rows, 'eliteserien')));
+
+  const shared = [];
+  if (chosenRef && Math.abs(model.referee - 1) >= REF_REASON_MIN) shared.push(refReason('ref', model.referee));
+  if (model.rivalry > 0) shared.push(refReason('derby', model.derby));
+  if (shared.length) {
+    const row = el('div', 'match-ref__chips match-ref__chips--shared');
+    row.append(...shared);
+    section.appendChild(row);
+  }
+
+  const sides = el('div', 'match-ref__sides');
+  const sideBox = (key, id, clubName, s, venueKey) => {
+    const box = el('div', `match-ref__side match-ref__side--${key}`);
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('match.ref.sideAria', { team: clubName, x: num(s.mu, 1) }));
+    const top = el('div', 'match-ref__club');
+    const crest = teamLogo(id, clubName);
+    if (crest) top.appendChild(crest);
+    top.appendChild(el('span', 'match-ref__clubname', clubName));
+    const line = el('div', 'match-ref__sideline');
+    line.append(el('b', 'match-ref__sideval', num(s.mu, 1)), refCardPips(s.mu));
+    box.append(top, line);
+    const strengthKey = s.strength >= 1.005 ? 'underdog' : s.strength <= 0.995 ? 'favourite' : 'even';
+    const reasons = [['own', s.own], ['opp', s.opp]]
+      .filter(([, f]) => Math.abs(f - 1) >= REF_REASON_MIN)
+      .concat(venueKey ? [[venueKey, s.where]] : [])
+      .concat([[strengthKey, s.strength]])
+      .sort((x, y) => Math.abs(y[1] - 1) - Math.abs(x[1] - 1));
+    if (reasons.length) {
+      const chips = el('div', 'match-ref__chips');
+      chips.append(...reasons.map(([k, f]) => refReason(k, f)));
+      box.appendChild(chips);
+    }
+    return box;
+  };
+  sides.append(
+    sideBox('home', aId, aName, sideA, venue === 'neutral' ? null : 'home'),
+    sideBox('away', bId, bName, sideB, venue === 'neutral' ? null : 'away'),
+  );
+  section.appendChild(sides);
+  card.appendChild(section);
+  return card;
+}
+
+function compareH2hCard(aId, bId, aName, bName) {
+  const h2hKey = [String(aId), String(bId)].sort().join('\t');
   requestH2h();
   const h2hAll = (state.h2h || {})[h2hKey] || [];
   const h2h = h2hAll.filter(
-    (r) => (r.home_id === aId && r.away_id === bId) || (r.home_id === bId && r.away_id === aId),
+    (r) => (String(r.home_id) === String(aId) && String(r.away_id) === String(bId))
+      || (String(r.home_id) === String(bId) && String(r.away_id) === String(aId)),
   );
-  if (h2h.length) {
-    h2h.sort((a, b) => b.date.localeCompare(a.date));
-    const h2hBlock = el('div', 'compare__block');
-    h2hBlock.appendChild(el('h3', 'compare__subhead', t('compare.h2h')));
-    let aWins = 0; let bWins = 0; let draws = 0; let aGoals = 0; let bGoals = 0;
-    for (const m of h2h) {
-      const aIsHome = m.home_id === aId;
-      const aG = aIsHome ? m.home_goals : m.away_goals;
-      const bG = aIsHome ? m.away_goals : m.home_goals;
-      aGoals += aG;
-      bGoals += bG;
-      if (aG > bG) aWins++;
-      else if (bG > aG) bWins++;
-      else draws++;
-    }
-    // Each number carries its own label: with the club names at the far edges
-    // and "9 - 2 - 8" in the middle, it was not plain whose wins were whose.
-    const record = el('div', 'compare__h2h-record');
-    for (const [count, label] of [
-      [aWins, t('compare.h2h.won', { team: homeName })],
-      [draws, t('compare.h2h.drawn')],
-      [bWins, t('compare.h2h.won', { team: awayName })],
-    ]) {
-      const cell = el('div', 'compare__h2h-cell');
-      cell.appendChild(el('span', 'compare__h2h-stat', String(count)));
-      cell.appendChild(el('span', 'compare__h2h-label', label));
-      record.appendChild(cell);
-    }
-    const goalsBlock = el('div', 'compare__h2h-goals');
-    goalsBlock.appendChild(el('span', 'compare__h2h-goals-label', t('compare.h2h.goalsLabel')));
-    goalsBlock.appendChild(el('span', 'compare__h2h-goals-stat', `${aGoals} – ${bGoals}`));
-    h2hBlock.appendChild(record);
-    h2hBlock.appendChild(goalsBlock);
-    const PAGE_SIZE = 5;
-    const totalPages = Math.ceil(h2h.length / PAGE_SIZE);
-    // The shared page control sits above the list, as on Matches;
-    // meetings run newest first, so Prev goes back in time.
-    const navSlot = el('div');
-    const list = el('div', 'compare__h2h-list');
-    h2hBlock.appendChild(navSlot);
-    h2hBlock.appendChild(list);
-    const renderH2hPage = (h2hPage) => {
-      navSlot.replaceChildren();
-      if (totalPages > 1) navSlot.appendChild(paginator(h2hPage, totalPages, renderH2hPage, true));
-      list.replaceChildren();
-      const start = h2hPage * PAGE_SIZE;
-      for (const m of h2h.slice(start, start + PAGE_SIZE)) {
-        const card = el('div', 'played-card');
-        if (m.home_goals > m.away_goals) card.classList.add('played-card--home-win');
-        else if (m.away_goals > m.home_goals) card.classList.add('played-card--away-win');
-        card.appendChild(el('div', 'played-card__date', `${formatDate(m.date)} \u00b7 ${m.season}`));
-        const matchup = el('div', 'played-card__matchup');
-        const homeSide = el('div', 'played-card__side played-card__side--home');
-        // The meeting opens its match (the match view links the clubs), not a club.
-        const toMatch = typeof openMeeting === 'function';
-        homeSide.appendChild(sideBlock(m.home, m.home_id, false, undefined, { toTeam: !toMatch }));
-        matchup.appendChild(homeSide);
-        matchup.appendChild(el('div', 'played-card__score', `${m.home_goals}\u2013${m.away_goals}`));
-        const awaySide = el('div', 'played-card__side played-card__side--away');
-        awaySide.appendChild(sideBlock(m.away, m.away_id, true, undefined, { toTeam: !toMatch }));
-        matchup.appendChild(awaySide);
-        card.appendChild(matchup);
-        if (toMatch) {
-          card.classList.add('is-match-link');
-          card.tabIndex = 0;
-          card.setAttribute('role', 'link');
-          card.title = t('match.open');
-          card.addEventListener('click', () => openMeeting(m));
-          card.addEventListener('keydown', (event) => {
-            if (event.target === card && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMeeting(m); }
-          });
+  const card = matchCard(t('compare.h2h'), h2h.length ? t('match.h2hCount', { n: h2h.length }) : '');
+  if (!h2h.length) {
+    card.appendChild(el('p', 'match-card__empty', state.h2h ? t('compare.h2h.empty') : t('match.loading')));
+    return card;
+  }
+  h2h.sort((a, b) => b.date.localeCompare(a.date));
+  let aWins = 0; let bWins = 0; let draws = 0; let aGoals = 0; let bGoals = 0;
+  for (const m of h2h) {
+    const aIsHome = String(m.home_id) === String(aId);
+    const aG = aIsHome ? m.home_goals : m.away_goals;
+    const bG = aIsHome ? m.away_goals : m.home_goals;
+    aGoals += aG;
+    bGoals += bG;
+    if (aG > bG) aWins++;
+    else if (bG > aG) bWins++;
+    else draws++;
+  }
+
+  const record = el('div', 'match-h2h__record');
+  const bar = el('div', 'match-h2h__bar');
+  for (const [n, cls] of [[aWins, 'home'], [draws, 'draw'], [bWins, 'away']]) {
+    if (!n) continue;
+    const seg = el('span', `match-h2h__seg match-h2h__seg--${cls}`);
+    seg.style.flex = String(n);
+    bar.appendChild(seg);
+  }
+  const legend = el('div', 'match-h2h__legend');
+  const fig = (n, label, cls) => {
+    const node = el('div', `match-h2h__fig match-h2h__fig--${cls}`);
+    node.append(el('b', '', String(n)), el('span', '', label));
+    return node;
+  };
+  legend.append(
+    fig(aWins, t('compare.h2h.won', { team: aName }), 'home'),
+    fig(draws, t('compare.h2h.drawn'), 'draw'),
+    fig(bWins, t('compare.h2h.won', { team: bName }), 'away'),
+  );
+  const goals = el('div', 'match-h2h__goals');
+  goals.append(
+    el('span', 'match-h2h__goals-label', t('compare.h2h.goalsLabel')),
+    el('b', 'match-h2h__goals-score', `${aGoals}–${bGoals}`),
+  );
+  record.append(bar, legend, goals);
+  card.appendChild(record);
+
+  const PAGE_SIZE = 5;
+  const totalPages = Math.ceil(h2h.length / PAGE_SIZE);
+  const navSlot = el('div', 'compare-h2h__nav');
+  const list = el('div', 'match-h2h');
+  card.append(navSlot, list);
+  const renderH2hPage = (h2hPage) => {
+    navSlot.replaceChildren();
+    if (totalPages > 1) navSlot.appendChild(paginator(h2hPage, totalPages, renderH2hPage, true));
+    list.replaceChildren();
+    const start = h2hPage * PAGE_SIZE;
+    for (const m of h2h.slice(start, start + PAGE_SIZE)) {
+      const row = el('div', 'match-h2h__row is-match-link');
+      row.tabIndex = 0;
+      row.setAttribute('role', 'link');
+      row.title = t('match.open');
+      row.addEventListener('click', () => { if (typeof openMeeting === 'function') openMeeting(m); });
+      row.addEventListener('keydown', (event) => {
+        if (event.target === row && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          if (typeof openMeeting === 'function') openMeeting(m);
         }
-        list.appendChild(card);
-      }
-    };
-    renderH2hPage(0);
-    holder.appendChild(h2hBlock);
+      });
+      const winner = m.home_goals > m.away_goals ? 'home' : m.home_goals < m.away_goals ? 'away' : '';
+      const home = el('span', `match-h2h__team${winner === 'home' ? ' is-winner' : ''}`, m.home);
+      const away = el('span', `match-h2h__team match-h2h__team--away${winner === 'away' ? ' is-winner' : ''}`, m.away);
+      row.append(
+        el('span', 'match-h2h__date', String(m.season)),
+        home,
+        el('b', 'match-h2h__score', `${m.home_goals}–${m.away_goals}`),
+        away,
+        el('span', 'match-h2h__spacer'),
+      );
+      list.appendChild(row);
+    }
+  };
+  renderH2hPage(0);
+  return card;
+}
+
+function compareLinksCard(aId, bId, aName, bName) {
+  const card = matchCard(t('match.links'), '');
+  card.classList.add('match-links-card');
+  const list = el('nav', 'match-links compare-links');
+  const crestThumb = (id, name) => {
+    const well = el('div', 'match-links__crest');
+    well.setAttribute('aria-hidden', 'true');
+    const crest = teamLogo(id, name, true);
+    if (crest) well.appendChild(crest);
+    return well;
+  };
+  for (const [id, name] of [[aId, aName], [bId, bName]]) {
+    const b = el('button', 'overview-tool');
+    b.type = 'button';
+    b.append(crestThumb(id, name));
+    const text = el('span', 'overview-tool__text');
+    text.appendChild(el('span', 'overview-tool__title', t('match.link.club', { team: name })));
+    b.appendChild(text);
+    b.addEventListener('click', () => openTeamView(id, name));
+    list.appendChild(b);
+  }
+  card.appendChild(list);
+  return card;
+}
+
+function renderCompare(report) {
+  const holder = $('#compare-output');
+  holder.replaceChildren();
+
+  const aId = $('#compare-a').value;
+  const bId = $('#compare-b').value;
+  // A club cannot play itself.
+  for (const option of $('#compare-a').options) option.disabled = option.value === bId;
+  for (const option of $('#compare-b').options) option.disabled = option.value === aId;
+  const venue = state.compareVenue === 'neutral' ? 'neutral' : 'home';
+
+  // The pair (and non-default venue) in the address, so the page can be shared.
+  const pair = new URLSearchParams(window.location.search);
+  pair.set('compare', `${aId}:${bId}`);
+  if (venue !== 'home') pair.set('venue', venue);
+  else pair.delete('venue');
+  window.history.replaceState(entryState(), '', `${window.location.pathname}?${pair.toString()}${window.location.hash}`);
+
+  const aName = teamNameById(aId);
+  const bName = teamNameById(bId);
+  const aRating = ratingById(aId);
+  const bRating = ratingById(bId);
+  const aMeta = teamMetaById(aId);
+  const bMeta = teamMetaById(bId);
+  const priced = priceCompare(report.model, aId, bId, aRating, bRating, venue);
+
+  const hero = compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, bMeta, venue, priced });
+
+  const main = el('div', 'match-main');
+  main.append(
+    compareOddsCard(aName, bName, aId, venue, priced),
+    compareGridCard(aName, bName, priced),
+  );
+  const stats = compareStatsCard(report, { aId, bId, aName, bName, aMeta, bMeta });
+  if (stats) main.appendChild(stats);
+
+  // Rating history card with All / 3 seasons / 1 season range toggle.
+  const careerA = careerById(aId);
+  const careerB = careerById(bId);
+  let historySvg = null;
+  if (careerA && careerB) {
+    const histCard = matchCard(t('compare.ratingHistory'), '');
+    const rangeSwitch = el('div', 'switch compare-history__range');
+    rangeSwitch.setAttribute('role', 'group');
+    rangeSwitch.setAttribute('aria-label', t('compare.range.label'));
+    const currentRange = state.compareRange === '3y' || state.compareRange === '1y' ? state.compareRange : 'all';
+    for (const [key, label] of [['all', t('compare.range.all')], ['3y', t('compare.range.3y')], ['1y', t('compare.range.1y')]]) {
+      const btn = el('button', '', label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(currentRange === key));
+      btn.addEventListener('click', () => {
+        if (state.compareRange === key) return;
+        state.compareRange = key;
+        for (const other of rangeSwitch.children) other.setAttribute('aria-pressed', String(other === btn));
+        drawCompareHistory(historySvg, careerA, careerB, aName, bName, key);
+      });
+      rangeSwitch.appendChild(btn);
+    }
+    histCard.querySelector('.match-card__head').appendChild(rangeSwitch);
+    historySvg = svgEl('svg', { class: 'chart', role: 'img' });
+    historySvg.setAttribute('aria-label', t('chart.ratingHistoryFor', { home: aName, away: bName }));
+    histCard.appendChild(historySvg);
+    const legend = el('div', 'legend');
+    legend.appendChild(el('span', 'compare-legend__a', aName));
+    legend.appendChild(el('span', 'compare-legend__b', bName));
+    histCard.appendChild(legend);
+    main.appendChild(histCard);
+  }
+
+  const side = el('aside', 'match-side');
+  const cards = compareCardsCard(report, aId, bId, aName, bName, venue, priced);
+  if (cards) side.appendChild(cards);
+  side.append(
+    compareH2hCard(aId, bId, aName, bName),
+    compareLinksCard(aId, bId, aName, bName),
+  );
+
+  const split = el('div', 'match-split');
+  split.append(main, side);
+  holder.append(hero, split);
+
+  // Drawn once on the page, so the chart can take its own width.
+  if (historySvg && careerA && careerB) {
+    drawCompareHistory(historySvg, careerA, careerB, aName, bName, state.compareRange || 'all');
   }
 }
 
@@ -674,10 +1222,80 @@ function renderCompare(report) {
    box labels seasons as '16 and skips those that would crowd. */
 let lastCompareChart = null;
 
-function drawCompareHistory(svg, careerA, careerB, labelA, labelB) {
+function filterComparePoints(points, minYear) {
+  if (!minYear) return points || [];
+  return (points || []).filter((pt) => Number(String(pt[0]).slice(0, 4)) >= minYear);
+}
+
+/* Gentle centered Gaussian smoothing for the drawn rating curve, pinned at
+   the first and last points so endpoints (including current Elo) stay exact. */
+function smoothCompareRatings(points, radius) {
+  const n = points.length;
+  if (!radius || n < 3) return points;
+  const sigma = Math.max(0.75, radius / 2);
+  const twoSig2 = 2 * sigma * sigma;
+  return points.map((pt, i) => {
+    if (i === 0 || i === n - 1) return pt;
+    const lo = Math.max(0, i - radius);
+    const hi = Math.min(n - 1, i + radius);
+    let sum = 0;
+    let wSum = 0;
+    for (let j = lo; j <= hi; j += 1) {
+      const d = j - i;
+      const w = Math.exp(-(d * d) / twoSig2);
+      sum += points[j][1] * w;
+      wSum += w;
+    }
+    return [pt[0], sum / wSum];
+  });
+}
+
+/* Monotone cubic Hermite spline (Fritsch-Carlson) so the rating curve is
+   smooth without ever overshooting peaks or troughs. */
+function compareCurvePath(coords, tension = 0.7) {
+  const n = coords.length;
+  if (!n) return '';
+  if (n === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  if (n === 2) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)} L${coords[1][0].toFixed(1)},${coords[1][1].toFixed(1)}`;
+  const d = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = coords[i + 1][0] - coords[i][0];
+    d.push(dx ? (coords[i + 1][1] - coords[i][1]) / dx : 0);
+  }
+  const m = new Array(n).fill(0);
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i += 1) {
+    m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
+  }
+  for (let i = 0; i < n - 1; i += 1) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const h = Math.hypot(a, b);
+    if (h > 3) {
+      const s = 3 / h;
+      m[i] = s * a * d[i];
+      m[i + 1] = s * b * d[i];
+    }
+  }
+  let path = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = coords[i + 1][0] - coords[i][0];
+    const k = (dx / 3) * tension;
+    const cp1x = coords[i][0] + dx / 3;
+    const cp1y = coords[i][1] + m[i] * k;
+    const cp2x = coords[i + 1][0] - dx / 3;
+    const cp2y = coords[i + 1][1] - m[i + 1] * k;
+    path += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${coords[i + 1][0].toFixed(1)},${coords[i + 1][1].toFixed(1)}`;
+  }
+  return path;
+}
+
+function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all') {
   const box = svg.getBoundingClientRect().width || 900;
   const narrow = box < SHAPE_NARROW;
-  lastCompareChart = { svg, careerA, careerB, labelA, labelB, narrow };
+  lastCompareChart = { svg, careerA, careerB, labelA, labelB, range, narrow };
   const width = narrow ? Math.round(box) : 900;
   const height = narrow ? 240 : 320;
   const pad = narrow ? { top: 14, right: 10, bottom: 34, left: 40 } : { top: 14, right: 18, bottom: 34, left: 46 };
@@ -689,9 +1307,16 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB) {
   title.textContent = t('chart.ratingHistoryFor', { home: labelA, away: labelB });
   svg.appendChild(title);
 
-  const series = [careerA.points || [], careerB.points || []];
-  const all = series.flat();
-  if (!all.length) return;
+  const rawAll = [...(careerA.points || []), ...(careerB.points || [])];
+  if (!rawAll.length) return;
+  const maxYear = Math.max(...rawAll.map((pt) => Number(String(pt[0]).slice(0, 4))));
+  const minYear = range === '1y' ? maxYear : range === '3y' ? maxYear - 2 : null;
+  let series = [filterComparePoints(careerA.points, minYear), filterComparePoints(careerB.points, minYear)];
+  let all = series.flat();
+  if (!all.length) {
+    series = [careerA.points || [], careerB.points || []];
+    all = series.flat();
+  }
   const times = all.map(pointTime);
   const ratings = all.map((point) => point[1]);
   const tMin = Math.min(...times);
@@ -739,10 +1364,16 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB) {
   }
 
   const colors = ['var(--home)', 'var(--away)'];
+  const smoothRadius = range === '1y' ? 1 : range === '3y' ? 2 : 4;
   series.forEach((points, index) => {
     if (!points.length) return;
-    const line = points.map((point) => `${x(pointTime(point))},${y(point[1])}`).join(' ');
-    svg.appendChild(svgEl('polyline', { class: `compare-line compare-line--${index === 0 ? 'a' : 'b'}`, points: line, style: `stroke: ${colors[index]}` }));
+    const drawn = smoothCompareRatings(points, smoothRadius);
+    const coords = drawn.map((point) => [x(pointTime(point)), y(point[1])]);
+    svg.appendChild(svgEl('path', {
+      class: `compare-line compare-line--${index === 0 ? 'a' : 'b'}`,
+      d: compareCurvePath(coords),
+      style: `stroke: ${colors[index]}`,
+    }));
     const last = points[points.length - 1];
     svg.appendChild(svgEl('circle', { cx: x(pointTime(last)), cy: y(last[1]), r: 3, style: `fill: ${colors[index]}` }));
   });
@@ -766,6 +1397,7 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB) {
   const seriesTimes = series.map((points) => points.map(pointTime));
   const nearest = (index, localX) => {
     const times = seriesTimes[index];
+    if (!times.length) return -1;
     let best = 0;
     for (let i = 1; i < times.length; i += 1) {
       if (Math.abs(x(times[i]) - localX) < Math.abs(x(times[best]) - localX)) best = i;
@@ -774,18 +1406,25 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB) {
   };
   const surface = svgEl('rect', { x: pad.left, y: pad.top, width: plotW, height: plotH, fill: 'transparent' });
   surface.addEventListener('pointermove', (event) => {
-    const box = svg.getBoundingClientRect();
-    const localX = (event.clientX - box.left) * (width / box.width);
+    const rect = svg.getBoundingClientRect();
+    const localX = (event.clientX - rect.left) * (width / rect.width);
     const ia = nearest(0, localX);
     const ib = nearest(1, localX);
-    const pa = series[0][ia];
-    const pb = series[1][ib];
-    const px = (x(seriesTimes[0][ia]) + x(seriesTimes[1][ib])) / 2;
+    const pa = ia >= 0 ? series[0][ia] : null;
+    const pb = ib >= 0 ? series[1][ib] : null;
+    if (!pa && !pb) return;
+    const px = pa && pb
+      ? (x(seriesTimes[0][ia]) + x(seriesTimes[1][ib])) / 2
+      : x(pa ? seriesTimes[0][ia] : seriesTimes[1][ib]);
     line.setAttribute('x1', px);
     line.setAttribute('x2', px);
     line.style.opacity = '1';
-    const when = new Date(pointTime(pa)).toLocaleDateString(localeDate(), { month: 'short', year: 'numeric' });
-    showTooltip(event, `<b>${esc(labelA)}</b> ${Math.round(pa[1])} · <b>${esc(labelB)}</b> ${Math.round(pb[1])}<br>${when}`);
+    const refPoint = pa || pb;
+    const when = new Date(pointTime(refPoint)).toLocaleDateString(localeDate(), { month: 'short', year: 'numeric' });
+    const parts = [];
+    if (pa) parts.push(`<b>${esc(labelA)}</b> ${Math.round(pa[1])}`);
+    if (pb) parts.push(`<b>${esc(labelB)}</b> ${Math.round(pb[1])}`);
+    showTooltip(event, `${parts.join(' · ')}<br>${when}`);
   });
   surface.addEventListener('pointerleave', () => {
     line.style.opacity = '0';
@@ -831,5 +1470,5 @@ function requestH2h() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { surfaceEdge, matchOdds, scoreGrid, blendOdds, topScorelines, expandH2h };
+  module.exports = { surfaceEdge, matchOdds, scoreGrid, blendOdds, topScorelines, priceCompare, expandH2h };
 }

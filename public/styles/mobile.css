@@ -124,25 +124,16 @@
 
 /* ----- Compare Clubs mobile refinements ----- */
 @media (max-width: 760px) {
-
-  /* Scoreline chips wrap */
-  .compare__scorelines-chips { gap: 0.4rem; }
-
-  /* H2H record */
-  .compare__h2h-record { font-size: 1.1rem; }
-  .compare__h2h-label { font-size: 0.6875rem; }
-  .compare__h2h-stat { font-size: 1.1rem; }
+  .compare-head__xg { font-size: 1.35rem; }
+  .compare-head__xg-tag { font-size: 0.625rem; margin-right: 0.25rem; }
+  .compare-venue { margin-top: var(--space-3); padding-top: var(--space-2); }
+  .compare-venue__btn { font-size: 0.75rem; padding-inline: 0.45rem; }
 }
 
 @media (max-width: 480px) {
-  .compare__team { padding: 0.6rem 0.7rem; }
-  .compare__team .team-logo { width: 36px; height: 36px; }
-  .compare__team-name { font-size: 0.875rem; }
-  .compare__team-rating { font-size: 1.1rem; }
-  .compare__scoreline { font-size: 0.75rem; padding: 0.2rem 0.5rem; min-width: 3.5rem; }
-  .compare__scoreline-prob { font-size: 0.6875rem; }
-  .compare__h2h-record { font-size: 1rem; }
-  .compare__h2h-stat { font-size: 1rem; }
+  .compare-head__xg { font-size: 1.15rem; }
+  .compare-head__venue-note { font-size: 0.6875rem; }
+  .compare__swap-center { width: 2.1rem; height: 2.1rem; }
 }
 
 /* ----- Model Card mobile refinements ----- */

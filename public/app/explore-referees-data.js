@@ -695,7 +695,7 @@ function rivalry(a, b) {
   const [x, y] = [String(a), String(b)].sort();
   return RIVALRY.get(`${x}|${y}`) || 0;
 }
-function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
+function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap, { neutral = false } = {}) {
   const M = CARD_MODEL;
   const day = String(cutoff).slice(0, 10);
   const prior = (rows || []).filter((r) => r.league === league && r.date < day)
@@ -741,8 +741,8 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap) {
     referee: refFactor,
     rivalry: riv,
     derby,
-    home: side(homeId, awayId, 0, -xpGap),
-    away: side(awayId, homeId, 1, xpGap),
+    home: side(homeId, awayId, neutral ? 0.5 : 0, -xpGap),
+    away: side(awayId, homeId, neutral ? 0.5 : 1, xpGap),
   };
 }
 

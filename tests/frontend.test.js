@@ -29,7 +29,7 @@ const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
   formByTeam, formPoints, weekStart, whatIfStages,
 } = require('../public/app/matches.js');
-const { matchOdds, scoreGrid, topScorelines, blendOdds, expandH2h } = compareMod;
+const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { expectedFinish, timelineReports } = gridMod;
 const { trendDegree, rivalCopy, rivalResults } = require('../public/app/team.js');
@@ -226,6 +226,53 @@ test("the other side's keeping lowers a side's expected goals, as model/attack_d
   // A keeping of 0 (or none: reports before elo-v14.0) is the grid without it.
   const zero = { ...MODEL, attack_defence: { ...MODEL.attack_defence, teams: { ...teams, B: [...MODEL.attack_defence.teams.B, 0, 0] } } };
   assert.deepEqual(scoreGrid(zero, 'A', 'B'), scoreGrid(MODEL, 'A', 'B'));
+});
+
+test('priceCompare handles home, away (transposed), and symmetric neutral venues', () => {
+  const modelWithSurface = { ...MODEL, surface: { grass: ['A'], edge: 20 } };
+  const homeAB = priceCompare(modelWithSurface, 'A', 'B', 1700, 1500, 'home');
+  const awayBA = priceCompare(modelWithSurface, 'B', 'A', 1500, 1700, 'away');
+  // A hosting on the left == A hosting on the right, with odds swapped and grid transposed.
+  assert.ok(Math.abs(homeAB.odds.home_win - awayBA.odds.away_win) < 1e-12);
+  assert.ok(Math.abs(homeAB.odds.draw - awayBA.odds.draw) < 1e-12);
+  assert.ok(Math.abs(homeAB.odds.away_win - awayBA.odds.home_win) < 1e-12);
+  assert.ok(Math.abs(homeAB.expected[0] - awayBA.expected[1]) < 1e-12);
+  assert.ok(Math.abs(homeAB.expected[1] - awayBA.expected[0]) < 1e-12);
+  assert.equal(homeAB.surfaceTeamId, 'A');
+  assert.equal(awayBA.surfaceTeamId, 'A');
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 6; j++) {
+      assert.ok(Math.abs(homeAB.grid[i][j] - awayBA.grid[j][i]) < 1e-12);
+    }
+  }
+  // Neutral ground is strictly symmetric and applies no surface edge.
+  const neutAB = priceCompare(modelWithSurface, 'A', 'B', 1700, 1500, 'neutral');
+  const neutBA = priceCompare(modelWithSurface, 'B', 'A', 1500, 1700, 'neutral');
+  assert.equal(neutAB.surfaceEdge, 0);
+  assert.equal(neutAB.surfaceTeamId, null);
+  assert.equal(neutAB.hostId, null);
+  assert.ok(Math.abs(neutAB.odds.home_win - neutBA.odds.away_win) < 1e-12);
+  assert.ok(Math.abs(neutAB.odds.draw - neutBA.odds.draw) < 1e-12);
+  assert.ok(Math.abs(neutAB.expected[0] - neutBA.expected[1]) < 1e-12);
+  // Identical teams on neutral ground have identical win chances.
+  const evenModel = { ...MODEL, attack_defence: { ...MODEL.attack_defence, teams: { X: [0, 0, 0, 0], Y: [0, 0, 0, 0] } } };
+  const even = priceCompare(evenModel, 'X', 'Y', 1500, 1500, 'neutral');
+  assert.ok(Math.abs(even.odds.home_win - even.odds.away_win) < 1e-12);
+  assert.ok(Math.abs(even.expected[0] - even.expected[1]) < 1e-12);
+});
+
+test('expectedCards neutral option removes home/away tilt symmetrically', () => {
+  const { expectedCards } = require('../public/app/explore-referees-data.js');
+  const rows = [
+    { league: 'eliteserien', date: '2026-04-01', match_id: '1', home_id: 'a', away_id: 'b', referee: 'Ref', home_yellow: 2, away_yellow: 2, home_red: 0, away_red: 0 },
+    { league: 'eliteserien', date: '2026-04-08', match_id: '2', home_id: 'b', away_id: 'a', referee: 'Ref', home_yellow: 2, away_yellow: 2, home_red: 0, away_red: 0 },
+  ];
+  const neutral = expectedCards(rows, 'eliteserien', '2026-05-01', 'a', 'b', null, 0, { neutral: true });
+  assert.ok(Math.abs(neutral.home.where - 1) < 1e-12);
+  assert.ok(Math.abs(neutral.away.where - 1) < 1e-12);
+  assert.ok(Math.abs(neutral.home.mu - neutral.away.mu) < 1e-12);
+  const hosted = expectedCards(rows, 'eliteserien', '2026-05-01', 'a', 'b', null, 0);
+  assert.ok(hosted.away.mu > hosted.home.mu);
 });
 
 /* --- season rewind: where the slider sits in the live matchdays.
