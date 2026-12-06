@@ -801,9 +801,9 @@
    "home_id": "8179",
    "away": "Stabæk",
    "away_id": "9918",
-   "home_goals": null,
-   "away_goals": null,
-   "played": false,
+   "home_goals": 2,
+   "away_goals": 1,
+   "played": true,
    "eliminated": null
   }
  ]
