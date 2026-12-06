@@ -587,11 +587,40 @@ function refFunnel(sec, clubs, sd, { aria, y: yTitle, tip }) {
   svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: pad.top - 9 })).textContent = yTitle;
   svg.appendChild(svgEl('text', { class: 'axis-title', x: right, y: bottom + 30, 'text-anchor': 'end' })).textContent = t('referee.clubs.x');
   svg.appendChild(svgEl('text', { class: 'tick ref-funnel__bandlabel', x: x(0) + 4, y: pad.top + 12 })).textContent = t('referee.clubs.band');
-  for (const c of clubs) {
+  // Crests that would overlap are pushed apart until each stands clear; a moved crest keeps a dot at its
+  // true place and a thin line to it.
+  const R = 10;
+  const marks = clubs.map((c) => ({ c, tx: x(c.matches), ty: y(c.perMatch) }));
+  marks.forEach((m) => { m.x = m.tx; m.y = m.ty; });
+  for (let it = 0; it < 200; it++) {
+    let moved = false;
+    for (let i = 0; i < marks.length; i++) {
+      for (let j = i + 1; j < marks.length; j++) {
+        const a = marks[i]; const b = marks[j];
+        let dx = b.x - a.x; let dy = b.y - a.y;
+        let d = Math.hypot(dx, dy);
+        if (d >= 2 * R + 1) continue;
+        if (d < 1e-6) { dx = Math.cos(j); dy = Math.sin(j); d = 1; }
+        const push = (2 * R + 1 - d) / 2;
+        a.x -= dx / d * push; a.y -= dy / d * push;
+        b.x += dx / d * push; b.y += dy / d * push;
+        moved = true;
+      }
+    }
+    for (const m of marks) {
+      m.x = Math.max(pad.left + R, Math.min(right - R, m.x + (m.tx - m.x) * 0.02));
+      m.y = Math.max(pad.top + R, Math.min(bottom - R, m.y + (m.ty - m.y) * 0.02));
+    }
+    if (!moved) break;
+  }
+  for (const m of marks) {
+    if (Math.hypot(m.x - m.tx, m.y - m.ty) < 3) continue;
+    svg.appendChild(svgEl('line', { class: 'ref-funnel__leader', x1: m.tx, y1: m.ty, x2: m.x, y2: m.y }));
+    svg.appendChild(svgEl('circle', { class: 'ref-funnel__dot', cx: m.tx, cy: m.ty, r: 2 }));
+  }
+  for (const { c, x: cx, y: cy } of marks) {
     const g = svgEl('g', { class: 'ref-funnel__club', tabindex: 0 });
-    const cx = x(c.matches);
-    const cy = y(c.perMatch);
-    g.appendChild(svgEl('circle', { class: 'ref-funnel__ring', cx, cy, r: 10 }));
+    g.appendChild(svgEl('circle', { class: 'ref-funnel__ring', cx, cy, r: R }));
     g.appendChild(svgEl('image', { href: `/logos/${c.team_id}.webp`, x: cx - 8, y: cy - 8, width: 16, height: 16 }));
     const text = tip(c);
     g.setAttribute('aria-label', `${c.team}: ${text}`);

@@ -508,6 +508,20 @@ body[data-view="match"] .hero { display: none; }
 .match-ref__gaugelabel--avg { bottom: 0; }
 .match-ref__gaugelabel--got { top: 0; color: var(--ink); font-weight: 700; }
 
+/* Each side's points against expected with him: the team view's diverging bars, one per club, over the chance band. */
+.match-ref__clubs { display: grid; gap: 0.55rem; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.match-ref__clubstitle { font-size: 0.6875rem; font-weight: 700; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.06em; }
+.match-ref__clubrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem var(--space-2); align-items: center; }
+.match-ref__clubval { font-family: var(--display); font-size: 1rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.match-ref__clubbar { grid-column: 1 / -1; position: relative; height: 6px; border-radius: 999px; background: var(--rule); }
+.match-ref__clubband { position: absolute; top: -3px; bottom: -3px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 10%, transparent); }
+.match-ref__clubfill { position: absolute; top: 0; bottom: 0; border-radius: 999px; background: var(--outcome-good); }
+.match-ref__clubbar--bad .match-ref__clubfill { background: var(--outcome-bad); }
+.match-ref__clubbar::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink-muted); }
+.match-ref__clubn, .match-ref__clubfew { grid-column: 1 / -1; font-size: 0.6875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.match-ref__clubfew { grid-column: auto; }
+.match-ref__clubsnote { margin: 0; font-size: 0.6875rem; color: var(--ink-faint); }
+
 /* Reasons: a word and a signed percentage. */
 .match-ref__chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .match-ref__chip { display: inline-flex; align-items: baseline; gap: 0.3rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.6875rem; color: var(--ink-muted); background: var(--panel-sunk); border: 1px solid var(--rule); white-space: nowrap; }

@@ -971,6 +971,56 @@ function refGauge(total, league, got) {
   return gauge;
 }
 
+/* Each side's points with this referee against what the model expected before each match (refereeClubResults,
+   his earlier matches in this league), drawn as the team view's attack and defence bars: one bar per club
+   from a centre at "as expected", both on one scale, over a shaded band chance alone allows at that many
+   matches (1.96 sd / sqrt(n), as the referee page's funnel). Fewer than two matches says nothing: no bar. */
+const REF_CLUB_MIN = 2;
+function refClubPoints(his, league, match, name) {
+  if (typeof refereeClubResults !== 'function' || !his.length) return null;
+  const all = refereeClubResults(his, name);
+  const sides = [[match.home_id, match.home], [match.away_id, match.away]].map(([id, team]) => {
+    const c = all.find((x) => String(x.team_id) === String(id));
+    return { id, team, c: c && c.matches >= REF_CLUB_MIN ? c : null, n: c ? c.matches : 0 };
+  });
+  if (!sides.some((s) => s.c)) return null;
+  const sd = pointsResidualSd(league);
+  const band = (n) => 1.96 * sd / Math.sqrt(n);
+  const lim = Math.max(0.5, ...sides.filter((s) => s.c).map((s) => Math.max(Math.abs(s.c.perMatch), band(s.c.matches))));
+  const pct = (v) => `${(Math.min(Math.abs(v), lim) / lim) * 50}%`;
+  const box = el('div', 'match-ref__clubs');
+  box.append(el('div', 'match-ref__clubstitle', t('match.ref.clubs')));
+  for (const { id, team, c, n } of sides) {
+    const row = el('div', 'match-ref__clubrow');
+    const who = el('div', 'match-ref__club');
+    const crest = teamLogo(id, team);
+    if (crest) who.appendChild(crest);
+    who.appendChild(el('span', 'match-ref__clubname', team));
+    if (!c) {
+      row.append(who, el('span', 'match-ref__clubfew', t('match.ref.clubsFew', { n })));
+      box.appendChild(row);
+      continue;
+    }
+    const wdl = `${c.wins}-${c.draws}-${c.losses}`;
+    row.title = t('match.ref.clubsTip', { got: num(c.points / c.matches, 2), exp: num(c.expected / c.matches, 2) });
+    const bar = el('div', `match-ref__clubbar match-ref__clubbar--${c.perMatch >= 0 ? 'good' : 'bad'}`);
+    bar.setAttribute('aria-hidden', 'true');
+    const chance = el('i', 'match-ref__clubband');
+    chance.style.left = `calc(50% - ${pct(band(c.matches))})`;
+    chance.style.width = `calc(2 * ${pct(band(c.matches))})`;
+    const fill = el('i', 'match-ref__clubfill');
+    fill.style.left = c.perMatch >= 0 ? '50%' : `calc(50% - ${pct(c.perMatch)})`;
+    fill.style.width = pct(c.perMatch);
+    bar.append(chance, fill);
+    const value = el('b', 'match-ref__clubval', signed(c.perMatch, 2));
+    row.setAttribute('aria-label', t('match.ref.clubsAria', { team, d: signed(c.perMatch, 2), n: c.matches, wdl }));
+    row.append(who, value, bar, el('span', 'match-ref__clubn', t('match.ref.clubsN', { n: c.matches, wdl })));
+    box.appendChild(row);
+  }
+  box.appendChild(el('p', 'match-ref__clubsnote', t('match.ref.clubsNote')));
+  return box;
+}
+
 function matchRefereeCard(report, match, played, priced) {
   const data = matchReferees();
   if (!data) return null;
@@ -1035,6 +1085,8 @@ function matchRefereeCard(report, match, played, priced) {
     }
     card.appendChild(facts);
   }
+  const clubs = refClubPoints(his, league, match, name);
+  if (clubs) card.appendChild(clubs);
 
   // Expected cards (expectedCards, explore-referees-data.js). A league with no referee rows (OBOS-ligaen)
   // falls back to the shared away/underdog tilt alone (REF_BIAS): no gauge average, no reasons.

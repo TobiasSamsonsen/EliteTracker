@@ -1663,6 +1663,8 @@ body.has-drill-bar .ref-page__top > .team-back { display: none; }
 .ref-funnel__ring { fill: var(--panel); stroke: var(--rule-strong); stroke-width: 1; }
 .ref-funnel__club:hover .ref-funnel__ring, .ref-funnel__club:focus-visible .ref-funnel__ring { stroke: var(--ink); stroke-width: 1.5; }
 .ref-funnel__club { outline: none; }
+.ref-funnel__leader { stroke: var(--ink-faint); stroke-width: 1; }
+.ref-funnel__dot { fill: var(--ink-faint); }
 
 /* When the cards come: six columns. */
 .ref-minutes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; align-items: end; }
