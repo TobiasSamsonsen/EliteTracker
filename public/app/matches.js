@@ -436,7 +436,7 @@ function renderMatches(report) {
           value: String(state.matchesWeek),
           options: weeks.map((w, i) => ({
             value: String(i),
-            label: t('played.week', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
+            text: t('played.week', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.thisWeek')}` : ''),
           })),
           onPick: (val) => go(Number(val))(),
         });
