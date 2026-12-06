@@ -587,36 +587,32 @@ function refFunnel(sec, clubs, sd, { aria, y: yTitle, tip }) {
   svg.appendChild(svgEl('text', { class: 'axis-title', x: pad.left, y: pad.top - 9 })).textContent = yTitle;
   svg.appendChild(svgEl('text', { class: 'axis-title', x: right, y: bottom + 30, 'text-anchor': 'end' })).textContent = t('referee.clubs.x');
   svg.appendChild(svgEl('text', { class: 'tick ref-funnel__bandlabel', x: x(0) + 4, y: pad.top + 12 })).textContent = t('referee.clubs.band');
-  // Crests that would overlap are pushed apart until each stands clear; a moved crest keeps a dot at its
-  // true place and a thin line to it.
+  // Crests stay at their true height (the distance from the middle is what the chart says) and slide only
+  // sideways, never as far as half a match, so a crest reads as its own match count. Close crests may
+  // still overlap, but each keeps most of its badge in view (centres at least GAP apart where room allows).
   const R = 10;
-  const marks = clubs.map((c) => ({ c, tx: x(c.matches), ty: y(c.perMatch) }));
-  marks.forEach((m) => { m.x = m.tx; m.y = m.ty; });
+  const GAP = 16;
+  const cap = 0.45 * (x(1) - x(0));
+  const marks = clubs.map((c) => ({ c, tx: x(c.matches), x: x(c.matches), y: y(c.perMatch) }));
+  marks.sort((a, b) => a.tx - b.tx || a.y - b.y);
   for (let it = 0; it < 200; it++) {
     let moved = false;
     for (let i = 0; i < marks.length; i++) {
       for (let j = i + 1; j < marks.length; j++) {
         const a = marks[i]; const b = marks[j];
-        let dx = b.x - a.x; let dy = b.y - a.y;
-        let d = Math.hypot(dx, dy);
-        if (d >= 2 * R + 1) continue;
-        if (d < 1e-6) { dx = Math.cos(j); dy = Math.sin(j); d = 1; }
-        const push = (2 * R + 1 - d) / 2;
-        a.x -= dx / d * push; a.y -= dy / d * push;
-        b.x += dx / d * push; b.y += dy / d * push;
+        const dy = Math.abs(b.y - a.y);
+        if (dy >= GAP) continue;
+        const need = Math.sqrt(GAP * GAP - dy * dy);
+        const dx = b.x - a.x;
+        if (Math.abs(dx) >= need - 0.01) continue;
+        const dir = dx > 0 || (dx === 0 && b.tx >= a.tx) ? 1 : -1;
+        const push = (need - Math.abs(dx)) / 2;
+        a.x -= dir * push; b.x += dir * push;
         moved = true;
       }
     }
-    for (const m of marks) {
-      m.x = Math.max(pad.left + R, Math.min(right - R, m.x + (m.tx - m.x) * 0.02));
-      m.y = Math.max(pad.top + R, Math.min(bottom - R, m.y + (m.ty - m.y) * 0.02));
-    }
+    for (const m of marks) m.x = Math.max(m.tx - cap, Math.min(m.tx + cap, Math.max(pad.left + R, Math.min(right - R, m.x))));
     if (!moved) break;
-  }
-  for (const m of marks) {
-    if (Math.hypot(m.x - m.tx, m.y - m.ty) < 3) continue;
-    svg.appendChild(svgEl('line', { class: 'ref-funnel__leader', x1: m.tx, y1: m.ty, x2: m.x, y2: m.y }));
-    svg.appendChild(svgEl('circle', { class: 'ref-funnel__dot', cx: m.tx, cy: m.ty, r: 2 }));
   }
   for (const { c, x: cx, y: cy } of marks) {
     const g = svgEl('g', { class: 'ref-funnel__club', tabindex: 0 });
