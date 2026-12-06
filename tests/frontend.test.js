@@ -2240,6 +2240,9 @@ test('a referee is read against the league in his own seasons, and the funnel ba
   assert.equal(refereeBenchmark(both, league).cards, 3, 'a season each, alike');
   assert.ok(refereeBenchmark(both, league, { half: 1 }).cards > 3, 'the newer season weighs more');
   assert.equal(refereeBenchmark(both, league).fouls, null, 'no fouls known');
+  assert.equal(refereeBenchmark(both, league).foulsPerCard, null, 'no fouls, no fouls per card');
+  const fouled = [{ ...m('g', 2021, '2021-06-01', 2), home_fouls: 10, away_fouls: 10 }, { ...m('h', 2021, '2021-06-02', 3), home_fouls: 12, away_fouls: 8 }];
+  assert.equal(refereeBenchmark([fouled[0]], fouled).foulsPerCard, 8, 'the season’s 40 fouls over its 5 cards');
   const series = new Map([['a', { home: 1, away: 1 }], ['b', { home: 1, away: 1 }]]);
   const exact = [m('a', 2020, '2020-05-01', 1), m('b', 2020, '2020-05-02', 1)].map((r) => ({ ...r, away_yellow: 1 }));
   assert.equal(cardDispersion(exact, series), 1, 'no spread: Poisson stays the floor');

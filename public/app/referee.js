@@ -101,7 +101,7 @@ function refRateBar(label, value, avgValue, digits, max) {
 }
 
 /* 1. The answer first: name, matches and style, then the verdict (stricter, milder or like an average
-   referee, past chance or not), where he stands among the other referees, and four figures against the
+   referee, past chance or not), where he stands among the other referees, and its figures against the
    league. Between rounds, one line says no match is appointed yet. */
 function refPageHeader(box, ctx) {
   const { name, es, mine, avg, avgPlain, upcoming } = ctx;
@@ -142,6 +142,7 @@ function refPageHeader(box, ctx) {
     tiles.appendChild(refTile(t('referee.rate.cards'), me.cardsPerMatch, avg.cards, 1));
     tiles.appendChild(refTile(t('referee.rate.reds'), me.redsPerMatch, avg.reds, 2));
     if (me.foulsPerMatch != null && avg.fouls != null) tiles.appendChild(refTile(t('referee.rate.fouls'), me.foulsPerMatch, avg.fouls, 1));
+    if (me.foulsPerCard != null && avg.foulsPerCard != null) tiles.appendChild(refTile(t('referee.rate.fpc'), me.foulsPerCard, avg.foulsPerCard, 1));
     const withPens = es.filter((r) => r.home_pens != null && r.away_pens != null);
     if (withPens.length >= 5 && avgPlain.pens != null) {
       tiles.appendChild(refTile(t('referee.rate.pens'), withPens.reduce((s, r) => s + r.home_pens + r.away_pens, 0) / withPens.length, avgPlain.pens, 2));

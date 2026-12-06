@@ -865,20 +865,21 @@ function refereeClubResiduals(rows, referee, series) {
    count more; without, all alike). League card levels move between seasons, so a plain average over
    every season would make anyone active in a high-card season look strict. */
 function refereeBenchmark(mine, league, { half = 0 } = {}) {
-  const keys = ['cards', 'reds', 'fouls', 'pens', 'homeCards', 'awayCards', 'homeFouls', 'awayFouls'];
+  const keys = ['cards', 'reds', 'fouls', 'pens', 'homeCards', 'awayCards', 'homeFouls', 'awayFouls', 'foulsPerCard'];
   const bySeason = new Map();
   for (const r of league || []) {
-    const s = bySeason.get(r.season) || { n: 0, nf: 0, np: 0, cards: 0, reds: 0, fouls: 0, pens: 0, homeCards: 0, awayCards: 0, homeFouls: 0, awayFouls: 0 };
+    const s = bySeason.get(r.season) || { n: 0, nf: 0, np: 0, cf: 0, cards: 0, reds: 0, fouls: 0, pens: 0, homeCards: 0, awayCards: 0, homeFouls: 0, awayFouls: 0 };
     s.n += 1;
     s.cards += r.home_yellow + r.away_yellow + r.home_red + r.away_red;
     s.reds += r.home_red + r.away_red;
     s.homeCards += r.home_yellow + r.home_red;
     s.awayCards += r.away_yellow + r.away_red;
-    if (r.home_fouls != null && r.away_fouls != null) { s.nf += 1; s.fouls += r.home_fouls + r.away_fouls; s.homeFouls += r.home_fouls; s.awayFouls += r.away_fouls; }
+    if (r.home_fouls != null && r.away_fouls != null) { s.nf += 1; s.cf += r.home_yellow + r.away_yellow + r.home_red + r.away_red; s.fouls += r.home_fouls + r.away_fouls; s.homeFouls += r.home_fouls; s.awayFouls += r.away_fouls; }
     if (r.home_pens != null && r.away_pens != null) { s.np += 1; s.pens += r.home_pens + r.away_pens; }
     bySeason.set(r.season, s);
   }
   const rate = (s, key) => {
+    if (key === 'foulsPerCard') return s.cf ? s.fouls / s.cf : null;
     const n = ['fouls', 'homeFouls', 'awayFouls'].includes(key) ? s.nf : key === 'pens' ? s.np : s.n;
     return n ? s[key] / n : null;
   };

@@ -800,6 +800,7 @@ const translationsNo = {
   'referee.rate.cards': 'Kort per kamp',
   'referee.rate.reds': 'Røde kort per kamp',
   'referee.rate.fouls': 'Frispark per kamp',
+  'referee.rate.fpc': 'Frispark per kort',
   'referee.rate.pens': 'Straffespark per kamp',
   'referee.rate.avg': 'snitt {v}',
   'referee.tile.up': '{v} over',

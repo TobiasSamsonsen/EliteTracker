@@ -803,6 +803,7 @@ const translationsEn = {
   'referee.rate.cards': 'Cards per match',
   'referee.rate.reds': 'Red cards per match',
   'referee.rate.fouls': 'Fouls per match',
+  'referee.rate.fpc': 'Fouls per card',
   'referee.rate.pens': 'Penalties per match',
   'referee.rate.avg': 'avg {v}',
   'referee.tile.up': '{v} above',
