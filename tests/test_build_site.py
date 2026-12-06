@@ -90,6 +90,7 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "h2h.json",
         "performance.json",
         "referees.json",
+        "luck-shots.json",
         "calibration.json",
     ]
     # No past-season files are written.

@@ -28,6 +28,7 @@ RAW_DIR = Path("data/raw")
 XG_PATH = Path("data/xg.json")
 REFEREES_PATH = Path("data/referees.json")
 RED_CARDS_PATH = Path("data/red_cards.json")
+SHOTS_PATH = Path("data/shots.json")
 
 # fotmob serves the SPA shell to unknown clients; a browser UA gets the real page.
 _USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -232,6 +233,47 @@ def load_red_cards(path: Path = RED_CARDS_PATH) -> dict[str, list[list[int]]]:
 
 
 def save_red_cards(data: dict[str, list[list[int]]], path: Path = RED_CARDS_PATH) -> None:
+    temp = path.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(temp, path)
+
+
+def parse_match_shots(data: dict[str, Any]) -> list[list[Any]] | None:
+    """Every shot in one match-details payload as `[minute, side, xg, goal, own_goal]`
+    (side 0 home, 1 away), stably sorted by minute so within-minute stoppage order is
+    preserved; None when the payload has no shotmap."""
+    content = data.get("content") or {}
+    shots = (content.get("shotmap") or {}).get("shots") or []
+    if not shots:
+        return None
+    home_team = str((data.get("general") or {}).get("homeTeam", {}).get("id"))
+    out: list[list[Any]] = []
+    for shot in shots:
+        if not isinstance(shot, dict):
+            continue
+        home = bool(shot["isHome"]) if shot.get("isHome") is not None else str(shot.get("teamId")) == home_team
+        out.append([
+            int(shot.get("min") or 0),
+            0 if home else 1,
+            round(float(shot.get("expectedGoals") or 0.0), 4),
+            1 if shot.get("eventType") == "Goal" else 0,
+            1 if shot.get("isOwnGoal") else 0,
+        ])
+    return sorted(out, key=lambda s: s[0]) if out else None
+
+
+def fetch_match_shots(match_id: str) -> list[list[Any]] | None:
+    """Per-shot list for one match, parsed by `parse_match_shots`."""
+    return parse_match_shots(fetch_match_payload(match_id))
+
+
+def load_shots(path: Path = SHOTS_PATH) -> dict[str, Any]:
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"matches": {}, "none": []}
+
+
+def save_shots(data: dict[str, Any], path: Path = SHOTS_PATH) -> None:
     temp = path.with_suffix(".json.tmp")
     temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8")
     os.replace(temp, path)
@@ -517,6 +559,9 @@ def update_xg(
     red_target = path.parent / RED_CARDS_PATH.name
     red_data = load_red_cards(red_target) if fetch is None else None
     red_changed = False
+    shots_target = path.parent / SHOTS_PATH.name
+    shots_data = load_shots(shots_target) if fetch is None else None
+    shots_changed = False
     added = 0
     marked = False
     for match in matches:
@@ -545,9 +590,10 @@ def update_xg(
                 shots = parse_match_details(raw)
                 ref_entry = parse_match_referee(raw)
                 reds = parse_match_reds(raw)
+                match_shots = parse_match_shots(raw)
             else:
                 shots = fetch(match.match_id)
-                ref_entry = reds = None
+                ref_entry = reds = match_shots = None
         except FetchError as exc:
             print(f"  xG for {match.match_id} skipped: {exc}")
             continue
@@ -574,6 +620,17 @@ def update_xg(
             else:
                 del red_data[match.match_id]
             red_changed = True
+        if shots_data is not None:
+            if match_shots is not None:
+                if shots_data["matches"].get(match.match_id) != match_shots:
+                    shots_data["matches"][match.match_id] = match_shots
+                    shots_changed = True
+                if match.match_id in shots_data["none"]:
+                    shots_data["none"].remove(match.match_id)
+                    shots_changed = True
+            elif match.match_id not in shots_data["matches"] and match.match_id not in shots_data["none"]:
+                shots_data["none"].append(match.match_id)
+                shots_changed = True
         if any(moment > now for moment in refetches):
             pending[match.match_id] = _stamp(now)
         else:
@@ -586,4 +643,6 @@ def update_xg(
         save_referees(ref_data, ref_target)
     if red_data is not None and red_changed:
         save_red_cards(red_data, red_target)
+    if shots_data is not None and shots_changed:
+        save_shots(shots_data, shots_target)
     return added

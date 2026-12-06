@@ -47,6 +47,7 @@ for _threads in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 from elitetracker.bundles import write_summary, write_timelines
 from elitetracker.model.elo import MODEL_VERSION, EloConfig
+from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import legacy_payload, publish
 from elitetracker.pages import build_pages
 from elitetracker.pipeline import (
@@ -67,7 +68,7 @@ from elitetracker.pipeline import (
     rewound_configs,
 )
 from elitetracker.research import calibration_payload
-from elitetracker.sources.fotmob import REFEREES_PATH
+from elitetracker.sources.fotmob import REFEREES_PATH, SHOTS_PATH
 from elitetracker.simulation.history import (
     HistoryConfig,
     as_of_date,
@@ -163,6 +164,13 @@ def referees_stamp(root: Path, *, season_regression: float) -> str:
     up_path = Path(root).parent / "referees_upcoming.json"
     up_hash = hashlib.sha256(up_path.read_bytes()).hexdigest() if up_path.exists() else ""
     return _digest([careers_stamp(root, season_regression=season_regression), ref_hash, up_hash])
+
+
+def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
+    """Digest for luck-shots.json, combining careers inputs and data/shots.json."""
+    shots_path = Path(root).parent / SHOTS_PATH.name
+    shots_hash = hashlib.sha256(shots_path.read_bytes()).hexdigest() if shots_path.exists() else ""
+    return _digest([careers_stamp(root, season_regression=season_regression), shots_hash])
 
 
 def reusable(names: list[str], stamp: str, previous: dict[str, str], out_dir: Path) -> bool:
@@ -401,6 +409,11 @@ def build_site(
     if previous.get("referees.json") != ref_digest or not (out_dir / "referees.json").exists():
         write_payload(out_dir / "referees.json", referees_payload(root), root)
     stamps["referees.json"] = ref_digest
+
+    luck_digest = luck_shots_stamp(root, season_regression=season_regression)
+    if previous.get("luck-shots.json") != luck_digest or not (out_dir / "luck-shots.json").exists():
+        write_payload(out_dir / "luck-shots.json", luck_shots_payload(root), root)
+    stamps["luck-shots.json"] = luck_digest
 
     # The compact per-season timelines the animation and the mountain read.
     # Built from the report files on disk, for the seasons just rebuilt and for

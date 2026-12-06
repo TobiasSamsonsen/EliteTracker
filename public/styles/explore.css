@@ -531,33 +531,134 @@ body[data-viz="mountain"] > footer { display: none; }
 .explore-note { margin: 0.75rem 0 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.45; }
 .explore-note--lead { margin: 0 0 0.6rem; }
 
-/* Luck table: points against xG points, one diverging bar per club. */
-.luck { padding: 0.75rem 1rem 1rem; }
-.chart .luck__row { cursor: pointer; }
-.chart .luck__row:focus-visible { outline: none; }
-.chart .luck__row:hover .luck__name, .chart .luck__row:focus-visible .luck__name { text-decoration: underline; }
-.chart .luck__bar--up { fill: var(--outcome-good); }
-.chart .luck__bar--down { fill: var(--outcome-bad); }
-.chart .luck__name { fill: var(--ink); font-size: 12px; }
-.chart .luck__value { fill: var(--ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.chart .luck__side { fill: var(--ink-faint); font-size: 11px; font-weight: 600; }
-.chart .luck__place { fill: var(--ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Luck table: editorial hero, diverging bar table, expandable club drawer & moments. */
+.luck { padding: 0.75rem 1rem 1.25rem; }
+.luck-topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 0.9rem; }
+.luck-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; font-size: 0.8rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.luck-mode-pill { display: inline-flex; align-items: center; padding: 0.16rem 0.55rem; border-radius: 999px; background: var(--panel-sunk); border: 1px solid var(--rule); color: var(--ink); font-size: 0.75rem; font-weight: 600; }
+.luck-mode-pill--shots { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); color: var(--accent-ink); }
+.luck-meta__hint { color: var(--ink-faint); }
+.luck-sort { display: inline-flex; gap: 0.2rem; padding: 0.2rem; border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); }
+.luck-sort__btn { appearance: none; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink-muted); font: inherit; font-size: 0.78rem; font-weight: 600; padding: 0.3rem 0.65rem; min-height: 32px; cursor: pointer; transition: background 0.14s var(--ease), color 0.14s var(--ease); }
+.luck-sort__btn:hover { color: var(--ink); }
+.luck-sort__btn[aria-pressed="true"] { background: var(--panel); border-color: var(--rule); color: var(--ink); }
+
+.luck-hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-bottom: 1.15rem; }
+.luck-hero-card { appearance: none; display: grid; align-content: start; gap: 0.22rem; padding: 0.85rem 1rem; border-radius: 12px; background: var(--panel-sunk); border: 1px solid transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s var(--ease), transform 0.15s var(--ease); }
+.luck-hero-card:hover, .luck-hero-card:focus-visible { border-color: var(--rule-strong); outline: none; }
+.luck-hero-card__label { color: var(--ink-faint); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
+.luck-hero-card__value { font-family: var(--display); font-size: 1.65rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; font-variation-settings: "wdth" 112; }
+.luck-hero-card__value--up { color: var(--outcome-good-ink); }
+.luck-hero-card__value--down { color: var(--outcome-bad-ink); }
+.luck-hero-card__club { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.1rem; font-size: 0.88rem; font-weight: 600; color: var(--ink); }
+.luck-hero-card__club img { flex-shrink: 0; }
+.luck-hero-card__detail { color: var(--ink-muted); font-size: 0.79rem; line-height: 1.38; }
+
+.luck-table-wrap { border: 1px solid var(--rule); border-radius: var(--radius-sm); overflow: hidden; }
+.luck-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.luck-table th, .luck-table td { padding: 0.52rem 0.65rem; border-bottom: 1px solid var(--rule); text-align: left; white-space: nowrap; }
+.luck-table th.num, .luck-table td.num { text-align: right; }
+.luck-table thead th { color: var(--ink-muted); font-size: 0.74rem; font-weight: 600; background: var(--panel-sunk); }
+.luck-table thead th[data-sort] { cursor: pointer; user-select: none; }
+.luck-table thead th[data-sort]:hover, .luck-table thead th[data-sort]:focus-visible { color: var(--ink); outline: none; }
+.luck-table thead th[aria-sort="ascending"]::after { content: ' ▲'; font-size: 0.62rem; }
+.luck-table thead th[aria-sort="descending"]::after { content: ' ▼'; font-size: 0.62rem; }
+.luck-table tbody tr.luck-row { height: 48px; cursor: pointer; transition: background 0.12s; }
+.luck-table tbody tr.luck-row:hover, .luck-table tbody tr.luck-row:focus-visible { background: var(--panel-sunk); outline: none; }
+.luck-table tbody tr.luck-row.is-fav { background: var(--fav-bg); }
+.luck-table tbody tr.luck-row.is-fav .luck-club-cell__name { font-weight: 700; color: var(--accent-ink); }
+.luck-table tbody tr.luck-row.is-open { background: var(--panel-sunk); }
+.luck-table tbody tr.luck-row:last-child td { border-bottom: 0; }
+.luck-col--pos { width: 2.2rem; color: var(--ink-faint); font-size: 0.8rem; }
+.luck-col--club { width: 100%; max-width: 0; }
+.luck-club-cell { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.luck-club-cell img { flex-shrink: 0; }
+.luck-club-cell__name { overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--ink); }
+.luck-col--m { color: var(--ink-muted); }
+.luck-col--pts { font-weight: 700; color: var(--ink); }
+.luck-col--exp { color: var(--ink-muted); }
+.luck-col--chev { width: 1.5rem; text-align: center; color: var(--ink-faint); padding-left: 0.25rem; }
+.luck-chev { display: inline-block; font-size: 1rem; line-height: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .luck-chev { transition: transform 160ms var(--ease-out); }
+}
+.luck-row.is-open .luck-chev { transform: rotate(90deg); color: var(--ink); }
+
+.luck-divbar { display: inline-flex; align-items: center; gap: 0.55rem; justify-content: flex-end; }
+.luck-divbar__track { position: relative; width: 112px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--ink-faint) 14%, transparent); overflow: hidden; flex-shrink: 0; }
+.luck-divbar__zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--rule-strong); }
+.luck-divbar__fill { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.luck-divbar__fill--up { background: var(--outcome-good); }
+.luck-divbar__fill--down { background: var(--outcome-bad); }
+.luck-divbar__val { min-width: 3rem; text-align: right; font-weight: 700; }
+.luck-pos { color: var(--outcome-good-ink); }
+.luck-neg { color: var(--outcome-bad-ink); }
+
+/* Expandable club breakdown drawer */
+.luck-drawer-row > td { padding: 0; background: var(--panel-sunk); border-bottom: 1px solid var(--rule-strong); white-space: normal; }
+.luck-drawer { padding: 0.9rem 1rem 1rem; display: grid; gap: 0.8rem; }
+.luck-drawer__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.luck-drawer__title { display: flex; align-items: center; gap: 0.55rem; }
+.luck-drawer__title h4 { margin: 0; font-size: 0.95rem; font-weight: 700; }
+.luck-drawer__sub { display: block; color: var(--ink-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.luck-drawer__link { appearance: none; border: 1px solid var(--rule-strong); border-radius: 999px; background: var(--panel); color: var(--accent-ink); font: inherit; font-size: 0.78rem; font-weight: 600; padding: 0.35rem 0.75rem; min-height: 36px; cursor: pointer; }
+.luck-drawer__link:hover, .luck-drawer__link:focus-visible { border-color: var(--accent); outline: none; }
+.luck-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.4rem; }
+.luck-eq__chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.22rem 0.55rem; border-radius: 999px; background: var(--panel); border: 1px solid var(--rule); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.luck-eq__label { color: var(--ink-muted); }
+.luck-eq__val { font-weight: 700; color: var(--ink); }
+.luck-eq__chip--up { border-color: color-mix(in srgb, var(--outcome-good) 40%, var(--rule)); }
+.luck-eq__chip--up .luck-eq__val { color: var(--outcome-good-ink); }
+.luck-eq__chip--down { border-color: color-mix(in srgb, var(--outcome-bad) 40%, var(--rule)); }
+.luck-eq__chip--down .luck-eq__val { color: var(--outcome-bad-ink); }
+.luck-eq__op { color: var(--ink-faint); font-weight: 700; font-size: 0.78rem; }
+.luck-drawer__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.luck-drawer__grid--single { grid-template-columns: minmax(0, 1fr); }
+.luck-drawer__col-title { margin: 0 0 0.45rem; color: var(--ink-muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.luck-drawer__empty { margin: 0; color: var(--ink-muted); font-size: 0.8rem; }
+.luck-item-list { display: grid; gap: 0.35rem; }
+.luck-item { appearance: none; display: flex; align-items: center; gap: 0.55rem; width: 100%; padding: 0.48rem 0.65rem; min-height: 44px; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: inherit; font-size: 0.81rem; text-align: left; cursor: pointer; transition: border-color 0.14s var(--ease); }
+.luck-item:hover, .luck-item:focus-visible { border-color: var(--rule-strong); outline: none; }
+.luck-item__logo { flex-shrink: 0; }
+.luck-item__text { display: grid; flex: 1; min-width: 0; line-height: 1.28; }
+.luck-item__text strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.luck-item__text small { color: var(--ink-muted); font-size: 0.73rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.luck-item__val { font-weight: 700; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+/* Season biggest moments */
+.luck-moments { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.luck-moments__title { margin: 0 0 0.7rem; font-size: 1rem; }
+.luck-moments__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.9rem; }
+.luck-moments__card { padding: 0.8rem 0.9rem; border-radius: 12px; background: var(--panel-sunk); }
+.luck-moments__card-title { margin: 0 0 0.55rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
 /* Luck across the seasons: every club season, champions as crests. */
-.luck-all { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
-.luck-all__title { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.luck-all { margin-top: 1.35rem; padding-top: 1.1rem; border-top: 1px solid var(--rule); }
+.luck-all__title { margin: 0 0 0.35rem; font-size: 1.05rem; }
 .luck-all .explore-empty { padding: 0.5rem 0; }
+.luck-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.95rem; margin: 0 0 0.6rem; font-size: 0.76rem; color: var(--ink-muted); }
+.luck-legend__item { display: inline-flex; align-items: center; gap: 0.35rem; }
+.luck-legend__swatch { display: inline-block; flex-shrink: 0; }
+.luck-legend__swatch--shown { width: 9px; height: 9px; border-radius: 50%; background: var(--ink); opacity: 0.9; }
+.luck-legend__swatch--earlier { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); opacity: 0.45; }
+.luck-legend__swatch--champ { width: 10px; height: 10px; border-radius: 50%; background: var(--panel); border: 1.5px solid var(--rule-strong); }
+.luck-legend__swatch--trend { width: 16px; height: 0; border-top: 2px dashed var(--ink-muted); }
+.luck-legend__swatch--fav { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 1.5px solid var(--panel); }
 .chart .luck-all__trend { stroke: var(--ink-muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .chart .luck-all__trend-label { fill: var(--ink-muted); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--panel); stroke-width: 4px; stroke-linejoin: round; }
-.chart .luck-all__dot { outline: none; }
+.chart .luck-all__dot { outline: none; cursor: pointer; }
 .chart .luck-all__hit { fill: transparent; }
 .chart .luck-all__mark { fill: var(--ink-faint); fill-opacity: 0.35; stroke: var(--panel); stroke-width: 1; }
 .chart .luck-all__dot--shown .luck-all__mark { fill: var(--ink); fill-opacity: 0.9; }
+.chart .luck-all__dot--fav .luck-all__mark { fill: var(--accent); fill-opacity: 0.95; stroke: var(--panel); stroke-width: 1.5; }
 .chart .luck-all__dot--champion .luck-all__mark { fill: var(--panel); fill-opacity: 1; stroke: var(--rule-strong); stroke-width: 1.5; }
 .chart .luck-all__dot--champion.luck-all__dot--shown .luck-all__mark { stroke: var(--ink); stroke-width: 2; }
+.chart .luck-all__dot--champion.luck-all__dot--fav .luck-all__mark { stroke: var(--accent); stroke-width: 2.2; }
 .chart .luck-all__dot:hover .luck-all__mark,
 .chart .luck-all__dot:focus-visible .luck-all__mark { stroke: var(--ink); stroke-width: 2; }
-/* Luck table: how the luck is measured, step by step, above the chart. */
-.luck-how { margin: 0 0 1rem; padding: 0; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+
+/* Collapsed methodology accordion at the bottom. */
+.luck-how { margin: 1.35rem 0 0; padding: 0; background: var(--panel-sunk); border: 1px solid var(--rule); border-radius: 10px; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
 .luck-how__title {
   list-style: none;
   display: flex;
@@ -585,6 +686,24 @@ body[data-viz="mountain"] > footer { display: none; }
 .luck-how[open] > .luck-how__title::after { transform: translateY(0.1rem) rotate(-135deg); }
 .luck-how__steps { display: grid; gap: 0.35rem; margin: 0; padding: 0 0.9rem 0.85rem 2rem; }
 .luck-how__steps b { color: var(--ink); font-weight: 600; }
+
+@media (max-width: 760px) {
+  .luck { padding: 0.65rem 0.75rem 1rem; }
+  .luck-hero { grid-template-columns: minmax(0, 1fr); gap: 0.55rem; }
+  .luck-hero-card { padding: 0.7rem 0.85rem; }
+  .luck-drawer__grid, .luck-moments__grid { grid-template-columns: minmax(0, 1fr); }
+  .luck-sort__btn { min-height: 36px; padding: 0.3rem 0.55rem; }
+}
+@media (max-width: 640px) {
+  .luck-col--m { display: none; }
+  .luck-meta__hint { display: none; }
+  .luck-table th, .luck-table td { padding: 0.48rem 0.4rem; font-size: 0.82rem; }
+  .luck-col--pos { width: 1.65rem; }
+  .luck-divbar { gap: 0.35rem; }
+  .luck-divbar__track { width: 56px; }
+  .luck-divbar__val { min-width: 2.65rem; }
+  .luck-drawer { padding: 0.75rem; }
+}
 
 /* Referee tracker (Explore + Team view tab) */
 .referees { padding: 0.75rem 1rem 1rem; }

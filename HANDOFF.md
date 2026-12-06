@@ -170,10 +170,7 @@ finishing is no better); the weight picked out of sample is 0.7-1.0, while
 w 0.5 has the best t (-0.0049 log loss, t -3.02), so 0.5 is a judgement. The
 browser's chances match `luck_skill.py` to 0.041 a club season.
 
-Open: shot by shot is the one later step worth having. It needs every
-shot's minute, side, xG and outcome in the data the view reads (a new file
-beside the reports, not in each dated report) and works for Eliteserien
-only, since OBOS-ligaen has no shots.
+Shipped (2026-12-06): shot by shot is now live for Eliteserien (`data/shots.json` -> `model/luck.py` -> `public/data/luck-shots.json`, OBOS-ligaen falls back to match-total Poisson xG).
 
 Reproduce (the output in `out/` is git-ignored):
 

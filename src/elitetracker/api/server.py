@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from elitetracker.model.elo import MODEL_VERSION
+from elitetracker.model.luck import luck_shots_payload
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
     NORMALIZED_DIR,
@@ -86,6 +87,11 @@ def performance(root: Path) -> Any:
     return performance_payload(root)
 
 
+@functools.cache
+def luck_shots(root: Path) -> Any:
+    return luck_shots_payload(root)
+
+
 def data_payload(root: Path, name: str) -> tuple[Any, int]:
     """What the static build would have written under /data/<name>, plus a status."""
     if name == "careers.json":
@@ -96,6 +102,8 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return referees(root), 200
     if name == "performance.json":
         return performance(root), 200
+    if name == "luck-shots.json":
+        return luck_shots(root), 200
     if name == "calibration.json":
         return calibration(root), 200
     if name == "legacy-ids.json":
@@ -139,6 +147,7 @@ class Handler(SimpleHTTPRequestHandler):
             calibration.cache_clear()
             referees.cache_clear()
             performance.cache_clear()
+            luck_shots.cache_clear()
             reports.cache_clear()
             id_map.cache_clear()
         try:

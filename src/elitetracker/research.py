@@ -30,7 +30,8 @@ from elitetracker.pipeline import (
     stakes_table,
 )
 from elitetracker.sources.fotmob import (
-    REFEREES_PATH, FetchError, fetch_match_referee, fetch_match_xg, load_referees, load_xg, save_referees, save_xg,
+    REFEREES_PATH, SHOTS_PATH, FetchError, fetch_match_referee, fetch_match_shots, fetch_match_xg,
+    load_referees, load_shots, load_xg, save_referees, save_shots, save_xg,
 )
 from elitetracker.sources.sofascore import DEFAULT_DELAY
 
@@ -165,6 +166,129 @@ def cmd_referees(args: argparse.Namespace) -> int:
         limit=args.limit,
         refresh=args.refresh,
         details=args.details,
+    )
+
+
+def seed_shots_from_extras(
+    root: Path = NORMALIZED_DIR,
+    extras_path: Path = Path("data/raw/fotmob_match_extras.json"),
+    path: Path = SHOTS_PATH,
+) -> int:
+    """Seed `data/shots.json` from the local `fotmob_match_extras.json` dump.
+
+    Orients each match's `side` bit by matching normalized goal counts first,
+    falling back to xG-sum comparison against `xg.json` on symmetric draws or
+    awarded scores. Returns the number of matches added.
+    """
+    if not extras_path.exists():
+        return 0
+    extras = json.loads(extras_path.read_text(encoding="utf-8"))
+    xg_matches = load_xg(root.parent / "xg.json")["matches"]
+    data = load_shots(path)
+    added = 0
+    for s in load_slices(root):
+        if s.league != "eliteserien" or s.season < 2020:
+            continue
+        for m in s.matches:
+            if not m.played or m.home_goals is None or m.match_id in data["matches"]:
+                continue
+            entry = extras.get(m.match_id)
+            raw_shots = (entry or {}).get("shots") or []
+            if not raw_shots:
+                continue
+            # Prefer goal-count orientation over xG sums (extras xG can drift
+            # slightly from post-match refined xg.json).
+            matches_bit = []
+            for home_bit in (0, 1):
+                hg = sum(1 for sh in raw_shots if sh[5] == "Goal" and ((sh[1] == home_bit) != bool(sh[4])))
+                ag = sum(1 for sh in raw_shots if sh[5] == "Goal" and ((sh[1] == home_bit) == bool(sh[4])))
+                if (hg, ag) == (m.home_goals, m.away_goals):
+                    matches_bit.append(home_bit)
+            if len(matches_bit) == 1:
+                home_bit = matches_bit[0]
+            else:
+                xg_vals = xg_matches.get(m.match_id)
+                if xg_vals and len(xg_vals) >= 2:
+                    s0 = sum(float(sh[2] or 0.0) for sh in raw_shots if sh[1] == 0)
+                    s1 = sum(float(sh[2] or 0.0) for sh in raw_shots if sh[1] == 1)
+                    home_bit = 1 if abs(s1 - xg_vals[0]) + abs(s0 - xg_vals[1]) <= abs(s0 - xg_vals[0]) + abs(s1 - xg_vals[1]) else 0
+                else:
+                    home_bit = 1
+            converted = [
+                [int(sh[0] or 0), 0 if sh[1] == home_bit else 1, round(float(sh[2] or 0.0), 4),
+                 1 if sh[5] == "Goal" else 0, 1 if sh[4] else 0]
+                for sh in raw_shots
+            ]
+            data["matches"][m.match_id] = sorted(converted, key=lambda x: x[0])
+            if m.match_id in data["none"]:
+                data["none"].remove(m.match_id)
+            added += 1
+    if added:
+        save_shots(data, path)
+    return added
+
+
+def backfill_shots(
+    seasons: str = "2020-2026",
+    *,
+    delay: float = 4.0,
+    limit: int | None = None,
+    refresh: bool = False,
+    seed_extras: bool = False,
+    root: Path = NORMALIZED_DIR,
+    path: Path = SHOTS_PATH,
+    fetch=fetch_match_shots,
+    sleep=time.sleep,
+) -> int:
+    """Manual, opt-in polite backfill of per-shot lists for Eliteserien."""
+    import random
+
+    if seed_extras:
+        seeded = seed_shots_from_extras(root=root, path=path)
+        print(f"seeded {seeded} matches from fotmob_match_extras.json", flush=True)
+
+    parts = [int(part) for part in seasons.split("-")]
+    first, last = (parts[0], parts[0]) if len(parts) == 1 else parts
+    data = load_shots(path)
+    done = set() if refresh else (set(data["matches"]) | set(data["none"]))
+    todo = [
+        m for s in load_slices(root) if s.league == "eliteserien" and first <= s.season <= last
+        for m in s.matches if m.played and m.match_id not in done
+    ]
+    print(f"{len(todo)} matches to fetch ({len(data['matches'])} with shots, {len(data['none'])} without)", flush=True)
+    for index, match in enumerate(todo[:limit] if limit else todo, 1):
+        if index > 1 and delay > 0:
+            sleep(random.uniform(delay, 2 * delay))
+        try:
+            shots = fetch(match.match_id)
+        except FetchError as exc:
+            if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
+                print(f"  stopping at {match.match_id}: {exc}", flush=True)
+                return 1
+            print(f"  skipped {match.match_id}: {exc}", flush=True)
+            continue
+        if shots is None:
+            if match.match_id not in data["none"]:
+                data["none"].append(match.match_id)
+        else:
+            data["matches"][match.match_id] = shots
+            if match.match_id in data["none"]:
+                data["none"].remove(match.match_id)
+        save_shots(data, path)
+        if index % 15 == 0 or index == len(todo[:limit] if limit else todo):
+            print(f"  {index}/{len(todo[:limit] if limit else todo)} ({match.date})", flush=True)
+    print(f"done: {len(data['matches'])} with shots, {len(data['none'])} without", flush=True)
+    return 0
+
+
+def cmd_shots(args: argparse.Namespace) -> int:
+    """CLI handler for ``research shots``."""
+    return backfill_shots(
+        args.seasons,
+        delay=args.delay,
+        limit=args.limit,
+        refresh=args.refresh,
+        seed_extras=args.seed_extras,
     )
 
 
@@ -476,6 +600,11 @@ def main(argv: list[str] | None = None) -> int:
     refs.add_argument("--details", action="store_true",
                       help="refetch stored matches missing card minutes or penalties (the referee pages)")
     refs.set_defaults(func=cmd_referees)
+    shots_cmd = sub.add_parser("shots"); shots_cmd.add_argument("--seasons", default="2020-2026")
+    shots_cmd.add_argument("--delay", type=float, default=4.0); shots_cmd.add_argument("--limit", type=int)
+    shots_cmd.add_argument("--refresh", action="store_true", help="refetch matches already stored")
+    shots_cmd.add_argument("--seed-extras", action="store_true", help="seed from data/raw/fotmob_match_extras.json first")
+    shots_cmd.set_defaults(func=cmd_shots)
     obos = sub.add_parser("xg-obos"); obos.add_argument("--seasons", default="2023-2026")
     obos.add_argument("--delay", type=float, default=DEFAULT_DELAY)
     obos.set_defaults(func=cmd_xg_obos)

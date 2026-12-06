@@ -39,6 +39,7 @@ const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
 const { predictInviteRound } = require('../public/app/overview.js');
 const {
   xgPoints, luckChances, luckRows, luckSeasons, luckSummary, seasonSpan, luckTrend, withTrend,
+  sortLuckRows, clubMatchSwings, clubShotSwings, seasonTopSwings,
 } = require('../public/app/explore-luck.js');
 const {
   scorecardRows, scorecardLastSeason, scorecardHits, calibrationPool, calibrationInterval, calibrationRange,
@@ -586,6 +587,14 @@ test('luck rows sum points, xG points and the scaled chances per club', () => {
   assert.ok(Math.abs(a.chances - 1.5) < 1e-12);
   assert.ok(Math.abs(a.form - (1.5 - a.xpts)) < 1e-12);
   assert.ok(Math.abs(a.gap - (4 - 1.5)) < 1e-12 && Math.abs(a.above - (4 - a.xpts)) < 1e-12);
+  // With shot-by-shot map: plain and scaled both come from shotMap, falling back when missing.
+  const shotMap = new Map([['1', [0.8, 1.9, 0.9, 1.8]]]);
+  const withShots = luckRows(results, new Map([['2', [1.5, 0.5]]]), shotMap);
+  const aShot = withShots.find((row) => row.team_id === 'A');
+  const m2Plain = xgPoints(1.9, 0.2);
+  assert.ok(Math.abs(aShot.xpts - (0.8 + m2Plain[1])) < 1e-12);
+  assert.ok(Math.abs(aShot.chances - (0.9 + 0.5)) < 1e-12);
+  assert.ok(Math.abs(aShot.form - ((0.9 + 0.5) - (0.8 + m2Plain[1]))) < 1e-12);
 });
 
 test('luck seasons count finished seasons with xG for most matches', () => {
@@ -639,9 +648,52 @@ test('seasons read as spans', () => {
   assert.equal(seasonSpan([2023]), '2023');
 });
 
+test('luck sorting, club match swings, club shot swings and season top swings', () => {
+  const rows = [
+    { team_id: 'A', team: 'Alpha', luck: 2.0, usual: 10.0 },
+    { team_id: 'B', team: 'Beta', luck: -1.5, usual: 14.0 },
+    { team_id: 'C', team: 'Gamma', luck: 4.0, usual: 8.0 },
+  ];
+  const places = new Map([['B', 1], ['A', 2], ['C', 3]]);
+  assert.deepEqual(sortLuckRows(rows, 'luck', places).map((x) => x.team_id), ['C', 'A', 'B']);
+  assert.deepEqual(sortLuckRows(rows, 'table', places).map((x) => x.team_id), ['B', 'A', 'C']);
+  assert.deepEqual(sortLuckRows(rows, 'usual', places).map((x) => x.team_id), ['B', 'A', 'C']);
+
+  const results = [
+    { match_id: 'm1', date: '2026-05-01', home_id: 'A', away_id: 'B', home: 'Alpha', away: 'Beta', home_goals: 1, away_goals: 0, xg: [0.4, 1.8] },
+    { match_id: 'm2', date: '2026-05-08', home_id: 'B', away_id: 'A', home: 'Beta', away: 'Alpha', home_goals: 1, away_goals: 0, xg: [0.3, 2.1] },
+  ];
+  const ms = clubMatchSwings(results, 'A', new Map(), null, null, 2);
+  assert.equal(ms.lucky.length, 1);
+  assert.equal(ms.lucky[0].match_id, 'm1');
+  assert.equal(ms.unlucky.length, 1);
+  assert.equal(ms.unlucky[0].match_id, 'm2');
+
+  const swingsMap = new Map([
+    ['m1', [[90, 0, 0.08, 1, 0, 1.72], [85, 1, 0.79, 0, 0, -0.95]]],
+    ['m2', [[88, 1, 0.65, 0, 0, -1.10]]],
+  ]);
+  const cs = clubShotSwings(results, 'A', swingsMap, 2);
+  assert.equal(cs.lucky.length, 1);
+  assert.equal(cs.lucky[0].minute, 90);
+  assert.equal(cs.unlucky.length, 1);
+  assert.equal(cs.unlucky[0].minute, 88);
+
+  const top = seasonTopSwings(results, swingsMap, 2);
+  assert.equal(top.lucky[0].club_id, 'A');
+  assert.equal(top.unlucky[0].swing, -1.10);
+});
+
 test('every luck-table string exists in both languages', () => {
   assertBothLanguages([
     'explore.luck.title', 'explore.luck.desc', 'luck.empty', 'luck.aria', 'luck.x', 'luck.xShort',
+    'luck.mode.shots', 'luck.mode.xg', 'luck.hint', 'luck.sort.luck', 'luck.sort.table', 'luck.sort.usual',
+    'luck.col.club', 'luck.col.m', 'luck.col.pts', 'luck.col.exp', 'luck.col.luck',
+    'luck.hero.detail', 'luck.drawer.clubPage', 'luck.drawer.finishing',
+    'luck.drawer.expected', 'luck.drawer.luck', 'luck.drawer.matchesTitle', 'luck.drawer.shotsTitle',
+    'luck.drawer.noMatches', 'luck.drawer.noShots', 'luck.moments.title', 'luck.moments.lucky', 'luck.moments.unlucky',
+    'luck.shot.goal', 'luck.shot.miss', 'luck.shot.og', 'luck.how.chancesShots',
+    'luck.legend.earlier', 'luck.legend.champion', 'luck.legend.fav',
     'luck.lucky', 'luck.unlucky', 'luck.luckyShort', 'luck.unluckyShort', 'luck.place', 'luck.tip', 'luck.tipUsual',
     'luck.fact.lucky', 'luck.fact.unlucky', 'luck.fact.luckyText', 'luck.fact.unluckyText',
     'luck.fact.chances', 'luck.fact.chancesLead', 'luck.fact.chancesBehind',
