@@ -268,7 +268,7 @@ section[data-section="team"] > .panel {
   .team-tabs {
     position: sticky;
     top: var(--masthead-h, 52px);
-    z-index: 25;
+    z-index: 18;
     margin-top: calc(-1 * var(--space-2));
     border-radius: var(--radius);
     background: color-mix(in srgb, var(--panel) 94%, transparent);

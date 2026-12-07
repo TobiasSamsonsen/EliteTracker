@@ -152,6 +152,12 @@ function onTimelineInput(event) {
   event.target.setAttribute('aria-valuetext', live ? t('timeline.scrubLive') : dayLabel(day));
   $('#timeline-when').textContent = live ? t('timeline.scrubLive') : dayText(day, 'timeline.scrubAsOf');
   $('#timeline').classList.toggle('is-past', !live);
+  const nowBtn = $('#timeline-now');
+  if (nowBtn) nowBtn.hidden = live;
+  const backBtn = $('#timeline-back');
+  const fwdBtn = $('#timeline-forward');
+  if (backBtn) backBtn.disabled = index <= 0;
+  if (fwdBtn) fwdBtn.disabled = live;
 
   clearTimeout(state.rewindTimer);
   state.rewindTimer = setTimeout(() => rewindTo(live ? null : day.date), 220);

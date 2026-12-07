@@ -523,9 +523,9 @@ function renderHero(report) {
     const rect = divSpan.getBoundingClientRect();
     leagueMenu.style.position = 'fixed';
     leagueMenu.style.top = `${rect.bottom + 6}px`;
-    leagueMenu.style.left = `${rect.left}px`;
-    leagueMenu.style.width = `${rect.width}px`;
-    phoneMenu(leagueMenu, closeAllMenus);
+    leagueMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 150) - 8))}px`;
+    leagueMenu.style.minWidth = `${rect.width}px`;
+    leagueMenu.style.width = '';
     menuFocusCleanup = trapFocus(leagueMenu);
   });
   divSpan.addEventListener('keydown', (event) => {
@@ -547,8 +547,7 @@ function renderHero(report) {
       btn.setAttribute('aria-pressed', String(s === report.league.season));
       if (s === report.league.season) btn.setAttribute('aria-current', 'true');
       btn.addEventListener('click', () => {
-        if (PHONE_SHEETS.matches && typeof dismissOverlay === 'function') dismissOverlay(closeAllMenus);
-        else closeAllMenus();
+        closeAllMenus();
         if (s !== state.season) loadSeason(s);
       });
       seasonMenu.appendChild(btn);
@@ -558,9 +557,10 @@ function renderHero(report) {
     const rect = seasonSpan.getBoundingClientRect();
     seasonMenu.style.position = 'fixed';
     seasonMenu.style.top = `${rect.bottom + 6}px`;
-    seasonMenu.style.left = `${rect.left}px`;
-    seasonMenu.style.width = `${rect.width}px`;
-    phoneMenu(seasonMenu, closeAllMenus);
+    seasonMenu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 110) - 8))}px`;
+    seasonMenu.style.minWidth = `${rect.width}px`;
+    seasonMenu.style.width = '';
+    seasonMenu.style.maxHeight = `${Math.round(Math.min(window.innerHeight * 0.55, Math.max(140, window.innerHeight - rect.bottom - 16)))}px`;
     menuFocusCleanup = trapFocus(seasonMenu);
   });
   seasonSpan.addEventListener('keydown', (event) => {

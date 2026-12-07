@@ -495,6 +495,7 @@ function renderWhatIf(report, body) {
       meta.title = t('whatif.show');
       meta.addEventListener('click', () => {
         state.whatIfView = 'changes';
+        if (typeof setMobileTab === 'function') setMobileTab('matches');
         paintMatches();
         list.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });

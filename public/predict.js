@@ -507,10 +507,9 @@
     oddsBar.setAttribute('aria-hidden', 'true');
     const range = h('input', { type: 'range', class: 'pcard__range', attrs: { 'aria-label': t('predict.slider.label', { home: info.home, away: info.away }) } });
     const drawRange = h('input', { type: 'range', class: 'pcard__range pcard__range--draw' });
-    const loupe = h('div', { class: 'pcard__loupe', attrs: { 'aria-hidden': 'true' } });
     const set = (attrs) => Object.entries(attrs).forEach(([k, v]) => { range[k] = v; });
     const api = {
-      control: h('div', { class: 'pslider' }, loupe, oddsBar, range, drawRange),
+      control: h('div', { class: 'pslider' }, oddsBar, range, drawRange),
       oddsBar,
       range,
       get pos() { return pos; },
@@ -521,7 +520,6 @@
       paint() {
         const p = percentsOf(pos);
         const all = paintBar(oddsBar, p);
-        loupe.textContent = `${p[0]} % · ${p[1]} % · ${p[2]} %`;
         const valueText = t('predict.slider.value', { h: p[0], d: p[1], a: p[2] });
         if (pos.p) {
           set({ min: FREE_MIN, max: 100 - FREE_MIN - p[1], step: 1 });
@@ -972,7 +970,7 @@
 
   function renderTip(root) {
     const rounds = leagueRounds(S.league);
-    if (S.indexError || !rounds.length) { root.append(leagueSwitch(render), emptyState(S.indexError, loadAndRender, 'predict.empty.rounds')); return; }
+    if (S.indexError || !rounds.length) { root.style.minHeight = ''; root.append(leagueSwitch(render), emptyState(S.indexError, loadAndRender, 'predict.empty.rounds')); return; }
     const round = currentRound(S.league);
     const at = rounds.indexOf(round);
     const status = roundStatus(round, now());
@@ -1008,6 +1006,7 @@
     ensureRound(round).then((record) => {
       if (S.tab !== 'tip' || currentRound(S.league) !== round) return;
       skeleton.replaceWith(roundBody(round, record));
+      root.style.minHeight = '';
       paintRing();
       markFocus(root);          // the round's cards are in: a match picked on the Match View can be marked now
     });
@@ -3036,8 +3035,10 @@
     renderTabs();
     document.title = pageTitle();
     const root = document.getElementById('predict-view');
-    root.replaceChildren();
     const tutorial = tutorialOn();
+    const prevTipHeight = !tutorial && S.tab === 'tip' && root.dataset.tab === 'tip' ? root.offsetHeight : 0;
+    root.style.minHeight = prevTipHeight > 0 ? `${prevTipHeight}px` : '';
+    root.replaceChildren();
     root.dataset.tab = tutorial ? 'how' : S.tab;
     if (tutorial && S.focus) S.focus.until = Date.now() + 10000;     // the match waits for the tutorial's end
     if (tutorial) renderTutorial(root);

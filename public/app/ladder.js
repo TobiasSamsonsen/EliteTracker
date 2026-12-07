@@ -530,6 +530,7 @@ function renderLadderList(listEl, teams, layout, stats) {
     row.dataset.tier = String(team.tier);
     row.dataset.teamId = team.teamId;
     row.dataset.team = team.team;
+    if (typeof isFavoriteClub === 'function' && isFavoriteClub(team.teamId)) row.classList.add('is-fav');
     row.setAttribute('aria-label', ladderAriaLabel(team));
 
     const rankStr = typeof rankText === 'function' ? rankText(team._rank) : `${team._rank}.`;
@@ -670,6 +671,13 @@ function bindLadderInteractions(ladderEl) {
       if (team) showLadderTip(track, team, track._ladderLayout);
     }
   };
+
+  ladderEl.addEventListener('click', (event) => {
+    const overlap = event.target.closest('[data-overlap-trigger]');
+    if (!overlap) return;
+    const track = getTrack();
+    if (track) track.classList.toggle('is-overlap-active');
+  });
 
   ladderEl.addEventListener('pointerover', (event) => {
     if (event.pointerType === 'touch') return;

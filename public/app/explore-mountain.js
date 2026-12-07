@@ -118,6 +118,10 @@ function mountainRoot() {
       <button type="button" class="mountain__chip mountain__gear" popovertarget="mountain-settings" aria-expanded="false"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h8M3 10h2M9 10h8M3 15h10"/><circle cx="13" cy="5" r="2"/><circle cx="7" cy="10" r="2"/><circle cx="15" cy="15" r="2"/></svg></button>
     </div>
     <div class="mountain__controls" id="mountain-settings" popover>
+      <div class="mountain__settings-head">
+        <span class="mountain__settings-title" data-i18n="aria.settings"></span>
+        <button type="button" class="mountain__close" popovertarget="mountain-settings" popovertargetaction="hide">&times;</button>
+      </div>
       <div class="mountain__ctl mountain__ctl--order">
         <span class="mountain__label" data-i18n="mountain.order"></span>
         <div class="table-controls">
@@ -777,6 +781,7 @@ async function renderMountain(report, body) {
   root.querySelector('.mountain__back').setAttribute('aria-label', t('explore.back'));
   root.querySelector('.mountain__info').setAttribute('aria-label', t('explore.facts'));
   root.querySelector('.mountain__gear').setAttribute('aria-label', t('mountain.settings'));
+  root.querySelector('.mountain__close').setAttribute('aria-label', t('explore.close'));
   root.querySelector('#mountain-upto').setAttribute('aria-label', t('mountain.builtUp'));
   const status = root.querySelector('.mountain__status');
   const key = `${report.league.season}|${report.league.slug}|${state.asof}|${report.model.matches_played}`;

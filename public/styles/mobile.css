@@ -24,9 +24,7 @@
      sentence case fits two and reads quicker. */
   .team-stats__label { font-size: 0.6875rem; letter-spacing: 0; text-transform: none; text-wrap: balance; }
 
-  /* Team stats grid: 2 columns on mobile */
-  .team-stats { grid-template-columns: 1fr 1fr; }
-  .team-stats--xg { grid-template-columns: 1fr 1fr; }
+  /* Team stats grid: keep 4-wide horizontal strip on mobile */
 
   /* Team grid row: smaller cells */
   .team-grid-row__cell { height: 1.5rem; font-size: 0.5625rem; }
@@ -103,7 +101,7 @@
 
 @media (max-width: 480px) {
   .fixtures .played-nav { padding: 0.6rem 0.75rem; }
-  .fixtures .played-nav__btn { min-width: 40px; padding: 0.35rem 0.5rem; font-size: 0.75rem; }
+  .fixtures .played-nav__btn { min-width: 44px; padding: 0.35rem 0.5rem; font-size: 0.75rem; }
   .fixtures .played-nav__label { font-size: 0.8125rem; }
 }
 
@@ -133,12 +131,12 @@
 @media (max-width: 480px) {
   .compare-head__xg { font-size: 1.15rem; }
   .compare-head__venue-note { font-size: 0.6875rem; }
-  .compare__swap-center { width: 2.1rem; height: 2.1rem; }
 }
 
 /* ----- Model Card mobile refinements ----- */
-@media (max-width: 760px) {
-  .model-grid { grid-template-columns: 1fr 1fr; }
+@media (pointer: coarse), (max-width: 760px) {
+  .model-flow__cta { min-height: 44px; }
+  .accuracy__jump a { min-height: 44px; display: inline-flex; align-items: center; }
 }
 
 @media (max-width: 480px) {
@@ -156,14 +154,14 @@
 @media (max-width: 760px) {
   .grid-anim-btn { height: 44px; padding: 0 0.75rem; }
   .grid-anim-bar { padding: 0.5rem 1rem; gap: 0.5rem; }
-  .grid-anim-bar__when { min-width: 0; font-size: 0.75rem; }
+  .grid-anim-bar__when { min-width: 7.5rem; width: 7.5rem; flex: none; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
   .grid-anim-speed button { min-height: 44px; min-width: 3rem; padding: 0.2rem 0.4rem; font-size: 0.6875rem; }
   .grid-anim-speed { padding: 2px; }
 }
 
 @media (max-width: 480px) {
   .grid-anim-bar { flex-wrap: wrap; justify-content: center; }
-  .grid-anim-bar__when { order: -1; width: 100%; text-align: center; margin-bottom: 0.25rem; }
+  .grid-anim-bar__when { order: -1; width: 100%; min-width: 0; text-align: center; margin-bottom: 0.25rem; }
   .grid-anim-speed { order: 0; }
 }
 
@@ -178,7 +176,7 @@
   .compare__option { min-height: 44px; padding: 0.6rem 0.75rem; }
   .popover-menu__btn { min-height: 44px; padding: 0.6rem 0.75rem; }
   .settings-btn { min-height: 44px; min-width: 44px; }
-  .hero-title-part { min-height: 40px; }
+  .hero-title-part { min-height: 44px; }
   .popover-menu--picker .popover-menu__btn { min-height: 44px; padding-block: 0.6rem; }
 }
 
@@ -242,14 +240,16 @@ html { scroll-behavior: smooth; }
   transform: scale(0.97);
 }
 
-.grid-anim-btn:not([aria-pressed="true"]):not(:disabled):hover,
-.played-nav__btn:hover,
-.timeline__now:hover,
-.timeline__step:hover:not(:disabled),
-.compare__swap-center:hover {
-  background: var(--panel-sunk);
-  border-color: var(--rule-strong);
-  box-shadow: var(--glow-hover);
+@media (hover: hover) and (pointer: fine) {
+  .grid-anim-btn:not([aria-pressed="true"]):not(:disabled):hover,
+  .played-nav__btn:hover,
+  .timeline__now:hover,
+  .timeline__step:hover:not(:disabled),
+  .compare__swap-center:hover {
+    background: var(--panel-sunk);
+    border-color: var(--rule-strong);
+    box-shadow: var(--glow-hover);
+  }
 }
 
 /* Touch size on a phone, like the rewind step buttons. */
@@ -257,7 +257,6 @@ html { scroll-behavior: smooth; }
   .grid-anim-btn { height: 44px; }
   .grid-anim-speed button { min-height: 44px; min-width: 3rem; }
   .grid-anim-bar { padding-inline: 1rem; gap: 0.6rem; }
-  .grid-anim-bar__when { min-width: 0; }
 }
 
 
@@ -273,11 +272,18 @@ html { scroll-behavior: smooth; }
 
 /* Phones: the sheets run edge to edge, so the page's top gap above them read
    as an empty strip under the masthead; a small one is enough. */
+body.has-sheet { overflow: hidden; }
+
+/* Safe-area horizontal padding for notched/landscape phones */
+.shell {
+  padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
 @media (max-width: 760px) {
-  :root { --masthead-h: 52px; }
+  :root { --masthead-h: calc(52px + env(safe-area-inset-top, 0px)); }
   #content { padding-top: var(--space-3); }
   section[data-section="explore"]:has(.explore-gallery) > .panel { margin-inline: 0; }
-  body.has-sheet { overflow: hidden; }
 }
 @media (min-width: 761px) {
   .ptr-indicator { display: none; }
@@ -307,13 +313,9 @@ html { scroll-behavior: smooth; }
 
 /* ----- Native mobile app shell, chrome, sheets & tactile polish ----- */
 @media (max-width: 760px) {
-  /* 1. Bottom-bar clearance & safe-area breathing room */
-  main {
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  }
-
-  /* 2. Frosted-glass masthead & tighter vertical rhythm */
+  /* 1. Frosted-glass masthead & safe-area top inset */
   .masthead {
+    padding-top: env(safe-area-inset-top, 0px);
     background: var(--paper);
     background: color-mix(in srgb, var(--paper) 84%, transparent);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
@@ -448,15 +450,22 @@ html { scroll-behavior: smooth; }
     border-top: 1px solid var(--rule-strong);
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
-    padding: 0.5rem 0.85rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+    padding: 0 max(0.85rem, env(safe-area-inset-right, 0px)) calc(1.25rem + env(safe-area-inset-bottom, 0px)) max(0.85rem, env(safe-area-inset-left, 0px));
   }
   .popover-menu.is-sheet::before {
-    width: 2.5rem;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--ink-faint);
-    opacity: 0.45;
-    margin: 0.2rem auto 0.65rem;
+    content: "";
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    width: auto;
+    height: 1.5rem;
+    opacity: 1;
+    margin: 0 -0.85rem 0.25rem;
+    border-radius: 20px 20px 0 0;
+    background:
+      linear-gradient(var(--rule-strong), var(--rule-strong)) center 0.6rem / 2.5rem 4px no-repeat,
+      var(--panel);
   }
   .popover-menu.is-sheet .popover-menu__btn {
     min-height: 48px;
@@ -519,8 +528,8 @@ html { scroll-behavior: smooth; }
   .chart-readout__action {
     appearance: none;
     flex: none;
-    min-height: 36px;
-    padding: 0.25rem 0.65rem;
+    min-height: 44px;
+    padding: 0.35rem 0.85rem;
     border: 1px solid var(--accent);
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 12%, var(--panel));

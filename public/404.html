@@ -7,6 +7,7 @@
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f4f7">
 <script>
   /* Same theme and language as the front page, so the choices carry over. */
   try {
@@ -15,6 +16,8 @@
   } catch (e) { var choice = null, lang = 'no'; }
   document.documentElement.dataset.resolvedTheme = choice === 'light' || choice === 'dark' ? choice
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content =
+    document.documentElement.dataset.resolvedTheme === 'dark' ? '#0c0e12' : '#f2f4f7';
   document.documentElement.dataset.lang = lang;
   document.documentElement.lang = lang === 'en' ? 'en' : 'nb';
 </script>
@@ -97,12 +100,14 @@
   .notfound__links span { font-size: 0.8125rem; color: var(--ink-muted); }
 
   .notfound-bar { display: flex; align-items: center; justify-content: space-between; }
+  body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .masthead { padding-top: env(safe-area-inset-top, 0px); }
 </style>
 </head>
 <body>
 <header class="masthead">
   <div class="shell masthead__inner notfound-bar">
-    <a href="/" class="wordmark"><svg class="wordmark__mark" viewBox="5 5 22 22" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="6" height="6" rx="1.2" class="wordmark__lead"/><rect x="13" y="5.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="5.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="5.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.2"/><rect x="20.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="5.5" y="20.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="13" y="20.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="20.5" width="6" height="6" rx="1.2"/></svg>EliteTracker</a>
+    <a href="/" class="wordmark"><svg class="wordmark__mark" viewBox="5 5 22 22" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="6" height="6" rx="1.2" class="wordmark__lead"/><rect x="13" y="5.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="5.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="5.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.2"/><rect x="20.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="5.5" y="20.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="13" y="20.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="20.5" width="6" height="6" rx="1.2"/></svg><b class="wordmark__name">EliteTracker</b></a>
     <div class="switch switch--lang" role="group" aria-label="Språk / Language">
       <button type="button" data-lang="no" aria-pressed="true">NO</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>

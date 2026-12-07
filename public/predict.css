@@ -165,10 +165,11 @@
 .ptut__text { margin: 0; max-width: var(--measure); }
 .ptut__invite { margin: 0; padding: 0.5rem 0.75rem; max-width: var(--measure); border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); font-size: 0.875rem; font-weight: 600; }
 .ptut__hint { margin: 0; min-height: 1.4em; font-size: 0.875rem; font-weight: 700; color: var(--ink-muted); }
+.ptut__hint:empty { display: none; }
 .ptut__hint[data-ok="true"] { color: var(--outcome-good-ink); }
 .ptut__nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .ptut__leave { margin-right: auto; }
-.ptut__skip { justify-self: center; background: none; border: 0; box-shadow: none; padding: 0.25rem 0.5rem; color: var(--ink-muted); font-size: 0.8125rem; text-decoration: underline; cursor: pointer; }
+.ptut__skip { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; background: none; border: 0; box-shadow: none; padding: 0.25rem 0.75rem; color: var(--ink-muted); font-size: 0.8125rem; text-decoration: underline; cursor: pointer; }
 .ptut__google { display: grid; justify-items: start; gap: 0.6rem; }
 .ptut__google .pme__msg { margin: 0; }
 .ptut__legend { display: flex; flex-wrap: wrap; gap: 0.45rem 0.9rem; font-size: 0.8125rem; font-weight: 700; color: var(--ink-muted); }
@@ -178,12 +179,20 @@
 .ptut__dot[data-outcome="away"] { background: var(--away); }
 .ptut__compare { display: grid; gap: 0.45rem; }
 .ptut__examples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
-.ptut__ex { display: grid; gap: 0.4rem; padding: 0.65rem 0.75rem; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--rule); }
-.ptut__exhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; font-weight: 700; }
-.ptut__expts { font-size: 1rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.ptut__ex { display: grid; gap: 0.45rem; padding: 0.65rem 0.75rem; border-radius: var(--radius-sm); background: var(--panel-sunk); border: 1px solid var(--rule); }
+.ptut__exhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.35rem; font-size: 0.8125rem; font-weight: 700; }
+.ptut__expts { font-size: 1rem; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ptut__ex[data-tone="good"] .ptut__expts { color: var(--outcome-good-ink); }
 .ptut__ex[data-tone="bad"] .ptut__expts { color: var(--outcome-bad-ink); }
-.ptut__ex .pguide__mini { height: 0.75rem; margin: 0; }
+.ptut__ex .pguide__mini { height: 1.45rem; margin: 0; }
+.ptut__ex .pguide__mini .odds__seg,
+.pguide__score .pguide__mini .odds__seg { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; line-height: 1; }
+:root[data-resolved-theme="dark"] .ptut__ex .pguide__mini[data-hit] .odds__seg { color: rgb(255 255 255 / 0.88); }
+@media (max-width: 480px) {
+  .ptut__ex { padding: 0.55rem 0.65rem; }
+  .ptut__exhead { font-size: 0.75rem; }
+  .ptut__expts { font-size: 0.9375rem; }
+}
 .ptut__exnote { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
 .ptut__cards { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55rem; margin: 0; padding: 0; }
 .ptut__card { display: grid; justify-items: start; gap: 0.45rem; padding: 0.85rem; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--rule); }
@@ -193,9 +202,11 @@
 .ptut__cardbody small { font-size: 0.75rem; color: var(--ink-muted); }
 .ptut__account { display: grid; gap: 0.6rem; padding-top: 0.85rem; border-top: 1px solid var(--rule); }
 @media (max-width: 560px) {
-  .ptut__examples { grid-template-columns: 1fr; }
   .ptut__cards { grid-template-columns: 1fr; }
   .ptut__card { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.7rem 0.85rem; }
+}
+@media (max-width: 340px) {
+  .ptut__examples { grid-template-columns: 1fr; }
 }
 .pguide__again { justify-self: center; margin-top: -0.5rem; }
 
@@ -253,6 +264,18 @@
 
 /* On a phone the card stays one line of clubs with the time (or score) between them: a little
    tighter, so the longest names (Strømsgodset, Kristiansund) still fit at 360 px. */
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
 @media (max-width: 480px) {
   .pcard { padding-inline: 0.85rem; }
   .pmatch { column-gap: 0.4rem; }
@@ -263,6 +286,18 @@
    actions (Finjuster rightmost) never move under a thumb. The pick in words gives way (the bar shows
    the numbers), the save word is the dot's colour (still read out; an error shows in full), and
    "Fjern tips" is a 44 px cross. */
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
 @media (max-width: 480px) {
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) { flex-wrap: nowrap; }
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) .pcard__status { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
@@ -313,26 +348,6 @@
     linear-gradient(90deg, transparent 35%, rgb(255 255 255 / 0.85) 35% 45%, transparent 45% 55%, rgb(255 255 255 / 0.85) 55% 65%, transparent 65%),
     var(--draw);
 }
-/* Floating value loupe above the bar during touch drag so the thumb never hides numbers. */
-.pcard__loupe {
-  display: none;
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 0.8125rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.28);
-  z-index: 15;
-}
-.pcard.is-dragging .pcard__loupe { display: inline-flex; gap: 0.45rem; }
 .pcard.is-dragging .pcard__bar .odds__seg[data-outcome="draw"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent), 0 3px 10px rgb(0 0 0 / 0.22); }
 .pcard.is-dragging .pcard__bar .odds__seg { transition: none; }
 .pcard[data-state="untouched"] .pcard__bar .odds__seg:not([data-outcome="draw"]) { filter: saturate(0.35); opacity: 0.6; }
@@ -345,9 +360,33 @@
 .pslider:focus-within .pcard__bar { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
 .pcard__readshort { display: none; }
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
 @media (max-width: 480px) { .pcard__readshort { display: inline; } }
 /* "Fjern tips" and "Modellens uavgjort" are words on a wide screen and icons on a phone (below). */
 .pcard__iconbtn svg { display: none; }
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
 @media (max-width: 480px) { .pcard__iconbtn svg { display: block; } }
 /* Under the bar, one line: the save dot and your pick in words on the left, the actions on the right. */
 .pcard__foot { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; flex-wrap: wrap; min-height: 2.5rem; padding-top: 0.15rem; }
@@ -681,6 +720,18 @@
   .pleagues__tabs { flex: 1; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .pleague__head { padding: 0.8rem; }
 }
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
 @media (max-width: 480px) {
   .pleagues__add { width: 2.5rem; padding: 0; justify-content: center; }
   .pleagues__add::before { margin: 0; font-size: 1.35rem; }
@@ -766,8 +817,8 @@ iframe[src^="https://accounts.google.com"] {
 .pguide__demo .pcard__read { margin: 0; text-align: center; font-size: 0.875rem; }
 /* The three results share the row evenly (they wrapped two and one on a phone). */
 .pguide__results { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.pguide__results > * { flex: 1 1 0; padding-inline: 0.5rem; }
-.pguide__score { min-height: 4.5rem; padding: 0.85rem 1rem; border-radius: var(--radius-sm); background: var(--panel); }
+.pguide__results > * { flex: 1 1 0; min-height: 44px; padding-inline: 0.5rem; white-space: nowrap; }
+.pguide__score { min-height: 4.5rem; padding: 0.85rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel-sunk); }
 .pguide__score p { margin: 0 0 0.35rem; }
 .pguide__score .pguide__mini { height: 1.5rem; margin-bottom: 0.6rem; }
 .pguide__big { font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; }
@@ -1233,9 +1284,12 @@ section[data-section="predict"] > .panel.predict > .pfine {
 section[data-section="predict"] > .panel.predict .ptut {
   padding: var(--space-6);
 }
+@media (pointer: coarse), (max-width: 760px) {
+  /* Prevent iOS Safari auto-zoom on focus across portrait & landscape touch devices */
+  .pcard__num, input.pfield, select.pfield, textarea.pfield { font-size: 16px; }
+  .pcard__num, .pnav__pick, .pboard__sort { min-height: 44px; min-width: 44px; }
+}
 @media (max-width: 760px) {
-  /* Prevent iOS Safari auto-zoom on focus (overrides predict.css font: inherit) */
-  .pcard__num, .pfield { font-size: 16px; }
   .pcard__readout { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pcard__retry, .pchip, .pleagues__add, .pgoogle__button,
   .pseasonend .share-btn.pseasonend__share { min-height: 44px; min-width: 44px; }
@@ -1243,9 +1297,8 @@ section[data-section="predict"] > .panel.predict .ptut {
     padding-inline: var(--space-2);
     overflow-x: auto;
     overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
     scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
   }
   #predict-tabs::-webkit-scrollbar { display: none; }
   #predict-tabs .switch {
@@ -1258,6 +1311,9 @@ section[data-section="predict"] > .panel.predict .ptut {
     min-height: 44px;
     padding: 0.65rem 0.45rem;
     font-size: 0.8125rem;
+  }
+  @media (max-width: 380px) {
+    #predict-tabs .switch button { padding: 0.65rem 0.25rem; font-size: 0.75rem; }
   }
   .ptut {
     margin-bottom: var(--space-5);
@@ -1365,11 +1421,34 @@ section[data-section="predict"] > .panel.predict .ptut {
   }
   section[data-section="predict"] > .panel.predict .ptut { padding: var(--space-4); }
 }
-/* A narrow phone: the round bar's division switch says Elite / OBOS (the full name stays the button's text). */
-@media (max-width: 400px) {
-  section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short] { font-size: 0; }
+/* Narrow phones (<=460px): abbreviate division switch to Elite / OBOS so round title & ring never collide. */
+@media (max-width: 460px) {
+  section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short] { font-size: 0; min-width: 44px; }
   section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
+  section[data-section="predict"] > .panel.predict .pnav__title,
+  section[data-section="predict"] > .panel.predict .pnav__status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
+@media (max-width: 760px) {
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45rem;
+    align-items: center;
+  }
+  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+}
+@media (max-width: 480px) {
+  section[data-section="predict"] .pcard__foot { flex-wrap: wrap; gap: 0.5rem; }
+  section[data-section="predict"] .pcard__acts { gap: 0.5rem; }
+}
+/* Dark-mode WCAG AA contrast fixes */
+:root[data-resolved-theme="dark"] .pcard__num-wrap--h { color: var(--accent-ink); }
+:root[data-resolved-theme="dark"] .pcard__num-wrap--a { color: var(--outcome-bad-ink, #f87171); }
+:root[data-resolved-theme="dark"] .pinsight__icon { color: #0c0e12; }
+.preport { opacity: 0.72; }
 .pbtn, .pbtn--small, .ppick { border-radius: var(--radius-sm) !important; }
 .ptut__demo, .pguide__demo {
   border-color: var(--rule-strong) !important;
@@ -1406,7 +1485,10 @@ section[data-section="predict"] > .panel.predict .ptut {
 .pintro__text { min-width: 0; line-height: 1.35; }
 .pintro__actions { display: inline-flex; align-items: center; gap: 0.45rem; flex-shrink: 0; }
 .pintro__guide {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.25rem;
   border: 0;
   background: none;
   color: var(--accent-ink);
@@ -1420,8 +1502,11 @@ section[data-section="predict"] > .panel.predict .ptut {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  margin-right: -0.4rem;
   padding: 0;
   border: 0;
   border-radius: 6px;

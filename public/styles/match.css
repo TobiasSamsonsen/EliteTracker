@@ -10,6 +10,7 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 /* In one column the cards run as one list, keep going last. */
 @media (max-width: 959px) {
   .match-main, .match-side { display: contents; }
+  .match-stakes-card--active { order: -1; }
   .match-links-card { order: 1; }
 }
 @media (min-width: 960px) {
@@ -28,6 +29,15 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); flex-wrap: wrap; }
 .match-card__title { margin: 0; font-size: 0.9375rem; font-weight: 700; letter-spacing: -0.01em; }
 .match-card__note { font-size: 0.75rem; color: var(--ink-faint); }
+.match-card__head--grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem var(--space-2);
+}
+.match-card__head--grid .match-card__title { grid-column: 1; grid-row: 1; }
+.match-card__head--grid .match-card__note { grid-column: 1; grid-row: 2; }
+.match-card__head--grid .match-grid-colors { grid-column: 2; grid-row: 1 / span 2; align-self: center; margin-left: 0; }
 .match-card__foot { margin: var(--space-3) 0 0; font-size: 0.75rem; color: var(--ink-muted); }
 .match-card__empty { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
 
@@ -96,6 +106,8 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-grid__axis--home .ui-ico { transform: rotate(180deg); }
 /* Under the cells, centred on the score columns (past the row heads). */
 .match-grid__note { grid-area: note; padding-left: 1.6rem; text-align: center; font-size: 0.75rem; color: var(--ink-faint); }
+.match-grid__note.is-active { color: var(--ink-muted); }
+.match-grid__note.is-active b { color: var(--ink); font-weight: 600; }
 .match-grid__cells { grid-area: cells; display: grid; grid-template-columns: 1.25rem repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
 .match-grid__head { display: grid; place-items: center; font-size: 0.6875rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .match-grid__cell {
@@ -130,18 +142,56 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-grid__cell.is-mid { color: var(--ink); }
 .match-grid__cell.is-strong { color: #fff; }
 :root[data-resolved-theme="dark"] .match-grid__cell.is-strong { color: #10171b; }
+.match-grid__cell.is-selected { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
 .match-grid__cell.is-result { outline: 2px solid var(--ink); outline-offset: -2px; color: var(--ink); font-weight: 800; }
 .match-grid__cell.is-result.is-strong { color: #fff; }
 :root[data-resolved-theme="dark"] .match-grid__cell.is-result.is-strong { color: #10171b; }
-@media (max-width: 760px) { .match-grid { width: 100%; max-width: 256px; margin-inline: auto; } }
+@media (max-width: 760px) {
+  .match-grid {
+    width: 100%;
+    max-width: 304px;
+    margin-inline: auto;
+    grid-template-columns: 1.2rem minmax(0, 1fr) calc(1.2rem + 1.25rem + 3px);
+    grid-template-areas: ". away ." "home cells ." "note note note";
+    gap: 0.35rem 0.35rem;
+  }
+  .match-grid__axis--home { justify-self: end; }
+  .match-grid__axis--away { padding-left: calc(1.25rem + 3px); }
+  .match-grid__note { padding-left: 0; }
+}
 
-/* The two sides: bars grow out from the middle, the leader's at full tone. */
+/* The two sides: single converging head-to-head split bar with a subtle 50% parity tick. */
 .match-cmp { display: grid; gap: var(--space-3); }
 .match-cmp__row { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem; gap: var(--space-3); align-items: center; }
 .match-cmp__label { grid-column: 1 / -1; justify-self: center; margin-bottom: -0.45rem; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-faint); }
 .match-cmp__v { font-size: 0.875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.match-cmp__v.is-neg { color: var(--ink-muted); }
 .match-cmp__v--away { text-align: right; }
 .match-cmp__bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.match-cmp__bars--converge {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--panel-sunk);
+}
+.match-cmp__bars--converge::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--rule-strong);
+  pointer-events: none;
+}
+.match-cmp__seg { display: block; height: 100%; border-radius: 999px; transition: width 0.25s var(--ease); }
+.match-cmp__seg--home { background: color-mix(in srgb, var(--home) 45%, var(--panel-sunk)); }
+.match-cmp__seg--away { background: color-mix(in srgb, var(--away) 45%, var(--panel-sunk)); }
+.match-cmp__row.is-home-ahead .match-cmp__seg--home { background: var(--home); }
+.match-cmp__row.is-away-ahead .match-cmp__seg--away { background: var(--away); }
 .match-cmp__track { position: relative; height: 8px; border-radius: 4px; background: var(--panel-sunk); overflow: hidden; }
 .match-cmp__track b { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
 .match-cmp__track--home b { right: 0; background: color-mix(in srgb, var(--home) 45%, var(--panel-sunk)); }
@@ -422,6 +472,10 @@ body[data-view="match"] .hero { display: none; }
   section[data-section="matches"] .matches-card .played-card.is-match-link:active {
     background-color: var(--panel-sunk);
   }
+  .match-h2h__row.is-match-link { min-height: 44px; }
+  .match-who__go { min-height: 44px; display: inline-flex; align-items: center; }
+  .switch.match-grid-colors button { min-width: 44px; min-height: 44px; padding: 6px; }
+  .match-grid-colors button::before { inset: 0; }
   .match-ref__name,
   .match-crowd__go {
     min-height: 44px;

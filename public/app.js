@@ -181,14 +181,16 @@ const teamLogo = (teamId, name, decorative = false) => {
 
 /* Focus trap for modal dialogs. Returns a cleanup function. */
 function trapFocus(element) {
-  const focusable = element.querySelectorAll(
+  const queryFocusable = () => [...element.querySelectorAll(
     'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-  );
-  const first = focusable[0];
-  const last = focusable[focusable.length - 1];
+  )].filter((el) => !el.hidden && !el.disabled && el.offsetParent !== null);
 
   function handleTab(event) {
     if (event.key !== 'Tab') return;
+    const focusable = queryFocusable();
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();
@@ -199,7 +201,7 @@ function trapFocus(element) {
   }
 
   element.addEventListener('keydown', handleTab);
-  first?.focus();
+  queryFocusable()[0]?.focus();
 
   return () => element.removeEventListener('keydown', handleTab);
 }
@@ -335,13 +337,23 @@ function hideTooltip() {
    pointerleave straight away, which cleared the readout before it could be
    read; on touch it now stays until the next tap lands somewhere else. */
 function attachTip(target, html) {
-  target.addEventListener('pointerenter', (event) => showTooltip(event, typeof html === 'function' ? html() : html, target));
+  target.addEventListener('pointerenter', (event) => {
+    if (event.pointerType === 'touch' && tooltipTrigger === target && tooltip.dataset.show === 'true') {
+      hideTooltip();
+      return;
+    }
+    showTooltip(event, typeof html === 'function' ? html() : html, target);
+  });
   target.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') moveTooltip(event); });
   target.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') hideTooltip(); });
 }
 
 document.addEventListener('pointerdown', (event) => {
   if (event.pointerType === 'touch' && tooltipTrigger && !tooltipTrigger.contains(event.target)) hideTooltip();
+}, { passive: true });
+
+window.addEventListener('scroll', () => {
+  if (tooltip.dataset.show === 'true') hideTooltip();
 }, { passive: true });
 
 document.addEventListener('pointermove', (event) => {
@@ -562,10 +574,14 @@ function openRefereeView(name, from = null) {
   if (from) track('referee_open', { from });
   state.refereeFocus = name;
   state.refereeMatchesPage = 0;
-  state.activeView = 'referee';
-  markActiveView();
-  render();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  const run = () => {
+    state.activeView = 'referee';
+    markActiveView();
+    render();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+  if (typeof withViewTransition === 'function') withViewTransition(run, 1);
+  else run();
 }
 
 /* Whether a referee has a page; the slugs are noted the first time referees.json is asked. */
@@ -757,7 +773,7 @@ function resolveTheme() {
   document.documentElement.dataset.resolvedTheme = chosen === 'light' || chosen === 'dark' ? chosen
     : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   $('meta[name=theme-color]').content =
-    document.documentElement.dataset.resolvedTheme === 'dark' ? '#080f1c' : '#e8edf5';
+    document.documentElement.dataset.resolvedTheme === 'dark' ? '#0c0e12' : '#f2f4f7';
   for (const button of document.querySelectorAll('[data-theme-choice]')) {
     button.setAttribute('aria-pressed', String(button.dataset.themeChoice === chosen));
     // With no choice made the device decides: its theme is outlined, not lit.
@@ -1595,7 +1611,10 @@ function wire() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
-    closeAllMenus();
+    const hasSheet = !$('#more-sheet')?.hidden
+      || !!document.querySelector('.popover-menu.is-sheet:not([hidden]), .compare__menu.is-sheet:not([hidden])');
+    if (hasSheet && typeof dismissOverlay === 'function') dismissOverlay(() => closeAllMenus());
+    else closeAllMenus();
   });
 
 // Close menus when clicking outside.
@@ -1618,14 +1637,30 @@ function wire() {
       menuFocusCleanup = null;
     }
     if (!leagueMenu.hidden && !leagueMenu.contains(event.target) && !event.target.closest('.hero-title-part[data-role="division"]')) {
-      leagueMenu.hidden = true;
-      menuFocusCleanup?.();
-      menuFocusCleanup = null;
+      if (leagueMenu.classList.contains('is-sheet') && event.target.closest?.('.menu-scrim')) return;
+      const closeLeague = () => {
+        leagueMenu.hidden = true;
+        leagueMenu.classList.remove('is-sheet');
+        $('.hero-title-part[data-role="division"]')?.setAttribute('aria-expanded', 'false');
+        if (typeof hideMenuScrim === 'function') hideMenuScrim();
+        menuFocusCleanup?.();
+        menuFocusCleanup = null;
+      };
+      if (leagueMenu.classList.contains('is-sheet') && typeof dismissOverlay === 'function') dismissOverlay(closeLeague);
+      else closeLeague();
     }
     if (!seasonMenu.hidden && !seasonMenu.contains(event.target) && !event.target.closest('.hero-title-part[data-role="season"]')) {
-      seasonMenu.hidden = true;
-      menuFocusCleanup?.();
-      menuFocusCleanup = null;
+      if (seasonMenu.classList.contains('is-sheet') && event.target.closest?.('.menu-scrim')) return;
+      const closeSeason = () => {
+        seasonMenu.hidden = true;
+        seasonMenu.classList.remove('is-sheet');
+        $('.hero-title-part[data-role="season"]')?.setAttribute('aria-expanded', 'false');
+        if (typeof hideMenuScrim === 'function') hideMenuScrim();
+        menuFocusCleanup?.();
+        menuFocusCleanup = null;
+      };
+      if (seasonMenu.classList.contains('is-sheet') && typeof dismissOverlay === 'function') dismissOverlay(closeSeason);
+      else closeSeason();
     }
   });
 

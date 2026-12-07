@@ -332,6 +332,16 @@ function playoffMatrix(report, tie) {
   const box = el('div', 'playoff__view');
   box.appendChild(el('p', 'playoff__lead', t('playoff.lead')));
   box.appendChild(playoffHeadline(report, grid));
+
+  // Most likely final ties first, then the bracket (Final at top -> Round 1 at bottom on mobile),
+  // then division contenders and the full matrix.
+  const ties = el('section', 'playoff__section');
+  ties.append(el('h3', 'playoff__heading', t('playoff.ties')), el('p', 'playoff__intro', t('playoff.ties.note')));
+  const cards = el('div', 'playoff__cards');
+  for (const pair of playoffCards(tie)) cards.appendChild(playoffCard(tie, pair));
+  ties.appendChild(cards);
+  box.appendChild(ties);
+
   box.appendChild(playoffBracket(report, grid, tie));
 
   const who = el('section', 'playoff__section');
@@ -343,13 +353,6 @@ function playoffMatrix(report, tie) {
   );
   who.appendChild(sides);
   box.appendChild(who);
-
-  const ties = el('section', 'playoff__section');
-  ties.append(el('h3', 'playoff__heading', t('playoff.ties')), el('p', 'playoff__intro', t('playoff.ties.note')));
-  const cards = el('div', 'playoff__cards');
-  for (const pair of playoffCards(tie)) cards.appendChild(playoffCard(tie, pair));
-  ties.appendChild(cards);
-  box.appendChild(ties);
 
   box.appendChild(playoffAll(grid, report));
   return box;

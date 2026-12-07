@@ -1812,12 +1812,11 @@ test('the Predict invite names the next full round and its closest call', () => 
   assert.equal(predictInviteRound([], now), null);
 });
 
-/* The touch ripple puts position: relative on whatever it touches. A card's name button is stretched over its
-   card by an ::after, so rippling it shrinks that to the name and a tap elsewhere on the card opens nothing. */
-test('the touch ripple leaves the Overview card name buttons alone', () => {
+/* The old touch ripple put position: relative and overflow: hidden on touched buttons, clipping ::before
+   44px hit areas and breaking ::after chevrons/stretched card overlays. Verify it stays removed. */
+test('the touch ripple is removed so button pseudo-elements stay intact', () => {
   const gesturesSrc = fs.readFileSync(path.join(PUBLIC_DIR, 'app', 'gestures-analytics.js'), 'utf8');
-  const list = gesturesSrc.match(/const interactiveSelectors = \[([\s\S]*?)\];/)[1];
-  assert.match(list, /'button:[^']*:not\(\.overview-card__open\)'/);
+  assert.ok(!gesturesSrc.includes('touch-ripple'), 'gestures-analytics.js should not add .touch-ripple');
 });
 
 /* A browser holding a Predict session is signed in: its Overview card is the game's or nothing, never the invite. */

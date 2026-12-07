@@ -7,7 +7,13 @@
 function sideBlock(name, id, away, nameClass = 'played-card__team-name', { toTeam = true } = {}) {
   const team = el('span', 'played-card__team');
   const nameBtn = el(toTeam ? 'button' : 'span', nameClass, name);
-  if (toTeam) nameBtn.addEventListener('click', () => openTeamView(id, name));
+  if (toTeam) {
+    nameBtn.type = 'button';
+    nameBtn.setAttribute('aria-label', name);
+    nameBtn.addEventListener('click', () => openTeamView(id, name));
+  }
+  const code = typeof clubCode === 'function' ? el('span', 'played-card__code', clubCode(name)) : null;
+  if (code) code.setAttribute('aria-hidden', 'true');
   const crest = teamLogo(id, name);
   if (crest && !toTeam) {
     crest.alt = '';
@@ -19,7 +25,8 @@ function sideBlock(name, id, away, nameClass = 'played-card__team-name', { toTea
     crest.alt = '';
     crest.setAttribute('aria-hidden', 'true');
   }
-  for (const node of away ? [crest, nameBtn] : [nameBtn, crest]) if (node) team.appendChild(node);
+  const nodes = away ? [crest, nameBtn, code] : [nameBtn, crest, code];
+  for (const node of nodes) if (node) team.appendChild(node);
   return team;
 }
 
@@ -509,7 +516,8 @@ function renderMatches(report) {
       );
       const labelSpan = pager.querySelector('.played-nav__label');
       if (labelSpan && favTotalPages > 1 && typeof openPickMenu === 'function') {
-        const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
+        const pickBtn = el('button', 'played-nav__label played-nav__pick');
+        pickBtn.appendChild(el('span', 'played-nav__pick-text', labelSpan.textContent));
         pickBtn.type = 'button';
         pickBtn.setAttribute('aria-label', t('page.of', { n: favPage + 1, total: favTotalPages }));
         pickBtn.addEventListener('click', () => {
@@ -535,7 +543,8 @@ function renderMatches(report) {
       // Turn the ~Round label into a clickable picker (pick-menu.js) to jump to any ~Round.
       const labelSpan = pager.querySelector('.played-nav__label');
       if (labelSpan && typeof openPickMenu === 'function') {
-        const pickBtn = el('button', 'played-nav__label played-nav__pick', labelSpan.textContent);
+        const pickBtn = el('button', 'played-nav__label played-nav__pick');
+        pickBtn.appendChild(el('span', 'played-nav__pick-text', labelSpan.textContent));
         pickBtn.type = 'button';
         pickBtn.setAttribute('aria-label', t('matches.pickRound'));
         pickBtn.addEventListener('click', () => {

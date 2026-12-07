@@ -214,12 +214,15 @@ function openExplore(id, origin = null) {
       return;
     }
     const root = document.documentElement;
+    const inlineSwap = from !== 'mountain' && id !== 'mountain';
     root.style.setProperty('--view-scroll', `${window.scrollY}px`);
     root.style.setProperty('--view-dir', String(EXPLORE_ITEMS.indexOf(id) > EXPLORE_ITEMS.indexOf(from) ? 1 : -1));
-    document.startViewTransition(() => {
+    if (inlineSwap) root.dataset.transition = 'explore-swap';
+    const vt = document.startViewTransition(() => {
       update();
       return exploreSettled();
     });
+    if (inlineSwap) vt.finished.finally(() => { if (root.dataset.transition === 'explore-swap') delete root.dataset.transition; });
     return;
   }
   if (!id && !from) {
@@ -287,7 +290,8 @@ function renderExplore(report) {
       }
     }
     const activeBtn = switcher.querySelector('[aria-pressed="true"]');
-    if (activeBtn) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (activeBtn) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduceMotion ? 'instant' : 'smooth' }));
   } else if (switcher) {
     switcher.remove();
   }

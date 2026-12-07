@@ -22,7 +22,7 @@ function closePickMenu(options = {}) {
   pickMenuOff = null;
   anchor.setAttribute('aria-expanded', 'false');
   if (typeof hideMenuScrim === 'function') hideMenuScrim();
-  if (options.refocus) anchor.focus();
+  if (options.refocus && anchor.offsetParent !== null) anchor.focus();
 }
 
 function openPickMenu(anchor, { label, options, value, onPick }) {
@@ -67,24 +67,38 @@ function openPickMenu(anchor, { label, options, value, onPick }) {
   }
   pickMenuEl = menu;
   pickAnchorEl = anchor;
-  if (typeof phoneMenu === 'function') phoneMenu(menu, () => closePickMenu());
+  // Keep dropdowns anchored directly below (or above) their trigger button rather than opening from the bottom.
+  const availBelow = Math.max(120, window.innerHeight - rect.bottom - 16);
+  const availAbove = Math.max(120, rect.top - 16);
+  menu.style.maxHeight = `${Math.round(Math.min(window.innerHeight * 0.55, menu.dataset.side === 'top' ? availAbove : availBelow))}px`;
 
+  const dismissSelf = (opts) => {
+    const isSheet = menu.classList.contains('is-sheet');
+    if (isSheet && typeof dismissOverlay === 'function') dismissOverlay(() => closePickMenu(opts));
+    else closePickMenu(opts);
+  };
   const buttons = [...menu.querySelectorAll('.popover-menu__btn')];
-  const onPointer = (event) => { if (!menu.contains(event.target) && !anchor.contains(event.target)) closePickMenu(); };
+  const onPointer = (event) => {
+    if (menu.contains(event.target) || anchor.contains(event.target)) return;
+    if (menu.classList.contains('is-sheet') && event.target.closest?.('.menu-scrim')) return;
+    dismissSelf();
+  };
   const onKey = (event) => {
-    if (event.key === 'Escape') { event.stopPropagation(); closePickMenu({ refocus: true }); return; }
+    if (event.key === 'Escape') { event.stopPropagation(); dismissSelf({ refocus: true }); return; }
     const at = buttons.indexOf(document.activeElement);
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: buttons.length - 1 }[event.key];
     if (to !== undefined) { event.preventDefault(); buttons[(to + buttons.length) % buttons.length].focus(); }
-    else if (event.key === 'Tab') closePickMenu();
+    else if (event.key === 'Tab' && !menu.classList.contains('is-sheet')) dismissSelf();
   };
   const onScroll = (event) => { if (!menu.contains(event.target) && !menu.classList.contains('is-sheet')) closePickMenu(); };
-  const onResize = () => closePickMenu();
+  const onResize = () => { if (!menu.classList.contains('is-sheet')) closePickMenu(); };
+  const releaseTrap = menu.classList.contains('is-sheet') && typeof trapFocus === 'function' ? trapFocus(menu) : null;
   document.addEventListener('pointerdown', onPointer, true);
   document.addEventListener('keydown', onKey, true);
   window.addEventListener('scroll', onScroll, true);
   window.addEventListener('resize', onResize);
   pickMenuOff = () => {
+    releaseTrap?.();
     document.removeEventListener('pointerdown', onPointer, true);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('scroll', onScroll, true);

@@ -152,6 +152,7 @@ function buildGrid(report, tableData, record = null) {
   for (const row of rows) {
     const tr = el('tr');
     if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
+    if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const rowIndex = rows.indexOf(row);
     tr.dataset.row = String(rowIndex);
     bodyRows.push(tr);
@@ -306,7 +307,11 @@ function handleGridKeydown(event, cell, rows, cellIndex, rowIndex) {
    sideways. The choice is kept per browser. */
 const GRID_MODE_KEY = 'elitetracker-grid-mode';
 function gridMode() {
-  try { return localStorage.getItem(GRID_MODE_KEY) === 'all' ? 'all' : 'zones'; } catch { return 'zones'; }
+  try {
+    const saved = localStorage.getItem(GRID_MODE_KEY);
+    if (saved === 'all' || saved === 'zones') return saved;
+  } catch { /* ignore */ }
+  return typeof window !== 'undefined' && window.innerWidth <= 520 ? 'zones' : 'all';
 }
 
 function gridZoneColumns(report) {
@@ -343,20 +348,7 @@ function gridZoneColumns(report) {
    initials Norwegian football writes them in (S08, RBK, LSK, AaFK, ...), by
    the name the site shows (shortName); a club not listed gets its first
    three letters. */
-const CLUB_CODES = {
-  'Aalesund': 'AaFK', 'Alta': 'ALTA', 'Arendal': 'ARE', 'Blink': 'BLI', 'Bodø/Glimt': 'B/G',
-  'Brann': 'BRA', 'Bryne': 'BRY', 'Bærum': 'BSK', 'Egersund': 'EIK', 'Follo': 'FOL',
-  'Fredrikstad': 'FFK', 'HamKam': 'HAM', 'Haugesund': 'FKH', 'Hødd': 'HØD', 'Hønefoss': 'HBK',
-  'Jerv': 'JERV', 'KFUM': 'KFUM', 'Kongsvinger': 'KIL', 'Kristiansund': 'KBK', 'Levanger': 'LFK',
-  'Lillestrøm': 'LSK', 'Lyn': 'LYN', 'Mjøndalen': 'MIF', 'Molde': 'MOL', 'Moss': 'MOS',
-  'Odd': 'ODD', 'Ranheim': 'RAN', 'Raufoss': 'RAU', 'Rosenborg': 'RBK', 'Sandefjord': 'SAN',
-  'Sandnes Ulf': 'ULF', 'Sarpsborg 08': 'S08', 'Skeid': 'SKE', 'Sogndal': 'SOG', 'Stabæk': 'STB',
-  'Start': 'STA', 'Strømmen': 'STR', 'Strømsgodset': 'SIF', 'Tromsdalen': 'TUIL', 'Tromsø': 'TIL',
-  'Ull/Kisa': 'U/K', 'Viking': 'VIK', 'Vålerenga': 'VIF', 'Øygarden': 'ØYG', 'Åsane': 'ÅSA',
-};
-function clubCode(name) {
-  return CLUB_CODES[name] || (String(name).match(/\p{L}/gu) || []).slice(0, 3).join('').toUpperCase();
-}
+/* CLUB_CODES and clubCode() live in public/app/helpers.js so Matches, Team, What-If, and Grid share them. */
 
 function renderGridZones(report) {
   const holder = $('#grid-zones');
@@ -384,6 +376,7 @@ function renderGridZones(report) {
   const body = el('tbody');
   for (const row of rows) {
     const tr = el('tr');
+    if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const th = el('th', 'grid-zones__club');
     th.scope = 'row';
     const open = el('button', 'grid-zones__open');

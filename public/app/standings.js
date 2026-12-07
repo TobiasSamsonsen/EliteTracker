@@ -644,6 +644,9 @@ function seasonBarEl(row, report) {
   bar.setAttribute('role', 'img');
   bar.setAttribute('aria-label', parts.join(', '));
   attachTip(bar, parts.join('<br>'));
+  bar.addEventListener('click', (event) => {
+    if (PHONE_SHEETS.matches) event.stopPropagation();
+  });
   return bar;
 }
 

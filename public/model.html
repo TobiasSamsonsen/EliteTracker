@@ -114,19 +114,26 @@
   .box__stat { background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem; }
   .box__stat-val { font-family: var(--display); font-stretch: 125%; font-weight: 800; font-size: 1.25rem; line-height: 1.15; font-variant-numeric: tabular-nums; }
   .box__stat-lbl { font-size: 0.75rem; color: var(--ink-muted); margin-top: 0.2rem; }
-  @media (max-width: 600px) { .box__stats { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    .box__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+    .box__stats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  }
 
   .eq { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; margin: 0.9rem 0; padding: 0.15rem 0; }
   .eq math { font-size: 1.15em; }
   .eq > * + * { margin-top: 0.6rem; }
   /* Equations that stand side by side on a wide screen, each its own line
      when there is no room for both. */
-  .eq__row { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.6rem 2em; }
+  .eq__row { display: flex; flex-wrap: wrap; justify-content: safe center; align-items: baseline; gap: 0.6rem 2em; }
   /* Still too wide for the screen: the box scrolls, and a faded edge says
      which way there is more (model.js sets the classes). */
   .eq.is-clipped-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
   .eq.is-clipped-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
-  .eq.is-clipped-start.is-clipped-end { mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+  .eq.is-clipped-start.is-clipped-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
+  @media (pointer: coarse), (max-width: 760px) {
+    .toc a, .doc__foot a, .popover-menu--picker .popover-menu__btn { min-height: 44px; display: inline-flex; align-items: center; }
+    .doc__top { padding-top: env(safe-area-inset-top, 0px); }
+  }
   .eq:focus-visible { outline: 2px solid var(--home); outline-offset: 2px; }
 
   .fig { margin: 1.75rem 0; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem 1.1rem 1.1rem; }

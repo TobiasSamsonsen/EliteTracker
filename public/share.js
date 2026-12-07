@@ -230,7 +230,7 @@ function openShareSheet({ url, title, image }, opener) {
     panel.append(choices, figure, actions);
     draw();
     shareImage.addEventListener('click', () => {
-      if (file) { shareTrack('image'); navigator.share({ files: [file], title, url }).catch(() => {}); }
+      if (file) { shareTrack('image'); navigator.share({ files: [file], title }).catch(() => {}); }
     });
     download.addEventListener('click', () => {
       if (!file) return;
@@ -270,7 +270,7 @@ function openShareSheet({ url, title, image }, opener) {
   if (navigator.share) {
     const shareLink = el('button', 'share-sheet__btn', t('share.shareLink'));
     shareLink.type = 'button';
-    shareLink.addEventListener('click', () => navigator.share({ title, url }).catch(() => {}));
+    shareLink.addEventListener('click', () => { shareTrack('link'); navigator.share({ title, url }).catch(() => {}); });
     linkRow.append(shareLink);
   }
   panel.append(el('p', 'share-sheet__label', t('share.link')), linkRow);

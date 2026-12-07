@@ -163,14 +163,6 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
    control was tapped. */
 
 .mobilebar { display: none; }
-
-/* Touch ripple for interactive elements on mobile */
-@media (max-width: 760px) {
-  .touch-ripple { position: relative; overflow: hidden; }
-  .touch-ripple::after { content: ''; position: absolute; inset: 0; background: currentColor; opacity: 0; border-radius: inherit; pointer-events: none; }
-  .touch-ripple:active::after { animation: ripple 0.3s var(--ease); opacity: 0.1; }
-  @keyframes ripple { 0% { transform: scale(0.5); opacity: 0.15; } 100% { transform: scale(2.5); opacity: 0; } }
-}
 .sheet { display: none; }
 
 @media (max-width: 760px) {
@@ -188,6 +180,8 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
     border-top: 1px solid var(--rule-strong);
     box-shadow: 0 -1px 12px rgb(15 24 40 / 0.06);
     padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   :root[data-resolved-theme="dark"] .mobilebar {
@@ -275,6 +269,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
     background: rgb(0 0 0 / 0.45);
     -webkit-backdrop-filter: blur(2px);
     backdrop-filter: blur(2px);
+    touch-action: none;
     animation: scrim-in 200ms var(--ease-out) both;
   }
 
@@ -285,7 +280,10 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
     border-top: 1px solid var(--rule-strong);
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -8px 32px rgb(0 0 0 / 0.18);
-    padding: 0.5rem 0.85rem calc(1rem + 56px + env(safe-area-inset-bottom, 0px));
+    max-height: 85dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.5rem max(0.85rem, env(safe-area-inset-right, 0px)) calc(1rem + env(safe-area-inset-bottom, 0px)) max(0.85rem, env(safe-area-inset-left, 0px));
     display: grid;
     gap: 2px;
     animation: sheet-up 260ms var(--ease-out) both;
@@ -353,7 +351,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   }
 
   .sheet__setting .switch { padding: 2px; }
-  .sheet__setting .switch button { padding: 0.3rem 0.65rem; font-size: 0.8125rem; }
+  .sheet__setting .switch button { min-width: 44px; min-height: 44px; padding: 0.3rem 0.75rem; font-size: 0.8125rem; }
 
   /* Sheet swipe-to-dismiss. Pausing (never cancelling) the open animation
      keeps a class toggle on any touch from restarting it. */
@@ -411,12 +409,19 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   * { -webkit-tap-highlight-color: transparent; }
 }
 
-/* Wordmark hit-area expansion: grow element's own rect downward to ~44px,
-   layout-neutral via padding + negative margin (masthead stays 60px). */
+/* Input font size >= 16px across all touch devices (including landscape phones & tablets) to prevent iOS Safari auto-zoom. */
+@media (pointer: coarse), (max-width: 760px) {
+  select, textarea, input:not([type="range"]) { font-size: 16px; }
+  .fav-pick-btn { min-height: 44px; }
+  .popover-menu__item .switch button { min-width: 44px; min-height: 44px; }
+}
+
+/* Wordmark hit-area: centered 44px vertical target inside the 52px masthead, preserving baseline mark alignment. */
 @media (pointer: coarse), (max-width: 760px) {
   .wordmark {
-    padding-block-end: 24px;
-    margin-block-end: -24px;
+    padding-block: 11px;
+    display: inline-flex;
+    align-items: baseline;
   }
 }
 
@@ -497,7 +502,8 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   #standings .sort-btn { padding-inline: 0.25rem; }
   #standings th:first-child .sort-btn { padding-left: 0.5rem; }
   #standings th:last-child .sort-btn { padding-right: 0.85rem; }
-  .standings .sort-btn__caret { display: none; }
+  /* Keep sort direction caret visible on phones so active sort direction is legible. */
+  .standings .sort-btn__caret { display: inline; font-size: 0.625rem; }
   .standings .pos { min-width: 0; }
   .standings .band-mark { margin-right: 0.25rem; }
   .standings .club-btn { gap: 0.35rem; }
@@ -617,7 +623,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   /* A view's panel runs edge to edge on phones (<=760px), as an app's sheet
      does: a card inside a card cost the cards in it the gutter twice over.
      Not Overview, Team, or Match: their panel is flattened away. */
-  main section:not([data-section="overview"], [data-section="team"], [data-section="match"]) .panel {
+  main section:not([data-section="overview"], [data-section="team"], [data-section="match"], [data-section="compare"], [data-section="model"], [data-section="referee"]) .panel {
     margin-inline: calc(-1 * var(--gutter));
     border-inline: 0;
     border-radius: 0;
@@ -625,7 +631,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   }
   /* Where the hero is empty, the view starts flush below the masthead. */
   body:is([data-view="overview"], [data-view="team"], [data-view="match"], [data-view="grid"], [data-view="ladder"], [data-view="compare"], [data-view="model"], [data-view="explore"], [data-view="predict"]) #content > .hero { margin-bottom: -1rem; }
-  body:is([data-view="matches"], [data-view="grid"], [data-view="ladder"], [data-view="compare"], [data-view="predict"], [data-view="explore"]:not([data-viz=""])) #content { padding-top: 0; }
+  body:is([data-view="matches"], [data-view="grid"], [data-view="ladder"], [data-view="predict"], [data-view="explore"]:not([data-viz=""])) #content { padding-top: 0; }
 }
 
 @media (max-width: 480px) {
@@ -637,7 +643,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
      maximum usable width on small phones. */
   .panel__head, .timeline { padding: 0.9rem 1rem; }
 
-  .standings .club-btn--crest .team-logo { width: 16px; height: 16px; margin-right: 0.3rem; }
+  .standings .club-btn--crest .team-logo { width: 16px; height: 16px; margin-right: 0; }
   .standings .band-mark { margin-right: 0.2rem; }
   .legend { padding: 0.8rem 1rem; }
   .fixture { padding: 0.65rem 1rem; }
@@ -731,7 +737,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 .pickbtn:hover::after, .pfield--pick:hover::after { opacity: 1; }
 .pickbtn[aria-expanded="true"]::after, .pfield--pick[aria-expanded="true"]::after { transform: translateY(0.12em) rotate(-135deg); opacity: 1; }
 .pickbtn[aria-expanded="true"], .pfield--pick[aria-expanded="true"] { color: var(--accent-ink); }
-.popover-menu--scroll { max-height: 50vh; overflow-y: auto; }
+.popover-menu--scroll { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
 /* The picker's lists sit under their half of the pill, as wide as it, each
    option's text in line with the half's own. */
 .popover-menu--picker { padding: 3px; }

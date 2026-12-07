@@ -176,6 +176,8 @@ function renderTeamView(report) {
     }
     safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, tabBody), 'exploreHub');
   };
+  const sentinel = el('div', 'team-tabs-sentinel');
+  sentinel.setAttribute('aria-hidden', 'true');
   for (const [key, label] of tabs) {
     const button = el('button', '', t(label));
     button.type = 'button';
@@ -188,9 +190,9 @@ function renderTeamView(report) {
       track('select_team_tab', { tab: key });
       for (const other of bar.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
       button.scrollIntoView({ inline: 'center', block: 'nearest' });
-      const barTop = bar.getBoundingClientRect().top;
+      const sentinelTop = sentinel.getBoundingClientRect().top;
       const mastH = document.querySelector('.masthead')?.offsetHeight || 52;
-      if (barTop < mastH + 4) window.scrollTo({ top: window.scrollY + barTop - mastH - 8, behavior: 'smooth' });
+      if (sentinelTop < mastH + 4) window.scrollTo({ top: Math.max(0, window.scrollY + sentinelTop - mastH - 8), behavior: 'smooth' });
       content.style.minHeight = `${content.offsetHeight}px`;
       drawTab();
       content.style.minHeight = '';
@@ -202,6 +204,7 @@ function renderTeamView(report) {
     });
     bar.appendChild(button);
   }
+  content.appendChild(sentinel);
   content.appendChild(bar);
   content.appendChild(tabBody);
   drawTab();

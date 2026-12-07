@@ -272,31 +272,32 @@ function shareText(p) {
 const raceColour = (index) => (index < 8 ? `var(--race-${index + 1})` : 'var(--ink-faint)');
 
 /* Touch-first SVG chart scrub helper: tap locks a point, horizontal drag scrubs
-   with axis lock while vertical drag still scrolls the page, and touch lift keeps
-   the readout pinned until a tap outside. */
+   with axis lock while vertical drag still scrolls the page, and pointercancel
+   always cleans up so vertical scrolling never leaves crosshairs/tooltips stuck. */
 function attachChartScrub(overlay, { onMove, onEnd }) {
   if (!overlay) return;
   overlay.style.touchAction = 'pan-y';
   let startX = 0;
   let startY = 0;
+  let moved = false;
   let scrubbing = false;
   let touchPinned = false;
   overlay.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch') {
       startX = event.clientX;
       startY = event.clientY;
+      moved = false;
       scrubbing = false;
-      touchPinned = true;
-      onMove(event);
     }
   });
   overlay.addEventListener('pointermove', (event) => {
     if (event.pointerType === 'touch') {
-      if (!touchPinned) return;
       const dx = Math.abs(event.clientX - startX);
       const dy = Math.abs(event.clientY - startY);
+      if (dx > 8 || dy > 8) moved = true;
       if (!scrubbing && dx > 8 && dx > dy) {
         scrubbing = true;
+        touchPinned = true;
         try { overlay.setPointerCapture(event.pointerId); } catch { /* ignore */ }
       }
       if (scrubbing) {
@@ -308,7 +309,19 @@ function attachChartScrub(overlay, { onMove, onEnd }) {
     onMove(event);
   });
   overlay.addEventListener('pointerup', (event) => {
-    if (event.pointerType === 'touch') { scrubbing = false; return; }
+    if (event.pointerType === 'touch') {
+      if (!moved && !scrubbing) {
+        touchPinned = true;
+        onMove(event);
+      }
+      scrubbing = false;
+    }
+  });
+  overlay.addEventListener('pointercancel', (event) => {
+    if (event.pointerType === 'touch') {
+      scrubbing = false;
+      if (!touchPinned) onEnd();
+    }
   });
   overlay.addEventListener('pointerleave', (event) => {
     if (event.pointerType !== 'touch') onEnd();
@@ -406,6 +419,21 @@ function chartReadoutBar(hintText) {
       bar.classList.remove('is-active');
     },
   };
+}
+
+const CLUB_CODES = {
+  'Aalesund': 'AAFK', 'Arendal': 'ARE', 'Bodø/Glimt': 'B/G', 'Brann': 'BRA', 'Bryne': 'BRY',
+  'Egersund': 'EIK', 'Fredrikstad': 'FFK', 'Grorud': 'GRO', 'HamKam': 'HAM', 'Haugesund': 'FKH',
+  'Hødd': 'HØD', 'Jerv': 'JERV', 'KFUM': 'KFUM', 'Kongsvinger': 'KIL', 'Kristiansund': 'KBK',
+  'Levanger': 'LFK', 'Lillestrøm': 'LSK', 'Lyn': 'LYN', 'Mjøndalen': 'MIF', 'Molde': 'MOL',
+  'Moss': 'MOS', 'Odd': 'ODD', 'Ranheim': 'RAN', 'Raufoss': 'RAU', 'Rosenborg': 'RBK',
+  'Sandefjord': 'SAN', 'Sandnes Ulf': 'ULF', 'Sarpsborg 08': 'S08', 'Skeid': 'SKE',
+  'Sogndal': 'SOG', 'Stabæk': 'STB', 'Start': 'STA', 'Strømmen': 'STR', 'Strømsgodset': 'SIF',
+  'Tromsdalen': 'TUIL', 'Tromsø': 'TIL', 'Ull/Kisa': 'U/K', 'Viking': 'VIK', 'Vålerenga': 'VIF',
+  'Øygarden': 'ØYG', 'Åsane': 'ÅSA',
+};
+function clubCode(name) {
+  return CLUB_CODES[name] || (String(name).match(/\p{L}/gu) || []).slice(0, 3).join('').toUpperCase();
 }
 
 const FAV_CLUB_KEY = 'elitetracker-favorite-club';

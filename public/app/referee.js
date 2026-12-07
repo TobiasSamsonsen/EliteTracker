@@ -176,7 +176,7 @@ function refPageHeader(box, ctx) {
   }
 
   if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches) {
-    setMobileDrillBar({ back: goBack, mid: el('span', 'masthead__drill-title', name), actions: [], keepPickers: false });
+    setMobileDrillBar({ back: goBack, mid: el('span', 'masthead__title', name), actions: [], keepPickers: false });
   }
 }
 
@@ -522,7 +522,9 @@ function refPageSeasons(box, { name, es, league }) {
   for (const s of his) {
     const g = svgEl('g', { class: 'ref-season-pt', tabindex: 0 });
     g.appendChild(svgEl('circle', { class: 'ref-page__me-dot', cx: xAt(s.season), cy: y(s.cardsPerMatch), r: 4.5 }));
-    svg.appendChild(svgEl('text', { class: 'tick', x: xAt(s.season), y: bottom + 16, 'text-anchor': 'middle' })).textContent = String(s.season);
+    g.appendChild(svgEl('circle', { cx: xAt(s.season), cy: y(s.cardsPerMatch), r: 18, fill: 'transparent' }));
+    const yrLabel = seasons.length > 8 && width < 420 ? `’${String(s.season).slice(-2)}` : String(s.season);
+    svg.appendChild(svgEl('text', { class: 'tick', x: xAt(s.season), y: bottom + 16, 'text-anchor': 'middle' })).textContent = yrLabel;
     const tip = t('referee.seasons.tip', { n: s.matches, c: num(s.cardsPerMatch, 1), avg: num(all.get(s.season)?.cardsPerMatch || 0, 1) });
     g.setAttribute('aria-label', `${s.season}: ${tip}`);
     attachTip(g, `<b>${s.season}</b><br>${esc(tip)}`);

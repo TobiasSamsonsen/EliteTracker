@@ -529,24 +529,26 @@ function drawTeamChart(career) {
   const surface = svgEl('rect', {
     x: pad.left, y: pad.top, width: plotWidth, height: plotHeight, fill: 'transparent',
   });
-  surface.addEventListener('pointermove', (event) => {
-    const box = chart.getBoundingClientRect();
-    const localX = (event.clientX - box.left) * (width / box.width);
-    let index = 0;
-    for (let candidate = 1; candidate < times.length; candidate += 1) {
-      if (Math.abs(x(times[candidate]) - localX) < Math.abs(x(times[index]) - localX)) index = candidate;
-    }
-    crosshair.setAttribute('x1', x(times[index]));
-    crosshair.setAttribute('x2', x(times[index]));
-    crosshair.style.opacity = '1';
-    const when = new Date(times[index]).toLocaleDateString(localeDate(), {
-      day: 'numeric', month: 'short', year: 'numeric',
-    });
-    showTooltip(event, `<b>${esc(career.team)}</b><br>${when}<br>${t('chart.rating', { n: points[index][1] })}`);
-  });
-  surface.addEventListener('pointerleave', () => {
-    crosshair.style.opacity = '0';
-    hideTooltip();
+  attachChartScrub(surface, {
+    onMove(event) {
+      const box = chart.getBoundingClientRect();
+      const localX = (event.clientX - box.left) * (width / box.width);
+      let index = 0;
+      for (let candidate = 1; candidate < times.length; candidate += 1) {
+        if (Math.abs(x(times[candidate]) - localX) < Math.abs(x(times[index]) - localX)) index = candidate;
+      }
+      crosshair.setAttribute('x1', x(times[index]));
+      crosshair.setAttribute('x2', x(times[index]));
+      crosshair.style.opacity = '1';
+      const when = new Date(times[index]).toLocaleDateString(localeDate(), {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+      showTooltip(event, `<b>${esc(career.team)}</b><br>${when}<br>${t('chart.rating', { n: points[index][1] })}`, surface);
+    },
+    onEnd() {
+      crosshair.style.opacity = '0';
+      hideTooltip();
+    },
   });
   chart.appendChild(surface);
 
@@ -593,7 +595,7 @@ function drawTeamShape(report, team, chart, boxWidth) {
   // narrow box trims it so the bands start where the rating chart's line does
   // above it; the "100%" tick hangs left into the section's own padding.
   const pad = narrow
-    ? { top: 10, right: 6, bottom: 30, left: 20 }
+    ? { top: 10, right: 6, bottom: 30, left: 38 }
     : { top: 10, right: 12, bottom: 30, left: 40 };
   const plotWidth = width - pad.left - pad.right;
   const plotHeight = height - pad.top - pad.bottom;
@@ -793,37 +795,40 @@ function attachTeamShapeCrosshair(chart, report, team, geometry) {
   const surface = svgEl('rect', {
     x: pad.left, y: pad.top, width: plotWidth, height: plotHeight, fill: 'transparent',
   });
-  surface.addEventListener('pointermove', (event) => {
-    const box = chart.getBoundingClientRect();
-    const scale = width / box.width;
-    const localX = (event.clientX - box.left) * scale;
-    let index = 0;
-    for (let candidate = 1; candidate < snapshots; candidate += 1) {
-      if (Math.abs(x(candidate) - localX) < Math.abs(x(index) - localX)) index = candidate;
-    }
+  attachChartScrub(surface, {
+    onMove(event) {
+      const box = chart.getBoundingClientRect();
+      const scale = width / box.width;
+      const localX = (event.clientX - box.left) * scale;
+      let index = 0;
+      for (let candidate = 1; candidate < snapshots; candidate += 1) {
+        if (Math.abs(x(candidate) - localX) < Math.abs(x(index) - localX)) index = candidate;
+      }
 
-    line.setAttribute('x1', x(index));
-    line.setAttribute('x2', x(index));
-    line.style.opacity = '1';
+      line.setAttribute('x1', x(index));
+      line.setAttribute('x2', x(index));
+      line.style.opacity = '1';
 
-    const probabilities = team.positions[index];
-    const best = probabilities.indexOf(Math.max(...probabilities));
-    const sum = (band) => (band ? probabilities.slice(band.first - 1, band.last).reduce((a, b) => a + b, 0) : 0);
-    const when = new Date(`${history.dates[index]}T12:00:00Z`).toLocaleDateString(localeDate(), {
-      day: 'numeric', month: 'short', year: 'numeric',
-    });
-    const played = history.matches_played[index];
+      const probabilities = team.positions[index];
+      const best = probabilities.indexOf(Math.max(...probabilities));
+      const sum = (band) => (band ? probabilities.slice(band.first - 1, band.last).reduce((a, b) => a + b, 0) : 0);
+      const when = new Date(`${history.dates[index]}T12:00:00Z`).toLocaleDateString(localeDate(), {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+      const played = history.matches_played[index];
 
-    showTooltip(
-      event,
-      `<b>${esc(team.team)}</b> · ${played === 0 ? t('shape.preseason') : when}<br>` +
-        `${t('shape.rating', { n: team.ratings[index] })} · ${t('shape.mostLikely', { n: ordinal(best + 1) })} (${pct(probabilities[best])})<br>` +
-        `${top ? `${t('shape.topN', { n: top.last, pct: pct(sum(top)) })} · ` : ''}${t('shape.bottomN', { n: count - (relegation ? relegation.first - 1 : count), pct: pct(sum(relegation)) })}`
-    );
-  });
-  surface.addEventListener('pointerleave', () => {
-    line.style.opacity = '0';
-    hideTooltip();
+      showTooltip(
+        event,
+        `<b>${esc(team.team)}</b> · ${played === 0 ? t('shape.preseason') : when}<br>` +
+          `${t('shape.rating', { n: team.ratings[index] })} · ${t('shape.mostLikely', { n: ordinal(best + 1) })} (${pct(probabilities[best])})<br>` +
+          `${top ? `${t('shape.topN', { n: top.last, pct: pct(sum(top)) })} · ` : ''}${t('shape.bottomN', { n: count - (relegation ? relegation.first - 1 : count), pct: pct(sum(relegation)) })}`,
+        surface
+      );
+    },
+    onEnd() {
+      line.style.opacity = '0';
+      hideTooltip();
+    },
   });
   chart.appendChild(surface);
 }

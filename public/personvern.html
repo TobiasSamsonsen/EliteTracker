@@ -7,11 +7,14 @@
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 <meta name="description" content="Hvilke data EliteTracker samler inn, og hvorfor.">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f4f7">
 <script>
   /* Same theme and language resolution as the front page, so choices carry over. */
   var choice = localStorage.getItem('elitetracker-theme');
   document.documentElement.dataset.resolvedTheme = choice === 'light' || choice === 'dark' ? choice
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.querySelector('meta[name=theme-color]').content =
+    document.documentElement.dataset.resolvedTheme === 'dark' ? '#0c0e12' : '#f2f4f7';
   var language = localStorage.getItem('lang') === 'en' ? 'en' : 'no';
   document.documentElement.dataset.lang = language;
   document.documentElement.lang = language === 'en' ? 'en' : 'nb';
@@ -27,10 +30,13 @@
   .privacy__top {
     position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    min-height: 48px; padding-block: 0.35rem;
+    min-height: 48px; padding-block: max(0.35rem, env(safe-area-inset-top, 0px)) 0.35rem;
     background: color-mix(in srgb, var(--paper) 90%, transparent);
     -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--rule);
+  }
+  @media (pointer: coarse), (max-width: 760px) {
+    .switch--lang button { min-height: 44px; min-width: 44px; }
   }
   .privacy__back {
     min-height: 44px; display: inline-flex; align-items: center;

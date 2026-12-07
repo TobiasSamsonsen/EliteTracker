@@ -961,12 +961,14 @@ section[data-section="overview"] > .panel {
     display: flex;
     overflow-x: auto;
     scroll-snap-type: x proximity;
-    gap: 2px;
-    padding: 0.35rem;
+    gap: 6px;
+    padding: 0.35rem 1.25rem 0.35rem 0.35rem;
     /* Snap to inside the padding: without it the first crest snapped flush
        to the strip's edge, scrolling its padding (and the pill's edge) away. */
     scroll-padding-inline: 0.35rem;
     scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
   }
   .overview-clubs::-webkit-scrollbar { display: none; }
   .overview-clubs__btn { flex: 0 0 44px; width: 44px; min-height: 44px; scroll-snap-align: start; }
@@ -997,6 +999,9 @@ section[data-section="overview"] > .panel {
     flex: 0 0 100%;
     scroll-snap-align: start;
     min-width: 0;
+  }
+  .overview__races-track:has(> :nth-child(2)) > * {
+    flex: 0 0 88%;
   }
   .overview__races-dots {
     display: flex;
@@ -1140,7 +1145,7 @@ section[data-section="overview"] > .panel {
 /* The share sheet: a dialog over a scrim, a bottom sheet on a phone. Above
    the What it takes popup (90), whose share button opens it. */
 .share-sheet { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: var(--space-4); }
-.share-sheet__scrim { position: absolute; inset: 0; background: rgb(4 8 16 / 0.6); animation: scrim-in 200ms var(--ease-out) both; }
+.share-sheet__scrim { position: absolute; inset: 0; background: rgb(4 8 16 / 0.6); touch-action: none; animation: scrim-in 200ms var(--ease-out) both; }
 .share-sheet__panel {
   position: relative;
   display: grid;
@@ -1152,6 +1157,7 @@ section[data-section="overview"] > .panel {
   max-height: calc(100vh - 2rem);
   max-height: calc(100dvh - 2rem);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-5);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -1171,7 +1177,7 @@ section[data-section="overview"] > .panel {
 .share-sheet__figure {
   display: grid;
   place-items: center;
-  width: min(100%, calc(46vh * var(--wide, 1.905)));
+  width: min(100%, calc(46dvh * var(--wide, 1.905)));
   margin: 0 auto;
   aspect-ratio: var(--ratio, 1200 / 630);
   border: 1px solid var(--rule);
@@ -1188,6 +1194,10 @@ section[data-section="overview"] > .panel {
 .share-sheet__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .share-sheet__btn {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
   padding: 0.55rem 1rem;
   border: 1px solid var(--rule);
   border-radius: 999px;
@@ -1219,18 +1229,23 @@ section[data-section="overview"] > .panel {
   font-size: 0.8125rem;
 }
 .share-sheet__panel > .sheet__grip { display: none; }
+@media (pointer: coarse), (max-width: 760px) {
+  .share-sheet__close { width: 44px; height: 44px; display: inline-grid; place-items: center; }
+}
 @media (max-width: 760px) {
   .share-sheet { place-items: end stretch; padding: 0; }
   .share-sheet__scrim { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
   .share-sheet__panel {
     width: 100%;
     border-radius: 20px 20px 0 0;
-    padding: 0.5rem var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    padding: 0.5rem max(var(--space-4), env(safe-area-inset-right, 0px)) calc(var(--space-4) + env(safe-area-inset-bottom, 0px)) max(var(--space-4), env(safe-area-inset-left, 0px));
     animation: sheet-up 260ms var(--ease-out) both;
   }
   .share-sheet.is-closing .share-sheet__panel { animation: sheet-down 170ms var(--ease-in) both; }
   .share-sheet__panel > .sheet__grip { display: block; margin: 0.15rem auto 0.2rem; }
-  .share-sheet__close { width: 44px; height: 44px; display: inline-grid; place-items: center; }
+}
+@media (max-width: 400px) {
+  .share-sheet__choices .switch button { padding-inline: 0.65rem; font-size: 0.75rem; }
 }
 /* Sammenlign's match heading with its share button at the right. */
 .compare__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

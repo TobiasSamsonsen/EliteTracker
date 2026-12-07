@@ -351,7 +351,9 @@ function matchXgCard(match, priced) {
    away side's across, each cell its chance; the final score outlined. */
 function matchGridCard(match, played, priced) {
   if (!priced) return null;
-  const card = matchCard(t('match.grid'));
+  const card = matchCard(t('match.grid'), played ? t('match.gridPlayed') : '');
+  const head = card.querySelector('.match-card__head');
+  head.classList.add('match-card__head--grid');
   const N = 6;
   const colors = matchGridColors();
   const wrap = el('div', 'match-grid');
@@ -377,7 +379,10 @@ function matchGridCard(match, played, priced) {
     });
     pick.appendChild(btn);
   }
-  card.querySelector('.match-card__head').appendChild(pick);
+  head.appendChild(pick);
+  const defaultNote = t('match.gridPre');
+  const gridNote = el('span', 'match-grid__note', defaultNote);
+  let activeCell = null;
   const max = Math.max(...priced.grid.slice(0, N).flatMap((row) => row.slice(0, N)));
   wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--away'), `${match.away} →`, 12));
   const table = el('div', 'match-grid__cells');
@@ -398,14 +403,32 @@ function matchGridCard(match, played, priced) {
       if (level > 0.3) cell.classList.add('is-mid');
       if (level > 0.7) cell.classList.add('is-strong');
       if (played && match.home_goals === i && match.away_goals === j) cell.classList.add('is-result');
-      cell.title = `${match.home} ${i}–${j} ${match.away}: ${pct(p, 1)}`;
+      const label = `${match.home} ${i}–${j} ${match.away}: ${pct(p, 1)}`;
+      cell.title = label;
+      cell.tabIndex = 0;
+      const inspect = () => {
+        if (activeCell === cell) {
+          cell.classList.remove('is-selected');
+          activeCell = null;
+          gridNote.textContent = defaultNote;
+          gridNote.classList.remove('is-active');
+          return;
+        }
+        activeCell?.classList.remove('is-selected');
+        activeCell = cell;
+        cell.classList.add('is-selected');
+        gridNote.innerHTML = `<b>${esc(match.home)} ${i}–${j} ${esc(match.away)}</b> · ${pct(p, 1)}`;
+        gridNote.classList.add('is-active');
+      };
+      cell.addEventListener('click', inspect);
+      cell.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); inspect(); } });
       table.appendChild(cell);
     }
   }
   wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--home'), `↓ ${match.home}`, 12));
   wrap.appendChild(table);
   // What the numbers are, centred under the cells.
-  wrap.appendChild(el('span', 'match-grid__note', t(played ? 'match.gridPlayed' : 'match.gridPre')));
+  wrap.appendChild(gridNote);
   // Beside the grid (under it on a phone): the five likeliest scores as a
   // ranked list, each with a bar on the likeliest's scale.
   const top = [];
@@ -614,28 +637,30 @@ function matchCompareCard(report, match, played) {
   const defence = (r) => (1 - r.defence / defenceAvg) * 100;
   const pctText = (v) => `${v > 0.5 ? '+' : v < -0.5 ? '−' : ''}${Math.abs(Math.round(v))} %`;
   const list = el('div', 'match-cmp');
-  const line = (label, hv, av, scale, text) => {
+  const line = (label, hv, av, homeShareFn, text, { signed = false } = {}) => {
     const row = el('div', 'match-cmp__row');
     row.appendChild(el('span', 'match-cmp__label', label));
-    const bars = el('div', 'match-cmp__bars');
-    for (const [v, side] of [[hv, 'home'], [av, 'away']]) {
-      const track = el('i', `match-cmp__track match-cmp__track--${side}`);
-      const fill = el('b', '');
-      fill.style.width = `${Math.max(4, Math.min(100, scale(v)))}%`;
-      track.appendChild(fill);
-      bars.appendChild(track);
-    }
-    row.append(el('span', 'match-cmp__v', text(hv)), bars, el('span', 'match-cmp__v match-cmp__v--away', text(av)));
+    const share = Math.max(12, Math.min(88, homeShareFn(hv, av) * 100));
+    const bars = el('div', 'match-cmp__bars match-cmp__bars--converge');
+    const homeFill = el('b', 'match-cmp__seg match-cmp__seg--home');
+    homeFill.style.width = `calc(${share.toFixed(1)}% - 2px)`;
+    const awayFill = el('b', 'match-cmp__seg match-cmp__seg--away');
+    awayFill.style.width = `calc(${(100 - share).toFixed(1)}% - 2px)`;
+    bars.append(homeFill, awayFill);
+    const hvEl = el('span', `match-cmp__v${signed && hv < -0.5 ? ' is-neg' : ''}`, text(hv));
+    const avEl = el('span', `match-cmp__v match-cmp__v--away${signed && av < -0.5 ? ' is-neg' : ''}`, text(av));
+    row.append(hvEl, bars, avEl);
     if (hv !== av) row.classList.add(hv > av ? 'is-home-ahead' : 'is-away-ahead');
     return row;
   };
-  const lo = Math.min(...rows.map((r) => r.rating)) - 40;
-  const hi = Math.max(...rows.map((r) => r.rating));
+  const eloShare = (h, a) => 1 / (1 + 10 ** (-(h - a) / 400));
+  const pctShare = (h, a) => 1 / (1 + Math.exp(-(h - a) / 22));
+  const ptsShare = (h, a) => (h + a > 0 ? h / (h + a) : 0.5);
   list.append(
-    line(t('match.elo'), home.rating, away.rating, (v) => ((v - lo) / (hi - lo)) * 100, (v) => String(Math.round(v))),
-    line(t('team.attack'), attack(home), attack(away), (v) => 50 + v, pctText),
-    line(t('team.defence'), defence(home), defence(away), (v) => 50 + v, pctText),
-    line(t('match.points'), home.points, away.points, (v) => (v / Math.max(home.points, away.points, 1)) * 100, (v) => String(v)));
+    line(t('match.elo'), home.rating, away.rating, eloShare, (v) => String(Math.round(v))),
+    line(t('team.attack'), attack(home), attack(away), pctShare, pctText, { signed: true }),
+    line(t('team.defence'), defence(home), defence(away), pctShare, pctText, { signed: true }),
+    line(t('match.points'), home.points, away.points, ptsShare, (v) => String(v)));
   const forms = formByTeam(played ? (report.results || []).filter((r) => r.date < match.date) : report.results);
   const formRow = el('div', 'match-cmp__row match-cmp__row--form');
   formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
@@ -720,7 +745,8 @@ function matchStakesCard(report, match, played) {
     }
     body.appendChild(row);
   }
-  if (!body.children.length) body.appendChild(el('p', 'match-card__empty', t('match.stakesNone')));
+  if (body.children.length) card.classList.add('match-stakes-card--active');
+  else body.appendChild(el('p', 'match-card__empty', t('match.stakesNone')));
   card.appendChild(body);
   return card;
 }
@@ -1223,9 +1249,12 @@ function renderMatchView() {
     matchCompareCard(report, match, played),
     matchLinksCard(report, match, played),
   ].filter(Boolean));
+  const stakesCard = matchStakesCard(report, match, played);
+  const whoCard = matchWhoCard(report, match, played);
+  const hasStakes = stakesCard?.classList.contains('match-stakes-card--active');
   side.append(...[
-    matchWhoCard(report, match, played),
-    matchStakesCard(report, match, played),
+    hasStakes ? stakesCard : whoCard,
+    hasStakes ? whoCard : stakesCard,
     matchRefereeCard(report, match, played, priced),
     matchH2hCard(match),
   ].filter(Boolean));
