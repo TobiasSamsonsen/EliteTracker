@@ -480,25 +480,13 @@ function renderMatches(report) {
   let favPage = 0;
   let favTotalPages = 1;
   if (favOnly) {
-    const allFavResults = [...(report.results || [])].filter((m) => involvesFav(m) && m.home_goals != null).sort((a, b) => a.date.localeCompare(b.date));
-    const allFavFixtures = [...(report.fixtures || [])].filter(involvesFav).sort((a, b) => a.date.localeCompare(b.date));
-    const favAll = [
-      ...allFavResults.map((match) => ({ played: true, match })),
-      ...allFavFixtures.map((match) => ({ played: false, match })),
-    ];
-    favTotalPages = Math.max(1, Math.ceil(favAll.length / MATCHES_FAV_PAGE_SIZE));
-    const firstUpIdx = favAll.findIndex((x) => !x.played);
-    const defaultPage = firstUpIdx >= 0
-      ? Math.max(0, favTotalPages - 1 - Math.floor((favAll.length - 1 - firstUpIdx) / MATCHES_FAV_PAGE_SIZE))
-      : favTotalPages - 1;
-    favPage = Math.max(0, Math.min(state.matchesFavPage != null ? state.matchesFavPage : defaultPage, favTotalPages - 1));
+    const fav = favMatchesPage(report, favId, state.matchesFavPage);
+    favPage = fav.page;
+    favTotalPages = fav.totalPages;
     state.matchesFavPage = favPage;
-    const end = favAll.length - (favTotalPages - 1 - favPage) * MATCHES_FAV_PAGE_SIZE;
-    const start = Math.max(0, end - MATCHES_FAV_PAGE_SIZE);
-    const pageSlice = favAll.slice(start, end);
-    shownFixtures = pageSlice.filter((x) => !x.played).map((x) => x.match);
-    shownResults = pageSlice.filter((x) => x.played).map((x) => x.match);
-    $('#fixture-count').textContent = t('matches.count', { played: allFavResults.length, upcoming: allFavFixtures.length });
+    shownFixtures = fav.fixtures;
+    shownResults = fav.results;
+    $('#fixture-count').textContent = t('matches.count', { played: fav.playedCount, upcoming: fav.upcomingCount });
   }
 
   const goFav = (nextPage) => () => {
@@ -599,6 +587,41 @@ function renderMatches(report) {
 
 const MATCHES_FAV_PAGE_SIZE = 8;
 let matchesSwapDir = 0;
+
+/* One page of a single club's season timeline in the Matches view. Pages run
+   oldest to newest (aligned to the end of the list), upcoming fixtures stay
+   soonest-first, and played results invert to newest-first so the match right
+   before the next fixture sits directly beneath the upcoming card. */
+function favMatchesPage(report, favId, requestedPage = null, pageSize = MATCHES_FAV_PAGE_SIZE) {
+  const involves = (m) => favId != null && (String(m.home_id) === String(favId) || String(m.away_id) === String(favId));
+  const allFavResults = [...(report.results || [])]
+    .filter((m) => involves(m) && m.home_goals != null)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const allFavFixtures = [...(report.fixtures || [])]
+    .filter(involves)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const favAll = [
+    ...allFavResults.map((match) => ({ played: true, match })),
+    ...allFavFixtures.map((match) => ({ played: false, match })),
+  ];
+  const totalPages = Math.max(1, Math.ceil(favAll.length / pageSize));
+  const firstUpIdx = favAll.findIndex((x) => !x.played);
+  const defaultPage = firstUpIdx >= 0
+    ? Math.max(0, totalPages - 1 - Math.floor((favAll.length - 1 - firstUpIdx) / pageSize))
+    : totalPages - 1;
+  const page = Math.max(0, Math.min(requestedPage != null ? requestedPage : defaultPage, totalPages - 1));
+  const end = favAll.length - (totalPages - 1 - page) * pageSize;
+  const start = Math.max(0, end - pageSize);
+  const pageSlice = favAll.slice(start, end);
+  return {
+    page,
+    totalPages,
+    playedCount: allFavResults.length,
+    upcomingCount: allFavFixtures.length,
+    fixtures: pageSlice.filter((x) => !x.played).map((x) => x.match),
+    results: pageSlice.filter((x) => x.played).map((x) => x.match).reverse(),
+  };
+}
 
 /* Matches bucketed by ISO week, weeks in the order the list first meets them. */
 function groupByWeek(matches) {
@@ -751,6 +774,6 @@ function formChipsEl(form) {
 if (typeof module !== 'undefined') {
   module.exports = {
     stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-    formByTeam, formPoints, weekStart, whatIfStages,
+    formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage,
   };
 }

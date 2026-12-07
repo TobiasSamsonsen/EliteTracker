@@ -27,7 +27,7 @@ Object.assign(globalThis, compareMod);
 
 const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-  formByTeam, formPoints, weekStart, whatIfStages,
+  formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage,
 } = require('../public/app/matches.js');
 const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
@@ -2429,4 +2429,47 @@ test('match kits: the away side changes shirt only on a clash', () => {
   assert.equal(matchKits(VALERENGA, VIKING).away, '#e5e7eb');
   assert.equal(matchKits(ROSENBORG, FREDRIKSTAD).away, '#dc2626');
   assert.deepEqual(matchKits(1, 2), { home: null, away: null });
+});
+
+test('single-club matches page inverts played results while keeping upcoming fixtures soonest-first', () => {
+  const results = Array.from({ length: 9 }, (_, i) => ({
+    date: `2026-04-${String(i + 1).padStart(2, '0')}`,
+    home_id: i % 2 === 0 ? 10 : 20,
+    away_id: i % 2 === 0 ? 20 : 10,
+    home_goals: 2,
+    away_goals: 1,
+  }));
+  // Unrelated match and unplayed result without goals should be ignored.
+  results.push({ date: '2026-04-15', home_id: 30, away_id: 40, home_goals: 1, away_goals: 0 });
+  results.push({ date: '2026-04-16', home_id: 10, away_id: 20, home_goals: null, away_goals: null });
+  const fixtures = [
+    { date: '2026-04-20', home_id: 10, away_id: 30 },
+    { date: '2026-04-25', home_id: 30, away_id: 40 },
+  ];
+  const report = { results, fixtures };
+
+  const last = favMatchesPage(report, 10, null, 8);
+  assert.equal(last.totalPages, 2);
+  assert.equal(last.page, 1);
+  assert.equal(last.playedCount, 9);
+  assert.equal(last.upcomingCount, 1);
+  assert.deepEqual(last.fixtures.map((m) => m.date), ['2026-04-20']);
+  assert.deepEqual(last.results.map((m) => m.date), [
+    '2026-04-09', '2026-04-08', '2026-04-07', '2026-04-06', '2026-04-05', '2026-04-04', '2026-04-03',
+  ]);
+
+  const earlier = favMatchesPage(report, 10, 0, 8);
+  assert.equal(earlier.page, 0);
+  assert.deepEqual(earlier.fixtures, []);
+  assert.deepEqual(earlier.results.map((m) => m.date), ['2026-04-02', '2026-04-01']);
+
+  const multiUpcoming = favMatchesPage({
+    results: results.slice(0, 2),
+    fixtures: [
+      { date: '2026-04-22', home_id: 10, away_id: 30 },
+      { date: '2026-04-18', home_id: 20, away_id: 10 },
+    ],
+  }, 10, null, 8);
+  assert.deepEqual(multiUpcoming.fixtures.map((m) => m.date), ['2026-04-18', '2026-04-22']);
+  assert.deepEqual(multiUpcoming.results.map((m) => m.date), ['2026-04-02', '2026-04-01']);
 });
