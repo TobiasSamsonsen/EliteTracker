@@ -309,6 +309,14 @@ def referee_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
     return load_referees(_referees_path(root)).get("matches", {})
 
 
+@functools.cache
+def raw_shot_table(root: Path = NORMALIZED_DIR) -> dict[str, list[list[Any]]]:
+    """match_id -> [[minute, side, xg, goal, own_goal], ...] from `data/shots.json`."""
+    from elitetracker.sources.fotmob import SHOTS_PATH, load_shots
+
+    return load_shots(Path(root).parent / SHOTS_PATH.name).get("matches", {})
+
+
 # FotMob transliterated Norwegian characters (ø -> oe, å -> aa) and shortened
 # middle names in earlier seasons; fold known variants to one canonical name.
 _REFEREE_ALIASES: dict[str, str] = {
@@ -456,8 +464,8 @@ def attack_trend(slug: str, season: int, root: Path = NORMALIZED_DIR) -> dict[st
 
 def reload_inputs() -> None:
     """Forget every input read so far: the next read takes the files as they are now."""
-    for loader in (load_slices, shot_table, referee_table, stakes_table, market_values, prior_attack_defence,
-                   season_end_rates, first_xg_seasons, match_performance):
+    for loader in (load_slices, shot_table, raw_shot_table, referee_table, stakes_table, market_values,
+                   prior_attack_defence, season_end_rates, first_xg_seasons, match_performance):
         loader.cache_clear()
 
 
@@ -736,7 +744,8 @@ def build_report(
         "attack_trend": attack_trend(spec.slug, season, root),
         "fixtures": _fixtures_payload(matches, ratings, elo_config, ad, league=slug,
                                       stakes=table_stakes.fixture_gaps(matches, lines)),
-        "results": _results_payload(matches, pre_match, era, shots=shots),
+        "results": _results_payload(matches, pre_match, era, shots=shots,
+                                    refs=referee_table(root), raw_shots=raw_shot_table(root)),
         "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
@@ -1676,10 +1685,17 @@ def rerate_payload(
 def _results_payload(
     matches: list[Match], pre_match: dict[str, tuple[float, float]] | None = None, config: EloConfig | None = None,
     *, shots: dict[str, tuple[float, ...]] | None = None,
+    refs: dict[str, dict[str, Any]] | None = None,
+    raw_shots: dict[str, list[list[Any]]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Played results; `shots` (`shot_table`) adds each match's xG where known."""
+    """Played results; `shots` (`shot_table`) adds each match's xG where known,
+    `refs` adds card counts, and `raw_shots` adds WPA `shot_swing` and `low_xg_goals`."""
+    from elitetracker.model.excitement import match_shot_drama
+
     pre_match = pre_match or {}
     shots_of = shots or {}
+    refs_of = refs or {}
+    raw_shots_of = raw_shots or {}
     config = config or EloConfig()
     payload = []
     for match in matches:
@@ -1701,12 +1717,22 @@ def _results_payload(
             result["time"] = match.time
         # Shown under the score so a rating move reads against the chances as
         # well as the result; left out where the match has no xG.
-        shots = shots_of.get(match.match_id)
-        if shots:
-            result["xg"] = [round(shots[0], 2), round(shots[1], 2)]
+        match_xg = shots_of.get(match.match_id)
+        if match_xg:
+            result["xg"] = [round(match_xg[0], 2), round(match_xg[1], 2)]
             if match.match_id in pre_match:
-                form = xg_form(*pre_match[match.match_id], shots[0], shots[1], config)
+                form = xg_form(*pre_match[match.match_id], match_xg[0], match_xg[1], config)
                 result["xg_form"] = [round(form, 2), round(-form, 2)]
+            shot_drama = match_shot_drama(raw_shots_of.get(match.match_id), (match_xg[0], match_xg[1]))
+            if shot_drama is not None:
+                result["shot_swing"] = shot_drama[0]
+                result["low_xg_goals"] = shot_drama[1]
+                result["comeback"] = shot_drama[2]
+        ref_entry = refs_of.get(match.match_id)
+        if ref_entry:
+            yellow = ref_entry.get("yellow") or [0, 0]
+            red = ref_entry.get("red") or [0, 0]
+            result["cards"] = [int(yellow[0]), int(yellow[1]), int(red[0]), int(red[1])]
         payload.append(result)
     return payload
 

@@ -654,47 +654,10 @@ const CARD_MODEL = {
   b0: 0.3839, away: 0.1253, underdog: 0.0624, club: 0.8556, drawn: 0.6554, referee: 1.3278, derby: 0.4294,
   clubHalf: 38, clubShrink: 15, refHalf: 60, refShrink: 40,
 };
-/* Rivalry ratings 0-1 (experiments/improvements/rivalries.py: 1 the biggest derby, 0.8-0.9 a named
-   derby, 0.5-0.7 regional, 0.3-0.5 nearby or historic rivals), keyed by the two club ids (public_ids.TEAM_SLUGS) in order. */
-const RIVALRY = new Map([
-  ['jerv|start', 0.8],
-  ['kfum|valerenga', 0.6],
-  ['kfum|lillestrom', 0.3],
-  ['kfum|stabaek', 0.4],
-  ['mjondalen|odd', 0.3],
-  ['mjondalen|stromsgodset', 0.9],
-  ['odd|stromsgodset', 0.4],
-  ['odd|sandefjord', 0.6],
-  ['odd|start', 0.3],
-  ['stromsgodset|valerenga', 0.3],
-  ['rosenborg|valerenga', 0.4],
-  ['hamkam|valerenga', 0.3],
-  ['lillestrom|valerenga', 1],
-  ['stabaek|valerenga', 0.5],
-  ['sandefjord|stromsgodset', 0.4],
-  ['bodo-glimt|rosenborg', 0.5],
-  ['bodo-glimt|tromso', 0.85],
-  ['bodo-glimt|molde', 0.4],
-  ['aalesund|kristiansund', 0.5],
-  ['aalesund|molde', 0.75],
-  ['fredrikstad|sarpsborg-08', 0.85],
-  ['brann|rosenborg', 0.5],
-  ['kristiansund|rosenborg', 0.4],
-  ['rosenborg|tromso', 0.3],
-  ['molde|rosenborg', 0.85],
-  ['hamkam|lillestrom', 0.5],
-  ['brann|viking', 0.9],
-  ['brann|haugesund', 0.4],
-  ['lillestrom|stabaek', 0.3],
-  ['haugesund|viking', 0.7],
-  ['bryne|viking', 0.7],
-  ['bryne|haugesund', 0.5],
-  ['kristiansund|molde', 0.6],
-]);
-function rivalry(a, b) {
-  const [x, y] = [String(a), String(b)].sort();
-  return RIVALRY.get(`${x}|${y}`) || 0;
-}
+/* Rivalry lookup shared with helpers.js (which loads before this file in the browser). */
+const _refRivalry = typeof rivalry === 'function'
+  ? rivalry
+  : (typeof require === 'function' ? require('./helpers.js').rivalry : () => 0);
 function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap, { neutral = false } = {}) {
   const M = CARD_MODEL;
   const day = String(cutoff).slice(0, 10);
@@ -724,7 +687,7 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap, { n
     return (v + shrink * priorRate) / (w + shrink);
   };
   const refFactor = (rate(refs, referee, 2 * lc, M.refShrink) / (2 * lc)) ** M.referee;
-  const riv = rivalry(homeId, awayId);
+  const riv = _refRivalry(homeId, awayId);
   const derby = Math.exp(M.derby * riv * Math.exp(-Math.abs(xpGap)));
   const side = (club, opp, away, under) => {
     const o = (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club;
@@ -777,7 +740,7 @@ function expectedCardsSeries(rows, league) {
         const r = list[k];
         const xpGap = (r.home_xpts || 0) - (r.away_xpts || 0);
         const refFactor = (rate(refs, r.referee, 2 * lc, M.refShrink) / (2 * lc)) ** M.referee;
-        const derby = Math.exp(M.derby * rivalry(r.home_id, r.away_id) * Math.exp(-Math.abs(xpGap)));
+        const derby = Math.exp(M.derby * _refRivalry(r.home_id, r.away_id) * Math.exp(-Math.abs(xpGap)));
         const side = (club, opp, away, under) => Math.exp(M.b0)
           * (rate(own, String(club), lc, M.clubShrink) / lc) ** M.club
           * (rate(drawn, String(opp), lc, M.clubShrink) / lc) ** M.drawn
@@ -994,6 +957,6 @@ if (typeof module !== 'undefined') {
     expandReferees, refereeFilter, refereeOverview, refereePairings,
     clubDisciplineRows, clubDisciplineBenchmarks, seasonDisciplineRows, refereeTeamRows, teamRefereeRows,
     refereePairingMatches, redCardImpact, varEraComparison, feistiestMatches,
-    refereeScatterLabels, expectedCards, rivalry, expectedCardsReach, cardScale,
+    refereeScatterLabels, expectedCards, rivalry: _refRivalry, expectedCardsReach, cardScale,
   };
 }

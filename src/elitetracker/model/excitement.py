@@ -1,0 +1,719 @@
+"""Match excitement scoring (V2) and all-time exciting matches payload.
+
+Display-only: nothing in the rating model or season simulation reads this.
+Mirrors the frontend V2 `scoreResult` formula in `public/app/hero-model.js` so
+weekly Match of the Week and all-time club/discover rankings stay consistent.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+from typing import Any
+
+from elitetracker.model.attack_defence import ADConfig, AttackDefence
+from elitetracker.model.backtest import walk_forward
+from elitetracker.model.career import replay, team_ids
+from elitetracker.model.elo import EloConfig
+from elitetracker.model.luck import _wpa_run
+from elitetracker.model.pricing import match_odds
+from elitetracker.model.probabilities import MatchProbabilities
+from elitetracker.model.stakes import distance as stakes_distance, lines as stakes_lines, pressure as stakes_pressure
+from elitetracker.normalize.matches import Match
+from elitetracker.public_ids import TEAM_SLUGS
+
+# Rivalry ratings 0-1 (mirrored in public/app/helpers.js and experiments/improvements/rivalries.py).
+RIVALRY: dict[tuple[str, str], float] = {
+    ("jerv", "start"): 0.8,
+    ("kfum", "valerenga"): 0.6,
+    ("kfum", "lillestrom"): 0.3,
+    ("kfum", "stabaek"): 0.4,
+    ("mjondalen", "odd"): 0.3,
+    ("mjondalen", "stromsgodset"): 0.9,
+    ("odd", "stromsgodset"): 0.4,
+    ("odd", "sandefjord"): 0.6,
+    ("odd", "start"): 0.3,
+    ("stromsgodset", "valerenga"): 0.3,
+    ("rosenborg", "valerenga"): 0.4,
+    ("hamkam", "valerenga"): 0.3,
+    ("lillestrom", "valerenga"): 1.0,
+    ("stabaek", "valerenga"): 0.5,
+    ("sandefjord", "stromsgodset"): 0.4,
+    ("bodo-glimt", "rosenborg"): 0.5,
+    ("bodo-glimt", "tromso"): 0.85,
+    ("bodo-glimt", "molde"): 0.4,
+    ("aalesund", "kristiansund"): 0.5,
+    ("aalesund", "molde"): 0.75,
+    ("fredrikstad", "sarpsborg-08"): 0.85,
+    ("brann", "rosenborg"): 0.5,
+    ("kristiansund", "rosenborg"): 0.4,
+    ("rosenborg", "tromso"): 0.3,
+    ("molde", "rosenborg"): 0.85,
+    ("hamkam", "lillestrom"): 0.5,
+    ("brann", "viking"): 0.9,
+    ("brann", "haugesund"): 0.4,
+    ("lillestrom", "stabaek"): 0.3,
+    ("haugesund", "viking"): 0.7,
+    ("bryne", "viking"): 0.7,
+    ("bryne", "haugesund"): 0.5,
+    ("kristiansund", "molde"): 0.6,
+}
+
+
+STAKE_TONE_WEIGHT: dict[str, float] = {
+    "champion": 1.0,
+    "top": 0.85,
+    "relegation": 0.78,
+    "europe": 0.70,
+    "playoff": 0.65,
+}
+SIX_POINTER_BONUS = 1.15
+
+# Empirical neutral baselines substituted when card or shot data is absent
+# (OBOS-ligaen / pre-2020) so missing sparse bonus terms do not inflate base scores.
+MISSING_CARDS_BASELINE = 0.20
+MISSING_MOMENT_BASELINE = 0.15
+MISSING_COMEBACK_BASELINE = 0.08
+MISSING_SCREAMER_BASELINE = 0.10
+
+
+def clamp01(value: float) -> float:
+    return max(0.0, min(1.0, float(value)))
+
+
+def rivalry(a: str, b: str) -> float:
+    """Rivalry rating in [0, 1] for two club ids (raw FotMob ids or public slugs)."""
+    sa = TEAM_SLUGS.get(str(a), str(a))
+    sb = TEAM_SLUGS.get(str(b), str(b))
+    pair = (sa, sb) if sa <= sb else (sb, sa)
+    return RIVALRY.get(pair, 0.0)
+
+
+def comeback_scores(shots: list[list[Any]]) -> tuple[float, float, float]:
+    """Multi-part comeback & lead-turn score in [0, 1]: `(neutral, home, away)`.
+
+    - Every equaliser adds `+0.05` (for the scoring side in team perspective).
+    - Every lead turn (flipping the leader) adds `+0.14` (for the new leader).
+    - Largest deficit overcome + winner bonus:
+      - Winning after trailing (`D >= 1`) adds a `+0.18` winner bonus.
+      - Erasing `D >= 2` adds `min(0.72, 0.24 * (D - 1))` when finishing level
+        or ahead, plus `+0.14` if the side actually turned it into a lead
+        mid-match (even if pegged back later).
+      - Erasing `D >= 2` to level mid-match before eventually losing adds half
+        credit (`0.5 * base_def`, plus `+0.07` if it briefly led).
+    """
+    h = a = 0
+    prev_leader = 0
+    eq_h = eq_a = 0
+    turn_h = turn_a = 0
+    worst_h = worst_a = 0
+    peak_after_h = peak_after_a = -999
+    for _, side, _, goal, og in shots:
+        if not goal:
+            continue
+        scorer = (1 - int(side)) if og else int(side)
+        if scorer == 0:
+            h += 1
+        else:
+            a += 1
+        d = h - a
+        if -d > worst_h:
+            worst_h = -d
+            peak_after_h = d
+        elif worst_h > 0:
+            peak_after_h = max(peak_after_h, d)
+        if d > worst_a:
+            worst_a = d
+            peak_after_a = -d
+        elif worst_a > 0:
+            peak_after_a = max(peak_after_a, -d)
+        if d == 0:
+            if scorer == 0:
+                eq_h += 1
+            else:
+                eq_a += 1
+        leader = 1 if d > 0 else (-1 if d < 0 else 0)
+        if leader != 0 and prev_leader != 0 and leader != prev_leader:
+            if leader == 1:
+                turn_h += 1
+            else:
+                turn_a += 1
+        if leader != 0:
+            prev_leader = leader
+
+    def rally_bonus(deficit: int, peak_after: int, end_diff: int) -> float:
+        if deficit <= 0:
+            return 0.0
+        winner_part = 0.18 if end_diff > 0 else 0.0
+        if deficit == 1:
+            return winner_part
+        base_def = min(0.72, 0.24 * (deficit - 1))
+        if end_diff >= 0:
+            turned = 0.14 if peak_after > 0 else 0.0
+            return base_def + turned + winner_part
+        if peak_after >= 0:
+            return 0.5 * base_def + (0.07 if peak_after > 0 else 0.0)
+        return 0.0
+
+    r_h = rally_bonus(worst_h, peak_after_h, h - a)
+    r_a = rally_bonus(worst_a, peak_after_a, a - h)
+    neutral = min(1.0, 0.05 * (eq_h + eq_a) + 0.14 * (turn_h + turn_a) + max(r_h, r_a))
+    home_cb = min(1.0, 0.05 * eq_h + 0.14 * turn_h + r_h)
+    away_cb = min(1.0, 0.05 * eq_a + 0.14 * turn_a + r_a)
+    return round(neutral, 3), round(home_cb, 3), round(away_cb, 3)
+
+
+def match_shot_drama(
+    shots: list[list[Any]] | None,
+    xg_pair: tuple[float, float] | None,
+) -> tuple[float, list[float], float] | None:
+    """Return `(shot_swing, low_xg_goals, comeback)` for a match with shot data.
+
+    `shot_swing` is the largest absolute WPA expected-points swing among
+    notable shots (`>= 0.45 xP`, `0.0` when shots exist with no large swing).
+    `low_xg_goals` lists non-own-goal goals with `0 < xG < 0.08`, sorted ascending.
+    `comeback` is the neutral comeback/lead-turn score in `[0, 1]`.
+    Returns `None` when shot data or match xG is unavailable.
+    """
+    if not shots or not xg_pair:
+        return None
+    _, _, swings = _wpa_run(shots, xg_pair[0], xg_pair[1], (1.0, 1.0))
+    shot_swing = round(max((abs(float(s[5])) for s in swings), default=0.0), 2)
+    low_xg_goals = sorted(
+        round(float(xg), 3)
+        for _, _, xg, goal, og in shots
+        if goal and not og and xg is not None and 0.0 < float(xg) < 0.08
+    )
+    neutral_cb, _, _ = comeback_scores(shots)
+    return shot_swing, low_xg_goals, neutral_cb
+
+
+def card_drama(cards: tuple[int, int, int, int] | list[int]) -> float:
+    """Card drama in [0, 1] from `(home_y, away_y, home_r, away_r)`."""
+    hy, ay, hr, ar = cards
+    return clamp01((hy + ay + 3 * (hr + ar) - 2) / 6.0)
+
+
+def moment_score(shot_swing: float) -> float:
+    """Peak shot-swing drama in [0, 1] from `max(|swing|)` in expected points."""
+    return clamp01((shot_swing - 0.45) / 1.20)
+
+
+def screamer_score(low_xg_goals: list[float]) -> float:
+    """Low-xG screamer bonus in [0, 1] from non-own-goal goals under 0.08 xG."""
+    return min(1.0, sum(clamp01((0.08 - xg) / 0.06) for xg in low_xg_goals))
+
+
+def _last_goal_scorer(shots: list[list[Any]] | None) -> int | None:
+    """Return `0` if home scored the final goal, `1` if away did, else `None`."""
+    if not shots:
+        return None
+    last: int | None = None
+    for _, side, _, goal, og in shots:
+        if goal:
+            last = (1 - int(side)) if og else int(side)
+    return last
+
+
+def score_historical_match(
+    home_goals: int,
+    away_goals: int,
+    probs: MatchProbabilities,
+    grid: list[list[float]],
+    *,
+    xg_pair: tuple[float, float] | None = None,
+    stakes_val: float = 0.0,
+    impact_val: float | None = None,
+    quality: float = 0.5,
+    derby: float = 0.0,
+    cards: tuple[int, int, int, int] | list[int] | None = None,
+    shot_swing: float | None = None,
+    low_xg_goals: list[float] | None = None,
+    comeback: float | None = None,
+    home_comeback: float | None = None,
+    away_comeback: float | None = None,
+    last_scorer: int | None = None,
+) -> tuple[float, float | None, float | None]:
+    """V2 post-match excitement score: `(neutral, home_positive, away_positive)`.
+
+    Team-positive scores are `None` for losses and for draws where the club was
+    a clear favourite (`team_win > opp_win + 0.10`), and only award shock credit
+    for upsets in that club's favour.
+    """
+    diff = home_goals - away_goals
+    margin = abs(diff)
+    tot_goals = home_goals + away_goals
+
+    goals_tight = clamp01(1.0 - margin / 3.0)
+    xg_tight = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5) if xg_pair else goals_tight
+    tight = (goals_tight + xg_tight) / 2.0
+    if tot_goals == 0:
+        tight *= 0.45
+
+    drama = 0.5 * (min(tot_goals, 6) / 6.0) + 0.5 * (min(min(home_goals, away_goals), 3) / 3.0)
+    chances = clamp01((xg_pair[0] + xg_pair[1] - 2.0) / 3.0) if xg_pair else 0.0
+
+    margin_tail = 0.0
+    goal_tail = 0.0
+    cap_goals = min(tot_goals, 16)
+    for i, row in enumerate(grid):
+        for j, p in enumerate(row):
+            d = i - j
+            if (diff > 0 and d >= diff) or (diff < 0 and d <= diff) or (diff == 0 and d == 0):
+                margin_tail += p
+            if i + j >= cap_goals:
+                goal_tail += p
+
+    fav_win = max(probs.home_win, probs.away_win)
+    if diff == 0:
+        upset = clamp01((fav_win - 0.50) / 0.35)
+        win_p = 0.5
+    else:
+        win_p = probs.home_win if diff > 0 else probs.away_win
+        upset = clamp01((0.40 - win_p) / 0.30) if win_p < fav_win else 0.0
+
+    thrashing = clamp01(-math.log10(max(margin_tail, 1e-6)) / 2.5) * (1.0 - 0.6 * win_p) if margin >= 2 else 0.0
+    freak = clamp01(-math.log10(max(goal_tail, 1e-6)) / 3.0) if tot_goals >= 7 else 0.0
+    shock = max(upset, thrashing, freak)
+
+    c_val = card_drama(cards) if cards is not None else MISSING_CARDS_BASELINE
+    m_val = moment_score(shot_swing) if shot_swing is not None else (0.05 if tot_goals == 0 else MISSING_MOMENT_BASELINE)
+    s_val = screamer_score(low_xg_goals or []) if shot_swing is not None else (0.0 if tot_goals == 0 else MISSING_SCREAMER_BASELINE)
+
+    imp_val = stakes_val if impact_val is None else impact_val
+    cb_default = 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE
+
+    def combine(shock_val: float, cb_val: float | None) -> float:
+        cb_score = clamp01(cb_val) if cb_val is not None else cb_default
+        return (
+            0.13 * stakes_val
+            + 0.10 * imp_val
+            + 0.12 * tight
+            + 0.13 * drama
+            + 0.05 * chances
+            + 0.12 * shock_val
+            + 0.06 * quality
+            + 0.05 * derby
+            + 0.06 * c_val
+            + 0.06 * m_val
+            + 0.09 * cb_score
+            + 0.03 * s_val
+        )
+
+    neutral = round(combine(shock, comeback), 3)
+
+    def team_positive(is_home: bool, gf: int, ga: int, team_win: float, opp_win: float, team_cb: float | None) -> float | None:
+        if gf < ga:
+            return None
+        if gf == ga:
+            if team_win > opp_win + 0.10:
+                return None
+            if last_scorer is not None:
+                # Exclude blown leads: a draw is only positive when this club
+                # scored the equaliser to salvage the point.
+                if last_scorer != (0 if is_home else 1):
+                    return None
+            elif opp_win < team_win + 0.15:
+                return None
+        if gf > ga:
+            upset_for = clamp01((0.40 - team_win) / 0.30) if team_win < fav_win else 0.0
+            team_shock = max(upset_for, thrashing, freak)
+        else:
+            upset_for = clamp01((opp_win - 0.50) / 0.35)
+            team_shock = max(upset_for, freak)
+        return round(combine(team_shock, team_cb), 3)
+
+    home_pos = team_positive(
+        True, home_goals, away_goals, probs.home_win, probs.away_win,
+        home_comeback if home_comeback is not None else comeback,
+    )
+    away_pos = team_positive(
+        False, away_goals, home_goals, probs.away_win, probs.home_win,
+        away_comeback if away_comeback is not None else comeback,
+    )
+    return neutral, home_pos, away_pos
+
+
+def _weighted_cuts(bands: tuple[Any, ...], n_clubs: int) -> list[tuple[int, float]]:
+    """Boundary cut positions with their highest band-tone weight."""
+    by_cut: dict[int, float] = {}
+    for band in bands:
+        w = STAKE_TONE_WEIGHT.get(getattr(band, "tone", ""), 0.70)
+        for pos in (band.first - 1, band.last):
+            if 1 <= pos < n_clubs:
+                by_cut[pos] = max(by_cut.get(pos, 0.0), w)
+    return sorted(by_cut.items())
+
+
+def _season_stakes_proxy(matches: list[Match], weighted_cuts: list[tuple[int, float]]) -> dict[str, float]:
+    """Historical stakes proxy in [0, 1] per played match of one league season.
+
+    Uses the live table immediately before each matchday's date: tone-weighted
+    table-line pressure of both sides (`model.stakes.pressure`), with a 1.15x
+    six-pointer bonus when both clubs press against the same cut, ramped by
+    season progress so late-season title/relegation deciders score up to 1.0.
+    """
+    clubs = sorted({t for m in matches for t in team_ids(m)})
+    if len(clubs) < 2 or not weighted_cuts:
+        return {}
+    max_cut = max(b for b, _ in weighted_cuts)
+    rounds = 2 * (len(clubs) - 1)
+    points = {c: 0 for c in clubs}
+    played = {c: 0 for c in clubs}
+    by_date: dict[str, list[Match]] = {}
+    for m in sorted((x for x in matches if x.played), key=Match.sort_key):
+        by_date.setdefault(m.date, []).append(m)
+
+    out: dict[str, float] = {}
+    for _, day_matches in sorted(by_date.items()):
+        ranked = sorted(points.values(), reverse=True)
+        if len(ranked) > max_cut:
+            for m in day_matches:
+                hid, aid = team_ids(m)
+                avg_played = (played.get(hid, 0) + played.get(aid, 0)) / 2.0
+                progress = clamp01((avg_played / max(1, rounds) - 0.35) / 0.50)
+                if progress > 0.0 and hid in points and aid in points:
+                    vh, ch = max(
+                        (stakes_pressure(stakes_distance(points[hid], ranked[b - 1], ranked[b]), rounds - played[hid]) * w, b)
+                        for b, w in weighted_cuts
+                    )
+                    va, ca = max(
+                        (stakes_pressure(stakes_distance(points[aid], ranked[b - 1], ranked[b]), rounds - played[aid]) * w, b)
+                        for b, w in weighted_cuts
+                    )
+                    avg_p = (vh + va) / 2.0
+                    if ch == ca:
+                        avg_p *= SIX_POINTER_BONUS
+                    out[m.match_id] = clamp01(avg_p * progress)
+                else:
+                    out[m.match_id] = 0.0
+        for m in day_matches:
+            hid, aid = team_ids(m)
+            played[hid] = played.get(hid, 0) + 1
+            played[aid] = played.get(aid, 0) + 1
+            if m.home_goals > m.away_goals:
+                points[hid] = points.get(hid, 0) + 3
+            elif m.home_goals < m.away_goals:
+                points[aid] = points.get(aid, 0) + 3
+            else:
+                points[hid] = points.get(hid, 0) + 1
+                points[aid] = points.get(aid, 0) + 1
+    return out
+
+
+def _combine_pair(values: list[float]) -> float:
+    """Combine up to two clubs' values as `max + 0.5 * second` so a single-club
+    late title/relegation match is not halved against a two-club ceiling."""
+    if not values:
+        return 0.0
+    ordered = sorted(values, reverse=True)
+    return ordered[0] + (0.5 * ordered[1] if len(ordered) > 1 else 0.0)
+
+
+def _load_eve_stakes(
+    data_root: Path,
+    slices: list[Any],
+    probs_by_mid: dict[str, MatchProbabilities],
+    reports_dir: Path | None,
+) -> dict[str, tuple[float, float]]:
+    """Load exact Monte Carlo `(expected_stakes, actual_impact)` per played match
+    from precomputed rewound `report-<season>-<date>.json` files on disk."""
+    if reports_dir is None or not reports_dir.is_dir():
+        return {}
+    from elitetracker.pipeline import SEED_SEASON
+    from elitetracker.public_ids import id_map
+
+    pub_to_raw = {v: k for k, v in id_map(data_root).items()}
+
+    def norm(x: Any) -> str:
+        s = str(x)
+        return pub_to_raw.get(s, s)
+
+    by_season: dict[int, list[tuple[str, Match]]] = {}
+    for sl in slices:
+        if sl.season <= SEED_SEASON:
+            continue
+        for m in sl.matches:
+            if m.played and m.match_id in probs_by_mid:
+                by_season.setdefault(sl.season, []).append((sl.league, m))
+
+    out: dict[str, tuple[float, float]] = {}
+    for season, items in sorted(by_season.items()):
+        prefix = f"report-{season}-"
+        avail = sorted(p.name[len(prefix):-5] for p in reports_dir.glob(f"{prefix}*.json"))
+        if not avail:
+            continue
+        by_eve: dict[str, list[tuple[str, Match]]] = {}
+        for slug, m in items:
+            eve = None
+            for d in avail:
+                if d < m.date:
+                    eve = d
+                else:
+                    break
+            if eve:
+                by_eve.setdefault(eve, []).append((slug, m))
+        for eve, group in by_eve.items():
+            try:
+                doc = json.loads((reports_dir / f"{prefix}{eve}.json").read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            for slug in ("eliteserien", "obosligaen"):
+                sub = [m for s, m in group if s == slug]
+                rep_lg = doc.get(slug) if isinstance(doc, dict) else None
+                if not sub or not isinstance(rep_lg, dict):
+                    continue
+                target_mids = {m.match_id for m in sub}
+                direct_by_mid: dict[str, list[dict[str, Any]]] = {}
+                for e in (rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or []):
+                    mid = norm(e["match_id"])
+                    if mid in target_mids:
+                        direct_by_mid.setdefault(mid, []).append(e)
+                rw_by_mid: dict[str, list[dict[str, Any]]] = {}
+                for e in rep_lg.get("rival_watch") or []:
+                    mid = norm(e["match_id"])
+                    if mid in target_mids:
+                        rw_by_mid.setdefault(mid, []).append(e)
+
+                for m in sub:
+                    probs = probs_by_mid[m.match_id]
+                    home_id, _ = team_ids(m)
+                    outcome = "home_win" if m.home_goals > m.away_goals else "away_win" if m.home_goals < m.away_goals else "draw"
+                    per_exp: dict[str, float] = {}
+                    per_real: dict[str, float] = {}
+                    band_by: dict[str, str] = {}
+                    covered: set[str] = set()
+                    for e in direct_by_mid.get(m.match_id, []):
+                        tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
+                        tid = norm(e["team_id"])
+                        covered.add(e.get("band_label", ""))
+                        is_home = tid == home_id
+                        p_win = probs.home_win if is_home else probs.away_win
+                        p_loss = probs.away_win if is_home else probs.home_win
+                        p_draw = probs.draw
+                        rel = e.get("band_tone") == "relegation"
+                        p_after_win = e["p_unfavourable"] if rel else e["p_favourable"]
+                        p_after_loss = e["p_favourable"] if rel else e["p_unfavourable"]
+                        base = e["p_baseline"]
+                        p_after_draw = e["p_draw"] if e.get("p_draw") is not None else base
+                        exp_d = (
+                            p_win * abs(p_after_win - base)
+                            + p_draw * abs(p_after_draw - base)
+                            + p_loss * abs(p_after_loss - base)
+                        ) * tw
+                        if exp_d > per_exp.get(tid, 0.0):
+                            per_exp[tid] = exp_d
+                            band_by[tid] = e.get("band_label", "")
+                        won = None if outcome == "draw" else ((outcome == "home_win") == is_home)
+                        p_act = p_after_draw if won is None else (p_after_win if won else p_after_loss)
+                        per_real[tid] = max(per_real.get(tid, 0.0), abs(p_act - base) * tw)
+
+                    rw_exp: dict[str, float] = {}
+                    rw_real: dict[str, float] = {}
+                    out_key = {"home_win": "p_home_win", "draw": "p_draw", "away_win": "p_away_win"}[outcome]
+                    for e in rw_by_mid.get(m.match_id, []):
+                        if e.get("band_label", "") in covered:
+                            continue
+                        tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
+                        tid = norm(e["team_id"])
+                        base = e["p_baseline"]
+                        p_h = e.get("p_home_win", base)
+                        p_d = e.get("p_draw") if e.get("p_draw") is not None else base
+                        p_a = e.get("p_away_win", base)
+                        ed = (probs.home_win * abs(p_h - base) + probs.draw * abs(p_d - base) + probs.away_win * abs(p_a - base)) * tw
+                        rw_exp[tid] = max(rw_exp.get(tid, 0.0), ed)
+                        if e.get(out_key) is not None:
+                            rw_real[tid] = max(rw_real.get(tid, 0.0), abs(e[out_key] - base) * tw)
+
+                    exp_tot = _combine_pair(list(per_exp.values()))
+                    labels = list(band_by.values())
+                    if len(labels) == 2 and labels[0] == labels[1]:
+                        exp_tot *= SIX_POINTER_BONUS
+                    exp_tot += min(0.08, 0.5 * sum(rw_exp.values()))
+
+                    real_tot = _combine_pair(list(per_real.values())) + min(0.08, 0.5 * sum(rw_real.values()))
+                    out[m.match_id] = (min(1.0, exp_tot / 0.22), min(1.0, real_tot / 0.25))
+    return out
+
+
+def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | None = None) -> dict[str, Any]:
+    """All-time scored matches (`exciting-matches.json`) for Team History and Discover.
+
+    Compact row format:
+    [match_id, date, season, league_idx, round, home_id, away_id, hg, ag,
+     score, home_pos_score, away_pos_score,
+     home_xg, away_xg, yellows, reds, shot_swing, low_xg_count, derby].
+    """
+    from elitetracker.pipeline import (
+        LEAGUE_SPECS,
+        NORMALIZED_DIR,
+        SEED_SEASON,
+        bands_for,
+        load_slices,
+        market_values,
+        playoff_played,
+        raw_shot_table,
+        red_table,
+        referee_table,
+        seed_ratings,
+        shot_table,
+        stakes_table,
+    )
+
+    data_root = root or NORMALIZED_DIR
+    leagues = ["eliteserien", "obosligaen"]
+    league_index = {slug: i for i, slug in enumerate(leagues)}
+
+    slices = load_slices(data_root)
+    if not slices:
+        return {"leagues": leagues, "teams": {}, "matches": []}
+    try:
+        seeds = {team_id: seed.rating for team_id, seed in seed_ratings(data_root).items()}
+    except FileNotFoundError:
+        return {"leagues": leagues, "teams": {}, "matches": []}
+    shots = shot_table(data_root)
+    values = market_values(data_root)
+    stakes = stakes_table(data_root)
+    playoffs = playoff_played(data_root)
+    reds = red_table(data_root)
+    refs = referee_table(data_root)
+    raw_shots = raw_shot_table(data_root)
+
+    # Historical table-pressure stakes proxy & (season, league) metadata per match.
+    hist_stakes: dict[str, float] = {}
+    slice_meta: dict[str, tuple[int, str]] = {}
+    for sl in slices:
+        if sl.season <= SEED_SEASON:
+            continue
+        spec = LEAGUE_SPECS.get(sl.league)
+        n_clubs = len({t for m in sl.matches for t in team_ids(m)})
+        cuts = _weighted_cuts(bands_for(spec, sl.season, data_root), n_clubs) if spec else []
+        hist_stakes.update(_season_stakes_proxy(sl.matches, cuts))
+        for m in sl.matches:
+            if m.played:
+                slice_meta[m.match_id] = (sl.season, sl.league)
+
+    # Walk-forward Elo predictions & pre-match ratings across all seasons.
+    elo_card = walk_forward(
+        slices, seeds, EloConfig(), score_from_season=SEED_SEASON + 1,
+        name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs,
+    )
+    pre_elo: dict[str, tuple[float, float]] = {}
+    season_ratings: dict[tuple[int, str], list[float]] = {}
+    for season, _, _, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
+        if season <= SEED_SEASON:
+            continue
+        for match, (hr, ar) in played_pairs:
+            pre_elo[match.match_id] = (hr, ar)
+            meta = slice_meta.get(match.match_id)
+            if meta:
+                season_ratings.setdefault(meta, []).extend((hr, ar))
+
+    # Division Elo bounds (6th-94th percentile proxy) per (season, league).
+    elo_bounds: dict[tuple[int, str], tuple[float, float]] = {}
+    for key, vals in season_ratings.items():
+        svals = sorted(vals)
+        n = len(svals)
+        lo = svals[max(0, int(0.06 * n))] if n else 1400.0
+        hi = svals[min(n - 1, int(0.94 * n))] if n else 1800.0
+        elo_bounds[key] = (lo, hi)
+
+    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds)
+    teams: dict[str, str] = {}
+    all_played = sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key)
+
+    # Pass 1: walk-forward pricing so we have exact pre-match odds & grids for every match.
+    priced_items: list[tuple[Match, int, str, Any]] = []
+    probs_by_mid: dict[str, MatchProbabilities] = {}
+    for match in all_played:
+        if match.match_id in elo_card.predictions and match.match_id in slice_meta:
+            season, slug = slice_meta[match.match_id]
+            priced = match_odds(elo_card.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0))
+            priced_items.append((match, season, slug, priced))
+            probs_by_mid[match.match_id] = priced.odds
+        ad.observe(match)
+
+    # Load exact Monte Carlo (expected_stakes, actual_impact) from rewound eve reports when available.
+    mc_stakes = _load_eve_stakes(data_root, slices, probs_by_mid, reports_dir)
+
+    rows: list[list[Any]] = []
+    for match, season, slug, priced in priced_items:
+        home_id, away_id = team_ids(match)
+        teams[home_id] = match.home
+        teams[away_id] = match.away
+
+        hr, ar = pre_elo.get(match.match_id, (1500.0, 1500.0))
+        lo, hi = elo_bounds.get((season, slug), (1400.0, 1800.0))
+        quality = clamp01(((hr + ar) / 2.0 - lo) / (hi - lo)) if hi > lo else 0.5
+        derby = rivalry(home_id, away_id)
+
+        xg = shots.get(match.match_id)
+        xg_pair = (xg[0], xg[1]) if xg else None
+
+        ref_entry = refs.get(match.match_id)
+        cards: tuple[int, int, int, int] | None = None
+        if ref_entry:
+            y = ref_entry.get("yellow") or [0, 0]
+            r = ref_entry.get("red") or [0, 0]
+            cards = (int(y[0]), int(y[1]), int(r[0]), int(r[1]))
+
+        m_shots = raw_shots.get(match.match_id)
+        shot_drama = match_shot_drama(m_shots, xg_pair)
+        shot_swing = shot_drama[0] if shot_drama is not None else None
+        low_xg_goals = shot_drama[1] if shot_drama is not None else None
+        neutral_cb, home_cb, away_cb = (
+            comeback_scores(m_shots) if shot_drama is not None and m_shots else (None, None, None)
+        )
+
+        if match.match_id in mc_stakes:
+            stk_val, imp_val = mc_stakes[match.match_id]
+        else:
+            stk_val = hist_stakes.get(match.match_id, 0.0)
+            imp_val = stk_val
+
+        neutral, home_pos, away_pos = score_historical_match(
+            match.home_goals,
+            match.away_goals,
+            priced.odds,
+            priced.grid,
+            xg_pair=xg_pair,
+            stakes_val=stk_val,
+            impact_val=imp_val,
+            quality=quality,
+            derby=derby,
+            cards=cards,
+            shot_swing=shot_swing,
+            low_xg_goals=low_xg_goals,
+            comeback=neutral_cb,
+            home_comeback=home_cb,
+            away_comeback=away_cb,
+            last_scorer=_last_goal_scorer(m_shots),
+        )
+        rows.append([
+            match.match_id,
+            match.date,
+            season,
+            league_index.get(slug, 0),
+            match.round,
+            home_id,
+            away_id,
+            match.home_goals,
+            match.away_goals,
+            neutral,
+            home_pos,
+            away_pos,
+            round(xg_pair[0], 2) if xg_pair else None,
+            round(xg_pair[1], 2) if xg_pair else None,
+            (cards[0] + cards[1]) if cards is not None else None,
+            (cards[2] + cards[3]) if cards is not None else None,
+            shot_swing,
+            len(low_xg_goals) if low_xg_goals is not None else None,
+            round(derby, 2),
+            round(neutral_cb, 2) if neutral_cb is not None else None,
+            round(home_cb, 2) if home_cb is not None else None,
+            round(away_cb, 2) if away_cb is not None else None,
+        ])
+
+    rows.sort(key=lambda r: (-r[9], r[1] != "", -int(r[1].replace("-", "")) if r[1] else 0, str(r[0])))
+    return {"leagues": leagues, "teams": teams, "matches": rows}

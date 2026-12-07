@@ -314,6 +314,23 @@ def _stat_pair(value: Any) -> list[int] | None:
     return out
 
 
+def _parse_attendance(info: dict[str, Any]) -> int | None:
+    """Parse match attendance (sold tickets / announced crowd) from FotMob's infoBox."""
+    raw = info.get("Attendance")
+    if isinstance(raw, dict):
+        raw = raw.get("value") if raw.get("value") is not None else raw.get("text")
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        val = int(raw)
+        return val if val > 0 else None
+    digits = str(raw).replace(",", "").replace(" ", "").replace("\u00a0", "").strip()
+    if digits.isdigit():
+        val = int(digits)
+        return val if val > 0 else None
+    return None
+
+
 def parse_match_referee(data: dict[str, Any]) -> dict[str, Any] | None:
     """Extract referee, card counts and fouls from one matchDetails payload.
 
@@ -366,6 +383,9 @@ def parse_match_referee(data: dict[str, Any]) -> dict[str, Any] | None:
         "red": found_stats.get("red_cards", ev_red),
         "fouls": found_stats.get("fouls"),
     }
+    attendance = _parse_attendance(info)
+    if attendance is not None:
+        entry["attendance"] = attendance
     # For the referee pages (display only): penalties taken, from the shot map (a penalty is a shot
     # with situation "Penalty"; one awarded and not taken is not there), and every card's minute as
     # [minute, side, "Y" or "R"] -- kept only when the events give every card a minute.

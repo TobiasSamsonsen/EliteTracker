@@ -242,6 +242,14 @@ def test_parse_match_referee_keeps_penalties_taken_and_card_minutes():
     entry = parse_match_referee(payload)
     assert entry["penalties"] == [1, 1]
     assert entry["cards_at"] == [[23, 0, "Y"], [88, 1, "R"]]
+
+    # Attendance parsing from infoBox (int, formatted string, dict, or absent)
+    payload["content"]["matchFacts"]["infoBox"]["Attendance"] = {"text": "15,420"}
+    assert parse_match_referee(payload)["attendance"] == 15420
+    payload["content"]["matchFacts"]["infoBox"]["Attendance"] = "8 270"
+    assert parse_match_referee(payload)["attendance"] == 8270
+    payload["content"]["matchFacts"]["infoBox"]["Attendance"] = 0
+    assert "attendance" not in parse_match_referee(payload)
     # A card without a minute: the minutes are not kept at all.
     payload["content"]["matchFacts"]["events"]["events"].append({"type": "Card", "card": "Yellow", "isHome": True})
     assert "cards_at" not in parse_match_referee(payload)

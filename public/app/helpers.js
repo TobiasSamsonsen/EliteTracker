@@ -473,6 +473,49 @@ function isFavoriteClub(teamId) {
   return Boolean(fav && String(fav) === String(teamId));
 }
 
+/* Rivalry ratings 0-1 (experiments/improvements/rivalries.py: 1 the biggest derby, 0.8-0.9 a named
+   derby, 0.5-0.7 regional, 0.3-0.5 nearby or historic rivals), keyed by the two club ids (public_ids.TEAM_SLUGS) in order. */
+const RIVALRY = new Map([
+  ['jerv|start', 0.8],
+  ['kfum|valerenga', 0.6],
+  ['kfum|lillestrom', 0.3],
+  ['kfum|stabaek', 0.4],
+  ['mjondalen|odd', 0.3],
+  ['mjondalen|stromsgodset', 0.9],
+  ['odd|stromsgodset', 0.4],
+  ['odd|sandefjord', 0.6],
+  ['odd|start', 0.3],
+  ['stromsgodset|valerenga', 0.3],
+  ['rosenborg|valerenga', 0.4],
+  ['hamkam|valerenga', 0.3],
+  ['lillestrom|valerenga', 1],
+  ['stabaek|valerenga', 0.5],
+  ['sandefjord|stromsgodset', 0.4],
+  ['bodo-glimt|rosenborg', 0.5],
+  ['bodo-glimt|tromso', 0.85],
+  ['bodo-glimt|molde', 0.4],
+  ['aalesund|kristiansund', 0.5],
+  ['aalesund|molde', 0.75],
+  ['fredrikstad|sarpsborg-08', 0.85],
+  ['brann|rosenborg', 0.5],
+  ['kristiansund|rosenborg', 0.4],
+  ['rosenborg|tromso', 0.3],
+  ['molde|rosenborg', 0.85],
+  ['hamkam|lillestrom', 0.5],
+  ['brann|viking', 0.9],
+  ['brann|haugesund', 0.4],
+  ['lillestrom|stabaek', 0.3],
+  ['haugesund|viking', 0.7],
+  ['bryne|viking', 0.7],
+  ['bryne|haugesund', 0.5],
+  ['kristiansund|molde', 0.6],
+]);
+
+function rivalry(a, b) {
+  const [x, y] = [String(a), String(b)].sort();
+  return RIVALRY.get(`${x}|${y}`) || 0;
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,
@@ -480,6 +523,7 @@ if (typeof module !== 'undefined') {
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,
+    RIVALRY, rivalry,
     FAV_CLUB_KEY, getFavoriteClub, setFavoriteClub, isFavoriteClub,
   };
 }

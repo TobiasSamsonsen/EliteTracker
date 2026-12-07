@@ -49,14 +49,23 @@ function overviewRound(report) {
 }
 
 /* The match of the round most worth watching by the live report alone: the
-   fallback while the match of the week's eve loads (`weekMatch`). */
+   fallback while the match of the week's eve loads (`weekMatch`), aligned to
+   `matchesTimeline` so the settled card does not swap on load. */
 function overviewKeyMatch(report) {
+  if (typeof matchesTimeline === 'function') {
+    const { timeline, weeks, byWeek, index } = matchesTimeline(report, null);
+    if (timeline.length) {
+      const items = byWeek.get(weeks[index]) || [];
+      const upcoming = items.filter((item) => !item.played).map((item) => item.match);
+      if (upcoming.length) return pickFixture(report, upcoming);
+    }
+  }
   const upcoming = [...(report.fixtures || [])]
     .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
   if (!upcoming.length) return null;
   const week = isoWeek(upcoming[0].date);
   const round = upcoming.filter((fixture) => isoWeek(fixture.date) === week);
-  return scoreFixtures(report, round).reduce((a, b) => (b.score > a.score ? b : a)).fixture;
+  return pickFixture(report, round);
 }
 
 /* The division as it stood before the round now being played (the latest

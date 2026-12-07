@@ -129,6 +129,33 @@ Ordered by how much I would do them first. The top five are marked.
     hero ("Start and Kristiansund are the likeliest to go down, 92 % and 82 %"),
     and captions in plain words under charts ("eight in ten seasons: 69 to 74").
     Both languages. Size S.
+15. **Discover: Most entertaining matches of all time.** A dedicated Explore /
+    Discover view built directly on `/data/exciting-matches.json` (all played
+    matches from 2015 onward scored with Match of the Week V2). Filters by
+    division (Eliteserien, OBOS-ligaen, or both), season or all-time, club
+    (with Neutral vs For-club positive toggle), derby-only, red-card drama, and
+    late shot-swing moments / screamers; every row opens the Match View via
+    `openMeeting`. Data payload is already built; frontend view is Size M.
+16. **Backfill cards, shots & attendance for OBOS-ligaen and historical Eliteserien.**
+    Polite opt-in FotMob match-details backfill (plus extending `refresh` to OBOS
+    match details) so `data/referees.json` and `data/shots.json` cover OBOS-ligaen,
+    2015–2019 Eliteserien, and historical match attendance (`infoBox.Attendance`,
+    already captured for new matches from 2026-12-07 onward) natively — replacing
+    the neutral baselines in Match of the Week V2, Team Exciting Matches, Luck,
+    and Referee views, and enabling an optional attendance / fill-rate atmosphere
+    signal in the excitement scorer once historical coverage is complete. Size M.
+17. **Most exciting seasons & most exciting teams.** Aggregate stats built
+    directly on `/data/exciting-matches.json` (ceiling-anchored FotMob
+    `1.0–10.0` scale, `T10 = 0.750`) — either as tabs inside the Discover view
+    (#15) or a dedicated Explore tool, requiring no extra backend payload:
+    - **Seasons (`league × season`, 2015 onward):** mean/median match rating,
+      count & share of `8.0+` great matches and `9.0+` classics, share of
+      `< 5.5` quiet games, comebacks/screamers/red cards, and each season's
+      top-rated match (opening Match View).
+    - **Teams (all-time with minimum-matches filter + single-season view):**
+      clubs ranked by average neutral rating and `For club` positive rating,
+      `8.0+` thriller rate, comeback rate, home vs away split, and each club's
+      all-time #1 match. Size S to M.
 
 ### Things to leave
 

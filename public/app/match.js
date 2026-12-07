@@ -1230,6 +1230,127 @@ function matchRefereeCard(report, match, played, priced) {
   return card;
 }
 
+/* Pre-match and post-match excitement scores (raw 0–1) for one match. */
+function matchExcitementScores(report, match, played, priced, eve = null) {
+  if (!played) {
+    const pre = typeof scoreFixtures === 'function' ? (scoreFixtures(report, [match])[0]?.score ?? null) : null;
+    return { pre, post: null };
+  }
+  const post = typeof scoreResult === 'function' ? (scoreResult(report, match, eve)?.score ?? null) : null;
+  let pre = null;
+  if (typeof scoreFixtures === 'function') {
+    const eveFixture = (eve?.fixtures || []).find((f) => String(f.match_id) === String(match.match_id));
+    if (eve && eveFixture) {
+      pre = scoreFixtures(eve, [eveFixture])[0]?.score ?? null;
+    } else if (priced) {
+      const nClubs = (eve?.table || report?.table || []).length || 16;
+      const rounds = Math.max(1, (nClubs - 1) * 2);
+      const fallbackRemaining = match.round ? Math.max(0, (rounds - match.round + 1) * (nClubs / 2)) : 0;
+      const preReport = eve || {
+        ...report,
+        model: { ...(report?.model || {}), matches_remaining: fallbackRemaining },
+      };
+      const hasAd = Boolean(preReport?.model?.attack_defence);
+      const preFixture = {
+        match_id: match.match_id,
+        home_id: match.home_id,
+        away_id: match.away_id,
+        home_win: priced.odds.home_win,
+        draw: priced.odds.draw,
+        away_win: priced.odds.away_win,
+        home_rating: hasAd ? priced.homeRating : null,
+        away_rating: hasAd ? priced.awayRating : null,
+      };
+      pre = scoreFixtures(preReport, [preFixture])[0]?.score ?? null;
+    }
+  }
+  return { pre, post };
+}
+
+function matchExcitementCard(report, match, played, priced) {
+  let eve = null;
+  if (played) {
+    const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
+    eve = typeof divisionOnDay === 'function' ? divisionOnDay(report, day) : null;
+    if (eve === undefined) {
+      const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
+      card.classList.add('match-exc');
+      card.appendChild(el('p', 'match-card__empty', t('match.loading')));
+      return card;
+    }
+  }
+  const { pre, post } = matchExcitementScores(report, match, played, priced, eve);
+  if (pre == null && post == null) return null;
+
+  const toRating = (v, kind) => (v == null ? null
+    : typeof excitementRating === 'function' ? excitementRating(v, kind) : Math.round(v * 100) / 10);
+  const toTier = (r) => (typeof excitementTier === 'function' ? excitementTier(r) : 'average');
+  const preVal = toRating(pre, 'pre');
+  const postVal = toRating(post, 'post');
+
+  let isAllTimeRecord = false;
+  let allTimeCount = 0;
+  if (played && postVal != null) {
+    if (state.excitingMatches?.matches?.length) {
+      allTimeCount = state.excitingMatches.matches.length;
+      isAllTimeRecord = String(state.excitingMatches.matches[0][0]) === String(match.match_id);
+    } else if (postVal >= 9.5 && typeof loadExcitingMatches === 'function') {
+      loadExcitingMatches().then(() => {
+        if (state.activeView === 'match') renderMatchView();
+      });
+    }
+  }
+
+  const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
+  card.classList.add('match-exc');
+  const grid = el('dl', 'match-exc__grid');
+  const tile = (label, rating, sub, { primary = false, record = false, subCls = '' } = {}) => {
+    const tier = rating != null ? toTier(rating) : 'none';
+    const cls = ['match-exc__tile', `match-exc__tile--${tier}`];
+    if (primary) cls.push('is-primary');
+    if (record) cls.push('is-record');
+    if (rating == null) cls.push('is-pending');
+    const box = el('div', cls.join(' '));
+    box.appendChild(el('dt', '', label));
+    const dd = el('dd', '');
+    if (rating != null) {
+      dd.appendChild(el('b', `match-exc__badge match-exc__badge--${tier}`, record ? `★ ${rating.toFixed(1)}` : rating.toFixed(1)));
+    } else {
+      dd.appendChild(el('b', 'match-exc__dash', '–'));
+    }
+    box.appendChild(dd);
+    const track = el('div', 'match-exc__track');
+    track.setAttribute('aria-hidden', 'true');
+    const fill = el('i', 'match-exc__fill');
+    fill.style.width = `${rating != null ? Math.max(0, Math.min(100, ((rating - 1) / 9) * 100)) : 0}%`;
+    track.appendChild(fill);
+    box.appendChild(track);
+    box.appendChild(el('span', `match-exc__sub${subCls ? ` ${subCls}` : ''}`, sub));
+    return box;
+  };
+
+  let postSub = played ? t('match.excitement.postSub') : t('match.excitement.pending');
+  let postSubCls = '';
+  if (played && postVal != null && preVal != null) {
+    const diff = Math.round((postVal - preVal) * 10) / 10;
+    if (Math.abs(diff) < 0.05) {
+      postSub = t('match.excitement.deltaEven');
+    } else {
+      postSub = t('match.excitement.delta', { d: `${diff > 0 ? '+' : '−'}${Math.abs(diff).toFixed(1)}` });
+      postSubCls = diff > 0 ? 'is-up' : 'is-down';
+    }
+  }
+  grid.append(
+    tile(t('match.excitement.pre'), preVal, t('match.excitement.preSub'), { primary: !played && preVal != null }),
+    tile(t('match.excitement.post'), postVal, postSub, { primary: played && postVal != null, record: isAllTimeRecord, subCls: postSubCls }),
+  );
+  card.appendChild(grid);
+  if (isAllTimeRecord && allTimeCount > 0) {
+    card.appendChild(el('p', 'match-exc__record', `★ ${t('match.excitement.record', { n: num(allTimeCount) })}`));
+  }
+  return card;
+}
+
 function renderMatchView() {
   const root = $('#match-content');
   if (!root) return;
@@ -1250,11 +1371,14 @@ function renderMatchView() {
     matchLinksCard(report, match, played),
   ].filter(Boolean));
   const stakesCard = matchStakesCard(report, match, played);
+  const excitementCard = matchExcitementCard(report, match, played, priced);
   const whoCard = matchWhoCard(report, match, played);
   const hasStakes = stakesCard?.classList.contains('match-stakes-card--active');
   side.append(...[
-    hasStakes ? stakesCard : whoCard,
-    hasStakes ? whoCard : stakesCard,
+    hasStakes ? stakesCard : null,
+    excitementCard,
+    whoCard,
+    !hasStakes ? stakesCard : null,
     matchRefereeCard(report, match, played, priced),
     matchH2hCard(match),
   ].filter(Boolean));
@@ -1264,5 +1388,5 @@ function renderMatchView() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { findMatch, priceMatch };
+  module.exports = { findMatch, priceMatch, matchExcitementScores };
 }

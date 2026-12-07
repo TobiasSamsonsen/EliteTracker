@@ -23,6 +23,7 @@ function openTeamView(teamId, fallbackName) {
     followTeamLeague(teamId);
     state.teamFocusId = teamId;
     state.teamFixturesPage = 0;
+    state.teamExcitingPage = 0;
     state.teamResultsPage = 0;
     state.teamResultsOpen = false;
     state.teamSeasonsPage = 0;
@@ -171,6 +172,7 @@ function renderTeamView(report) {
       safeRender(() => renderTeamReferees(teamId, teamName, report, tabBody), 'referees');
     } else {
       if (career?.points?.length >= 2) safeRender(() => renderTeamRatingHistory(career, tabBody), 'ratingHistory');
+      safeRender(() => renderTeamExcitingMatches(teamId, teamName, tabBody, report), 'excitingMatches');
       safeRender(() => renderTeamPerformanceHistory(teamId, tabBody, report), 'performance');
       if (career?.seasons?.length) safeRender(() => renderSeasonBySeason(career, teamId, tabBody, report), 'seasons');
     }
@@ -1491,7 +1493,7 @@ function renderTeamOutlook(card, row, report, teamId) {
    repeated this club's own name and rating in every row. With scorelines (the
    forecast tab's fixture list), a fixture also shows its likeliest scores,
    the club's way round as its results are. */
-function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false } = {}) {
+function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false, entertainmentScore = null } = {}) {
   const home = String(match.home_id) === String(teamId);
   const row = el('div', 'team-match');
   row.appendChild(el('span', 'team-match__date', formatDate(match.date)));
@@ -1564,6 +1566,13 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
     const stake = (report.high_stakes || []).find((entry) =>
       String(entry.match_id) === String(match.match_id) && String(entry.team_id) === String(teamId));
     if (stake) label.appendChild(stakeDot(stake, report.table.length));
+    if (entertainmentScore != null) {
+      const rating = typeof excitementRating === 'function' ? excitementRating(entertainmentScore, 'pre') : Math.round(entertainmentScore * 100) / 10;
+      const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
+      const pill = el('span', `team-match__exc-pill team-match__exc-pill--${tier}`, rating.toFixed(1));
+      pill.title = t('team.fixtures.excitementTip', { n: rating.toFixed(1) });
+      label.appendChild(pill);
+    }
     if (match.match_id) {
       const chev = el('span', 'team-match__chev');
       chev.setAttribute('aria-hidden', 'true');
@@ -1602,14 +1611,42 @@ function teamOddsLegend() {
   return legend;
 }
 
+/* Upcoming fixtures for one club, filtered by venue (`all` | `home` | `away`)
+   and sorted chronologically (`date`) or by V2 entertainment value (`exciting`). */
+function sortTeamFixtures(fixtures, report, teamId, { sort = 'date', venue = 'all' } = {}) {
+  const id = String(teamId);
+  const filtered = (fixtures || []).filter((f) => {
+    const isHome = String(f.home_id) === id;
+    const isAway = String(f.away_id) === id;
+    if (!isHome && !isAway) return false;
+    if (venue === 'home') return isHome;
+    if (venue === 'away') return isAway;
+    return true;
+  });
+  const scored = typeof scoreFixtures === 'function' && report
+    ? scoreFixtures(report, filtered).map(({ fixture, score }) => ({ fixture, entertainmentScore: score }))
+    : filtered.map((fixture) => ({ fixture, entertainmentScore: 0 }));
+  const byDate = (a, b) => `${a.fixture.date} ${a.fixture.time || ''}`.localeCompare(`${b.fixture.date} ${b.fixture.time || ''}`);
+  if (sort === 'exciting') {
+    scored.sort((a, b) => (b.entertainmentScore - a.entertainmentScore) || byDate(a, b));
+  } else {
+    scored.sort(byDate);
+  }
+  return scored;
+}
+
 function renderTeamFixtures(teamId, teamName, report, container) {
-  const allFixtures = (report.fixtures || []).filter(
+  const mineAll = (report.fixtures || []).filter(
     (f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId)
   );
-  if (!allFixtures.length) return;
+  if (!mineAll.length) return;
+
+  const sortMode = state.teamFixturesSort || 'date';
+  const venueMode = state.teamFixturesVenue || 'all';
+  const allFixtures = sortTeamFixtures(mineAll, report, teamId, { sort: sortMode, venue: venueMode });
 
   const PAGE = 6;
-  const totalPages = Math.ceil(allFixtures.length / PAGE);
+  const totalPages = Math.max(1, Math.ceil(allFixtures.length / PAGE));
   state.teamFixturesPage = Math.min(state.teamFixturesPage, totalPages - 1);
   const page = state.teamFixturesPage;
   const fixtures = allFixtures.slice(page * PAGE, (page + 1) * PAGE);
@@ -1619,11 +1656,53 @@ function renderTeamFixtures(teamId, teamName, report, container) {
   header.appendChild(el('div', 'label', t('team.upcomingFixtures', { n: allFixtures.length })));
   header.appendChild(teamOddsLegend());
   section.appendChild(header);
-  const list = el('div', 'team-matches');
-  for (const fixture of fixtures) list.appendChild(teamMatchRow(fixture, teamId, report, undefined, { scorelines: true }));
-  section.appendChild(list);
-  if (totalPages > 1) {
-    section.appendChild(paginator(page, totalPages, (p) => { state.teamFixturesPage = p; renderTeamView(report); }));
+
+  const controls = el('div', 'team-fc-controls');
+  const makeGroup = (ariaLabel, items, active, onSelect) => {
+    const group = el('div', 'switch switch--compact');
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', ariaLabel);
+    for (const [val, label] of items) {
+      const btn = el('button', '', label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(val === active));
+      btn.addEventListener('click', () => {
+        if (val === active) return;
+        onSelect(val);
+        state.teamFixturesPage = 0;
+        renderTeamView(report);
+      });
+      group.appendChild(btn);
+    }
+    return group;
+  };
+  controls.append(
+    makeGroup(t('team.fixtures.sortLabel'), [
+      ['date', t('team.fixtures.sortDate')],
+      ['exciting', t('team.fixtures.sortExciting')],
+    ], sortMode, (v) => { state.teamFixturesSort = v; }),
+    makeGroup(t('team.fixtures.venueLabel'), [
+      ['all', t('team.fixtures.venueAll')],
+      ['home', t('team.home')],
+      ['away', t('team.away')],
+    ], venueMode, (v) => { state.teamFixturesVenue = v; }),
+  );
+  section.appendChild(controls);
+
+  if (!fixtures.length) {
+    section.appendChild(el('p', 'team-section__hint', t('team.fixtures.noneVenue')));
+  } else {
+    const list = el('div', 'team-matches');
+    for (const item of fixtures) {
+      list.appendChild(teamMatchRow(item.fixture, teamId, report, undefined, {
+        scorelines: true,
+        entertainmentScore: sortMode === 'exciting' ? item.entertainmentScore : null,
+      }));
+    }
+    section.appendChild(list);
+    if (totalPages > 1) {
+      section.appendChild(paginator(page, totalPages, (p) => { state.teamFixturesPage = p; renderTeamView(report); }));
+    }
   }
   container.appendChild(section);
 }
@@ -1681,5 +1760,5 @@ function renderTeamResults(teamId, teamName, report, container) {
    ticks to 4px. `lastShape` is what a window resize redraws when the chart
    crosses that width. */
 if (typeof module !== 'undefined') {
-  module.exports = { trendDegree, rivalCopy, rivalResults };
+  module.exports = { trendDegree, rivalCopy, rivalResults, sortTeamFixtures };
 }

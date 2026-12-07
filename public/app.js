@@ -73,6 +73,10 @@ const state = {
   whatIfWeek: null,
   // Pagination for team focus view.
   teamFixturesPage: 0,
+  teamFixturesSort: 'date',
+  teamFixturesVenue: 'all',
+  teamExcitingMode: 'neutral',
+  teamExcitingPage: 0,
   teamResultsPage: 0,
   teamResultsOpen: false,
   teamSeasonsPage: 0,

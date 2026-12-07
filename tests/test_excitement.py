@@ -1,0 +1,177 @@
+"""Tests for Match of the Week V2 excitement scoring and all-time exciting matches."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+from elitetracker.model.excitement import (
+    RIVALRY,
+    card_drama,
+    comeback_scores,
+    exciting_matches_payload,
+    match_shot_drama,
+    moment_score,
+    rivalry,
+    score_historical_match,
+    screamer_score,
+)
+from elitetracker.model.probabilities import MatchProbabilities
+from elitetracker.normalize.matches import Match
+from elitetracker.pipeline import _results_payload
+from elitetracker.public_ids import TEAM_SLUGS, publish
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _flat_grid(p_each: float = 1.0 / 81.0) -> list[list[float]]:
+    return [[p_each for _ in range(9)] for _ in range(9)]
+
+
+def test_rivalry_matches_frontend_helpers_and_resolves_fotmob_ids():
+    js = (REPO / "public" / "app" / "helpers.js").read_text(encoding="utf-8")
+    js_pairs = {
+        tuple(m.group(1).split("|")): float(m.group(2))
+        for m in re.finditer(r"\['([a-z0-9-]+\|[a-z0-9-]+)',\s*([0-9.]+)\]", js)
+    }
+    assert js_pairs == RIVALRY
+    assert rivalry("lillestrom", "valerenga") == 1.0
+    assert rivalry("valerenga", "lillestrom") == 1.0
+    # Raw FotMob IDs resolve through TEAM_SLUGS
+    lsk_id = next(k for k, v in TEAM_SLUGS.items() if v == "lillestrom")
+    vif_id = next(k for k, v in TEAM_SLUGS.items() if v == "valerenga")
+    assert rivalry(lsk_id, vif_id) == 1.0
+    assert rivalry("tromso", "viking") == 0.0
+
+
+def test_match_shot_drama_excludes_own_goals_and_scores_screamers():
+    shots = [
+        [20, 0, 0.0, 1, 1],     # own goal (must be ignored for screamers)
+        [35, 0, 0.035, 1, 0],   # low-xG screamer
+        [89, 1, 0.05, 1, 0],    # late low-xG winner
+        [90, 0, 0.55, 0, 0],    # late miss
+    ]
+    res = match_shot_drama(shots, (1.4, 1.2))
+    assert res is not None
+    shot_swing, low_xg, cb = res
+    assert shot_swing > 0.45
+    assert low_xg == [0.035, 0.05]
+    assert cb > 0.0
+    assert match_shot_drama([], (1.0, 1.0)) is None
+    assert match_shot_drama(shots, None) is None
+
+
+def test_comeback_scores_distinguish_deficits_equalisers_and_turns():
+    def goals(*sides):
+        return [[10 * (i + 1), s, 0.2, 1, 0] for i, s in enumerate(sides)]
+
+    # 0-1 -> 1-1: single equaliser only (small)
+    n11, h11, a11 = comeback_scores(goals(1, 0))
+    assert n11 == 0.05 and h11 == 0.05 and a11 == 0.0
+
+    # 0-3 -> 4-3: huge 3-goal comeback win
+    n03_43, h03_43, a03_43 = comeback_scores(goals(1, 1, 1, 0, 0, 0, 0))
+    assert n03_43 == 0.99 and h03_43 == 0.99 and a03_43 == 0.0
+
+    # 4-3 where max deficit was only 0 (home never trailed): much lower than 0-3 -> 4-3
+    n43_0, _, _ = comeback_scores(goals(0, 1, 0, 1, 0, 1, 0))
+    assert n43_0 == 0.15 and n43_0 < n03_43
+
+    # 1-0 -> 1-2 -> 3-2 (2 turns + comeback win) beats 0-3 -> 3-3 (draw) thanks to winner bonus
+    n12_32, _, _ = comeback_scores(goals(0, 1, 1, 0, 0))
+    n03_33, h03_33, a03_33 = comeback_scores(goals(1, 1, 1, 0, 0, 0))
+    assert n12_32 == 0.56 and n03_33 == 0.53
+    assert n12_32 > n03_33
+    assert h03_33 == 0.53 and a03_33 == 0.0
+
+    # 2-0 -> 2-2 -> 3-2: mid-match 2-goal comeback erased to level gets partial credit
+    n_mid, h_mid, a_mid = comeback_scores(goals(0, 0, 1, 1, 0))
+    assert n_mid == 0.17 and a_mid == 0.17 and h_mid == 0.0
+
+
+def test_score_historical_match_draw_neutral_and_team_positive():
+    even_probs = MatchProbabilities(home_win=0.38, draw=0.26, away_win=0.36)
+    fav_probs = MatchProbabilities(home_win=0.78, draw=0.14, away_win=0.08)
+    grid = _flat_grid()
+
+    # Even draw vs heavy-favourite draw: heavy-favourite draw scores higher on shock
+    even_draw, h_even, a_even = score_historical_match(1, 1, even_probs, grid, xg_pair=(1.2, 1.2), last_scorer=0)
+    shock_draw, h_fav, a_dog = score_historical_match(1, 1, fav_probs, grid, xg_pair=(1.2, 1.2), last_scorer=1)
+    assert shock_draw > even_draw
+    # In even 1-1 where home equalised (last_scorer=0), home salvaged it (positive), away blew a 0-1 lead (None)
+    assert h_even is not None and a_even is None
+    # In heavy-favourite draw where underdog equalised, favourite is excluded (None) while underdog gets positive score
+    assert h_fav is None
+    assert a_dog is not None and a_dog > even_draw
+
+    # Away upset: home lost -> None; away won -> positive score
+    neutral_up, h_loss, a_win = score_historical_match(1, 2, fav_probs, grid, xg_pair=(1.5, 1.3))
+    assert h_loss is None
+    assert a_win is not None and a_win == neutral_up
+
+
+def test_score_historical_match_renormalises_missing_cards_and_shots():
+    probs = MatchProbabilities(home_win=0.45, draw=0.25, away_win=0.30)
+    grid = _flat_grid()
+    no_extras, _, _ = score_historical_match(2, 2, probs, grid, xg_pair=(2.0, 2.0))
+    with_quiet_extras, _, _ = score_historical_match(
+        2, 2, probs, grid, xg_pair=(2.0, 2.0), cards=(1, 1, 0, 0), shot_swing=0.0, low_xg_goals=[],
+    )
+    with_fiery_extras, _, _ = score_historical_match(
+        2, 2, probs, grid, xg_pair=(2.0, 2.0), cards=(4, 3, 1, 0), shot_swing=1.6, low_xg_goals=[0.02],
+    )
+    assert 0.0 <= no_extras <= 1.0
+    assert with_fiery_extras > no_extras > with_quiet_extras
+    assert card_drama((1, 1, 0, 0)) == 0.0
+    assert card_drama((4, 3, 1, 0)) == 1.0
+    assert moment_score(0.45) == 0.0 and moment_score(1.65) == 1.0
+    assert screamer_score([0.02]) == 1.0
+
+
+def test_results_payload_attaches_optional_cards_and_shot_drama():
+    m = Match(
+        match_id="m1", date="2026-05-01", time="18:00", round=5,
+        home="Viking", away="Brann", home_id="8478", away_id="8468",
+        home_goals=3, away_goals=2, played=True,
+    )
+    plain = _results_payload([m])[0]
+    assert "cards" not in plain and "shot_swing" not in plain and "low_xg_goals" not in plain
+
+    enriched = _results_payload(
+        [m],
+        shots={"m1": (1.8, 1.5)},
+        refs={"m1": {"referee": "Ref", "yellow": [3, 2], "red": [0, 1]}},
+        raw_shots={"m1": [[15, 0, 0.04, 1, 0], [88, 0, 0.12, 1, 0]]},
+    )[0]
+    assert enriched["cards"] == [3, 2, 0, 1]
+    assert enriched["shot_swing"] >= 0.0
+    assert enriched["low_xg_goals"] == [0.04]
+    assert "comeback" in enriched and enriched["comeback"] >= 0.0
+
+
+def test_exciting_matches_payload_builds_and_publishes():
+    root = REPO / "data" / "normalized"
+    if not root.exists():
+        return
+    payload = exciting_matches_payload(root)
+    assert payload["leagues"] == ["eliteserien", "obosligaen"]
+    assert len(payload["matches"]) > 100
+    # Sorted descending by neutral score
+    scores = [row[9] for row in payload["matches"][:50]]
+    assert scores == sorted(scores, reverse=True)
+    # Publishes cleanly with public IDs
+    pub = publish({"teams": payload["teams"], "matches": payload["matches"][:5]}, root)
+    assert all(not str(row[5]).isdigit() for row in pub["matches"])
+
+
+def test_goalless_draw_dampens_tightness_and_zeros_impossible_baselines():
+    probs = MatchProbabilities(home_win=0.36, draw=0.28, away_win=0.36)
+    grid = _flat_grid()
+    nil_nil, _, _ = score_historical_match(0, 0, probs, grid, stakes_val=0.5, quality=0.5)
+    two_two, _, _ = score_historical_match(2, 2, probs, grid, stakes_val=0.5, quality=0.5)
+    assert nil_nil < two_two - 0.14
+    # Clean-sheet 1-0 with missing shots also gets zero comeback credit (no comeback possible)
+    one_nil_missing, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5)
+    one_nil_explicit, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5, comeback=0.0)
+    assert one_nil_missing == one_nil_explicit

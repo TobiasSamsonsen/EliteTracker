@@ -32,8 +32,15 @@ const {
 const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { expectedFinish, timelineReports } = gridMod;
-const { trendDegree, rivalCopy, rivalResults } = require('../public/app/team.js');
-const { PERF_WINDOW, teamPerformanceRows } = require('../public/app/team-charts.js');
+const { trendDegree, rivalCopy, rivalResults, sortTeamFixtures } = require('../public/app/team.js');
+const { PERF_WINDOW, teamPerformanceRows, teamExcitingRows } = require('../public/app/team-charts.js');
+globalThis.stakesForFixture = stakesForFixture;
+const heroModelMod = require('../public/app/hero-model.js');
+Object.assign(globalThis, heroModelMod);
+const {
+  matchStakes, clubQuality, cardDramaScore, momentScore, screamerScore,
+  scoreFixtures, scoreResult,
+} = heroModelMod;
 const { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings } = require('../public/app/standings.js');
 const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
 const { predictInviteRound } = require('../public/app/overview.js');
@@ -2472,4 +2479,206 @@ test('single-club matches page inverts played results while keeping upcoming fix
   }, 10, null, 8);
   assert.deepEqual(multiUpcoming.fixtures.map((m) => m.date), ['2026-04-18', '2026-04-22']);
   assert.deepEqual(multiUpcoming.results.map((m) => m.date), ['2026-04-02', '2026-04-01']);
+});
+
+test('MOTW V2 matchStakes scales by expected band change E[|dP|], uses max+0.5*2nd, and avoids rival_watch double-counting', () => {
+  const eve = {
+    next_stakes: [
+      { match_id: 'm1', team_id: 'viking', band_label: 'Champions', band_tone: 'champion', p_baseline: 0.25, p_favourable: 0.39, p_unfavourable: 0.07, p_draw: 0.14, swing: 0.32 },
+    ],
+    high_stakes: [],
+    rival_watch: [
+      // Same band as participant (two-horse race mirror) -> MUST NOT double-count
+      { match_id: 'm1', team_id: 'bodo-glimt', band_label: 'Champions', band_tone: 'champion', p_baseline: 0.75, p_home_win: 0.93, p_draw: 0.86, p_away_win: 0.61, swing: 0.32 },
+      // Different band -> SHOULD count (non-redundant)
+      { match_id: 'm1', team_id: 'brann', band_label: 'Europe', band_tone: 'europe', p_baseline: 0.40, p_home_win: 0.55, p_draw: 0.40, p_away_win: 0.35, swing: 0.20 },
+    ],
+  };
+  const tightFix = { match_id: 'm1', home_id: 'tromso', home_win: 0.23, draw: 0.23, away_win: 0.54 };
+  const lopsidedFix = { match_id: 'm1', home_id: 'tromso', home_win: 0.08, draw: 0.12, away_win: 0.80 };
+  const sTight = matchStakes(eve, 'm1', { outcome: 'home_win', homeId: 'tromso', fixture: tightFix });
+  const sLopsided = matchStakes(eve, 'm1', { outcome: 'home_win', homeId: 'tromso', fixture: lopsidedFix });
+  assert.ok(sTight.decisive > sLopsided.decisive, 'tight match has higher expected stakes than lopsided mismatch');
+  assert.ok(sTight.realized > 0.7, 'single-club 18pp realized swing scores strongly via max+0.5*2nd');
+
+  // Six-pointer bonus when both clubs share the same band (fallback 0.40*swing when fixture absent)
+  const sixPtr = matchStakes({
+    next_stakes: [
+      { match_id: 'm2', team_id: 'viking', band_label: 'Champions', band_tone: 'champion', p_baseline: 0.5, p_favourable: 0.7, p_unfavourable: 0.3, swing: 0.2 },
+      { match_id: 'm2', team_id: 'bodo-glimt', band_label: 'Champions', band_tone: 'champion', p_baseline: 0.5, p_favourable: 0.7, p_unfavourable: 0.3, swing: 0.2 },
+    ],
+    high_stakes: [],
+    rival_watch: [],
+  }, 'm2');
+  // per club = 0.40 * 0.2 = 0.08; max + 0.5*2nd = 0.12; * 1.15 = 0.138 / 0.22
+  assert.ok(Math.abs(sixPtr.decisive - (0.12 * 1.15) / 0.22) < 1e-6);
+});
+
+test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards cards, moments and screamers', () => {
+  const model = MODEL;
+  const table = [
+    { team_id: 'a', rating: 1500 }, { team_id: 'b', rating: 1600 },
+    { team_id: 'c', rating: 1700 }, { team_id: 'd', rating: 1800 },
+  ];
+  const eve = {
+    model,
+    table,
+    fixtures: [
+      { match_id: 'm_even', home_id: 'b', away_id: 'c', home_rating: 1650, away_rating: 1650, home_win: 0.38, draw: 0.26, away_win: 0.36 },
+      { match_id: 'm_fav', home_id: 'd', away_id: 'a', home_rating: 1800, away_rating: 1500, home_win: 0.78, draw: 0.14, away_win: 0.08 },
+    ],
+    next_stakes: [],
+    high_stakes: [],
+    rival_watch: [],
+  };
+  const report = { model, table };
+  const evenDraw = scoreResult(report, { match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c', home_goals: 1, away_goals: 1, xg: [1.1, 1.1] }, eve);
+  const shockDraw = scoreResult(report, { match_id: 'm_fav', date: '2026-06-01', home_id: 'd', away_id: 'a', home_goals: 1, away_goals: 1, xg: [1.1, 1.1] }, eve);
+  assert.ok(shockDraw.score > evenDraw.score, 'heavy-favourite draw should outscore even-game draw');
+  assert.equal(evenDraw.odds.draw, 0.26, 'reads exact pre-match odds from eve.fixtures');
+
+  const spicy = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 3, away_goals: 2, xg: [2.2, 2.0],
+    cards: [3, 3, 1, 0], shot_swing: 1.55, low_xg_goals: [0.03], comeback: 0.76,
+  }, eve);
+  const quiet = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 3, away_goals: 2, xg: [2.2, 2.0],
+    cards: [1, 1, 0, 0], shot_swing: 0.0, low_xg_goals: [], comeback: 0.0,
+  }, eve);
+  assert.ok(spicy.score > quiet.score);
+  assert.equal(cardDramaScore([1, 1, 0, 0]), 0);
+  assert.equal(cardDramaScore([3, 3, 1, 0]), 1);
+  assert.equal(momentScore(0.45), 0);
+  assert.equal(momentScore(1.65), 1);
+  assert.equal(screamerScore([0.02]), 1);
+  assert.equal(clubQuality(eve, 1700, 1700), 1);
+});
+
+test('sortTeamFixtures sorts by date or entertainment value and filters by venue', () => {
+  const report = {
+    model: { ...MODEL, matches_remaining: 100 },
+    table: [
+      { team_id: 'lillestrom', rating: 1700 },
+      { team_id: 'valerenga', rating: 1690 },
+      { team_id: 'aalesund', rating: 1500 },
+      { team_id: 'start', rating: 1490 },
+    ],
+    next_stakes: [],
+    high_stakes: [],
+    rival_watch: [],
+  };
+  const fixtures = [
+    { match_id: 'f1', date: '2026-05-01', time: '18:00', home_id: 'lillestrom', away_id: 'start', home_rating: 1700, away_rating: 1490, home_win: 0.78, draw: 0.14, away_win: 0.08 },
+    { match_id: 'f2', date: '2026-05-10', time: '18:00', home_id: 'valerenga', away_id: 'lillestrom', home_rating: 1690, away_rating: 1700, home_win: 0.39, draw: 0.25, away_win: 0.36 },
+  ];
+  const byDate = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'date', venue: 'all' });
+  assert.deepEqual(byDate.map((x) => x.fixture.match_id), ['f1', 'f2']);
+
+  const byExciting = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'exciting', venue: 'all' });
+  assert.deepEqual(byExciting.map((x) => x.fixture.match_id), ['f2', 'f1']);
+
+  const awayOnly = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'exciting', venue: 'away' });
+  assert.deepEqual(awayOnly.map((x) => x.fixture.match_id), ['f2']);
+});
+
+test('teamExcitingRows supports neutral and positive team perspectives', () => {
+  const data = {
+    leagues: ['eliteserien', 'obosligaen'],
+    teams: { viking: 'Viking', brann: 'Brann', molde: 'Molde' },
+    matches: [
+      // Loss for Viking (home_pos = null, away_pos = 0.65)
+      ['m1', '2026-08-01', 2026, 0, 18, 'viking', 'brann', 2, 3, 0.70, null, 0.65, 1.8, 1.9, 5, 0, 1.2, 1, 0.9, 0.62, 0.10, 0.52],
+      // Win for Viking (home_pos = 0.62)
+      ['m2', '2026-09-01', 2026, 0, 22, 'viking', 'molde', 3, 2, 0.62, 0.62, null, 2.1, 1.5, 4, 1, 0.9, 0, 0.0, 0.76, 0.76, 0.0],
+    ],
+  };
+  const neutral = teamExcitingRows(data, 'viking', { mode: 'neutral' });
+  assert.deepEqual(neutral.map((r) => r.match_id), ['m1', 'm2']);
+  assert.equal(neutral[0].comeback, 0.62);
+
+  const positive = teamExcitingRows(data, 'viking', { mode: 'team' });
+  assert.deepEqual(positive.map((r) => r.match_id), ['m2']);
+  assert.equal(positive[0].comeback, 0.76);
+});
+
+const { matchExcitementScores } = require('../public/app/match.js');
+
+test('matchExcitementScores returns pre-match and post-match scores for upcoming and played matches', () => {
+  const fixture = {
+    match_id: 'm_exc', date: '2026-08-15', round: 18,
+    home_id: 'lillestrom', away_id: 'valerenga',
+    home_rating: 1690, away_rating: 1680,
+    home_win: 0.42, draw: 0.26, away_win: 0.32,
+  };
+  const eve = {
+    model: { ...MODEL, matches_remaining: 100 },
+    table: [
+      { team_id: 'lillestrom', rating: 1690 },
+      { team_id: 'valerenga', rating: 1680 },
+      { team_id: 'aalesund', rating: 1500 },
+      { team_id: 'start', rating: 1490 },
+    ],
+    fixtures: [fixture],
+    next_stakes: [],
+    high_stakes: [],
+    rival_watch: [],
+  };
+
+  // Upcoming fixture: pre-match score only, post-match is null
+  const upcoming = matchExcitementScores(eve, fixture, false, null, null);
+  assert.ok(upcoming.pre > 0 && upcoming.pre <= 1);
+  assert.equal(upcoming.post, null);
+
+  // Played match with eve report: matches scoreFixtures(eve) and scoreResult(report, match, eve)
+  const playedMatch = {
+    ...fixture,
+    home_goals: 3, away_goals: 2, xg: [2.1, 1.8],
+    cards: [4, 3, 1, 0], shot_swing: 1.4, low_xg_goals: [0.04], comeback: 0.65,
+  };
+  const after = matchExcitementScores(eve, playedMatch, true, null, eve);
+  assert.equal(after.pre, scoreFixtures(eve, [fixture])[0].score);
+  assert.equal(after.post, scoreResult(eve, playedMatch, eve).score);
+});
+
+const { excitementRating, excitementTier } = require('../public/app/hero-model.js');
+
+test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
+  assert.equal(excitementRating(0.270, 'post'), 6.0);
+  assert.equal(excitementRating(0.677, 'post'), 9.8);
+  assert.equal(excitementRating(0.715, 'post'), 9.9);
+  assert.equal(excitementRating(0.750, 'post'), 10.0);
+  assert.equal(excitementRating(0.900, 'post'), 10.0);
+  assert.equal(excitementRating(0.078, 'post'), 2.6);
+  assert.equal(excitementRating(0.429, 'pre'), 6.0);
+  assert.equal(excitementRating(0.906, 'pre'), 9.9);
+  assert.equal(excitementRating(0.930, 'pre'), 10.0);
+  assert.equal(excitementRating(null, 'post'), null);
+
+  assert.equal(excitementTier(9.9), 'elite');
+  assert.equal(excitementTier(9.0), 'elite');
+  assert.equal(excitementTier(8.5), 'great');
+  assert.equal(excitementTier(7.4), 'good');
+  assert.equal(excitementTier(6.0), 'average');
+  assert.equal(excitementTier(4.8), 'low');
+});
+
+const { excitingScoreLookup } = require('../public/app/matches.js');
+
+test('excitingScoreLookup indexes match scores by id and identifies all-time #1', () => {
+  const empty = excitingScoreLookup(null);
+  assert.equal(empty.byId.size, 0);
+  assert.equal(empty.bestId, null);
+
+  const data = {
+    matches: [
+      ['m_best', '2020-12-09', 2020, 0, 28, 'kristiansund', 'odd', 4, 3, 0.677],
+      ['m_next', '2023-10-22', 2023, 0, 25, 'viking', 'tromso', 3, 4, 0.667],
+    ],
+  };
+  const lookup = excitingScoreLookup(data);
+  assert.equal(lookup.bestId, 'm_best');
+  assert.equal(lookup.byId.get('m_best'), 0.677);
+  assert.equal(lookup.byId.get('m_next'), 0.667);
 });

@@ -173,13 +173,71 @@ function fixtureModifiers(fixture) {
   return [tag('fixture.surfaceTag', fixture.surface_elo), tag('fixture.stakesTag', fixture.stakes_elo)].filter(Boolean);
 }
 
-function buildFixtureCard(fixture, stakes, report) {
-  const card = el('div', 'played-card');
+const MATCHES_METRIC_KEY = 'elitetracker-matches-metric';
+
+function matchesMetricMode() {
+  if (typeof state !== 'undefined' && (state.matchesMetric === 'elo' || state.matchesMetric === 'excitement')) {
+    return state.matchesMetric;
+  }
+  try {
+    const saved = localStorage.getItem(MATCHES_METRIC_KEY);
+    if (saved === 'excitement' || saved === 'elo') {
+      if (typeof state !== 'undefined') state.matchesMetric = saved;
+      return saved;
+    }
+  } catch { /* private window */ }
+  return 'elo';
+}
+
+function setMatchesMetricMode(mode) {
+  const val = mode === 'excitement' ? 'excitement' : 'elo';
+  if (typeof state !== 'undefined') state.matchesMetric = val;
+  try { localStorage.setItem(MATCHES_METRIC_KEY, val); } catch { /* private window */ }
+  return val;
+}
+
+const excitingLookupCache = new WeakMap();
+function excitingScoreLookup(data) {
+  if (!data || !Array.isArray(data.matches) || !data.matches.length) {
+    return { byId: new Map(), bestId: null };
+  }
+  if (excitingLookupCache.has(data)) return excitingLookupCache.get(data);
+  const byId = new Map();
+  for (const row of data.matches) {
+    if (row && row[0] != null && row[9] != null) byId.set(String(row[0]), row[9]);
+  }
+  const bestId = data.matches[0]?.[0] != null ? String(data.matches[0][0]) : null;
+  const result = { byId, bestId };
+  excitingLookupCache.set(data, result);
+  return result;
+}
+
+function matchRatingBadge(rawScore, kind, { isRecord = false } = {}) {
+  const wrap = el('div', 'played-card__exc');
+  if (rawScore == null) {
+    wrap.appendChild(el('span', 'team-match__exc-pill played-card__exc-dash', '–'));
+    return wrap;
+  }
+  const rating = typeof excitementRating === 'function' ? excitementRating(rawScore, kind) : Math.round(rawScore * 100) / 10;
+  const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
+  const pill = el(
+    'span',
+    `team-match__exc-pill team-match__exc-pill--${tier}${isRecord ? ' team-match__exc-pill--record' : ''}`,
+    isRecord ? `★ ${rating.toFixed(1)}` : rating.toFixed(1),
+  );
+  pill.title = t(kind === 'pre' ? 'matches.rating.preTip' : 'matches.rating.postTip', { n: rating.toFixed(1) });
+  wrap.appendChild(pill);
+  return wrap;
+}
+
+function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } = {}) {
+  const showExc = matchRating !== undefined;
+  const card = el('div', `played-card${showExc ? ' played-card--exc' : ''}`);
   card.appendChild(el('div', 'played-card__date', formatDate(fixture.date) + (fixture.time ? ` \u00b7 ${fixture.time}` : '')));
 
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
-  homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
+  if (!showExc) homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
   const homeName = sideBlock(fixture.home, fixture.home_id, false, undefined, { toTeam: !fixture.match_id });
   homeSide.appendChild(homeName);
   matchup.appendChild(homeSide);
@@ -191,8 +249,9 @@ function buildFixtureCard(fixture, stakes, report) {
   const awaySide = el('div', 'played-card__side played-card__side--away');
   const awayName = sideBlock(fixture.away, fixture.away_id, true, undefined, { toTeam: !fixture.match_id });
   awaySide.appendChild(awayName);
-  awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
+  if (!showExc) awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
   matchup.appendChild(awaySide);
+  if (showExc) matchup.appendChild(matchRatingBadge(matchRating, 'pre'));
   card.appendChild(matchup);
 
   // Decisive-match dots: one per band a team has a stake in on this fixture,
@@ -243,8 +302,9 @@ function buildFixtureCard(fixture, stakes, report) {
 
 /* A completed match: score in the middle, each side's rating after the match
    with the delta the result produced on the outside. */
-function playedCard(match, ratingChanges) {
-  const card = el('div', 'played-card');
+function playedCard(match, ratingChanges, { matchRating = undefined, isRecord = false } = {}) {
+  const showExc = matchRating !== undefined;
+  const card = el('div', `played-card${showExc ? ' played-card--exc' : ''}`);
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
   // The winner's shirt for this match washes in from its own side, as Ukens kamp's do.
@@ -270,11 +330,11 @@ function playedCard(match, ratingChanges) {
 
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
-  homeSide.appendChild(ratingBlock(match.home_id));
+  if (!showExc) homeSide.appendChild(ratingBlock(match.home_id));
   homeSide.appendChild(sideBlock(match.home, match.home_id, false, undefined, { toTeam: !match.match_id }));
   const awaySide = el('div', 'played-card__side played-card__side--away');
   awaySide.appendChild(sideBlock(match.away, match.away_id, true, undefined, { toTeam: !match.match_id }));
-  awaySide.appendChild(ratingBlock(match.away_id));
+  if (!showExc) awaySide.appendChild(ratingBlock(match.away_id));
   matchup.appendChild(homeSide);
   const score = el('div', 'played-card__score', `${match.home_goals}\u2013${match.away_goals}`);
   // xG under the score: the rating moves on both, so a "lucky" win shows why
@@ -286,6 +346,7 @@ function playedCard(match, ratingChanges) {
   }
   matchup.appendChild(score);
   matchup.appendChild(awaySide);
+  if (showExc) matchup.appendChild(matchRatingBadge(matchRating, 'post', { isRecord }));
   card.appendChild(matchup);
   if (typeof linkToMatch === 'function') linkToMatch(card, match.match_id);
   return card;
@@ -451,11 +512,33 @@ function renderMatches(report) {
   if (!favRow && state.matchesFavOnly) { state.matchesFavOnly = false; state.matchesFavPage = null; }
   const favOnly = Boolean(favRow && state.matchesFavOnly);
 
+  const metric = matchesMetricMode();
+  const showExc = metric === 'excitement';
   const matchesBar = document.querySelector('.matches-bar');
   const matchesHead = matchesBar?.querySelector('.matches-bar__head');
-  if (matchesBar) matchesBar.classList.toggle('has-fav', Boolean(favRow));
+  if (matchesBar) {
+    matchesBar.classList.toggle('has-fav', Boolean(favRow));
+    matchesBar.classList.add('has-tools');
+  }
   if (matchesHead) {
+    matchesHead.querySelector('.matches-bar__tools')?.remove();
     matchesHead.querySelector('.matches-fav-filter')?.remove();
+    const tools = el('div', 'matches-bar__tools');
+    const sw = el('div', 'switch switch--compact matches-metric-switch');
+    sw.setAttribute('role', 'group');
+    sw.setAttribute('aria-label', t('matches.metric.label'));
+    for (const [val, label] of [['elo', t('matches.metric.elo')], ['excitement', t('matches.metric.rating')]]) {
+      const btn = el('button', '', label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(metric === val));
+      btn.addEventListener('click', () => {
+        if (matchesMetricMode() === val) return;
+        setMatchesMetricMode(val);
+        renderMatches(report);
+      });
+      sw.appendChild(btn);
+    }
+    tools.appendChild(sw);
     if (favRow) {
       const filterBtn = el('button', `matches-fav-filter${favOnly ? ' is-active' : ''}`);
       filterBtn.type = 'button';
@@ -468,8 +551,10 @@ function renderMatches(report) {
         state.matchesFavPage = null;
         renderMatches(report);
       });
-      matchesHead.appendChild(filterBtn);
+      tools.appendChild(filterBtn);
     }
+    matchesHead.appendChild(tools);
+    if (typeof syncSwitchThumbs === 'function' && matchesBar) syncSwitchThumbs(matchesBar);
   }
 
   const involvesFav = (m) => favId && (String(m.home_id) === String(favId) || String(m.away_id) === String(favId));
@@ -554,23 +639,56 @@ function renderMatches(report) {
 
   // Group results and upcoming fixtures into clean, unified FotMob-style cards
   // with date sub-headers instead of repeating the date on every row.
+  let preScores = null;
+  let excLookup = { byId: new Map(), bestId: null };
+  let weekEveRep = null;
+  if (showExc) {
+    if (shownFixtures.length && typeof scoreFixtures === 'function') {
+      preScores = new Map(scoreFixtures(report, shownFixtures).map((x) => [String(x.fixture.match_id), x.score]));
+    }
+    if (shownResults.length) {
+      if (!state.excitingMatches && typeof loadExcitingMatches === 'function') {
+        loadExcitingMatches().then(() => {
+          if (state.activeView === 'matches' && matchesMetricMode() === 'excitement' && state.reports?.[state.league]) {
+            renderMatches(state.reports[state.league]);
+          }
+        });
+      }
+      excLookup = excitingScoreLookup(state.excitingMatches);
+      if (!favOnly && typeof weekEve === 'function') {
+        const eve = weekEve(report, items);
+        weekEveRep = eve === undefined ? null : eve;
+      }
+    }
+  }
+  const fixtureOpts = (fixture) => (showExc ? { matchRating: preScores?.get(String(fixture.match_id)) ?? null } : {});
+  const resultOpts = (match) => {
+    if (!showExc) return {};
+    let raw = excLookup.byId.get(String(match.match_id));
+    if (raw == null && typeof scoreResult === 'function') {
+      raw = scoreResult(report, match, weekEveRep)?.score ?? null;
+    }
+    const isRecord = excLookup.bestId != null && String(match.match_id) === excLookup.bestId;
+    return { matchRating: raw ?? null, isRecord };
+  };
+
   if (favOnly && shownFixtures.length) {
     const group = el('div', 'matches-card');
     group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
-    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report), fixture));
+    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report, fixtureOpts(fixture)), fixture));
     holder.appendChild(group);
   }
   if (shownResults.length) {
     const group = el('div', 'matches-card');
     group.appendChild(el('div', 'matches-card__head', t('matches.results')));
     const ratingChanges = buildRatingChanges(state.careers);
-    appendGroupedMatches(group, shownResults, (match) => markFav(playedCard(match, ratingChanges), match));
+    appendGroupedMatches(group, shownResults, (match) => markFav(playedCard(match, ratingChanges, resultOpts(match)), match));
     holder.appendChild(group);
   }
   if (!favOnly && shownFixtures.length) {
     const group = el('div', 'matches-card');
     group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
-    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report), fixture));
+    appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report, fixtureOpts(fixture)), fixture));
     holder.appendChild(group);
   }
   $('#odds-legend').hidden = !shownFixtures.length;
@@ -774,6 +892,6 @@ function formChipsEl(form) {
 if (typeof module !== 'undefined') {
   module.exports = {
     stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-    formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage,
+    formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup,
   };
 }

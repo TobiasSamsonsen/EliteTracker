@@ -815,6 +815,105 @@ button.team-match__name:hover { text-decoration: underline; }
   }
 }
 
+/* Compact segmented control variant & excitement rating pill (native tokens) */
+.team-fc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+.switch--compact {
+  padding: 2px;
+}
+.switch--compact button {
+  font-size: 0.78rem;
+  padding: 0.25rem 0.65rem;
+  white-space: nowrap;
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .switch--compact button { min-height: 36px; }
+}
+.team-match__exc-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  padding: 0.12rem 0.42rem;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--panel-sunk);
+  font-family: var(--display);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.team-match__exc-pill--elite { background: #f0b429; color: #10171b; }
+.team-match__exc-pill--great { background: #1261d1; color: #fff; }
+.team-match__exc-pill--good { background: #15803d; color: #fff; }
+.team-match__exc-pill--average { background: #925706; color: #fff; }
+.team-match__exc-pill--low { background: #c2410c; color: #fff; }
+.team-match__exc-pill--record {
+  background: #f0b429;
+  color: #10171b;
+  padding: 0.12rem 0.5rem;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #f0b429 45%, transparent);
+}
+.team-exciting__row--record {
+  background: color-mix(in srgb, #f0b429 8%, transparent);
+  box-shadow: inset 3px 0 0 #f0b429;
+}
+.team-exciting__tag--record {
+  background: color-mix(in srgb, #f0b429 22%, var(--panel-sunk));
+  border-color: color-mix(in srgb, #f0b429 55%, var(--rule));
+  color: var(--ink);
+  font-weight: 700;
+}
+.team-exciting .team-section__header {
+  flex-wrap: wrap;
+}
+.team-exciting__row {
+  grid-template-columns: 6.75rem 1.5rem minmax(0, 1fr) auto;
+}
+.team-exciting__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-left: 0.35rem;
+}
+.team-exciting__tag {
+  display: inline-block;
+  padding: 0.05rem 0.38rem;
+  border-radius: 5px;
+  border: 1px solid var(--rule);
+  background: var(--panel-sunk);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.team-exciting__tag--derby {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  color: var(--accent-ink, var(--accent));
+}
+.team-exciting__tag--red {
+  border-color: color-mix(in srgb, var(--outcome-bad-ink) 35%, var(--rule));
+  background: color-mix(in srgb, var(--outcome-bad-ink) 12%, var(--panel));
+  color: var(--outcome-bad-ink);
+}
+.team-exciting__tag--yellow {
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--rule));
+  background: color-mix(in srgb, var(--warn) 14%, var(--panel));
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .team-exciting__row {
+    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto;
+  }
+  .team-exciting__tags { display: none; }
+}
+
 /* Matches: a part-played week puts a clean sentence-case heading over its results and fixtures. */
 .matches__group {
   display: block;

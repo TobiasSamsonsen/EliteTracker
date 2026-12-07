@@ -833,6 +833,210 @@ function attachTeamShapeCrosshair(chart, report, team, geometry) {
   chart.appendChild(surface);
 }
 
+/* ---------- team history: most exciting matches ------------------------ */
+
+let excitingMatchesPromise = null;
+function fetchExcitingMatches() {
+  if (!excitingMatchesPromise) {
+    excitingMatchesPromise = fetch('/data/exciting-matches.json')
+      .then((response) => {
+        if (!response.ok) throw new Error(`/data/exciting-matches.json ${response.status}`);
+        return response.json();
+      })
+      .catch((error) => {
+        console.warn('[Exciting] exciting-matches.json unavailable', error);
+        excitingMatchesPromise = null;
+        return { leagues: [], teams: {}, matches: [] };
+      });
+  }
+  return excitingMatchesPromise;
+}
+
+/* One club's all-time exciting matches, sorted highest excitement first.
+   `mode`: 'neutral' (all matches) or 'team' (excludes losses and dropped-point
+   draws as favourite, and only awards shock credit in the club's favour). */
+function teamExcitingRows(data, teamId, { mode = 'neutral', asof = null } = {}) {
+  const id = String(teamId);
+  const name = (tid) => {
+    const raw = data?.teams?.[tid] || String(tid);
+    return typeof shortName === 'function' ? shortName(raw) : raw;
+  };
+  const rows = [];
+  for (const m of data?.matches || []) {
+    const [
+      matchId, date, season, leagueIdx, round, homeId, awayId, hg, ag,
+      neutralScore, homePos, awayPos,
+      homeXg, awayXg, yellows, reds, shotSwing, lowXgCount, derby,
+      comeback, homeComeback, awayComeback,
+    ] = m;
+    if (asof && date > asof) continue;
+    const isHome = String(homeId) === id;
+    if (!isHome && String(awayId) !== id) continue;
+    const score = mode === 'team' ? (isHome ? homePos : awayPos) : neutralScore;
+    if (score == null) continue;
+    const oppId = isHome ? awayId : homeId;
+    rows.push({
+      match_id: matchId,
+      date,
+      season,
+      league: data.leagues?.[leagueIdx] || 'eliteserien',
+      round,
+      isHome,
+      home_id: homeId,
+      away_id: awayId,
+      opponentId: oppId,
+      opponent: name(oppId),
+      gf: isHome ? hg : ag,
+      ga: isHome ? ag : hg,
+      score,
+      xgFor: homeXg != null && awayXg != null ? (isHome ? homeXg : awayXg) : null,
+      xgAgainst: homeXg != null && awayXg != null ? (isHome ? awayXg : homeXg) : null,
+      yellows: yellows ?? null,
+      reds: reds ?? null,
+      shotSwing: shotSwing ?? null,
+      lowXgCount: lowXgCount ?? null,
+      derby: derby || 0,
+      comeback: mode === 'team' ? ((isHome ? homeComeback : awayComeback) ?? 0) : (comeback ?? 0),
+    });
+  }
+  rows.sort((a, b) => (b.score - a.score) || String(b.date).localeCompare(String(a.date)));
+  return rows;
+}
+
+let teamExcitingToken = 0;
+async function renderTeamExcitingMatches(teamId, teamName, content, report) {
+  const token = ++teamExcitingToken;
+  const section = el('div', 'team-section team-exciting');
+  const header = el('div', 'team-section__header');
+  header.appendChild(el('div', 'label', t('team.exciting.title')));
+  section.appendChild(header);
+  const body = el('div', 'team-exciting__body');
+  body.appendChild(el('p', 'team-section__hint', t('team.exciting.loading')));
+  section.appendChild(body);
+  content.appendChild(section);
+
+  const data = await fetchExcitingMatches();
+  if (token !== teamExcitingToken || state.activeView !== 'team' || state.teamTab !== 'history' || String(state.teamFocusId) !== String(teamId)) return;
+  const allNeutral = teamExcitingRows(data, teamId, { mode: 'neutral', asof: report.league.asof || null });
+  if (!allNeutral.length) {
+    section.remove();
+    return;
+  }
+
+  const draw = () => {
+    const mode = state.teamExcitingMode || 'neutral';
+    const rows = mode === 'team'
+      ? teamExcitingRows(data, teamId, { mode: 'team', asof: report.league.asof || null })
+      : allNeutral;
+
+    const existingGroup = header.querySelector('.switch');
+    if (existingGroup) existingGroup.remove();
+    const toggle = el('div', 'switch switch--compact');
+    toggle.setAttribute('role', 'group');
+    toggle.setAttribute('aria-label', t('team.exciting.modeLabel'));
+    for (const [val, label] of [
+      ['neutral', t('team.exciting.neutral')],
+      ['team', t('team.exciting.positive', { team: teamName })],
+    ]) {
+      const btn = el('button', '', label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(val === mode));
+      btn.addEventListener('click', () => {
+        if (val === mode) return;
+        state.teamExcitingMode = val;
+        state.teamExcitingPage = 0;
+        draw();
+      });
+      toggle.appendChild(btn);
+    }
+    header.appendChild(toggle);
+
+    body.replaceChildren();
+    body.appendChild(el('p', 'team-section__hint', t(mode === 'team' ? 'team.exciting.hintPositive' : 'team.exciting.hintNeutral')));
+
+    if (!rows.length) {
+      body.appendChild(el('p', 'team-section__hint', t('team.exciting.empty')));
+      return;
+    }
+
+    const PAGE = 6;
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE));
+    state.teamExcitingPage = Math.min(state.teamExcitingPage || 0, totalPages - 1);
+    const page = state.teamExcitingPage;
+    const shown = rows.slice(page * PAGE, (page + 1) * PAGE);
+
+    const list = el('div', 'team-matches team-exciting__list');
+    const allTimeBestId = data?.matches?.[0]?.[0] != null ? String(data.matches[0][0]) : null;
+    for (const r of shown) {
+      const isRecord = allTimeBestId != null && String(r.match_id) === allTimeBestId;
+      const rowEl = el('div', `team-match team-exciting__row is-match-link${isRecord ? ' team-exciting__row--record' : ''}`);
+      rowEl.tabIndex = 0;
+      rowEl.setAttribute('role', 'button');
+      const dateStr = new Date(`${r.date}T12:00:00Z`).toLocaleDateString(localeDate(), {
+        day: 'numeric', month: 'short', year: 'numeric',
+      });
+      rowEl.appendChild(el('span', 'team-match__date', dateStr));
+      rowEl.appendChild(venueIcon(r.isHome, { className: 'team-match__venue' }));
+
+      const opp = sideBlock(r.opponent, r.opponentId, true, 'team-match__name', { toTeam: false });
+      opp.classList.add('team-match__opponent');
+      const label = el('span', 'team-match__label');
+      const nameNode = opp.querySelector('.team-match__name');
+      nameNode.replaceWith(label);
+      label.appendChild(nameNode);
+
+      const tags = el('span', 'team-exciting__tags');
+      if (isRecord) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--record', `★ ${t('team.exciting.tagRecord')}`));
+      if (r.derby >= 0.5) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--derby', t('match.ref.chip.derby')));
+      if (r.reds > 0) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--red', `${r.reds}R`));
+      else if (r.yellows >= 6) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--yellow', `${r.yellows}Y`));
+      if (r.comeback >= 0.5) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagComeback')));
+      else if (r.shotSwing >= 1.1) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagMoment')));
+      else if (r.lowXgCount > 0) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagScreamer')));
+      if (tags.childNodes.length) label.appendChild(tags);
+      rowEl.appendChild(opp);
+
+      const res = el('span', 'team-match__result');
+      const letter = r.gf > r.ga ? 'W' : r.gf < r.ga ? 'L' : 'D';
+      res.appendChild(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)));
+      res.appendChild(el('span', 'team-match__score', `${r.gf}–${r.ga}`));
+      if (r.xgFor != null && r.xgAgainst != null) {
+        res.appendChild(el('span', 'team-match__xg', `xG ${num(r.xgFor, 1)}–${num(r.xgAgainst, 1)}`));
+      }
+      const rating = typeof excitementRating === 'function' ? excitementRating(r.score, 'post') : Math.round(r.score * 100) / 10;
+      const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
+      const pill = el('span', `team-match__exc-pill team-match__exc-pill--${tier}${isRecord ? ' team-match__exc-pill--record' : ''}`, isRecord ? `★ ${rating.toFixed(1)}` : rating.toFixed(1));
+      pill.title = t('team.exciting.scoreTip', { n: rating.toFixed(1) });
+      res.appendChild(pill);
+      const chev = el('span', 'team-match__chev');
+      chev.setAttribute('aria-hidden', 'true');
+      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
+      res.appendChild(chev);
+      rowEl.appendChild(res);
+
+      const openIt = () => {
+        if (typeof findMatch === 'function' && findMatch(r.match_id)) {
+          openMatchView(r.match_id, rowEl, 'team-exciting');
+        } else if (typeof openMeeting === 'function') {
+          openMeeting({ date: r.date, season: r.season, home_id: r.home_id, away_id: r.away_id }, 'team-exciting');
+        }
+      };
+      rowEl.addEventListener('click', openIt);
+      rowEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openIt(); }
+      });
+      list.appendChild(rowEl);
+    }
+    body.appendChild(list);
+
+    if (totalPages > 1) {
+      body.appendChild(paginator(page, totalPages, (p) => { state.teamExcitingPage = p; draw(); }));
+    }
+  };
+
+  draw();
+}
+
 if (typeof module !== 'undefined') {
-  module.exports = { PERF_WINDOW, teamPerformanceRows };
+  module.exports = { PERF_WINDOW, teamPerformanceRows, teamExcitingRows };
 }

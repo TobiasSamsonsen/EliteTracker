@@ -47,6 +47,7 @@ for _threads in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 from elitetracker.bundles import write_summary, write_timelines
 from elitetracker.model.elo import MODEL_VERSION, EloConfig
+from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import legacy_payload, publish
 from elitetracker.pages import build_pages
@@ -171,6 +172,14 @@ def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
     shots_path = Path(root).parent / SHOTS_PATH.name
     shots_hash = hashlib.sha256(shots_path.read_bytes()).hexdigest() if shots_path.exists() else ""
     return _digest([careers_stamp(root, season_regression=season_regression), shots_hash])
+
+
+def exciting_matches_stamp(root: Path, *, season_regression: float) -> str:
+    """Digest for exciting-matches.json, combining careers, referees, and shots inputs."""
+    return _digest([
+        referees_stamp(root, season_regression=season_regression),
+        luck_shots_stamp(root, season_regression=season_regression),
+    ])
 
 
 def reusable(names: list[str], stamp: str, previous: dict[str, str], out_dir: Path) -> bool:
@@ -414,6 +423,11 @@ def build_site(
     if previous.get("luck-shots.json") != luck_digest or not (out_dir / "luck-shots.json").exists():
         write_payload(out_dir / "luck-shots.json", luck_shots_payload(root), root)
     stamps["luck-shots.json"] = luck_digest
+
+    exciting_digest = exciting_matches_stamp(root, season_regression=season_regression)
+    if previous.get("exciting-matches.json") != exciting_digest or not (out_dir / "exciting-matches.json").exists():
+        write_payload(out_dir / "exciting-matches.json", exciting_matches_payload(root, reports_dir=out_dir), root)
+    stamps["exciting-matches.json"] = exciting_digest
 
     # The compact per-season timelines the animation and the mountain read.
     # Built from the report files on disk, for the seasons just rebuilt and for
