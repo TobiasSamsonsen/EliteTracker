@@ -1231,12 +1231,25 @@ function matchRefereeCard(report, match, played, priced) {
 }
 
 /* Pre-match and post-match excitement scores (raw 0–1) for one match. */
-function matchExcitementScores(report, match, played, priced, eve = null) {
+function matchExcitementScores(report, match, played, priced, eve = null, excData = null) {
   if (!played) {
     const pre = typeof scoreFixtures === 'function' ? (scoreFixtures(report, [match])[0]?.score ?? null) : null;
     return { pre, post: null };
   }
-  const post = typeof scoreResult === 'function' ? (scoreResult(report, match, eve)?.score ?? null) : null;
+  let post = null;
+  if (excData?.matches?.length) {
+    if (typeof excitingScoreFor === 'function') {
+      post = excitingScoreFor(excData, match).score;
+    } else {
+      const id = match.match_id != null ? String(match.match_id) : null;
+      const row = excData.matches.find((r) => (id != null && String(r[0]) === id)
+        || (r[1] === match.date && String(r[5]) === String(match.home_id) && String(r[6]) === String(match.away_id)));
+      if (row && row[9] != null) post = row[9];
+    }
+  }
+  if (post == null && typeof scoreResult === 'function') {
+    post = scoreResult(report, match, eve)?.score ?? null;
+  }
   let pre = null;
   if (typeof scoreFixtures === 'function') {
     const eveFixture = (eve?.fixtures || []).find((f) => String(f.match_id) === String(match.match_id));
@@ -1279,7 +1292,12 @@ function matchExcitementCard(report, match, played, priced) {
       return card;
     }
   }
-  const { pre, post } = matchExcitementScores(report, match, played, priced, eve);
+  if (played && !state.excitingMatches && typeof loadExcitingMatches === 'function') {
+    loadExcitingMatches().then((data) => {
+      if (data?.matches?.length && state.activeView === 'match') renderMatchView();
+    });
+  }
+  const { pre, post } = matchExcitementScores(report, match, played, priced, eve, state.excitingMatches || null);
   if (pre == null && post == null) return null;
 
   const toRating = (v, kind) => (v == null ? null
@@ -1290,15 +1308,11 @@ function matchExcitementCard(report, match, played, priced) {
 
   let isAllTimeRecord = false;
   let allTimeCount = 0;
-  if (played && postVal != null) {
-    if (state.excitingMatches?.matches?.length) {
-      allTimeCount = state.excitingMatches.matches.length;
-      isAllTimeRecord = String(state.excitingMatches.matches[0][0]) === String(match.match_id);
-    } else if (postVal >= 9.5 && typeof loadExcitingMatches === 'function') {
-      loadExcitingMatches().then(() => {
-        if (state.activeView === 'match') renderMatchView();
-      });
-    }
+  if (played && postVal != null && state.excitingMatches?.matches?.length) {
+    allTimeCount = state.excitingMatches.matches.length;
+    isAllTimeRecord = typeof excitingScoreFor === 'function'
+      ? excitingScoreFor(state.excitingMatches, match).isRecord
+      : String(state.excitingMatches.matches[0][0]) === String(match.match_id);
   }
 
   const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));

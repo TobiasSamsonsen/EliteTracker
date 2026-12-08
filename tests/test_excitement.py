@@ -1,4 +1,4 @@
-"""Tests for Match of the Week V2 excitement scoring and all-time exciting matches."""
+"""Tests for Match of the Week V3 excitement scoring and all-time exciting matches."""
 
 from __future__ import annotations
 
@@ -12,7 +12,9 @@ from elitetracker.model.excitement import (
     comeback_scores,
     exciting_matches_payload,
     match_shot_drama,
+    missing_momentum_baseline,
     moment_score,
+    momentum_drama_score,
     rivalry,
     score_historical_match,
     screamer_score,
@@ -175,3 +177,44 @@ def test_goalless_draw_dampens_tightness_and_zeros_impossible_baselines():
     one_nil_missing, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5)
     one_nil_explicit, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5, comeback=0.0)
     assert one_nil_missing == one_nil_explicit
+
+
+def test_v3_live_momentum_mutual_chances_and_margin_baselines():
+    # Oscillating momentum curve: 5-min alternating waves of +55 and -55
+    waves_mom = [[m, 55.0 if (m // 5) % 2 == 0 else -55.0] for m in range(90)]
+    close_shots = [[20, 0, 0.3, 1, 0], [50, 1, 0.3, 1, 0], [88, 0, 0.3, 1, 0]]
+    blowout_shots = [[5, 0, 0.3, 1, 0], [10, 0, 0.3, 1, 0], [15, 0, 0.3, 1, 0], [20, 0, 0.3, 1, 0], [25, 0, 0.3, 1, 0]]
+    close_m = momentum_drama_score(waves_mom, shots=close_shots, home_goals=2, away_goals=1)
+    blowout_m = momentum_drama_score(waves_mom, shots=blowout_shots, home_goals=5, away_goals=0)
+    assert close_m is not None and blowout_m is not None
+    assert close_m > blowout_m + 0.4
+
+    # Trailing late siege (m >= 75, home up 1-0, away pushing at -60) beats 3-0 late cruise
+    late_mom = [[m, -60.0 if m >= 75 else 0.0] for m in range(90)]
+    siege_m = momentum_drama_score(late_mom, shots=[[30, 0, 0.3, 1, 0]], home_goals=1, away_goals=0)
+    cruise_m = momentum_drama_score(late_mom, shots=blowout_shots[:3], home_goals=3, away_goals=0)
+    assert siege_m > cruise_m
+
+    # Sterile 0-0 (low xG) is damped relative to an open high-xG 0-0
+    sterile_00 = momentum_drama_score(waves_mom, shots=[], home_goals=0, away_goals=0, xg_pair=(0.5, 0.4))
+    open_00 = momentum_drama_score(waves_mom, shots=[], home_goals=0, away_goals=0, xg_pair=(1.8, 1.5))
+    assert open_00 > sterile_00 + 0.2
+
+    # Margin-aware neutral baselines
+    assert missing_momentum_baseline(0, 0) == 0.45
+    assert missing_momentum_baseline(2, 1) == 0.55
+    assert missing_momentum_baseline(2, 0) == 0.36
+    assert missing_momentum_baseline(4, 0) == 0.20
+
+    # Mutual-xG chances cleanup: balanced 2.0-2.0 beats one-sided 3.9-0.1 at identical scoreline & total xG
+    probs = MatchProbabilities(home_win=0.40, draw=0.28, away_win=0.32)
+    grid = _flat_grid()
+    balanced, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(2.0, 2.0), momentum_drama=0.5)
+    onesided, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(3.9, 0.1), momentum_drama=0.5)
+    assert balanced > onesided
+
+    # Explicit momentum_drama moves score symmetrically around close baseline (0.55)
+    high_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=0.9)
+    none_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=None)
+    low_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=0.1)
+    assert high_mom > none_mom > low_mom

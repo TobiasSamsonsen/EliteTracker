@@ -745,7 +745,8 @@ def build_report(
         "fixtures": _fixtures_payload(matches, ratings, elo_config, ad, league=slug,
                                       stakes=table_stakes.fixture_gaps(matches, lines)),
         "results": _results_payload(matches, pre_match, era, shots=shots,
-                                    refs=referee_table(root), raw_shots=raw_shot_table(root)),
+                                    refs=referee_table(root), raw_shots=raw_shot_table(root),
+                                    match_extras=match_extras_table(root)),
         "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
@@ -1687,15 +1688,18 @@ def _results_payload(
     *, shots: dict[str, tuple[float, ...]] | None = None,
     refs: dict[str, dict[str, Any]] | None = None,
     raw_shots: dict[str, list[list[Any]]] | None = None,
+    match_extras: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Played results; `shots` (`shot_table`) adds each match's xG where known,
-    `refs` adds card counts, and `raw_shots` adds WPA `shot_swing` and `low_xg_goals`."""
-    from elitetracker.model.excitement import match_shot_drama
+    `refs` adds card counts, `raw_shots` adds WPA `shot_swing` and `low_xg_goals`,
+    and `match_extras` adds `momentum_drama`."""
+    from elitetracker.model.excitement import match_shot_drama, momentum_drama_score
 
     pre_match = pre_match or {}
     shots_of = shots or {}
     refs_of = refs or {}
     raw_shots_of = raw_shots or {}
+    extras_of = match_extras or {}
     config = config or EloConfig()
     payload = []
     for match in matches:
@@ -1733,8 +1737,25 @@ def _results_payload(
             yellow = ref_entry.get("yellow") or [0, 0]
             red = ref_entry.get("red") or [0, 0]
             result["cards"] = [int(yellow[0]), int(yellow[1]), int(red[0]), int(red[1])]
+        mom_drama = momentum_drama_score(
+            (extras_of.get(match.match_id) or {}).get("momentum"),
+            shots=raw_shots_of.get(match.match_id),
+            home_goals=match.home_goals,
+            away_goals=match.away_goals,
+            xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
+        )
+        if mom_drama is not None:
+            result["momentum_drama"] = mom_drama
         payload.append(result)
     return payload
+
+
+def match_extras_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
+    """match_id -> Tier 1 PitchAPI extras from ``data/match_extras.json``."""
+    from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, load_match_extras
+
+    path = Path(root).parent / MATCH_EXTRAS_PATH.name
+    return load_match_extras(path).get("matches", {}) if path.exists() else {}
 
 
 def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_DIR) -> dict[str, Any]:

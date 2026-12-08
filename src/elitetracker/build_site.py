@@ -70,6 +70,7 @@ from elitetracker.pipeline import (
 )
 from elitetracker.research import calibration_payload
 from elitetracker.sources.fotmob import REFEREES_PATH, SHOTS_PATH
+from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH
 from elitetracker.simulation.history import (
     HistoryConfig,
     as_of_date,
@@ -175,10 +176,13 @@ def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
 
 
 def exciting_matches_stamp(root: Path, *, season_regression: float) -> str:
-    """Digest for exciting-matches.json, combining careers, referees, and shots inputs."""
+    """Digest for exciting-matches.json, combining careers, referees, shots, and PitchAPI extras."""
+    extras_path = Path(root).parent / MATCH_EXTRAS_PATH.name
+    extras_hash = hashlib.sha256(extras_path.read_bytes()).hexdigest() if extras_path.exists() else ""
     return _digest([
         referees_stamp(root, season_regression=season_regression),
         luck_shots_stamp(root, season_regression=season_regression),
+        extras_hash,
     ])
 
 

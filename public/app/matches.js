@@ -199,17 +199,42 @@ function setMatchesMetricMode(mode) {
 const excitingLookupCache = new WeakMap();
 function excitingScoreLookup(data) {
   if (!data || !Array.isArray(data.matches) || !data.matches.length) {
-    return { byId: new Map(), bestId: null };
+    return { byId: new Map(), byKey: new Map(), bestId: null, bestKey: null };
   }
   if (excitingLookupCache.has(data)) return excitingLookupCache.get(data);
   const byId = new Map();
+  const byKey = new Map();
   for (const row of data.matches) {
-    if (row && row[0] != null && row[9] != null) byId.set(String(row[0]), row[9]);
+    if (!row || row[9] == null) continue;
+    if (row[0] != null) byId.set(String(row[0]), row[9]);
+    if (row[1] != null && row[5] != null && row[6] != null) {
+      byKey.set(`${row[1]}|${row[5]}|${row[6]}`, row[9]);
+    }
   }
-  const bestId = data.matches[0]?.[0] != null ? String(data.matches[0][0]) : null;
-  const result = { byId, bestId };
+  const first = data.matches[0];
+  const bestId = first?.[0] != null ? String(first[0]) : null;
+  const bestKey = first?.[1] != null && first?.[5] != null && first?.[6] != null
+    ? `${first[1]}|${first[5]}|${first[6]}`
+    : null;
+  const result = { byId, byKey, bestId, bestKey };
   excitingLookupCache.set(data, result);
   return result;
+}
+
+function excitingScoreFor(data, match) {
+  if (!data || !match) return { score: null, isRecord: false };
+  const lookup = excitingScoreLookup(data);
+  const id = match.match_id != null ? String(match.match_id) : null;
+  const key = match.date != null && match.home_id != null && match.away_id != null
+    ? `${match.date}|${match.home_id}|${match.away_id}`
+    : null;
+  let score = id != null && lookup.byId.has(id) ? lookup.byId.get(id) : null;
+  if (score == null && key != null && lookup.byKey.has(key)) score = lookup.byKey.get(key);
+  const isRecord = Boolean(
+    (id != null && lookup.bestId != null && id === lookup.bestId)
+    || (key != null && lookup.bestKey != null && key === lookup.bestKey),
+  );
+  return { score, isRecord };
 }
 
 function matchRatingBadge(rawScore, kind, { isRecord = false } = {}) {
@@ -648,13 +673,12 @@ function renderMatches(report) {
     }
     if (shownResults.length) {
       if (!state.excitingMatches && typeof loadExcitingMatches === 'function') {
-        loadExcitingMatches().then(() => {
-          if (state.activeView === 'matches' && matchesMetricMode() === 'excitement' && state.reports?.[state.league]) {
+        loadExcitingMatches().then((data) => {
+          if (data?.matches?.length && state.activeView === 'matches' && matchesMetricMode() === 'excitement' && state.reports?.[state.league]) {
             renderMatches(state.reports[state.league]);
           }
         });
       }
-      excLookup = excitingScoreLookup(state.excitingMatches);
       if (!favOnly && typeof weekEve === 'function') {
         const eve = weekEve(report, items);
         weekEveRep = eve === undefined ? null : eve;
@@ -664,12 +688,12 @@ function renderMatches(report) {
   const fixtureOpts = (fixture) => (showExc ? { matchRating: preScores?.get(String(fixture.match_id)) ?? null } : {});
   const resultOpts = (match) => {
     if (!showExc) return {};
-    let raw = excLookup.byId.get(String(match.match_id));
+    const found = excitingScoreFor(state.excitingMatches, match);
+    let raw = found.score;
     if (raw == null && typeof scoreResult === 'function') {
       raw = scoreResult(report, match, weekEveRep)?.score ?? null;
     }
-    const isRecord = excLookup.bestId != null && String(match.match_id) === excLookup.bestId;
-    return { matchRating: raw ?? null, isRecord };
+    return { matchRating: raw ?? null, isRecord: found.isRecord };
   };
 
   const cardHead = (title, subKey) => {
@@ -898,6 +922,6 @@ function formChipsEl(form) {
 if (typeof module !== 'undefined') {
   module.exports = {
     stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-    formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup,
+    formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup, excitingScoreFor,
   };
 }

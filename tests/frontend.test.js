@@ -27,8 +27,10 @@ Object.assign(globalThis, compareMod);
 
 const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-  formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage,
+  formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup, excitingScoreFor,
 } = require('../public/app/matches.js');
+globalThis.excitingScoreLookup = excitingScoreLookup;
+globalThis.excitingScoreFor = excitingScoreFor;
 const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { expectedFinish, timelineReports } = gridMod;
@@ -2548,6 +2550,25 @@ test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards card
     cards: [1, 1, 0, 0], shot_swing: 0.0, low_xg_goals: [], comeback: 0.0,
   }, eve);
   assert.ok(spicy.score > quiet.score);
+  // V3 mutual-xG chances cleanup & momentum_drama responsiveness
+  const balancedXg = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 2, away_goals: 1, xg: [2.0, 2.0], momentum_drama: 0.5,
+  }, eve);
+  const onesidedXg = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 2, away_goals: 1, xg: [3.9, 0.1], momentum_drama: 0.5,
+  }, eve);
+  assert.ok(balancedXg.score > onesidedXg.score);
+  const highMom = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 2, away_goals: 1, xg: [1.5, 1.4], momentum_drama: 0.9,
+  }, eve);
+  const lowMom = scoreResult(report, {
+    match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c',
+    home_goals: 2, away_goals: 1, xg: [1.5, 1.4], momentum_drama: 0.1,
+  }, eve);
+  assert.ok(highMom.score > lowMom.score);
   assert.equal(cardDramaScore([1, 1, 0, 0]), 0);
   assert.equal(cardDramaScore([3, 3, 1, 0]), 1);
   assert.equal(momentScore(0.45), 0);
@@ -2640,6 +2661,19 @@ test('matchExcitementScores returns pre-match and post-match scores for upcoming
   const after = matchExcitementScores(eve, playedMatch, true, null, eve);
   assert.equal(after.pre, scoreFixtures(eve, [fixture])[0].score);
   assert.equal(after.post, scoreResult(eve, playedMatch, eve).score);
+
+  // When canonical exciting-matches.json data is present, Match View matches it exactly
+  const excData = {
+    matches: [
+      ['m_exc', '2026-08-15', 2026, 0, 18, 'lillestrom', 'valerenga', 3, 2, 0.512],
+      ['other_id', '2026-08-20', 2026, 0, 19, 'aalesund', 'start', 2, 2, 0.444],
+    ],
+  };
+  const canonical = matchExcitementScores(eve, playedMatch, true, null, eve, excData);
+  assert.equal(canonical.post, 0.512);
+  // Fallback lookup by (date, home_id, away_id) when match_id differs
+  const legacyMatch = { ...playedMatch, match_id: 'legacy_999', date: '2026-08-20', home_id: 'aalesund', away_id: 'start' };
+  assert.equal(matchExcitementScores(eve, legacyMatch, true, null, eve, excData).post, 0.444);
 });
 
 const { excitementRating, excitementTier, loadExcitingMatches } = require('../public/app/hero-model.js');
@@ -2647,12 +2681,12 @@ const { excitementRating, excitementTier, loadExcitingMatches } = require('../pu
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.270, 'post'), 6.0);
-  assert.equal(excitementRating(0.677, 'post'), 9.8);
-  assert.equal(excitementRating(0.715, 'post'), 9.9);
-  assert.equal(excitementRating(0.750, 'post'), 10.0);
+  assert.equal(excitementRating(0.275, 'post'), 6.0);
+  assert.equal(excitementRating(0.666, 'post'), 9.8);
+  assert.equal(excitementRating(0.700, 'post'), 9.9);
+  assert.equal(excitementRating(0.730, 'post'), 10.0);
   assert.equal(excitementRating(0.900, 'post'), 10.0);
-  assert.equal(excitementRating(0.078, 'post'), 2.6);
+  assert.equal(excitementRating(0.082, 'post'), 2.5);
   assert.equal(excitementRating(0.429, 'pre'), 6.0);
   assert.equal(excitementRating(0.906, 'pre'), 9.9);
   assert.equal(excitementRating(0.930, 'pre'), 10.0);
@@ -2666,8 +2700,6 @@ test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0
   assert.equal(excitementTier(4.8), 'low');
 });
 
-const { excitingScoreLookup } = require('../public/app/matches.js');
-
 test('excitingScoreLookup indexes match scores by id and identifies all-time #1', () => {
   const empty = excitingScoreLookup(null);
   assert.equal(empty.byId.size, 0);
@@ -2675,12 +2707,18 @@ test('excitingScoreLookup indexes match scores by id and identifies all-time #1'
 
   const data = {
     matches: [
-      ['m_best', '2020-12-09', 2020, 0, 28, 'kristiansund', 'odd', 4, 3, 0.677],
-      ['m_next', '2023-10-22', 2023, 0, 25, 'viking', 'tromso', 3, 4, 0.667],
+      ['m_best', '2020-12-09', 2020, 0, 28, 'kristiansund', 'odd', 4, 3, 0.666],
+      ['m_next', '2023-10-22', 2023, 0, 25, 'viking', 'tromso', 3, 4, 0.653],
     ],
   };
   const lookup = excitingScoreLookup(data);
   assert.equal(lookup.bestId, 'm_best');
-  assert.equal(lookup.byId.get('m_best'), 0.677);
-  assert.equal(lookup.byId.get('m_next'), 0.667);
+  assert.equal(lookup.byId.get('m_best'), 0.666);
+  assert.equal(lookup.byId.get('m_next'), 0.653);
+  assert.equal(lookup.byKey.get('2020-12-09|kristiansund|odd'), 0.666);
+  assert.deepEqual(excitingScoreFor(data, { match_id: 'm_best' }), { score: 0.666, isRecord: true });
+  assert.deepEqual(
+    excitingScoreFor(data, { match_id: 'legacy_id', date: '2023-10-22', home_id: 'viking', away_id: 'tromso' }),
+    { score: 0.653, isRecord: false },
+  );
 });

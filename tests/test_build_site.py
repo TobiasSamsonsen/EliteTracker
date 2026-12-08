@@ -176,3 +176,17 @@ def test_build_report_with_history_cache_matches_uncached_byte_for_byte():
         simulation=sim_cfg, history=hist_cfg, asof=asof, history_cache=cache,
     )
     assert json.dumps(cached) == json.dumps(uncached)
+
+
+def test_exciting_matches_stamp_changes_when_match_extras_changes(tmp_path):
+    from elitetracker.build_site import exciting_matches_stamp
+
+    root = tmp_path / "normalized"
+    root.mkdir()
+    s0 = exciting_matches_stamp(root, season_regression=0.88)
+    extras = tmp_path / "match_extras.json"
+    extras.write_text('{"matches": {"1": {"momentum": [[0, 10]]}}}', encoding="utf-8")
+    s1 = exciting_matches_stamp(root, season_regression=0.88)
+    extras.write_text('{"matches": {"1": {"momentum": [[0, 20]]}}}', encoding="utf-8")
+    s2 = exciting_matches_stamp(root, season_regression=0.88)
+    assert s0 != s1 != s2

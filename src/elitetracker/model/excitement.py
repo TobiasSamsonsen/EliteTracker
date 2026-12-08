@@ -1,7 +1,7 @@
-"""Match excitement scoring (V2) and all-time exciting matches payload.
+"""Match excitement scoring (V3) and all-time exciting matches payload.
 
 Display-only: nothing in the rating model or season simulation reads this.
-Mirrors the frontend V2 `scoreResult` formula in `public/app/hero-model.js` so
+Mirrors the frontend V3 `scoreResult` formula in `public/app/hero-model.js` so
 weekly Match of the Week and all-time club/discover rankings stay consistent.
 """
 
@@ -76,6 +76,22 @@ MISSING_CARDS_BASELINE = 0.20
 MISSING_MOMENT_BASELINE = 0.15
 MISSING_COMEBACK_BASELINE = 0.08
 MISSING_SCREAMER_BASELINE = 0.10
+MISSING_MOMENTUM_ZERO_BASELINE = 0.45
+MISSING_MOMENTUM_CLOSE_BASELINE = 0.55
+MISSING_MOMENTUM_TWO_BASELINE = 0.36
+MISSING_MOMENTUM_BLOWOUT_BASELINE = 0.20
+
+
+def missing_momentum_baseline(home_goals: int, away_goals: int) -> float:
+    """Margin-aware empirical neutral momentum baseline when PitchAPI data is absent."""
+    if home_goals + away_goals == 0:
+        return MISSING_MOMENTUM_ZERO_BASELINE
+    margin = abs(home_goals - away_goals)
+    if margin <= 1:
+        return MISSING_MOMENTUM_CLOSE_BASELINE
+    if margin == 2:
+        return MISSING_MOMENTUM_TWO_BASELINE
+    return MISSING_MOMENTUM_BLOWOUT_BASELINE
 
 
 def clamp01(value: float) -> float:
@@ -205,6 +221,98 @@ def screamer_score(low_xg_goals: list[float]) -> float:
     return min(1.0, sum(clamp01((0.08 - xg) / 0.06) for xg in low_xg_goals))
 
 
+def momentum_drama_score(
+    momentum: list[list[Any]] | None,
+    *,
+    shots: list[list[Any]] | None = None,
+    home_goals: int | None = None,
+    away_goals: int | None = None,
+    xg_pair: tuple[float, float] | None = None,
+) -> float | None:
+    """Live-score-weighted momentum volatility & late-siege drama in [0, 1].
+
+    Combines 3-minute smoothed hysteresis wave reversals (±20), live-weighted
+    volatility, and live late-siege tension (minute >= 75 while within 1 goal),
+    with a sterile 0-0 low-xG dampener.
+    """
+    if not momentum or len(momentum) < 10:
+        return None
+    mins = [float(t) for t, _ in momentum]
+    pts = [float(v) for _, v in momentum]
+    n = len(pts)
+
+    goal_events: list[tuple[float, int]] = []
+    if shots:
+        for sm, side, _, goal, og in shots:
+            if goal:
+                scorer = (1 - int(side)) if og else int(side)
+                goal_events.append((float(sm), 1 if scorer == 0 else -1))
+        goal_events.sort()
+
+    has_goals = bool(shots)
+    fallback_diff = (home_goals - away_goals) if (home_goals is not None and away_goals is not None) else 0
+
+    def diff_at(t: float) -> int:
+        if not has_goals:
+            return fallback_diff
+        d = 0
+        for gm, delta in goal_events:
+            if gm <= t:
+                d += delta
+            else:
+                break
+        return d
+
+    def live_w(d: int) -> float:
+        ad = abs(d)
+        if ad <= 1:
+            return 1.0
+        if ad == 2:
+            return 0.45
+        return 0.15
+
+    diffs = [diff_at(t) for t in mins]
+    ws = [live_w(d) for d in diffs]
+    ma3 = [pts[0]] + [(pts[i - 1] + pts[i] + pts[i + 1]) / 3.0 for i in range(1, n - 1)] + [pts[-1]]
+
+    side = 0
+    waves = 0.0
+    for v, w in zip(ma3, ws):
+        if v >= 20.0:
+            if side == -1:
+                waves += w
+            side = 1
+        elif v <= -20.0:
+            if side == 1:
+                waves += w
+            side = -1
+
+    live_delta = sum(abs(ma3[i] - ma3[i - 1]) * min(ws[i], ws[i - 1]) for i in range(1, n))
+
+    late_vals: list[float] = []
+    for t, v, d in zip(mins, pts, diffs):
+        if t >= 75.0:
+            if abs(d) <= 1:
+                if d == 0:
+                    late_vals.append(abs(v))
+                elif (d > 0 and v < 0) or (d < 0 and v > 0):
+                    late_vals.append(abs(v) * 1.25)
+                else:
+                    late_vals.append(abs(v) * 0.75)
+            else:
+                late_vals.append(0.0)
+    late_siege = sum(late_vals) / len(late_vals) if late_vals else 0.0
+
+    raw = (
+        0.45 * clamp01((waves - 2.0) / 8.5)
+        + 0.30 * clamp01((live_delta - 650.0) / 1150.0)
+        + 0.25 * clamp01((late_siege - 5.0) / 48.0)
+    )
+    if home_goals is not None and away_goals is not None and (home_goals + away_goals) == 0 and xg_pair is not None:
+        raw *= clamp01(0.45 + 0.55 * clamp01((xg_pair[0] + xg_pair[1] - 0.8) / 1.8))
+    return round(raw, 3)
+
+
 def _last_goal_scorer(shots: list[list[Any]] | None) -> int | None:
     """Return `0` if home scored the final goal, `1` if away did, else `None`."""
     if not shots:
@@ -234,8 +342,9 @@ def score_historical_match(
     home_comeback: float | None = None,
     away_comeback: float | None = None,
     last_scorer: int | None = None,
+    momentum_drama: float | None = None,
 ) -> tuple[float, float | None, float | None]:
-    """V2 post-match excitement score: `(neutral, home_positive, away_positive)`.
+    """V3 post-match excitement score: `(neutral, home_positive, away_positive)`.
 
     Team-positive scores are `None` for losses and for draws where the club was
     a clear favourite (`team_win > opp_win + 0.10`), and only award shock credit
@@ -252,7 +361,12 @@ def score_historical_match(
         tight *= 0.45
 
     drama = 0.5 * (min(tot_goals, 6) / 6.0) + 0.5 * (min(min(home_goals, away_goals), 3) / 3.0)
-    chances = clamp01((xg_pair[0] + xg_pair[1] - 2.0) / 3.0) if xg_pair else 0.0
+    if xg_pair:
+        tot_xg = clamp01((xg_pair[0] + xg_pair[1] - 2.0) / 3.0)
+        mut_xg = clamp01((math.sqrt(max(0.0, xg_pair[0] * xg_pair[1])) - 0.90) / 1.25)
+        chances = 0.5 * tot_xg + 0.5 * mut_xg
+    else:
+        chances = 0.0
 
     margin_tail = 0.0
     goal_tail = 0.0
@@ -283,22 +397,28 @@ def score_historical_match(
 
     imp_val = stakes_val if impact_val is None else impact_val
     cb_default = 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE
+    mom_val = (
+        clamp01(momentum_drama)
+        if momentum_drama is not None
+        else missing_momentum_baseline(home_goals, away_goals)
+    )
 
     def combine(shock_val: float, cb_val: float | None) -> float:
         cb_score = clamp01(cb_val) if cb_val is not None else cb_default
         return (
-            0.13 * stakes_val
-            + 0.10 * imp_val
-            + 0.12 * tight
-            + 0.13 * drama
+            0.11 * stakes_val
+            + 0.09 * imp_val
+            + 0.10 * tight
+            + 0.10 * drama
             + 0.05 * chances
-            + 0.12 * shock_val
+            + 0.11 * shock_val
             + 0.06 * quality
             + 0.05 * derby
-            + 0.06 * c_val
-            + 0.06 * m_val
-            + 0.09 * cb_score
-            + 0.03 * s_val
+            + 0.05 * c_val
+            + 0.08 * m_val
+            + 0.10 * cb_score
+            + 0.02 * s_val
+            + 0.08 * mom_val
         )
 
     neutral = round(combine(shock, comeback), 3)
@@ -552,6 +672,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         bands_for,
         load_slices,
         market_values,
+        match_extras_table,
         playoff_played,
         raw_shot_table,
         red_table,
@@ -579,6 +700,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     reds = red_table(data_root)
     refs = referee_table(data_root)
     raw_shots = raw_shot_table(data_root)
+    match_extras = match_extras_table(data_root)
 
     # Historical table-pressure stakes proxy & (season, league) metadata per match.
     hist_stakes: dict[str, float] = {}
@@ -672,6 +794,13 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             stk_val = hist_stakes.get(match.match_id, 0.0)
             imp_val = stk_val
 
+        mom_drama = momentum_drama_score(
+            (match_extras.get(match.match_id) or {}).get("momentum"),
+            shots=m_shots,
+            home_goals=match.home_goals,
+            away_goals=match.away_goals,
+            xg_pair=xg_pair,
+        )
         neutral, home_pos, away_pos = score_historical_match(
             match.home_goals,
             match.away_goals,
@@ -689,6 +818,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             home_comeback=home_cb,
             away_comeback=away_cb,
             last_scorer=_last_goal_scorer(m_shots),
+            momentum_drama=mom_drama,
         )
         rows.append([
             match.match_id,

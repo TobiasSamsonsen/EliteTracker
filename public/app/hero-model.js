@@ -163,13 +163,21 @@ const MISSING_MOMENT_BASELINE = 0.15;
 const MISSING_COMEBACK_BASELINE = 0.08;
 const MISSING_SCREAMER_BASELINE = 0.10;
 
+function missingMomentumBaseline(homeGoals, awayGoals) {
+  const tot = homeGoals + awayGoals;
+  if (tot === 0) return 0.45;
+  const margin = Math.abs(homeGoals - awayGoals);
+  if (margin <= 1) return 0.55;
+  if (margin === 2) return 0.36;
+  return 0.20;
+}
+
 /* FotMob-style 1.0-10.0 calibration anchored to each scale's empirical median,
-   floor, and 10.0 threshold (post: 0.750 = 76% of the span from median 0.273
-   to the 0.900 realistic ceiling, ~1 in 28 seasons; pre: 0.930 = 91% of the
-   span from median 0.429 to the 0.977 pre-match ceiling). Median maps to 6.0;
-   10.0 awaits a genuine >= 0.750 classic. */
+   floor, and 10.0 threshold (V3 post: med 0.275, floor 0.065, t10 0.730,
+   empirical max 0.666 -> 9.8; pre: med 0.429, floor 0.080, t10 0.930).
+   Median maps to 6.0; 10.0 awaits a genuine >= 0.730 classic. */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.270, floor: 0.050, t10: 0.750, a: 2.8 },
+  post: { med: 0.275, floor: 0.065, t10: 0.730, a: 2.8 },
   pre: { med: 0.429, floor: 0.080, t10: 0.930, a: 2.8 },
 };
 
@@ -413,12 +421,12 @@ function fixtureHero(report, fixture) {
   };
 }
 
-/* How good a result was to watch (V2): uses the eve's exact pre-match odds and
+/* How good a result was to watch (V3): uses the eve's exact pre-match odds and
    model (eliminating lookahead), draw-neutral upset shock + damped thrashing +
    7+ goal freak tail, pre + realized stakes (including non-redundant
-   rival_watch), closeness, mutual/total goal drama, xG chances, Elo quality,
-   derby rivalry, card drama, WPA shot moment, and low-xG screamers. Missing
-   card or shot terms renormalise out cleanly. */
+   rival_watch), closeness, mutual/total goal drama, 50/50 total + mutual xG
+   chances, Elo quality, derby rivalry, card drama, WPA shot moment, comeback,
+   low-xG screamers, and live-weighted momentum/volatility drama. */
 function scoreResult(report, match, eve) {
   const model = eve?.model || report.model;
   const eveFixture = (eve?.fixtures || []).find((f) => String(f.match_id) === String(match.match_id));
@@ -490,7 +498,12 @@ function scoreResult(report, match, eve) {
   });
   const quality = clubQuality(eve || report, hr, ar);
   const derby = typeof rivalry === 'function' ? rivalry(match.home_id, match.away_id) : 0;
-  const chances = match.xg ? clamp01((match.xg[0] + match.xg[1] - 2) / 3) : 0;
+  let chances = 0;
+  if (match.xg) {
+    const totXg = clamp01((match.xg[0] + match.xg[1] - 2) / 3);
+    const mutXg = clamp01((Math.sqrt(Math.max(0, match.xg[0] * match.xg[1])) - 0.90) / 1.25);
+    chances = 0.5 * totXg + 0.5 * mutXg;
+  }
   const drama = 0.5 * (Math.min(totGoals, 6) / 6) + 0.5 * (Math.min(Math.min(match.home_goals, match.away_goals), 3) / 3);
 
   const cVal = Array.isArray(match.cards) ? cardDramaScore(match.cards) : MISSING_CARDS_BASELINE;
@@ -498,9 +511,12 @@ function scoreResult(report, match, eve) {
   const sVal = match.shot_swing != null ? screamerScore(match.low_xg_goals || []) : (totGoals === 0 ? 0.0 : MISSING_SCREAMER_BASELINE);
   const cbDefault = Math.min(match.home_goals, match.away_goals) === 0 ? 0.0 : MISSING_COMEBACK_BASELINE;
   const cbVal = match.comeback != null ? clamp01(match.comeback) : cbDefault;
-  const score = 0.13 * decisive + 0.10 * realized + 0.12 * tight + 0.13 * drama + 0.05 * chances
-    + 0.12 * shock + 0.06 * quality + 0.05 * derby
-    + 0.06 * cVal + 0.06 * mVal + 0.09 * cbVal + 0.03 * sVal;
+  const momVal = match.momentum_drama != null
+    ? clamp01(match.momentum_drama)
+    : missingMomentumBaseline(match.home_goals, match.away_goals);
+  const score = 0.11 * decisive + 0.09 * realized + 0.10 * tight + 0.10 * drama + 0.05 * chances
+    + 0.11 * shock + 0.06 * quality + 0.05 * derby
+    + 0.05 * cVal + 0.08 * mVal + 0.10 * cbVal + 0.02 * sVal + 0.08 * momVal;
 
   // What the result did to a club's band, as the eve's report conditioned
   // it: the stake that moved furthest.
