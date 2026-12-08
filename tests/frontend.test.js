@@ -2642,9 +2642,11 @@ test('matchExcitementScores returns pre-match and post-match scores for upcoming
   assert.equal(after.post, scoreResult(eve, playedMatch, eve).score);
 });
 
-const { excitementRating, excitementTier } = require('../public/app/hero-model.js');
+const { excitementRating, excitementTier, loadExcitingMatches } = require('../public/app/hero-model.js');
 
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
+  assert.equal(typeof loadExcitingMatches, 'function');
+  assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
   assert.equal(excitementRating(0.270, 'post'), 6.0);
   assert.equal(excitementRating(0.677, 'post'), 9.8);
   assert.equal(excitementRating(0.715, 'post'), 9.9);

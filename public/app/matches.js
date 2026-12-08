@@ -672,22 +672,28 @@ function renderMatches(report) {
     return { matchRating: raw ?? null, isRecord };
   };
 
+  const cardHead = (title, subKey) => {
+    const head = el('div', 'matches-card__head');
+    head.appendChild(el('span', '', title));
+    if (showExc) head.appendChild(el('span', 'matches-card__head-meta', `${t(subKey)} · ${t('match.excitement.scale')}`));
+    return head;
+  };
   if (favOnly && shownFixtures.length) {
     const group = el('div', 'matches-card');
-    group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
+    group.appendChild(cardHead(t('matches.upcoming'), 'match.excitement.preSub'));
     appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report, fixtureOpts(fixture)), fixture));
     holder.appendChild(group);
   }
   if (shownResults.length) {
     const group = el('div', 'matches-card');
-    group.appendChild(el('div', 'matches-card__head', t('matches.results')));
+    group.appendChild(cardHead(t('matches.results'), 'match.excitement.postSub'));
     const ratingChanges = buildRatingChanges(state.careers);
     appendGroupedMatches(group, shownResults, (match) => markFav(playedCard(match, ratingChanges, resultOpts(match)), match));
     holder.appendChild(group);
   }
   if (!favOnly && shownFixtures.length) {
     const group = el('div', 'matches-card');
-    group.appendChild(el('div', 'matches-card__head', t('matches.upcoming')));
+    group.appendChild(cardHead(t('matches.upcoming'), 'match.excitement.preSub'));
     appendGroupedMatches(group, shownFixtures, (fixture) => markFav(buildFixtureCard(fixture, stakesForFixture(report.high_stakes, fixture.match_id), report, fixtureOpts(fixture)), fixture));
     holder.appendChild(group);
   }

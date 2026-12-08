@@ -1641,9 +1641,10 @@ function renderTeamFixtures(teamId, teamName, report, container) {
   );
   if (!mineAll.length) return;
 
-  const sortMode = state.teamFixturesSort || 'date';
-  const venueMode = state.teamFixturesVenue || 'all';
-  const allFixtures = sortTeamFixtures(mineAll, report, teamId, { sort: sortMode, venue: venueMode });
+  const hasHome = mineAll.some((f) => String(f.home_id) === String(teamId));
+  const hasAway = mineAll.some((f) => String(f.away_id) === String(teamId));
+  const venueMode = hasHome && hasAway ? (state.teamFixturesVenue || 'all') : 'all';
+  const allFixtures = sortTeamFixtures(mineAll, report, teamId, { sort: 'date', venue: venueMode });
 
   const PAGE = 6;
   const totalPages = Math.max(1, Math.ceil(allFixtures.length / PAGE));
@@ -1657,37 +1658,30 @@ function renderTeamFixtures(teamId, teamName, report, container) {
   header.appendChild(teamOddsLegend());
   section.appendChild(header);
 
-  const controls = el('div', 'team-fc-controls');
-  const makeGroup = (ariaLabel, items, active, onSelect) => {
+  if (hasHome && hasAway) {
+    const controls = el('div', 'team-fc-controls');
     const group = el('div', 'switch switch--compact');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', ariaLabel);
-    for (const [val, label] of items) {
+    group.setAttribute('aria-label', t('team.fixtures.venueLabel'));
+    for (const [val, label] of [
+      ['all', t('team.fixtures.venueAll')],
+      ['home', t('team.home')],
+      ['away', t('team.away')],
+    ]) {
       const btn = el('button', '', label);
       btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(val === active));
+      btn.setAttribute('aria-pressed', String(val === venueMode));
       btn.addEventListener('click', () => {
-        if (val === active) return;
-        onSelect(val);
+        if (val === venueMode) return;
+        state.teamFixturesVenue = val;
         state.teamFixturesPage = 0;
         renderTeamView(report);
       });
       group.appendChild(btn);
     }
-    return group;
-  };
-  controls.append(
-    makeGroup(t('team.fixtures.sortLabel'), [
-      ['date', t('team.fixtures.sortDate')],
-      ['exciting', t('team.fixtures.sortExciting')],
-    ], sortMode, (v) => { state.teamFixturesSort = v; }),
-    makeGroup(t('team.fixtures.venueLabel'), [
-      ['all', t('team.fixtures.venueAll')],
-      ['home', t('team.home')],
-      ['away', t('team.away')],
-    ], venueMode, (v) => { state.teamFixturesVenue = v; }),
-  );
-  section.appendChild(controls);
+    controls.appendChild(group);
+    section.appendChild(controls);
+  }
 
   if (!fixtures.length) {
     section.appendChild(el('p', 'team-section__hint', t('team.fixtures.noneVenue')));
@@ -1696,7 +1690,7 @@ function renderTeamFixtures(teamId, teamName, report, container) {
     for (const item of fixtures) {
       list.appendChild(teamMatchRow(item.fixture, teamId, report, undefined, {
         scorelines: true,
-        entertainmentScore: sortMode === 'exciting' ? item.entertainmentScore : null,
+        entertainmentScore: item.entertainmentScore,
       }));
     }
     section.appendChild(list);

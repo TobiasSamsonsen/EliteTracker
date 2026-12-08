@@ -711,6 +711,7 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 .team-match__date { font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .team-match__venue { justify-self: center; }
 .team-match .team-match__opponent { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; min-width: 0; }
+.team-match .played-card__code { display: none; }
 .team-match .team-match__opponent .team-logo { width: 28px; height: 28px; flex: none; }
 .team-match__name {
   min-width: 0;
@@ -758,6 +759,7 @@ button.team-match__name:hover { text-decoration: underline; }
   }
   .team-match__venue { grid-area: venue; justify-self: center; }
   .team-match .team-match__opponent { display: contents; }
+  #team-content .team-match .played-card__code { display: none; }
   .team-match .team-match__opponent .team-logo { grid-area: crest; width: 2.25rem; height: 2.25rem; }
   .team-match__label { grid-area: opp; align-self: end; }
   .team-match__date { grid-area: date; align-self: start; font-size: 0.75rem; }
@@ -847,28 +849,25 @@ button.team-match__name:hover { text-decoration: underline; }
   font-size: 0.75rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--ink);
 }
-.team-match__exc-pill--elite { background: #f0b429; color: #10171b; }
+.team-match__exc-pill--elite { background: #7c3aed; color: #fff; }
 .team-match__exc-pill--great { background: #1261d1; color: #fff; }
 .team-match__exc-pill--good { background: #15803d; color: #fff; }
 .team-match__exc-pill--average { background: #925706; color: #fff; }
 .team-match__exc-pill--low { background: #c2410c; color: #fff; }
 .team-match__exc-pill--record {
-  background: #f0b429;
-  color: #10171b;
-  padding: 0.12rem 0.5rem;
-  box-shadow: 0 0 0 2px color-mix(in srgb, #f0b429 45%, transparent);
+  background: linear-gradient(155deg, #fde047 0%, #f5b921 55%, #d9910b 100%);
+  color: #1a1200;
+  border-color: color-mix(in srgb, #b45309 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 0 0 2px color-mix(in srgb, #f5b921 38%, transparent),
+    0 2px 8px color-mix(in srgb, #d9910b 32%, transparent);
 }
 .team-exciting__row--record {
   background: color-mix(in srgb, #f0b429 8%, transparent);
-  box-shadow: inset 3px 0 0 #f0b429;
-}
-.team-exciting__tag--record {
-  background: color-mix(in srgb, #f0b429 22%, var(--panel-sunk));
-  border-color: color-mix(in srgb, #f0b429 55%, var(--rule));
-  color: var(--ink);
-  font-weight: 700;
 }
 .team-exciting .team-section__header {
   flex-wrap: wrap;
@@ -880,7 +879,6 @@ button.team-match__name:hover { text-decoration: underline; }
   display: inline-flex;
   flex-wrap: wrap;
   gap: 0.25rem;
-  margin-left: 0.35rem;
 }
 .team-exciting__tag {
   display: inline-block;
@@ -891,6 +889,13 @@ button.team-match__name:hover { text-decoration: underline; }
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--ink-muted);
+  white-space: nowrap;
+}
+.team-exciting__tag--record {
+  background: color-mix(in srgb, #f0b429 24%, var(--panel));
+  border-color: color-mix(in srgb, #d99b0e 60%, var(--rule));
+  color: var(--ink);
+  font-weight: 700;
 }
 .team-exciting__tag--derby {
   border-color: color-mix(in srgb, var(--accent) 30%, var(--rule));
@@ -907,11 +912,54 @@ button.team-match__name:hover { text-decoration: underline; }
   background: color-mix(in srgb, var(--warn) 14%, var(--panel));
   color: var(--ink);
 }
+@media (min-width: 761px) {
+  .team-exciting__row .team-match__opponent {
+    gap: 0.45rem;
+  }
+  .team-exciting__row .team-match__label,
+  .team-exciting__row .team-exciting__tags {
+    flex: 0 1 auto;
+  }
+  .team-exciting__row .team-match__result {
+    display: grid;
+    grid-template-columns: 1.5rem 2.6rem 5.4rem 2.75rem 14px;
+    align-items: center;
+    justify-items: center;
+    gap: 0.6rem;
+  }
+  .team-exciting__row .team-match__score { min-width: 0; text-align: center; }
+  .team-exciting__row .team-match__xg { min-width: 0; justify-self: end; text-align: right; white-space: nowrap; }
+  .team-exciting__row .team-match__exc-pill { width: 100%; min-width: 0; }
+}
 @media (max-width: 760px) {
   .team-exciting__row {
-    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.15rem 1.85rem minmax(0, 1fr) auto;
+    gap: 0.1rem 0.4rem;
   }
-  .team-exciting__tags { display: none; }
+  .team-exciting__row .team-match__opponent .team-logo { width: 1.85rem; height: 1.85rem; }
+  .team-exciting__row .team-match__name { font-size: 0.875rem; }
+  .team-exciting__row .team-match__result {
+    display: grid;
+    grid-template-columns: 1.3rem 2rem 2.45rem 12px;
+    align-items: center;
+    justify-items: center;
+    gap: 0.28rem;
+  }
+  .team-exciting__row .team-match__score { min-width: 0; font-size: 0.875rem; text-align: center; }
+  .team-exciting__row .team-match__exc-pill { width: 100%; min-width: 0; }
+  .team-exciting__tags:not(:has(.team-exciting__tag--record)) { display: none; }
+  .team-exciting__tags > :not(.team-exciting__tag--record) { display: none; }
+  .team-exciting__row--record {
+    grid-template-areas:
+      "record record record record"
+      "venue crest opp result"
+      "venue crest date result";
+    row-gap: 0.18rem;
+  }
+  .team-exciting__row--record .team-exciting__tags {
+    grid-area: record;
+    margin-bottom: 0.1rem;
+  }
 }
 
 /* Matches: a part-played week puts a clean sentence-case heading over its results and fixtures. */
@@ -1368,7 +1416,6 @@ button.team-match__name:hover { text-decoration: underline; }
 /* Active state - currently displayed season shape */
 .season-row-compact.is-active {
   background: color-mix(in srgb, var(--accent) 12%, var(--panel));
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 .season-row-compact.is-active:hover {
   background: color-mix(in srgb, var(--accent) 16%, var(--panel));

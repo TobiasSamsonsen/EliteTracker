@@ -84,7 +84,9 @@
   .season-row-compact__rating-end { min-width: 2.25rem; }
 
   /* Fixtures/results pagination buttons */
-  .team-section .played-nav__btn { padding: 0.35rem 0.75rem; font-size: 0.75rem; }
+  .team-section .played-nav { gap: 0.35rem; }
+  .team-section .played-nav__btn { padding: 0.35rem 0.6rem; font-size: 0.75rem; white-space: nowrap; }
+  .team-section .played-nav__label { white-space: nowrap; font-size: 0.8125rem; }
 }
 
 /* ----- Next Up / Fixtures mobile refinements ----- */

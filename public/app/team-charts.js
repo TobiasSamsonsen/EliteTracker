@@ -837,6 +837,7 @@ function attachTeamShapeCrosshair(chart, report, team, geometry) {
 
 let excitingMatchesPromise = null;
 function fetchExcitingMatches() {
+  if (typeof loadExcitingMatches === 'function') return loadExcitingMatches();
   if (!excitingMatchesPromise) {
     excitingMatchesPromise = fetch('/data/exciting-matches.json')
       .then((response) => {
@@ -988,24 +989,28 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
       const tags = el('span', 'team-exciting__tags');
       if (isRecord) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--record', `★ ${t('team.exciting.tagRecord')}`));
       if (r.derby >= 0.5) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--derby', t('match.ref.chip.derby')));
-      if (r.reds > 0) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--red', `${r.reds}R`));
-      else if (r.yellows >= 6) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--yellow', `${r.yellows}Y`));
+      if (r.reds > 0) {
+        const redLabel = r.reds === 1 ? t('team.exciting.tagRedOne') : t('team.exciting.tagRedMany', { n: r.reds });
+        tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--red', redLabel));
+      } else if (r.yellows >= 6) {
+        tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--yellow', t('team.exciting.tagYellow', { n: r.yellows })));
+      }
       if (r.comeback >= 0.5) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagComeback')));
       else if (r.shotSwing >= 1.1) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagMoment')));
       else if (r.lowXgCount > 0) tags.appendChild(el('span', 'team-exciting__tag', t('team.exciting.tagScreamer')));
-      if (tags.childNodes.length) label.appendChild(tags);
+      if (tags.childNodes.length) opp.appendChild(tags);
       rowEl.appendChild(opp);
 
       const res = el('span', 'team-match__result');
       const letter = r.gf > r.ga ? 'W' : r.gf < r.ga ? 'L' : 'D';
       res.appendChild(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)));
       res.appendChild(el('span', 'team-match__score', `${r.gf}–${r.ga}`));
-      if (r.xgFor != null && r.xgAgainst != null) {
-        res.appendChild(el('span', 'team-match__xg', `xG ${num(r.xgFor, 1)}–${num(r.xgAgainst, 1)}`));
-      }
+      const xgEl = el('span', 'team-match__xg', r.xgFor != null && r.xgAgainst != null ? `xG ${num(r.xgFor, 1)}–${num(r.xgAgainst, 1)}` : '');
+      if (r.xgFor == null || r.xgAgainst == null) xgEl.setAttribute('aria-hidden', 'true');
+      res.appendChild(xgEl);
       const rating = typeof excitementRating === 'function' ? excitementRating(r.score, 'post') : Math.round(r.score * 100) / 10;
       const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
-      const pill = el('span', `team-match__exc-pill team-match__exc-pill--${tier}${isRecord ? ' team-match__exc-pill--record' : ''}`, isRecord ? `★ ${rating.toFixed(1)}` : rating.toFixed(1));
+      const pill = el('span', `team-match__exc-pill team-match__exc-pill--${tier}${isRecord ? ' team-match__exc-pill--record' : ''}`, rating.toFixed(1));
       pill.title = t('team.exciting.scoreTip', { n: rating.toFixed(1) });
       res.appendChild(pill);
       const chev = el('span', 'team-match__chev');

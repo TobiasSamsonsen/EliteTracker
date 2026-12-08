@@ -622,7 +622,7 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
   background: var(--panel-sunk);
   border: 1px solid var(--rule);
 }
-.match-exc__tile--elite { --exc-bg: #f0b429; --exc-fg: #10171b; }
+.match-exc__tile--elite { --exc-bg: #7c3aed; --exc-fg: #fff; }
 .match-exc__tile--great { --exc-bg: #1261d1; --exc-fg: #fff; }
 .match-exc__tile--good { --exc-bg: #15803d; --exc-fg: #fff; }
 .match-exc__tile--average { --exc-bg: #925706; --exc-fg: #fff; }
@@ -661,11 +661,22 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 .match-exc__sub.is-up { color: var(--outcome-good-ink); font-weight: 600; }
 .match-exc__sub.is-down { color: var(--outcome-bad-ink); font-weight: 600; }
 .match-exc__tile.is-record {
-  border-color: color-mix(in srgb, #f0b429 65%, var(--rule));
-  background: color-mix(in srgb, #f0b429 10%, var(--panel-sunk));
+  --exc-bg: #eab308;
+  --exc-fg: #1a1200;
+  border-color: color-mix(in srgb, #d9910b 60%, var(--rule));
+  background: color-mix(in srgb, #f5b921 10%, var(--panel-sunk));
 }
 .match-exc__tile.is-record .match-exc__badge {
-  box-shadow: 0 0 0 2px color-mix(in srgb, #f0b429 45%, transparent);
+  background: linear-gradient(155deg, #fde047 0%, #f5b921 55%, #d9910b 100%);
+  color: #1a1200;
+  border: 1px solid color-mix(in srgb, #b45309 55%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.65),
+    0 0 0 2px color-mix(in srgb, #f5b921 38%, transparent),
+    0 2px 10px color-mix(in srgb, #d9910b 30%, transparent);
+}
+.match-exc__tile.is-record .match-exc__fill {
+  background: linear-gradient(90deg, #d9910b, #fde047);
 }
 .match-exc__record {
   margin: var(--space-3) 0 0;

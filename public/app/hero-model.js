@@ -196,6 +196,30 @@ function excitementTier(rating) {
   return 'low';
 }
 
+let excitingMatchesReq = null;
+function loadExcitingMatches() {
+  if (typeof state !== 'undefined' && state.excitingMatches?.matches) {
+    return Promise.resolve(state.excitingMatches);
+  }
+  if (!excitingMatchesReq) {
+    excitingMatchesReq = fetch('/data/exciting-matches.json')
+      .then((response) => {
+        if (!response.ok) throw new Error(`/data/exciting-matches.json ${response.status}`);
+        return response.json();
+      })
+      .then((data) => {
+        if (typeof state !== 'undefined') state.excitingMatches = data;
+        return data;
+      })
+      .catch((error) => {
+        console.warn('[Exciting] exciting-matches.json unavailable', error);
+        excitingMatchesReq = null;
+        return { leagues: [], teams: {}, matches: [] };
+      });
+  }
+  return excitingMatchesReq;
+}
+
 /* How decisive a match is on its eve: per club, the expected band-chance
    movement E[|P_after - P_0|] weighted by band tone (scaling stakes down
    naturally for lopsided mismatches), combined as max + 0.5 * second with a
@@ -943,7 +967,7 @@ function renderModelCard(report) {
 if (typeof module !== 'undefined') {
   module.exports = {
     STAKE_TONE_WEIGHT, SIX_POINTER_BONUS,
-    EXCITEMENT_CALIBRATION, excitementRating, excitementTier,
+    EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMatches,
     matchStakes, divisionEloBounds, clubQuality,
     fixtureExpectedGoals, fixtureGoals, fixtureThreat,
     cardDramaScore, momentScore, screamerScore,
