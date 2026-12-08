@@ -1758,40 +1758,230 @@ def match_extras_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]
     return load_match_extras(path).get("matches", {}) if path.exists() else {}
 
 
+def lineups_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
+    """match_id -> Tier 2 PitchAPI lineups from ``data/lineups.json``."""
+    from elitetracker.sources.pitchapi import LINEUPS_PATH, load_lineups
+
+    path = Path(root).parent / LINEUPS_PATH.name
+    return load_lineups(path).get("matches", {}) if path.exists() else {}
+
+
+def club_coaches(slices: list[SeasonSlice], lineups: dict[str, dict[str, Any]]) -> dict[str, list[list[str]]]:
+    """Chronological coaching spells per team_id: ``{team_id: [[date, coach_name], ...]}``.
+
+    Normalizes diacritics when comparing consecutive names so spelling variants
+    like ``Azar Karadas`` / ``Azar Karadaş`` never emit a bogus coaching change.
+    """
+    import unicodedata
+
+    def norm_coach(name: str) -> str:
+        s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
+        return " ".join(s.lower().strip().split())
+
+    all_played = sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key)
+    spells: dict[str, list[list[str]]] = {}
+    last_norm: dict[str, str] = {}
+    for m in all_played:
+        ld = lineups.get(m.match_id)
+        if not ld:
+            continue
+        hid, aid = team_ids(m)
+        for side, tid in (("home", hid), ("away", aid)):
+            name = str((ld.get(side) or {}).get("coach") or "").strip()
+            if not name:
+                continue
+            nk = norm_coach(name)
+            if last_norm.get(tid) != nk:
+                spells.setdefault(tid, []).append([m.date, name])
+                last_norm[tid] = nk
+    return spells
+
+
+def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
+    """Per-season Eliteserien PitchAPI match extras + club play-style profiles."""
+    extras = match_extras_table(root)
+    if not extras:
+        return None
+    path = Path(root) / f"eliteserien_{season}_matches.json"
+    if not path.exists():
+        return None
+    matches = load_matches(path)
+    season_matches: dict[str, dict[str, Any]] = {}
+    style_metrics = (
+        "ppda", "field_tilt", "direct_speed", "xt", "vaep",
+        "box_entries", "high_turnovers", "possession_pct", "passes_per_sequence",
+    )
+    acc: dict[str, dict[str, list[float]]] = {}
+    for m in matches:
+        if not m.played:
+            continue
+        ent = extras.get(m.match_id)
+        if not ent:
+            continue
+        season_matches[m.match_id] = ent
+        adv = ent.get("advanced") or {}
+        hid, aid = team_ids(m)
+        for idx, tid in ((0, hid), (1, aid)):
+            bucket = acc.setdefault(tid, {k: [] for k in style_metrics})
+            for k in style_metrics:
+                pair = adv.get(k)
+                if pair and pair[idx] is not None:
+                    bucket[k].append(float(pair[idx]))
+
+    if not season_matches:
+        return None
+
+    styles: dict[str, dict[str, Any]] = {}
+    for tid, bucket in acc.items():
+        n = max((len(v) for v in bucket.values()), default=0)
+        if n == 0:
+            continue
+        row: dict[str, Any] = {"n": n, "ranks": {}}
+        for k in style_metrics:
+            vals = bucket[k]
+            row[k] = round(sum(vals) / len(vals), 2) if vals else None
+        styles[tid] = row
+
+    league_avg: dict[str, float | None] = {}
+    style_bounds: dict[str, list[float]] = {}
+    for k in style_metrics:
+        pairs = [(tid, s[k]) for tid, s in styles.items() if s.get(k) is not None]
+        if not pairs:
+            league_avg[k] = None
+            continue
+        vals = [v for _, v in pairs]
+        league_avg[k] = round(sum(vals) / len(vals), 2)
+        style_bounds[k] = [round(min(vals), 2), round(max(vals), 2)]
+        ordered = sorted(pairs, key=lambda x: x[1] if k == "ppda" else -x[1])
+        for rank, (tid, _) in enumerate(ordered, 1):
+            styles[tid]["ranks"][k] = rank
+
+    return {
+        "season": season,
+        "league": "eliteserien",
+        "matches": season_matches,
+        "styles": styles,
+        "league_avg": league_avg,
+        "style_bounds": style_bounds,
+    }
+
+
+def lineups_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
+    """Per-season Eliteserien PitchAPI lineups & player ratings."""
+    lineups = lineups_table(root)
+    if not lineups:
+        return None
+    path = Path(root) / f"eliteserien_{season}_matches.json"
+    if not path.exists():
+        return None
+    season_matches = {m.match_id: lineups[m.match_id] for m in load_matches(path) if m.played and m.match_id in lineups}
+    if not season_matches:
+        return None
+    return {"season": season, "league": "eliteserien", "matches": season_matches}
+
+
+def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
+    """Per-season Eliteserien player impact & usual-strength leaderboard."""
+    from elitetracker.model.player_strength import replay_player_strength
+
+    lineups = lineups_table(root)
+    if not lineups:
+        return None
+    slices = [s for s in load_slices(root) if s.league == "eliteserien" and s.season <= season]
+    all_matches = [m for s in slices for m in s.matches if m.played]
+    season_matches = [m for s in slices if s.season == season for m in s.matches if m.played and m.match_id in lineups]
+    if not season_matches:
+        return None
+
+    _, usual_table = replay_player_strength(all_matches, lineups)
+    totals: dict[str, dict[str, Any]] = {}
+    for m in sorted(season_matches, key=Match.sort_key):
+        ld = lineups[m.match_id]
+        hid, aid = team_ids(m)
+        for side, tid in (("home", hid), ("away", aid)):
+            for row in (ld.get(side) or {}).get("starters", []) + (ld.get(side) or {}).get("subs", []):
+                pid, name, pos_id, _, rating, mins, goals, assists, xg, xa, vaep, xt = row
+                if not pid or not mins or mins <= 0:
+                    continue
+                t = totals.setdefault(pid, {
+                    "id": pid, "name": name or pid, "team_id": tid,
+                    "is_gk": pos_id in (0, 11), "apps": 0, "mins": 0,
+                    "goals": 0, "assists": 0, "xg": 0.0, "xa": 0.0,
+                    "vaep": 0.0, "xt": 0.0,
+                })
+                t["name"] = name or t["name"]
+                t["team_id"] = tid
+                t["apps"] += 1
+                t["mins"] += int(mins)
+                t["goals"] += int(goals or 0)
+                t["assists"] += int(assists or 0)
+                t["xg"] += float(xg or 0.0)
+                t["xa"] += float(xa or 0.0)
+                t["vaep"] += float(vaep or 0.0)
+                t["xt"] += float(xt or 0.0)
+
+    players_list = []
+    for pid, t in totals.items():
+        u = usual_table.get(pid) or {}
+        players_list.append({
+            "id": pid,
+            "name": t["name"],
+            "team_id": t["team_id"],
+            "is_gk": bool(u.get("is_gk", t["is_gk"])),
+            "apps": t["apps"],
+            "mins": t["mins"],
+            "goals": t["goals"],
+            "assists": t["assists"],
+            "xg": round(t["xg"], 2),
+            "xa": round(t["xa"], 2),
+            "vaep": round(t["vaep"], 2),
+            "xt": round(t["xt"], 2),
+            "rating": u.get("rating"),
+            "vaep90": u.get("vaep90"),
+            "xt90": u.get("xt90"),
+            "composite": u.get("composite", 0.0),
+        })
+    players_list.sort(key=lambda p: (-(p["composite"] if p["composite"] is not None else -99.0), -p["mins"], p["name"]))
+    return {"season": season, "league": "eliteserien", "players": players_list}
+
+
 def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_DIR) -> dict[str, Any]:
     """Rating history per club, one point per match.
 
     Not thinned: Played Results and the table's trend arrows read each match's
     rating change off these points by date, so a dropped point is a wrong delta.
     """
+    lineups = lineups_table(root)
+    coaches_by_team = club_coaches(load_slices(root), lineups) if lineups else {}
     teams = []
     for team_id, career in sorted(careers.items(), key=lambda kv: kv[1].team):
         points = career.points
-        teams.append(
-            {
-                "team_id": team_id,
-                "team": career.team,
-                "current_rating": round(career.current_rating, 1),
-                "peak": career.peak,
-                "trough": career.trough,
-                "points": points,
-                "seasons": [
-                    {
-                        "season": record.season,
-                        "league": record.league,
-                        "league_name": record.league_name,
-                        "position": record.position,
-                        "played": record.played,
-                        "points": record.points,
-                        "goal_difference": record.goal_difference,
-                        "rating_start": record.rating_start,
-                        "rating_end": record.rating_end,
-                        "rating_change": round(record.rating_change, 1),
-                    }
-                    for record in career.seasons
-                ],
-            }
-        )
+        row = {
+            "team_id": team_id,
+            "team": career.team,
+            "current_rating": round(career.current_rating, 1),
+            "peak": career.peak,
+            "trough": career.trough,
+            "points": points,
+            "seasons": [
+                {
+                    "season": record.season,
+                    "league": record.league,
+                    "league_name": record.league_name,
+                    "position": record.position,
+                    "played": record.played,
+                    "points": record.points,
+                    "goal_difference": record.goal_difference,
+                    "rating_start": record.rating_start,
+                    "rating_end": record.rating_end,
+                    "rating_change": round(record.rating_change, 1),
+                }
+                for record in career.seasons
+            ],
+        }
+        if coaches_by_team.get(team_id):
+            row["coaches"] = coaches_by_team[team_id]
+        teams.append(row)
     return {"seed_season": SEED_SEASON, "model": MODEL_VERSION, "teams": teams}
 
 

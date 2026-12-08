@@ -149,6 +149,7 @@ function renderTeamView(report) {
       tabBody.appendChild(overview);
       safeRender(() => renderTeamTableStats(row, career, colMain), 'stats');
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
+      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
@@ -410,6 +411,30 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
 /* The overview's first screen, after the club app's: what is next and how the
    club has played -- the next match in a card, then the last five as score
    chips (green win, grey draw, red loss) with the opponent's crest under each. */
+let teamStyleToken = 0;
+function renderTeamPlayStyle(teamId, teamName, report, container) {
+  const season = Number(report?.league?.season);
+  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchMatchExtras !== 'function') return;
+  const slot = el('div', 'team-style-slot');
+  container.appendChild(slot);
+  const token = ++teamStyleToken;
+  fetchMatchExtras(season).then((doc) => {
+    if (token !== teamStyleToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
+    const style = doc?.styles?.[String(teamId)];
+    if (!style || typeof renderPlayStyleRadar !== 'function') { slot.remove(); return; }
+    const kits = typeof clubKit === 'function' ? clubKit(teamId) : null;
+    const color = kits?.primary || 'var(--accent)';
+    const card = renderPlayStyleRadar(style, null, doc.league_avg, doc.style_bounds, {
+      aName: typeof shortName === 'function' ? shortName(teamName) : teamName,
+      aColor: color,
+      title: t('style.teamTitle'),
+      note: t('style.matchesNote', { n: style.n }),
+    });
+    if (card) slot.replaceChildren(card);
+    else slot.remove();
+  });
+}
+
 function renderTeamGlance(teamId, report, container) {
   const mine = (m) => String(m.home_id) === String(teamId) || String(m.away_id) === String(teamId);
   const upcoming = [...(report.fixtures || [])].filter(mine).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 3);

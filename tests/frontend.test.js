@@ -2722,3 +2722,93 @@ test('excitingScoreLookup indexes match scores by id and identifies all-time #1'
     { score: 0.653, isRecord: false },
   );
 });
+
+const {
+  pitchPlayerName, kitInk, formationPositions,
+  lineupRatingClass, pitchMetricPill, playerPosCode, shotsForPlayer,
+} = require('../public/app/pitch-extras.js');
+
+test('lineupRatingClass applies the 5-tier scale (purple >=9, blue 8-9, green 7-8, amber 6-7, red <6)', () => {
+  assert.equal(lineupRatingClass(9.2), 'is-elite');
+  assert.equal(lineupRatingClass(8.5), 'is-great');
+  assert.equal(lineupRatingClass(7.4), 'is-good');
+  assert.equal(lineupRatingClass(6.5), 'is-mid');
+  assert.equal(lineupRatingClass(5.8), 'is-low');
+  assert.equal(lineupRatingClass(null), '');
+});
+
+test('pitchMetricPill formats Rating, VAEP, and xG overlays accurately', () => {
+  const player = ['p1', 'Oskar Spiten-Nysæter', 107, '21', 9.2, 90, 2, 0, 0.72, 0.14, 0.45, 0.31];
+  const rMotm = pitchMetricPill(player, 'rating', true);
+  assert.equal(rMotm.text, '9.2');
+  assert.equal(rMotm.star, true);
+  assert.ok(rMotm.cls.includes('is-elite') && rMotm.cls.includes('is-motm'));
+
+  const vaep = pitchMetricPill(player, 'vaep', false);
+  assert.equal(vaep.text, '+0.45');
+  assert.equal(vaep.cls, 'is-vaep-pos');
+
+  const xg = pitchMetricPill(player, 'xg', false);
+  assert.equal(xg.text, '0.72');
+  assert.equal(xg.cls, 'is-xg');
+
+  const zeroXg = ['p2', 'Keeper', 11, '1', 7.1, 90, 0, 0, 0, null, -0.22, 0.01];
+  assert.equal(pitchMetricPill(zeroXg, 'xg', false), null);
+  assert.equal(pitchMetricPill(zeroXg, 'vaep', false).cls, 'is-vaep-neg');
+});
+
+test('playerPosCode and shotsForPlayer classify positions and filter shots by side and player', () => {
+  assert.equal(playerPosCode(0), 'gk');
+  assert.equal(playerPosCode(11), 'gk');
+  assert.equal(playerPosCode(34), 'def');
+  assert.equal(playerPosCode(75), 'mid');
+  assert.equal(playerPosCode(115), 'fwd');
+
+  const shots = [
+    [26, 0, 92, 34, 0.14, 0.2, 1, 0, 1, 'OpenPlay', 'RightFoot', 'Oskar Spiten-Nysæter'],
+    [51, 1, 95, 35, 0.42, 0.5, 1, 0, 1, 'Corner', 'Header', 'Henrik Heggheim'],
+  ];
+  assert.equal(shotsForPlayer(shots, 'home', 'Oskar Spiten-Nysæter').length, 1);
+  assert.equal(shotsForPlayer(shots, 'away', 'Oskar Spiten-Nysæter').length, 0);
+});
+
+test('pitchPlayerName shortens multi-word names while keeping single words and surname prefixes', () => {
+  assert.equal(pitchPlayerName('Vá'), 'Vá');
+  assert.equal(pitchPlayerName('Fredrik André Bjørkan'), 'Bjørkan');
+  assert.equal(pitchPlayerName('Ulrik Yttergård Jenssen'), 'Jenssen');
+  assert.equal(pitchPlayerName('Virgil van Dijk'), 'van Dijk');
+  assert.equal(pitchPlayerName(''), '–');
+});
+
+test('kitInk picks dark ink on light kits and white ink on dark kits', () => {
+  assert.equal(kitInk('#facc15'), '#0f1828');
+  assert.equal(kitInk('#e5e7eb'), '#0f1828');
+  assert.equal(kitInk('#1e3a8a'), '#ffffff');
+  assert.equal(kitInk('#dc2626'), '#ffffff');
+  assert.equal(kitInk('var(--home)'), '#ffffff');
+});
+
+test('formationPositions places 4-3-3, 4-2-3-1, 5-3-2 and string-fallback lineups accurately', () => {
+  const mk = (pids) => pids.map((pid, i) => [`p${i}`, `Player ${i}`, pid, String(i + 1), 7.0, 90, 0, 0, null, null, 0.1, 0.05]);
+
+  const home433 = formationPositions(mk([11, 32, 34, 36, 38, 73, 75, 77, 103, 105, 107]), '4-3-3', 'home');
+  const away4231 = formationPositions(mk([11, 32, 34, 36, 38, 64, 66, 83, 85, 87, 115]), '4-2-3-1', 'away');
+  assert.equal(home433.length, 11);
+  assert.equal(away4231.length, 11);
+  assert.ok(home433.every((p) => p.hx < 50 && p.vy < 50));
+  assert.ok(away4231.every((p) => p.hx > 50 && p.vy > 50));
+  // Home LB (pos 38, index 4) and Away RB (pos 32, index 1) share the same flank
+  assert.ok(home433[4].hy < 50 && away4231[1].hy < 50);
+  assert.ok(home433[4].vx > 50 && away4231[1].vx > 50);
+
+  // 5-3-2 wingbacks (51, 59) sit further forward than the three CBs (33, 35, 37)
+  const home532 = formationPositions(mk([11, 33, 35, 37, 51, 59, 73, 75, 77, 104, 106]), '5-3-2', 'home');
+  assert.ok(home532[4].hx > home532[1].hx);
+  assert.ok(home532[5].hx > home532[3].hx);
+
+  // Fallback when pos_id is null uses the recorded formation string
+  const fallback = formationPositions(mk(Array(11).fill(null)), '4-2-3-1', 'home');
+  assert.equal(fallback.length, 11);
+  assert.ok(fallback.every((p) => p.hx < 50 && p.vy < 50));
+  assert.ok(fallback[10].hx > fallback[0].hx);
+});

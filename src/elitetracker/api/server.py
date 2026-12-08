@@ -33,7 +33,10 @@ from elitetracker.pipeline import (
     build_report,
     careers_payload,
     h2h_payload,
+    lineups_payload,
+    match_extras_payload,
     performance_payload,
+    players_payload,
     referees_payload,
     current_season,
     reload_inputs,
@@ -116,6 +119,16 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return calibration(root), 200
     if name == "legacy-ids.json":
         return legacy_payload(root), 200
+    for prefix, builder in (
+        ("match-extras-", match_extras_payload),
+        ("lineups-", lineups_payload),
+        ("players-", players_payload),
+    ):
+        if name.startswith(prefix) and name.endswith(".json"):
+            season_str = name[len(prefix):-5]
+            if season_str.isdigit():
+                payload = builder(int(season_str), root)
+                return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     match = _REPORT_NAME.fullmatch(name)
     if match is None:
         return {"error": "not found"}, 404

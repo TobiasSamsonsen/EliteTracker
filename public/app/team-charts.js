@@ -517,6 +517,43 @@ function drawTeamChart(career) {
     })
   );
 
+  // Coaching-change vertical markers (2025+ Eliteserien, skipping the initial baseline coach)
+  if (Array.isArray(career.coaches) && career.coaches.length > 1) {
+    let lastCoachX = -Infinity;
+    for (let i = 1; i < career.coaches.length; i += 1) {
+      const [cDate, cName] = career.coaches[i];
+      const ct = Date.parse(`${cDate}T12:00:00Z`);
+      if (Number.isNaN(ct) || ct < first || ct > times[times.length - 1]) continue;
+      const cx = x(ct);
+      const lineEl = svgEl('line', {
+        class: 'coach-marker-line',
+        x1: cx.toFixed(1),
+        x2: cx.toFixed(1),
+        y1: pad.top,
+        y2: pad.top + plotHeight,
+      });
+      const dotEl = svgEl('circle', {
+        class: 'coach-marker-dot',
+        cx: cx.toFixed(1),
+        cy: pad.top + 5,
+        r: 3.5,
+      });
+      if (typeof attachTip === 'function') {
+        const tip = `<b>${t('team.coachChange')}</b><br>${esc(cName)} (${whenDate(cDate)})`;
+        attachTip(lineEl, tip);
+        attachTip(dotEl, tip);
+      }
+      chart.append(lineEl, dotEl);
+      if (!narrow && cx - lastCoachX >= 58) {
+        lastCoachX = cx;
+        const shortCoach = String(cName).split(' ').slice(-1)[0];
+        const lbl = svgEl('text', { class: 'coach-marker-label', x: (cx + 4).toFixed(1), y: pad.top + 9 });
+        lbl.textContent = shortCoach;
+        chart.appendChild(lbl);
+      }
+    }
+  }
+
   const axis = svgEl('text', { class: 'axis-title', x: pad.left, y: height - 3 });
     axis.textContent = t('season.shape.axis');
   chart.appendChild(axis);

@@ -322,3 +322,84 @@ def test_a_played_match_or_a_missing_file_is_decided_as_before(tmp_path):
     assert refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff)           # no file yet
     _league_file(tmp_path, kickoff, played=True)
     assert not refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff + timedelta(hours=3))
+
+
+class TestPitchApiPrimaryAndFallback:
+    def _seed_eliteserien(self, tmp_path, played_ids=()):
+        refresh_matches(
+            tmp_path,
+            season=2026,
+            leagues=["eliteserien"],
+            fetch=lambda *a, **k: raw_payload(played_ids),
+            today=TODAY,
+        )
+
+    def test_eliteserien_uses_pitchapi_without_calling_fotmob_when_complete(self, tmp_path, capsys):
+        self._seed_eliteserien(tmp_path, played_ids={"0001"})
+        fotmob_calls = []
+        # Mark all 240 matches finished in PitchAPI so none are overdue
+        pitch_rows = [
+            {
+                "id": f"m_{i}",
+                "status": "finished",
+                "time_utc": "2026-03-10T18:00:00Z",
+                "home_team": {"name": h},
+                "away_team": {"name": a},
+                "score_home": 2,
+                "score_away": 1,
+            }
+            for i, (h, a) in enumerate((h, a) for h in TEAMS for a in TEAMS if h != a)
+        ]
+        refresh_matches(
+            tmp_path,
+            season=2026,
+            leagues=["eliteserien"],
+            refresh_guard=False,
+            fetch=lambda *a, **k: fotmob_calls.append(a) or raw_payload(),
+            pitch_fetch=lambda season: pitch_rows,
+            today=TODAY,
+        )
+        assert fotmob_calls == []
+        assert "[latency] result 0002" in capsys.readouterr().out
+        records = json.loads((tmp_path / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
+        assert len(records) == 240
+        assert all(m["played"] and m["home_goals"] == 2 and m["away_goals"] == 1 for m in records)
+
+    def test_eliteserien_falls_back_to_fotmob_on_pitchapi_error_or_missing_overdue(self, tmp_path, capsys):
+        self._seed_eliteserien(tmp_path, played_ids={"0001"})
+        fotmob_calls = []
+
+        def boom(season):
+            raise FetchError("PitchAPI down")
+
+        refresh_matches(
+            tmp_path,
+            season=2026,
+            leagues=["eliteserien"],
+            refresh_guard=False,
+            fetch=lambda *a, **k: fotmob_calls.append("fotmob") or raw_payload({"0001", "0002"}),
+            pitch_fetch=boom,
+            today=TODAY,
+        )
+        assert fotmob_calls == ["fotmob"]
+        assert "via FotMob fallback" in capsys.readouterr().out
+        records = json.loads((tmp_path / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
+        assert {m["match_id"] for m in records if m["played"]} == {"0001", "0002"}
+
+        # Missing overdue match in PitchAPI (empty list) also triggers FotMob fallback
+        # Set one unplayed match's kickoff to 3 hours ago so _result_due() is True
+        recent = (datetime.now(timezone.utc) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        records[2]["kickoff_utc"] = recent
+        (tmp_path / "eliteserien_2026_matches.json").write_text(json.dumps(records), encoding="utf-8")
+        fotmob_calls.clear()
+        refresh_matches(
+            tmp_path,
+            season=2026,
+            leagues=["eliteserien"],
+            refresh_guard=False,
+            fetch=lambda *a, **k: fotmob_calls.append("fotmob") or raw_payload({"0001", "0002", "0003"}),
+            pitch_fetch=lambda season: [],
+            today=TODAY,
+        )
+        assert fotmob_calls == ["fotmob"]
+

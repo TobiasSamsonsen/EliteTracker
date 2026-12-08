@@ -1,0 +1,1157 @@
+/* ---------- PitchAPI lazy loaders & shared SVG visualisations ---------- */
+
+const _pitchExtrasCache = new Map();
+const _pitchLineupsCache = new Map();
+const _pitchPlayersCache = new Map();
+
+function _fetchSeasonJson(cache, url) {
+  if (!cache.has(url)) {
+    cache.set(
+      url,
+      fetch(url)
+        .then((res) => (res.ok ? res.json() : null))
+        .catch(() => null),
+    );
+  }
+  return cache.get(url);
+}
+
+function fetchMatchExtras(season) {
+  if (!season || Number(season) < 2025) return Promise.resolve(null);
+  return _fetchSeasonJson(_pitchExtrasCache, `/data/match-extras-${season}.json`);
+}
+
+function fetchSeasonLineups(season) {
+  if (!season || Number(season) < 2025) return Promise.resolve(null);
+  return _fetchSeasonJson(_pitchLineupsCache, `/data/lineups-${season}.json`);
+}
+
+function fetchSeasonPlayers(season) {
+  if (!season || Number(season) < 2025) return Promise.resolve(null);
+  return _fetchSeasonJson(_pitchPlayersCache, `/data/players-${season}.json`);
+}
+
+/* Six tactical axes for the overlapping Play-Style radar. */
+const PLAY_STYLE_AXES = [
+  { key: 'ppda', label: 'style.axis.pressing', invert: true, fmt: (v) => `${Number(v).toFixed(1)} PPDA` },
+  { key: 'field_tilt', label: 'style.axis.fieldTilt', invert: false, fmt: (v) => `${Number(v).toFixed(1)} %` },
+  { key: 'direct_speed', label: 'style.axis.directness', invert: false, fmt: (v) => `${Number(v).toFixed(2)} m/s` },
+  { key: 'xt', label: 'style.axis.threat', invert: false, fmt: (v) => `${Number(v).toFixed(2)} xT` },
+  { key: 'box_entries', label: 'style.axis.boxEntries', invert: false, fmt: (v) => `${Number(v).toFixed(1)}` },
+  { key: 'high_turnovers', label: 'style.axis.highTurnovers', invert: false, fmt: (v) => `${Number(v).toFixed(1)}` },
+];
+
+function styleAxisNorm(value, bounds, invert = false) {
+  if (value == null || !Array.isArray(bounds) || bounds.length < 2) return 0.5;
+  const [lo, hi] = bounds;
+  if (hi <= lo) return 0.5;
+  const raw = (value - lo) / (hi - lo);
+  const clamped = Math.max(0, Math.min(1, invert ? 1 - raw : raw));
+  return 0.16 + clamped * 0.80;
+}
+
+function renderPlayStyleRadar(aStyle, bStyle, leagueAvg, bounds, {
+  aName = '',
+  bName = '',
+  aColor = 'var(--home)',
+  bColor = 'var(--away)',
+  title = '',
+  note = '',
+} = {}) {
+  if (!aStyle) return null;
+  const card = matchCard(title || t('style.title'), note || '');
+  card.classList.add('style-card');
+
+  const wrap = el('div', 'style-radar-wrap');
+  const W = 380;
+  const H = 256;
+  const cx = W / 2;
+  const cy = H / 2;
+  const radius = 78;
+  const svg = svgEl('svg', { class: 'style-radar', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title || t('style.title') });
+
+  const n = PLAY_STYLE_AXES.length;
+  const pt = (i, rFrac) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + Math.cos(angle) * radius * rFrac, cy + Math.sin(angle) * radius * rFrac];
+  };
+
+  for (const ring of [0.25, 0.5, 0.75, 1.0]) {
+    const pts = PLAY_STYLE_AXES.map((_, i) => pt(i, ring).map((v) => v.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(svgEl('polygon', { class: 'style-radar__grid', points: pts }));
+  }
+  PLAY_STYLE_AXES.forEach((axis, i) => {
+    const [x2, y2] = pt(i, 1.0);
+    svg.appendChild(svgEl('line', { class: 'style-radar__spoke', x1: cx, y1: cy, x2: x2.toFixed(1), y2: y2.toFixed(1) }));
+    const [lx, ly] = pt(i, 1.22);
+    const isCenter = Math.abs(lx - cx) < 12;
+    const lbl = svgEl('text', {
+      class: 'style-radar__label',
+      x: (isCenter ? cx : lx + (lx > cx ? 4 : -4)).toFixed(1),
+      y: (isCenter ? (ly < cy ? ly - 2 : ly + 8) : ly + 3.5).toFixed(1),
+      'text-anchor': isCenter ? 'middle' : lx > cx ? 'start' : 'end',
+    });
+    lbl.textContent = t(axis.label);
+    svg.appendChild(lbl);
+  });
+
+  if (leagueAvg) {
+    const avgPts = PLAY_STYLE_AXES.map((axis, i) => pt(i, styleAxisNorm(leagueAvg[axis.key], bounds?.[axis.key], axis.invert)).map((v) => v.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(svgEl('polygon', { class: 'style-radar__avg', points: avgPts }));
+  }
+
+  const drawPoly = (style, color, cls) => {
+    if (!style) return;
+    const pts = PLAY_STYLE_AXES.map((axis, i) => pt(i, styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert)).map((v) => v.toFixed(1)).join(',')).join(' ');
+    svg.appendChild(svgEl('polygon', {
+      class: `style-radar__poly ${cls}`,
+      points: pts,
+      style: `fill: ${color}; stroke: ${color}`,
+    }));
+    PLAY_STYLE_AXES.forEach((axis, i) => {
+      const [px, py] = pt(i, styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert));
+      svg.appendChild(svgEl('circle', {
+        class: 'style-radar__dot',
+        cx: px.toFixed(1),
+        cy: py.toFixed(1),
+        r: 3.2,
+        style: `fill: ${color}`,
+      }));
+    });
+  };
+
+  drawPoly(bStyle, bColor, 'style-radar__poly--b');
+  drawPoly(aStyle, aColor, 'style-radar__poly--a');
+  wrap.appendChild(svg);
+
+  // Legend
+  const legend = el('div', 'style-legend');
+  const legItem = (label, color, dashed = false) => {
+    const span = el('span', 'style-legend__item');
+    const sw = el('i', dashed ? 'style-legend__swatch is-dashed' : 'style-legend__swatch');
+    sw.style.setProperty('--swatch', color);
+    span.append(sw, document.createTextNode(label));
+    return span;
+  };
+  legend.appendChild(legItem(aName, aColor));
+  if (bStyle && bName) legend.appendChild(legItem(bName, bColor));
+  if (leagueAvg) legend.appendChild(legItem(t('style.leagueAvg'), 'var(--ink-faint)', true));
+  wrap.appendChild(legend);
+
+  // Compact 6-row breakdown table
+  const table = el('div', 'style-rows');
+  for (const axis of PLAY_STYLE_AXES) {
+    const row = el('div', 'style-row');
+    const aVal = aStyle[axis.key];
+    const aRank = aStyle.ranks?.[axis.key];
+    const left = el('span', 'style-row__val style-row__val--a');
+    left.textContent = aVal != null ? axis.fmt(aVal) : '–';
+    if (aRank != null) left.appendChild(el('em', 'style-row__rank', `#${aRank}`));
+
+    const mid = el('span', 'style-row__label', t(axis.label));
+    row.append(left, mid);
+
+    if (bStyle) {
+      const bVal = bStyle[axis.key];
+      const bRank = bStyle.ranks?.[axis.key];
+      const right = el('span', 'style-row__val style-row__val--b');
+      if (bRank != null) right.appendChild(el('em', 'style-row__rank', `#${bRank}`));
+      right.appendChild(document.createTextNode(bVal != null ? axis.fmt(bVal) : '–'));
+      row.appendChild(right);
+    } else if (leagueAvg) {
+      const avgVal = leagueAvg[axis.key];
+      const right = el('span', 'style-row__val style-row__val--avg', avgVal != null ? axis.fmt(avgVal) : '–');
+      row.appendChild(right);
+    }
+    table.appendChild(row);
+  }
+
+  const body = el('div', 'style-body');
+  body.append(wrap, table);
+  card.appendChild(body);
+  return card;
+}
+
+function renderMomentumWave(momentum, {
+  homeName = '',
+  awayName = '',
+  homeColor = 'var(--home)',
+  awayColor = 'var(--away)',
+  shots = [],
+} = {}) {
+  if (!Array.isArray(momentum) || !momentum.length) return null;
+  const card = matchCard(t('match.flow.momentum'), t('match.flow.momentumNote'));
+  card.classList.add('momentum-card');
+
+  const W = 560;
+  const H = 148;
+  const pad = { top: 20, right: 10, bottom: 24, left: 10 };
+  const pw = W - pad.left - pad.right;
+  const midY = pad.top + (H - pad.top - pad.bottom) / 2;
+  const halfH = (H - pad.top - pad.bottom) / 2 - 4;
+  const maxMin = Math.max(92, ...momentum.map(([m]) => Number(m) || 0));
+  const xOf = (m) => pad.left + (Math.min(maxMin, Math.max(0, Number(m))) / maxMin) * pw;
+
+  const svg = svgEl('svg', { class: 'momentum-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t('match.flow.momentum') });
+  svg.appendChild(svgEl('line', { class: 'momentum-mid', x1: pad.left, x2: W - pad.right, y1: midY, y2: midY }));
+  const htX = xOf(45);
+  svg.appendChild(svgEl('line', { class: 'momentum-ht', x1: htX, x2: htX, y1: pad.top, y2: H - pad.bottom }));
+
+  const barW = Math.max(2.2, (pw / Math.max(momentum.length, 90)) * 0.78);
+  for (const [m, val] of momentum) {
+    if (!val) continue;
+    const h = Math.max(2, (Math.min(100, Math.abs(val)) / 100) * halfH);
+    const x = xOf(m) - barW / 2;
+    const y = val > 0 ? midY - h : midY;
+    const rect = svgEl('rect', {
+      class: 'momentum-bar',
+      x: x.toFixed(1),
+      y: y.toFixed(1),
+      width: barW.toFixed(1),
+      height: h.toFixed(1),
+      rx: 1,
+      style: `fill: ${val > 0 ? homeColor : awayColor}`,
+    });
+    if (typeof attachTip === 'function') {
+      const side = val > 0 ? homeName : awayName;
+      attachTip(rect, `<b>${Math.round(m)}'</b> · ${esc(side)} (${Math.abs(Math.round(val))})`);
+    }
+    svg.appendChild(rect);
+  }
+
+  // Goal pins from shots
+  for (const s of shots || []) {
+    const [min, side, , , xg, , goal, og, , , , player] = s;
+    if (!goal) continue;
+    const scorerSide = og ? 1 - side : side;
+    const gx = xOf(min);
+    const gy = scorerSide === 0 ? pad.top - 7 : H - pad.bottom + 7;
+    const dot = svgEl('circle', {
+      class: 'momentum-goal',
+      cx: gx.toFixed(1),
+      cy: gy.toFixed(1),
+      r: 4.2,
+      style: `fill: ${scorerSide === 0 ? homeColor : awayColor}`,
+    });
+    if (typeof attachTip === 'function') {
+      attachTip(dot, `<b>${min}' ${t('match.flow.goal')}</b>${player ? ` · ${esc(player)}` : ''} (${Number(xg || 0).toFixed(2)} xG)`);
+    }
+    svg.appendChild(dot);
+  }
+
+  for (const [m, lbl] of [[0, "0'"], [45, 'HT'], [90, "90'"]]) {
+    const tx = svgEl('text', { class: 'momentum-tick', x: xOf(m).toFixed(1), y: H - 4, 'text-anchor': m === 0 ? 'start' : m === 90 ? 'end' : 'middle' });
+    tx.textContent = lbl;
+    svg.appendChild(tx);
+  }
+
+  card.appendChild(svg);
+  const leg = el('div', 'style-legend');
+  const mk = (name, color) => {
+    const s = el('span', 'style-legend__item');
+    const sw = el('i', 'style-legend__swatch');
+    sw.style.setProperty('--swatch', color);
+    s.append(sw, document.createTextNode(name));
+    return s;
+  };
+  leg.append(mk(homeName, homeColor), mk(awayName, awayColor));
+  card.appendChild(leg);
+  return card;
+}
+
+function renderShotMap(shots, {
+  homeName = '',
+  awayName = '',
+  homeColor = 'var(--home)',
+  awayColor = 'var(--away)',
+} = {}) {
+  if (!Array.isArray(shots) || !shots.length) return null;
+  const card = matchCard(t('match.flow.shotMap'), t('match.flow.shotMapNote'));
+  card.classList.add('shotmap-card');
+
+  // 105 x 68 pitch scaled 4x -> 420 x 272 with 12px margin
+  const S = 4;
+  const M = 12;
+  const W = 105 * S + 2 * M;
+  const H = 68 * S + 2 * M;
+  const px = (x) => M + x * S;
+  const py = (y) => M + y * S;
+
+  const svg = svgEl('svg', { class: 'shotmap-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t('match.flow.shotMap') });
+  svg.appendChild(svgEl('rect', { class: 'pitch-bg', x: M, y: M, width: 105 * S, height: 68 * S, rx: 4 }));
+  // Halfway line & center circle
+  svg.appendChild(svgEl('line', { class: 'pitch-line', x1: px(52.5), x2: px(52.5), y1: py(0), y2: py(68) }));
+  svg.appendChild(svgEl('circle', { class: 'pitch-line', cx: px(52.5), cy: py(34), r: 9.15 * S }));
+  // Left & right penalty areas (16.5m deep, 40.32m wide) + 6-yard boxes
+  for (const left of [true, false]) {
+    const bx = left ? 0 : 105 - 16.5;
+    const sx = left ? 0 : 105 - 5.5;
+    svg.appendChild(svgEl('rect', { class: 'pitch-line', x: px(bx), y: py(34 - 20.16), width: 16.5 * S, height: 40.32 * S }));
+    svg.appendChild(svgEl('rect', { class: 'pitch-line', x: px(sx), y: py(34 - 9.16), width: 5.5 * S, height: 18.32 * S }));
+    svg.appendChild(svgEl('circle', { class: 'pitch-spot', cx: px(left ? 11 : 94), cy: py(34), r: 1.8 }));
+  }
+
+  // Draw non-goals first, then goals on top
+  const ordered = [...shots].sort((a, b) => (a[6] || 0) - (b[6] || 0));
+  for (const s of ordered) {
+    const [min, side, rawX, rawY, xg, xgot, goal, og, onTarget, situation, shotType, player] = s;
+    if (rawX == null || rawY == null) continue;
+    // Home attacks right (x), Away attacks left (105 - x, 68 - y)
+    const x = side === 0 ? rawX : 105 - rawX;
+    const y = side === 0 ? rawY : 68 - rawY;
+    const r = Math.max(3.2, 2.8 + 11.5 * Math.sqrt(Math.max(0, Number(xg) || 0)));
+    const color = side === 0 ? homeColor : awayColor;
+    const cls = goal ? 'shot-dot is-goal' : onTarget ? 'shot-dot is-ontarget' : 'shot-dot';
+    const circle = svgEl('circle', {
+      class: cls,
+      cx: px(x).toFixed(1),
+      cy: py(y).toFixed(1),
+      r: r.toFixed(1),
+      style: `fill: ${color}; stroke: ${goal ? 'var(--ink)' : color}`,
+    });
+    if (typeof attachTip === 'function') {
+      const sideName = side === 0 ? homeName : awayName;
+      const xgotTxt = xgot != null ? ` · ${Number(xgot).toFixed(2)} xGOT` : '';
+      const outcomeTxt = goal ? (og ? t('match.flow.ownGoal') : t('match.flow.goal')) : onTarget ? t('match.flow.onTarget') : t('match.flow.offTarget');
+      const extra = [situation, shotType].filter(Boolean).join(' · ');
+      attachTip(circle, `<b>${min}' ${esc(player || sideName)}</b><br>${outcomeTxt} · ${Number(xg || 0).toFixed(2)} xG${xgotTxt}${extra ? `<br>${esc(extra)}` : ''}`);
+    }
+    svg.appendChild(circle);
+  }
+
+  card.appendChild(svg);
+  const foot = el('div', 'shotmap-foot');
+  foot.append(
+    el('span', 'shotmap-foot__dir', `← ${awayName}`),
+    el('span', 'shotmap-foot__key', t('match.flow.shotLegend')),
+    el('span', 'shotmap-foot__dir', `${homeName} →`),
+  );
+  card.appendChild(foot);
+  return card;
+}
+
+function renderMatchStatsCard(stats, advanced, {
+  homeName = '',
+  awayName = '',
+  homeColor = 'var(--home)',
+  awayColor = 'var(--away)',
+} = {}) {
+  const rows = [];
+  const push = (label, pair, fmt = (v) => String(v), invert = false) => {
+    if (!pair || pair[0] == null || pair[1] == null) return;
+    rows.push({ label, h: Number(pair[0]), a: Number(pair[1]), fmt, invert });
+  };
+  if (stats) {
+    push(t('match.stats.possession'), stats.possession, (v) => `${Math.round(v)} %`);
+    push(t('match.stats.shotsOnTarget'), stats.shots_on_target, (v) => String(Math.round(v)));
+    push(t('match.stats.shotsInBox'), stats.shots_inside_box, (v) => String(Math.round(v)));
+    push(t('match.stats.bigChances'), stats.big_chances, (v) => String(Math.round(v)));
+    push(t('match.stats.corners'), stats.corners, (v) => String(Math.round(v)));
+    push(t('match.stats.saves'), stats.saves, (v) => String(Math.round(v)));
+    push(t('match.stats.touchesBox'), stats.touches_opp_box, (v) => String(Math.round(v)));
+  }
+  if (advanced) {
+    push(t('style.axis.threat'), advanced.xt, (v) => Number(v).toFixed(2));
+    push('VAEP', advanced.vaep, (v) => Number(v).toFixed(2));
+    push(t('style.axis.fieldTilt'), advanced.field_tilt, (v) => `${Number(v).toFixed(1)} %`);
+    push(t('style.axis.pressing'), advanced.ppda, (v) => `${Number(v).toFixed(1)} PPDA`, true);
+  }
+  if (!rows.length) return null;
+
+  const card = matchCard(t('match.stats.title'), `${homeName} – ${awayName}`);
+  card.classList.add('mstats-card');
+  const list = el('div', 'mstats-list');
+  for (const r of rows) {
+    const item = el('div', 'mstats-row');
+    const top = el('div', 'mstats-row__top');
+    const hBetter = r.invert ? r.h < r.a : r.h > r.a;
+    const aBetter = r.invert ? r.a < r.h : r.a > r.h;
+    top.append(
+      el('span', `mstats-row__val${hBetter ? ' is-lead' : ''}`, r.fmt(r.h)),
+      el('span', 'mstats-row__label', r.label),
+      el('span', `mstats-row__val${aBetter ? ' is-lead' : ''}`, r.fmt(r.a)),
+    );
+    const bar = el('div', 'mstats-bar');
+    const hPos = Math.max(0, r.h);
+    const aPos = Math.max(0, r.a);
+    const sum = hPos + aPos;
+    const hPct = sum > 0 ? (hPos / sum) * 100 : 50;
+    const bH = el('i', 'mstats-bar__h');
+    bH.style.width = `${hPct.toFixed(1)}%`;
+    bH.style.background = homeColor;
+    const bA = el('i', 'mstats-bar__a');
+    bA.style.width = `${(100 - hPct).toFixed(1)}%`;
+    bA.style.background = awayColor;
+    bar.append(bH, bA);
+    item.append(top, bar);
+    list.appendChild(item);
+  }
+  card.appendChild(list);
+  return card;
+}
+
+const _SURNAME_PREFIXES = new Set([
+  'van', 'von', 'de', 'da', 'di', 'del', 'dos', 'der', 'den',
+  'el', 'al', 'af', 'av', 'st.', 'sankt', 'la', 'le',
+]);
+
+function pitchPlayerName(fullName) {
+  const s = String(fullName || '').trim();
+  if (!s) return '–';
+  const parts = s.split(/\s+/);
+  if (parts.length <= 1) return parts[0];
+  const prev = parts[parts.length - 2].toLowerCase();
+  if (_SURNAME_PREFIXES.has(prev)) {
+    return `${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
+  }
+  return parts[parts.length - 1];
+}
+
+function kitInk(color) {
+  const m = typeof color === 'string' && /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!m) return '#ffffff';
+  const hex = m[1];
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  return lum > 165 ? '#0f1828' : '#ffffff';
+}
+
+function _lineLateralFracs(k) {
+  if (k <= 1) return [0.5];
+  if (k === 2) return [0.375, 0.625];
+  if (k === 3) return [0.25, 0.5, 0.75];
+  if (k === 4) return [0.125, 0.375, 0.625, 0.875];
+  return Array.from({ length: k }, (_, j) => j / (k - 1));
+}
+
+function formationPositions(starters, formation, side = 'home') {
+  if (!Array.isArray(starters) || !starters.length) return [];
+  const hasPosIds = starters.every((p) => Number.isInteger(p?.[2]) && p[2] >= 11)
+    && starters.some((p) => p[2] >= 30);
+
+  let norm = [];
+  if (hasPosIds) {
+    const parsed = starters.map((p) => {
+      const pid = p[2];
+      if (pid === 11) return { row: 1, col: 5 };
+      return { row: Math.floor(pid / 10), col: pid % 10 };
+    });
+    const maxRow = Math.max(10, ...parsed.map((x) => x.row));
+    norm = parsed.map(({ row, col }) => ({
+      d: row <= 1 ? 0 : (row - 1) / (maxRow - 1),
+      u: Math.max(0, Math.min(1, (col - 1) / 8)),
+    }));
+  } else {
+    const parts = String(formation || '').split('-').map(Number).filter((n) => Number.isFinite(n) && n > 0);
+    const lines = (1 + parts.reduce((a, b) => a + b, 0) === starters.length)
+      ? [1, ...parts]
+      : [1, 4, 4, Math.max(1, starters.length - 9)];
+    const L = lines.length;
+    let idx = 0;
+    for (let i = 0; i < L && idx < starters.length; i++) {
+      const count = Math.min(lines[i], starters.length - idx);
+      const d = L > 1 ? i / (L - 1) : 0;
+      const us = _lineLateralFracs(count);
+      for (let j = 0; j < count; j++) {
+        norm.push({ d, u: us[j] });
+        idx += 1;
+      }
+    }
+    while (norm.length < starters.length) norm.push({ d: 0.5, u: 0.5 });
+  }
+
+  const isHome = side !== 'away';
+  return starters.map((player, i) => {
+    const { d, u } = norm[i];
+    const hx = isHome ? 6.5 + d * 38 : 93.5 - d * 38;
+    const hy = isHome ? 9 + (1 - u) * 82 : 9 + u * 82;
+    const vx = isHome ? 9 + u * 82 : 9 + (1 - u) * 82;
+    const vy = isHome ? 6.5 + d * 38 : 93.5 - d * 38;
+    return { player, hx, hy, vx, vy };
+  });
+}
+
+function _buildLineupPitchSvg(vertical) {
+  const cls = vertical ? 'lineup-pitch__svg lineup-pitch__svg--v' : 'lineup-pitch__svg lineup-pitch__svg--h';
+  if (!vertical) {
+    // 1050 x 680 horizontal pitch (outer rect: 24,24 -> 1002 x 632)
+    const svg = svgEl('svg', { class: cls, viewBox: '0 0 1050 680', 'aria-hidden': 'true' });
+    const add = (tag, attrs) => svg.appendChild(svgEl(tag, attrs));
+    add('rect', { class: 'lineup-pitch__line', x: 24, y: 24, width: 1002, height: 632, rx: 4 });
+    // Halfway line, center circle & spot
+    add('line', { class: 'lineup-pitch__line', x1: 525, y1: 24, x2: 525, y2: 656 });
+    add('circle', { class: 'lineup-pitch__line', cx: 525, cy: 340, r: 87 });
+    add('circle', { class: 'lineup-pitch__spot', cx: 525, cy: 340, r: 3.5 });
+    // Left & right penalty boxes, 6-yard boxes, penalty spots, arcs & goals
+    add('rect', { class: 'lineup-pitch__line', x: 24, y: 148, width: 158, height: 384 });
+    add('rect', { class: 'lineup-pitch__line', x: 24, y: 253, width: 53, height: 174 });
+    add('circle', { class: 'lineup-pitch__spot', cx: 129, cy: 340, r: 3 });
+    add('path', { class: 'lineup-pitch__line', d: 'M 182 271 A 87 87 0 0 1 182 409' });
+    add('rect', { class: 'lineup-pitch__line', x: 12, y: 305, width: 12, height: 70 });
+
+    add('rect', { class: 'lineup-pitch__line', x: 868, y: 148, width: 158, height: 384 });
+    add('rect', { class: 'lineup-pitch__line', x: 973, y: 253, width: 53, height: 174 });
+    add('circle', { class: 'lineup-pitch__spot', cx: 921, cy: 340, r: 3 });
+    add('path', { class: 'lineup-pitch__line', d: 'M 868 271 A 87 87 0 0 0 868 409' });
+    add('rect', { class: 'lineup-pitch__line', x: 1026, y: 305, width: 12, height: 70 });
+    // Corner arcs
+    add('path', { class: 'lineup-pitch__line', d: 'M 24 38 A 14 14 0 0 0 38 24' });
+    add('path', { class: 'lineup-pitch__line', d: 'M 1012 24 A 14 14 0 0 0 1026 38' });
+    add('path', { class: 'lineup-pitch__line', d: 'M 24 642 A 14 14 0 0 1 38 656' });
+    add('path', { class: 'lineup-pitch__line', d: 'M 1012 656 A 14 14 0 0 1 1026 642' });
+    return svg;
+  }
+
+  // 680 x 1160 vertical pitch (outer rect: 24,24 -> 632 x 1112)
+  const svg = svgEl('svg', { class: cls, viewBox: '0 0 680 1160', 'aria-hidden': 'true' });
+  const add = (tag, attrs) => svg.appendChild(svgEl(tag, attrs));
+  add('rect', { class: 'lineup-pitch__line', x: 24, y: 24, width: 632, height: 1112, rx: 4 });
+  add('line', { class: 'lineup-pitch__line', x1: 24, y1: 580, x2: 656, y2: 580 });
+  add('circle', { class: 'lineup-pitch__line', cx: 340, cy: 580, r: 84 });
+  add('circle', { class: 'lineup-pitch__spot', cx: 340, cy: 580, r: 3.5 });
+  // Top & bottom penalty boxes, 6-yard boxes, penalty spots, arcs & goals
+  add('rect', { class: 'lineup-pitch__line', x: 148, y: 24, width: 384, height: 164 });
+  add('rect', { class: 'lineup-pitch__line', x: 253, y: 24, width: 174, height: 55 });
+  add('circle', { class: 'lineup-pitch__spot', cx: 340, cy: 134, r: 3 });
+  add('path', { class: 'lineup-pitch__line', d: 'M 274 188 A 84 84 0 0 0 406 188' });
+  add('rect', { class: 'lineup-pitch__line', x: 305, y: 12, width: 70, height: 12 });
+
+  add('rect', { class: 'lineup-pitch__line', x: 148, y: 972, width: 384, height: 164 });
+  add('rect', { class: 'lineup-pitch__line', x: 253, y: 1081, width: 174, height: 55 });
+  add('circle', { class: 'lineup-pitch__spot', cx: 340, cy: 1026, r: 3 });
+  add('path', { class: 'lineup-pitch__line', d: 'M 274 972 A 84 84 0 0 1 406 972' });
+  add('rect', { class: 'lineup-pitch__line', x: 305, y: 1136, width: 70, height: 12 });
+  // Corner arcs
+  add('path', { class: 'lineup-pitch__line', d: 'M 38 24 A 14 14 0 0 1 24 38' });
+  add('path', { class: 'lineup-pitch__line', d: 'M 642 24 A 14 14 0 0 0 656 38' });
+  add('path', { class: 'lineup-pitch__line', d: 'M 24 1122 A 14 14 0 0 1 38 1136' });
+  add('path', { class: 'lineup-pitch__line', d: 'M 656 1122 A 14 14 0 0 0 642 1136' });
+  return svg;
+}
+
+function lineupRatingClass(r) {
+  if (r == null) return '';
+  if (r >= 9.0) return 'is-elite';
+  if (r >= 8.0) return 'is-great';
+  if (r >= 7.0) return 'is-good';
+  if (r >= 6.0) return 'is-mid';
+  return 'is-low';
+}
+
+function pitchMetricPill(player, mode = 'rating', isMotm = false) {
+  if (!Array.isArray(player)) return null;
+  const [, , , , rating, , , , xg, , vaep] = player;
+  if (mode === 'vaep') {
+    if (vaep == null) return null;
+    const v = Number(vaep);
+    const cls = v >= 0.15 ? 'is-vaep-pos' : v <= -0.15 ? 'is-vaep-neg' : 'is-vaep-flat';
+    return { text: `${v >= 0 ? '+' : ''}${v.toFixed(2)}`, cls, star: false };
+  }
+  if (mode === 'xg') {
+    if (xg == null || Number(xg) <= 0) return null;
+    return { text: Number(xg).toFixed(2), cls: 'is-xg', star: false };
+  }
+  if (rating == null) return null;
+  const cls = [lineupRatingClass(rating), isMotm ? 'is-motm' : ''].filter(Boolean).join(' ');
+  return { text: Number(rating).toFixed(1), cls, star: Boolean(isMotm) };
+}
+
+function playerPosCode(posId) {
+  if (posId == null) return null;
+  const n = Number(posId);
+  if (n === 0 || n === 11) return 'gk';
+  if (n === 1 || (n >= 30 && n < 60)) return 'def';
+  if (n === 2 || (n >= 60 && n < 100)) return 'mid';
+  if (n === 3 || n >= 100) return 'fwd';
+  return null;
+}
+
+function shotsForPlayer(shots, sideKey, playerName) {
+  if (!Array.isArray(shots) || !shots.length || !playerName) return [];
+  const wantSide = sideKey === 'home' ? 0 : 1;
+  const norm = String(playerName).trim().toLowerCase();
+  const sideShots = shots.filter((s) => s && s[1] === wantSide && s[11]);
+  const exact = sideShots.filter((s) => String(s[11]).trim().toLowerCase() === norm);
+  if (exact.length) return exact;
+  const last = norm.split(/\s+/).pop();
+  if (!last || last.length < 3) return [];
+  return sideShots.filter((s) => String(s[11]).trim().toLowerCase().split(/\s+/).pop() === last);
+}
+
+function _lineupIcon(kind) {
+  if (kind === 'goal') {
+    const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--goal', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('circle', { cx: 8, cy: 8, r: 6.4, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4 }));
+    svg.appendChild(svgEl('polygon', { points: '8,4.7 10.9,6.8 9.8,10.2 6.2,10.2 5.1,6.8', fill: 'currentColor' }));
+    svg.appendChild(svgEl('path', { d: 'M8 4.7V1.8M10.9 6.8l2.7-.9M9.8 10.2l1.8 2.4M6.2 10.2l-1.8 2.4M5.1 6.8L2.4 5.9', stroke: 'currentColor', 'stroke-width': 1.1, fill: 'none' }));
+    return svg;
+  }
+  if (kind === 'assist') {
+    // Minimalist football boot silhouette
+    const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--assist', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('path', {
+      d: 'M3 4.5h3.2l.8 3.2 4.8 1.6c1.2.4 2 1.2 2 2.2v.7H2.5V6.2c0-1 .2-1.7.5-1.7z',
+      fill: 'currentColor',
+    }));
+    svg.appendChild(svgEl('path', { d: 'M3.5 13.5v1M6.5 13.5v1M9.8 13.5v1M12.5 13.5v1', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
+    return svg;
+  }
+  if (kind === 'subOut' || kind === 'subIn') {
+    const svg = svgEl('svg', { class: `lineup-icon lineup-icon--${kind}`, viewBox: '0 0 14 14', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('circle', { cx: 7, cy: 7, r: 6.2, fill: 'currentColor' }));
+    const d = kind === 'subOut'
+      ? 'M9.6 7H4.6M6.8 4.7L4.4 7l2.4 2.3'
+      : 'M4.4 7h5M7.2 4.7L9.6 7 7.2 9.3';
+    svg.appendChild(svgEl('path', { d, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    return svg;
+  }
+  if (kind === 'star') {
+    const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--star', viewBox: '0 0 12 12', 'aria-hidden': 'true' });
+    svg.appendChild(svgEl('polygon', { points: '6,0.9 7.5,4.1 11,4.6 8.4,7 9.1,10.5 6,8.8 2.9,10.5 3.6,7 1,4.6 4.5,4.1', fill: 'currentColor' }));
+    return svg;
+  }
+  if (kind === 'prev' || kind === 'next') {
+    const svg = svgEl('svg', { class: 'lineup-icon', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+    const d = kind === 'prev' ? 'M10 3.5L5.5 8 10 12.5' : 'M6 3.5L10.5 8 6 12.5';
+    svg.appendChild(svgEl('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    return svg;
+  }
+  const svg = svgEl('svg', { class: 'lineup-icon', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
+  svg.appendChild(svgEl('path', { d: 'M4 4l8 8M12 4l-8 8', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round' }));
+  return svg;
+}
+
+function _applyMetricPill(pillEl, metric) {
+  if (!metric) {
+    pillEl.hidden = true;
+    pillEl.replaceChildren();
+    pillEl.className = 'pitch-player__rating';
+    return;
+  }
+  pillEl.hidden = false;
+  pillEl.className = ['pitch-player__rating', metric.cls].filter(Boolean).join(' ');
+  pillEl.replaceChildren(document.createTextNode(metric.text));
+  if (metric.star) pillEl.appendChild(_lineupIcon('star'));
+}
+
+function renderLineupPitch(lineup, {
+  homeName = '',
+  awayName = '',
+  homeColor = 'var(--home)',
+  awayColor = 'var(--away)',
+  homeId = null,
+  awayId = null,
+  homeElo = null,
+  awayElo = null,
+  motmId = null,
+  onPlayerClick = null,
+} = {}) {
+  const hasAny = (lineup?.home?.starters?.length || 0) + (lineup?.away?.starters?.length || 0) > 0;
+  if (!hasAny) return null;
+
+  const card = el('div', 'match-card lineup-pitch-card');
+  const head = el('div', 'lineup-pitch__head');
+  const buildSideHead = (sideKey, name, color, teamId, elo) => {
+    const sd = lineup[sideKey] || {};
+    const box = el('div', `lineup-pitch__side lineup-pitch__side--${sideKey}`);
+    if (elo != null) {
+      const eloPill = el('span', 'lineup-pitch__elo', String(elo));
+      eloPill.title = `Elo ${elo}`;
+      box.appendChild(eloPill);
+    }
+    if (teamId && typeof teamLogo === 'function') {
+      box.appendChild(teamLogo(teamId, name));
+    } else {
+      const dot = el('i', 'lineup-pitch__dot');
+      dot.style.background = color;
+      box.appendChild(dot);
+    }
+    const meta = el('div', 'lineup-pitch__team-meta');
+    const topRow = el('div', 'lineup-pitch__team-row');
+    topRow.appendChild(el('strong', 'lineup-pitch__team-name', name));
+    if (sd.formation) topRow.appendChild(el('span', 'lineup-pitch__form', sd.formation));
+    meta.appendChild(topRow);
+    box.appendChild(meta);
+    return box;
+  };
+  head.append(
+    buildSideHead('home', homeName, homeColor, homeId, homeElo),
+    buildSideHead('away', awayName, awayColor, awayId, awayElo),
+  );
+  card.appendChild(head);
+
+  // Overlay mode switcher: Rating | VAEP | xG
+  let activeMode = 'rating';
+  const modeBar = el('div', 'lineup-pitch__modes');
+  modeBar.setAttribute('role', 'group');
+  modeBar.setAttribute('aria-label', t('match.lineups.modes'));
+  const pillRefs = [];
+  const modes = [
+    ['rating', t('match.lineups.modeRating')],
+    ['vaep', 'VAEP'],
+    ['xg', 'xG'],
+  ];
+  for (const [key, label] of modes) {
+    const btn = el('button', 'lineup-pitch__mode', label);
+    btn.type = 'button';
+    btn.setAttribute('aria-pressed', String(key === activeMode));
+    btn.addEventListener('click', () => {
+      if (activeMode === key) return;
+      activeMode = key;
+      for (const other of modeBar.children) other.setAttribute('aria-pressed', String(other === btn));
+      for (const ref of pillRefs) {
+        _applyMetricPill(ref.pillEl, pitchMetricPill(ref.player, activeMode, ref.isMotm));
+      }
+    });
+    modeBar.appendChild(btn);
+  }
+  card.appendChild(modeBar);
+
+  const stage = el('div', 'lineup-pitch__stage');
+  stage.append(_buildLineupPitchSvg(false), _buildLineupPitchSvg(true));
+
+  const playersLayer = el('div', 'lineup-pitch__players');
+
+  for (const [sideKey, sideName, color] of [['home', homeName, homeColor], ['away', awayName, awayColor]]) {
+    const sd = lineup[sideKey];
+    if (!sd?.starters?.length) continue;
+    const placed = formationPositions(sd.starters, sd.formation, sideKey);
+    const fg = kitInk(color);
+    for (const { player, hx, hy, vx, vy } of placed) {
+      const [pid, name, , shirt, rating, mins, goals, assists, xg, xa, vaep] = player;
+      const isMotm = Boolean(motmId && pid && pid === motmId);
+      const item = el('button', `pitch-player pitch-player--${sideKey}`);
+      item.type = 'button';
+      item.style.setProperty('--hx', `${hx.toFixed(2)}%`);
+      item.style.setProperty('--hy', `${hy.toFixed(2)}%`);
+      item.style.setProperty('--vx', `${vx.toFixed(2)}%`);
+      item.style.setProperty('--vy', `${vy.toFixed(2)}%`);
+      item.style.setProperty('--kit-bg', color);
+      item.style.setProperty('--kit-fg', fg);
+
+      const node = el('span', 'pitch-player__node');
+      node.appendChild(el('span', 'pitch-player__num', shirt != null ? String(shirt) : ''));
+
+      const pillEl = el('span', 'pitch-player__rating');
+      _applyMetricPill(pillEl, pitchMetricPill(player, activeMode, isMotm));
+      pillRefs.push({ pillEl, player, isMotm });
+      node.appendChild(pillEl);
+
+      if (mins != null && mins > 0 && mins < 90) {
+        const subOff = el('span', 'pitch-player__suboff');
+        subOff.append(_lineupIcon('subOut'), el('span', '', `${mins}'`));
+        node.appendChild(subOff);
+      }
+      if (goals > 0) {
+        const gBadge = el('span', 'pitch-player__goals');
+        gBadge.appendChild(_lineupIcon('goal'));
+        if (goals > 1) gBadge.appendChild(el('span', 'pitch-player__ev-count', String(goals)));
+        node.appendChild(gBadge);
+      }
+      if (assists > 0) {
+        const aBadge = el('span', 'pitch-player__assists');
+        aBadge.appendChild(_lineupIcon('assist'));
+        if (assists > 1) aBadge.appendChild(el('span', 'pitch-player__ev-count', String(assists)));
+        node.appendChild(aBadge);
+      }
+
+      const label = el('span', 'pitch-player__name', pitchPlayerName(name));
+      item.append(node, label);
+
+      if (typeof onPlayerClick === 'function') {
+        item.addEventListener('click', () => onPlayerClick(pid, sideKey));
+      }
+
+      if (typeof attachTip === 'function') {
+        const bits = [];
+        if (rating != null) bits.push(Number(rating).toFixed(1));
+        if (mins != null && mins > 0) bits.push(`${mins}'`);
+        if (goals > 0) bits.push(`${goals} ${t('match.lineups.goals').toLowerCase()}`);
+        if (assists > 0) bits.push(`${assists} ${t('match.lineups.assists').toLowerCase()}`);
+        const adv = [];
+        if (xg != null && xg > 0) adv.push(`${Number(xg).toFixed(2)} xG`);
+        if (xa != null && xa > 0) adv.push(`${Number(xa).toFixed(2)} xA`);
+        if (vaep != null) adv.push(`${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)} VAEP`);
+        const numPrefix = shirt != null ? `#${esc(String(shirt))} ` : '';
+        attachTip(
+          item,
+          `<b>${numPrefix}${esc(name || sideName)}</b>`
+            + (bits.length ? `<br>${bits.join(' · ')}` : '')
+            + (adv.length ? `<br>${adv.join(' · ')}` : ''),
+        );
+      }
+      playersLayer.appendChild(item);
+    }
+  }
+
+  stage.appendChild(playersLayer);
+  card.appendChild(stage);
+
+  if (lineup.home?.coach || lineup.away?.coach) {
+    const coaches = el('div', 'lineup-pitch__coaches');
+    coaches.append(
+      el('span', 'lineup-pitch__coach-name lineup-pitch__coach-name--home', lineup.home?.coach || '–'),
+      el('span', 'lineup-pitch__coach-label', t('match.lineups.coach')),
+      el('span', 'lineup-pitch__coach-name lineup-pitch__coach-name--away', lineup.away?.coach || '–'),
+    );
+    card.appendChild(coaches);
+  }
+  return card;
+}
+
+function openPlayerMatchModal(players, startIndex, shots = []) {
+  if (!Array.isArray(players) || !players.length || typeof document === 'undefined' || !document.body) return;
+  let idx = Math.max(0, Math.min(players.length - 1, startIndex));
+
+  const existing = document.querySelector('.player-modal-backdrop');
+  if (existing) existing.remove();
+
+  const backdrop = el('div', 'player-modal-backdrop');
+  const dialog = el('div', 'player-modal');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  backdrop.appendChild(dialog);
+
+  const close = () => {
+    document.removeEventListener('keydown', onKey);
+    backdrop.remove();
+  };
+  const onKey = (ev) => {
+    if (ev.key === 'Escape') close();
+    else if (ev.key === 'ArrowLeft') { idx = (idx - 1 + players.length) % players.length; draw(); }
+    else if (ev.key === 'ArrowRight') { idx = (idx + 1) % players.length; draw(); }
+  };
+  backdrop.addEventListener('click', (ev) => {
+    if (ev.target === backdrop) close();
+  });
+  document.addEventListener('keydown', onKey);
+
+  const draw = () => {
+    const entry = players[idx];
+    const [, name, posId, shirt, rating, mins, goals, assists, xg, xa, vaep, xt] = entry.row;
+    dialog.replaceChildren();
+
+    const head = el('div', 'player-modal__head');
+    const navLeft = el('button', 'player-modal__nav');
+    navLeft.type = 'button';
+    navLeft.setAttribute('aria-label', t('match.lineups.prev'));
+    navLeft.appendChild(_lineupIcon('prev'));
+    navLeft.addEventListener('click', () => { idx = (idx - 1 + players.length) % players.length; draw(); });
+
+    const navRight = el('button', 'player-modal__nav');
+    navRight.type = 'button';
+    navRight.setAttribute('aria-label', t('match.lineups.next'));
+    navRight.appendChild(_lineupIcon('next'));
+    navRight.addEventListener('click', () => { idx = (idx + 1) % players.length; draw(); });
+
+    const closeBtn = el('button', 'player-modal__close');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t('match.lineups.close'));
+    closeBtn.appendChild(_lineupIcon('close'));
+    closeBtn.addEventListener('click', close);
+
+    const ident = el('div', 'player-modal__ident');
+    if (entry.teamId && typeof teamLogo === 'function') {
+      ident.appendChild(teamLogo(entry.teamId, entry.sideName));
+    }
+    const titleBox = el('div', 'player-modal__titlebox');
+    const nameRow = el('div', 'player-modal__namerow');
+    if (shirt != null) nameRow.appendChild(el('span', 'player-modal__num', `#${shirt}`));
+    nameRow.appendChild(el('strong', 'player-modal__name', name || '–'));
+    titleBox.appendChild(nameRow);
+    const posCode = playerPosCode(posId);
+    const subBits = [entry.sideName, posCode ? t(`match.lineups.pos.${posCode}`) : null].filter(Boolean);
+    titleBox.appendChild(el('span', 'player-modal__sub', subBits.join(' · ')));
+    ident.appendChild(titleBox);
+
+    if (rating != null) {
+      const rBadge = el('span', ['player-modal__rating', lineupRatingClass(rating), entry.isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
+      rBadge.appendChild(document.createTextNode(Number(rating).toFixed(1)));
+      if (entry.isMotm) rBadge.appendChild(_lineupIcon('star'));
+      ident.appendChild(rBadge);
+    }
+
+    const navWrap = el('div', 'player-modal__actions');
+    navWrap.append(navLeft, navRight, closeBtn);
+    head.append(ident, navWrap);
+    dialog.appendChild(head);
+
+    const statsGrid = el('div', 'player-modal__stats');
+    const addStat = (label, val) => {
+      const tile = el('div', 'player-modal__stat');
+      tile.append(el('span', 'player-modal__stat-label', label), el('strong', 'player-modal__stat-val', val));
+      statsGrid.appendChild(tile);
+    };
+    addStat(t('match.lineups.minutes'), mins != null ? `${mins}'` : '–');
+    addStat(t('match.lineups.goals'), goals != null ? String(goals) : '0');
+    addStat(t('match.lineups.assists'), assists != null ? String(assists) : '0');
+    addStat('xG', xg != null ? Number(xg).toFixed(2) : '–');
+    addStat('xA', xa != null ? Number(xa).toFixed(2) : '–');
+    addStat('VAEP', vaep != null ? `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}` : '–');
+    addStat('xT', xt != null ? `${xt >= 0 ? '+' : ''}${Number(xt).toFixed(2)}` : '–');
+    dialog.appendChild(statsGrid);
+
+    const pShots = shotsForPlayer(shots, entry.sideKey, name);
+    if (pShots.length) {
+      const sSec = el('div', 'player-modal__shots');
+      sSec.appendChild(el('div', 'player-modal__shots-head', t('match.lineups.shots')));
+      const list = el('div', 'player-modal__shots-list');
+      for (const s of pShots) {
+        const [min, , , , sxg, sxgot, sgoal, sog, sonTarget] = s;
+        const chip = el('span', `player-modal__shot${sgoal ? ' is-goal' : ''}`);
+        chip.appendChild(el('b', '', `${min}'`));
+        if (sgoal) chip.appendChild(_lineupIcon('goal'));
+        const outcome = sgoal ? (sog ? t('match.flow.ownGoal') : t('match.flow.goal')) : sonTarget ? t('match.flow.onTarget') : t('match.flow.offTarget');
+        const extra = sxgot != null ? ` · ${Number(sxgot).toFixed(2)} xGOT` : '';
+        chip.appendChild(document.createTextNode(` ${Number(sxg || 0).toFixed(2)} xG${extra} · ${outcome}`));
+        list.appendChild(chip);
+      }
+      sSec.appendChild(list);
+      dialog.appendChild(sSec);
+    }
+  };
+
+  draw();
+  document.body.appendChild(backdrop);
+}
+
+function renderLineupsPanel(lineup, {
+  homeName = '',
+  awayName = '',
+  homeColor = 'var(--home)',
+  awayColor = 'var(--away)',
+  homeId = null,
+  awayId = null,
+  homeElo = null,
+  awayElo = null,
+  shots = [],
+} = {}) {
+  if (!lineup || (!lineup.home && !lineup.away)) return null;
+  const wrap = el('div', 'lineups-wrap');
+
+  const sides = [
+    ['home', homeName, homeColor, homeId],
+    ['away', awayName, awayColor, awayId],
+  ];
+
+  // Find Man of the Match (highest FotMob rating) and Top VAEP
+  const allPlayers = [];
+  for (const [sideKey, sideName, color, teamId] of sides) {
+    const sd = lineup[sideKey];
+    if (!sd) continue;
+    for (const p of [...(sd.starters || []), ...(sd.subs || [])]) {
+      allPlayers.push({ row: p, sideKey, sideName, color, teamId });
+    }
+  }
+  const byRating = [...allPlayers].filter((x) => x.row[4] != null).sort((a, b) => b.row[4] - a.row[4]);
+  const byVaep = [...allPlayers].filter((x) => x.row[10] != null).sort((a, b) => b.row[10] - a.row[10]);
+  const motmId = byRating[0]?.row?.[0] || null;
+
+  // Ordered active players (starters + used subs) for click-a-player modal navigation
+  const activePlayers = [];
+  const activeIndex = new Map();
+  for (const [sideKey, sideName, color, teamId] of sides) {
+    const sd = lineup[sideKey];
+    if (!sd) continue;
+    const used = (sd.subs || []).filter((p) => p[5] != null && p[5] > 0);
+    for (const p of [...(sd.starters || []), ...used]) {
+      const idx = activePlayers.length;
+      activePlayers.push({ row: p, sideKey, sideName, color, teamId, isMotm: Boolean(motmId && p[0] === motmId) });
+      if (p[0]) activeIndex.set(`${sideKey}:${p[0]}`, idx);
+    }
+  }
+  const openPlayer = (pid, sideKey) => {
+    const idx = activeIndex.get(`${sideKey}:${pid}`);
+    if (idx != null) openPlayerMatchModal(activePlayers, idx, shots);
+  };
+
+  // 1. Pitch Card
+  const pitchCard = renderLineupPitch(lineup, {
+    homeName, awayName, homeColor, awayColor, homeId, awayId, homeElo, awayElo, motmId,
+    onPlayerClick: openPlayer,
+  });
+  if (pitchCard) wrap.appendChild(pitchCard);
+
+  // 2. MotM + Top VAEP strip
+  if (byRating.length || byVaep.length) {
+    const motmCard = el('div', 'match-card motm-strip');
+    if (byRating.length) {
+      const top = byRating[0];
+      const box = el('div', 'motm-item');
+      const valRow = el('span', 'motm-item__sub');
+      const rBadge = el('span', `lineup-row__rating ${lineupRatingClass(top.row[4])} is-motm`);
+      rBadge.append(document.createTextNode(Number(top.row[4]).toFixed(1)), _lineupIcon('star'));
+      valRow.append(document.createTextNode(`${top.sideName} · `), rBadge);
+      box.append(
+        el('span', 'motm-item__label', t('match.lineups.motm')),
+        el('strong', 'motm-item__name', top.row[1] || '–'),
+        valRow,
+      );
+      motmCard.appendChild(box);
+    }
+    if (byVaep.length) {
+      const topV = byVaep[0];
+      const box = el('div', 'motm-item');
+      box.append(
+        el('span', 'motm-item__label', t('match.lineups.topVaep')),
+        el('strong', 'motm-item__name', topV.row[1] || '–'),
+        el('span', 'motm-item__sub', `${topV.sideName} · ${topV.row[10] >= 0 ? '+' : ''}${Number(topV.row[10]).toFixed(2)} VAEP`),
+      );
+      motmCard.appendChild(box);
+    }
+    wrap.appendChild(motmCard);
+  }
+
+  const appendEventIcons = (parent, goals, assists) => {
+    if (goals > 0) {
+      const g = el('span', 'lineup-pill is-goal');
+      g.appendChild(_lineupIcon('goal'));
+      if (goals > 1) g.appendChild(document.createTextNode(String(goals)));
+      parent.appendChild(g);
+    }
+    if (assists > 0) {
+      const a = el('span', 'lineup-pill is-assist');
+      a.appendChild(_lineupIcon('assist'));
+      if (assists > 1) a.appendChild(document.createTextNode(String(assists)));
+      parent.appendChild(a);
+    }
+  };
+
+  // 3. Used Substitutes (2-column Home | Away split)
+  const usedHome = (lineup.home?.subs || []).filter((p) => p[5] != null && p[5] > 0);
+  const usedAway = (lineup.away?.subs || []).filter((p) => p[5] != null && p[5] > 0);
+  if (usedHome.length || usedAway.length) {
+    const subsCard = matchCard(t('match.lineups.subs'), '');
+    subsCard.classList.add('lineup-split-card');
+    const cols = el('div', 'lineup-split-cols');
+    for (const [sideKey, sideName, rows] of [['home', homeName, usedHome], ['away', awayName, usedAway]]) {
+      const col = el('div', 'lineup-split-col');
+      col.appendChild(el('div', 'lineup-subhead', sideName));
+      const ul = el('div', 'lineup-list');
+      for (const p of rows) {
+        const [pid, name, posId, shirt, rating, mins, goals, assists] = p;
+        const row = el('button', 'lineup-row is-clickable');
+        row.type = 'button';
+        row.addEventListener('click', () => openPlayer(pid, sideKey));
+        row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
+        const main = el('span', 'lineup-row__name');
+        main.appendChild(document.createTextNode(name || '–'));
+        const posCode = playerPosCode(posId);
+        if (posCode) main.appendChild(el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)));
+        appendEventIcons(main, goals, assists);
+        row.appendChild(main);
+        const metaCols = el('span', 'lineup-row__meta');
+        const subIn = el('span', 'lineup-row__subin');
+        subIn.append(_lineupIcon('subIn'), document.createTextNode(`${mins}'`));
+        metaCols.appendChild(subIn);
+        row.appendChild(metaCols);
+        row.appendChild(
+          rating != null
+            ? el('span', `lineup-row__rating ${lineupRatingClass(rating)}`, Number(rating).toFixed(1))
+            : el('span', 'lineup-row__rating is-empty', '–'),
+        );
+        ul.appendChild(row);
+      }
+      col.appendChild(ul);
+      cols.appendChild(col);
+    }
+    subsCard.appendChild(cols);
+    wrap.appendChild(subsCard);
+  }
+
+  // 4. Unused Bench (2-column Home | Away split)
+  const benchHome = (lineup.home?.subs || []).filter((p) => p[5] == null || p[5] === 0);
+  const benchAway = (lineup.away?.subs || []).filter((p) => p[5] == null || p[5] === 0);
+  if (benchHome.length || benchAway.length) {
+    const benchCard = matchCard(t('match.lineups.bench'), '');
+    benchCard.classList.add('lineup-split-card', 'lineup-bench-card');
+    const cols = el('div', 'lineup-split-cols');
+    for (const [, sideName, rows] of [['home', homeName, benchHome], ['away', awayName, benchAway]]) {
+      const col = el('div', 'lineup-split-col');
+      col.appendChild(el('div', 'lineup-subhead', sideName));
+      const ul = el('div', 'lineup-list');
+      for (const p of rows) {
+        const [, name, posId, shirt] = p;
+        const row = el('div', 'lineup-row lineup-row--bench');
+        row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
+        const main = el('span', 'lineup-row__name');
+        main.appendChild(document.createTextNode(name || '–'));
+        row.appendChild(main);
+        const posCode = playerPosCode(posId);
+        row.appendChild(posCode ? el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)) : el('span', ''));
+        ul.appendChild(row);
+      }
+      col.appendChild(ul);
+      cols.appendChild(col);
+    }
+    benchCard.appendChild(cols);
+    wrap.appendChild(benchCard);
+  }
+
+  // 5. Full Player Stats below (starters + used subs, clickable)
+  const statsSection = el('div', 'lineups-stats-section');
+  statsSection.appendChild(el('h3', 'lineups-stats-section__title', t('match.lineups.fullStats')));
+  const grid = el('div', 'lineups-grid');
+
+  for (const [sideKey, sideName, color] of sides) {
+    const sd = lineup[sideKey];
+    if (!sd) continue;
+    const meta = [sd.formation, sd.coach ? `${t('match.lineups.coach')}: ${sd.coach}` : ''].filter(Boolean).join(' · ');
+    const card = matchCard(sideName, meta);
+    card.classList.add('lineup-card');
+    card.style.setProperty('--side-color', color);
+
+    const renderList = (rows, heading) => {
+      if (!rows.length) return;
+      if (heading) card.appendChild(el('div', 'lineup-subhead', heading));
+      const ul = el('div', 'lineup-list');
+      for (const p of rows) {
+        const [pid, name, , shirt, rating, mins, goals, assists, xg, , vaep] = p;
+        const row = el('button', 'lineup-row is-clickable');
+        row.type = 'button';
+        row.addEventListener('click', () => openPlayer(pid, sideKey));
+        row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
+        const main = el('span', 'lineup-row__name');
+        main.appendChild(document.createTextNode(name || '–'));
+        appendEventIcons(main, goals, assists);
+        row.appendChild(main);
+        const metaCols = el('span', 'lineup-row__meta');
+        if (mins != null && mins > 0) metaCols.appendChild(el('span', 'lineup-row__mins', `${mins}'`));
+        if (vaep != null) metaCols.appendChild(el('span', 'lineup-row__vaep', `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}`));
+        if (xg != null && xg > 0) metaCols.appendChild(el('span', 'lineup-row__xg', `${Number(xg).toFixed(2)} xG`));
+        row.appendChild(metaCols);
+        const isMotm = Boolean(motmId && pid && pid === motmId);
+        const rEl = el('span', ['lineup-row__rating', lineupRatingClass(rating), isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
+        rEl.appendChild(document.createTextNode(rating != null ? Number(rating).toFixed(1) : '–'));
+        if (isMotm) rEl.appendChild(_lineupIcon('star'));
+        row.appendChild(rEl);
+        ul.appendChild(row);
+      }
+      card.appendChild(ul);
+    };
+
+    renderList(sd.starters || [], t('match.lineups.starters'));
+    const usedSubs = (sd.subs || []).filter((p) => p[5] != null && p[5] > 0);
+    renderList(usedSubs, t('match.lineups.subs'));
+    grid.appendChild(card);
+  }
+  statsSection.appendChild(grid);
+  wrap.appendChild(statsSection);
+  return wrap;
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    PLAY_STYLE_AXES,
+    styleAxisNorm,
+    pitchPlayerName,
+    kitInk,
+    formationPositions,
+    lineupRatingClass,
+    pitchMetricPill,
+    playerPosCode,
+    shotsForPlayer,
+  };
+}

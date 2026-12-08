@@ -999,3 +999,88 @@ body.has-scenario { overflow: hidden; }
 .tool-links { justify-items: stretch; }
 .tool-links > .label { justify-self: start; }
 .tool-links:not(.tool-links--rail) .tool-links__list { justify-content: start; }
+
+/* ---------- Explore Players leaderboard ---------- */
+.players-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+
+.players-search,
+.players-select {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong, var(--rule));
+  border-radius: 8px;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.players-search {
+  min-width: 180px;
+  flex: 1 1 180px;
+}
+
+.players-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.players-table th,
+.players-table td {
+  padding: 0.46rem 0.5rem;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+
+.players-table th.num,
+.players-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.players-sort-btn {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
+.players-table th.is-sorted,
+.players-table td.is-sorted {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.players-club-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.players-club-btn:hover {
+  text-decoration: underline;
+}
+
+.players-gk-tag {
+  margin-left: 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.06rem 0.3rem;
+  border-radius: 4px;
+  background: var(--surface-2, rgba(128, 128, 128, 0.16));
+  color: var(--ink-muted);
+}

@@ -1174,6 +1174,29 @@ function renderCompare(report) {
   const stats = compareStatsCard(report, { aId, bId, aName, bName, aMeta, bMeta });
   if (stats) main.appendChild(stats);
 
+  // Overlapping Play-Style comparison (Eliteserien 2025+, silently omitted when unavailable)
+  const season = Number(report?.league?.season);
+  if (season >= 2025 && typeof fetchMatchExtras === 'function') {
+    const styleSlot = el('div', 'compare-style-slot');
+    main.appendChild(styleSlot);
+    fetchMatchExtras(season).then((doc) => {
+      if (state.activeView !== 'compare') return;
+      const sA = doc?.styles?.[String(aId)];
+      const sB = doc?.styles?.[String(bId)];
+      if (!sA || !sB || typeof renderPlayStyleRadar !== 'function') { styleSlot.remove(); return; }
+      const kits = typeof matchKits === 'function' ? matchKits(aId, bId) : {};
+      const card = renderPlayStyleRadar(sA, sB, doc.league_avg, doc.style_bounds, {
+        aName, bName,
+        aColor: kits.home || 'var(--home)',
+        bColor: kits.away || 'var(--away)',
+        title: t('style.matchTitle'),
+        note: t('style.seasonNote', { season }),
+      });
+      if (card) styleSlot.replaceChildren(card);
+      else styleSlot.remove();
+    });
+  }
+
   // Rating history card with All / 3 seasons / 1 season range toggle.
   const careerA = careerById(aId);
   const careerB = careerById(bId);
@@ -1450,7 +1473,8 @@ function expandH2h(data, shortener = shortName) {
   const names = (data.names || []).map(shortener);
   const meetings = {};
   for (const [key, rows] of Object.entries(data.matches || {})) {
-    meetings[key] = rows.map(([date, season, homeId, awayId, homeGoals, awayGoals, home, away]) => ({
+    const normKey = key.split('\t').sort().join('\t');
+    meetings[normKey] = rows.map(([date, season, homeId, awayId, homeGoals, awayGoals, home, away]) => ({
       date, season, home_id: homeId, away_id: awayId, home_goals: homeGoals, away_goals: awayGoals,
       home: names[home], away: names[away],
     }));

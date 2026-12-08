@@ -299,6 +299,51 @@ with an empty `starters` list — the eleven does not exist until about an hour 
 kickoff. The site projects ~111 remaining fixtures, so the adjustment would be zero for
 every one of them.
 
+**Re-tested on PitchAPI player ratings, VAEP/90 & xT/90 (2026-12-08, rejected).**
+With PitchAPI `data/lineups.json` (432 Eliteserien matches across 2025–2026; 99.7–100%
+starter coverage of minutes, FotMob rating, VAEP and xT), `model/player_strength.py`
+and `experiments/improvements/starting_xi.py` ran a strict chronological, leak-free
+re-test against `elo-v19.1` (warmed on 2025, mean starter prior 1,615 mins in 2026;
+baseline 2026 `n = 192`: log loss `0.95903`, 2025 H2 + 2026 `n = 312`: `0.93500`).
+The player tracker itself ranks real stars cleanly (Tripić `+1.157`, Hauge `+0.667`,
+Sjøvold `+0.650`, Berg `+0.579`, Ceïde `+0.555`), yet **no starting-XI signal beat
+`elo-v19.1` out of sample** (both `unseen_penalty = 0.0` and `0.5`, both club-delta
+and raw XI):
+
+| signal | 2026 best `k_elo` (Elo SD) | Δ log loss 2026 (`t`) | OOS fit 25H2 → 26 (`t`) | OOS fit 26 → 25H2 (`t`) |
+|---|---|---|---|---|
+| `composite` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00050` (`+0.54`) | `+0.00000` |
+| `rating` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00273` (`+1.02`) | `+0.00000` |
+| `vaep90` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00081` (`+0.44`) | `+0.00000` |
+| `xt90` (delta, pen 0.5) | 400 (4.0) | `-0.00019` (`-0.25`) | `-0.00019` (`-0.25`) | `-0.00107` (`-1.22`) |
+| `regularity` (8-match continuity) | 80 (10.9) | `-0.00039` (`-0.19`) | `-0.00039` (`-0.19`) | `-0.00038` (`-0.13`) |
+
+This confirms `elo-v4`'s ceiling calculation: even with per-match VAEP/xT/rating data,
+starting-XI variation adds at most `~0.0002–0.0004` log loss (far below noise and
+`elo-v19.1` already captures club strength). `model/player_strength.py` is kept for
+display/analytics (player leaderboards, MotM, rotation context) only, not the rating model.
+
+**PitchAPI team signals & new-manager bounce (2026-12-08, exploratory on 2025–2026).**
+Tested marginally against `elo-v19.1` (`experiments/improvements/pitchapi_signals.py`,
+`data/match_extras.json` + `data/lineups.json`, 2026 `n = 192` baseline `0.95903`,
+2025 H2 `n = 120` baseline `0.89654`, combined `n = 312` baseline `0.93500`):
+
+- **Test A (rolling team EWMA as prediction-time shift) — rejected:** all 14 metrics
+  (`xt`, `vaep`, `pv`, `field_tilt`, `box_entries`, `final_third_entries`,
+  `progressive_passes`, `sca`, `xag`, `ppda`, `high_turnovers`, `big_chances`,
+  `momentum`, `xg`) had `best26 k = 0.0` (every positive shift hurt 2026 log loss).
+- **Test B (blending metric into the xG observation in Elo + Attack/Defence) — promising for `xT`:**
+  scaling each metric on 2025 to match mean xG and blending `(1 - w) * xg + w * scaled_metric`
+  gave a consistent gain in **both** halves for **Expected Threat (`xT`)**:
+  - `xt` at `w = 0.10`: `Δ26 = -0.00158 (t = -1.50)`, `Δ25H2 = -0.00149 (t = -1.12)`, combined `-0.00155 (t = -1.87)`.
+  - `xt` at `w = 0.20`: `Δ26 = -0.00298 (t = -1.41)`, `Δ25H2 = -0.00276 (t = -1.04)`, combined `-0.00290 (t = -1.76)`.
+  - `xag` (`w = 0.10`: `-0.00094`, `t = -1.53`) and `big_chances` (`w = 0.10`: `-0.00113`, `t = -1.43`) were weaker.
+  - Not shipped on 312 matches alone (needs a 2021–2024 Pro archive backfill to ~1,400 matches plus a variance-shrinkage control to confirm `xT` beats simple xG shrinkage).
+- **Test C (new-manager bounce, 22 coaching changes in 2025–2026) — inconclusive:**
+  `first 8 matches` (`n = 128` team-matches) showed `+0.214` xG residual (`t = +2.11`) and
+  `+0.252` goal residual (`t = +1.60`), but `pts - xPts` was `+0.094 (t = +0.89)` and
+  `first 5 matches` was `0.000` (likely regression-to-the-mean after a firing slump).
+
 Sample size needed to detect the best (leaky) effect at t = 3: **n ≈ 12,950**. The entire
 replayable history of both Norwegian divisions since 2015 is 5,542 matches.
 
@@ -836,6 +881,14 @@ mapped), so no version bump.
       crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
       `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,
       predict.js), and the file's handling in build_site and the server.
+- [ ] After Eliteserien 2026 round 30 (2026-12-13): review the `[latency]` lines in `refresh.yml`'s Actions
+      logs (PitchAPI vs FotMob result timing, `/shots`/`/momentum`/`/advanced`/`/lineups` availability, and
+      +3h/+24h xG revisions), then turn off / remove the temporary `[latency]` prints in
+      `src/elitetracker/sources/pitchapi.py` and `src/elitetracker/refresh.py` (plus their stdout assertions
+      in `tests/test_pitchapi.py` and `tests/test_refresh.py`).
+- [ ] Enrich `data/lineups.json` with additional PitchAPI fields in a future pass: captain (`C`) flag from
+      `/lineups`, per-player yellow/red card badges from `/events`, and exact substitution in/out minutes and
+      pairings from `/events` (replacing `mins < 90` inference on the pitch).
 
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.

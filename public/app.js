@@ -386,6 +386,7 @@ const SHIPPED_HEAD = {
 const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
+  players: 'spillere',
 };
 const VIEW_SLUGS = {
   table: 'tabell', matches: 'kamper', compare: 'sammenlign',
