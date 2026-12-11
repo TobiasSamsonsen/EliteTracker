@@ -3131,6 +3131,21 @@ tau 0.8; Eliteserien 2021+ -0.00081 (t -1.97), OBOS-ligaen 2021+ -0.00025
 (t -0.67). It reads as the market's late-season edge ("Where exactly the
 market wins") being motivation, which rest days were not.
 
+**Stakes in the last rounds, re-checked (11 December 2026, elo-v20.0;
+`stakes_final_round.py`, `--scaled`).** The owner asked whether the term
+overrates sides at the season's end. It does not: both divisions 2016+,
+shipped against the term off, by matches left: 3-6 left 615 matches -0.00127
+(t -0.81), second last 156 -0.00434 (t -1.47), last round 150 -0.00764
+(t -2.25); the favoured side took 0.502 of the points in the last round, the
+odds gave it 0.472 (0.461 without the term), and where the gap is 0.7+ (46)
+0.594 against 0.490. Scaling the gap in the last round alone by 0-3 lowers
+log loss all the way (x3 -0.01743, t -1.73) and moves toward the close (the
+favoured side's share 0.500 at x1, 0.518 at x3, the close 0.541); the second
+last the same. Value bets (edge >= 6 %, NT-shaped close, |gap| >= 0.5) in the
+last two rounds: with the pressured side 6 bets +73 %, against it 27 bets
+-66 % (t -3.65). So a big edge against a side with something to play for in
+the last rounds is the model underrating motivation.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
