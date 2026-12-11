@@ -3284,7 +3284,13 @@ Eliteserien only: +0.00004 log loss (t +0.30; Brier t +0.35, RPS t +0.46), the 7
 and far from t 2. Blended (`--blend`): each side takes max(P to the band edges, w x P to a medal
 line), w 0.25 / 0.5 / 0.75 / 1. Eliteserien +0.00001 / +0.00002 / +0.00001 / +0.00004 (t +0.52 / +0.28 /
 +0.13 / +0.30); both divisions +0.00002 / +0.00003 / +0.00005 / +0.00011 (t +0.55 / +0.41 / +0.37 / +0.61).
-No weight gains, so medal races show no motivation the results can see.
+No weight gains on results.
+On the close (`--market`, `stakes_market.py`'s target, Elo points, M = pressure to a medal line that is
+not a band edge, v8.1's curve): Eliteserien (478, 87 near a medal line) M +7 (t 1.3), x last two +12
+(t 1.0), band P 36; OBOS-ligaen (427, 84; the new line is 3|4, play-off seeding) M +19 (t 3.1), P 21;
+pooled with a division intercept (905) M +13 (t 3.2), +12 more in the last two (t 1.3), P 29: R2 0.221 ->
+0.235. The market prices a medal race at about 0.45 of a band line (0.2 in Eliteserien), the results do
+not reward it (w 0.5 both divisions +0.00003, t +0.41).
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The

@@ -98,6 +98,65 @@ def blends() -> None:
             print(f"{'+'.join(leagues)} w {w}: {al[1]:+.5f} (t {al[2]:+.2f}; Brier t {br[2]:+.2f})", flush=True)
 
 
+def market() -> None:
+    """On the close (`stakes_market.py`'s target: de-vigged P(home) - P(away)
+    minus the model's with the stakes term off, in Elo points): does the market
+    price a medal race beyond the band lines? Per side, P to the band edges
+    and M to a medal line that is not one, v8.1's curve (tau 0.8, ^ 1)."""
+    import numpy as np
+    from stakes_market import all_prices, cards, elo_slope, ols
+    from elitetracker.model import benchmark
+    from elitetracker.model.career import team_ids
+    from elitetracker.model.table import table_from_matches
+    from elitetracker.normalize.matches import Match
+    slices = load_slices()
+    off, *_ = cards(slices)
+    prices, slope = all_prices(), elo_slope()
+    rows = []
+    for s in slices:
+        cuts = stakes_lines(s.league, s.season, s.matches)
+        medals = tuple(b for b in MEDALS if b not in cuts)
+        rounds = 2 * (len({t for m in s.matches for t in team_ids(m)}) - 1)
+        played = sorted((m for m in s.matches if m.played), key=Match.sort_key)
+        for day in sorted({m.date for m in played}):
+            table = table_from_matches([m for m in played if m.date < day])
+            points = {r.team_id: r.points for r in table}
+            done = {r.team_id: r.played for r in table}
+            ranked = sorted(points.values(), reverse=True)
+            if not cuts or len(ranked) <= max(cuts):
+                continue
+
+            def p(t, bs):
+                return max((S.pressure(S.distance(points[t], ranked[b - 1], ranked[b]), rounds - done[t])
+                            for b in bs), default=0.0)
+            for m in played:
+                h, a = team_ids(m)
+                if m.date != day or m.match_id not in prices or m.match_id not in off.predictions:
+                    continue
+                if h not in points or a not in points or min(done[h], done[a]) < S.STAKES_FROM:
+                    continue
+                mk = benchmark.devig(prices[m.match_id], "power")
+                pr = off.predictions[m.match_id][0]
+                y = ((mk[0] - mk[2]) - (pr.home_win - pr.away_win)) / slope
+                last2 = float(rounds - max(done[h], done[a]) <= 2)
+                rows.append((s.league, y, p(h, cuts) - p(a, cuts), p(h, medals) - p(a, medals),
+                             max(p(h, medals), p(a, medals)) > 0.5, last2))
+    for label, keep in (("Eliteserien", ("eliteserien",)), ("OBOS-ligaen", ("obosligaen",)),
+                        ("both (division intercept)", ("eliteserien", "obosligaen"))):
+        r = [x for x in rows if x[0] in keep]
+        y = np.array([x[1] for x in r]); P = np.array([x[2] for x in r]); M = np.array([x[3] for x in r])
+        l2 = np.array([x[5] for x in r]); lg = np.array([x[0] == "obosligaen" for x in r], dtype=float)
+        one = np.ones(len(r))
+        print(f"\n{label}: {len(r)} run-in matches with a close, {sum(x[4] for x in r)} with a side within reach"
+              " of a medal line (M > 0.5)")
+        base = [one, P, P * l2] + ([lg] if len(keep) > 1 else [])
+        names = ["intercept", "P", "P x last2"] + (["OBOS"] if len(keep) > 1 else [])
+        print("  band lines only:")
+        ols(np.column_stack(base), y, names)
+        print("  + medal lines:")
+        ols(np.column_stack(base + [M, M * l2]), y, names + ["M", "M x last2"])
+
+
 if __name__ == "__main__":
     import sys
-    blends() if "--blend" in sys.argv else main()
+    market() if "--market" in sys.argv else blends() if "--blend" in sys.argv else main()
