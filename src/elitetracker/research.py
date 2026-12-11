@@ -21,13 +21,14 @@ import argparse
 import json
 import math
 import time
+from typing import Any
 from pathlib import Path
 
 from elitetracker.model import benchmark
 from elitetracker.model.backtest import Scorecard, paired, reliability, restrict, shipped_cards
 from elitetracker.pipeline import (
     NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, red_table, seed_ratings, shot_table,
-    stakes_table,
+    stakes_table, threat_table,
 )
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
@@ -427,7 +428,8 @@ def market_comparison(score_from: int) -> int:
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shot_table(),
                                  values=market_values(), league="eliteserien", stakes=stakes_table(),
-                                 playoffs=playoff_played(), reds=red_table())
+                                 playoffs=playoff_played(), reds=red_table(),
+                                 threat=threat_table())
     matches = [m for s in slices for m in s.matches
                if s.league == "eliteserien" and int(m.date[:4]) >= score_from]
     prices = benchmark.load_prices()
@@ -494,7 +496,8 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
     scoreline_ids = set(shots) if shots else None
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shots, values=market_values(root),
                                  scorelines=scorelines, scoreline_ids=scoreline_ids, stakes=stakes_table(root),
-                                 playoffs=playoff_played(root), reds=red_table(root))
+                                 playoffs=playoff_played(root), reds=red_table(root),
+                                 threat=threat_table(root))
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     league = {m.match_id: s.league for s in slices for m in s.matches}
     xg_ids = {mid for mid in shipped.losses if mid in shots}
@@ -701,6 +704,119 @@ def backfill_pitchapi(
     return 0
 
 
+# Every per-match resource PitchAPI serves, kept raw so a later idea never needs
+# the paid archive again (single-player/single-shot routes and h2h are slices of these).
+ARCHIVE_ENDPOINTS = (
+    "", "/events", "/shots", "/stats", "/momentum", "/lineups", "/players", "/players/halves",
+    "/advanced", "/advanced/players", "/advanced/network", "/heatmaps",
+)
+ARCHIVE_DIR = Path("data/raw/pitchapi")
+
+
+def _archive_get(path: str, key: str) -> Any:
+    """The raw `data` of one GET, or {"_error": code} when PitchAPI has none for it.
+    A per-minute 429 waits and retries (the player route limits sooner than matches)."""
+    for attempt in range(6):
+        try:
+            return pitchapi._get(path, key=key)
+        except pitchapi.PitchAPIError as exc:
+            if exc.status == 429 and exc.code == "RATE_LIMIT_EXCEEDED" and attempt < 5:
+                time.sleep(10 * (attempt + 1))
+                continue
+            if exc.status in (401, 403, 429):
+                raise
+            return {"_error": exc.code or exc.status}
+
+
+def archive_pitchapi(seasons: str = "2021-2026", *, root: Path = NORMALIZED_DIR, out: Path = ARCHIVE_DIR,
+                     workers: int = 6, limit: int | None = None, profiles: bool = True) -> int:
+    """Raw PitchAPI archive: every finished Eliteserien match of `seasons`, one gzipped
+    JSON per match ({endpoint: data}), plus `index.json` (PitchAPI id -> our match id)
+    and the raw team and player profiles. Resumable: a match already archived is skipped."""
+    import gzip
+    from concurrent.futures import ThreadPoolExecutor
+
+    key = pitchapi.api_key()
+    if not key:
+        print("PITCH_API_KEY is not set; nothing fetched.")
+        return 1
+    parts = [int(p) for p in seasons.split("-")]
+    first, last = (parts[0], parts[0]) if len(parts) == 1 else parts
+    out.mkdir(parents=True, exist_ok=True)
+    index_path = out / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {}
+    ours = {s.season: s.matches for s in load_slices(root) if s.league == "eliteserien"}
+    fetched = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for season in range(first, last + 1):
+            p_matches = pitchapi.fetch_season_matches(season, key=key)
+            idx = pitchapi.match_index(p_matches)
+            s_idx = {(pitchapi._stem(h), pitchapi._stem(a)): pm for (h, a), pm in idx.items()}
+            own = {}
+            for m in ours.get(season, []):
+                pm = pitchapi.find_pitch_match(m, idx, s_idx)
+                if pm is not None:
+                    own[pm["id"]] = m.match_id
+            done = [pm for pm in p_matches if (pm.get("status") or "").lower() in ("finished", "awarded")]
+            print(f"{season}: {len(done)} finished, {len(own)} matched to ours", flush=True)
+            for pm in done:
+                pid = pm["id"]
+                index[pid] = {"season": season, "date": pm.get("date"), "match_id": own.get(pid),
+                              "home": (pm.get("home_team") or {}).get("name"),
+                              "away": (pm.get("away_team") or {}).get("name")}
+                path = out / str(season) / f"{pid}.json.gz"
+                if path.exists() or (limit is not None and fetched >= limit):
+                    continue
+                paths = [f"/v1/matches/{pid}{e}" for e in ARCHIVE_ENDPOINTS]
+                try:
+                    bundle = dict(zip(ARCHIVE_ENDPOINTS, pool.map(lambda p: _archive_get(p, key), paths)))
+                except pitchapi.PitchAPIError as exc:
+                    print(f"  stopping at {pid}: {exc}")
+                    index_path.write_text(json.dumps(index, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+                    return 1
+                path.parent.mkdir(parents=True, exist_ok=True)
+                tmp = path.with_suffix(".tmp")
+                tmp.write_bytes(gzip.compress(json.dumps(bundle, ensure_ascii=False, separators=(",", ":")).encode("utf-8")))
+                tmp.replace(path)
+                fetched += 1
+                if fetched % 25 == 0:
+                    print(f"  {fetched} archived ({pm.get('date')})", flush=True)
+        index_path.write_text(json.dumps(index, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        if profiles:
+            _archive_profiles(out, key, pool)
+    print(f"done: {fetched} matches archived, {len(index)} indexed")
+    return 0
+
+
+def _archive_profiles(out: Path, key: str, pool: Any) -> None:
+    """Raw /teams/{id} and /players/{id} for everyone seen in the archived matches."""
+    import gzip
+    teams: set[str] = set()
+    players: set[str] = set()
+    for f in out.glob("*/*.json.gz"):
+        bundle = json.loads(gzip.decompress(f.read_bytes()))
+        summary = bundle.get("") or {}
+        for side in ("home_team", "away_team"):
+            if (summary.get(side) or {}).get("id"):
+                teams.add(summary[side]["id"])
+        rows = bundle.get("/players")
+        for row in rows if isinstance(rows, list) else []:
+            if (row.get("player") or {}).get("id"):
+                players.add(row["player"]["id"])
+    for kind, ids in (("teams", teams), ("players", players)):
+        path = out / f"{kind}.json.gz"
+        have = json.loads(gzip.decompress(path.read_bytes())) if path.exists() else {}
+        todo = sorted(ids - set(have))
+        for i, data in zip(todo, pool.map(lambda i: _archive_get(f"/v1/{kind}/{i}", key), todo)):
+            have[i] = data
+        path.write_bytes(gzip.compress(json.dumps(have, ensure_ascii=False, separators=(",", ":")).encode("utf-8")))
+        print(f"{kind}: {len(have)} profiles ({len(todo)} new)", flush=True)
+
+
+def cmd_pitchapi_archive(args: argparse.Namespace) -> int:
+    return archive_pitchapi(args.seasons, workers=args.workers, limit=args.limit, profiles=not args.no_profiles)
+
+
 def cmd_pitchapi(args: argparse.Namespace) -> int:
     return backfill_pitchapi(
         args.seasons,
@@ -758,6 +874,10 @@ def main(argv: list[str] | None = None) -> int:
     pa.add_argument("--refresh", action="store_true", help="refetch matches already stored")
     pa.add_argument("--lineups-only", action="store_true", help="refetch only lineups lacking the format-2 enrichment")
     pa.set_defaults(func=cmd_pitchapi)
+    arc = sub.add_parser("pitchapi-archive", help="raw PitchAPI archive of every match (data/raw/pitchapi)")
+    arc.add_argument("--seasons", default="2021-2026"); arc.add_argument("--workers", type=int, default=6)
+    arc.add_argument("--limit", type=int); arc.add_argument("--no-profiles", action="store_true")
+    arc.set_defaults(func=cmd_pitchapi_archive)
     pp = sub.add_parser("pitchapi-players", help="nationality and short name of every lineup player")
     pp.add_argument("--delay", type=float, default=0.05); pp.add_argument("--limit", type=int)
     pp.set_defaults(func=cmd_pitchapi_players)

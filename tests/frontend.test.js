@@ -828,7 +828,7 @@ test('every version-history string exists in both languages', () => {
     'versions.fact.step', 'versions.fact.stepText', 'versions.fact.stepTextNoT', 'versions.fact.gap', 'versions.fact.gapText',
     ...['elo-v1', 'elo-v2', 'elo-v3', 'elo-v5', 'elo-v6', 'elo-v7', 'elo-v8', 'elo-v9', 'elo-v10', 'elo-v11',
       'elo-v11.1', 'elo-v12.0', 'elo-v13.0', 'elo-v14.0', 'elo-v15.0', 'elo-v16.0', 'elo-v16.1', 'elo-v17.0',
-      'elo-v18.0', 'elo-v19.0'].map((v) => `versions.v.${v}`),
+      'elo-v18.0', 'elo-v19.0', 'elo-v20.0'].map((v) => `versions.v.${v}`),
   ]);
 });
 

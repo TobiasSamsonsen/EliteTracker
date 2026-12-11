@@ -45,3 +45,5 @@ data/raw/wikipedia_standings/
 
 # Emulator logs (firebase emulators:start)
 *-debug.log
+# raw PitchAPI archive (research pitchapi-archive): 50 MB of gzip, kept off git
+data/raw/pitchapi/

@@ -304,6 +304,20 @@ def red_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
 
 
 @functools.cache
+def threat_table(root: Path = NORMALIZED_DIR) -> dict[str, tuple[float, float]]:
+    """match_id -> (home_xt, away_xt), PitchAPI's expected threat from
+    `data/match_extras.json`, for the goals model (elo-v20.0, `ADConfig.xt_weight`)."""
+    from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, load_match_extras
+
+    out: dict[str, tuple[float, float]] = {}
+    for match_id, entry in load_match_extras(Path(root).parent / MATCH_EXTRAS_PATH.name)["matches"].items():
+        pair = (entry.get("advanced") or {}).get("xt")
+        if pair and pair[0] is not None and pair[1] is not None:
+            out[match_id] = (max(0.0, float(pair[0])), max(0.0, float(pair[1])))
+    return out
+
+
+@functools.cache
 def referee_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
     """match_id -> {referee, yellow, red, fouls} from `data/referees.json`."""
     return load_referees(_referees_path(root)).get("matches", {})
@@ -388,7 +402,7 @@ def prior_attack_defence(root: Path, season: int) -> AttackDefence:
     """
     slices = load_slices(root)
     return AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                     reds=red_table(root)).replay(
+                                     reds=red_table(root), threat=threat_table(root)).replay(
         [match for slice_ in slices if slice_.season < season for match in slice_.matches]
     )
 
@@ -400,7 +414,7 @@ def season_end_rates(root: Path) -> dict[tuple[str, int], list[tuple[float, floa
     `defence`). Every season is replayed once, in order."""
     slices = load_slices(root)
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                   reds=red_table(root))
+                                   reds=red_table(root), threat=threat_table(root))
     rates: dict[tuple[str, int], list[tuple[float, float]]] = {}
     for season in available_seasons(root):
         ad.replay([match for slice_ in slices if slice_.season == season for match in slice_.matches])
@@ -1657,12 +1671,18 @@ def rerate_payload(
             "reference": reference,
         }
     played = []
+    # The goals model's own shot signal (penalty-weighted xG with xT blended in,
+    # elo-v20.0) rides along: it never depends on the score, so a what-if keeps it.
+    signals = start.copy()
     for match in sorted((m for m in matches if m.played), key=Match.sort_key):
         shot = shots.get(match.match_id) or ()
+        signal = signals.shot_signal(match)
+        signals._count_threat(match)
         played.append([
             match.match_id, *team_ids(match), match.home_goals, match.away_goals,
             shot[0] if len(shot) >= 2 else None, shot[1] if len(shot) >= 2 else None,
             shot[2] if len(shot) >= 4 else None, shot[3] if len(shot) >= 4 else None,
+            round(signal[0], 6) if signal else None, round(signal[1], 6) if signal else None,
         ])
     return {
         "league": slug,
@@ -2141,6 +2161,7 @@ def match_performance(root: Path = NORMALIZED_DIR) -> dict[str, MatchPerformance
         playoffs=playoffs,
         goals=goals,
         reds=reds,
+        threat=threat_table(root),
     )
     # Each match's rating change, Elo's own expectation and the config it was rated with.
     rated: dict[str, tuple[float, float, EloConfig]] = {}

@@ -72,6 +72,26 @@ def test_xg_blend_reduces_a_lucky_win():
     assert xgot.observed(match("1", "2020-03-01", "A", "B", 1, 0)) == (0.5, 2.6, 0.1)
 
 
+def test_xt_joins_the_shot_signal_once_its_scale_is_known():
+    divisions = {(2021, "A"): "l", (2021, "B"): "l"}
+    shots = {str(i): (1.0, 1.0) for i in range(62)}
+    threat = {str(i): (0.5, 0.5) for i in range(61)}
+    threat["61"] = (2.0, 0.0)  # all the threat on one side
+    model = AttackDefence(config=ADConfig(xt_weight=0.3), divisions=divisions, shots=shots, threat=threat)
+    for i in range(61):
+        model.observe(match(str(i), f"2021-04-{1 + i % 28:02d}", "A", "B", 1, 1))
+    # 61 matches of 2 xG against 1 xT set the scale at 2: xT 2.0 reads as 4 xG.
+    home, away, _ = model.observed(match("61", "2021-06-01", "A", "B", 1, 1))
+    a = model.config.alpha
+    assert home == pytest.approx((1 - a) * 1 + a * (0.7 * 1.0 + 0.3 * 4.0))
+    assert away == pytest.approx((1 - a) * 1 + a * (0.7 * 1.0))
+    # Before XT_SCALE_MIN matches, and at weight 0, xT is not read.
+    early = AttackDefence(config=ADConfig(xt_weight=0.3), divisions=divisions, shots=shots, threat=threat)
+    off = AttackDefence(config=ADConfig(xt_weight=0.0), divisions=divisions, shots=shots, threat=threat)
+    assert early.observed(match("61", "2021-06-01", "A", "B", 1, 1))[0] == pytest.approx(1.0)
+    assert off.copy()._threat_sums == [0.0, 0.0, 0]
+
+
 def test_season_start_pulls_toward_the_division_and_places_newcomers():
     data = slices(
         (2020, "eliteserien", [match("1", "2020-05-01", "A", "B", 3, 0), match("2", "2020-05-08", "B", "A", 0, 3)]),

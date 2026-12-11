@@ -676,6 +676,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         playoff_played,
         raw_shot_table,
         red_table,
+        threat_table,
         referee_table,
         seed_ratings,
         shot_table,
@@ -741,7 +742,8 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         hi = svals[min(n - 1, int(0.94 * n))] if n else 1800.0
         elo_bounds[key] = (lo, hi)
 
-    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds)
+    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds,
+                                   threat=threat_table(data_root))
     teams: dict[str, str] = {}
     all_played = sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key)
 
