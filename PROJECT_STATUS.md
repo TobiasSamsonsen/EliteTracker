@@ -3291,6 +3291,12 @@ not a band edge, v8.1's curve): Eliteserien (478, 87 near a medal line) M +7 (t 
 pooled with a division intercept (905) M +13 (t 3.2), +12 more in the last two (t 1.3), P 29: R2 0.221 ->
 0.235. The market prices a medal race at about 0.45 of a band line (0.2 in Eliteserien), the results do
 not reward it (w 0.5 both divisions +0.00003, t +0.41).
+Checks (`--checks`): a placebo line at 9|10 on the close is -7 (t -1.9) alone and -3 (t -0.8) beside M,
+which rises to +16 (t 3.9; Eliteserien +10, t 1.7; OBOS-ligaen +23, t 3.9), so M is not a lean toward
+top clubs. OBOS-ligaen play-off seeding (the ladder from 2019: 5th v 6th, away at 4th, away at 3rd): 3|4
+alone +24 (t 4.2, n 330), 3|4 and 4|5 together +16 (t 3.5); 2015-18 (3 v 6, 4 v 5) +3 (t 0.3, n 97). On
+results, only the OBOS-ligaen gaps changed: 3|4 at w 0.5 / 0.9 +0.00002 / +0.00006 (t +0.29 / +0.52),
+3|4 and 4|5 +0.00005 / +0.00012 (t +0.55 / +0.68). The market prices the 3|4 seeding line, results do not.
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The

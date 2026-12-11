@@ -157,6 +157,107 @@ def market() -> None:
         ols(np.column_stack(base + [M, M * l2]), y, names + ["M", "M x last2"])
 
 
+def _extra_pressure(slices, extra, only=None):
+    """match_id -> (league, season, P_h - P_a to the band edges, {name: Q_h - Q_a}),
+    Q a side's pressure to `extra[name](league, season)` lines that are not band edges."""
+    from elitetracker.model.career import team_ids
+    from elitetracker.model.table import table_from_matches
+    from elitetracker.normalize.matches import Match
+    out = {}
+    for s in slices:
+        if only and s.league not in only:
+            continue
+        cuts = stakes_lines(s.league, s.season, s.matches)
+        sets = {k: tuple(b for b in fn(s.league, s.season) if b not in cuts) for k, fn in extra.items()}
+        rounds = 2 * (len({t for m in s.matches for t in team_ids(m)}) - 1)
+        played = sorted((m for m in s.matches if m.played), key=Match.sort_key)
+        for day in sorted({m.date for m in played}):
+            table = table_from_matches([m for m in played if m.date < day])
+            points = {r.team_id: r.points for r in table}
+            done = {r.team_id: r.played for r in table}
+            ranked = sorted(points.values(), reverse=True)
+            if not cuts or len(ranked) <= max(cuts):
+                continue
+
+            def p(t, bs):
+                return max((S.pressure(S.distance(points[t], ranked[b - 1], ranked[b]), rounds - done[t])
+                            for b in bs if b < len(ranked)), default=0.0)
+            for m in played:
+                if m.date != day:
+                    continue
+                h, a = team_ids(m)
+                if h not in points or a not in points or min(done[h], done[a]) < S.STAKES_FROM:
+                    continue
+                left = rounds - max(done[h], done[a])
+                out[m.match_id] = (s.league, s.season, left, p(h, cuts) - p(a, cuts),
+                                   {k: p(h, v) - p(a, v) for k, v in sets.items()},
+                                   {k: (p(h, cuts), p(h, v), p(a, cuts), p(a, v)) for k, v in sets.items()})
+    return out
+
+
+PLACEBO = lambda lg, season: (9,)
+SEEDING = lambda lg, season: (3, 4, 5) if lg == "obosligaen" else ()
+THIRD = lambda lg, season: (3,) if lg == "obosligaen" else ()
+
+
+def checks() -> None:
+    import numpy as np
+    from stakes_market import all_prices, cards, elo_slope, ols
+    from elitetracker.model import benchmark
+    slices = load_slices()
+    off, seeds, kw = cards(slices)
+    prices, slope = all_prices(), elo_slope()
+    feats = _extra_pressure(slices, {"M": lambda lg, s: MEDALS, "placebo": PLACEBO, "seed": SEEDING, "third": THIRD})
+    ids = [m for m in feats if m in prices and m in off.predictions]
+
+    def y_of(m):
+        mk = benchmark.devig(prices[m], "power")
+        pr = off.predictions[m][0]
+        return ((mk[0] - mk[2]) - (pr.home_win - pr.away_win)) / slope
+
+    def fit(label, keep, cols):
+        r = [m for m in ids if keep(feats[m])]
+        y = np.array([y_of(m) for m in r])
+        P = np.array([feats[m][3] for m in r]); l2 = np.array([feats[m][2] <= 2 for m in r], dtype=float)
+        lg = np.array([feats[m][0] == "obosligaen" for m in r], dtype=float)
+        X = [np.ones(len(r)), P, P * l2] + ([lg] if lg.min() != lg.max() else [])
+        names = ["intercept", "P", "P x last2"] + (["OBOS"] if lg.min() != lg.max() else [])
+        for c in cols:
+            X.append(np.array([feats[m][4][c] for m in r])); names.append(c)
+        print(f"\n  {label} (n {len(r)}):")
+        ols(np.column_stack(X), y, names)
+
+    print("== placebo line 9|10 on the close")
+    fit("both, placebo in place of M", lambda f: True, ["placebo"])
+    fit("both, placebo and M", lambda f: True, ["placebo", "M"])
+    fit("Eliteserien, placebo and M", lambda f: f[0] == "eliteserien", ["placebo", "M"])
+    fit("OBOS-ligaen, placebo and M", lambda f: f[0] == "obosligaen", ["placebo", "M"])
+    print("\n== OBOS-ligaen play-off seeding on the close")
+    fit("OBOS 2019+ (ladder), 3|4 only", lambda f: f[0] == "obosligaen" and f[1] >= 2019, ["third"])
+    fit("OBOS 2019+ (ladder), 3|4, 4|5", lambda f: f[0] == "obosligaen" and f[1] >= 2019, ["seed"])
+    fit("OBOS 2015-18 (3v6, 4v5), 3|4, 4|5", lambda f: f[0] == "obosligaen" and f[1] < 2019, ["seed"])
+    fit("OBOS all, 3|4, 4|5", lambda f: f[0] == "obosligaen", ["seed"])
+
+    print("\n== results, OBOS-ligaen alone (both divisions 2016+ scored; only OBOS gaps change)")
+    allf = _extra_pressure(slices, {"third": THIRD, "seed": SEEDING, "placebo": PLACEBO})
+    base_g = {m: v[3] * S.boost(v[2]) for m, v in allf.items()}
+    shipped = gaps(slices, ())
+    assert max(abs(shipped[m] - base_g[m]) for m in shipped) < 1e-12
+    _, base = shipped_cards(slices, seeds, stakes=base_g, **kw)
+    obos = {m for m in base.losses if m in allf and allf[m][0] == "obosligaen"}
+    for name, ws in (("third", (0.5, 0.9)), ("seed", (0.5, 0.9))):
+        for w in ws:
+            g = {}
+            for m, v in allf.items():
+                ph, qh, pa, qa = v[5][name]
+                g[m] = (max(ph, w * qh) - max(pa, w * qa)) * S.boost(v[2]) if v[0] == "obosligaen" else base_g[m]
+            _, card = shipped_cards(slices, seeds, stakes=g, **kw)
+            al = paired(card, base); ob = paired(restrict(card, obos), restrict(base, obos))
+            print(f"  {name} w {w}: all {al[1]:+.5f} (t {al[2]:+.2f})  OBOS run-in ({len(obos)}) {ob[1]:+.5f} (t {ob[2]:+.2f})",
+                  flush=True)
+
+
 if __name__ == "__main__":
     import sys
-    market() if "--market" in sys.argv else blends() if "--blend" in sys.argv else main()
+    (checks() if "--checks" in sys.argv else market() if "--market" in sys.argv
+     else blends() if "--blend" in sys.argv else main())
