@@ -43,6 +43,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
+from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
     update_upcoming_referees, update_xg,
@@ -97,6 +98,8 @@ def refresh_matches(
     fetch: Callable[[str, int], list[dict[str, Any]]] = fetch_matches,
     leagues: Iterable[str] | None = None,
     today: date | None = None,
+    pitch_fetch: Callable[[int], list[dict[str, Any]]] | None = None,
+    use_pitchapi: bool | None = None,
 ) -> None:
     """Refetch and rewrite the match files for every requested league.
 
@@ -104,15 +107,63 @@ def refresh_matches(
     fails validation raises :class:`SystemExit` and leaves that league's
     previous file untouched. `today` is passed through to the validator so a
     refreshed snapshot can be checked against the calendar.
+
+    For Eliteserien, when a normalized schedule already exists and PitchAPI is
+    configured (``PITCH_API_KEY``), PitchAPI is queried first and FotMob is
+    only called if PitchAPI errors, misses an overdue result, or fails validation.
     """
     season = season or current_season(root)
     root = Path(root)
+    now = datetime.now(timezone.utc)
 
     for slug in leagues or sorted(LEAGUES):
         lg = LEAGUES[slug]
         if refresh_guard and not _needs_refresh(slug, season, root):
             print(f"{lg.name} {season}: no finished matches to pick up, skipping")
             continue
+
+        path = root / f"{slug}_{season}_matches.json"
+        key = pitchapi.api_key() if (pitch_fetch is None and use_pitchapi is not False) else None
+        try_pitch = (
+            slug == "eliteserien"
+            and path.exists()
+            and (pitch_fetch is not None or (use_pitchapi is not False and fetch is fetch_matches and key is not None))
+        )
+        prev_played_ids: set[str] | None = None
+        if try_pitch:
+            try:
+                existing = load_matches(path)
+                prev_played_ids = {m.match_id for m in existing if m.played}
+                raw_pitch = pitch_fetch(season) if pitch_fetch is not None else pitchapi.fetch_season_matches(season, key=key or "")
+                overdue_fn = lambda m: (
+                    m.kickoff_utc is not None
+                    and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
+                )
+                updated, newly_finished, missing_overdue = pitchapi.apply_results(existing, raw_pitch, is_overdue=overdue_fn)
+                if missing_overdue:
+                    print(f"{lg.name} {season}: PitchAPI missing {len(missing_overdue)} overdue result(s), falling back to fotmob")
+                else:
+                    report = validate(updated, expected_teams=lg.team_count, today=today)
+                    if report.ok:
+                        dump(updated, path)
+                        if newly_finished:
+                            for m in updated:
+                                if m.played and m.match_id not in prev_played_ids:
+                                    print(
+                                        f"  [latency] result {m.match_id} ({m.home} {m.home_goals}-{m.away_goals} {m.away}) "
+                                        f"{pitchapi._elapsed_str(m, now)} via PitchAPI"
+                                    )
+                        played = [m for m in updated if m.played]
+                        last = f", last result {max(m.date for m in played)}" if played else ""
+                        print(
+                            f"{lg.name} {season}: {len(updated)} matches "
+                            f"({len(played)} played, {len(updated) - len(played)} upcoming){last} (via PitchAPI)"
+                        )
+                        continue
+                    print(f"{lg.name} {season}: PitchAPI payload failed validation, falling back to fotmob")
+            except (FetchError, ValueError, TypeError, json.JSONDecodeError) as exc:
+                print(f"{lg.name} {season}: PitchAPI failed ({exc}), falling back to fotmob")
+
         matches = normalize_matches(fetch(slug, season))
         report = validate(matches, expected_teams=lg.team_count, today=today)
         if not report.ok:
@@ -121,7 +172,14 @@ def refresh_matches(
                 + "\n".join(f"  ERROR {error}" for error in report.errors)
             )
 
-        dump(matches, root / f"{slug}_{season}_matches.json")
+        dump(matches, path)
+        if prev_played_ids is not None:
+            for m in matches:
+                if m.played and m.match_id not in prev_played_ids:
+                    print(
+                        f"  [latency] result {m.match_id} ({m.home} {m.home_goals}-{m.away_goals} {m.away}) "
+                        f"{pitchapi._elapsed_str(m, now)} via FotMob fallback"
+                    )
         played = [m for m in matches if m.played]
         last = f", last result {max(m.date for m in played)}" if played else ""
         print(
@@ -259,12 +317,37 @@ def main(argv: list[str] | None = None) -> int:
     # for the second division). Top up both for anything newly played.
     # Non-fatal by design -- the model falls back to goals.
     season = args.season or current_season(args.root)
-    added = update_xg(load_matches(args.root / f"eliteserien_{season}_matches.json"))
+    eliteserien_matches = load_matches(args.root / f"eliteserien_{season}_matches.json")
+    pitch_key = pitchapi.api_key()
+    pitch_added = 0
+    upcoming_fetch = None
+    pitch_season = None
+    if pitch_key:
+        try:
+            pitch_season = pitchapi.fetch_season_matches(season, key=pitch_key)
+        except FetchError as exc:
+            print(f"PitchAPI season {season} skipped: {exc}")
+            pitch_season = None
+        if pitch_season is not None:
+            pitch_added = pitchapi.update_eliteserien_details(
+                eliteserien_matches,
+                season,
+                data_dir=args.root.parent,
+                key=pitch_key,
+                season_matches=pitch_season,
+            )
+            upcoming_fetch = pitchapi.upcoming_referee_fetcher(
+                eliteserien_matches,
+                season,
+                key=pitch_key,
+                season_matches=pitch_season,
+            )
+    added = pitch_added + update_xg(eliteserien_matches)
     # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
     # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,
     # the model reads plain xG for those matches.
-    extras = update_match_extras(load_matches(args.root / f"eliteserien_{season}_matches.json"), season,
-                                 args.root.parent / MATCH_EXTRAS_PATH.name)
+    extras = update_match_extras(eliteserien_matches, season, args.root.parent / MATCH_EXTRAS_PATH.name,
+                                 key=pitch_key, season_matches=pitch_season)
     if extras:
         print(f"PitchAPI extras: {extras} new match(es) recorded")
     # Goal order and cards for OBOS-ligaen's newly played matches (display only:
@@ -280,8 +363,9 @@ def main(argv: list[str] | None = None) -> int:
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default
     # root); a refresh run on another root, a test's tmp folder, never touches the real file.
-    update_upcoming_referees(load_matches(args.root / f"eliteserien_{season}_matches.json"),
-                             args.root.parent / "referees_upcoming.json")
+    update_upcoming_referees(eliteserien_matches,
+                             args.root.parent / "referees_upcoming.json",
+                             fetch=upcoming_fetch)
     if _in_ci() and not args.obos_xg:
         # Sofascore refuses GitHub's runner ranges outright, so a scheduled run
         # would ask, be told no, and ask again in half an hour -- 48 pointless

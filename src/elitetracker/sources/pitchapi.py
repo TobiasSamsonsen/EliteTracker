@@ -50,6 +50,7 @@ from elitetracker.sources.fotmob import (
 BASE_URL = "https://api.pitchapi.dev"
 ELITESERIEN_ID = "l_0uqFK8"
 MATCH_EXTRAS_PATH = Path("data/match_extras.json")
+PLAYER_INFO_PATH = Path("data/player_info.json")
 LINEUPS_PATH = Path("data/lineups.json")
 
 _USER_AGENT = "elitetracker/1.0"
@@ -632,11 +633,127 @@ def load_match_extras(path: Path = MATCH_EXTRAS_PATH) -> dict[str, Any]:
 def save_match_extras(data: dict[str, Any], path: Path = MATCH_EXTRAS_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".json.tmp")
-    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     os.replace(temp, path)
 
 
 # ---------- Tier 2: lineups.json ---------------------------------------------
+
+LINEUPS_FORMAT = 2
+"""Entries carrying ``"v": 2`` hold the per-player enrichment (row element 12)."""
+
+# Per-player match stats kept from ``/players`` (short key -> PitchAPI key).
+# Pairs keep ``[value, total]`` (accurate of attempted, won of contested).
+_PLAYER_STAT_KEYS: dict[str, str] = {
+    "tch": "touches",
+    "box": "touches_opp_box",
+    "pas": "accurate_passes",
+    "lb": "long_balls_accurate",
+    "kp": "chances_created",
+    "bcc": "big_chance_created_team_title",
+    "ft": "passes_into_final_third",
+    "drb": "dribbles_succeeded",
+    "dsp": "dispossessed",
+    "sh": "total_shots",
+    "sot": "ShotsOnTarget",
+    "tkl": "matchstats.headers.tackles",
+    "int": "interceptions",
+    "rec": "recoveries",
+    "clr": "clearances",
+    "blk": "shot_blocks",
+    "dpast": "dribbled_past",
+    "dw": "duel_won",
+    "dl": "duel_lost",
+    "aer": "aerials_won",
+    "gdw": "ground_duels_won",
+    "fls": "fouls",
+    "fld": "was_fouled",
+    "sav": "saves",
+    "gpr": "goals_prevented",
+    "gc": "goals_conceded",
+    "err": "errors_led_to_shot",
+}
+_STAT_BY_PITCH_KEY = {v: k for k, v in _PLAYER_STAT_KEYS.items()}
+
+
+def _player_match_stats(groups: list[Any]) -> dict[str, Any]:
+    """Compact ``{short: value | [value, total]}`` from every ``/players`` stat group."""
+    out: dict[str, Any] = {}
+    for g in groups or []:
+        if not isinstance(g, dict) or not isinstance(g.get("stats"), dict):
+            continue
+        for item in g["stats"].values():
+            if not isinstance(item, dict):
+                continue
+            short = _STAT_BY_PITCH_KEY.get(item.get("key"))
+            stat = item.get("stat")
+            if short is None or short in out or not isinstance(stat, dict):
+                continue
+            val = stat.get("value")
+            if val is None:
+                continue
+            val = _round_opt(val, 2) if isinstance(val, float) else val
+            total = stat.get("total")
+            out[short] = [val, total] if isinstance(total, (int, float)) else val
+    return out
+
+
+def _minute_label(e: dict[str, Any]) -> str | None:
+    minute = e.get("minute")
+    if not isinstance(minute, (int, float)):
+        return None
+    added = e.get("minute_added")
+    base = str(int(minute))
+    return f"{base}+{int(added)}" if isinstance(added, (int, float)) and added > 0 else base
+
+
+def _player_events(events_data: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """player_id -> goals, cards and substitution from ``/events``.
+
+    ``g`` goal minutes (``pen`` the penalty ones), ``og`` own goals, ``y``/``r``
+    card minutes (a second yellow appears in both), ``on``/``off`` the minute a
+    player came on or went off, ``for`` the player they swapped with.
+    """
+    out: dict[str, dict[str, Any]] = {}
+    # Each goal carries the score just before it, so every real goal has its own. /events
+    # sometimes repeats a goal a minute later with the same score (Brann - Kristiansund
+    # 2026, Laegreid 90+3 and 90+4 for one goal); the repeat is dropped.
+    goal_scores: set[tuple[Any, Any]] = set()
+    for e in (events_data or {}).get("events") or []:
+        if not isinstance(e, dict):
+            continue
+        kind = e.get("event_type")
+        pid = (e.get("player") or {}).get("id")
+        label = _minute_label(e)
+        if not pid or label is None:
+            continue
+        if kind == "goal" and e.get("score_home") is not None and e.get("score_away") is not None:
+            before = (e["score_home"], e["score_away"])
+            if before in goal_scores:
+                continue
+            goal_scores.add(before)
+        rec = out.setdefault(pid, {})
+        if kind == "goal":
+            if e.get("is_own_goal"):
+                rec.setdefault("og", []).append(label)
+            else:
+                rec.setdefault("g", []).append(label)
+                if e.get("is_penalty"):
+                    rec.setdefault("pen", []).append(label)
+        elif kind == "yellowcard":
+            rec.setdefault("y", []).append(label)
+        elif kind == "redcard":
+            rec.setdefault("r", []).append(label)
+        elif kind == "substitution":
+            in_pid = (e.get("sub_in_player") or {}).get("id")
+            rec["off"] = label
+            if in_pid:
+                rec["for"] = in_pid
+                inc = out.setdefault(in_pid, {})
+                inc["on"] = label
+                inc["for"] = pid
+    return {pid: rec for pid, rec in out.items() if rec}
+
 
 def _extract_top_stat(top_stats: dict[str, Any], key: str) -> Any:
     for item in top_stats.values():
@@ -651,11 +768,16 @@ def parse_lineups(
     lineups_data: dict[str, Any] | None,
     players_data: list[dict[str, Any]] | None = None,
     adv_players_data: dict[str, Any] | None = None,
+    events_data: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Merge ``/lineups``, ``/players``, and ``/advanced/players`` into compact tuples.
+    """Merge ``/lineups``, ``/players``, ``/advanced/players`` and ``/events`` into compact tuples.
 
     Each player row is:
-    ``[player_id, name, pos_id, shirt, rating, mins, goals, assists, xg, xa, vaep, xt]``
+    ``[player_id, name, pos_id, shirt, rating, mins, goals, assists, xg, xa, vaep, xt, ext]``
+
+    ``ext`` (format 2, only when ``/events`` was read) holds ``c`` 1 for the
+    captain, ``xy`` the lineup's pitch position, the ``_player_events`` keys
+    and ``s``, the ``_PLAYER_STAT_KEYS`` match stats.
     """
     if not isinstance(lineups_data, dict):
         return None
@@ -681,6 +803,7 @@ def parse_lineups(
             "assists": _parse_stat_int(_extract_top_stat(top, "assists")),
             "xg": _round_opt(_extract_top_stat(top, "expected_goals"), 3),
             "xa": _round_opt(_extract_top_stat(top, "expected_assists"), 3),
+            "s": _player_match_stats(p.get("stats") or []),
         }
 
     adv_map: dict[str, dict[str, Any]] = {}
@@ -696,6 +819,9 @@ def parse_lineups(
             "vaep": _round_opt(pv.get("vaep_total"), 4),
             "xt": _round_opt(pv.get("xt_total"), 4),
         }
+
+    enriched = isinstance(events_data, dict) and isinstance(events_data.get("events"), list)
+    ev_map = _player_events(events_data) if enriched else {}
 
     def build_side(side_data: dict[str, Any] | None) -> dict[str, Any] | None:
         if not isinstance(side_data, dict):
@@ -724,6 +850,16 @@ def parse_lineups(
                     am.get("vaep"),
                     am.get("xt"),
                 ])
+                if enriched:
+                    ext: dict[str, Any] = dict(ev_map.get(pid, {}))
+                    if r.get("is_captain"):
+                        ext["c"] = 1
+                    px, py = r.get("pitch_x"), r.get("pitch_y")
+                    if isinstance(px, (int, float)) and isinstance(py, (int, float)) and (px or py):
+                        ext["xy"] = [round(px, 3), round(py, 3)]
+                    if pm.get("s"):
+                        ext["s"] = pm["s"]
+                    out[-1].append(ext)
             return out
 
         return {
@@ -738,7 +874,11 @@ def parse_lineups(
         "home": build_side(lineups_data.get("home")),
         "away": build_side(lineups_data.get("away")),
     }
-    return out if (out["home"] or out["away"]) else None
+    if not (out["home"] or out["away"]):
+        return None
+    if enriched:
+        out["v"] = LINEUPS_FORMAT
+    return out
 
 
 def load_lineups(path: Path = LINEUPS_PATH) -> dict[str, Any]:
@@ -750,8 +890,65 @@ def load_lineups(path: Path = LINEUPS_PATH) -> dict[str, Any]:
 def save_lineups(data: dict[str, Any], path: Path = LINEUPS_PATH) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(".json.tmp")
-    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     os.replace(temp, path)
+
+
+# ---------- Player info: player_info.json ---------------------------------------
+
+def parse_player_info(data: dict[str, Any] | None) -> list[Any] | None:
+    """``/v1/players/{id}`` -> ``[short_name, country_code]`` (ISO 3166 alpha-3 as PitchAPI gives it)."""
+    if not isinstance(data, dict) or not data.get("id"):
+        return None
+    return [data.get("short_name") or data.get("name"), data.get("country_code")]
+
+
+def lineup_player_ids(lineups: dict[str, Any]) -> set[str]:
+    ids: set[str] = set()
+    for entry in (lineups.get("matches") or {}).values():
+        for side in ("home", "away"):
+            sd = entry.get(side) or {}
+            for row in sd.get("starters", []) + sd.get("subs", []):
+                if row and row[0]:
+                    ids.add(row[0])
+    return ids
+
+
+def update_player_info(
+    *,
+    key: str,
+    lineups_path: Path = LINEUPS_PATH,
+    info_path: Path = PLAYER_INFO_PATH,
+    delay: float = 0.05,
+    limit: int | None = None,
+    fetch: Callable[[str], Any] | None = None,
+) -> int:
+    """Fetch nationality and short name for every lineup player not yet in ``player_info.json``."""
+    info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
+    todo = sorted(lineup_player_ids(load_lineups(lineups_path)) - set(info))
+    if limit is not None:
+        todo = todo[:limit]
+    get = fetch or (lambda pid: _get(f"/v1/players/{pid}", key=key))
+    added = 0
+    for pid in todo:
+        try:
+            row = parse_player_info(get(pid))
+        except PitchAPIError as exc:
+            print(f"  {pid}: {exc}")
+            if exc.status == 401 or exc.code == "DAILY_QUOTA_EXCEEDED":
+                break
+            continue
+        if row is not None:
+            info[pid] = row
+            added += 1
+        if delay > 0:
+            time.sleep(delay)
+    if added:
+        info_path.parent.mkdir(parents=True, exist_ok=True)
+        temp = info_path.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(info, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        os.replace(temp, info_path)
+    return added
 
 
 # ---------- Live bundle fetch & incremental refresh --------------------------
@@ -794,6 +991,8 @@ def fetch_match_bundle(
         bundle["momentum"] = _get_optional(f"/v1/matches/{pitch_match_id}/momentum", key=key)
         bundle["advanced"] = _get_optional(f"/v1/matches/{pitch_match_id}/advanced", key=key)
     if include_lineups:
+        if "events" not in bundle:
+            bundle["events"] = _get_optional(f"/v1/matches/{pitch_match_id}/events", key=key)
         bundle["lineups"] = _get_optional(f"/v1/matches/{pitch_match_id}/lineups", key=key)
         bundle["players"] = _get_optional(f"/v1/matches/{pitch_match_id}/players", key=key)
         bundle["advanced_players"] = _get_optional(f"/v1/matches/{pitch_match_id}/advanced/players", key=key)
@@ -1021,6 +1220,7 @@ def update_eliteserien_details(
             bundle.get("lineups"),
             bundle.get("players"),
             bundle.get("advanced_players"),
+            bundle.get("events"),
         )
         if lin_entry is not None and lineups_data["matches"].get(match.match_id) != lin_entry:
             lineups_data["matches"][match.match_id] = lin_entry
@@ -1067,6 +1267,12 @@ def update_eliteserien_details(
         save_match_extras(extras_data, extras_path)
     if lineups_changed:
         save_lineups(lineups_data, lineups_path)
+        if resolved_key and fetch_bundle is None:
+            try:
+                update_player_info(key=resolved_key, lineups_path=lineups_path,
+                                   info_path=data_dir / PLAYER_INFO_PATH.name, delay=delay)
+            except Exception as exc:  # never fail the refresh on player info
+                print(f"  PitchAPI player info skipped: {exc}")
     return added
 
 

@@ -60,7 +60,10 @@ from elitetracker.pipeline import (
     build_report,
     careers_payload,
     h2h_payload,
+    lineups_payload,
+    match_extras_payload,
     performance_payload,
+    players_payload,
     referees_payload,
     current_season,
     inputs_digest,
@@ -433,6 +436,19 @@ def build_site(
     if previous.get("exciting-matches.json") != exciting_digest or not (out_dir / "exciting-matches.json").exists():
         write_payload(out_dir / "exciting-matches.json", exciting_matches_payload(root, reports_dir=out_dir), root)
     stamps["exciting-matches.json"] = exciting_digest
+
+    # Per-season PitchAPI lazy payloads (Eliteserien 2025+): match extras + play styles,
+    # lineups, and player impact leaderboards.
+    target_seasons = [only_season] if only_season is not None else available_seasons(root)
+    for season in target_seasons:
+        for prefix, builder in (
+            ("match-extras", match_extras_payload),
+            ("lineups", lineups_payload),
+            ("players", players_payload),
+        ):
+            payload = builder(season, root)
+            if payload is not None:
+                write_payload(out_dir / f"{prefix}-{season}.json", payload, root)
 
     # The compact per-season timelines the animation and the mountain read.
     # Built from the report files on disk, for the seasons just rebuilt and for

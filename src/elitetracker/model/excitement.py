@@ -92,6 +92,43 @@ MISSING_MOMENTUM_BLOWOUT_BASELINE = 0.20
 FILL_PATH = Path(__file__).with_name("excitement_fill.json")
 
 
+NIFS_SHOTS_PATH = Path(__file__).resolve().parents[3] / "data" / "raw" / "nifs_shots.json"
+
+
+NIFS_SHOTS_PER_MATCH = 20.0  # the scale the fill-in weights read: NIFS's 2015-2025 average
+
+
+@functools.cache
+def _nifs_rows() -> dict[str, list[list[int]]]:
+    if not NIFS_SHOTS_PATH.exists():
+        return {}
+    return json.loads(NIFS_SHOTS_PATH.read_text(encoding="utf-8"))["matches"]
+
+
+def nifs_shot_counts(seasons: list[list[Any]]) -> dict[str, tuple[float, float]]:
+    """match_id -> (home shots, away shots) from NIFS (`data/raw/nifs_shots.json`,
+    Eliteserien and OBOS-ligaen 2015-2026), scaled so each league season averages
+    NIFS_SHOTS_PER_MATCH: NIFS counts about a third more shots from 2026 on.
+    `seasons` holds each league season's matches."""
+    rows = _nifs_rows()
+    out: dict[str, tuple[float, float]] = {}
+    for matches in seasons:
+        got = [(m.match_id, rows[m.match_id]) for m in matches if m.match_id in rows]
+        mean = sum(v[0][0] + v[1][0] for _, v in got) / len(got) if got else 0.0
+        if mean <= 0:
+            continue
+        k = NIFS_SHOTS_PER_MATCH / mean
+        out.update({mid: (v[0][0] * k, v[1][0] * k) for mid, v in got})
+    return out
+
+
+def shot_count_parts(shot_count: tuple[float, float]) -> dict[str, float]:
+    """Team shot counts as fill-in features: how many, how mutual, how even."""
+    h, a = shot_count
+    return {"shot_total": clamp01((h + a) / 30.0), "shot_mutual": clamp01(math.sqrt(h * a) / 15.0),
+            "shot_tight": clamp01(1.0 - abs(h - a) / 15.0)}
+
+
 @functools.cache
 def _fill_tiers() -> dict[str, dict[str, dict[str, float]]]:
     return json.loads(FILL_PATH.read_text(encoding="utf-8"))["tiers"]
@@ -107,6 +144,7 @@ def missing_fill(
     low_xg_goals: list[float] | None = None,
     comeback: float | None = None,
     momentum_drama: float | None = None,
+    shot_count: tuple[float, float] | None = None,
 ) -> dict[str, float]:
     """The expected value of each part this match lacks (`chances`, `xg_tight`,
     `cards`, `moment`, `screamer`, `comeback`, `momentum`), from the parts it
@@ -131,6 +169,9 @@ def missing_fill(
     elif comeback is not None:
         known["comeback"] = clamp01(comeback)
         tier.add("goals")
+    if shot_count is not None and shot_swing is None:
+        known.update(shot_count_parts(shot_count))
+        tier.add("count")
     if momentum_drama is not None:
         return {}  # momentum only comes with everything else
     coefs = _fill_tiers().get("+".join(sorted(tier)))
@@ -426,6 +467,7 @@ def score_historical_match(
     away_comeback: float | None = None,
     last_scorer: int | None = None,
     momentum_drama: float | None = None,
+    shot_count: tuple[float, float] | None = None,
 ) -> tuple[float, float | None, float | None]:
     """V3 post-match excitement score: `(neutral, home_positive, away_positive)`.
 
@@ -437,7 +479,8 @@ def score_historical_match(
     margin = abs(diff)
     tot_goals = home_goals + away_goals
     fill = missing_fill(home_goals, away_goals, xg_pair=xg_pair, cards=cards, shot_swing=shot_swing,
-                        low_xg_goals=low_xg_goals, comeback=comeback, momentum_drama=momentum_drama)
+                        low_xg_goals=low_xg_goals, comeback=comeback, momentum_drama=momentum_drama,
+                        shot_count=shot_count)
 
     goals_tight = clamp01(1.0 - margin / 3.0)
     xg_tight = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5) if xg_pair else fill.get("xg_tight", goals_tight)
@@ -791,6 +834,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     raw_shots = raw_shot_table(data_root)
     match_extras = match_extras_table(data_root)
     match_events = match_events_table(data_root)
+    shot_counts = nifs_shot_counts([sl.matches for sl in slices])
 
     # Historical table-pressure stakes proxy & (season, league) metadata per match.
     hist_stakes: dict[str, float] = {}
@@ -919,6 +963,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             away_comeback=away_cb,
             last_scorer=last_scorer,
             momentum_drama=mom_drama,
+            shot_count=shot_counts.get(match.match_id) if shot_drama is None else None,
         )
         rows.append([
             match.match_id,

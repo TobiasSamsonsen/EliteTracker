@@ -308,6 +308,51 @@ with an empty `starters` list — the eleven does not exist until about an hour 
 kickoff. The site projects ~111 remaining fixtures, so the adjustment would be zero for
 every one of them.
 
+**Re-tested on PitchAPI player ratings, VAEP/90 & xT/90 (2026-12-08, rejected).**
+With PitchAPI `data/lineups.json` (432 Eliteserien matches across 2025–2026; 99.7–100%
+starter coverage of minutes, FotMob rating, VAEP and xT), `model/player_strength.py`
+and `experiments/improvements/starting_xi.py` ran a strict chronological, leak-free
+re-test against `elo-v19.1` (warmed on 2025, mean starter prior 1,615 mins in 2026;
+baseline 2026 `n = 192`: log loss `0.95903`, 2025 H2 + 2026 `n = 312`: `0.93500`).
+The player tracker itself ranks real stars cleanly (Tripić `+1.157`, Hauge `+0.667`,
+Sjøvold `+0.650`, Berg `+0.579`, Ceïde `+0.555`), yet **no starting-XI signal beat
+`elo-v19.1` out of sample** (both `unseen_penalty = 0.0` and `0.5`, both club-delta
+and raw XI):
+
+| signal | 2026 best `k_elo` (Elo SD) | Δ log loss 2026 (`t`) | OOS fit 25H2 → 26 (`t`) | OOS fit 26 → 25H2 (`t`) |
+|---|---|---|---|---|
+| `composite` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00050` (`+0.54`) | `+0.00000` |
+| `rating` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00273` (`+1.02`) | `+0.00000` |
+| `vaep90` (delta, pen 0.5) | 0.0 (0.0) | `+0.00000` | `+0.00081` (`+0.44`) | `+0.00000` |
+| `xt90` (delta, pen 0.5) | 400 (4.0) | `-0.00019` (`-0.25`) | `-0.00019` (`-0.25`) | `-0.00107` (`-1.22`) |
+| `regularity` (8-match continuity) | 80 (10.9) | `-0.00039` (`-0.19`) | `-0.00039` (`-0.19`) | `-0.00038` (`-0.13`) |
+
+This confirms `elo-v4`'s ceiling calculation: even with per-match VAEP/xT/rating data,
+starting-XI variation adds at most `~0.0002–0.0004` log loss (far below noise and
+`elo-v19.1` already captures club strength). `model/player_strength.py` is kept for
+display/analytics (player leaderboards, MotM, rotation context) only, not the rating model.
+
+**PitchAPI team signals & new-manager bounce (2026-12-08, exploratory on 2025–2026).**
+Tested marginally against `elo-v19.1` (`experiments/improvements/pitchapi_signals.py`,
+`data/match_extras.json` + `data/lineups.json`, 2026 `n = 192` baseline `0.95903`,
+2025 H2 `n = 120` baseline `0.89654`, combined `n = 312` baseline `0.93500`):
+
+- **Test A (rolling team EWMA as prediction-time shift) — rejected:** all 14 metrics
+  (`xt`, `vaep`, `pv`, `field_tilt`, `box_entries`, `final_third_entries`,
+  `progressive_passes`, `sca`, `xag`, `ppda`, `high_turnovers`, `big_chances`,
+  `momentum`, `xg`) had `best26 k = 0.0` (every positive shift hurt 2026 log loss).
+- **Test B (blending metric into the xG observation in Elo + Attack/Defence) — promising for `xT`:**
+  scaling each metric on 2025 to match mean xG and blending `(1 - w) * xg + w * scaled_metric`
+  gave a consistent gain in **both** halves for **Expected Threat (`xT`)**:
+  - `xt` at `w = 0.10`: `Δ26 = -0.00158 (t = -1.50)`, `Δ25H2 = -0.00149 (t = -1.12)`, combined `-0.00155 (t = -1.87)`.
+  - `xt` at `w = 0.20`: `Δ26 = -0.00298 (t = -1.41)`, `Δ25H2 = -0.00276 (t = -1.04)`, combined `-0.00290 (t = -1.76)`.
+  - `xag` (`w = 0.10`: `-0.00094`, `t = -1.53`) and `big_chances` (`w = 0.10`: `-0.00113`, `t = -1.43`) were weaker.
+  - Not shipped on 312 matches alone (needs a 2021–2024 Pro archive backfill to ~1,400 matches plus a variance-shrinkage control to confirm `xT` beats simple xG shrinkage).
+- **Test C (new-manager bounce, 22 coaching changes in 2025–2026) — inconclusive:**
+  `first 8 matches` (`n = 128` team-matches) showed `+0.214` xG residual (`t = +2.11`) and
+  `+0.252` goal residual (`t = +1.60`), but `pts - xPts` was `+0.094 (t = +0.89)` and
+  `first 5 matches` was `0.000` (likely regression-to-the-mean after a firing slump).
+
 **Team stats as separate signals in the goals model (2026-12-11; xT shipped as elo-v20.0).**
 This re-tests Test B of the 2026-12-08 PitchAPI team-signal test (blending a stat into the xG observation; logged with the PitchAPI UI work, not yet on main), with two changes: each stat is tried on its own, inside the attack/defence model only, and the weights are picked out of sample. Script: `experiments/improvements/team_stat_signals.py`; output in `experiments/improvements/out/`. Elo is untouched, and the baselines are the ones above.
 
@@ -932,6 +977,17 @@ mapped), so no version bump.
       crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
       `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,
       predict.js), and the file's handling in build_site and the server.
+- [ ] After Eliteserien 2026 round 30 (2026-12-13): review the `[latency]` lines in `refresh.yml`'s Actions
+      logs (PitchAPI vs FotMob result timing, `/shots`/`/momentum`/`/advanced`/`/lineups` availability, and
+      +3h/+24h xG revisions), then turn off / remove the temporary `[latency]` prints in
+      `src/elitetracker/sources/pitchapi.py` and `src/elitetracker/refresh.py` (plus their stdout assertions
+      in `tests/test_pitchapi.py` and `tests/test_refresh.py`).
+- [x] Enrich `data/lineups.json` (format 2, 2026-12-10): captain, pitch position, goal/card minutes, exact
+      substitutions with pairings, and per-player match stats (passing, duels, defending, keeping) from
+      `/lineups`, `/events` and `/players`; shown on the match pitch, subs list, player modal and the Players
+      explorer's stat views; the team overview's Key players card. Nationality and short name of 720 of 726
+      lineup players in `data/player_info.json` (`research pitchapi-players`; the refresh tops up new players; 6 are
+      refused by PitchAPI with PLAN_UPGRADE_REQUIRED). Display only: no model number moves, so no version bump.
 
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.
@@ -5183,6 +5239,7 @@ Asked whether the referee view should show rating change against the expected ra
   - **Team View (`team.js`, `team-charts.js`, `model/excitement.py`):** Added `/data/exciting-matches.json` (`build_site.py` + `api/server.py`) scoring all played matches since 2015; added "Most exciting matches" to Team History with a Neutral / For `<Club>` positive perspective toggle (excluding losses and dropped-point favourite draws) opening Match View across seasons; added Date / Most exciting sort + All / Home / Away venue filter to Team Forecast upcoming fixtures. Display-only: `MODEL_VERSION` unchanged.
   - **Match Excitement V3 (`model/excitement.py`, `pipeline.py`, `hero-model.js`, 2026-12-08):** Added live-score-weighted PitchAPI `momentum_drama_score` (3-min smoothed `±20` hysteresis wave reversals `0.45`, live volatility `0.30`, live late siege `m >= 75` within 1 goal `0.25`, sterile low-xG `0–0` dampener) with margin-aware missing baselines (`0.45` for `0–0`, `0.55` for `margin <= 1`, `0.36` for `margin == 2`, `0.20` for `margin >= 3`; ES 2020–2024 vs 2025–2026 era gap `-0.0008`), upgraded post-match `chances` to a 50/50 total + mutual xG (`(sqrt(xgH*xgA) - 0.90) / 1.25`) blend, reweighted V3 (`stakes 0.11`, `impact 0.09`, `shock 0.11`, `drama 0.10`, `tight 0.10`, `comeback 0.10`, `momentum 0.08`, `moment 0.08`, `quality 0.06`, `derby 0.05`, `cards 0.05`, `chances 0.05`, `screamer 0.02`), and recalibrated `EXCITEMENT_CALIBRATION.post` (`med 0.275`, `floor 0.065`, `t10 0.730`, `a 2.8`). Display-only: `MODEL_VERSION` unchanged.
   - **Excitement for matches without the data (2026-12-11; shipped on `exp/excitement-missing`).** Only Eliteserien 2022-2026 has every V3 input (912 matches); 760 lack momentum, OBOS 2023-26 has xG only (940), and Eliteserien 2015-19 and OBOS 2015-24 have the score only (3,140). On the full-data matches with a tier's data hidden, each season held out (`experiments/improvements/excitement_missing.py`): the shipped baselines keep the order (rho 0.987 / 0.907 / 0.887 for no momentum / xG only / score only) but squeeze the spread: "great" (raw >= 0.380) 18.2 / 10.1 / 8.6 % and "elite" (>= 0.478) 4.5 / 1.4 / 0.3 % against 19.5 / 4.5 % with all the data. Filling each missing part with its expected value given what the tier has (ridge on the scoreline cell, total goals, and the tier's xG / card / shot parts): rho 0.988 / 0.920 / 0.889, great 18.9 / 18.1 / 16.3 %, elite 4.7 / 4.4 / 3.3 %. A quantile map on top matches the spread exactly in the test, but on the real matches it either extends past the full-data maximum (0.718 against 0.639, with its ends extended) or piles the top on one value (capped), so it is not worth it. On the real matches the fill-in takes the all-time top 50 from 47 Eliteserien 2020-26 / 5 others to 29 / 21; the "great" share of Eliteserien 2015-19 goes 5.2 -> 13.0 %, of OBOS score-only 6.6 -> 17.5 %, of OBOS xG-only 10.5 -> 21.1 %. **With goal times and cards:** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_goals.py`, about 4,080 requests at 0.7-1.4 s) gave the goal order for 4,049 of the 4,080 matches without shots (Eliteserien 2015-19, OBOS 2015-26; 31 whose goals did not add up filled from FotMob's match events, 30 of them; the 31st, Sandnes Ulf - Strømmen 2019, was a walkover with no goals; none unmatched; `data/raw/nifs_goals.json`). Goals and their order agree with FotMob's on 8 of 8 Eliteserien 2022 matches checked; NIFS minutes run one lower (minutes played), 45 and 90 aside. The cards of those matches were already in `data/raw/fotmob_match_cards.json` (unused so far; yellows less second yellows match `referees.json` on the 48 matches both have). Held out as before: score + cards rho 0.904, + goal order 0.923 (great 18.9 %, elite 3.9 %); OBOS xG + goals + cards 0.956 (18.8 / 4.9 %). On the real matches, all-time top 50: 25 Eliteserien 2022-26 full data, 7 no momentum, 5 Eliteserien 2015-19, 8 OBOS score-era, 12 OBOS xG era; the risers are true comebacks (Aalesund - Strømsgodset 2017, 2-3 at 88' to 4-3; Strømsgodset - Ranheim 2026, 0-3 to 5-4). For new matches: `data/match_events.json` (goal order and cards, FotMob minutes) is built once from the two backfills, and `refresh` adds each newly played OBOS-ligaen match from its FotMob page; three OBOS 2026 matches refetched live gave the same goal order and cards as the backfill (one goal a minute apart, NIFS's rounding). **Shipped:** a part a match lacks is now its expected value given the parts it has (`excitement.missing_fill`, table `model/excitement_fill.json` from `excitement_missing.py --export`), fitted as a ridge with a free bias, a smooth scoreline trend (total goals, the losing side's goals, margin, draw) and scoreline cells as corrections at lambda 10, so rare scorelines (3-3, 4-4) fall back on the trend instead of shrinking toward zero (held out it also orders better: score only rho 0.898, cards + goals 0.928, xG + cards + goals 0.958). The all-time payload and the season reports read the goal order and cards from `match_events.json` for matches without shots; report rows carry `fill`, which the browser's scorer (`hero-model.js`) uses in place of its fixed baselines (checked: the browser's score moves by exactly the formula's amount on 12 OBOS 2026 matches). No quantile map. Display only: no `MODEL_VERSION` bump.
+  - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
 ## Awarded results rated as played (2026-12-11): data fix, no version
