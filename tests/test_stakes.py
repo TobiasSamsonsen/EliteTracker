@@ -83,7 +83,17 @@ def test_run_pressures_are_the_scalar_pressures():
             assert got[run, club] == pytest.approx(pressure(d, left[club]))
 
 
-def test_season_gaps_cover_the_run_in_only():
+@pytest.fixture
+def gentle_curve(monkeypatch):
+    """elo-v20.0's curve (tau 0.8, matches left to the power 1): the synthetic
+    season has no club within a point of a line, so the steep elo-v20.1 curve
+    leaves every gap near 0; these tests check the mechanism, not the curve."""
+    import elitetracker.model.stakes as stakes
+    monkeypatch.setattr(stakes, "STAKES_TAU", 0.8)
+    monkeypatch.setattr(stakes, "STAKES_POWER", 1.0)
+
+
+def test_season_gaps_cover_the_run_in_only(gentle_curve):
     matches = season(30)
     gaps = season_gaps(matches, lines(OBOS_LIKE, 16))
     assert set(gaps) == {m.match_id for m in matches if round_of(m.match_id) >= STAKES_FROM}
@@ -139,7 +149,7 @@ def test_the_run_in_odds_at_no_pressure_difference_are_the_plain_odds():
     assert (np.diff(fixtures.stakes_home_win, axis=1) > 0).all()
 
 
-def test_each_run_prices_the_run_in_from_its_own_table():
+def test_each_run_prices_the_run_in_from_its_own_table(gentle_curve):
     """The 25th round is the run-in's first and all on one date, after the
     played rounds: every run has the same table before it, so each of its
     fixtures' simulated home-win share must match the odds at its gap."""

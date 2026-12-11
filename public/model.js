@@ -142,8 +142,8 @@ function tiltForStakes(rates, stakesElo, stakes) {
 }
 
 /* model/stakes.py pressure. */
-function pressure(distance, left, tau) {
-  return Math.exp(-Math.max(0, distance - 1) / (tau * Math.max(left, 1)));
+function pressure(distance, left, tau, power = 1) {
+  return Math.exp(-Math.max(0, distance - 1) / (tau * Math.max(left, 1) ** power));
 }
 
 /* ---------- words ---------------------------------------------------- */
@@ -178,7 +178,7 @@ const TEXT = {
     noReport: 'Dagens tall kunne ikke lastes, så figurene med klubber står tomme.',
     loading: 'Laster dagens tall …',
     left: '{n} kamper igjen',
-    stakesAria: 'Linjediagram: presset Π ut fra avstanden til nærmeste strek, for 2, 5 og 10 kamper igjen',
+    stakesAria: 'Linjediagram: presset Π ut fra avstanden til nærmeste strek, for 1, 3 og 6 kamper igjen',
     distanceAxis: 'Poeng fra nærmeste strek',
     stakesTip: '{m} poeng fra streken',
     seasonAria: 'Søylediagram: sjansen for hver sluttplassering',
@@ -216,7 +216,7 @@ const TEXT = {
     noReport: 'Today’s numbers could not be loaded, so the figures with clubs are empty.',
     loading: 'Loading today’s numbers …',
     left: '{n} matches left',
-    stakesAria: 'Line chart: the pressure Π by distance to the nearest line, for 2, 5 and 10 matches left',
+    stakesAria: 'Line chart: the pressure Π by distance to the nearest line, for 1, 3 and 6 matches left',
     distanceAxis: 'Points from the nearest line',
     stakesTip: '{m} points from the line',
     seasonAria: 'Bar chart: the chance of each finishing place',
@@ -688,26 +688,26 @@ function drawHeat(container, cells) {
 function setupStakes(root) {
   const chart = root.querySelector('.fig__chart');
   return function draw() {
-    const tau = model().stakes.tau;
+    const { tau, power = 1 } = model().stakes;
     const f = frame(chart, 240, [16, 16, 40, 44], t('stakesAria'));
-    const x = linear(0, 15, f.left, f.right);
+    const x = linear(0, 6, f.left, f.right);
     const y = linear(0, 1, f.bottom, f.top);
     const grid = svg('g', { class: 'grid' }, f.root);
     for (const value of [0, 0.25, 0.5, 0.75, 1]) {
       svg('line', { x1: f.left, x2: f.right, y1: y(value), y2: y(value) }, grid);
       text(f.root, f.left - 8, y(value) + 4, fmt(value, 2), 'end');
     }
-    for (let m = 0; m <= 15; m += 3) text(f.root, x(m), f.bottom + 18, String(m), 'middle');
+    for (let m = 0; m <= 6; m += 1) text(f.root, x(m), f.bottom + 18, String(m), 'middle');
     text(f.root, (f.left + f.right) / 2, f.bottom + 36, t('distanceAxis'), 'middle', 'axis-title');
-    const series = [[2, 'var(--seq-4)'], [5, 'var(--seq-5)'], [10, 'var(--seq-7)']];
+    const series = [[1, 'var(--seq-4)'], [3, 'var(--seq-5)'], [6, 'var(--seq-7)']];
     for (const [left, colour] of series) {
       const d = [];
-      for (let m = 0; m <= 15; m += 0.25) d.push(`${d.length ? 'L' : 'M'}${x(m).toFixed(1)},${y(pressure(m, left, tau)).toFixed(1)}`);
+      for (let m = 0; m <= 6; m += 0.05) d.push(`${d.length ? 'L' : 'M'}${x(m).toFixed(1)},${y(pressure(m, left, tau, power)).toFixed(1)}`);
       svg('path', { d: d.join(''), class: 'line', style: `stroke: ${colour}` }, f.root);
-      // Named at 8 points out, where the three stand furthest apart; a phone
+      // Named at 1.6 points out, where the three stand furthest apart; a phone
       // has no room for them there, so the legend alone names them.
       if (f.right - f.left >= 420) {
-        text(f.root, x(8) + 4, y(pressure(8, left, tau)) - 7, t('left', { n: left }), 'start', 'direct');
+        text(f.root, x(1.6) + 4, y(pressure(1.6, left, tau, power)) - 7, t('left', { n: left }), 'start', 'direct');
       }
     }
     // The crosshair shows only while the pointer is over the plot.
@@ -717,10 +717,10 @@ function setupStakes(root) {
     const hit = svg('rect', { x: f.left, y: f.top, width: f.right - f.left, height: f.bottom - f.top, class: 'hit' }, f.root);
     hit.addEventListener('pointermove', (event) => {
       const box = hit.getBoundingClientRect();
-      const m = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * 15);
+      const m = Math.round(Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * 6);
       rule.setAttribute('x1', x(m));
       rule.setAttribute('x2', x(m));
-      const values = series.map(([left]) => pressure(m, left, tau));
+      const values = series.map(([left]) => pressure(m, left, tau, power));
       dots.forEach((dot, i) => { dot.setAttribute('cx', x(m)); dot.setAttribute('cy', y(values[i])); });
       hover.setAttribute('visibility', 'visible');
       showTip(event, [t('stakesTip', { m }), ...series.map(([left], i) => `${t('left', { n: left })}: Π = ${fmt(values[i], 2)}`)]);

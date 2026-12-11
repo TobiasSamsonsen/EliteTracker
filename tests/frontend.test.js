@@ -891,7 +891,7 @@ test('the model page prices a match carrying table stakes the way pricing does',
 });
 
 test('the model page weighs table stakes the way model.stakes does', () => {
-  for (const [d, left, tau, p] of GOLDEN.page.pressure) near(pageMath.pressure(d, left, tau), p);
+  for (const [d, left, tau, power, p] of GOLDEN.page.pressure) near(pageMath.pressure(d, left, tau, power), p);
 });
 
 const ELITE_BANDS = [

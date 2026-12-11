@@ -722,7 +722,8 @@ def build_report(
             # The table-stakes term in the run-in (model.stakes): rating points
             # and log goals per unit of pressure difference, from `from` played.
             "stakes": {"elo": table_stakes.STAKES_ELO, "goals": table_stakes.STAKES_GOALS,
-                       "tau": table_stakes.STAKES_TAU, "from": table_stakes.STAKES_FROM},
+                       "tau": table_stakes.STAKES_TAU, "power": table_stakes.STAKES_POWER,
+                       "from": table_stakes.STAKES_FROM},
             "matches_played": projection.matches_played,
             "matches_remaining": projection.matches_remaining,
             # Median points per finishing position: the expected points threshold

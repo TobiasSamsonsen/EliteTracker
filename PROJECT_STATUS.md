@@ -45,11 +45,14 @@ more, but a single outlier result cannot dominate the arrow.
 (a deployed change set), never per working step; rejected or unreleased work
 takes no number. A release takes the largest bump any of its changes needs:
 
-- **MAJOR** -- the ratings or the match odds change: a new model term, a refit
-  constant, new data the model reads.
-- **MINOR** -- ratings and match odds unchanged, the season simulation's
-  published chances move: a simulation rule (tiebreak, play-offs, strength
-  shock), the run count, the random stream.
+- **MAJOR** -- the model reads new data: a new source, signal or field.
+- **MINOR** -- any other change to what the model publishes: a model term, a
+  refit constant, a simulation rule (tiebreak, play-offs, strength shock),
+  the run count, the random stream.
+
+Revised in December 2026 (owner's call, from elo-v20.1): until then a new term
+or refit constant that moved the ratings or match odds was MAJOR too. The
+versions below keep their numbers; their kind column is under the old rules.
 - **none** -- nothing the model publishes changes: new fields derived from
   unchanged numbers, presentation, documentation, data parsed but not read.
 
@@ -85,6 +88,7 @@ reports and `careers.json` carry them).
 | elo-v18.0 | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
 | elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
 | elo-v20.0 | 2026-12-11 | ae6f8cd | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
+| elo-v20.1 | -- (unreleased) | -- | minor | table stakes twice as strong (60 Elo, goals model 0.10) on a steeper curve (tau 0.8 -> 0.2, matches left ^ 0.25): pressure only within a point or two of a line (`model.stakes`; the season simulation reads the same). First version under the revised numbering: a refit, no new data |
 | elo-v19.1 | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
 
 Unbumped commits that only added output fields (`position_points`, projected
@@ -3168,7 +3172,7 @@ lines) are rare and small, and the shipped exponential already sends them near
 walk-forward picks x1.5-2, 45-60 Elo), as in the original fit.
 
 **A stronger and steeper stakes term, head to head (11 December 2026;
-`stakes_stronger.py`; not shipped yet).** P = exp(-max(0, d - 1) / (tau r^a)),
+`stakes_stronger.py`; shipped as elo-v20.1).** P = exp(-max(0, d - 1) / (tau r^a)),
 tau 0.3 / 0.5 / 0.8, a 1 / 0.5 (lower when many matches are left), the gap
 x k 1-3 (Elo and goals model together), each against the shipped term (tau
 0.8, a 1, k 1); 1,041 run-in matches (344 in the last two rounds). Nothing
@@ -3182,6 +3186,22 @@ earlier rounds a steeper, flatter-in-time curve. Walk-forward (2019+): strength
 only -0.00030 (t -1.44), picks 1 -> 2.5; whole grid -0.00042 (t -1.50), picks
 settle on tau 0.3, a 0.5, k 1.5-2 from 2021. Candidate for the owner: tau 0.3,
 a 0.5, k 2 (60 Elo, goals 0.10), below the t-2 bar.
+
+Finer sweep (`--fine`, `--combine`): tau 0.15 / 0.2 / 0.3 / 0.4, a 0.25 / 0.4 /
+0.5 / 0.65, k 1.5-2.5 in steps of 0.25. A flat plateau: every cell with tau <=
+0.3 and k 2-2.25 within 0.00001 of the best, -0.00042 (t -1.00 to -1.15),
+last two rounds about -0.0023, 3+ left about -0.0021. By knob, lower tau and
+lower a always help a little (tau 0.15 -0.00039 ... 0.8 -0.00029; a 0.25
+-0.00038 ... 0.65 -0.00032), k peaks at 2-2.25. At tau 0.2 the curve is close
+to a step: 1 within a point of a line, 0.007 at two points with one match
+left, 0.04 at two points with six left. Walk-forward over the fine grid
+(2019+) -0.00055 (t -1.63); picks tau 0.15, a 0.25, k 1.5 -> 2.25 from 2021.
+**Owner's call: shipped as elo-v20.1**, tau 0.2, a 0.25, k 2 (60 Elo, goals
+0.10: -0.00041, t -1.15, the higher t of the two strengths). This round:
+Sandefjord - Valerenga 41/23/36 -> 45/23/32, Start - Kristiansund 39/26/36 ->
+35/26/39; Viking and Bodo/Glimt lose their small pressure. Season chances
+move by up to 3-4 points in the bottom places (Kristiansund 14th 67.0 ->
+64.1 %, Hamarkameratene 14th 18.2 -> 21.2 %).
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
