@@ -421,6 +421,22 @@ def test_parse_lineups_enrichment_from_events_and_player_stats():
     assert "v" not in plain and len(plain["home"]["starters"][0]) == 12
 
 
+def test_player_events_drop_a_goal_repeated_with_the_same_score():
+    # /events can list one goal twice, a minute apart, both with the score before it.
+    events = {"events": [
+        {"event_type": "goal", "minute": 61, "player": {"id": "p_og"}, "score_home": 0, "score_away": 0, "is_own_goal": True},
+        {"event_type": "goal", "minute": 90, "minute_added": 3, "player": {"id": "p_9"}, "score_home": 1, "score_away": 0},
+        {"event_type": "goal", "minute": 90, "minute_added": 4, "player": {"id": "p_9"}, "score_home": 1, "score_away": 0},
+        # A real brace a minute apart has a new score each time.
+        {"event_type": "goal", "minute": 10, "player": {"id": "p_7"}, "score_home": 2, "score_away": 0},
+        {"event_type": "goal", "minute": 11, "player": {"id": "p_7"}, "score_home": 3, "score_away": 0},
+    ]}
+    ev = pitchapi._player_events(events)
+    assert ev["p_9"] == {"g": ["90+3"]}
+    assert ev["p_og"] == {"og": ["61"]}
+    assert ev["p_7"] == {"g": ["10", "11"]}
+
+
 def test_update_player_info_fetches_only_missing_players(tmp_path):
     lineups = {"matches": {"1": {"home": {"starters": [["p_1", "A"]], "subs": [["p_2", "B"]]}, "away": {"starters": [["p_3", "C"]], "subs": []}}}, "none": []}
     lin_path = tmp_path / "lineups.json"

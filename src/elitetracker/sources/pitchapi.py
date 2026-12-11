@@ -715,6 +715,10 @@ def _player_events(events_data: dict[str, Any] | None) -> dict[str, dict[str, An
     player came on or went off, ``for`` the player they swapped with.
     """
     out: dict[str, dict[str, Any]] = {}
+    # Each goal carries the score just before it, so every real goal has its own. /events
+    # sometimes repeats a goal a minute later with the same score (Brann - Kristiansund
+    # 2026, Laegreid 90+3 and 90+4 for one goal); the repeat is dropped.
+    goal_scores: set[tuple[Any, Any]] = set()
     for e in (events_data or {}).get("events") or []:
         if not isinstance(e, dict):
             continue
@@ -723,6 +727,11 @@ def _player_events(events_data: dict[str, Any] | None) -> dict[str, dict[str, An
         label = _minute_label(e)
         if not pid or label is None:
             continue
+        if kind == "goal" and e.get("score_home") is not None and e.get("score_away") is not None:
+            before = (e["score_home"], e["score_away"])
+            if before in goal_scores:
+                continue
+            goal_scores.add(before)
         rec = out.setdefault(pid, {})
         if kind == "goal":
             if e.get("is_own_goal"):
