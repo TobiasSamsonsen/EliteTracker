@@ -723,6 +723,7 @@ def build_report(
             # and log goals per unit of pressure difference, from `from` played.
             "stakes": {"elo": table_stakes.STAKES_ELO, "goals": table_stakes.STAKES_GOALS,
                        "tau": table_stakes.STAKES_TAU, "power": table_stakes.STAKES_POWER,
+                       "last_rounds": table_stakes.STAKES_LAST_ROUNDS, "last_boost": table_stakes.STAKES_LAST_BOOST,
                        "from": table_stakes.STAKES_FROM},
             "matches_played": projection.matches_played,
             "matches_remaining": projection.matches_remaining,

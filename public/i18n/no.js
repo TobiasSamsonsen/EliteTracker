@@ -433,7 +433,7 @@ const translationsNo = {
   'versions.v.v6.0': 'Kvalifiseringskamper flytter Elo-ratingene',
   'versions.v.v7.0': 'En straffes xG teller 1.5 ganger; overtall etter rødt kort trekkes ut av det målmodellen lærer',
   'versions.v.v8.0': 'PitchAPIs forventede trussel (xT) blir en del av xG-en målmodellen lærer av',
-  'versions.v.v8.1': 'Tabellpresset dobbelt så sterkt, og bare for klubber et poeng eller to fra en strek',
+  'versions.v.v8.1': 'Tabellpresset tilpasset sluttoddsene: 31 Elo, 72 i de to siste rundene',
   'model.stakes': 'Tabellpress i innspurten',
   'model.stakesValue': '{elo} poeng fra {from} spilte kamper',
   'model.stakesScope': 'Tabellpress i publiserte odds',

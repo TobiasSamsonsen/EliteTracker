@@ -26,6 +26,7 @@ minus model P(draw) on "a draw is enough for both" and both under pressure.
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 from collections import defaultdict
@@ -363,9 +364,56 @@ def candidates() -> None:
         _, card = shipped_cards(slices, seeds, stakes=st, **kw)
         report(name, card)
 
+
+def all_prices() -> dict[str, tuple[float, float, float]]:
+    """football-data's Eliteserien close, plus Sofascore's OBOS-ligaen run-in
+    close (`fetch_obos_odds.py`)."""
+    out = dict(benchmark.load_prices())
+    path = __import__("pathlib").Path("data/raw/sofascore_obos_odds.json")
+    if path.exists():
+        for mid, row in json.loads(path.read_text(encoding="utf-8")).items():
+            out.setdefault(mid, tuple(row["close"]))
+    return out
+
+
+def refit() -> None:
+    """B's two knobs (pressure, and its extra in the last two rounds) and the
+    other candidates on the close of both divisions: each division alone and
+    pooled (with a division intercept)."""
+    slices = load_slices()
+    feats = run_in_features(slices)
+    off, *_ = cards(slices)
+    prices = all_prices()
+    slope = elo_slope()
+    ids = [m for m in feats if m in prices and m in off.predictions]
+    y = np.array([((benchmark.devig(prices[m], "power")[0] - benchmark.devig(prices[m], "power")[2])
+                   - (off.predictions[m][0].home_win - off.predictions[m][0].away_win)) / slope for m in ids])
+    lg = np.array([feats[m]["league"] == "obosligaen" for m in ids], dtype=float)
+    last2 = np.array([feats[m]["left"] <= 2 for m in ids], dtype=float)
+    F = {k: np.array([feats[m][k] for m in ids]) for k in ("P80_h", "P80_a", "dead_h", "dead_a",
+                                                          "spoil_h", "spoil_a", "soft_h", "soft_a")}
+    p = F["P80_h"] - F["P80_a"]
+    one = np.ones(len(ids))
+    print(f"{len(ids)} run-in matches with closing odds: Eliteserien {int((lg == 0).sum())}, OBOS-ligaen {int(lg.sum())}")
+    for label, mask in (("Eliteserien", lg == 0), ("OBOS-ligaen", lg == 1)):
+        print(f"\n  {label}, B's knobs:")
+        ols(np.column_stack([one[mask], p[mask], (p * last2)[mask]]), y[mask], ["intercept", "P", "P x last2"])
+    print("\n  pooled, B's knobs (a division intercept):")
+    ols(np.column_stack([one, lg, p, p * last2]), y, ["intercept", "OBOS", "P", "P x last2"])
+    print("\n  pooled, + OBOS x P (does OBOS want its own strength?):")
+    ols(np.column_stack([one, lg, p, p * last2, p * lg]), y, ["intercept", "OBOS", "P", "P x last2", "P x OBOS"])
+    print("\n  pooled, + dead, spoil, soft (home and away apart):")
+    ols(np.column_stack([one, lg, p, p * last2, F["dead_h"], F["dead_a"], F["spoil_h"], F["spoil_a"],
+                         F["soft_h"], F["soft_a"]]), y,
+        ["intercept", "OBOS", "P", "P x last2", "dead_h", "dead_a", "spoil_h", "spoil_a", "soft_h", "soft_a"])
+    print("\n  matches carrying spoil / soft (> 0.05):",
+          {k: int((F[k] > 0.05).sum()) for k in ("spoil_h", "spoil_a", "soft_h", "soft_a")})
+
 if __name__ == "__main__":
     if "--diagnose" in sys.argv:
         diagnose()
+    elif "--refit" in sys.argv:
+        refit()
     elif "--candidates" in sys.argv:
         candidates()
     elif "--draw" in sys.argv:

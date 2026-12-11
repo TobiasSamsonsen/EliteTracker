@@ -435,7 +435,7 @@ const translationsEn = {
   'versions.v.v6.0': 'Play-off matches move the Elo ratings',
   'versions.v.v7.0': 'Penalty xG counts 1.5 times; a red card’s man advantage taken out of what the goals model learns',
   'versions.v.v8.0': 'PitchAPI’s expected threat (xT) joins the xG the goals model learns from',
-  'versions.v.v8.1': 'Table pressure twice as strong, and only for clubs within a point or two of a line',
+  'versions.v.v8.1': 'Table pressure fitted to the closing odds: 31 Elo, 72 in the last two rounds',
   'model.stakes': 'Run-in table stakes',
   'model.stakesValue': '{elo} pts from {from} played',
   'model.stakesScope': 'Stakes on published odds',

@@ -606,19 +606,19 @@
     <div class="eq">
       <math display="block">
         <mi>Π</mi><mo>=</mo><mi>exp</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mo>−</mo>
-        <mfrac><mrow><mi>max</mi><mrow><mo>(</mo><mn>0</mn><mo>,</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow></mrow><mrow><mi>ν</mi><mo>&#x2062;</mo><msup><mi>ℓ</mi><mn>0.25</mn></msup></mrow></mfrac><mo>)</mo></mrow>
+        <mfrac><mrow><mi>max</mi><mrow><mo>(</mo><mn>0</mn><mo>,</mo><mi>m</mi><mo>−</mo><mn>1</mn><mo>)</mo></mrow></mrow><mrow><mi>ν</mi><mo>&#x2062;</mo><mi>ℓ</mi></mrow></mfrac><mo>)</mo></mrow>
       </math>
     </div>
-    <p lang="nb">der <var>m</var> er avstanden i poeng til nærmeste strek, <var>ℓ</var> antall kamper igjen og <var>ν</var>&nbsp;=&nbsp;0.2: 1 innenfor ett poeng av en strek, og så bratt ned mot 0. Forskjellen flytter spådommen, men aldri ratingene (<var>ψ</var>&nbsp;=&nbsp;0.10):</p>
-    <p lang="en">where <var>m</var> is the distance in points to the nearest line, <var>ℓ</var> the matches left and <var>ν</var>&nbsp;=&nbsp;0.2: 1 within a point of a line, then falling steeply toward 0. The difference moves the prediction, never the ratings (<var>ψ</var>&nbsp;=&nbsp;0.10):</p>
+    <p lang="nb">der <var>m</var> er avstanden i poeng til nærmeste strek, <var>ℓ</var> antall kamper igjen og <var>ν</var>&nbsp;=&nbsp;0.8: 1 innenfor ett poeng av en strek, og så avtagende når avstanden blir større enn det som gjenstår å spille om. Forskjellen flytter spådommen, men aldri ratingene, og teller mer enn dobbelt i de to siste rundene (<var>β</var>&nbsp;=&nbsp;2.33, ellers 1; <var>ψ</var>&nbsp;=&nbsp;0.052):</p>
+    <p lang="en">where <var>m</var> is the distance in points to the nearest line, <var>ℓ</var> the matches left and <var>ν</var>&nbsp;=&nbsp;0.8: 1 within a point of a line, then falling as the distance outgrows what is left to play for. The difference moves the prediction, never the ratings, and counts more than double in the last two rounds (<var>β</var>&nbsp;=&nbsp;2.33, otherwise 1; <var>ψ</var>&nbsp;=&nbsp;0.052):</p>
     <div class="eq">
       <math display="block">
-        <mi>Δ</mi><mo>←</mo><mi>Δ</mi><mo>+</mo><mn>60</mn><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow>
+        <mi>Δ</mi><mo>←</mo><mi>Δ</mi><mo>+</mo><mn>31</mn><mo>&#x2062;</mo><mi>β</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow>
       </math>
       <div class="eq__row">
-        <math display="block"><mi>λ</mi><mo>←</mo><mi>λ</mi><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mi>ψ</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow></mrow></msup>
+        <math display="block"><mi>λ</mi><mo>←</mo><mi>λ</mi><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mi>ψ</mi><mo>&#x2062;</mo><mi>β</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow></mrow></msup>
         <mo>,</mo></math>
-        <math display="block"><mi>μ</mi><mo>←</mo><mi>μ</mi><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>ψ</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow></mrow></msup></math>
+        <math display="block"><mi>μ</mi><mo>←</mo><mi>μ</mi><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>ψ</mi><mo>&#x2062;</mo><mi>β</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow></mrow></msup></math>
       </div>
     </div>
     <p lang="nb">Tabellen er den før kampdagen; i simuleringen er det hver simulerte sesongs egen tabell. For en kamp som vises på siden finnes bare tabellen slik den står nå, og den er kampens tabell bare når kampen er begge lags neste: bare slike kamper får tabellinnsats, mens senere kamper vises med vanlige odds til de står for tur. Kampkortet merker kampen når underlaget eller tabellpresset har flyttet oddsene.</p>
@@ -628,13 +628,13 @@
       <div class="fig__head">
         <h4><span lang="nb">Press ut fra avstanden til streken</span><span lang="en">Pressure by distance to the line</span></h4>
         <div class="key">
-          <span><i class="line" style="background: var(--seq-4)"></i><span lang="nb">1 kamp igjen</span><span lang="en">1 match left</span></span>
-          <span><i class="line" style="background: var(--seq-5)"></i><span lang="nb">3 kamper igjen</span><span lang="en">3 matches left</span></span>
-          <span><i class="line" style="background: var(--seq-7)"></i><span lang="nb">6 kamper igjen</span><span lang="en">6 matches left</span></span>
+          <span><i class="line" style="background: var(--seq-4)"></i><span lang="nb">2 kamper igjen</span><span lang="en">2 matches left</span></span>
+          <span><i class="line" style="background: var(--seq-5)"></i><span lang="nb">5 kamper igjen</span><span lang="en">5 matches left</span></span>
+          <span><i class="line" style="background: var(--seq-7)"></i><span lang="nb">10 kamper igjen</span><span lang="en">10 matches left</span></span>
         </div>
       </div>
       <div class="fig__chart"></div>
-      <figcaption><span lang="nb">Bare klubber innen et poeng eller to fra en strek er under press. To lag med likt press påvirker ikke hverandres odds.</span><span lang="en">Only clubs within a point or two of a line are under pressure. Two sides under equal pressure leave each other’s odds alone.</span></figcaption>
+      <figcaption><span lang="nb">Jo færre kamper igjen, jo raskere faller presset når klubben er langt fra en strek. To lag med likt press påvirker ikke hverandres odds.</span><span lang="en">The fewer matches left, the faster the pressure falls once a club is far from a line. Two sides under equal pressure leave each other’s odds alone.</span></figcaption>
     </figure>
 
     <h3 id="simulering"><span lang="nb">9. Sesongsimuleringen</span><span lang="en">9. The season simulation</span></h3>

@@ -93,7 +93,7 @@ reports and `careers.json` carry them).
 | v7.0 (elo-v19.0) | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
 | v7.1 (elo-v19.1) | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
 | v8.0 (elo-v20.0) | 2026-12-11 | ae6f8cd | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
-| v8.1 | -- (unreleased) | -- | minor | table stakes twice as strong (60 Elo, goals model 0.10) on a steeper curve (tau 0.8 -> 0.2, matches left ^ 0.25): pressure only within a point or two of a line (`model.stakes`; the season simulation reads the same). First version under the revised numbering: a refit, no new data |
+| v8.1 | -- (unreleased) | -- | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -3254,6 +3254,22 @@ results (both divisions 2016+) and the value bets (edge >= 6 %, NT prices):
 
 B, fitted without the results, scores as well as v8.1 on them and keeps
 v8.0's betting; the dead flag fits the market but not the results.
+
+**With OBOS-ligaen's close (`fetch_obos_odds.py`, `--refit`).** Sofascore's
+full-time 1X2, opening and last price, rounds 25 on of 2015-2026, fetched
+once (one request at a time, 1.2-2.2 s apart): 479 matches stored
+(`data/raw/sofascore_obos_odds.json`), 427 in the fit (100 unmatched, mostly
+renamed clubs: Nest-Sotra, Ullensaker/Kisa). OBOS-ligaen alone: 24 (t 3.5) +
+46 in the last two (t 4.5). Pooled with a division intercept, 905 matches:
+**31 (t 8.0) + 41 in the last two (t 6.0)**; OBOS x pressure -10 (t -1.6),
+not kept. Dead -18 / +22 (t -4.1 / 5.0) again; rivals with about 130 matches
+each way: spoil -24 / -14 (t -1.1 / -0.9), soft +14 / -4 (t 0.9 / -0.3):
+nothing. On results (both divisions 2016+), built into `model.stakes`
+(B = `STAKES_LAST_BOOST` when either side has two or fewer matches left):
+B 37 x 2 -0.00040 (t -1.99), bets last two 113 +0.3 u, run-in 255 +21.4 u;
+**pooled 31 x 2.33 -0.00039 (t -2.07)**, 113 +0.3 u, 257 +17.0 u (v8.0 127
++3.2 u, 271 +19.5 u). **Shipped as v8.1 in place of the steep curve: tau 0.8,
+matches left ^ 1, 31 Elo, goals 0.0517, x 2.33 in the last two rounds.**
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
