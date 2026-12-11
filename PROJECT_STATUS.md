@@ -3207,6 +3207,16 @@ Sandefjord - Valerenga 41/23/36 -> 45/23/32, Start - Kristiansund 39/26/36 ->
 move by up to 3-4 points in the bottom places (Kristiansund 14th 67.0 ->
 64.1 %, Hamarkameratene 14th 18.2 -> 21.2 %).
 
+Value bets under both (`stakes_value_bets.py`; edge >= 6 % at NT-shaped
+prices, 2016+, matches grouped by v8.0's gap). Last two rounds, gap >= 0.5 (47
+matches): v8.0 47 bets -9.5 units (with the pressured side 6 bets +4.4,
+against it 27 bets -17.7, t -3.65), v8.1 42 bets -16.1 units (with 11 bets
+-0.6, against 20 bets -12.6, t -2.75). The whole run-in: v8.0 +19.5 units,
+v8.1 +7.5. v8.1 trims the losing bets against the pressured side but adds
+bets on it that lose; every cell is a few dozen bets (|t| < 2 except the
+against-pressure rows), so the betting check neither confirms nor clearly
+refutes the log-loss gain.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
