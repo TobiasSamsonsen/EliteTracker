@@ -1725,7 +1725,8 @@ def _results_payload(
     comeback of a match without shots. `fill` carries the expected value of each
     excitement part the match lacks (`excitement.missing_fill`), which the
     browser's scorer uses in place of its fixed baselines."""
-    from elitetracker.model.excitement import events_inputs, match_shot_drama, missing_fill, momentum_drama_score
+    from elitetracker.model.excitement import (events_inputs, match_shot_drama, missing_fill, momentum_drama_score,
+                                               nifs_shot_counts)
 
     pre_match = pre_match or {}
     shots_of = shots or {}
@@ -1733,6 +1734,7 @@ def _results_payload(
     raw_shots_of = raw_shots or {}
     extras_of = match_extras or {}
     events_of = match_events or {}
+    shot_counts = nifs_shot_counts([matches])
     config = config or EloConfig()
     payload = []
     for match in matches:
@@ -1789,6 +1791,7 @@ def _results_payload(
             match.home_goals, match.away_goals, xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
             cards=result.get("cards"), shot_swing=result.get("shot_swing"), low_xg_goals=result.get("low_xg_goals"),
             comeback=result.get("comeback"), momentum_drama=result.get("momentum_drama"),
+            shot_count=shot_counts.get(match.match_id) if "shot_swing" not in result else None,
         )
         if fill:
             result["fill"] = fill
