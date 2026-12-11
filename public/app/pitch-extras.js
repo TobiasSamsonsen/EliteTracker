@@ -762,9 +762,23 @@ function _cardIcon(kind) {
 }
 
 function _captainBadge(cls) {
-  const b = el('span', cls, 'C');
+  // The C is drawn, not typed: a glyph sits off-centre by the font's own metrics.
+  const b = el('span', cls);
   b.title = t('match.lineups.captain');
+  b.setAttribute('aria-label', t('match.lineups.captain'));
+  const svg = svgEl('svg', { viewBox: '0 0 12 12', 'aria-hidden': 'true' });
+  svg.appendChild(svgEl('path', { d: 'M7.95 3.9A3 3 0 1 0 7.95 8.1', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.7, 'stroke-linecap': 'round' }));
+  b.appendChild(svg);
   return b;
+}
+
+// One ball per goal, side by side, up to three (a brace, a hat-trick); four or more is one ball and ×N.
+function _goalBalls(parent, goals) {
+  const n = goals > 3 ? 1 : goals;
+  for (let i = 0; i < n; i += 1) parent.appendChild(_lineupIcon('goal'));
+  if (goals > 3) parent.appendChild(el('span', 'goal-count', `×${goals}`));
+  parent.classList.toggle('is-multi', goals > 1);
+  return parent;
 }
 
 // Inline chips for list rows: cards and captaincy after the name.
@@ -1000,8 +1014,7 @@ function renderLineupPitch(lineup, {
 
       if (goals > 0) {
         const gBadge = el('span', 'pitch-player__goals');
-        gBadge.appendChild(_lineupIcon('goal'));
-        if (goals > 1) gBadge.appendChild(el('span', 'pitch-player__ev-count', String(goals)));
+        _goalBalls(gBadge, goals);
         node.appendChild(gBadge);
       }
       if (assists > 0) {
@@ -1667,8 +1680,7 @@ function renderLineupsPanel(lineup, {
   const appendEventIcons = (parent, goals, assists) => {
     if (goals > 0) {
       const g = el('span', 'lineup-pill is-goal');
-      g.appendChild(_lineupIcon('goal'));
-      if (goals > 1) g.appendChild(document.createTextNode(String(goals)));
+      _goalBalls(g, goals);
       parent.appendChild(g);
     }
     if (assists > 0) {
@@ -1680,8 +1692,10 @@ function renderLineupsPanel(lineup, {
   };
 
   // 3. Used Substitutes (2-column Home | Away split)
-  const usedHome = (lineup.home?.subs || []).filter((p) => p[5] != null && p[5] > 0);
-  const usedAway = (lineup.away?.subs || []).filter((p) => p[5] != null && p[5] > 0);
+  // Every player list below the pitch reads best first: highest rating on top, unrated last.
+  const byRatingDesc = (rows) => [...rows].sort((a, b) => (b[4] ?? -Infinity) - (a[4] ?? -Infinity));
+  const usedHome = byRatingDesc((lineup.home?.subs || []).filter((p) => p[5] != null && p[5] > 0));
+  const usedAway = byRatingDesc((lineup.away?.subs || []).filter((p) => p[5] != null && p[5] > 0));
   if (usedHome.length || usedAway.length) {
     const subsCard = matchCard(t('match.lineups.subs'), '');
     subsCard.classList.add('lineup-split-card');
@@ -1691,15 +1705,13 @@ function renderLineupsPanel(lineup, {
       col.appendChild(el('div', 'lineup-subhead', sideName));
       const ul = el('div', 'lineup-list');
       for (const p of rows) {
-        const [pid, name, posId, shirt, rating, mins, goals, assists] = p;
+        const [pid, name, , shirt, rating, mins, goals, assists] = p;
         const row = el('button', 'lineup-row is-clickable');
         row.type = 'button';
         row.addEventListener('click', () => openPlayer(pid, sideKey));
         row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
         const main = el('span', 'lineup-row__name');
         main.appendChild(el('span', 'lineup-row__nm', name || '–'));
-        const posCode = playerPosCode(posId);
-        if (posCode) main.appendChild(el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)));
         appendEventIcons(main, goals, assists);
         appendLineupFlags(main, p);
         const ext = lineupExt(p);
@@ -1777,7 +1789,7 @@ function renderLineupsPanel(lineup, {
       if (heading) card.appendChild(el('div', 'lineup-subhead', heading));
       const ul = el('div', 'lineup-list');
       for (const p of rows) {
-        const [pid, name, , shirt, rating, mins, goals, assists, xg, , vaep] = p;
+        const [pid, name, , shirt, rating, , goals, assists] = p;
         const row = el('button', 'lineup-row is-clickable');
         row.type = 'button';
         row.addEventListener('click', () => openPlayer(pid, sideKey));
@@ -1787,11 +1799,6 @@ function renderLineupsPanel(lineup, {
         appendEventIcons(main, goals, assists);
         appendLineupFlags(main, p);
         row.appendChild(main);
-        const metaCols = el('span', 'lineup-row__meta');
-        if (mins != null && mins > 0) metaCols.appendChild(el('span', 'lineup-row__mins', `${mins}'`));
-        if (vaep != null) metaCols.appendChild(el('span', 'lineup-row__vaep', `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}`));
-        if (xg != null && xg > 0) metaCols.appendChild(el('span', 'lineup-row__xg', `${Number(xg).toFixed(2)} xG`));
-        row.appendChild(metaCols);
         const isMotm = Boolean(motmId && pid && pid === motmId);
         const rEl = el('span', ['lineup-row__rating', lineupRatingClass(rating), isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
         rEl.appendChild(document.createTextNode(rating != null ? Number(rating).toFixed(1) : '–'));
@@ -1802,8 +1809,8 @@ function renderLineupsPanel(lineup, {
       card.appendChild(ul);
     };
 
-    renderList(sd.starters || [], t('match.lineups.starters'));
-    const usedSubs = (sd.subs || []).filter((p) => p[5] != null && p[5] > 0);
+    renderList(byRatingDesc(sd.starters || []), t('match.lineups.starters'));
+    const usedSubs = byRatingDesc((sd.subs || []).filter((p) => p[5] != null && p[5] > 0));
     renderList(usedSubs, t('match.lineups.subs'));
     grid.appendChild(card);
   }
