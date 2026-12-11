@@ -666,3 +666,99 @@ def update_xg(
     if shots_data is not None and shots_changed:
         save_shots(shots_data, shots_target)
     return added
+
+
+# -- match events (excitement scoring of matches without shot data) ------------
+# Goal order and cards for the matches xg.json / shots.json do not cover:
+# Eliteserien 2015-2019 and OBOS-ligaen (backfilled once from NIFS and FotMob,
+# December 2026), and from then on every newly played OBOS-ligaen match, one
+# match page each. Display only: the excitement scoring reads it, the model not.
+MATCH_EVENTS_PATH = Path("data/match_events.json")
+EVENTS_GIVE_UP_DAYS = 3  # a played match whose events never add up is put in `none`
+
+
+def parse_match_events(data: dict[str, Any]) -> dict[str, Any] | None:
+    """`{"goals": [[minute, side], ...], "cards": [[minute, side, type], ...]}`
+    from one match page, side 0 the home side's, in match order; a goal's side
+    is read from the running score, so an own goal counts for the side it
+    helped. Minute is FotMob's, stoppage time as a fraction (45+2 is 45.02).
+    None when the page has no events to tell (or a jump in the score)."""
+    header = data.get("header") or {}
+    if (header.get("status") or {}).get("awarded"):
+        return {"goals": [], "cards": [], "awarded": True}
+    content = data.get("content") or {}
+    events = ((content.get("matchFacts") or {}).get("events") or {}).get("events")
+    if not events:
+        return None
+    home_team = str((data.get("general") or {}).get("homeTeam", {}).get("id"))
+    goals: list[list[float]] = []
+    cards: list[list[Any]] = []
+    prev = (0, 0)
+    for event in events:
+        if not isinstance(event, dict) or not isinstance(event.get("time"), (int, float)):
+            continue
+        minute = round(float(event["time"]) + float(event.get("overloadTime") or 0) / 100.0, 2)
+        if event.get("type") == "Goal" and event.get("newScore"):
+            score = tuple(int(x) for x in event["newScore"])
+            if score == (prev[0] + 1, prev[1]):
+                goals.append([minute, 0])
+            elif score == (prev[0], prev[1] + 1):
+                goals.append([minute, 1])
+            else:
+                return None
+            prev = score
+        elif event.get("type") == "Card" and event.get("card") in ("Yellow", "Red", "YellowRed"):
+            home = bool(event["isHome"]) if event.get("isHome") is not None else str(event.get("teamId")) == home_team
+            cards.append([minute, 0 if home else 1, event["card"]])
+    return {"goals": goals, "cards": cards}
+
+
+def load_match_events(path: Path = MATCH_EVENTS_PATH) -> dict[str, Any]:
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"matches": {}, "none": []}
+
+
+def save_match_events(data: dict[str, Any], path: Path = MATCH_EVENTS_PATH) -> None:
+    temp = path.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    os.replace(temp, path)
+
+
+def update_match_events(matches: list, path: Path = MATCH_EVENTS_PATH, *, now: datetime | None = None,
+                        fetch=None, delay: float = 1.0) -> int:
+    """Goal order and cards for every played match of `matches` not stored yet
+    (the refresh passes OBOS-ligaen's current season): one match page each. A
+    page whose goals do not add up to the result is asked again on the next
+    run, until EVENTS_GIVE_UP_DAYS after kick-off, then the match goes in
+    `none`. Never raises on a fetch error; returns the matches added."""
+    fetch = fetch or fetch_match_payload
+    now = now or datetime.now(timezone.utc)
+    data = load_match_events(path)
+    todo = [m for m in matches if m.played and m.match_id not in data["matches"] and m.match_id not in data["none"]]
+    added = 0
+    changed = False
+    for n, match in enumerate(todo):
+        if n and delay:
+            time.sleep(delay)
+        try:
+            entry = parse_match_events(fetch(match.match_id))
+        except FetchError as exc:
+            print(f"  match events for {match.match_id} skipped: {exc}")
+            continue
+        goals = (entry or {}).get("goals")
+        fits = entry is not None and (entry.get("awarded") or [sum(1 for _, s in goals if s == 0),
+                                                              sum(1 for _, s in goals if s == 1)]
+                                      == [match.home_goals, match.away_goals])
+        if fits:
+            data["matches"][match.match_id] = entry
+            added += 1
+            changed = True
+            continue
+        kickoff = _kickoff(match)
+        if kickoff is not None and now - kickoff > timedelta(days=EVENTS_GIVE_UP_DAYS):
+            data["none"].append(match.match_id)
+            changed = True
+    if changed:
+        save_match_events(data, path)
+    return added

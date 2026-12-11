@@ -44,7 +44,8 @@ from elitetracker.pipeline import (
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
 from elitetracker.sources.fotmob import (
-    LEAGUES, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_upcoming_referees, update_xg,
+    LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
+    update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -266,6 +267,15 @@ def main(argv: list[str] | None = None) -> int:
                                  args.root.parent / MATCH_EXTRAS_PATH.name)
     if extras:
         print(f"PitchAPI extras: {extras} new match(es) recorded")
+    # Goal order and cards for OBOS-ligaen's newly played matches (display only:
+    # the excitement scoring of matches without shot data), one match page each.
+    try:
+        events = update_match_events(load_matches(args.root / f"obosligaen_{season}_matches.json"),
+                                     args.root.parent / MATCH_EVENTS_PATH.name)
+        if events:
+            print(f"OBOS match events: {events} new match(es) recorded")
+    except FileNotFoundError:
+        pass
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default

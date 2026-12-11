@@ -768,7 +768,7 @@ def build_report(
                                       stakes=table_stakes.fixture_gaps(matches, lines)),
         "results": _results_payload(matches, pre_match, era, shots=shots,
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
-                                    match_extras=match_extras_table(root)),
+                                    match_extras=match_extras_table(root), match_events=match_events_table(root)),
         "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
@@ -1717,17 +1717,22 @@ def _results_payload(
     refs: dict[str, dict[str, Any]] | None = None,
     raw_shots: dict[str, list[list[Any]]] | None = None,
     match_extras: dict[str, dict[str, Any]] | None = None,
+    match_events: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Played results; `shots` (`shot_table`) adds each match's xG where known,
     `refs` adds card counts, `raw_shots` adds WPA `shot_swing` and `low_xg_goals`,
-    and `match_extras` adds `momentum_drama`."""
-    from elitetracker.model.excitement import match_shot_drama, momentum_drama_score
+    `match_extras` adds `momentum_drama`, and `match_events` the cards and the
+    comeback of a match without shots. `fill` carries the expected value of each
+    excitement part the match lacks (`excitement.missing_fill`), which the
+    browser's scorer uses in place of its fixed baselines."""
+    from elitetracker.model.excitement import events_inputs, match_shot_drama, missing_fill, momentum_drama_score
 
     pre_match = pre_match or {}
     shots_of = shots or {}
     refs_of = refs or {}
     raw_shots_of = raw_shots or {}
     extras_of = match_extras or {}
+    events_of = match_events or {}
     config = config or EloConfig()
     payload = []
     for match in matches:
@@ -1774,8 +1779,30 @@ def _results_payload(
         )
         if mom_drama is not None:
             result["momentum_drama"] = mom_drama
+        if "shot_swing" not in result:
+            ev_cards, ev_comeback, _ = events_inputs(events_of.get(match.match_id))
+            if "cards" not in result and ev_cards is not None:
+                result["cards"] = list(ev_cards)
+            if ev_comeback is not None:
+                result["comeback"] = round(ev_comeback[0], 3)
+        fill = missing_fill(
+            match.home_goals, match.away_goals, xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
+            cards=result.get("cards"), shot_swing=result.get("shot_swing"), low_xg_goals=result.get("low_xg_goals"),
+            comeback=result.get("comeback"), momentum_drama=result.get("momentum_drama"),
+        )
+        if fill:
+            result["fill"] = fill
         payload.append(result)
     return payload
+
+
+def match_events_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
+    """match_id -> goal order and cards (``data/match_events.json``) for the
+    matches without shot data; display only (the excitement scoring)."""
+    from elitetracker.sources.fotmob import MATCH_EVENTS_PATH, load_match_events
+
+    path = Path(root).parent / MATCH_EVENTS_PATH.name
+    return load_match_events(path).get("matches", {}) if path.exists() else {}
 
 
 def match_extras_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:

@@ -7,6 +7,7 @@ weekly Match of the Week and all-time club/discover rankings stay consistent.
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 from pathlib import Path
@@ -80,6 +81,88 @@ MISSING_MOMENTUM_ZERO_BASELINE = 0.45
 MISSING_MOMENTUM_CLOSE_BASELINE = 0.55
 MISSING_MOMENTUM_TWO_BASELINE = 0.36
 MISSING_MOMENTUM_BLOWOUT_BASELINE = 0.20
+
+
+# -- matches without the data -------------------------------------------------
+# Only Eliteserien 2022 on has every part (xG, cards, shots, momentum). A part a
+# match lacks is its expected value given the parts it has: a ridge fit on the
+# full-data matches, per data tier (`excitement_fill.json`, written by
+# experiments/improvements/excitement_missing.py --export; December 2026). The
+# fixed baselines below are the fallback for a tier the table has no row for.
+FILL_PATH = Path(__file__).with_name("excitement_fill.json")
+
+
+@functools.cache
+def _fill_tiers() -> dict[str, dict[str, dict[str, float]]]:
+    return json.loads(FILL_PATH.read_text(encoding="utf-8"))["tiers"]
+
+
+def missing_fill(
+    home_goals: int,
+    away_goals: int,
+    *,
+    xg_pair: tuple[float, float] | None = None,
+    cards: tuple[int, int, int, int] | list[int] | None = None,
+    shot_swing: float | None = None,
+    low_xg_goals: list[float] | None = None,
+    comeback: float | None = None,
+    momentum_drama: float | None = None,
+) -> dict[str, float]:
+    """The expected value of each part this match lacks (`chances`, `xg_tight`,
+    `cards`, `moment`, `screamer`, `comeback`, `momentum`), from the parts it
+    has and its scoreline; {} when it lacks none or its tier has no fit."""
+    known: dict[str, float] = {}
+    tier = set()
+    if xg_pair:
+        tot_xg = clamp01((xg_pair[0] + xg_pair[1] - 2.0) / 3.0)
+        mut_xg = clamp01((math.sqrt(max(0.0, xg_pair[0] * xg_pair[1])) - 0.90) / 1.25)
+        known["chances"] = 0.5 * tot_xg + 0.5 * mut_xg
+        known["xg_tight"] = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5)
+        tier.add("xg")
+    if cards is not None:
+        known["cards"] = card_drama(cards)
+        tier.add("cards")
+    if shot_swing is not None:
+        known["moment"] = moment_score(shot_swing)
+        known["screamer"] = screamer_score(low_xg_goals or [])
+        known["comeback"] = (clamp01(comeback) if comeback is not None
+                             else 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE)
+        tier.add("shots")
+    elif comeback is not None:
+        known["comeback"] = clamp01(comeback)
+        tier.add("goals")
+    if momentum_drama is not None:
+        return {}  # momentum only comes with everything else
+    coefs = _fill_tiers().get("+".join(sorted(tier)))
+    if not coefs:
+        return {}
+    low, margin = min(home_goals, away_goals), abs(home_goals - away_goals)
+    features = {"bias": 1.0, "total_goals": min(home_goals + away_goals, 7) / 7.0, "min_goals": min(low, 3) / 3.0,
+                "margin": min(margin, 3) / 3.0, "draw": float(margin == 0), f"cell_{min(low, 3)}_{min(margin, 3)}": 1.0,
+                **known}
+    return {part: round(clamp01(sum(w * features.get(name, 0.0) for name, w in weights.items())), 4)
+            for part, weights in coefs.items()}
+
+
+def events_inputs(entry: dict[str, Any] | None) -> tuple[tuple[int, int, int, int] | None, tuple[float, float, float] | None,
+                                                         int | None]:
+    """`(cards, (comeback, home_comeback, away_comeback), last_scorer)` from a
+    `data/match_events.json` entry (goal order and cards), each None when absent.
+    Yellows count without the first yellow of a second-yellow red, as in referees.json."""
+    if not entry or entry.get("awarded"):
+        return None, None, None
+    cards = None
+    if entry.get("cards") is not None:
+        cs = entry["cards"]
+        second = [sum(1 for c in cs if c[1] == side and c[2] == "YellowRed") for side in (0, 1)]
+        yellow = [max(0, sum(1 for c in cs if c[1] == side and c[2] == "Yellow") - second[side]) for side in (0, 1)]
+        red = [sum(1 for c in cs if c[1] == side and c[2] in ("Red", "YellowRed")) for side in (0, 1)]
+        cards = (yellow[0], yellow[1], red[0], red[1])
+    goals = entry.get("goals")
+    if goals is None:
+        return cards, None, None
+    as_shots = [[minute, side, 0.0, 1, 0] for minute, side in goals]
+    return cards, comeback_scores(as_shots) if as_shots else (0.0, 0.0, 0.0), (int(goals[-1][1]) if goals else None)
 
 
 def missing_momentum_baseline(home_goals: int, away_goals: int) -> float:
@@ -353,9 +436,11 @@ def score_historical_match(
     diff = home_goals - away_goals
     margin = abs(diff)
     tot_goals = home_goals + away_goals
+    fill = missing_fill(home_goals, away_goals, xg_pair=xg_pair, cards=cards, shot_swing=shot_swing,
+                        low_xg_goals=low_xg_goals, comeback=comeback, momentum_drama=momentum_drama)
 
     goals_tight = clamp01(1.0 - margin / 3.0)
-    xg_tight = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5) if xg_pair else goals_tight
+    xg_tight = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5) if xg_pair else fill.get("xg_tight", goals_tight)
     tight = (goals_tight + xg_tight) / 2.0
     if tot_goals == 0:
         tight *= 0.45
@@ -366,7 +451,7 @@ def score_historical_match(
         mut_xg = clamp01((math.sqrt(max(0.0, xg_pair[0] * xg_pair[1])) - 0.90) / 1.25)
         chances = 0.5 * tot_xg + 0.5 * mut_xg
     else:
-        chances = 0.0
+        chances = fill.get("chances", 0.0)
 
     margin_tail = 0.0
     goal_tail = 0.0
@@ -391,16 +476,18 @@ def score_historical_match(
     freak = clamp01(-math.log10(max(goal_tail, 1e-6)) / 3.0) if tot_goals >= 7 else 0.0
     shock = max(upset, thrashing, freak)
 
-    c_val = card_drama(cards) if cards is not None else MISSING_CARDS_BASELINE
-    m_val = moment_score(shot_swing) if shot_swing is not None else (0.05 if tot_goals == 0 else MISSING_MOMENT_BASELINE)
-    s_val = screamer_score(low_xg_goals or []) if shot_swing is not None else (0.0 if tot_goals == 0 else MISSING_SCREAMER_BASELINE)
+    c_val = card_drama(cards) if cards is not None else fill.get("cards", MISSING_CARDS_BASELINE)
+    m_val = (moment_score(shot_swing) if shot_swing is not None
+             else fill.get("moment", 0.05 if tot_goals == 0 else MISSING_MOMENT_BASELINE))
+    s_val = (screamer_score(low_xg_goals or []) if shot_swing is not None
+             else fill.get("screamer", 0.0 if tot_goals == 0 else MISSING_SCREAMER_BASELINE))
 
     imp_val = stakes_val if impact_val is None else impact_val
-    cb_default = 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE
+    cb_default = fill.get("comeback", 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE)
     mom_val = (
         clamp01(momentum_drama)
         if momentum_drama is not None
-        else missing_momentum_baseline(home_goals, away_goals)
+        else fill.get("momentum", missing_momentum_baseline(home_goals, away_goals))
     )
 
     def combine(shock_val: float, cb_val: float | None) -> float:
@@ -672,6 +759,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         bands_for,
         load_slices,
         market_values,
+        match_events_table,
         match_extras_table,
         playoff_played,
         raw_shot_table,
@@ -702,6 +790,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     refs = referee_table(data_root)
     raw_shots = raw_shot_table(data_root)
     match_extras = match_extras_table(data_root)
+    match_events = match_events_table(data_root)
 
     # Historical table-pressure stakes proxy & (season, league) metadata per match.
     hist_stakes: dict[str, float] = {}
@@ -789,6 +878,15 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         neutral_cb, home_cb, away_cb = (
             comeback_scores(m_shots) if shot_drama is not None and m_shots else (None, None, None)
         )
+        last_scorer = _last_goal_scorer(m_shots)
+        if shot_drama is None:
+            # No shots: the goal order and cards from match_events.json, where known.
+            ev_cards, ev_comeback, ev_last = events_inputs(match_events.get(match.match_id))
+            if cards is None:
+                cards = ev_cards
+            if ev_comeback is not None:
+                neutral_cb, home_cb, away_cb = ev_comeback
+                last_scorer = ev_last
 
         if match.match_id in mc_stakes:
             stk_val, imp_val = mc_stakes[match.match_id]
@@ -819,7 +917,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             comeback=neutral_cb,
             home_comeback=home_cb,
             away_comeback=away_cb,
-            last_scorer=_last_goal_scorer(m_shots),
+            last_scorer=last_scorer,
             momentum_drama=mom_drama,
         )
         rows.append([

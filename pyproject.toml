@@ -30,5 +30,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+# The excitement scoring's fill-ins for matches without the data (model/excitement_fill.json).
+elitetracker = ["model/*.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
