@@ -314,3 +314,23 @@ def test_the_backtest_rates_play_off_matches_but_never_scores_them():
     assert set(rated.predictions) == set(plain.predictions) == {"1", "2"}
     # B's play-off win makes it likelier in 2021's match.
     assert rated.predictions["2"][0].away_win > plain.predictions["2"][0].away_win
+
+
+def test_an_awarded_result_rates_the_score_on_the_pitch():
+    from elitetracker.model.attack_defence import AttackDefence
+    from elitetracker.normalize.matches import AWARDED_ON_PITCH, on_pitch
+
+    def m(mid, hg, ag):
+        return Match(mid, "2025-11-22", "16:00", "A", "B", hg, ag, True, home_id="1", away_id="2")
+
+    awarded, level = m("4695581", 3, 0), m("x", 3, 3)
+    assert AWARDED_ON_PITCH["4695581"] == (3, 3)
+    assert (on_pitch(awarded).home_goals, on_pitch(awarded).away_goals) == (3, 3)
+    assert on_pitch(m("2948710", 0, 3)) is None
+    a, b = AttackDefence(), AttackDefence()
+    a.observe(awarded)
+    b.observe(level)
+    assert a.attack == b.attack and a.defence == b.defence
+    walk = AttackDefence()
+    walk.observe(m("2948710", 0, 3))
+    assert walk.attack == {} and walk.defence == {}
