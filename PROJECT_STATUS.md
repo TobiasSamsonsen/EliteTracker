@@ -886,9 +886,12 @@ mapped), so no version bump.
       +3h/+24h xG revisions), then turn off / remove the temporary `[latency]` prints in
       `src/elitetracker/sources/pitchapi.py` and `src/elitetracker/refresh.py` (plus their stdout assertions
       in `tests/test_pitchapi.py` and `tests/test_refresh.py`).
-- [ ] Enrich `data/lineups.json` with additional PitchAPI fields in a future pass: captain (`C`) flag from
-      `/lineups`, per-player yellow/red card badges from `/events`, and exact substitution in/out minutes and
-      pairings from `/events` (replacing `mins < 90` inference on the pitch).
+- [x] Enrich `data/lineups.json` (format 2, 2026-12-10): captain, pitch position, goal/card minutes, exact
+      substitutions with pairings, and per-player match stats (passing, duels, defending, keeping) from
+      `/lineups`, `/events` and `/players`; shown on the match pitch, subs list, player modal and the Players
+      explorer's stat views; the team overview's Key players card. Nationality and short name of 720 of 726
+      lineup players in `data/player_info.json` (`research pitchapi-players`; the refresh tops up new players; 6 are
+      refused by PitchAPI with PLAN_UPGRADE_REQUIRED). Display only: no model number moves, so no version bump.
 
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.

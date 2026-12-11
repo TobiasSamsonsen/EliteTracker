@@ -593,6 +593,7 @@ def backfill_pitchapi(
     extras_path: Path = pitchapi.MATCH_EXTRAS_PATH,
     lineups_path: Path = pitchapi.LINEUPS_PATH,
     key: str | None = None,
+    lineups_only: bool = False,
 ) -> int:
     """Manual backfill of Tier 1 (match_extras.json) and Tier 2 (lineups.json) from PitchAPI.
 
@@ -630,7 +631,10 @@ def backfill_pitchapi(
             if pm is None or (pm.get("status") or "").lower() not in ("finished", "awarded"):
                 continue
             has_both = m.match_id in extras_data["matches"] and m.match_id in lineups_data["matches"]
-            if not refresh and has_both:
+            if lineups_only:
+                if not refresh and (lineups_data["matches"].get(m.match_id) or {}).get("v") == pitchapi.LINEUPS_FORMAT:
+                    continue
+            elif not refresh and has_both:
                 continue
             todo.append((m, pm))
 
@@ -643,7 +647,7 @@ def backfill_pitchapi(
                     pm["id"],
                     key=resolved_key,
                     include_core=False,
-                    include_extras=True,
+                    include_extras=not lineups_only,
                     include_lineups=True,
                 )
             except pitchapi.PitchAPIError as exc:
@@ -655,7 +659,7 @@ def backfill_pitchapi(
                 continue
 
             home_tid = str((pm.get("home_team") or {}).get("id") or "")
-            ex_entry = pitchapi.parse_match_extras(
+            ex_entry = None if lineups_only else pitchapi.parse_match_extras(
                 home_tid,
                 shots_data=bundle.get("shots"),
                 stats_data=bundle.get("stats"),
@@ -671,6 +675,7 @@ def backfill_pitchapi(
                 bundle.get("lineups"),
                 bundle.get("players"),
                 bundle.get("advanced_players"),
+                bundle.get("events"),
             )
             if lin_entry is not None:
                 lineups_data["matches"][m.match_id] = lin_entry
@@ -702,7 +707,18 @@ def cmd_pitchapi(args: argparse.Namespace) -> int:
         delay=args.delay,
         limit=args.limit,
         refresh=args.refresh,
+        lineups_only=args.lineups_only,
     )
+
+
+def cmd_pitchapi_players(args: argparse.Namespace) -> int:
+    key = pitchapi.api_key()
+    if not key:
+        print("PITCH_API_KEY is not set; nothing fetched.")
+        return 1
+    added = pitchapi.update_player_info(key=key, delay=args.delay, limit=args.limit)
+    print(f"done: {added} players added to {pitchapi.PLAYER_INFO_PATH}")
+    return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
@@ -740,7 +756,11 @@ def main(argv: list[str] | None = None) -> int:
     pa = sub.add_parser("pitchapi"); pa.add_argument("--seasons", default="2025-2026")
     pa.add_argument("--delay", type=float, default=0.05); pa.add_argument("--limit", type=int)
     pa.add_argument("--refresh", action="store_true", help="refetch matches already stored")
+    pa.add_argument("--lineups-only", action="store_true", help="refetch only lineups lacking the format-2 enrichment")
     pa.set_defaults(func=cmd_pitchapi)
+    pp = sub.add_parser("pitchapi-players", help="nationality and short name of every lineup player")
+    pp.add_argument("--delay", type=float, default=0.05); pp.add_argument("--limit", type=int)
+    pp.set_defaults(func=cmd_pitchapi_players)
     args = parser.parse_args(argv)
     return args.func(args)
 

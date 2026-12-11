@@ -2726,6 +2726,8 @@ test('excitingScoreLookup indexes match scores by id and identifies all-time #1'
 const {
   pitchPlayerName, kitInk, formationPositions,
   lineupRatingClass, pitchMetricPill, playerPosCode, shotsForPlayer,
+  lineupExt, lineupOffMinute, lineupCardKind, playerMatchStatGroups, playerEventLine,
+  seasonPercentile, seasonPercentileRows, lineupMatchEvents, playerMatchBests,
 } = require('../public/app/pitch-extras.js');
 
 test('lineupRatingClass applies the 5-tier scale (purple >=9, blue 8-9, green 7-8, amber 6-7, red <6)', () => {
@@ -2811,4 +2813,65 @@ test('formationPositions places 4-3-3, 4-2-3-1, 5-3-2 and string-fallback lineup
   assert.equal(fallback.length, 11);
   assert.ok(fallback.every((p) => p.hx < 50 && p.vy < 50));
   assert.ok(fallback[10].hx > fallback[0].hx);
+});
+
+test('lineup enrichment: off minute, card kind, event line and stat groups', () => {
+  const base = ['p_1', 'A Player', 75, '8', 7.1, 70, 1, 0, 0.4, 0.1, 0.2, 0.1];
+  assert.deepEqual(lineupExt(base), {});
+  assert.equal(lineupOffMinute(base), '70');
+  assert.equal(lineupOffMinute([...base.slice(0, 5), 90, ...base.slice(6)]), null);
+  const row = [...base, { c: 1, g: ['12'], pen: ['12'], y: ['30', '61'], r: ['61'], off: '61', for: 'p_2', s: { pas: [20, 25], dw: 3, dl: 1, tkl: 2 } }];
+  assert.equal(lineupOffMinute(row), '61');
+  assert.equal(lineupCardKind(row), 'second');
+  assert.equal(lineupCardKind([...base, { r: ['50'] }]), 'red');
+  assert.equal(lineupCardKind([...base, { y: ['50'] }]), 'yellow');
+  const line = playerEventLine(row, new Map([['p_2', 'Sub Guy']]));
+  assert.match(line, /12'/);
+  assert.match(line, /61'/);
+  assert.match(line, /Sub Guy/);
+  const groups = playerMatchStatGroups(row);
+  assert.deepEqual(groups.map((g) => g.key), ['passing', 'defending', 'duels']);
+  assert.deepEqual(groups[0].rows[0], ['passes', { text: '20/25', pct: 80 }]);
+  assert.deepEqual(groups[2].rows[0], ['duelsWon', { text: '3/4', pct: 75 }]);
+  // Zeros are left out.
+  const quiet = playerMatchStatGroups([...base, { s: { tkl: 0, int: 0, kp: 1 } }]);
+  assert.deepEqual(quiet.map((g) => [g.key, g.rows.length]), [['passing', 1]]);
+});
+
+test('season percentiles rank a player within their role pool of 450+ minutes', () => {
+  assert.equal(seasonPercentile(5, [1, 2, 3, 4]), 100);
+  assert.equal(seasonPercentile(2, [1, 2, 3, 4]), 38);
+  assert.equal(seasonPercentile(null, [1]), null);
+  const players = [
+    { id: 'a', is_gk: false, mins: 900, composite: 0.5, kp90: 2 },
+    { id: 'b', is_gk: false, mins: 900, composite: 0.1, kp90: 1 },
+    { id: 'c', is_gk: false, mins: 100, composite: 9, kp90: 9 },
+    { id: 'g', is_gk: true, mins: 900, composite: 0.3 },
+  ];
+  const rows = seasonPercentileRows(players[0], players);
+  assert.deepEqual(rows.map((r) => [r.key, r.pct]), [['composite', 75], ['kp90', 75]]);
+});
+
+test('lineupMatchEvents orders goals, cards and subs and credits own goals to the other side', () => {
+  const row = (pid, name, ext) => [pid, name, 75, '8', 7, 90, 0, 0, null, null, 0, 0, ext];
+  const lineup = {
+    home: { starters: [row('h1', 'Ola Nordmann', { g: ['45+2', '12'], pen: ['12'], y: ['30'], off: '70', for: 'h2' })], subs: [row('h2', 'Kari Hansen', { on: '70', for: 'h1' })] },
+    away: { starters: [row('a1', 'Per Berg', { og: ['80'], y: ['20', '60'], r: ['60'] })], subs: [] },
+  };
+  const ev = lineupMatchEvents(lineup);
+  assert.deepEqual(ev.map((e) => [e.min, e.side, e.kind]), [
+    ['12', 'home', 'pen'], ['20', 'away', 'yellow'], ['30', 'home', 'yellow'], ['45+2', 'home', 'goal'],
+    ['60', 'away', 'second'], ['70', 'home', 'sub'], ['80', 'home', 'og'],
+  ]);
+  assert.deepEqual(ev.filter((e) => e.score).map((e) => e.score), ['1–0', '2–0', '3–0']);
+});
+
+test('playerMatchBests lists only stats nobody in the match beat, above the floor', () => {
+  const row = (vaep, s) => ['p', 'X', 75, '8', 7, 90, 0, 0, 0.1, 0, vaep, 0, { s }];
+  const rows = [row(0.5, { kp: 4, tkl: 3 }), row(0.2, { kp: 2, tkl: 3 }), row(0.1, { kp: 1, tkl: 1, sh: 5 })];
+  assert.deepEqual(playerMatchBests(rows, 0).map((b) => [b.key, b.value, b.joint]), [
+    ['vaep', 0.5, false], ['keyPasses', 4, false], ['tackles', 3, true],
+  ]);
+  assert.deepEqual(playerMatchBests(rows, 2).map((b) => b.key), ['shots']);
+  assert.deepEqual(playerMatchBests(rows, 1).map((b) => [b.key, b.joint]), [['tackles', true]]);
 });

@@ -260,7 +260,7 @@ def replay_player_strength(
             played_mins: dict[str, float] = {}
             all_rows = (side_data.get("starters") or []) + (side_data.get("subs") or [])
             for row in all_rows:
-                pid, name, pos_id, _, rating, mins, _, _, _, _, vaep, xt = row
+                pid, name, pos_id, _, rating, mins, _, _, _, _, vaep, xt = row[:12]
                 if not pid or not mins or mins <= 0:
                     continue
                 m_f = float(mins)

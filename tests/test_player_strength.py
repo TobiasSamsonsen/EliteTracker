@@ -90,3 +90,13 @@ def test_season_carry_loosens_prior_across_seasons():
     snaps_carry, _ = replay_player_strength([m1, m2], lin, config=PlayerStrengthConfig(season_carry=0.5))
     # With season_carry < 1.0, the 2025 performance is shrunk closer to the prior in 2026
     assert snaps_carry["2"].home_rating < snaps_keep["2"].home_rating
+
+
+def test_add_player_ext_sums_cards_captaincy_and_stat_pairs():
+    from elitetracker.pipeline import _add_player_ext
+
+    t: dict = {}
+    _add_player_ext(t, {"c": 1, "y": ["30", "61"], "r": ["61"], "s": {"tkl": 2, "pas": [20, 25], "gpr": 0.4}}, 90)
+    _add_player_ext(t, {"y": ["10"], "s": {"tkl": 1, "pas": [5, 10], "gpr": -0.1}}, 45)
+    _add_player_ext(t, {"on": "80"}, 10)  # no stats: cards/captaincy only, minutes not counted
+    assert t["ext"] == {"m": 135, "yc": 3, "rc": 1, "capt": 1, "gpr": 0.3, "tkl": 3, "pas": [25, 35]}

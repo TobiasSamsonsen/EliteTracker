@@ -385,3 +385,55 @@ def test_momentum_drama_and_club_coaches_diacritic_dedupe():
     assert coaches["8608"] == [["2026-03-15", "Azar Karadas"], ["2026-05-15", "New Coach"]]
     assert coaches["9919"] == [["2026-03-15", "Jørgen Vik"]]
 
+
+
+def test_parse_lineups_enrichment_from_events_and_player_stats():
+    b = _sample_bundle()
+    b["lineups"]["home"]["starters"][0].update({"is_captain": True, "pitch_x": 0.8, "pitch_y": 0.5})
+    b["lineups"]["home"]["subs"][0].update({"pitch_x": 0, "pitch_y": 0})
+    b["players"][0]["stats"].append({
+        "key": "duels",
+        "stats": {
+            "Duels won": {"key": "duel_won", "stat": {"value": 5}},
+            "Aerials": {"key": "aerials_won", "stat": {"value": 1, "total": 4}},
+            "Unknown": {"key": "not_kept", "stat": {"value": 9}},
+        },
+    })
+    events = {"events": [
+        {"event_type": "goal", "minute": 12, "minute_added": 0, "player": {"id": "p_1"}, "is_own_goal": False, "is_penalty": True},
+        {"event_type": "yellowcard", "minute": 45, "minute_added": 2, "player": {"id": "p_1"}},
+        {"event_type": "substitution", "minute": 70, "minute_added": 0, "player": {"id": "p_1"}, "sub_in_player": {"id": "p_sub"}},
+        {"event_type": "goal", "minute": 80, "player": {"id": "p_2"}, "is_own_goal": True},
+    ]}
+    lin = pitchapi.parse_lineups(b["lineups"], b["players"], b["advanced_players"], events)
+    assert lin["v"] == pitchapi.LINEUPS_FORMAT
+    striker = lin["home"]["starters"][0]
+    assert striker[:12] == ["p_1", "Home Striker", 105, "9", 8.4, 90, 1, 0, 1.1, 0.12, 1.0827, 0.049]
+    assert striker[12] == {
+        "c": 1, "xy": [0.8, 0.5], "g": ["12"], "pen": ["12"], "y": ["45+2"], "off": "70", "for": "p_sub",
+        "s": {"dw": 5, "aer": [1, 4]},
+    }
+    assert lin["home"]["subs"][0][12] == {"on": "70", "for": "p_1"}
+    assert lin["away"]["starters"][0][12] == {"og": ["80"]}
+
+    # Without /events the rows keep the old 12-field shape and no format marker.
+    plain = pitchapi.parse_lineups(b["lineups"], b["players"], b["advanced_players"])
+    assert "v" not in plain and len(plain["home"]["starters"][0]) == 12
+
+
+def test_update_player_info_fetches_only_missing_players(tmp_path):
+    lineups = {"matches": {"1": {"home": {"starters": [["p_1", "A"]], "subs": [["p_2", "B"]]}, "away": {"starters": [["p_3", "C"]], "subs": []}}}, "none": []}
+    lin_path = tmp_path / "lineups.json"
+    pitchapi.save_lineups(lineups, lin_path)
+    info_path = tmp_path / "player_info.json"
+    info_path.write_text('{"p_1":["A. One","NOR"]}\n', encoding="utf-8")
+    asked = []
+
+    def fetch(pid):
+        asked.append(pid)
+        return {"id": pid, "name": pid.upper(), "short_name": None, "country_code": "SWE"}
+
+    added = pitchapi.update_player_info(key="k", lineups_path=lin_path, info_path=info_path, delay=0, fetch=fetch)
+    assert added == 2 and asked == ["p_2", "p_3"]
+    assert json.loads(info_path.read_text(encoding="utf-8")) == {"p_1": ["A. One", "NOR"], "p_2": ["P_2", "SWE"], "p_3": ["P_3", "SWE"]}
+    assert b"\r\n" not in info_path.read_bytes()

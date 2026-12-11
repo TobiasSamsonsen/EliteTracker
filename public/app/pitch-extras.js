@@ -61,6 +61,9 @@ function renderPlayStyleRadar(aStyle, bStyle, leagueAvg, bounds, {
   if (!aStyle) return null;
   const card = matchCard(title || t('style.title'), note || '');
   card.classList.add('style-card');
+  card.style.setProperty('--style-a', aColor);
+  card.style.setProperty('--home-bar', kitInk(aColor) === '#ffffff' ? aColor : '#94a3b8');
+  card.style.setProperty('--away-bar', kitInk(bColor) === '#ffffff' ? bColor : '#94a3b8');
 
   const wrap = el('div', 'style-radar-wrap');
   const W = 380;
@@ -163,6 +166,37 @@ function renderPlayStyleRadar(aStyle, bStyle, leagueAvg, bounds, {
       const right = el('span', 'style-row__val style-row__val--avg', avgVal != null ? axis.fmt(avgVal) : '–');
       row.appendChild(right);
     }
+    // The radar's scale as a bar under each row, read without the numbers: one club against the
+    // league-average tick, or two clubs from the middle with the one further along bright.
+    const norm = (style) => (style?.[axis.key] != null ? styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert) : null);
+    const aN = norm(aStyle);
+    if (bStyle) {
+      const bN = norm(bStyle);
+      if (aN != null && bN != null) {
+        if (aN !== bN) row.classList.add(aN > bN ? 'lead-h' : 'lead-a');
+        const bars = el('div', 'mstats-bars style-row__bars');
+        for (const [side, v] of [['h', aN], ['a', bN]]) {
+          const track = el('span', `mstats-track is-${side}`);
+          const fill = el('i');
+          fill.style.width = `${(v * 100).toFixed(1)}%`;
+          track.appendChild(fill);
+          bars.appendChild(track);
+        }
+        row.appendChild(bars);
+      }
+    } else if (aN != null) {
+      const bar = el('div', 'style-row__bar');
+      const fill = el('i');
+      fill.style.width = `${(aN * 100).toFixed(1)}%`;
+      bar.appendChild(fill);
+      const avgN = leagueAvg?.[axis.key] != null ? styleAxisNorm(leagueAvg[axis.key], bounds?.[axis.key], axis.invert) : null;
+      if (avgN != null) {
+        const tick = el('b', 'style-row__avg-tick');
+        tick.style.left = `${(avgN * 100).toFixed(1)}%`;
+        bar.appendChild(tick);
+      }
+      row.appendChild(bar);
+    }
     table.appendChild(row);
   }
 
@@ -178,6 +212,7 @@ function renderMomentumWave(momentum, {
   homeColor = 'var(--home)',
   awayColor = 'var(--away)',
   shots = [],
+  events = null,
 } = {}) {
   if (!Array.isArray(momentum) || !momentum.length) return null;
   const card = matchCard(t('match.flow.momentum'), t('match.flow.momentumNote'));
@@ -219,8 +254,38 @@ function renderMomentumWave(momentum, {
     svg.appendChild(rect);
   }
 
-  // Goal pins from shots
-  for (const s of shots || []) {
+  // Goals and red cards from the lineup events, on each side's edge: home above, away below.
+  const marks = (events || []).filter((e) => _isGoal(e) || e.kind === 'red' || e.kind === 'second');
+  if (marks.length) {
+    const placed = { home: [], away: [] };
+    for (const e of marks) {
+      const x = xOf(_minuteValue(e.min));
+      let lane = 0;
+      while (placed[e.side].some((u) => u.lane === lane && Math.abs(u.x - x) < 15)) lane += 1;
+      placed[e.side].push({ x, lane });
+      const y = e.side === 'home' ? pad.top - 9 + lane * 15 : H - pad.bottom + 9 - lane * 15;
+      const color = e.side === 'home' ? homeColor : awayColor;
+      const g = svgEl('g', { class: `momentum-event is-${e.kind}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
+      if (_isGoal(e)) {
+        // The ball icon used everywhere else, on a disc in the side's colour.
+        g.appendChild(svgEl('circle', { r: 7.5, style: `fill: ${color}` }));
+        const ball = _lineupIcon('goal');
+        for (const [k, v] of Object.entries({ x: -6, y: -6, width: 12, height: 12 })) ball.setAttribute(k, v);
+        ball.style.color = kitInk(color);
+        g.appendChild(ball);
+      } else {
+        if (e.kind === 'second') g.appendChild(svgEl('rect', { x: -5, y: -6, width: 7, height: 10, rx: 1.2, class: 'momentum-event__yellow' }));
+        g.appendChild(svgEl('rect', { x: -2.5, y: -4.5, width: 7, height: 10, rx: 1.2, class: 'momentum-event__red' }));
+      }
+      if (typeof attachTip === 'function') {
+        const what = e.kind === 'og' ? t('match.flow.ownGoal') : _isGoal(e) ? t('match.flow.goal') : e.kind === 'second' ? t('match.lineups.secondYellow') : t('match.lineups.red');
+        attachTip(g, `<b>${esc(e.min)}' ${what}${e.score ? ` ${e.score}` : ''}</b> · ${esc(e.name)}${e.kind === 'pen' ? ` (${t('match.lineups.penShort')})` : ''}`);
+      }
+      svg.appendChild(g);
+    }
+  }
+  // Without lineup events: goal pins from the shots.
+  for (const s of marks.length ? [] : shots || []) {
     const [min, side, , , xg, , goal, og, , , , player] = s;
     if (!goal) continue;
     const scorerSide = og ? 1 - side : side;
@@ -336,57 +401,82 @@ function renderMatchStatsCard(stats, advanced, {
   homeColor = 'var(--home)',
   awayColor = 'var(--away)',
 } = {}) {
-  const rows = [];
-  const push = (label, pair, fmt = (v) => String(v), invert = false) => {
+  const groups = { play: [], shots: [], model: [] };
+  const push = (group, label, pair, fmt = (v) => String(v), invert = false) => {
     if (!pair || pair[0] == null || pair[1] == null) return;
-    rows.push({ label, h: Number(pair[0]), a: Number(pair[1]), fmt, invert });
+    groups[group].push({ label, h: Number(pair[0]), a: Number(pair[1]), fmt, invert });
   };
+  const int = (v) => String(Math.round(v));
   if (stats) {
-    push(t('match.stats.possession'), stats.possession, (v) => `${Math.round(v)} %`);
-    push(t('match.stats.shotsOnTarget'), stats.shots_on_target, (v) => String(Math.round(v)));
-    push(t('match.stats.shotsInBox'), stats.shots_inside_box, (v) => String(Math.round(v)));
-    push(t('match.stats.bigChances'), stats.big_chances, (v) => String(Math.round(v)));
-    push(t('match.stats.corners'), stats.corners, (v) => String(Math.round(v)));
-    push(t('match.stats.saves'), stats.saves, (v) => String(Math.round(v)));
-    push(t('match.stats.touchesBox'), stats.touches_opp_box, (v) => String(Math.round(v)));
+    push('play', t('match.stats.possession'), stats.possession, (v) => `${Math.round(v)} %`);
+    push('play', t('match.stats.touchesBox'), stats.touches_opp_box, int);
+    push('play', t('match.stats.corners'), stats.corners, int);
+    push('shots', t('match.stats.shotsOnTarget'), stats.shots_on_target, int);
+    push('shots', t('match.stats.shotsInBox'), stats.shots_inside_box, int);
+    push('shots', t('match.stats.bigChances'), stats.big_chances, int);
+    push('shots', t('match.stats.saves'), stats.saves, int);
   }
   if (advanced) {
-    push(t('style.axis.threat'), advanced.xt, (v) => Number(v).toFixed(2));
-    push('VAEP', advanced.vaep, (v) => Number(v).toFixed(2));
-    push(t('style.axis.fieldTilt'), advanced.field_tilt, (v) => `${Number(v).toFixed(1)} %`);
-    push(t('style.axis.pressing'), advanced.ppda, (v) => `${Number(v).toFixed(1)} PPDA`, true);
+    push('play', t('style.axis.fieldTilt'), advanced.field_tilt, (v) => `${Number(v).toFixed(1)} %`);
+    push('model', t('style.axis.threat'), advanced.xt, (v) => Number(v).toFixed(2));
+    push('model', 'VAEP', advanced.vaep, (v) => Number(v).toFixed(2));
+    push('model', t('style.axis.pressing'), advanced.ppda, (v) => `${Number(v).toFixed(1)} PPDA`, true);
   }
-  if (!rows.length) return null;
+  if (!Object.values(groups).some((g) => g.length)) return null;
 
   const card = matchCard(t('match.stats.title'), `${homeName} – ${awayName}`);
   card.classList.add('mstats-card');
-  const list = el('div', 'mstats-list');
-  for (const r of rows) {
-    const item = el('div', 'mstats-row');
-    const top = el('div', 'mstats-row__top');
-    const hBetter = r.invert ? r.h < r.a : r.h > r.a;
-    const aBetter = r.invert ? r.a < r.h : r.a > r.h;
-    top.append(
-      el('span', `mstats-row__val${hBetter ? ' is-lead' : ''}`, r.fmt(r.h)),
-      el('span', 'mstats-row__label', r.label),
-      el('span', `mstats-row__val${aBetter ? ' is-lead' : ''}`, r.fmt(r.a)),
-    );
-    const bar = el('div', 'mstats-bar');
-    const hPos = Math.max(0, r.h);
-    const aPos = Math.max(0, r.a);
-    const sum = hPos + aPos;
-    const hPct = sum > 0 ? (hPos / sum) * 100 : 50;
-    const bH = el('i', 'mstats-bar__h');
-    bH.style.width = `${hPct.toFixed(1)}%`;
-    bH.style.background = homeColor;
-    const bA = el('i', 'mstats-bar__a');
-    bA.style.width = `${(100 - hPct).toFixed(1)}%`;
-    bA.style.background = awayColor;
-    bar.append(bH, bA);
-    item.append(top, bar);
-    list.appendChild(item);
+  card.style.setProperty('--home-c', homeColor);
+  card.style.setProperty('--away-c', awayColor);
+  card.style.setProperty('--home-ink', kitInk(homeColor));
+  card.style.setProperty('--away-ink', kitInk(awayColor));
+  // A white or pale kit vanishes as a bar on a light card: such a side's bars go slate instead.
+  card.style.setProperty('--home-bar', kitInk(homeColor) === '#ffffff' ? homeColor : '#94a3b8');
+  card.style.setProperty('--away-bar', kitInk(awayColor) === '#ffffff' ? awayColor : '#94a3b8');
+  const wrap = el('div', 'mstats-groups');
+  for (const [key, rows] of Object.entries(groups)) {
+    if (!rows.length) continue;
+    const box = el('div', 'mstats-group');
+    box.appendChild(el('h4', 'mstats-group__title', t(`match.stats.group.${key}`)));
+    for (const r of rows) {
+      const lead = r.h === r.a ? '' : (r.invert ? r.h < r.a : r.h > r.a) ? 'h' : 'a';
+      const item = el('div', `mstats-row${lead ? ` lead-${lead}` : ''}`);
+      const top = el('div', 'mstats-row__top');
+      top.append(
+        el('span', `mstats-row__val is-h${lead === 'h' ? ' is-lead' : ''}`, r.fmt(r.h)),
+        el('span', 'mstats-row__label', r.label),
+        el('span', `mstats-row__val is-a${lead === 'a' ? ' is-lead' : ''}`, r.fmt(r.a)),
+      );
+      item.appendChild(top);
+      const hPos = Math.max(0, r.h);
+      const aPos = Math.max(0, r.a);
+      const sum = hPos + aPos;
+      // A lower PPDA is the better press: the bars show each side's share of the better value.
+      const hShare = sum > 0 ? (r.invert ? aPos : hPos) / sum : 0.5;
+      if (key === 'play' && r.label === t('match.stats.possession')) {
+        // Possession splits one whole: one bar, as both sites draw it.
+        const bar = el('div', 'mstats-split');
+        const bh = el('i', 'is-h');
+        bh.style.width = `${(hShare * 100).toFixed(1)}%`;
+        bar.append(bh, el('i', 'is-a'));
+        item.appendChild(bar);
+      } else {
+        // Each side grows from the middle on its own track; the leader is bright, the other dimmed.
+        const bars = el('div', 'mstats-bars');
+        for (const [side, share] of [['h', hShare], ['a', 1 - hShare]]) {
+          const track = el('span', `mstats-track is-${side}`);
+          const fill = el('i');
+          fill.style.width = `${(share * 100).toFixed(1)}%`;
+          track.appendChild(fill);
+          bars.appendChild(track);
+        }
+        item.appendChild(bars);
+      }
+      box.appendChild(item);
+    }
+    wrap.appendChild(box);
   }
-  card.appendChild(list);
+  card.appendChild(wrap);
   return card;
 }
 
@@ -580,6 +670,147 @@ function shotsForPlayer(shots, sideKey, playerName) {
   return sideShots.filter((s) => String(s[11]).trim().toLowerCase().split(/\s+/).pop() === last);
 }
 
+/* Lineup row element 12 (format 2): captain, events, swap partner, match stats. */
+function lineupExt(row) {
+  const ext = Array.isArray(row) ? row[12] : null;
+  return ext && typeof ext === 'object' ? ext : {};
+}
+
+// Minute a starter went off: the event's minute, else inferred from minutes played.
+function lineupOffMinute(row) {
+  const ext = lineupExt(row);
+  if (ext.off != null) return String(ext.off);
+  const mins = row?.[5];
+  return mins != null && mins > 0 && mins < 90 ? String(mins) : null;
+}
+
+// 'red', 'second' (second yellow), 'yellow' or null.
+function lineupCardKind(row) {
+  const ext = lineupExt(row);
+  const reds = ext.r?.length || 0;
+  const yellows = ext.y?.length || 0;
+  if (reds) return yellows >= 2 || (yellows && ext.y.includes(ext.r[0])) ? 'second' : 'red';
+  return yellows ? 'yellow' : null;
+}
+
+function _pct(pair) {
+  return Array.isArray(pair) && pair[1] > 0 ? Math.round((100 * pair[0]) / pair[1]) : null;
+}
+
+// Grouped match stats for the player modal; groups with nothing recorded are left out.
+function playerMatchStatGroups(row) {
+  const st = lineupExt(row).s;
+  if (!st || typeof st !== 'object') return [];
+  const num = (k) => (typeof st[k] === 'number' ? st[k] : null);
+  const pair = (k) => (Array.isArray(st[k]) && st[k].length === 2 ? st[k] : null);
+  const ratio = (k) => {
+    const v = pair(k);
+    if (!v || !v[1]) return null;
+    return { text: `${v[0]}/${v[1]}`, pct: _pct(v) };
+  };
+  const isGk = Number(row?.[2]) === 0 || Number(row?.[2]) === 11;
+  const duelTotal = (num('dw') ?? 0) + (num('dl') ?? 0);
+  const duels = duelTotal > 0 ? { text: `${num('dw') ?? 0}/${duelTotal}`, pct: _pct([num('dw') ?? 0, duelTotal]) } : null;
+  const groups = [
+    ['keeping', isGk ? [
+      ['saves', num('sav')],
+      ['goalsPrevented', num('gpr') != null ? `${num('gpr') >= 0 ? '+' : ''}${num('gpr').toFixed(2)}` : null],
+      ['conceded', num('gc')],
+    ] : []],
+    ['passing', [
+      ['passes', ratio('pas')],
+      ['keyPasses', num('kp')],
+      ['finalThird', num('ft')],
+      ['longBalls', ratio('lb')],
+    ]],
+    ['attack', isGk ? [] : [
+      ['shots', num('sh') > 0 ? { text: `${num('sot') ?? 0}/${num('sh')}`, pct: _pct([num('sot') ?? 0, num('sh')]) } : null],
+      ['dribbles', ratio('drb')],
+      ['touches', num('tch')],
+      ['boxTouches', num('box')],
+    ]],
+    ['defending', [
+      ['tackles', num('tkl')],
+      ['interceptions', num('int')],
+      ['recoveries', num('rec')],
+      ['clearances', num('clr')],
+      ['blocks', num('blk')],
+    ]],
+    ['duels', [
+      ['duelsWon', duels],
+      ['aerials', ratio('aer')],
+      ['fouls', num('fls')],
+      ['fouled', num('fld')],
+    ]],
+  ];
+  // Zeros say nothing at a glance: only what the player did is listed (a keeper's saves excepted).
+  const shown = (k, v) => (v != null && v !== 0 && v !== '0') || (k === 'saves' && v === 0);
+  return groups
+    .map(([key, rows]) => ({ key, rows: rows.filter(([k, v]) => shown(k, v)) }))
+    .filter((g) => g.rows.length);
+}
+
+function _cardIcon(kind) {
+  const svg = svgEl('svg', { class: `lineup-icon lineup-icon--card is-${kind}`, viewBox: '0 0 12 14', 'aria-hidden': 'true' });
+  if (kind === 'second') {
+    svg.appendChild(svgEl('rect', { x: 1, y: 0.8, width: 7, height: 10, rx: 1.2, fill: '#facc15' }));
+    svg.appendChild(svgEl('rect', { x: 4, y: 3.2, width: 7, height: 10, rx: 1.2, fill: '#ef4444', stroke: '#0f172a', 'stroke-width': 0.6 }));
+  } else {
+    svg.appendChild(svgEl('rect', { x: 2.5, y: 1.5, width: 7, height: 11, rx: 1.2, fill: kind === 'yellow' ? '#facc15' : '#ef4444' }));
+  }
+  return svg;
+}
+
+function _captainBadge(cls) {
+  const b = el('span', cls, 'C');
+  b.title = t('match.lineups.captain');
+  return b;
+}
+
+// Inline chips for list rows: cards and captaincy after the name.
+function appendLineupFlags(parent, row) {
+  const ext = lineupExt(row);
+  // Captaincy sits right after the name, before goal and assist pills.
+  if (ext.c) parent.insertBefore(_captainBadge('lineup-capt'), parent.childNodes[1] || null);
+  const card = lineupCardKind(row);
+  if (card) {
+    const chip = el('span', `lineup-card-chip is-${card}`);
+    chip.appendChild(_cardIcon(card));
+    const mins = card === 'yellow' ? ext.y : ext.r;
+    if (mins?.length) chip.appendChild(document.createTextNode(`${mins[0]}'`));
+    parent.appendChild(chip);
+  }
+}
+
+// player_id -> name over both sides, for "on for X" lines.
+function lineupNameIndex(lineup) {
+  const names = new Map();
+  for (const side of ['home', 'away']) {
+    for (const p of [...(lineup?.[side]?.starters || []), ...(lineup?.[side]?.subs || [])]) {
+      if (p?.[0]) names.set(p[0], p[1]);
+    }
+  }
+  return names;
+}
+
+// One line of what happened to a player: goals, cards, captaincy, substitution.
+function playerEventLine(row, names = new Map()) {
+  const ext = lineupExt(row);
+  const parts = [];
+  if (ext.g?.length) {
+    const pens = new Set(ext.pen || []);
+    parts.push(`${t('match.lineups.goalShort')} ${ext.g.map((m) => `${m}'${pens.has(m) ? ` (${t('match.lineups.penShort')})` : ''}`).join(', ')}`);
+  }
+  if (ext.og?.length) parts.push(`${t('match.flow.ownGoal')} ${ext.og.map((m) => `${m}'`).join(', ')}`);
+  const card = lineupCardKind(row);
+  if (card === 'yellow') parts.push(`${t('match.lineups.yellow')} ${ext.y[0]}'`);
+  else if (card) parts.push(`${t(card === 'second' ? 'match.lineups.secondYellow' : 'match.lineups.red')} ${ext.r[0]}'`);
+  const other = ext.for ? names.get(ext.for) : null;
+  if (ext.on != null) parts.push(other ? t('match.lineups.onFor', { min: ext.on, name: other }) : `${t('match.lineups.on')} ${ext.on}'`);
+  if (ext.off != null) parts.push(other ? t('match.lineups.offFor', { min: ext.off, name: other }) : `${t('match.lineups.off')} ${ext.off}'`);
+  return parts.join(' · ');
+}
+
 function _lineupIcon(kind) {
   if (kind === 'goal') {
     const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--goal', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
@@ -672,6 +903,14 @@ function renderLineupPitch(lineup, {
     const topRow = el('div', 'lineup-pitch__team-row');
     topRow.appendChild(el('strong', 'lineup-pitch__team-name', name));
     if (sd.formation) topRow.appendChild(el('span', 'lineup-pitch__form', sd.formation));
+    // Team rating: the plain mean of every rated player, as FotMob and Sofascore show it.
+    const rated = [...(sd.starters || []), ...(sd.subs || [])].map((r) => r[4]).filter((r) => r != null && Number.isFinite(Number(r)));
+    if (rated.length) {
+      const avg = rated.reduce((a, b) => a + Number(b), 0) / rated.length;
+      const chip = el('span', `lineup-row__rating lineup-pitch__avg ${lineupRatingClass(avg)}`, avg.toFixed(1));
+      chip.title = t('match.lineups.teamRating');
+      topRow.appendChild(chip);
+    }
     meta.appendChild(topRow);
     box.appendChild(meta);
     return box;
@@ -713,6 +952,7 @@ function renderLineupPitch(lineup, {
   stage.append(_buildLineupPitchSvg(false), _buildLineupPitchSvg(true));
 
   const playersLayer = el('div', 'lineup-pitch__players');
+  const nameOf = lineupNameIndex(lineup);
 
   for (const [sideKey, sideName, color] of [['home', homeName, homeColor], ['away', awayName, awayColor]]) {
     const sd = lineup[sideKey];
@@ -739,11 +979,14 @@ function renderLineupPitch(lineup, {
       pillRefs.push({ pillEl, player, isMotm });
       node.appendChild(pillEl);
 
-      if (mins != null && mins > 0 && mins < 90) {
+      const ext = lineupExt(player);
+      const offAt = lineupOffMinute(player);
+      if (offAt != null) {
         const subOff = el('span', 'pitch-player__suboff');
-        subOff.append(_lineupIcon('subOut'), el('span', '', `${mins}'`));
+        subOff.append(_lineupIcon('subOut'), el('span', '', `${offAt}'`));
         node.appendChild(subOff);
       }
+
       if (goals > 0) {
         const gBadge = el('span', 'pitch-player__goals');
         gBadge.appendChild(_lineupIcon('goal'));
@@ -757,7 +1000,11 @@ function renderLineupPitch(lineup, {
         node.appendChild(aBadge);
       }
 
-      const label = el('span', 'pitch-player__name', pitchPlayerName(name));
+      const label = el('span', 'pitch-player__name');
+      if (ext.c) label.appendChild(_captainBadge('pitch-player__capt'));
+      label.appendChild(el('span', 'pitch-player__label', pitchPlayerName(name)));
+      const cardKind = lineupCardKind(player);
+      if (cardKind) label.appendChild(_cardIcon(cardKind));
       item.append(node, label);
 
       if (typeof onPlayerClick === 'function') {
@@ -770,6 +1017,7 @@ function renderLineupPitch(lineup, {
         if (mins != null && mins > 0) bits.push(`${mins}'`);
         if (goals > 0) bits.push(`${goals} ${t('match.lineups.goals').toLowerCase()}`);
         if (assists > 0) bits.push(`${assists} ${t('match.lineups.assists').toLowerCase()}`);
+        const evLine = playerEventLine(player, nameOf);
         const adv = [];
         if (xg != null && xg > 0) adv.push(`${Number(xg).toFixed(2)} xG`);
         if (xa != null && xa > 0) adv.push(`${Number(xa).toFixed(2)} xA`);
@@ -779,7 +1027,8 @@ function renderLineupPitch(lineup, {
           item,
           `<b>${numPrefix}${esc(name || sideName)}</b>`
             + (bits.length ? `<br>${bits.join(' · ')}` : '')
-            + (adv.length ? `<br>${adv.join(' · ')}` : ''),
+            + (adv.length ? `<br>${adv.join(' · ')}` : '')
+            + (evLine ? `<br>${esc(evLine)}` : ''),
         );
       }
       playersLayer.appendChild(item);
@@ -801,7 +1050,358 @@ function renderLineupPitch(lineup, {
   return card;
 }
 
-function openPlayerMatchModal(players, startIndex, shots = []) {
+/* Season rates from the enriched lineup totals (`ext`, see pipeline._add_player_ext). */
+function playerDerivedStats(p) {
+  const e = p?.ext;
+  if (!e) return {};
+  const per90 = (k) => (e.m > 0 && typeof e[k] === 'number' ? (90 * e[k]) / e.m : null);
+  const pct = (pair) => (Array.isArray(pair) && pair[1] > 0 ? (100 * pair[0]) / pair[1] : null);
+  const duels = (e.dw || 0) + (e.dl || 0);
+  const faced = (e.sav || 0) + (e.gc || 0);
+  return {
+    kp90: per90('kp'), sh90: per90('sh'), box90: per90('box'), ft90: per90('ft'),
+    drb90: per90('drb') ?? (e.m > 0 && Array.isArray(e.drb) ? (90 * e.drb[0]) / e.m : null),
+    tkl90: per90('tkl'), int90: per90('int'), rec90: per90('rec'), sav90: per90('sav'),
+    duelPct: duels > 0 ? (100 * (e.dw || 0)) / duels : null,
+    aerPct: pct(e.aer), pasPct: pct(e.pas), lbPct: pct(e.lb),
+    savePct: p.is_gk && faced > 0 ? (100 * (e.sav || 0)) / faced : null,
+    yc: e.yc, rc: e.rc, fls: e.fls ?? null, fld: e.fld ?? null, capt: e.capt, gpr: p.is_gk ? e.gpr : null,
+  };
+}
+
+// Percentile metrics for the season card, by role.
+const SEASON_METRICS = {
+  out: [
+    ['composite', 'players.col.impact', 'sign'],
+    ['vaep90', 'VAEP/90', 'sign'],
+    ['xt90', 'xT/90', 'f2'],
+    ['kp90', 'players.col.kp90', 'f2'],
+    ['sh90', 'players.col.sh90', 'f2'],
+    ['drb90', 'players.col.drb90', 'f2'],
+    ['pasPct', 'players.col.pasPct', 'pct'],
+    ['tkl90', 'players.col.tkl90', 'f2'],
+    ['int90', 'players.col.int90', 'f2'],
+    ['duelPct', 'players.col.duelPct', 'pct'],
+    ['aerPct', 'players.col.aerPct', 'pct'],
+  ],
+  gk: [
+    ['composite', 'players.col.impact', 'sign'],
+    ['gpr', 'players.col.gpr', 'sign'],
+    ['savePct', 'players.col.savePct', 'pct'],
+    ['sav90', 'players.col.sav90', 'f2'],
+    ['pasPct', 'players.col.pasPct', 'pct'],
+    ['lbPct', 'players.col.lbPct', 'pct'],
+  ],
+};
+const SEASON_MIN_MINS = 450;
+
+function _fmtSeason(v, kind) {
+  if (v == null) return '–';
+  if (kind === 'sign') return `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`;
+  if (kind === 'pct') return `${Math.round(v)} %`;
+  return Number(v).toFixed(2);
+}
+
+// Share of the role's pool (450+ minutes) below the value, ties counted half: 0-100.
+function seasonPercentile(value, pool) {
+  if (value == null || !pool.length) return null;
+  let below = 0;
+  let same = 0;
+  for (const v of pool) {
+    if (v < value) below += 1;
+    else if (v === value) same += 1;
+  }
+  return Math.round((100 * (below + same / 2)) / pool.length);
+}
+
+function seasonPercentileRows(player, players) {
+  const role = player?.is_gk ? 'gk' : 'out';
+  const peers = (players || []).filter((q) => Boolean(q.is_gk) === Boolean(player?.is_gk) && (q.mins || 0) >= SEASON_MIN_MINS);
+  return SEASON_METRICS[role]
+    .map(([key, label, kind]) => {
+      const pool = peers.map((q) => q[key]).filter((v) => typeof v === 'number');
+      const value = player?.[key];
+      return { key, label, kind, value, pct: typeof value === 'number' ? seasonPercentile(value, pool) : null };
+    })
+    .filter((r) => r.pct != null);
+}
+
+function _pctTier(pct) {
+  if (pct >= 80) return 'is-top';
+  if (pct >= 55) return 'is-good';
+  if (pct >= 30) return 'is-mid';
+  return 'is-low';
+}
+
+function openPlayerSeasonModal(player, players, { clubName = '' } = {}) {
+  if (!player || typeof document === 'undefined' || !document.body) return;
+  for (const q of players || []) if (q.ext && q.kp90 === undefined) Object.assign(q, playerDerivedStats(q));
+  if (player.ext && player.kp90 === undefined) Object.assign(player, playerDerivedStats(player));
+  document.querySelector('.player-modal-backdrop')?.remove();
+  const backdrop = el('div', 'player-modal-backdrop');
+  const dialog = el('div', 'player-modal player-modal--season');
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-modal', 'true');
+  dialog.setAttribute('aria-label', player.name);
+  backdrop.appendChild(dialog);
+  const close = () => { document.removeEventListener('keydown', onKey); backdrop.remove(); };
+  const onKey = (ev) => { if (ev.key === 'Escape') close(); };
+  backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
+  document.addEventListener('keydown', onKey);
+
+  const head = el('div', 'player-modal__head');
+  const ident = el('div', 'player-modal__ident');
+  if (player.team_id && typeof teamLogo === 'function') ident.appendChild(teamLogo(player.team_id, clubName));
+  const titleBox = el('div', 'player-modal__titlebox');
+  titleBox.appendChild(el('strong', 'player-modal__name', player.name));
+  const sub = [clubName, player.is_gk ? t('match.lineups.pos.gk') : null, player.nat || null].filter(Boolean).join(' · ');
+  titleBox.appendChild(el('span', 'player-modal__sub', sub));
+  ident.appendChild(titleBox);
+  const closeBtn = el('button', 'player-modal__close');
+  closeBtn.type = 'button';
+  closeBtn.setAttribute('aria-label', t('match.lineups.close'));
+  closeBtn.appendChild(_lineupIcon('close'));
+  closeBtn.addEventListener('click', close);
+  const actions = el('div', 'player-modal__actions');
+  actions.appendChild(closeBtn);
+  head.append(ident, actions);
+  dialog.appendChild(head);
+
+  const chips = el('div', 'season-chips');
+  const chip = (val, label) => {
+    const c = el('div', 'season-chip');
+    c.append(el('strong', '', val), el('span', '', label));
+    chips.appendChild(c);
+  };
+  chip(String(player.apps ?? 0), t('players.season.apps'));
+  chip(String(player.mins ?? 0), t('players.col.mins'));
+  if (player.goals > 0) chip(String(player.goals), t('match.lineups.goals'));
+  if (player.assists > 0) chip(String(player.assists), t('match.lineups.assists'));
+  if (player.ext?.capt) chip(String(player.ext.capt), t('match.lineups.captain'));
+  dialog.appendChild(chips);
+
+  // Form: last ten matches, oldest left, coloured on the rating scale used everywhere.
+  const form = (player.form || []).filter((f) => Array.isArray(f));
+  if (form.length) {
+    const box = el('div', 'season-form');
+    box.appendChild(el('div', 'player-modal__shots-head', t('players.season.form')));
+    const strip = el('div', 'season-form__strip');
+    for (const [rating, opp] of form) {
+      const cell = el('div', 'season-form__cell');
+      cell.appendChild(el('span', `season-form__rating ${rating != null ? lineupRatingClass(rating) : 'is-empty'}`, rating != null ? Number(rating).toFixed(1) : '–'));
+      if (opp && typeof teamLogo === 'function') cell.appendChild(teamLogo(opp, '', true));
+      strip.appendChild(cell);
+    }
+    box.appendChild(strip);
+    dialog.appendChild(box);
+  }
+
+  const rows = seasonPercentileRows(player, players);
+  if (rows.length) {
+    const box = el('div', 'season-pct');
+    box.appendChild(el('div', 'player-modal__shots-head', t(player.is_gk ? 'players.season.vsGk' : 'players.season.vsOut', { n: SEASON_MIN_MINS })));
+    for (const r of rows) {
+      const line = el('div', `season-pct__row ${_pctTier(r.pct)}`);
+      const bar = el('span', 'season-pct__bar');
+      const fill = el('i', 'season-pct__fill');
+      fill.style.width = `${Math.max(3, r.pct)}%`;
+      bar.appendChild(fill);
+      line.append(
+        el('span', 'season-pct__label', r.label.includes('.') ? t(r.label) : r.label),
+        bar,
+        el('span', 'season-pct__val', _fmtSeason(r.value, r.kind)),
+        el('span', 'season-pct__num', String(r.pct)),
+      );
+      line.title = t('players.season.pctTip', { pct: r.pct });
+      box.appendChild(line);
+    }
+    dialog.appendChild(box);
+    if (player.mins < SEASON_MIN_MINS) dialog.appendChild(el('p', 'player-modal__events', t('players.season.fewMins', { n: SEASON_MIN_MINS })));
+  }
+  document.body.appendChild(backdrop);
+  closeBtn.focus({ preventScroll: true });
+}
+
+/* ---------- Match events from the enriched lineups: scorers and a timeline ---------- */
+
+// "45+2" -> 45.2 for ordering, and the minute on the track (stoppage time sits just past its half).
+function _minuteValue(label) {
+  const [base, added] = String(label).split('+').map(Number);
+  return (Number.isFinite(base) ? base : 0) + (Number.isFinite(added) ? Math.min(added, 9) / 10 : 0);
+}
+
+// Every goal, card and substitution in a match, oldest first. Own goals count for the other side.
+function lineupMatchEvents(lineup) {
+  const events = [];
+  const names = lineupNameIndex(lineup);
+  for (const side of ['home', 'away']) {
+    const other = side === 'home' ? 'away' : 'home';
+    for (const row of [...(lineup?.[side]?.starters || []), ...(lineup?.[side]?.subs || [])]) {
+      const ext = lineupExt(row);
+      const name = pitchPlayerName(row[1]);
+      const pens = new Set(ext.pen || []);
+      for (const m of ext.g || []) events.push({ min: m, side, kind: pens.has(m) ? 'pen' : 'goal', name });
+      for (const m of ext.og || []) events.push({ min: m, side: other, kind: 'og', name });
+      const card = lineupCardKind(row);
+      if (card === 'yellow') events.push({ min: ext.y[0], side, kind: 'yellow', name });
+      else if (card) {
+        if (card === 'second' && ext.y?.[0] && ext.y[0] !== ext.r[0]) events.push({ min: ext.y[0], side, kind: 'yellow', name });
+        events.push({ min: ext.r[0], side, kind: card === 'second' ? 'second' : 'red', name });
+      }
+      if (ext.on != null) events.push({ min: ext.on, side, kind: 'sub', name, other: ext.for ? pitchPlayerName(names.get(ext.for) || '') : '' });
+    }
+  }
+  const order = { goal: 0, pen: 0, og: 0, second: 1, red: 1, yellow: 2, sub: 3 };
+  events.sort((a, b) => _minuteValue(a.min) - _minuteValue(b.min) || order[a.kind] - order[b.kind]);
+  // The score after each goal, as FotMob prints it: "1–2".
+  const score = { home: 0, away: 0 };
+  for (const e of events) {
+    if (e.kind !== 'goal' && e.kind !== 'pen' && e.kind !== 'og') continue;
+    score[e.side] += 1;
+    e.score = `${score.home}–${score.away}`;
+  }
+  return events;
+}
+
+function _isGoal(e) { return e.kind === 'goal' || e.kind === 'pen' || e.kind === 'og'; }
+
+// Scorers under the scoreline, grouped by player: "Kapskarmo 17', 39'".
+function renderScorerLines(events) {
+  const goals = events.filter(_isGoal);
+  const reds = events.filter((e) => e.kind === 'red' || e.kind === 'second');
+  if (!goals.length && !reds.length) return null;
+  const wrap = el('div', 'match-scorers');
+  for (const side of ['home', 'away']) {
+    const col = el('div', `match-scorers__side match-scorers__side--${side}`);
+    const byName = new Map();
+    for (const e of goals.filter((x) => x.side === side)) {
+      const key = `${e.name}|${e.kind === 'og'}`;
+      if (!byName.has(key)) byName.set(key, { name: e.name, og: e.kind === 'og', mins: [] });
+      byName.get(key).mins.push(`${e.min}'${e.kind === 'pen' ? ` (${t('match.lineups.penShort')})` : ''}`);
+    }
+    for (const g of byName.values()) {
+      const line = el('div', 'match-scorers__line');
+      line.append(_lineupIcon('goal'), el('span', '', `${g.name}${g.og ? ` (${t('match.lineups.ogShort')})` : ''} ${g.mins.join(', ')}`));
+      col.appendChild(line);
+    }
+    for (const e of reds.filter((x) => x.side === side)) {
+      const line = el('div', 'match-scorers__line');
+      line.append(_cardIcon(e.kind === 'second' ? 'second' : 'red'), el('span', '', `${e.name} ${e.min}'`));
+      col.appendChild(line);
+    }
+    wrap.appendChild(col);
+  }
+  return wrap;
+}
+
+// Key events on one minute axis: home above, away below. Close events stack in lanes.
+function renderEventTimeline(events, { homeName = '', awayName = '', homeColor = 'var(--home)', awayColor = 'var(--away)' } = {}) {
+  if (!events.length) return null;
+  const end = Math.max(90, ...events.map((e) => Math.ceil(_minuteValue(e.min))));
+  const card = matchCard(t('match.events.title'), '');
+  card.classList.add('match-events-card');
+  const track = el('div', 'match-events');
+  track.style.setProperty('--home-c', homeColor);
+  track.style.setProperty('--away-c', awayColor);
+  track.style.setProperty('--home-ink', kitInk(homeColor));
+  track.style.setProperty('--away-ink', kitInk(awayColor));
+  const axis = el('div', 'match-events__axis');
+  for (const m of [0, 45, 90]) {
+    const tick = el('span', 'match-events__tick', m === 45 ? t('match.events.ht') : `${m}'`);
+    tick.style.left = `${(100 * m) / end}%`;
+    axis.appendChild(tick);
+  }
+  track.appendChild(axis);
+  const lanes = { home: [], away: [] };
+  for (const e of events) {
+    const x = (100 * Math.min(_minuteValue(e.min), end)) / end;
+    if (e.kind === 'sub') {
+      // Substitutions are context, not headlines: a small tick on the side's edge of the axis.
+      const tick = el('span', `match-events__sub is-${e.side}`);
+      tick.style.left = `${x}%`;
+      const tip = `${e.min}' · ${t('match.lineups.on')} · ${e.other ? `${e.name} ↔ ${e.other}` : e.name}`;
+      tick.setAttribute('aria-label', tip);
+      tick.setAttribute('role', 'img');
+      if (typeof attachTip === 'function') attachTip(tick, esc(tip));
+      track.appendChild(tick);
+      continue;
+    }
+    const used = lanes[e.side];
+    let lane = 0;
+    while (used.some((u) => u.lane === lane && Math.abs(u.x - x) < 5)) lane += 1;
+    used.push({ x, lane });
+    const mark = el('span', `match-events__mark is-${e.side} is-${e.kind}`);
+    mark.style.left = `${x}%`;
+    mark.style.setProperty('--lane', String(Math.min(lane, 3)));
+    if (_isGoal(e)) mark.appendChild(_lineupIcon('goal'));
+    else if (e.kind === 'sub') mark.appendChild(_lineupIcon('subIn'));
+    else mark.appendChild(_cardIcon(e.kind === 'second' ? 'second' : e.kind));
+    const what = {
+      goal: t('match.flow.goal'), pen: `${t('match.flow.goal')} (${t('match.lineups.penShort')})`, og: t('match.flow.ownGoal'),
+      yellow: t('match.lineups.yellow'), red: t('match.lineups.red'), second: t('match.lineups.secondYellow'), sub: t('match.lineups.on'),
+    }[e.kind];
+    const who = e.kind === 'sub' && e.other ? `${e.name} ↔ ${e.other}` : e.name;
+    const tip = `${e.min}' · ${what}${e.score ? ` ${e.score}` : ''} · ${who} (${e.side === 'home' ? homeName : awayName})`;
+    mark.setAttribute('aria-label', tip);
+    mark.setAttribute('role', 'img');
+    if (typeof attachTip === 'function') attachTip(mark, esc(tip));
+    else mark.title = tip;
+    track.appendChild(mark);
+  }
+  const legend = el('div', 'match-events-legend');
+  for (const [name, color, arrow] of [[homeName, homeColor, '▲'], [awayName, awayColor, '▼']]) {
+    const item = el('span');
+    const dot = el('i');
+    dot.style.background = color;
+    item.append(dot, document.createTextNode(`${arrow} ${name}`));
+    legend.appendChild(item);
+  }
+  card.append(track, legend);
+  return card;
+}
+
+/* Who led the match in what, FotMob's "highlights" as chips: for one player, the stats where nobody in
+   the match (either side) did more, above a floor that keeps trivial leads out. Most telling first. */
+const MATCH_BEST_STATS = [
+  ['vaep', (r) => r[10], 0.3],
+  ['xg', (r) => r[8], 0.4],
+  ['keyPasses', (r) => _statNum(r, 'kp'), 3],
+  ['shots', (r) => _statNum(r, 'sh'), 3],
+  ['dribbles', (r) => _statNum(r, 'drb'), 3],
+  ['boxTouches', (r) => _statNum(r, 'box'), 5],
+  ['finalThird', (r) => _statNum(r, 'ft'), 5],
+  ['tackles', (r) => _statNum(r, 'tkl'), 3],
+  ['interceptions', (r) => _statNum(r, 'int'), 3],
+  ['recoveries', (r) => _statNum(r, 'rec'), 6],
+  ['clearances', (r) => _statNum(r, 'clr'), 5],
+  ['duelsWon', (r) => _statNum(r, 'dw'), 6],
+  ['aerials', (r) => _statNum(r, 'aer'), 3],
+  ['saves', (r) => _statNum(r, 'sav'), 3],
+];
+
+function _statNum(row, k) {
+  const v = lineupExt(row).s?.[k];
+  const n = Array.isArray(v) ? v[0] : v;
+  return typeof n === 'number' ? n : null;
+}
+
+function playerMatchBests(rows, index, limit = 3) {
+  const mine = rows[index];
+  if (!mine) return [];
+  const out = [];
+  for (const [key, get, floor] of MATCH_BEST_STATS) {
+    const v = get(mine);
+    if (v == null || !(Number(v) >= floor)) continue;
+    const others = rows.filter((_, i) => i !== index).map(get).filter((x) => x != null).map(Number);
+    const top = Math.max(-Infinity, ...others);
+    if (Number(v) < top) continue;
+    out.push({ key, value: Number(v), joint: Number(v) === top });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+function openPlayerMatchModal(players, startIndex, shots = [], nameIndex = new Map()) {
   if (!Array.isArray(players) || !players.length || typeof document === 'undefined' || !document.body) return;
   let idx = Math.max(0, Math.min(players.length - 1, startIndex));
 
@@ -862,7 +1462,11 @@ function openPlayerMatchModal(players, startIndex, shots = []) {
     nameRow.appendChild(el('strong', 'player-modal__name', name || '–'));
     titleBox.appendChild(nameRow);
     const posCode = playerPosCode(posId);
-    const subBits = [entry.sideName, posCode ? t(`match.lineups.pos.${posCode}`) : null].filter(Boolean);
+    const subBits = [
+      entry.sideName,
+      posCode ? t(`match.lineups.pos.${posCode}`) : null,
+      lineupExt(entry.row).c ? t('match.lineups.captain') : null,
+    ].filter(Boolean);
     titleBox.appendChild(el('span', 'player-modal__sub', subBits.join(' · ')));
     ident.appendChild(titleBox);
 
@@ -885,27 +1489,71 @@ function openPlayerMatchModal(players, startIndex, shots = []) {
       statsGrid.appendChild(tile);
     };
     addStat(t('match.lineups.minutes'), mins != null ? `${mins}'` : '–');
-    addStat(t('match.lineups.goals'), goals != null ? String(goals) : '0');
-    addStat(t('match.lineups.assists'), assists != null ? String(assists) : '0');
-    addStat('xG', xg != null ? Number(xg).toFixed(2) : '–');
-    addStat('xA', xa != null ? Number(xa).toFixed(2) : '–');
+    if (goals > 0) addStat(t('match.lineups.goals'), String(goals));
+    if (assists > 0) addStat(t('match.lineups.assists'), String(assists));
+    if (xg > 0) addStat('xG', Number(xg).toFixed(2));
+    if (xa > 0) addStat('xA', Number(xa).toFixed(2));
     addStat('VAEP', vaep != null ? `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}` : '–');
     addStat('xT', xt != null ? `${xt >= 0 ? '+' : ''}${Number(xt).toFixed(2)}` : '–');
+    const evLine = playerEventLine(entry.row, nameIndex);
+    if (evLine) dialog.appendChild(el('p', 'player-modal__events', evLine));
+    const bests = playerMatchBests(players.map((p) => p.row), idx);
+    const bestKeys = new Set(bests.map((x) => x.key));
+    if (bests.length) {
+      const strip = el('div', 'match-best');
+      strip.setAttribute('aria-label', t('match.lineups.best'));
+      for (const x of bests) {
+        const pill = el('span', 'match-best__pill');
+        const label = x.key === 'vaep' ? 'VAEP' : x.key === 'xg' ? 'xG' : x.key === 'shots' ? t('match.lineups.stat.shotsAll') : t(`match.lineups.stat.${x.key}`);
+        const shown = x.key === 'vaep' ? `+${x.value.toFixed(2)}` : x.key === 'xg' ? x.value.toFixed(2) : String(x.value);
+        pill.append(el('b', 'match-best__rank', x.joint ? '=1' : '1'), document.createTextNode(` ${label} `), el('strong', '', shown));
+        pill.title = t(x.joint ? 'match.lineups.bestJoint' : 'match.lineups.best');
+        strip.appendChild(pill);
+      }
+      dialog.appendChild(strip);
+    }
     dialog.appendChild(statsGrid);
+
+    const groups = playerMatchStatGroups(entry.row);
+    if (groups.length) {
+      const gWrap = el('div', 'player-modal__groups');
+      for (const g of groups) {
+        const box = el('div', 'player-modal__group');
+        box.appendChild(el('div', 'player-modal__shots-head', t(`match.lineups.group.${g.key}`)));
+        const grid = el('div', 'stat-chips');
+        for (const [k, v] of g.rows) {
+          const c = el('div', `stat-chip${bestKeys.has(k) ? ' is-best' : ''}`);
+          const isRatio = v && typeof v === 'object';
+          c.append(el('strong', '', isRatio ? (v.pct != null ? `${v.pct} %` : v.text) : String(v)), el('span', '', t(`match.lineups.stat.${k}`)));
+          if (isRatio && v.pct != null) {
+            const bar = el('i', 'stat-chip__bar');
+            bar.style.setProperty('--w', `${v.pct}%`);
+            c.appendChild(bar);
+            c.title = v.text;
+            c.appendChild(el('small', '', v.text));
+          }
+          grid.appendChild(c);
+        }
+        box.appendChild(grid);
+        gWrap.appendChild(box);
+      }
+      dialog.appendChild(gWrap);
+    }
 
     const pShots = shotsForPlayer(shots, entry.sideKey, name);
     if (pShots.length) {
       const sSec = el('div', 'player-modal__shots');
-      sSec.appendChild(el('div', 'player-modal__shots-head', t('match.lineups.shots')));
+      sSec.appendChild(el('div', 'player-modal__shots-head', `${t('match.lineups.shots')} · xG`));
       const list = el('div', 'player-modal__shots-list');
       for (const s of pShots) {
         const [min, , , , sxg, sxgot, sgoal, sog, sonTarget] = s;
-        const chip = el('span', `player-modal__shot${sgoal ? ' is-goal' : ''}`);
+        const chip = el('span', `player-modal__shot${sgoal ? ' is-goal' : sonTarget ? ' is-on' : ''}`);
         chip.appendChild(el('b', '', `${min}'`));
         if (sgoal) chip.appendChild(_lineupIcon('goal'));
         const outcome = sgoal ? (sog ? t('match.flow.ownGoal') : t('match.flow.goal')) : sonTarget ? t('match.flow.onTarget') : t('match.flow.offTarget');
         const extra = sxgot != null ? ` · ${Number(sxgot).toFixed(2)} xGOT` : '';
-        chip.appendChild(document.createTextNode(` ${Number(sxg || 0).toFixed(2)} xG${extra} · ${outcome}`));
+        chip.appendChild(document.createTextNode(` ${Number(sxg || 0).toFixed(2)}`));
+        chip.title = `${Number(sxg || 0).toFixed(2)} xG${extra} · ${outcome}`;
         list.appendChild(chip);
       }
       sSec.appendChild(list);
@@ -962,9 +1610,10 @@ function renderLineupsPanel(lineup, {
       if (p[0]) activeIndex.set(`${sideKey}:${p[0]}`, idx);
     }
   }
+  const nameOf = lineupNameIndex(lineup);
   const openPlayer = (pid, sideKey) => {
     const idx = activeIndex.get(`${sideKey}:${pid}`);
-    if (idx != null) openPlayerMatchModal(activePlayers, idx, shots);
+    if (idx != null) openPlayerMatchModal(activePlayers, idx, shots, nameOf);
   };
 
   // 1. Pitch Card
@@ -1037,14 +1686,23 @@ function renderLineupsPanel(lineup, {
         row.addEventListener('click', () => openPlayer(pid, sideKey));
         row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
         const main = el('span', 'lineup-row__name');
-        main.appendChild(document.createTextNode(name || '–'));
+        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
         const posCode = playerPosCode(posId);
         if (posCode) main.appendChild(el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)));
         appendEventIcons(main, goals, assists);
-        row.appendChild(main);
+        appendLineupFlags(main, p);
+        const ext = lineupExt(p);
+        const replaced = ext.for ? nameOf.get(ext.for) : null;
+        if (replaced) {
+          const stack = el('span', 'lineup-row__stack');
+          stack.append(main, el('span', 'lineup-row__for', t('match.lineups.forName', { name: pitchPlayerName(replaced) })));
+          row.appendChild(stack);
+        } else {
+          row.appendChild(main);
+        }
         const metaCols = el('span', 'lineup-row__meta');
         const subIn = el('span', 'lineup-row__subin');
-        subIn.append(_lineupIcon('subIn'), document.createTextNode(`${mins}'`));
+        subIn.append(_lineupIcon('subIn'), document.createTextNode(`${ext.on ?? (90 - mins)}'`));
         metaCols.appendChild(subIn);
         row.appendChild(metaCols);
         row.appendChild(
@@ -1077,7 +1735,7 @@ function renderLineupsPanel(lineup, {
         const row = el('div', 'lineup-row lineup-row--bench');
         row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
         const main = el('span', 'lineup-row__name');
-        main.appendChild(document.createTextNode(name || '–'));
+        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
         row.appendChild(main);
         const posCode = playerPosCode(posId);
         row.appendChild(posCode ? el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)) : el('span', ''));
@@ -1114,8 +1772,9 @@ function renderLineupsPanel(lineup, {
         row.addEventListener('click', () => openPlayer(pid, sideKey));
         row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
         const main = el('span', 'lineup-row__name');
-        main.appendChild(document.createTextNode(name || '–'));
+        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
         appendEventIcons(main, goals, assists);
+        appendLineupFlags(main, p);
         row.appendChild(main);
         const metaCols = el('span', 'lineup-row__meta');
         if (mins != null && mins > 0) metaCols.appendChild(el('span', 'lineup-row__mins', `${mins}'`));
@@ -1153,5 +1812,15 @@ if (typeof module !== 'undefined') {
     pitchMetricPill,
     playerPosCode,
     shotsForPlayer,
+    lineupExt,
+    lineupOffMinute,
+    lineupCardKind,
+    playerMatchStatGroups,
+    playerEventLine,
+    playerDerivedStats,
+    seasonPercentile,
+    seasonPercentileRows,
+    lineupMatchEvents,
+    playerMatchBests,
   };
 }

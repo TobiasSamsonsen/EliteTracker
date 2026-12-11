@@ -1880,6 +1880,36 @@ def lineups_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
     return {"season": season, "league": "eliteserien", "matches": season_matches}
 
 
+# Season sums from the lineup rows' format-2 enrichment (``pitchapi.parse_lineups``).
+# Pairs sum both parts; ``m`` counts the minutes the stats cover.
+_PLAYER_EXT_SUMS = ("tch", "box", "kp", "bcc", "ft", "sh", "sot", "tkl", "int", "rec", "clr", "blk",
+                    "dpast", "dw", "dl", "fls", "fld", "sav", "gc", "err", "dsp")
+_PLAYER_EXT_PAIRS = ("pas", "lb", "drb", "aer", "gdw")
+
+
+def _add_player_ext(t: dict[str, Any], ext: dict[str, Any], mins: int) -> None:
+    e = t.setdefault("ext", {"m": 0, "yc": 0, "rc": 0, "capt": 0, "gpr": 0.0})
+    e["yc"] += len(ext.get("y") or [])
+    e["rc"] += 1 if ext.get("r") else 0
+    e["capt"] += 1 if ext.get("c") else 0
+    st = ext.get("s")
+    if not isinstance(st, dict) or not st:
+        return
+    e["m"] += mins
+    for key in _PLAYER_EXT_SUMS:
+        val = st.get(key)
+        if isinstance(val, (int, float)):
+            e[key] = e.get(key, 0) + val
+    for key in _PLAYER_EXT_PAIRS:
+        val = st.get(key)
+        if isinstance(val, list) and len(val) == 2 and all(isinstance(v, (int, float)) for v in val):
+            pair = e.setdefault(key, [0, 0])
+            pair[0] += val[0]
+            pair[1] += val[1]
+    if isinstance(st.get("gpr"), (int, float)):
+        e["gpr"] = round(e["gpr"] + st["gpr"], 2)
+
+
 def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
     """Per-season Eliteserien player impact & usual-strength leaderboard."""
     from elitetracker.model.player_strength import replay_player_strength
@@ -1899,15 +1929,18 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
         ld = lineups[m.match_id]
         hid, aid = team_ids(m)
         for side, tid in (("home", hid), ("away", aid)):
-            for row in (ld.get(side) or {}).get("starters", []) + (ld.get(side) or {}).get("subs", []):
-                pid, name, pos_id, _, rating, mins, goals, assists, xg, xa, vaep, xt = row
+            sd = ld.get(side) or {}
+            n_start = len(sd.get("starters", []))
+            for i, row in enumerate(sd.get("starters", []) + sd.get("subs", [])):
+                pid, name, pos_id, _, rating, mins, goals, assists, xg, xa, vaep, xt = row[:12]
                 if not pid or not mins or mins <= 0:
                     continue
+                ext = row[12] if len(row) > 12 and isinstance(row[12], dict) else None
                 t = totals.setdefault(pid, {
                     "id": pid, "name": name or pid, "team_id": tid,
                     "is_gk": pos_id in (0, 11), "apps": 0, "mins": 0,
                     "goals": 0, "assists": 0, "xg": 0.0, "xa": 0.0,
-                    "vaep": 0.0, "xt": 0.0,
+                    "vaep": 0.0, "xt": 0.0, "starts": 0,
                 })
                 t["name"] = name or t["name"]
                 t["team_id"] = tid
@@ -1919,7 +1952,19 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
                 t["xa"] += float(xa or 0.0)
                 t["vaep"] += float(vaep or 0.0)
                 t["xt"] += float(xt or 0.0)
+                if i < n_start:
+                    t["starts"] += 1
+                if ext is not None:
+                    _add_player_ext(t, ext, int(mins))
+                # Form: the last ten matches as [rating, opponent], oldest first.
+                form = t.setdefault("form", [])
+                form.append([rating, aid if side == "home" else hid])
+                del form[:-10]
 
+    from elitetracker.sources.pitchapi import PLAYER_INFO_PATH
+
+    info_path = Path(root).parent / PLAYER_INFO_PATH.name
+    info = json.loads(info_path.read_text(encoding="utf-8")) if info_path.exists() else {}
     players_list = []
     for pid, t in totals.items():
         u = usual_table.get(pid) or {}
@@ -1940,6 +1985,10 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
             "vaep90": u.get("vaep90"),
             "xt90": u.get("xt90"),
             "composite": u.get("composite", 0.0),
+            "starts": t["starts"],
+            "form": t.get("form", []),
+            **({"nat": info[pid][1]} if info.get(pid) and info[pid][1] else {}),
+            **({"ext": t["ext"]} if "ext" in t else {}),
         })
     players_list.sort(key=lambda p: (-(p["composite"] if p["composite"] is not None else -99.0), -p["mins"], p["name"]))
     return {"season": season, "league": "eliteserien", "players": players_list}

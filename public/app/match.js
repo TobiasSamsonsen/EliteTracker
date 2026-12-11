@@ -172,7 +172,8 @@ function matchHeader(report, match, played, priced) {
     side.addEventListener('click', () => openTeamView(id, name));
     const crest = teamLogo(id, name, true);
     if (crest) side.appendChild(crest);
-    side.appendChild(el('span', 'match-head__name', name));
+    // A one-word name longer than ten letters gets a smaller size on phones rather than a break inside it.
+    side.appendChild(el('span', `match-head__name${String(name).split(' ').some((w) => w.length > 10) ? ' is-long' : ''}`, name));
     const info = el('span', 'match-head__info');
     const change = changes?.get(`${id}|${match.date}`);
     const shown = change ? change.rating : rating;
@@ -1520,8 +1521,10 @@ function renderMatchView() {
   const buildOverview = (styleCard = null, momentumCard = null) => {
     const main = el('div', 'match-main');
     const side = el('aside', 'match-side');
+    const events = played && matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : [];
     main.append(...[
       matchOddsCard(match, played, priced, report),
+      events.length && !momentumCard ? renderEventTimeline(events, { homeName, awayName, homeColor, awayColor }) : null,
       played ? momentumCard : null,
       styleCard,
       matchCompareCard(report, match, played),
@@ -1664,9 +1667,17 @@ function renderMatchView() {
       })
       : null;
     momentumCard = (played && matchExt?.momentum && typeof renderMomentumWave === 'function')
-      ? renderMomentumWave(matchExt.momentum, { homeName, awayName, homeColor, awayColor, shots: matchExt.shots })
+      ? renderMomentumWave(matchExt.momentum, {
+        homeName, awayName, homeColor, awayColor, shots: matchExt.shots,
+        events: matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : null,
+      })
       : null;
 
+    if (played && matchLin && typeof lineupMatchEvents === 'function') {
+      header.querySelector('.match-scorers')?.remove();
+      const scorers = renderScorerLines(lineupMatchEvents(matchLin));
+      if (scorers) header.appendChild(scorers);
+    }
     const tabs = [...baseTabs];
     if (played && matchLin) tabs.push(['lineups', t('match.tab.lineups')]);
     if (played && matchExt) tabs.push(['stats', t('match.tab.stats')]);
