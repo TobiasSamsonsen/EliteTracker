@@ -2286,6 +2286,41 @@ same at Norsk Tipping's fitted prices (`benchmark.norsk_tipping_shape`,
 `reprice`); the scores against the close keep 2016+. Nothing the model
 publishes changes, so no version bump.
 
+**Norsk Tipping betting rules, full sweep (11 December 2026, elo-v20.0; no change).**
+Which edges to back at NT's fitted prices (the close recut to NT's shape, as
+the value test), Eliteserien xG matches 2021-2026 (1,376), flat units, one bet
+a match (the best edge inside the rule). 11,550 rules: the model's chance
+shrunk toward the market's (lam 1 / 0.75 / 0.5 / 0.35 / 0.25), minimum edge
+0-30 %, maximum edge 5 %-none, the outcomes allowed (all seven subsets of
+H/D/A) and a price band; a rule must bet 15 times a season.
+`experiments/improvements/nt_strategy.py [family]` prints all of this.
+- Under v20 the site's rules: edge >= 3 % 743 bets, flat +4.3 % (t +0.72),
+  Kelly x2.60; 3-15 % -6.5 % (t -1.05); >= 15 % +24.2 % (t +1.98) (v19: +3.8 /
+  -5.0 / +14.5 %).
+- In sample the best rule is +92 units (+29.7 %, t +3.11): lam 0.5, edge
+  0-10 %, away only. The top ten all back outsiders (away or draw+away, price
+  2-7); home-only and draw-only rules never earn. The best per knob: lam 0.5-1
+  alike, minimum edge 0-8 % alike, outcomes A / DA / HA / HDA alike, prices
+  under 2.5 bad.
+- **Out of sample the full grid adds nothing.** Walk-forward (pick on the
+  seasons before, bet the next, 2022-26): +2.8 % (t +0.39), +13 units, against
+  the site rule's +7.6 % (+46 units) on the same seasons; the pick changes
+  every season. Leave one season out: +7.2 % (t +0.91) against +4.3 %.
+- Smaller families, the same two checks (walk-forward / leave-one-out, site
+  rule +46.3 / +31.6 units):
+  minimum edge only +48.2 / +62.8 units (+8.8 % t +1.22 / +11.9 % t +1.60);
+  edge band +21.4 / +56.9; minimum edge + outcomes +38.2 / +55.7; minimum edge
+  + lam +23.5 / +57.0; minimum edge + price +29.7 / +52.0. Only the minimum
+  edge picks steadily (6-8 % in every leave-one-out split, 2025-26
+  walk-forward); nothing reaches t 2.
+- Real NT prices (119 matches): edge >= 3 % 52 bets -6.5 %; edge >= 15 % 21
+  bets +24.5 % (t +0.65); the in-sample best 19 bets -56.1 %.
+- **Verdict:** no betting rule beats "back the best edge above a few percent"
+  out of sample. A minimum edge of 6-8 % instead of 3 % is the one cut that
+  holds in both checks (+12 to +17 units over 2022-26) but not at t 2; the
+  outsider tilt is the in-sample story and does not carry. The site's value
+  test is unchanged.
+
 ### Scrapers (phase 2): nothing added (passive parsing came later: see "IMPROVEMENTS.md, checked item by item")
 
 Re-tested on elo-v13.0 with the local match extras (Eliteserien 2020-2026,
