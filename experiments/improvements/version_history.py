@@ -38,12 +38,13 @@ from pathlib import Path
 FIRST, LAST = 2016, 2025
 # Release dates, from PROJECT_STATUS.md's "Model versions" table (minor
 # releases that left the match odds alone are not scored).
+RENAMED = {"elo-v1": "v1.0", "elo-v2": "v1.1", "elo-v3": "v1.2", "elo-v5": "v1.3", "elo-v6": "v1.4", "elo-v7": "v2.0", "elo-v8": "v2.1", "elo-v9": "v2.2", "elo-v10": "v2.3", "elo-v11": "v3.0", "elo-v11.1": "v3.1", "elo-v12.0": "v3.2", "elo-v12.1": "v3.3", "elo-v12.2": "v3.4", "elo-v13.0": "v4.0", "elo-v14.0": "v5.0", "elo-v15.0": "v5.1", "elo-v16.0": "v5.2", "elo-v16.1": "v5.3", "elo-v17.0": "v5.4", "elo-v18.0": "v6.0", "elo-v19.0": "v7.0", "elo-v19.1": "v7.1", "elo-v20.0": "v8.0", "v8.1": "v8.1"}
 RELEASED = {
     "elo-v1": "2026-08-09", "elo-v2": "2026-08-09", "elo-v3": "2026-08-09", "elo-v5": "2026-08-27",
     "elo-v6": "2026-08-29", "elo-v7": "2026-09-11", "elo-v8": "2026-09-13", "elo-v9": "2026-09-13",
     "elo-v10": "2026-09-16", "elo-v11": "2026-09-16", "elo-v11.1": "2026-09-16", "elo-v12.0": "2026-09-25",
     "elo-v13.0": "2026-10-16", "elo-v14.0": "2026-10-16", "elo-v15.0": "2026-10-17", "elo-v16.0": "2026-10-17", "elo-v17.0": "2026-11-21",
-    "elo-v18.0": "2026-11-22", "elo-v19.0": "2026-11-26",
+    "elo-v18.0": "2026-11-22", "elo-v19.0": "2026-11-26", "elo-v20.0": "2026-12-11", "v8.1": "2026-12-11",
 }
 
 
@@ -147,6 +148,9 @@ def predict(out_path: str) -> None:
             if _accepts(B.shipped_cards, "reds"):
                 # elo-v19.0 on: the red cards' man advantage in the goals model's update.
                 kwargs["reds"] = P.red_table()
+            if _accepts(B.shipped_cards, "threat"):
+                # elo-v20.0 on: PitchAPI's xT in the goals model's shot signal.
+                kwargs["threat"] = P.threat_table()
             _, card = B.shipped_cards(slices, seeds, score_from_season=FIRST, **kwargs)
             for mid, (odds, _) in card.predictions.items():
                 keep(mid, odds, season_of[mid])
@@ -213,7 +217,7 @@ def combine(in_dir: str, out_path: str) -> None:
     from elitetracker.pipeline import load_slices, shot_table
 
     runs = sorted((json.loads(p.read_text(encoding="utf-8")) for p in Path(in_dir).glob("*.json")),
-                  key=lambda r: [int(x) for x in r["version"].removeprefix("elo-v").split(".")])
+                  key=lambda r: [int(x) for x in r["version"].removeprefix("elo-v").removeprefix("v").split(".")])
     slices = load_slices()
     meta = {m.match_id: (s.league, s.season, outcome_of(m), m) for s in slices for m in s.matches
             if m.played and FIRST <= s.season <= LAST}
@@ -245,7 +249,10 @@ def combine(in_dir: str, out_path: str) -> None:
         (xg_ll, _, _), xg_lls = score(run["odds"], xg)
         (es_xg_ll, _, _), _ = score(run["odds"], es_xg)
         (pr_ll, _, _), _ = score(run["odds"], priced) if priced else ((None, None, None), None)
-        row = {"version": run["version"], "released": RELEASED.get(run["version"]), "log_loss": round(ll, 5), "brier": round(brier, 5), "rps": round(rps, 5),
+        # Renumbered in December 2026 (PROJECT_STATUS.md, "Model versions"): a
+        # release's own code still names itself elo-vN.
+        row = {"version": RENAMED.get(run["version"], run["version"]), "was": run["version"],
+               "released": RELEASED.get(run["version"]), "log_loss": round(ll, 5), "brier": round(brier, 5), "rps": round(rps, 5),
                "log_loss_eliteserien": round(es_ll, 5), "log_loss_xg": round(xg_ll, 5), "log_loss_eliteserien_xg": round(es_xg_ll, 5),
                "log_loss_priced": round(pr_ll, 5) if pr_ll is not None else None}
         if previous:

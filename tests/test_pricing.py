@@ -92,7 +92,9 @@ def golden() -> dict:
                      "0-0": page_grid[0][0], "1-1": page_grid[1][1]},
             "blend": {"gap": 110, "weight": 0.25, "odds": odds(page_blend),
                       "1-1": cells[(1, 1)], "1-0": cells[(1, 0)], "2-1": cells[(2, 1)]},
-            "pressure": [[d, left, 0.8, pressure(d, left, 0.8)] for d, left in ((0, 3), (4, 3), (6, 10))],
+            "pressure": [[d, left, tau, power, pressure(d, left, tau, power)]
+                         for d, left, tau, power in ((0, 3, 0.2, 0.25), (2, 3, 0.2, 0.25), (4, 3, 0.8, 1.0),
+                                                     (6, 10, 0.8, 1.0))],
             # A published match with table stakes (Pi diff 0.4): the Elo gap and the goal rates both move.
             "stakes": stakes_case(page),
         },

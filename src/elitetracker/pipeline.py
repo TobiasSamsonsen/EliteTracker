@@ -304,6 +304,20 @@ def red_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
 
 
 @functools.cache
+def threat_table(root: Path = NORMALIZED_DIR) -> dict[str, tuple[float, float]]:
+    """match_id -> (home_xt, away_xt), PitchAPI's expected threat from
+    `data/match_extras.json`, for the goals model (elo-v20.0, `ADConfig.xt_weight`)."""
+    from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, load_match_extras
+
+    out: dict[str, tuple[float, float]] = {}
+    for match_id, entry in load_match_extras(Path(root).parent / MATCH_EXTRAS_PATH.name)["matches"].items():
+        pair = (entry.get("advanced") or {}).get("xt")
+        if pair and pair[0] is not None and pair[1] is not None:
+            out[match_id] = (max(0.0, float(pair[0])), max(0.0, float(pair[1])))
+    return out
+
+
+@functools.cache
 def referee_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
     """match_id -> {referee, yellow, red, fouls} from `data/referees.json`."""
     return load_referees(_referees_path(root)).get("matches", {})
@@ -388,7 +402,7 @@ def prior_attack_defence(root: Path, season: int) -> AttackDefence:
     """
     slices = load_slices(root)
     return AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                     reds=red_table(root)).replay(
+                                     reds=red_table(root), threat=threat_table(root)).replay(
         [match for slice_ in slices if slice_.season < season for match in slice_.matches]
     )
 
@@ -400,7 +414,7 @@ def season_end_rates(root: Path) -> dict[tuple[str, int], list[tuple[float, floa
     `defence`). Every season is replayed once, in order."""
     slices = load_slices(root)
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                   reds=red_table(root))
+                                   reds=red_table(root), threat=threat_table(root))
     rates: dict[tuple[str, int], list[tuple[float, float]]] = {}
     for season in available_seasons(root):
         ad.replay([match for slice_ in slices if slice_.season == season for match in slice_.matches])
@@ -464,7 +478,7 @@ def attack_trend(slug: str, season: int, root: Path = NORMALIZED_DIR) -> dict[st
 
 def reload_inputs() -> None:
     """Forget every input read so far: the next read takes the files as they are now."""
-    for loader in (load_slices, shot_table, raw_shot_table, referee_table, stakes_table, market_values,
+    for loader in (load_slices, shot_table, threat_table, raw_shot_table, referee_table, stakes_table, market_values,
                    prior_attack_defence, season_end_rates, first_xg_seasons, match_performance):
         loader.cache_clear()
 
@@ -526,6 +540,12 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
     records += [
         {"match_id": match_id, "xg": values}
         for match_id, values in sorted(load_xg(_xg_path(root)).get("matches", {}).items())
+        if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
+    ]
+    # xT (elo-v20.0) the same way: it can land after the match's xG.
+    records += [
+        {"match_id": match_id, "xt": values}
+        for match_id, values in sorted(threat_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
     extras.append(repr(available_seasons(root)))
@@ -702,7 +722,9 @@ def build_report(
             # The table-stakes term in the run-in (model.stakes): rating points
             # and log goals per unit of pressure difference, from `from` played.
             "stakes": {"elo": table_stakes.STAKES_ELO, "goals": table_stakes.STAKES_GOALS,
-                       "tau": table_stakes.STAKES_TAU, "from": table_stakes.STAKES_FROM},
+                       "tau": table_stakes.STAKES_TAU, "power": table_stakes.STAKES_POWER,
+                       "last_rounds": table_stakes.STAKES_LAST_ROUNDS, "last_boost": table_stakes.STAKES_LAST_BOOST,
+                       "from": table_stakes.STAKES_FROM},
             "matches_played": projection.matches_played,
             "matches_remaining": projection.matches_remaining,
             # Median points per finishing position: the expected points threshold
@@ -746,7 +768,7 @@ def build_report(
                                       stakes=table_stakes.fixture_gaps(matches, lines)),
         "results": _results_payload(matches, pre_match, era, shots=shots,
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
-                                    match_extras=match_extras_table(root)),
+                                    match_extras=match_extras_table(root), match_events=match_events_table(root)),
         "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
@@ -1657,12 +1679,18 @@ def rerate_payload(
             "reference": reference,
         }
     played = []
+    # The goals model's own shot signal (penalty-weighted xG with xT blended in,
+    # elo-v20.0) rides along: it never depends on the score, so a what-if keeps it.
+    signals = start.copy()
     for match in sorted((m for m in matches if m.played), key=Match.sort_key):
         shot = shots.get(match.match_id) or ()
+        signal = signals.shot_signal(match)
+        signals._count_threat(match)
         played.append([
             match.match_id, *team_ids(match), match.home_goals, match.away_goals,
             shot[0] if len(shot) >= 2 else None, shot[1] if len(shot) >= 2 else None,
             shot[2] if len(shot) >= 4 else None, shot[3] if len(shot) >= 4 else None,
+            round(signal[0], 6) if signal else None, round(signal[1], 6) if signal else None,
         ])
     return {
         "league": slug,
@@ -1689,17 +1717,22 @@ def _results_payload(
     refs: dict[str, dict[str, Any]] | None = None,
     raw_shots: dict[str, list[list[Any]]] | None = None,
     match_extras: dict[str, dict[str, Any]] | None = None,
+    match_events: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Played results; `shots` (`shot_table`) adds each match's xG where known,
     `refs` adds card counts, `raw_shots` adds WPA `shot_swing` and `low_xg_goals`,
-    and `match_extras` adds `momentum_drama`."""
-    from elitetracker.model.excitement import match_shot_drama, momentum_drama_score
+    `match_extras` adds `momentum_drama`, and `match_events` the cards and the
+    comeback of a match without shots. `fill` carries the expected value of each
+    excitement part the match lacks (`excitement.missing_fill`), which the
+    browser's scorer uses in place of its fixed baselines."""
+    from elitetracker.model.excitement import events_inputs, match_shot_drama, missing_fill, momentum_drama_score
 
     pre_match = pre_match or {}
     shots_of = shots or {}
     refs_of = refs or {}
     raw_shots_of = raw_shots or {}
     extras_of = match_extras or {}
+    events_of = match_events or {}
     config = config or EloConfig()
     payload = []
     for match in matches:
@@ -1746,8 +1779,30 @@ def _results_payload(
         )
         if mom_drama is not None:
             result["momentum_drama"] = mom_drama
+        if "shot_swing" not in result:
+            ev_cards, ev_comeback, _ = events_inputs(events_of.get(match.match_id))
+            if "cards" not in result and ev_cards is not None:
+                result["cards"] = list(ev_cards)
+            if ev_comeback is not None:
+                result["comeback"] = round(ev_comeback[0], 3)
+        fill = missing_fill(
+            match.home_goals, match.away_goals, xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
+            cards=result.get("cards"), shot_swing=result.get("shot_swing"), low_xg_goals=result.get("low_xg_goals"),
+            comeback=result.get("comeback"), momentum_drama=result.get("momentum_drama"),
+        )
+        if fill:
+            result["fill"] = fill
         payload.append(result)
     return payload
+
+
+def match_events_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
+    """match_id -> goal order and cards (``data/match_events.json``) for the
+    matches without shot data; display only (the excitement scoring)."""
+    from elitetracker.sources.fotmob import MATCH_EVENTS_PATH, load_match_events
+
+    path = Path(root).parent / MATCH_EVENTS_PATH.name
+    return load_match_events(path).get("matches", {}) if path.exists() else {}
 
 
 def match_extras_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
@@ -2141,6 +2196,7 @@ def match_performance(root: Path = NORMALIZED_DIR) -> dict[str, MatchPerformance
         playoffs=playoffs,
         goals=goals,
         reds=reds,
+        threat=threat_table(root),
     )
     # Each match's rating change, Elo's own expectation and the config it was rated with.
     rated: dict[str, tuple[float, float, EloConfig]] = {}

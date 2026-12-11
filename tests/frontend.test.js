@@ -807,7 +807,7 @@ test('each calibration panel takes the same range on both axes, out to the next 
 test('the version history measures each version against base rates and labels it short', () => {
   assert.ok(Math.abs(versionSkill(1.0, 1.0620) - (100 * (1 - 1 / 1.062))) < 1e-12);
   assert.equal(versionSkill(1.062, 1.062), 0);
-  assert.deepEqual(['elo-v1', 'elo-v11.1', 'elo-v12.0', 'elo-v15.0'].map(versionShort), ['v1', 'v11.1', 'v12', 'v15']);
+  assert.deepEqual(['v1.0', 'v3.1', 'v8.0', 'v8.1', 'elo-v12.0'].map(versionShort), ['v1', 'v3.1', 'v8', 'v8.1', 'v12']);
 });
 
 test('every version-history string exists in both languages', () => {
@@ -826,9 +826,8 @@ test('every version-history string exists in both languages', () => {
     'versions.fact.xg', 'versions.fact.xgText', 'versions.fact.xgMarketTitle', 'versions.fact.xgMarket',
     'versions.tipStep', 'versions.tipStepNoT', 'versions.note', 'versions.fact.skill', 'versions.fact.skillText',
     'versions.fact.step', 'versions.fact.stepText', 'versions.fact.stepTextNoT', 'versions.fact.gap', 'versions.fact.gapText',
-    ...['elo-v1', 'elo-v2', 'elo-v3', 'elo-v5', 'elo-v6', 'elo-v7', 'elo-v8', 'elo-v9', 'elo-v10', 'elo-v11',
-      'elo-v11.1', 'elo-v12.0', 'elo-v13.0', 'elo-v14.0', 'elo-v15.0', 'elo-v16.0', 'elo-v16.1', 'elo-v17.0',
-      'elo-v18.0', 'elo-v19.0'].map((v) => `versions.v.${v}`),
+    ...['v1.0', 'v1.1', 'v1.2', 'v1.3', 'v1.4', 'v2.0', 'v2.1', 'v2.2', 'v2.3', 'v3.0', 'v3.1', 'v3.2',
+      'v4.0', 'v5.0', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v6.0', 'v7.0', 'v8.0', 'v8.1'].map((v) => `versions.v.${v}`),
   ]);
 });
 
@@ -891,7 +890,7 @@ test('the model page prices a match carrying table stakes the way pricing does',
 });
 
 test('the model page weighs table stakes the way model.stakes does', () => {
-  for (const [d, left, tau, p] of GOLDEN.page.pressure) near(pageMath.pressure(d, left, tau), p);
+  for (const [d, left, tau, power, p] of GOLDEN.page.pressure) near(pageMath.pressure(d, left, tau, power), p);
 });
 
 const ELITE_BANDS = [

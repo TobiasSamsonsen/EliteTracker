@@ -156,7 +156,7 @@ function rerateSeason(rerate, changed, appended) {
     if (list.length > size) list.shift();
   };
   for (const row of rerate.matches.concat(appended || [])) {
-    const [id, home, away, , , homeXg, awayXg, homeXgot, awayXgot] = row;
+    const [id, home, away, , , homeXg, awayXg, homeXgot, awayXgot, homeSignal, awaySignal] = row;
     const [homeGoals, awayGoals] = (changed && changed.get(id)) || [row[3], row[4]];
     [elo[home], elo[away]] = eloPair(elo[home], elo[away], homeGoals, awayGoals, eloCfg, homeXg, awayXg);
 
@@ -168,8 +168,11 @@ function rerateSeason(rerate, changed, appended) {
     let step = cfg.k;
     if (shots && cfg.alpha !== 0) {
       const useTarget = cfg.signal === 'xgot' && homeXgot != null;
-      observedHome = (1 - cfg.alpha) * homeGoals + cfg.alpha * (useTarget ? homeXgot : homeXg);
-      observedAway = (1 - cfg.alpha) * awayGoals + cfg.alpha * (useTarget ? awayXgot : awayXg);
+      // The report's own signal where it has one (penalty-weighted xG with xT, elo-v20.0).
+      const signalHome = homeSignal != null ? homeSignal : (useTarget ? homeXgot : homeXg);
+      const signalAway = awaySignal != null ? awaySignal : (useTarget ? awayXgot : awayXg);
+      observedHome = (1 - cfg.alpha) * homeGoals + cfg.alpha * signalHome;
+      observedAway = (1 - cfg.alpha) * awayGoals + cfg.alpha * signalAway;
       step = cfg.k_shots || cfg.k;
     }
     const homeSurprise = Math.max(-cfg.cap, Math.min(cfg.cap, observedHome - lam));

@@ -37,7 +37,7 @@ from elitetracker.model.attack_defence import GOAL_CAP, AttackDefence, scoreline
 from elitetracker.model.career import team_ids
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.pricing import blend_weight, elo_odds, goal_rates
-from elitetracker.model.stakes import STAKES_FROM, run_pressures
+from elitetracker.model.stakes import STAKES_FROM, boost as stakes_boost, run_pressures
 from elitetracker.model.table import TableRow, table_from_matches
 from elitetracker.normalize.matches import Match
 from elitetracker.normalize.standings import POINTS_FOR_DRAW, POINTS_FOR_WIN
@@ -200,7 +200,7 @@ for _code, _cells in enumerate(_BY_OUTCOME):
 _FACTORIAL = np.array([math.factorial(n) for n in range(GOAL_CAP + 1)], dtype=float)
 # The pressure differences a run-in fixture's odds are worked out at; a run's
 # odds are interpolated between them (the odds are smooth in it).
-STAKES_GAPS = np.linspace(-1.0, 1.0, 21)
+STAKES_GAPS = np.linspace(-2.0, 2.0, 41)  # B (P_home - P_away): B up to 2 in the last rounds
 
 
 @dataclass
@@ -511,8 +511,10 @@ def simulate_season(
         members = fixtures.stakes[rows_in]
         # The clubs playing that day, and where each fixture's two sides sit among them.
         clubs = np.unique(np.concatenate([home[members], away[members]]))
+        lift = np.array([stakes_boost(int(min(rounds - done[h], rounds - done[a])))
+                         for h, a in zip(home[members], away[members])])
         run_in_days.append((members, rows_in, rounds - done, int(np.searchsorted(sorted_days, date)), clubs,
-                            np.searchsorted(clubs, home[members]), np.searchsorted(clubs, away[members])))
+                            np.searchsorted(clubs, home[members]), np.searchsorted(clubs, away[members]), lift))
     gap_step = STAKES_GAPS[1] - STAKES_GAPS[0]
 
     rng = np.random.default_rng(config.seed)
@@ -558,14 +560,14 @@ def simulate_season(
             # int32: the pressure's arithmetic runs twice as fast as on int64.
             table_points = np.tile(base_points.astype(np.int32), (runs, 1))
             walked = 0
-            for members, rows_in, left, upto, clubs, home_at, away_at in run_in_days:
+            for members, rows_in, left, upto, clubs, home_at, away_at, lift in run_in_days:
                 if upto > walked:
                     block = by_day[walked:upto]
                     table_points += to_clubs(home_points[outcome[:, block]], at_home[block]) \
                         + to_clubs(away_points[outcome[:, block]], away_side[block])
                     walked = upto
                 pressure = run_pressures(table_points, left, cuts, clubs)
-                gap = pressure[:, home_at] - pressure[:, away_at]
+                gap = (pressure[:, home_at] - pressure[:, away_at]) * lift
                 # Linear interpolation between the odds at STAKES_GAPS.
                 position = (gap - STAKES_GAPS[0]) / gap_step
                 below = np.minimum(position.astype(np.intp), len(STAKES_GAPS) - 2)

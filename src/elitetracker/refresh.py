@@ -45,11 +45,13 @@ from elitetracker.pipeline import (
 )
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
-    LEAGUES, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_upcoming_referees, update_xg,
+    LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
+    update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
 )
+from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, update_match_extras
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -319,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     pitch_key = pitchapi.api_key()
     pitch_added = 0
     upcoming_fetch = None
+    pitch_season = None
     if pitch_key:
         try:
             pitch_season = pitchapi.fetch_season_matches(season, key=pitch_key)
@@ -340,6 +343,22 @@ def main(argv: list[str] | None = None) -> int:
                 season_matches=pitch_season,
             )
     added = pitch_added + update_xg(eliteserien_matches)
+    # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
+    # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,
+    # the model reads plain xG for those matches.
+    extras = update_match_extras(eliteserien_matches, season, args.root.parent / MATCH_EXTRAS_PATH.name,
+                                 key=pitch_key, season_matches=pitch_season)
+    if extras:
+        print(f"PitchAPI extras: {extras} new match(es) recorded")
+    # Goal order and cards for OBOS-ligaen's newly played matches (display only:
+    # the excitement scoring of matches without shot data), one match page each.
+    try:
+        events = update_match_events(load_matches(args.root / f"obosligaen_{season}_matches.json"),
+                                     args.root.parent / MATCH_EVENTS_PATH.name)
+        if events:
+            print(f"OBOS match events: {events} new match(es) recorded")
+    except FileNotFoundError:
+        pass
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default

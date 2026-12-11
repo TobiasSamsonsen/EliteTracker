@@ -60,6 +60,7 @@ from elitetracker.normalize.matches import Match
 GOAL_CAP = 8  # P(9+) is under 1e-4 at Norwegian scoring rates; the grid is renormalised
 OUTCOME_BLEND = 0.25  # weight on the Elo odds when the two models' outcome odds are blended
 KEEPING_LEAGUE_ROWS = 240  # the division's last club matches with xG on target that keeping is set against
+XT_SCALE_MIN = 60  # matches with both xG and xT before xT's scale is trusted (`ADConfig.xt_weight`)
 
 
 @dataclass(frozen=True)
@@ -158,6 +159,15 @@ class ADConfig:
     # +0.15 / -0.89, walk-forward ~0. Shipped on the owner's call; see
     # PROJECT_STATUS.md, "Red cards". 0 is elo-v18.0.
     man_advantage: float = 0.25
+    # elo-v20.0: PitchAPI's expected threat (xT) in the xG the ratings learn
+    # from, Eliteserien 2021 on: the shot signal is (1 - xt_weight) * xG +
+    # xt_weight * xT, xT in xG units by the ratio of the two over the
+    # matches before (from the XT_SCALE_MIN-th match with both). Eliteserien
+    # 2021-2026, weights picked out of sample: -0.00293 log loss (t -1.36),
+    # Brier t -1.66, RPS t -1.83; 2022 the one season worse. Shipped at 0.3
+    # on the owner's call; see PROJECT_STATUS.md, "Team stats as separate
+    # signals". 0 is elo-v19.1.
+    xt_weight: float = 0.3
 
     def offseason(self, league: str) -> tuple[float, float]:
         """(season regression, value pull) for one division's offseason pull."""
@@ -271,6 +281,10 @@ class AttackDefence:
     values: dict[int, dict[str, float]] = field(default_factory=dict)
     # match_id -> the home side's man advantage (`man_advantage`), matches with a red card.
     reds: dict[str, float] = field(default_factory=dict)
+    # match_id -> (home_xt, away_xt), PitchAPI's expected threat (`xt_weight`).
+    threat: dict[str, tuple[float, float]] = field(default_factory=dict)
+    # Model xG and xT summed over the matches with both so far, and their count: xT's scale.
+    _threat_sums: list = field(default_factory=lambda: [0.0, 0.0, 0])
     attack: dict[str, float] = field(default_factory=dict)
     defence: dict[str, float] = field(default_factory=dict)
     # Season-level finishing: log(total goals / total xG) per team, carried across seasons.
@@ -290,10 +304,10 @@ class AttackDefence:
 
     @classmethod
     def from_slices(cls, slices: list[SeasonSlice], config: ADConfig | None = None, shots=None,
-                    values=None, reds=None) -> "AttackDefence":
+                    values=None, reds=None, threat=None) -> "AttackDefence":
         divisions = {(s.season, t): s.league for s in slices for m in s.matches for t in team_ids(m)}
         return cls(config=config or ADConfig(), divisions=divisions, shots=dict(shots or {}),
-                   values=dict(values or {}), reds=dict(reds or {}))
+                   values=dict(values or {}), reds=dict(reds or {}), threat=dict(threat or {}))
 
     def replay(self, matches: list[Match]) -> "AttackDefence":
         """Apply every played match in kickoff order; returns self."""
@@ -305,6 +319,7 @@ class AttackDefence:
         """An independent state to replay a different continuation from."""
         return AttackDefence(
             config=self.config, divisions=self.divisions, shots=self.shots, values=self.values, reds=self.reds,
+            threat=self.threat, _threat_sums=list(self._threat_sums),
             attack=dict(self.attack), defence=dict(self.defence), finishing=dict(self.finishing),
             _season_goals=dict(self._season_goals), _season_xg=dict(self._season_xg),
             season=self.season, _played=dict(self._played),
@@ -502,9 +517,25 @@ class AttackDefence:
         cfg = self.config
         if not shots or cfg.alpha == 0.0:
             return goals[0], goals[1], cfg.k
-        signal = shots[2:4] if cfg.signal == "xgot" and len(shots) >= 4 else model_xg(shots)
+        signal = self.shot_signal(match)
         a = cfg.alpha
         return (1 - a) * goals[0] + a * signal[0], (1 - a) * goals[1] + a * signal[1], cfg.k_shots or cfg.k
+
+    def shot_signal(self, match: Match) -> tuple[float, float] | None:
+        """The shot-based signal the ratings learn from (before the goals are
+        blended in): model xG, or xG on target with `signal` "xgot", with xT as
+        `xt_weight` of it once xT's scale is known. None without shot data."""
+        shots = self.shots.get(match.match_id)
+        if not shots:
+            return None
+        cfg = self.config
+        signal = shots[2:4] if cfg.signal == "xgot" and len(shots) >= 4 else model_xg(shots)
+        xt = self.threat.get(match.match_id)
+        sum_xg, sum_xt, n = self._threat_sums
+        if cfg.xt_weight and xt and n >= XT_SCALE_MIN and sum_xt > 0:
+            w, scale = cfg.xt_weight, sum_xg / sum_xt
+            signal = ((1 - w) * signal[0] + w * scale * xt[0], (1 - w) * signal[1] + w * scale * xt[1])
+        return signal
 
     def _early(self, team_id: str) -> float:
         cfg = self.config
@@ -527,6 +558,7 @@ class AttackDefence:
         self.defence[home] -= k_home * away_surprise
         self._played[home] = self._played.get(home, 0) + 1
         self._played[away] = self._played.get(away, 0) + 1
+        self._count_threat(match)
         # Accumulate season-level goals and xG for finishing calculation.
         if cfg.finishing_regression < 1.0:
             shots = self.shots.get(match.match_id)
@@ -537,6 +569,15 @@ class AttackDefence:
                 self._season_goals[away] = self._season_goals.get(away, 0.0) + match.away_goals
                 self._season_xg[away] = self._season_xg.get(away, 0.0) + away_xg
         self._record_keeping(match)
+
+    def _count_threat(self, match: Match) -> None:
+        """Add a match with both xG and xT to xT's scale (after it is observed)."""
+        xt, shots = self.threat.get(match.match_id), self.shots.get(match.match_id)
+        if xt and shots:
+            xg = model_xg(shots)
+            self._threat_sums[0] += xg[0] + xg[1]
+            self._threat_sums[1] += xt[0] + xt[1]
+            self._threat_sums[2] += 1
 
     def _record_keeping(self, match: Match) -> None:
         """After a match with xG: each side's division, and where there is xG

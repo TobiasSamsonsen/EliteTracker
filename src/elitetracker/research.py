@@ -27,7 +27,7 @@ from elitetracker.model import benchmark
 from elitetracker.model.backtest import Scorecard, paired, reliability, restrict, shipped_cards
 from elitetracker.pipeline import (
     NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, red_table, seed_ratings, shot_table,
-    stakes_table,
+    stakes_table, threat_table,
 )
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
@@ -427,7 +427,7 @@ def market_comparison(score_from: int) -> int:
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shot_table(),
                                  values=market_values(), league="eliteserien", stakes=stakes_table(),
-                                 playoffs=playoff_played(), reds=red_table())
+                                 playoffs=playoff_played(), reds=red_table(), threat=threat_table())
     matches = [m for s in slices for m in s.matches
                if s.league == "eliteserien" and int(m.date[:4]) >= score_from]
     prices = benchmark.load_prices()
@@ -465,6 +465,10 @@ VERSIONS_PATH = Path("data/model_versions.json")
 # The calibration view's betting: from 2021, the first season with a year of
 # xG behind the ratings, and edges split at 15 % (PROJECT_STATUS.md, 1.13).
 BETTING_FROM = 2021
+# The value test backs the best edge of at least MIN_EDGE; SMALL_EDGE splits small
+# edges from large. 6 % from the Norsk Tipping rule sweep (December 2026,
+# `experiments/improvements/nt_strategy.py`): the one cut that held out of sample.
+MIN_EDGE = 0.06
 SMALL_EDGE = 0.15
 
 
@@ -494,7 +498,8 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
     scoreline_ids = set(shots) if shots else None
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shots, values=market_values(root),
                                  scorelines=scorelines, scoreline_ids=scoreline_ids, stakes=stakes_table(root),
-                                 playoffs=playoff_played(root), reds=red_table(root))
+                                 playoffs=playoff_played(root), reds=red_table(root),
+                                 threat=threat_table(root))
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     league = {m.match_id: s.league for s in slices for m in s.matches}
     xg_ids = {mid for mid in shipped.losses if mid in shots}
@@ -534,8 +539,9 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
         def run(**edges) -> dict:
             return {key: (round(value, 4) if isinstance(value, float) else value)
                     for key, value in benchmark.kelly(model_es, book_prices, bet_order, **edges).items()}
-        # Edges of 3-15 % against the rest: the small ones earn nothing.
-        return {**run(), "bands": {"small": run(max_edge=SMALL_EDGE), "large": run(min_edge=SMALL_EDGE)}}
+        # Edges of 6-15 % against the rest.
+        return {**run(min_edge=MIN_EDGE), "min_edge": MIN_EDGE,
+                "bands": {"small": run(min_edge=MIN_EDGE, max_edge=SMALL_EDGE), "large": run(min_edge=SMALL_EDGE)}}
 
     kelly = {**staking(prices), "first_season": BETTING_FROM} if bet_order else None
     books = benchmark.load_books()

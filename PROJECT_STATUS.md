@@ -41,15 +41,22 @@ more, but a single outlier result cannot dominate the arrow.
 
 ## 🏷️ Model versions
 
-`MODEL_VERSION` (`model/elo.py`) is `elo-vMAJOR.MINOR`, one bump per release
+`MODEL_VERSION` (`model/elo.py`) is `vMAJOR.MINOR` (`MOD-v8.1` where space is short), one bump per release
 (a deployed change set), never per working step; rejected or unreleased work
 takes no number. A release takes the largest bump any of its changes needs:
 
-- **MAJOR** -- the ratings or the match odds change: a new model term, a refit
-  constant, new data the model reads.
-- **MINOR** -- ratings and match odds unchanged, the season simulation's
-  published chances move: a simulation rule (tiebreak, play-offs, strength
-  shock), the run count, the random stream.
+- **MAJOR** -- the model reads new data: a new source, signal or field.
+- **MINOR** -- any other change to what the model publishes: a model term, a
+  refit constant, a simulation rule (tiebreak, play-offs, strength shock),
+  the run count, the random stream.
+
+Revised in December 2026 (owner's call): until then a new term or refit
+constant that moved the ratings or match odds was MAJOR too, and versions were
+named `elo-vN`. Every version was renumbered under the new rule (new data:
+xG 2.0, OBOS-ligaen xG 3.0, squad values and surfaces 4.0, xG on target 5.0,
+play-off fixtures 6.0, penalty xG 7.0, xT 8.0); the old name is in the first
+column, and code comments, older log entries, archived reports and
+`careers.json` keep it. The kind column is under the old rules.
 - **none** -- nothing the model publishes changes: new fields derived from
   unchanged numbers, presentation, documentation, data parsed but not read.
 
@@ -59,32 +66,34 @@ reports and `careers.json` carry them).
 
 | version | released | commit | kind | what changed |
 |---|---|---|---|---|
-| elo-v1 | 2026-08-09 | 2132d1e | first | seeded from the final tables, Elo replay, match odds, season Monte Carlo |
-| elo-v2 | 2026-08-09 | 32110a7 | major | one continuous replay from 2014 instead of re-seeding every season |
-| elo-v3 | 2026-08-09 | 1d067ec | major | draw model refit, 0.22/250 -> 0.26/375 (ratings unchanged, odds changed) |
+| v1.0 (elo-v1) | 2026-08-09 | 2132d1e | first | seeded from the final tables, Elo replay, match odds, season Monte Carlo |
+| v1.1 (elo-v2) | 2026-08-09 | 32110a7 | major | one continuous replay from 2014 instead of re-seeding every season |
+| v1.2 (elo-v3) | 2026-08-09 | 1d067ec | major | draw model refit, 0.22/250 -> 0.26/375 (ratings unchanged, odds changed) |
 | -- | 2026-08-09 | e827d6b, b07ea7f | minor, not bumped | simulation runs 10,000 -> 200,000 -> 50,000 |
-| elo-v4 | -- | never committed | -- | squad strength (injuries, lineups): investigated and rejected, yet given a number |
-| elo-v5 | 2026-08-27 | 7f27347 | major | home advantage 75 -> 60, cross-season regression, gap-conditioned scorelines |
+| -- (elo-v4) | -- | never committed | -- | squad strength (injuries, lineups): investigated and rejected, yet given a number |
+| v1.3 (elo-v5) | 2026-08-27 | 7f27347 | major | home advantage 75 -> 60, cross-season regression, gap-conditioned scorelines |
 | -- | 2026-08-28 | 5083ab8 | minor, not bumped | rewound views simulated at 10,000 runs |
-| elo-v6 | 2026-08-29 | 9c4ce9f | major | regression per division; seed ladder and regression refit together |
-| elo-v7 | 2026-09-11 | 601437e | major | attack/defence goals model on xG; odds blended 50/50; its grid for scorelines |
-| elo-v8 | 2026-09-13 | 85196ea | major | xG-informed Elo update (alpha 0.45); blend refit to 25/75 |
-| elo-v9 | 2026-09-13 | 64b2928 | major | season-level finishing quality |
-| elo-v10 | 2026-09-16 | 5d77044 | major | era-switched Elo, K 35 and alpha 0.50 from 2022 |
-| elo-v11 | 2026-09-16 | 5d6d5e3 | major | OBOS-ligaen xG from Sofascore; served ratings = the model's; era per match |
-| elo-v11.1 | 2026-09-16 | 1b73aa0 | major, numbered minor | modern K 35 -> 30, alpha 0.50 -> 0.30: every rating moved |
-| elo-v12.0 | 2026-09-25 | 9724223 | major | xG margin in the Elo update, goals-model spread 1.10, strength shock 0.15 |
-| elo-v12.1 | 2026-10-11 | 8e7c30c | minor | head-to-head tiebreak in the table and the simulation |
-| elo-v12.2 | 2026-10-13 | fbbc061 | minor | season simulation on NumPy (a new random stream) |
-| elo-v13.0 | 2026-10-16 | 28e49b1 | major | xG margin signed by xG; exact xG-implied score; squad-value offseason pull; early-season step; strength shock 0.20; surface edge in Eliteserien; play-offs simulated |
-| elo-v14.0 | 2026-10-16 | 3909841 | major | keeping (xG on target, a club's last 45 matches) as the goals model's fourth part, its chances learnt 90 % from xG; the offseason pull per division (OBOS-ligaen 0.75 / 0.3); surface edge 10 -> 20 |
-| elo-v15.0 | 2026-10-17 | adc21db | major | a club relegated into OBOS-ligaen keeps half its distance from the division's mean, toward a target set by its squad value (Elo 75 points per log value, its first use of squad values; the goals model its own value pull) |
-| elo-v16.0 | 2026-10-17 | b571718 | major | the xG margin unclamped and 0.10 -> 0.12; late-season table stakes on the prediction (`model.stakes`), the season simulation reading them from each run's own table |
-| elo-v16.1 | 2026-10-27 | c3dae7e | minor | the prediction's expected points the median of the simulated seasons' points, the mean breaking ties in the order (ratings and match odds unchanged; the backtest is under "xPts and the expected place as medians") |
-| elo-v17.0 | 2026-11-21 | f73c54f | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
-| elo-v18.0 | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
-| elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
-| elo-v19.1 | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
+| v1.4 (elo-v6) | 2026-08-29 | 9c4ce9f | major | regression per division; seed ladder and regression refit together |
+| v2.0 (elo-v7) | 2026-09-11 | 601437e | major | attack/defence goals model on xG; odds blended 50/50; its grid for scorelines |
+| v2.1 (elo-v8) | 2026-09-13 | 85196ea | major | xG-informed Elo update (alpha 0.45); blend refit to 25/75 |
+| v2.2 (elo-v9) | 2026-09-13 | 64b2928 | major | season-level finishing quality |
+| v2.3 (elo-v10) | 2026-09-16 | 5d77044 | major | era-switched Elo, K 35 and alpha 0.50 from 2022 |
+| v3.0 (elo-v11) | 2026-09-16 | 5d6d5e3 | major | OBOS-ligaen xG from Sofascore; served ratings = the model's; era per match |
+| v3.1 (elo-v11.1) | 2026-09-16 | 1b73aa0 | major, numbered minor | modern K 35 -> 30, alpha 0.50 -> 0.30: every rating moved |
+| v3.2 (elo-v12.0) | 2026-09-25 | 9724223 | major | xG margin in the Elo update, goals-model spread 1.10, strength shock 0.15 |
+| v3.3 (elo-v12.1) | 2026-10-11 | 8e7c30c | minor | head-to-head tiebreak in the table and the simulation |
+| v3.4 (elo-v12.2) | 2026-10-13 | fbbc061 | minor | season simulation on NumPy (a new random stream) |
+| v4.0 (elo-v13.0) | 2026-10-16 | 28e49b1 | major | xG margin signed by xG; exact xG-implied score; squad-value offseason pull; early-season step; strength shock 0.20; surface edge in Eliteserien; play-offs simulated |
+| v5.0 (elo-v14.0) | 2026-10-16 | 3909841 | major | keeping (xG on target, a club's last 45 matches) as the goals model's fourth part, its chances learnt 90 % from xG; the offseason pull per division (OBOS-ligaen 0.75 / 0.3); surface edge 10 -> 20 |
+| v5.1 (elo-v15.0) | 2026-10-17 | adc21db | major | a club relegated into OBOS-ligaen keeps half its distance from the division's mean, toward a target set by its squad value (Elo 75 points per log value, its first use of squad values; the goals model its own value pull) |
+| v5.2 (elo-v16.0) | 2026-10-17 | b571718 | major | the xG margin unclamped and 0.10 -> 0.12; late-season table stakes on the prediction (`model.stakes`), the season simulation reading them from each run's own table |
+| v5.3 (elo-v16.1) | 2026-10-27 | c3dae7e | minor | the prediction's expected points the median of the simulated seasons' points, the mean breaking ties in the order (ratings and match odds unchanged; the backtest is under "xPts and the expected place as medians") |
+| v5.4 (elo-v17.0) | 2026-11-21 | f73c54f | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
+| v6.0 (elo-v18.0) | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
+| v7.0 (elo-v19.0) | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
+| v7.1 (elo-v19.1) | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
+| v8.0 (elo-v20.0) | 2026-12-11 | ae6f8cd | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
+| v8.1 | 2026-12-11 | c5f4e86 | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -107,25 +116,25 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 
 | version | log loss, all | better than base rates | Eliteserien | xG seasons | step on the version before (t) |
 |---|---|---|---|---|---|
-| elo-v1 | 1.03505 | 2.5 % | 3.0 % | 3.8 % | -- |
-| elo-v2 | 1.03235 | 2.8 % | 2.6 % | 3.5 % | -0.00270 (-1.21) |
-| elo-v3 | 1.01294 | 4.6 % | 4.7 % | 5.2 % | -0.01941 (-6.88) |
-| elo-v5 | 1.01020 | 4.9 % | 5.0 % | 5.7 % | -0.00274 (-2.82) |
-| elo-v6 | 1.01019 | 4.9 % | 5.0 % | 5.7 % | -0.00001 (-0.03) |
-| elo-v7 | 1.00570 | 5.3 % | 5.5 % | 6.6 % | -0.00449 (-4.47) |
-| elo-v8 | 1.00554 | 5.3 % | 5.5 % | 6.8 % | -0.00017 (-0.29) |
-| elo-v9 | 1.00514 | 5.4 % | 5.6 % | 6.9 % | -0.00040 (-1.03) |
-| elo-v10 | 1.00476 | 5.4 % | 5.7 % | 7.0 % | -0.00037 (-2.31) |
-| elo-v11 | 1.00476 | 5.4 % | 5.7 % | 7.0 % | +0.00000 (+0.00) |
-| elo-v11.1 | 1.00483 | 5.4 % | 5.7 % | 7.0 % | +0.00007 (+1.07) |
-| elo-v12.0 | 1.00386 | 5.5 % | 5.7 % | 7.1 % | -0.00097 (-3.12) |
-| elo-v13.0 | 1.00252 | 5.6 % | 5.8 % | 7.2 % | -0.00135 (-3.64) |
-| elo-v14.0 | 1.00062 | 5.8 % | 6.0 % | 7.4 % | -0.00190 (-3.99) |
-| elo-v15.0 | 1.00030 | 5.8 % | 6.0 % | 7.3 % | -0.00032 (-1.60) |
-| elo-v16.0 | 0.99966 | 5.9 % | 6.0 % | 7.4 % | -0.00064 (-2.60) |
-| elo-v17.0 | 0.99966 | 5.9 % | 6.0 % | 7.4 % | 0.00000 (0.00) |
-| elo-v18.0 | 0.99960 | 5.9 % | 6.0 % | 7.5 % | -0.00006 (-1.10) |
-| elo-v19.0 | 0.99934 | 5.9 % | 6.1 % | 7.5 % | -0.00026 (-1.01) |
+| v1.0 (elo-v1) | 1.03505 | 2.5 % | 3.0 % | 3.8 % | -- |
+| v1.1 (elo-v2) | 1.03235 | 2.8 % | 2.6 % | 3.5 % | -0.00270 (-1.21) |
+| v1.2 (elo-v3) | 1.01294 | 4.6 % | 4.7 % | 5.2 % | -0.01941 (-6.88) |
+| v1.3 (elo-v5) | 1.01020 | 4.9 % | 5.0 % | 5.7 % | -0.00274 (-2.82) |
+| v1.4 (elo-v6) | 1.01019 | 4.9 % | 5.0 % | 5.7 % | -0.00001 (-0.03) |
+| v2.0 (elo-v7) | 1.00570 | 5.3 % | 5.5 % | 6.6 % | -0.00449 (-4.47) |
+| v2.1 (elo-v8) | 1.00554 | 5.3 % | 5.5 % | 6.8 % | -0.00017 (-0.29) |
+| v2.2 (elo-v9) | 1.00514 | 5.4 % | 5.6 % | 6.9 % | -0.00040 (-1.03) |
+| v2.3 (elo-v10) | 1.00476 | 5.4 % | 5.7 % | 7.0 % | -0.00037 (-2.31) |
+| v3.0 (elo-v11) | 1.00476 | 5.4 % | 5.7 % | 7.0 % | +0.00000 (+0.00) |
+| v3.1 (elo-v11.1) | 1.00483 | 5.4 % | 5.7 % | 7.0 % | +0.00007 (+1.07) |
+| v3.2 (elo-v12.0) | 1.00386 | 5.5 % | 5.7 % | 7.1 % | -0.00097 (-3.12) |
+| v4.0 (elo-v13.0) | 1.00252 | 5.6 % | 5.8 % | 7.2 % | -0.00135 (-3.64) |
+| v5.0 (elo-v14.0) | 1.00062 | 5.8 % | 6.0 % | 7.4 % | -0.00190 (-3.99) |
+| v5.1 (elo-v15.0) | 1.00030 | 5.8 % | 6.0 % | 7.3 % | -0.00032 (-1.60) |
+| v5.2 (elo-v16.0) | 0.99966 | 5.9 % | 6.0 % | 7.4 % | -0.00064 (-2.60) |
+| v5.4 (elo-v17.0) | 0.99966 | 5.9 % | 6.0 % | 7.4 % | 0.00000 (0.00) |
+| v6.0 (elo-v18.0) | 0.99960 | 5.9 % | 6.0 % | 7.5 % | -0.00006 (-1.10) |
+| v7.0 (elo-v19.0) | 0.99934 | 5.9 % | 6.1 % | 7.5 % | -0.00026 (-1.01) |
 
 elo-v19.0 gains mostly on Eliteserien (penalty xG weighted where npxG is
 known, and the red cards' man advantage): Eliteserien 0.99525 -> 0.99467,
@@ -165,8 +174,8 @@ ratings, and that is where the whole gain turned out to be.
 
 | | log loss | Brier | hit | calibration |
 |---|---|---|---|---|
-| elo-v2 | 1.01754 | 0.60443 | 51.97% | 0.0396 |
-| elo-v3 | **1.00173** | 0.59819 | 51.97% | **0.0154** |
+| v1.1 (elo-v2) | 1.01754 | 0.60443 | 51.97% | 0.0396 |
+| v1.2 (elo-v3) | **1.00173** | 0.59819 | 51.97% | **0.0154** |
 
 −0.0158 log loss, paired t = −4.98, and it holds in both halves (−0.0202 on 2019-2022,
 −0.0109 on 2023-2026). The hit rate does not move: every bit of the gain is calibration,
@@ -344,6 +353,93 @@ Tested marginally against `elo-v19.1` (`experiments/improvements/pitchapi_signal
   `+0.252` goal residual (`t = +1.60`), but `pts - xPts` was `+0.094 (t = +0.89)` and
   `first 5 matches` was `0.000` (likely regression-to-the-mean after a firing slump).
 
+**Team stats as separate signals in the goals model (2026-12-11; xT shipped as elo-v20.0).**
+This re-tests Test B of the 2026-12-08 PitchAPI team-signal test (blending a stat into the xG observation; logged with the PitchAPI UI work, not yet on main), with two changes: each stat is tried on its own, inside the attack/defence model only, and the weights are picked out of sample. Script: `experiments/improvements/team_stat_signals.py`; output in `experiments/improvements/out/`. Elo is untouched, and the baselines are the ones above.
+
+Two ways in:
+- **O** blends the stat into the xG observation at weight `w` from 0.1 to 1.0.
+- **S** gives each club a second attack/defence pair, learnt from the stat (from xG before the stat exists), and adds `β·(att2 − def2)` to each side's log rate, β from 0.1 to 0.5.
+
+Each stat is scaled to xG units using earlier matches only. `w` is picked on one half and scored on the other (both ways); "joined" means each half is scored at the other half's pick.
+
+PitchAPI track, 12 chance and threat stats. Shares and style stats were left out: possession, field tilt, PPDA.
+- **S, the separate ratings, hurts for every stat** (joined Δ log loss +0.002 to +0.010). Its xG control hurts too (+0.0018).
+- **The shrink control** (O blended toward each side's mean xG) gives +0.0037. Smoothing the observation buys nothing.
+- **Best O cells, joined out of sample (log loss, Brier and RPS t):**
+
+  | stat | Δ log loss | Brier t | RPS t |
+  |---|---|---|---|
+  | `shots_inside_box` | −0.00720 (t −1.29) | −1.29 | −1.44 |
+  | `xt` | −0.00632 (t −0.94) | −1.02 | −1.08 |
+  | `xag` | −0.00583 (t −1.08) | −0.86 | −0.97 |
+  | `big_chances` | −0.00448 (t −0.85) | | |
+
+  `vaep_off` and `pv` are null. `box_entries`, `passes_into_box`, `shots_on_target` and `final_third_entries` flip sign between the halves.
+- **Permutation null:** shuffling `shots_inside_box` within each season (20 draws) gives mean +0.0005, sd 0.0024. None of the draws reaches −0.0072.
+- **But:** every winner picks `w` = 0.75–1.0, which means replacing fotmob's xG outright. **PitchAPI's own xG** (correlation 0.992 with fotmob's) at `w = 1` also gains −0.00225 (t −1.41). Part of the gain is a second provider's xG, not the stat.
+- **On Test B:** xT's old in-sample −0.00155 (t −1.87, `w = 0.1`) becomes −0.00632 (t −0.94) once picked out of sample.
+
+fotmob shot track: Eliteserien 2020–2026, scored on 2021–23 (`n = 720`) and 2024–26 (`n = 648`). Four stats were derived from the shot rows: shots, shots on target, open-play xG, and chances of xG ≥ 0.3.
+- **Every O cell was worse:** +0.0006 to +0.0014, both halves positive.
+- **Every S cell was null or worse;** the best was −0.00014, inside its permutation null.
+- With five times the sample, these stats add nothing beyond xG.
+
+Verdict:
+- **Nothing ships.** The one candidate, PitchAPI's box-shot or xT picture in place of fotmob's xG, sits at t ≈ −1.3 on 312 matches.
+- The PitchAPI archive before 2025 returns `403 PLAN_UPGRADE_REQUIRED` (checked with one request for 2023), so the backfill that could settle it needs a paid plan.
+- Re-test when the 2027 season adds about 240 matches.
+
+**The same test on 2021–2026 PitchAPI data (2026-12-11, a ship candidate).** A one-month Pro plan opened PitchAPI's archive, so `research pitchapi` backfilled 2021–2024. `match_extras.json` now covers 1,392 Eliteserien matches. Same script, track `PL`: halves 2021–23 (`n = 720`, baseline 0.97412) and 2024–26 (`n = 672`, baseline 0.96484); weights picked on one half and scored on the other.
+- **Controls are null.**
+  - Shrinking xG toward its running mean: +0.00004.
+  - Second ratings learnt from xG: +0.00059.
+  - **PitchAPI's own xG** blended in: +0.00016 (t +0.49).
+  - So the 312-match gain that a second provider's xG also produced has gone. What remains is the stat itself.
+- **O xt** (`w` picked 0.75 and 0.5): −0.00175 (t −0.53) on 2021–23, −0.00420 (t −1.55) on 2024–26.
+  - Joined: **−0.00293 (t −1.36), Brier t −1.66, RPS t −1.83**.
+  - In sample the curve peaks at `w = 0.5` (−0.00307) and falls back at 1.0 (−0.00186).
+  - Shuffling xT within each season (20 draws): mean +0.00009, sd 0.00037. None reaches −0.0029.
+- **The same family**, negative on every score in both halves:
+  - `passes_into_box` −0.00255 (t −1.40);
+  - `box_entries` −0.00214 (t −1.09);
+  - `shots_inside_box` −0.00149 (t −1.01);
+  - `sca` −0.00119 (t −0.84).
+  - Averaging xT with PitchAPI's xG: −0.00300 (t −1.60), RPS t −2.00.
+- **Null or worse:** `vaep_off`, `pv`, `xag`, `big_chances`, `shots_on_target`, `final_third_entries`, `touches_opp_box`.
+- **Separate ratings (S):** null for every stat.
+- **Verdict:** misses the |t| ≥ 2 bar. It is consistent on all three scores, in both halves and at the out-of-sample pick, so it is the owner's call. Shipping means the goals model reads PitchAPI's xT for Eliteserien.
+  - The free plan covers the running season, so refresh keeps it fed.
+  - OBOS-ligaen has no PitchAPI data and would be unchanged.
+  - The weight would be about 0.4, shrunk from the 0.5–0.75 picks.
+- **Downgraded the same day on a burn-in check.** xT first enters the ratings on 2021-06-24, once 60 earlier matches fix its scale.
+  - Per season at `w = 0.25` / `0.5`:
+
+    | season | w 0.25 | w 0.5 |
+    |---|---|---|
+    | 2021 | −0.00343 (t −2.44) | −0.00647 (t −2.31) |
+    | **2022** | **+0.00228 (t +1.11)** | **+0.00553 (t +1.35)** |
+    | 2023 | −0.00316 (t −1.42) | −0.00511 (t −1.15) |
+    | 2024 | −0.00422 (t −1.76) | −0.00701 (t −1.48) |
+    | 2025 | −0.00102 (t −0.47) | −0.00069 (t −0.16) |
+    | 2026 | −0.00312 (t −1.22) | −0.00508 (t −1.00) |
+
+    Five of six seasons are negative. 2021, the burn-in season, is the strongest, so burn-in did not weaken the first half; 2022 did.
+  - Scored from 2022 at a fixed weight:
+    - `w = 0.25`: −0.00180 (t −1.76), Brier t −2.00, RPS t −1.94.
+    - `w = 0.5`: −0.00236 (t −1.17).
+  - Picked out of sample on 2022–23 | 2024–26, joined: only **−0.00054 (t −0.27)**.
+    - 2022–23 picks `w = 0.75` and is positive there.
+    - The other stats in the family are null on this split too.
+- **Full retune, Eliteserien 2021–2026 only (2026-12-11).** `experiments/improvements/full_retune.py` re-picks 27 knobs together by coordinate descent: the modern Elo config (from 2022, the era boundary), penalty xG, every outcome knob of the goals model, the Elo/grid blend, and xT's weight.
+  - Tuned on one half, scored on the other; 1,310 runs. Every knob moves the score.
+  - **Retuned without xT is worse than shipped out of sample:** +0.00121 (t +0.64). The halves disagree on the Elo step, `draw_scale`, both offseason regressions, `finishing_regression` and `early_boost`. On roughly 700 matches the full retune fits noise.
+  - Knobs that agree in all four descents: Elo `draw_base` 0.22, goals `home` 0.26, `base` 0.30, `alpha` 1.0, `keeping_weight` 1.0, `man_advantage` 0.35. These are leads for a 2016+ re-test, not evidence.
+  - **Retuned with xT:** both halves pick `w = 0.5`. Out of sample against shipped: −0.00135 (t −0.46), Brier t −0.82, RPS t −0.86. Against retuned-without-xT: −0.00256 (t −1.13), Brier t −1.38, RPS t −1.41.
+  - In sample, tuned and scored on the same half, every row looks like a win (t −2.4 to −2.9). That is the overfit the out-of-sample rows remove.
+- **Revised verdict:** not shipped as a clean candidate. In sample a small weight (0.2–0.25) still helps 2022–26, but the out-of-sample pick does not hold up once 2021 is left out. Re-test with 2027.
+- **Shipped on the owner's call (2026-12-11):** xT at 0.3 on the shipped settings, Eliteserien only, as elo-v20.0 (`ADConfig.xt_weight`). At 0.3, Eliteserien 2021-2026: -0.00236 (t -2.25, in sample for the weight), Brier t -2.49, RPS t -2.63; it misses the out-of-sample bar, as penalty xG x1.5 did in elo-v19.0.
+
+
 Sample size needed to detect the best (leaky) effect at t = 3: **n ≈ 12,950**. The entire
 replayable history of both Norwegian divisions since 2015 is 5,542 matches.
 
@@ -362,7 +458,7 @@ normalised, joined to all 2,792 Eliteserien matches 2015–2026 (`data/odds_clos
 
 | model (scored 2016+, n=5,120) | log loss | vs elo-v6 | t |
 |---|---|---|---|
-| elo-v6 | 1.00774 | — | — |
+| v1.4 (elo-v6) | 1.00774 | — | — |
 | closing odds (Eliteserien only, n=2,552) | 0.98468 | −0.0186 | −5.5 |
 | Dixon-Coles, literature defaults (ξ=0.0065, 3-season window, ridge 0.05, weekly refit) | 1.01758 | +0.0098 | +3.9 |
 | Dixon-Coles, tuned (ξ=0.01, 5-season window, ridge 1, refit every 3 days) | 1.01361 | +0.0059 | +2.5 |
@@ -2167,7 +2263,7 @@ Eliteserien 2016+, n = 2,576:
 
 | | log loss | Brier | RPS | calibration | elo-v13.0 vs it |
 |---|---|---|---|---|---|
-| elo-v13.0 | 0.99475 | 0.59378 | 0.20649 | 0.0134 | |
+| v4.0 (elo-v13.0) | 0.99475 | 0.59378 | 0.20649 | 0.0134 | |
 | close, proportional | 0.98472 | 0.58670 | 0.20295 | 0.0089 | +0.01003 (t +3.37) |
 | close, power | 0.98390 | 0.58632 | 0.20280 | 0.0078 | +0.01084 (t +3.53) |
 | close, Shin | 0.98416 | 0.58643 | 0.20284 | 0.0076 | +0.01059 (t +3.48) |
@@ -2253,6 +2349,45 @@ unit returned on edges of 3-15 % and over 15 %, and a second fact gives the
 same at Norsk Tipping's fitted prices (`benchmark.norsk_tipping_shape`,
 `reprice`); the scores against the close keep 2016+. Nothing the model
 publishes changes, so no version bump.
+
+**Norsk Tipping betting rules, full sweep (11 December 2026, elo-v20.0; no change).**
+Which edges to back at NT's fitted prices (the close recut to NT's shape, as
+the value test), Eliteserien xG matches 2021-2026 (1,376), flat units, one bet
+a match (the best edge inside the rule). 11,550 rules: the model's chance
+shrunk toward the market's (lam 1 / 0.75 / 0.5 / 0.35 / 0.25), minimum edge
+0-30 %, maximum edge 5 %-none, the outcomes allowed (all seven subsets of
+H/D/A) and a price band; a rule must bet 15 times a season.
+`experiments/improvements/nt_strategy.py [family]` prints all of this.
+- Under v20 the site's rules: edge >= 3 % 743 bets, flat +4.3 % (t +0.72),
+  Kelly x2.60; 3-15 % -6.5 % (t -1.05); >= 15 % +24.2 % (t +1.98) (v19: +3.8 /
+  -5.0 / +14.5 %).
+- In sample the best rule is +92 units (+29.7 %, t +3.11): lam 0.5, edge
+  0-10 %, away only. The top ten all back outsiders (away or draw+away, price
+  2-7); home-only and draw-only rules never earn. The best per knob: lam 0.5-1
+  alike, minimum edge 0-8 % alike, outcomes A / DA / HA / HDA alike, prices
+  under 2.5 bad.
+- **Out of sample the full grid adds nothing.** Walk-forward (pick on the
+  seasons before, bet the next, 2022-26): +2.8 % (t +0.39), +13 units, against
+  the site rule's +7.6 % (+46 units) on the same seasons; the pick changes
+  every season. Leave one season out: +7.2 % (t +0.91) against +4.3 %.
+- Smaller families, the same two checks (walk-forward / leave-one-out, site
+  rule +46.3 / +31.6 units):
+  minimum edge only +48.2 / +62.8 units (+8.8 % t +1.22 / +11.9 % t +1.60);
+  edge band +21.4 / +56.9; minimum edge + outcomes +38.2 / +55.7; minimum edge
+  + lam +23.5 / +57.0; minimum edge + price +29.7 / +52.0. Only the minimum
+  edge picks steadily (6-8 % in every leave-one-out split, 2025-26
+  walk-forward); nothing reaches t 2.
+- Real NT prices (119 matches): edge >= 3 % 52 bets -6.5 %; edge >= 15 % 21
+  bets +24.5 % (t +0.65); the in-sample best 19 bets -56.1 %.
+- **Verdict:** no betting rule beats "back the best edge above a few percent"
+  out of sample. A minimum edge of 6-8 % instead of 3 % is the one cut that
+  holds in both checks (+12 to +17 units over 2022-26) but not at t 2; the
+  outsider tilt is the in-sample story and does not carry.
+- **Owner's call (same day): the site's value test backs edges of 6 % or more**
+  (`research.MIN_EDGE`, in `calibration.json` as `min_edge`; bands 6-15 % and
+  over 15 %). At the close: 811 bets, flat +12.3 %, Kelly +15.8 % on stakes,
+  x6.11, worst fall 45 % (3 %: 982 bets, +14.2 %); at NT's fitted prices 581
+  bets, flat +13.6 %, x3.16. Nothing the model publishes changes, so no bump.
 
 ### Scrapers (phase 2): nothing added (passive parsing came later: see "IMPROVEMENTS.md, checked item by item")
 
@@ -3059,6 +3194,138 @@ pressure term in both models at the t-peak values, gamma 30 and kappa 0.05,
 tau 0.8; Eliteserien 2021+ -0.00081 (t -1.97), OBOS-ligaen 2021+ -0.00025
 (t -0.67). It reads as the market's late-season edge ("Where exactly the
 market wins") being motivation, which rest days were not.
+
+**Stakes in the last rounds, re-checked (11 December 2026, elo-v20.0;
+`stakes_final_round.py`, `--scaled`).** The owner asked whether the term
+overrates sides at the season's end. It does not: both divisions 2016+,
+shipped against the term off, by matches left: 3-6 left 615 matches -0.00127
+(t -0.81), second last 156 -0.00434 (t -1.47), last round 150 -0.00764
+(t -2.25); the favoured side took 0.502 of the points in the last round, the
+odds gave it 0.472 (0.461 without the term), and where the gap is 0.7+ (46)
+0.594 against 0.490. Scaling the gap in the last round alone by 0-3 lowers
+log loss all the way (x3 -0.01743, t -1.73) and moves toward the close (the
+favoured side's share 0.500 at x1, 0.518 at x3, the close 0.541); the second
+last the same. Value bets (edge >= 6 %, NT-shaped close, |gap| >= 0.5) in the
+last two rounds: with the pressured side 6 bets +73 %, against it 27 bets
+-66 % (t -3.65). So a big edge against a side with something to play for in
+the last rounds is the model underrating motivation.
+
+**Stakes from what is still possible (11 December 2026; `stakes_possible.py`,
+`--table`, `--fit`; rejected).** The shipped pressure counts points only. Two
+goal-aware forms, each side against the first club across each line, every
+remaining match drawn from the league's goal margins (2016+), level on points
+by goal difference, then goals scored: *leverage*, P(ahead | win this match) -
+P(ahead | loss); *uncertainty*, 4 p (1 - p) with p = P(ahead at the end).
+Both give 0 to impossible and decided lines; uncertainty ranks 1 point behind
+with GD +10 (0.88) over GD -20 (0.72), leverage cannot (both 0.62: they differ
+only on a draw). Both divisions 2016+, the gap scaled by k (Elo and goals
+model together), against the term off, all / last two rounds (322):
+shipped k 1 -0.00049 (t -2.20) / -0.00566, k 2 -0.00072 (t -1.60) / -0.00969;
+leverage k 1 -0.00022 (t -2.17), k 3 -0.00051 / -0.00828; uncertainty k 1
+-0.00038 (t -1.64), k 2 -0.00048 / -0.00991. Walk-forward over k (2019+):
+shipped -0.00091 (t -2.17, picks 1-2), leverage -0.00045 (t -1.26), uncertainty
+-0.00044 (t -1.33). Against the shipped form at k 1: leverage +0.00027
+(t +1.78), uncertainty +0.00011 (t +1.27). The more correct table logic does
+not predict better: the cases it fixes (goal-difference cushions, out-of-reach
+lines) are rare and small, and the shipped exponential already sends them near
+0. Kept the shipped form; what the data do support is a stronger term (the
+walk-forward picks x1.5-2, 45-60 Elo), as in the original fit.
+
+**A stronger and steeper stakes term, head to head (11 December 2026;
+`stakes_stronger.py`; shipped as v8.1).** P = exp(-max(0, d - 1) / (tau r^a)),
+tau 0.3 / 0.5 / 0.8, a 1 / 0.5 (lower when many matches are left), the gap
+x k 1-3 (Elo and goals model together), each against the shipped term (tau
+0.8, a 1, k 1); 1,041 run-in matches (344 in the last two rounds). Nothing
+reaches t 2 on all matches. Stronger at the shipped shape: k 1.5 -0.00015
+(t -1.30), last two -0.00208 (t -2.09), 3+ left -0.00008; k 2 -0.00022
+(t -1.00). Steeper and lower early: tau 0.3, a 0.5, k 1.5 -0.00030 (t -1.36),
+k 2 -0.00038 (t -1.13, the largest gain), last two -0.00226, 3+ left -0.00175;
+tau 0.8, a 0.5, k 1.5 -0.00022 (t -1.43, the highest t). Every cell with k >= 1.5
+gains; the last two rounds want more strength (k 3 at tau 0.8: -0.00602),
+earlier rounds a steeper, flatter-in-time curve. Walk-forward (2019+): strength
+only -0.00030 (t -1.44), picks 1 -> 2.5; whole grid -0.00042 (t -1.50), picks
+settle on tau 0.3, a 0.5, k 1.5-2 from 2021. Candidate for the owner: tau 0.3,
+a 0.5, k 2 (60 Elo, goals 0.10), below the t-2 bar.
+
+Finer sweep (`--fine`, `--combine`): tau 0.15 / 0.2 / 0.3 / 0.4, a 0.25 / 0.4 /
+0.5 / 0.65, k 1.5-2.5 in steps of 0.25. A flat plateau: every cell with tau <=
+0.3 and k 2-2.25 within 0.00001 of the best, -0.00042 (t -1.00 to -1.15),
+last two rounds about -0.0023, 3+ left about -0.0021. By knob, lower tau and
+lower a always help a little (tau 0.15 -0.00039 ... 0.8 -0.00029; a 0.25
+-0.00038 ... 0.65 -0.00032), k peaks at 2-2.25. At tau 0.2 the curve is close
+to a step: 1 within a point of a line, 0.007 at two points with one match
+left, 0.04 at two points with six left. Walk-forward over the fine grid
+(2019+) -0.00055 (t -1.63); picks tau 0.15, a 0.25, k 1.5 -> 2.25 from 2021.
+**Owner's call: shipped as v8.1**, tau 0.2, a 0.25, k 2 (60 Elo, goals
+0.10: -0.00041, t -1.15, the higher t of the two strengths). This round:
+Sandefjord - Valerenga 41/23/36 -> 45/23/32, Start - Kristiansund 39/26/36 ->
+35/26/39; Viking and Bodo/Glimt lose their small pressure. Season chances
+move by up to 3-4 points in the bottom places (Kristiansund 14th 67.0 ->
+64.1 %, Hamarkameratene 14th 18.2 -> 21.2 %).
+
+Value bets under both (`stakes_value_bets.py`; edge >= 6 % at NT-shaped
+prices, 2016+, matches grouped by v8.0's gap). Last two rounds, gap >= 0.5 (47
+matches): v8.0 47 bets -9.5 units (with the pressured side 6 bets +4.4,
+against it 27 bets -17.7, t -3.65), v8.1 42 bets -16.1 units (with 11 bets
+-0.6, against 20 bets -12.6, t -2.75). The whole run-in: v8.0 +19.5 units,
+v8.1 +7.5. v8.1 trims the losing bets against the pressured side but adds
+bets on it that lose; every cell is a few dozen bets (|t| < 2 except the
+against-pressure rows), so the betting check neither confirms nor clearly
+refutes the log-loss gain.
+
+**Stakes fitted to the closing line; rivals; the draw (11 December 2026;
+`stakes_market.py`, `--diagnose`, `--candidates`, `--draw`).** Results cannot
+tell shapes apart, so the target is the close: Eliteserien 2016+, 478 run-in
+matches, de-vigged P(home) - P(away) minus the model's with the term off, in
+Elo points (slope 0.00279 a point). Per-side features from the table before
+the date. One coefficient on v8.0's gap: 51 Elo (t 12.0, R2 0.26); on v8.1's
+steep gap 32 (t 7.8, R2 0.12): the market prices the gentle curve, not the
+step. Home and away apart: +51 / -51, no asymmetry. With last two rounds: 37 +
+37 more (t 4.1). A side that can no longer cross any line ("dead", points
+only): -24 Elo for it beyond its pressure (t -5.7). Residual by distance, last
+two rounds: a side 0-1 point from a line against one 4+ away +89 Elo (se 12),
+4+ against 0-1 -45 (se 14). **Rivals** (owner's idea; `excitement.RIVALRY`,
+about 60 matches each way): spoil (a rival of a side under pressure, denying
+it) -18 / -34 Elo home / away (t -0.9 / -1.9; x (1 - own pressure) t -1.4 /
+-2.5), the wrong sign at home; soft (going easy against the club racing one's
+rival) +15 / -4 (t 0.9 / -0.2): nothing; in the combined fit spoil +6 (t 0.3).
+**Draw:** market minus model P(draw) where a draw is enough for both in the
+last round +0.013 (n 7, se 0.011); both under pressure +0.0025: nothing.
+**Diagnosis** of v8.1's last-two-round bets: the losers are bets on a side 4+
+points from any line against one 0-1 away (14 bets -7.8 u) and bets with both
+sides alive (15 bets -7.0 u).
+
+Candidates fitted on the close (Elo per unit of the v8.0 gap), scored on
+results (both divisions 2016+) and the value bets (edge >= 6 %, NT prices):
+
+| term | vs v8.0 (t) | vs v8.1 (t) | bets last two | bets run-in |
+|---|---|---|---|---|
+| v8.0 (30) | 0 | +0.00041 (+1.15) | 127, +3.2 u | 271, +19.5 u |
+| v8.1 (60, steep) | -0.00041 (-1.15) | 0 | 121, -2.4 u | 285, +7.5 u |
+| A: 51 | -0.00019 (-1.18) | +0.00023 | 114, +2.4 u | 248, +23.5 u |
+| **B: 37, 74 in the last two rounds** | **-0.00040 (-1.98)** | +0.00002 | 112, +1.3 u | 254, +22.4 u |
+| C: 36 + dead -24 | -0.00018 (-0.82) | +0.00023 | 101, -5.4 u | 239, +11.9 u |
+| D: 28, 56 last two, dead -21 | -0.00034 (-1.39) | +0.00008 | 97, -0.3 u | 234, +17.9 u |
+| E: D + spoil | -0.00034 (-1.38) | +0.00008 | 97, -0.3 u | 233, +18.9 u |
+
+B, fitted without the results, scores as well as v8.1 on them and keeps
+v8.0's betting; the dead flag fits the market but not the results.
+
+**With OBOS-ligaen's close (`fetch_obos_odds.py`, `--refit`).** Sofascore's
+full-time 1X2, opening and last price, rounds 25 on of 2015-2026, fetched
+once (one request at a time, 1.2-2.2 s apart): 479 matches stored
+(`data/raw/sofascore_obos_odds.json`), 427 in the fit (100 unmatched, mostly
+renamed clubs: Nest-Sotra, Ullensaker/Kisa). OBOS-ligaen alone: 24 (t 3.5) +
+46 in the last two (t 4.5). Pooled with a division intercept, 905 matches:
+**31 (t 8.0) + 41 in the last two (t 6.0)**; OBOS x pressure -10 (t -1.6),
+not kept. Dead -18 / +22 (t -4.1 / 5.0) again; rivals with about 130 matches
+each way: spoil -24 / -14 (t -1.1 / -0.9), soft +14 / -4 (t 0.9 / -0.3):
+nothing. On results (both divisions 2016+), built into `model.stakes`
+(B = `STAKES_LAST_BOOST` when either side has two or fewer matches left):
+B 37 x 2 -0.00040 (t -1.99), bets last two 113 +0.3 u, run-in 255 +21.4 u;
+**pooled 31 x 2.33 -0.00039 (t -2.07)**, 113 +0.3 u, 257 +17.0 u (v8.0 127
++3.2 u, 271 +19.5 u). **Shipped as v8.1 in place of the steep curve: tau 0.8,
+matches left ^ 1, 31 Elo, goals 0.0517, x 2.33 in the last two rounds.**
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
@@ -4971,4 +5238,5 @@ Asked whether the referee view should show rating change against the expected ra
   - **MOTW V2 (`hero-model.js`, `overview.js`, `helpers.js`, `pipeline.py`):** Replaced draw-biased `(0.4 - odds[outcome]) / 0.3` with draw-neutral upset shock + damped favourite thrashing + 7+ goal freak tail; fixed `scoreResult` lookahead by reading exact pre-match odds from `eve.fixtures` and `eve.model`; added tone-weighted stakes with `1.15×` six-pointer bonus, non-redundant `rival_watch` (bands not already covered by participants), realized band shift, season-ramped pre-match weights, mutual goal threat (`sqrt(egH * egA)`), division-normalised Elo quality, shared `RIVALRY` derby ratings, card drama (`cards`), WPA `moment` (`0.06` from `max(|swing|)`), multi-component `comeback` (`0.06` from equalisers, lead turns, and largest deficit overcome), and low-xG `screamer` (`0.03` for non-OG goals `< 0.08 xG`), with automatic weight renormalisation when cards/shots are absent. Aligned `overviewKeyMatch` with `matchesTimeline`.
   - **Team View (`team.js`, `team-charts.js`, `model/excitement.py`):** Added `/data/exciting-matches.json` (`build_site.py` + `api/server.py`) scoring all played matches since 2015; added "Most exciting matches" to Team History with a Neutral / For `<Club>` positive perspective toggle (excluding losses and dropped-point favourite draws) opening Match View across seasons; added Date / Most exciting sort + All / Home / Away venue filter to Team Forecast upcoming fixtures. Display-only: `MODEL_VERSION` unchanged.
   - **Match Excitement V3 (`model/excitement.py`, `pipeline.py`, `hero-model.js`, 2026-12-08):** Added live-score-weighted PitchAPI `momentum_drama_score` (3-min smoothed `±20` hysteresis wave reversals `0.45`, live volatility `0.30`, live late siege `m >= 75` within 1 goal `0.25`, sterile low-xG `0–0` dampener) with margin-aware missing baselines (`0.45` for `0–0`, `0.55` for `margin <= 1`, `0.36` for `margin == 2`, `0.20` for `margin >= 3`; ES 2020–2024 vs 2025–2026 era gap `-0.0008`), upgraded post-match `chances` to a 50/50 total + mutual xG (`(sqrt(xgH*xgA) - 0.90) / 1.25`) blend, reweighted V3 (`stakes 0.11`, `impact 0.09`, `shock 0.11`, `drama 0.10`, `tight 0.10`, `comeback 0.10`, `momentum 0.08`, `moment 0.08`, `quality 0.06`, `derby 0.05`, `cards 0.05`, `chances 0.05`, `screamer 0.02`), and recalibrated `EXCITEMENT_CALIBRATION.post` (`med 0.275`, `floor 0.065`, `t10 0.730`, `a 2.8`). Display-only: `MODEL_VERSION` unchanged.
+  - **Excitement for matches without the data (2026-12-11; shipped on `exp/excitement-missing`).** Only Eliteserien 2022-2026 has every V3 input (912 matches); 760 lack momentum, OBOS 2023-26 has xG only (940), and Eliteserien 2015-19 and OBOS 2015-24 have the score only (3,140). On the full-data matches with a tier's data hidden, each season held out (`experiments/improvements/excitement_missing.py`): the shipped baselines keep the order (rho 0.987 / 0.907 / 0.887 for no momentum / xG only / score only) but squeeze the spread: "great" (raw >= 0.380) 18.2 / 10.1 / 8.6 % and "elite" (>= 0.478) 4.5 / 1.4 / 0.3 % against 19.5 / 4.5 % with all the data. Filling each missing part with its expected value given what the tier has (ridge on the scoreline cell, total goals, and the tier's xG / card / shot parts): rho 0.988 / 0.920 / 0.889, great 18.9 / 18.1 / 16.3 %, elite 4.7 / 4.4 / 3.3 %. A quantile map on top matches the spread exactly in the test, but on the real matches it either extends past the full-data maximum (0.718 against 0.639, with its ends extended) or piles the top on one value (capped), so it is not worth it. On the real matches the fill-in takes the all-time top 50 from 47 Eliteserien 2020-26 / 5 others to 29 / 21; the "great" share of Eliteserien 2015-19 goes 5.2 -> 13.0 %, of OBOS score-only 6.6 -> 17.5 %, of OBOS xG-only 10.5 -> 21.1 %. **With goal times and cards:** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_goals.py`, about 4,080 requests at 0.7-1.4 s) gave the goal order for 4,049 of the 4,080 matches without shots (Eliteserien 2015-19, OBOS 2015-26; 31 whose goals did not add up filled from FotMob's match events, 30 of them; the 31st, Sandnes Ulf - Strømmen 2019, was a walkover with no goals; none unmatched; `data/raw/nifs_goals.json`). Goals and their order agree with FotMob's on 8 of 8 Eliteserien 2022 matches checked; NIFS minutes run one lower (minutes played), 45 and 90 aside. The cards of those matches were already in `data/raw/fotmob_match_cards.json` (unused so far; yellows less second yellows match `referees.json` on the 48 matches both have). Held out as before: score + cards rho 0.904, + goal order 0.923 (great 18.9 %, elite 3.9 %); OBOS xG + goals + cards 0.956 (18.8 / 4.9 %). On the real matches, all-time top 50: 25 Eliteserien 2022-26 full data, 7 no momentum, 5 Eliteserien 2015-19, 8 OBOS score-era, 12 OBOS xG era; the risers are true comebacks (Aalesund - Strømsgodset 2017, 2-3 at 88' to 4-3; Strømsgodset - Ranheim 2026, 0-3 to 5-4). For new matches: `data/match_events.json` (goal order and cards, FotMob minutes) is built once from the two backfills, and `refresh` adds each newly played OBOS-ligaen match from its FotMob page; three OBOS 2026 matches refetched live gave the same goal order and cards as the backfill (one goal a minute apart, NIFS's rounding). **Shipped:** a part a match lacks is now its expected value given the parts it has (`excitement.missing_fill`, table `model/excitement_fill.json` from `excitement_missing.py --export`), fitted as a ridge with a free bias, a smooth scoreline trend (total goals, the losing side's goals, margin, draw) and scoreline cells as corrections at lambda 10, so rare scorelines (3-3, 4-4) fall back on the trend instead of shrinking toward zero (held out it also orders better: score only rho 0.898, cards + goals 0.928, xG + cards + goals 0.958). The all-time payload and the season reports read the goal order and cards from `match_events.json` for matches without shots; report rows carry `fill`, which the browser's scorer (`hero-model.js`) uses in place of its fixed baselines (checked: the browser's score moves by exactly the formula's amount on 12 OBOS 2026 matches). No quantile map. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).

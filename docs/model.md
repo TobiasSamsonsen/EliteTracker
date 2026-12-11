@@ -20,7 +20,9 @@ config applies (`era_config`).
 
 Four ratings per club on the log-goals scale: attack, defence, finishing and
 keeping (`model/attack_defence.py`, `ADConfig`). Learnt online from goals and
-xG; the offseason pull aims at the division average shifted by squad value.
+xG, with PitchAPI's expected threat (xT) as 0.3 of the shot signal for
+Eliteserien from 2021 (`xt_weight`, `pipeline.threat_table`, elo-v20.0); the
+offseason pull aims at the division average shifted by squad value.
 Its rates make a Dixon-Coles score grid (0-8 goals a side).
 
 ## Pricing one match

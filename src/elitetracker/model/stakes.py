@@ -8,10 +8,12 @@ and relegation. Once both sides have played STAKES_FROM matches, each side's
 distance d in points to its nearest line (to the first club across it) and
 its matches left r give its pressure
 
-    P = exp(-max(0, d - 1) / (STAKES_TAU * r))
+    P = exp(-max(0, d - 1) / (STAKES_TAU * r ** STAKES_POWER))
 
 which is 1 within a point of a line and falls off as the gap outgrows what is
-left to play. The prediction moves by P_home - P_away: STAKES_ELO rating
+left to play. The prediction moves by B (P_home - P_away), B = STAKES_LAST_BOOST
+when either side has STAKES_LAST_ROUNDS or fewer matches left (this one
+included) and 1 before (v8.1): STAKES_ELO rating
 points on the Elo side, and the goals model's rates times exp(+-STAKES_GOALS
 times it). Like the surface edge, the ratings never see it.
 
@@ -36,6 +38,13 @@ the odds expected (t -2.31). Both divisions 2016+:
 
 tau is flat over 0.5-1.2. The gain grows past where t peaks (the walk-forward
 picks 45-130 points and 0.10-0.15); 30 and 0.05 are the t-peak values.
+
+v8.1 (PROJECT_STATUS.md, "Stakes fitted to the closing line"): fitted on
+the close instead of results, 905 run-in matches of both divisions
+(Eliteserien from football-data, OBOS-ligaen from Sofascore): 31 points a
+unit of pressure gap (t 8.0), 41 more in the last two rounds (t 6.0), so
+B = 2.33. On results, both divisions 2016+, against v8.0's term: -0.00039
+log loss (t -2.07).
 """
 
 from __future__ import annotations
@@ -51,8 +60,16 @@ from elitetracker.normalize.matches import Match
 
 STAKES_FROM = 24      # matches both sides must have played
 STAKES_TAU = 0.8
-STAKES_ELO = 30.0     # Elo rating points per unit of P_home - P_away
-STAKES_GOALS = 0.05   # log goals per unit of P_home - P_away
+STAKES_POWER = 1.0    # matches left enter as r ** STAKES_POWER
+STAKES_ELO = 31.0     # Elo rating points per unit of B (P_home - P_away)
+STAKES_GOALS = 0.0517  # log goals per unit of B (P_home - P_away), STAKES_ELO / 600 as fitted
+STAKES_LAST_ROUNDS = 2
+STAKES_LAST_BOOST = 2.33  # 72 Elo in the last two rounds
+
+
+def boost(left: int) -> float:
+    """B for a match whose sides have `left` matches to go at the least, this one included."""
+    return STAKES_LAST_BOOST if left <= STAKES_LAST_ROUNDS else 1.0
 
 
 def lines(bands: Iterable, teams: int) -> tuple[int, ...]:
@@ -70,8 +87,10 @@ def distance(points: int, above: int, below: int) -> int:
     return points - below if points > below else above - points
 
 
-def pressure(distance: int, left: int, tau: float = STAKES_TAU) -> float:
-    return math.exp(-max(0, distance - 1) / (tau * max(left, 1)))
+def pressure(distance: int, left: int, tau: float | None = None, power: float | None = None) -> float:
+    tau = STAKES_TAU if tau is None else tau
+    power = STAKES_POWER if power is None else power
+    return math.exp(-max(0, distance - 1) / (tau * max(left, 1) ** power))
 
 
 def _gaps(points: dict[str, int], played: dict[str, int], cuts: tuple[int, ...], rounds: int,
@@ -88,7 +107,8 @@ def _gaps(points: dict[str, int], played: dict[str, int], cuts: tuple[int, ...],
     for match_id, home, away, by_then in fixtures:
         done = by_then or played
         if home in points and away in points and min(done[home], done[away]) >= STAKES_FROM:
-            out[match_id] = side(home, done[home]) - side(away, done[away])
+            out[match_id] = (side(home, done[home]) - side(away, done[away])) \
+                * boost(rounds - max(done[home], done[away]))
     return out
 
 
@@ -136,4 +156,4 @@ def run_pressures(points: np.ndarray, left: np.ndarray, cuts: tuple[int, ...],
     # so `distance` is max(points - below, above - points): lines x runs x 1.
     below, above = ranked[:, at].T[:, :, None], ranked[:, at - 1].T[:, :, None]
     nearest = np.maximum(own[None] - below, above - own[None]).min(axis=0)
-    return np.exp(-np.maximum(0, nearest - 1) / (STAKES_TAU * np.maximum(left, 1)))
+    return np.exp(-np.maximum(0, nearest - 1) / (STAKES_TAU * np.maximum(left, 1) ** STAKES_POWER))

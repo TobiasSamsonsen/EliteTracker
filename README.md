@@ -1,9 +1,10 @@
 # EliteTracker
 
 Predictive model for Norwegian men's football: **Eliteserien** (tier 1) and
-**OBOS-ligaen** (tier 2). Uses an ELO rating system (elo-v19.0) to estimate team
+**OBOS-ligaen** (tier 2). Uses an ELO rating system (elo-v20.0) to estimate team
 strength, match probabilities and season outcomes. Fixtures and results come
-from FotMob (xG from FotMob for Eliteserien, Sofascore for OBOS-ligaen);
+from FotMob (xG from FotMob for Eliteserien, Sofascore for OBOS-ligaen; xT
+from PitchAPI for Eliteserien);
 benchmark odds from football-data.co.uk, squad values from Transfermarkt.
 
 Deployed at [elitetracker.no](https://elitetracker.no).
@@ -204,7 +205,7 @@ divisions; one panel per outcome, zoomed to its own range; 5 % bins with
 50 or more matches, over a band through their 95 % intervals), the scores against the bookmakers' closing odds (three ways of
 removing their margin), and where quarter-Kelly betting on the model's
 edges from 2021 (the xG seasons) would have left the bankroll, at the
-closing price and at Norsk Tipping's, small edges (3-15 %) apart from
+closing price and at Norsk Tipping's (edges of 6 % or more), small edges (6-15 %) apart from
 large. *Over the model versions*: every release replayed with
 its own code on the same 4,800 matches, as how much better than base rates
 its odds were (all matches, Eliteserien, and Eliteserien's xG seasons from
