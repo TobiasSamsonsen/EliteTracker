@@ -3146,6 +3146,27 @@ last two rounds: with the pressured side 6 bets +73 %, against it 27 bets
 -66 % (t -3.65). So a big edge against a side with something to play for in
 the last rounds is the model underrating motivation.
 
+**Stakes from what is still possible (11 December 2026; `stakes_possible.py`,
+`--table`, `--fit`; rejected).** The shipped pressure counts points only. Two
+goal-aware forms, each side against the first club across each line, every
+remaining match drawn from the league's goal margins (2016+), level on points
+by goal difference, then goals scored: *leverage*, P(ahead | win this match) -
+P(ahead | loss); *uncertainty*, 4 p (1 - p) with p = P(ahead at the end).
+Both give 0 to impossible and decided lines; uncertainty ranks 1 point behind
+with GD +10 (0.88) over GD -20 (0.72), leverage cannot (both 0.62: they differ
+only on a draw). Both divisions 2016+, the gap scaled by k (Elo and goals
+model together), against the term off, all / last two rounds (322):
+shipped k 1 -0.00049 (t -2.20) / -0.00566, k 2 -0.00072 (t -1.60) / -0.00969;
+leverage k 1 -0.00022 (t -2.17), k 3 -0.00051 / -0.00828; uncertainty k 1
+-0.00038 (t -1.64), k 2 -0.00048 / -0.00991. Walk-forward over k (2019+):
+shipped -0.00091 (t -2.17, picks 1-2), leverage -0.00045 (t -1.26), uncertainty
+-0.00044 (t -1.33). Against the shipped form at k 1: leverage +0.00027
+(t +1.78), uncertainty +0.00011 (t +1.27). The more correct table logic does
+not predict better: the cases it fixes (goal-difference cushions, out-of-reach
+lines) are rare and small, and the shipped exponential already sends them near
+0. Kept the shipped form; what the data do support is a stronger term (the
+walk-forward picks x1.5-2, 45-60 Elo), as in the original fit.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
