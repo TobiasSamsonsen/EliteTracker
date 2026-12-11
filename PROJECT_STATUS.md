@@ -3276,6 +3276,13 @@ B 37 x 2 -0.00040 (t -1.99), bets last two 113 +0.3 u, run-in 255 +21.4 u;
 +3.2 u, 271 +19.5 u). **Shipped as v8.1 in place of the steep curve: tau 0.8,
 matches left ^ 1, 31 Elo, goals 0.0517, x 2.33 in the last two rounds.**
 
+**Silver and bronze as stakes lines (12 December 2026; `stakes_medals.py`; not shipped).** The owner
+asked for medal places in the pressure: the lines 1|2, 2|3 and 3|4 added to the band edges (one new line
+in most seasons, the other two were already band edges), against v8.1, both divisions 2016+.
+Eliteserien only: +0.00004 log loss (t +0.30; Brier t +0.35, RPS t +0.46), the 71 changed matches
++0.00307 (t +0.29). Both divisions: +0.00011 (t +0.61), 148 changed +0.00401 (t +0.61). Slightly worse
+and far from t 2, so medal races show no motivation the results can see.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
