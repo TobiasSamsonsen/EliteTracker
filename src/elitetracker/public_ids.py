@@ -131,7 +131,7 @@ def _swap(text: str, mapping: dict[str, str]) -> str:
     if "\t" in text:
         parts = text.split("\t")
         if all(part in mapping for part in parts):
-            return "\t".join(sorted(mapping[part] for part in parts))
+            return "\t".join(mapping[part] for part in parts)
     return text
 
 

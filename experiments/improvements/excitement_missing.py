@@ -102,27 +102,7 @@ def parts(r: dict) -> dict:
     p["momentum"] = X.clamp01(k["momentum_drama"]) if k["momentum_drama"] is not None else None
     p["goals_tight"] = goals_tight
     p["zero"] = tot == 0
-    p.update(count_parts(r["mid"]))
     return p
-
-
-NIFS_SHOTS = json.loads(Path("data/raw/nifs_shots.json").read_text(encoding="utf-8"))["matches"]
-_SHOTS = __import__("elitetracker.pipeline", fromlist=["load_slices"]).load_slices()
-SCALED = X.nifs_shot_counts([sl.matches for sl in _SHOTS])  # per league season to 20 shots a match, as production reads them
-SOT = "--sot" in sys.argv  # also hand the fill-ins shots on target (the test of whether they add anything)
-
-
-def count_parts(mid: str) -> dict:
-    """NIFS team shot counts as features (`excitement.shot_count_parts`)."""
-    v = NIFS_SHOTS.get(mid)
-    if v is None:
-        return {}
-    out = X.shot_count_parts(SCALED[mid])
-    if SOT:
-        h, a = v[0][1], v[1][1]
-        out["sot_total"] = X.clamp01((h + a) / 12.0)
-        out["sot_mutual"] = X.clamp01(math.sqrt(h * a) / 6.0)
-    return out
 
 
 def contribution(p: dict) -> float:
@@ -172,14 +152,7 @@ def features(p: dict, hg: int, ag: int, has: set) -> np.ndarray:
         f += [p["moment"], p["screamer"], p["comeback"]]
     elif "goals" in has:
         f.append(p["comeback"])
-    if "count" in has:
-        f += [p[n] for n in COUNT_NAMES]
-        if SOT:
-            f += [p["sot_total"], p["sot_mutual"]]
     return np.array(f)
-
-
-COUNT_NAMES = ("shot_total", "shot_mutual", "shot_tight")
 
 
 MISSING = {
@@ -192,10 +165,6 @@ MISSING = {
 }
 TIERS["xg_shots"] = {"xg", "shots"}  # 63 Eliteserien 2020-21 matches without cards
 MISSING["xg_shots"] = ["cards", "momentum"]
-# The same tiers with NIFS's team shot counts (every match 2015-2026 but 6).
-for _t in ("score_only", "cards_only", "goals_cards", "xg_goals_cards", "xg_only"):
-    TIERS[_t + "+count"] = TIERS[_t] | {"count"}
-    MISSING[_t + "+count"] = MISSING[_t]
 
 
 SMOOTH = 5  # bias, total goals, losing side's goals, margin, draw: the trend a rare scoreline falls back on
@@ -251,7 +220,7 @@ def describe(v: np.ndarray) -> str:
 def main() -> int:
     rec = capture()
     full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
-            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None and r["mid"] in NIFS_SHOTS]
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
     print(f"{len(rec)} matches; full data: {len(full)} (Eliteserien {min(r['season'] for r in full)}-"
           f"{max(r['season'] for r in full)}); great >= {GREAT:.3f}, elite >= {ELITE:.3f}")
     P = [parts(r) for r in full]
@@ -300,7 +269,7 @@ def fitted(rec: list[dict]):
     """Fit each tier's fill-ins and map on every full-data match; return a scorer
     for any match: (rule) -> neutral score."""
     full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
-            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None and r["mid"] in NIFS_SHOTS]
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
     P = [parts(r) for r in full]
     goals = [(r["args"][0], r["args"][1]) for r in full]
     true = np.array([r["out"][0] for r in full])
@@ -425,10 +394,6 @@ EXPORT_TIERS = {
     "cards+goals": {"cards", "goals"},
     "xg": {"xg"},
     "": set(),
-    "cards+count+goals+xg": {"xg", "cards", "goals", "count"},
-    "cards+count+goals": {"cards", "goals", "count"},
-    "count+xg": {"xg", "count"},
-    "count": {"count"},
 }
 PARTS = ("chances", "xg_tight", "cards", "moment", "screamer", "comeback", "momentum")
 
@@ -443,14 +408,12 @@ def feature_names(has: set) -> list[str]:
         names += ["moment", "screamer", "comeback"]
     elif "goals" in has:
         names.append("comeback")
-    if "count" in has:
-        names += list(COUNT_NAMES)
     return names
 
 
 def export(rec: list[dict]) -> None:
     full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
-            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None and r["mid"] in NIFS_SHOTS]
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
     P = [parts(r) for r in full]
     goals = [(r["args"][0], r["args"][1]) for r in full]
     tiers = {}
@@ -464,7 +427,6 @@ def export(rec: list[dict]) -> None:
     out = {"note": "Expected value of each excitement part a match lacks, given the parts it has: ridge "
                    "(a free bias, a smooth scoreline trend, scoreline cells as corrections at lambda 10, slopes "
                    "at lambda 1) on the full-data matches (Eliteserien 2022-2026: xG, cards, shots, momentum). "
-                   "The count tiers also have NIFS's team shot counts (data/raw/nifs_shots.json). "
                    "Written by experiments/improvements/excitement_missing.py --export.",
            "fitted_on": len(full), "tiers": tiers}
     FILL_PATH.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")

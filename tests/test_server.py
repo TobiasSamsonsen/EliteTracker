@@ -19,7 +19,7 @@ def test_every_name_the_static_build_writes_is_served(monkeypatch, tmp_path):
     monkeypatch.setattr(build_site, "Pool", _SyncPool)
     build_site.build_site(out_dir=tmp_path)
 
-    for stub in ("build_report", "careers_payload", "h2h_payload", "referees_payload", "performance_payload", "calibration_payload", "match_extras_payload", "lineups_payload", "players_payload"):
+    for stub in ("build_report", "careers_payload", "h2h_payload", "referees_payload", "performance_payload", "calibration_payload"):
         monkeypatch.setattr(server, stub, lambda *a, **kw: {"served": True})
     monkeypatch.setattr(server, "build_all_careers", lambda root: {})
     monkeypatch.setattr(server, "available_seasons", lambda root: [2026])

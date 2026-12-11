@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff', 'players'];
+const EXPLORE_ITEMS = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
@@ -105,13 +105,6 @@ function exploreThumb(id) {
           style: `fill: ${seqColor(((r * 7 + c * 5) % 9) / 9 * 0.82 + 0.1)}`,
         }));
       }
-    }
-  } else if (id === 'players') {
-    // Three ranked impact bars (gold/accent/muted) with player heads above.
-    const cols = [[36, 36, 'var(--home)'], [72, 22, 'var(--accent)'], [108, 46, 'var(--away)']];
-    for (const [x, y, fill] of cols) {
-      svg.appendChild(svgEl('circle', { cx: x + 10, cy: y - 9, r: 6, style: `fill: ${fill}` }));
-      svg.appendChild(svgEl('rect', { x, y, width: 20, height: 80 - y, rx: 4, style: `fill: ${fill}; opacity: 0.85` }));
     }
   } else if (id === 'playoff') {
     // 4-stage tournament bracket climbing to Eliteserien's 14th, who waits
@@ -246,7 +239,6 @@ const EXPLORE_SCRIPTS = {
   races: ['/app/explore-mountain.js', '/app/explore-races.js'],
   runin: ['/app/explore-runin.js'],
   playoff: ['/app/explore-playoff.js'],
-  players: ['/app/explore-players.js'],
 };
 let exploreLoadToken = 0;
 
@@ -311,7 +303,6 @@ function renderExplore(report) {
     if (which === 'races') return renderTimeAxis(which, report, body, renderRaces, false);
     if (which === 'runin') return renderTimeAxis(which, report, body, renderRunIn, true);
     if (which === 'playoff') return renderPlayoff(report, body);
-    if (which === 'players') return renderExplorePlayers(report, body);
   };
   const ready = {
     mountain: () => typeof renderMountain === 'function',
@@ -320,7 +311,6 @@ function renderExplore(report) {
     races: () => typeof renderRaces === 'function',
     runin: () => typeof renderRunIn === 'function',
     playoff: () => typeof renderPlayoff === 'function',
-    players: () => typeof renderExplorePlayers === 'function',
   };
 
   if (item === 'attack') return renderAttackMap(report, body);

@@ -26,7 +26,6 @@ function openMatchView(id, origin = null, from = null) {
   const source = from || state.activeView || 'unknown';
   if (typeof track === 'function') track('match_open', { from: source });
   state.matchId = String(id);
-  state.matchTab = 'overview';
   if (found.slug !== state.league) state.league = found.slug;
   switchView('match', { origin });
 }
@@ -172,8 +171,7 @@ function matchHeader(report, match, played, priced) {
     side.addEventListener('click', () => openTeamView(id, name));
     const crest = teamLogo(id, name, true);
     if (crest) side.appendChild(crest);
-    // A one-word name longer than ten letters gets a smaller size on phones rather than a break inside it.
-    side.appendChild(el('span', `match-head__name${String(name).split(' ').some((w) => w.length > 10) ? ' is-long' : ''}`, name));
+    side.appendChild(el('span', 'match-head__name', name));
     const info = el('span', 'match-head__info');
     const change = changes?.get(`${id}|${match.date}`);
     const shown = change ? change.rating : rating;
@@ -1082,149 +1080,6 @@ function refClubPoints(his, league, match, name) {
   return box;
 }
 
-function poissonCdf(lambda, k) {
-  if (!(lambda > 0) || k < 0) return k < 0 ? 0 : 1;
-  let term = Math.exp(-lambda);
-  let sum = term;
-  for (let i = 1; i <= k; i += 1) {
-    term *= lambda / i;
-    sum += term;
-  }
-  return Math.max(0, Math.min(1, sum));
-}
-
-function matchRefereeSummaryCard(report, match, played, priced, onOpenOdds) {
-  const data = matchReferees();
-  if (!data) return null;
-  const rows = data.rows || [];
-  const here = played ? rows.find((r) => String(r.match_id) === String(match.match_id)) : null;
-  let name = here?.referee;
-  if (!played) {
-    const appointed = (data.upcoming || {})[String(match.match_id)];
-    if (!appointed) return null;
-    const key = refereeKey(appointed);
-    name = (data.referees || []).find((known) => refereeKey(known) === key) || appointed;
-  }
-  if (!name || name === 'Unknown') return null;
-
-  const leagueSlug = here?.league || report.league?.slug;
-  const cutoff = here?.date || match.date;
-  const day = String(cutoff).slice(0, 10);
-  const league = rows.filter((r) => r.league === leagueSlug && r.date < day);
-  const his = league.filter((r) => r.referee === name);
-  const mine = his.length ? refereeOverview(his, { half: REF_DISPLAY_HALF })[0] : null;
-  const me = mine ? { n: mine.matches, cards: mine.cardsPerMatch, fouls: mine.foulsPerMatch } : { n: 0, cards: 0, fouls: null };
-  const withFouls = league.filter((r) => r.home_fouls != null && r.away_fouls != null);
-  const avgCards = league.length ? league.reduce((s, r) => s + r.home_yellow + r.away_yellow + r.home_red + r.away_red, 0) / league.length : 0;
-  const avgFouls = withFouls.length ? withFouls.reduce((s, r) => s + r.home_fouls + r.away_fouls, 0) / withFouls.length : null;
-
-  const odds = priced?.odds || (match.home_win != null ? { home_win: match.home_win, draw: match.draw, away_win: match.away_win } : null);
-  if (!odds) return null;
-  const xpGap = (3 * odds.home_win + odds.draw) - (3 * odds.away_win + odds.draw);
-  const model = typeof expectedCards === 'function'
-    ? expectedCards(rows, leagueSlug, cutoff, match.home_id, match.away_id, name, xpGap) : null;
-  const homeCards = model ? model.home.mu : REF_BIAS.base * Math.exp(REF_BIAS.underdog * -xpGap);
-  const awayCards = model ? model.away.mu : REF_BIAS.base * Math.exp(REF_BIAS.away + REF_BIAS.underdog * xpGap);
-  const total = homeCards + awayCards;
-  const got = here ? here.home_yellow + here.away_yellow + here.home_red + here.away_red : null;
-
-  const card = matchCard(t('match.ref.title'), '');
-  card.classList.add('match-ref', 'match-ref-mini');
-
-  const mode = state.refSummaryMode === 'ou' ? 'ou' : 'expected';
-  const sw = el('div', 'switch match-ref-mini__switch');
-  sw.setAttribute('role', 'group');
-  const body = el('div', 'match-ref-mini__body');
-
-  const drawBody = (cur) => {
-    body.replaceChildren();
-    if (cur === 'ou') {
-      const mid = Math.max(2, Math.round(total));
-      const lines = [mid - 1, mid, mid + 1];
-      // One split bar per line: over in card yellow from the left, under from the right; once played, the
-      // side that came in is marked.
-      const list = el('div', 'match-ref-ou');
-      const legend = el('div', 'match-ref-ou__legend');
-      legend.append(el('span', '', t('match.ref.overWord')));
-      if (got != null) {
-        const key = el('span', 'match-ref-ou__key');
-        key.append(el('i', 'match-ref-ou__swatch'), document.createTextNode(t('match.ref.xGot', { n: got })));
-        legend.appendChild(key);
-      }
-      legend.appendChild(el('span', '', t('match.ref.underWord')));
-      list.appendChild(legend);
-      for (const k of lines) {
-        const pUnder = poissonCdf(total, k);
-        const pOver = 1 - pUnder;
-        const hit = got == null ? null : got > k ? 'over' : 'under';
-        const row = el('div', 'match-ref-ou__row');
-        row.setAttribute('aria-label', `${k}.5: ${t('match.ref.overWord')} ${(pOver * 100).toFixed(0)} %, ${t('match.ref.underWord')} ${(pUnder * 100).toFixed(0)} %`);
-        const bar = el('div', 'match-ref-ou__bar');
-        const over = el('span', 'match-ref-ou__seg is-over' + (hit === 'over' ? ' is-hit' : ''), `${(pOver * 100).toFixed(0)} %`);
-        const under = el('span', 'match-ref-ou__seg is-under' + (hit === 'under' ? ' is-hit' : ''), `${(pUnder * 100).toFixed(0)} %`);
-        over.style.flexGrow = String(Math.max(pOver, 0.18));
-        under.style.flexGrow = String(Math.max(pUnder, 0.18));
-        bar.append(over, under);
-        row.append(el('span', 'match-ref-ou__line', `${k}.5`), bar);
-        list.appendChild(row);
-      }
-      body.appendChild(list);
-    } else {
-      // The figure, then the Odds tab's gauge (league average, and what the match got), then each side's share
-      // as card pips: the gauge carries what "over the average" and "got n" used to say in words.
-      const fig = el('div', 'match-ref__total match-ref-mini__total');
-      fig.append(el('b', 'match-ref__totalval', num(total, 1)), el('span', 'match-ref__totallabel', t('match.ref.xLabel')));
-      body.appendChild(fig);
-      body.appendChild(refGauge(total, model ? model.league : null, got,
-        model && typeof expectedCardsReach === 'function' ? expectedCardsReach(rows, leagueSlug) : 0));
-      const hName = typeof shortName === 'function' ? shortName(match.home) : match.home;
-      const aName = typeof shortName === 'function' ? shortName(match.away) : match.away;
-      const split = el('div', 'match-ref-mini__split');
-      for (const [side, nm, v] of [['home', hName, homeCards], ['away', aName, awayCards]]) {
-        const s = el('div', `match-ref-mini__side match-ref__side--${side}`);
-        s.setAttribute('aria-label', t('match.ref.sideAria', { team: nm, x: num(v, 1) }));
-        const top = el('div', 'match-ref-mini__sidetop');
-        top.append(el('b', 'match-ref-mini__sideval', num(v, 1)), refCardPips(v));
-        s.append(top, el('span', 'match-ref-mini__sidename', nm));
-        split.appendChild(s);
-      }
-      body.appendChild(split);
-    }
-  };
-
-  for (const [key, lbl] of [['expected', t('match.ref.modeExpected')], ['ou', t('match.ref.modeOU')]]) {
-    const b = el('button', '', lbl);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', String(mode === key));
-    b.addEventListener('click', () => {
-      if (state.refSummaryMode === key) return;
-      state.refSummaryMode = key;
-      for (const o of sw.children) o.setAttribute('aria-pressed', String(o === b));
-      drawBody(key);
-    });
-    sw.appendChild(b);
-  }
-  card.querySelector('.match-card__head').appendChild(sw);
-
-  const head = el('div', 'match-ref__head');
-  const nameLink = refereeLink(name, 'match', 'match-ref__name');
-  head.appendChild(nameLink);
-  if (me.n >= REF_STYLE_FROM && me.fouls != null && avgFouls != null) {
-    const key = me.cards >= avgCards ? (me.fouls >= avgFouls ? 'qTopRight' : 'qTopLeft') : (me.fouls >= avgFouls ? 'qBotRight' : 'qBotLeft');
-    head.appendChild(el('span', 'match-ref__style', t('referees.style.' + key)));
-  }
-  card.append(head, body);
-  drawBody(mode);
-
-  if (typeof onOpenOdds === 'function') {
-    const more = el('button', 'match-ref-mini__more', t('match.ref.moreOdds'));
-    more.type = 'button';
-    more.addEventListener('click', onOpenOdds);
-    card.appendChild(more);
-  }
-  return card;
-}
-
 function matchRefereeCard(report, match, played, priced) {
   const data = matchReferees();
   if (!data) return null;
@@ -1510,8 +1365,6 @@ function matchExcitementCard(report, match, played, priced) {
   return card;
 }
 
-let matchExtrasToken = 0;
-
 function renderMatchView() {
   const root = $('#match-content');
   if (!root) return;
@@ -1522,179 +1375,30 @@ function renderMatchView() {
   }
   const { report, match, played } = found;
   const priced = priceMatch(report, match, played);
-  const season = Number(report.league?.season);
-  const isEliteserien = report.league?.slug === 'eliteserien';
-  const kits = typeof matchKits === 'function' ? matchKits(match.home_id, match.away_id) : {};
-  const homeColor = kits.home || 'var(--home)';
-  const awayColor = kits.away || 'var(--away)';
-  const homeName = typeof shortName === 'function' ? shortName(match.home) : match.home;
-  const awayName = typeof shortName === 'function' ? shortName(match.away) : match.away;
-
-  const buildOverview = (styleCard = null, momentumCard = null) => {
-    const main = el('div', 'match-main');
-    const side = el('aside', 'match-side');
-    const events = played && matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : [];
-    main.append(...[
-      matchOddsCard(match, played, priced, report),
-      events.length && !momentumCard ? renderEventTimeline(events, { homeName, awayName, homeColor, awayColor }) : null,
-      played ? momentumCard : null,
-      styleCard,
-      matchCompareCard(report, match, played),
-      matchLinksCard(report, match, played),
-    ].filter(Boolean));
-    const stakesCard = matchStakesCard(report, match, played);
-    const excitementCard = matchExcitementCard(report, match, played, priced);
-    const whoCard = matchWhoCard(report, match, played);
-    const hasStakes = stakesCard?.classList.contains('match-stakes-card--active');
-    const openOddsTab = () => {
-      state.matchTab = 'odds';
-      for (const btn of tabsSlot.querySelectorAll('button')) {
-        btn.setAttribute('aria-pressed', String(btn.textContent === t('match.tab.odds')));
-      }
-      drawBody();
-    };
-    side.append(...[
-      hasStakes ? stakesCard : null,
-      excitementCard,
-      whoCard,
-      !hasStakes ? stakesCard : null,
-      matchRefereeSummaryCard(report, match, played, priced, openOddsTab),
-      matchH2hCard(match),
-    ].filter(Boolean));
-    const split = el('div', 'match-split');
-    split.append(main, side);
-    return split;
-  };
-
-  const buildOdds = () => {
-    const main = el('div', 'match-main');
-    const side = el('aside', 'match-side');
-    main.append(...[
-      matchOddsCard(match, played, priced, report),
-      played ? matchXgCard(match, priced) : null,
-      matchGridCard(match, played, priced),
-    ].filter(Boolean));
-    side.append(...[
-      matchRefereeCard(report, match, played, priced),
-      matchWhoCard(report, match, played),
-    ].filter(Boolean));
-    const split = el('div', 'match-split');
-    split.append(main, side);
-    return split;
-  };
-
-  let matchExt = null;
-  let matchLin = null;
-  let styleCard = null;
-  let momentumCard = null;
-
-  const header = matchHeader(report, match, played, priced);
-  const tabsSlot = el('div', 'match-tabs-slot');
-  const bodySlot = el('div', 'match-body-slot');
-
-  const drawTabsAndBody = (tabs) => {
-    if (!tabs.some(([k]) => k === state.matchTab)) state.matchTab = 'overview';
-    tabsSlot.replaceChildren();
-    const bar = el('div', 'team-tabs match-tabs');
-    bar.setAttribute('role', 'group');
-    bar.setAttribute('aria-label', t('match.tabs'));
-    for (const [key, label] of tabs) {
-      const btn = el('button', '', label);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(state.matchTab === key));
-      btn.addEventListener('click', () => {
-        if (state.matchTab === key) return;
-        state.matchTab = key;
-        for (const other of bar.children) other.setAttribute('aria-pressed', String(other === btn));
-        drawBody();
-      });
-      bar.appendChild(btn);
-    }
-    tabsSlot.appendChild(bar);
-    drawBody();
-  };
-
-  const drawBody = () => {
-    bodySlot.replaceChildren();
-    if (state.matchTab === 'odds') {
-      bodySlot.appendChild(buildOdds());
-    } else if (state.matchTab === 'lineups' && matchLin) {
-      let eloSource = report;
-      if (played) {
-        const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
-        const eve = divisionOnDay(report, day);
-        if (eve?.table?.length) eloSource = eve;
-      }
-      const eloRows = eloSource?.table || [];
-      const hRow = eloRows.find((r) => String(r.team_id) === String(match.home_id));
-      const aRow = eloRows.find((r) => String(r.team_id) === String(match.away_id));
-      const homeElo = hRow?.rating != null ? Math.round(hRow.rating) : null;
-      const awayElo = aRow?.rating != null ? Math.round(aRow.rating) : null;
-      const linPanel = typeof renderLineupsPanel === 'function'
-        ? renderLineupsPanel(matchLin, {
-          homeName, awayName, homeColor, awayColor,
-          homeId: match.home_id, awayId: match.away_id,
-          homeElo, awayElo, shots: matchExt?.shots || [],
-        })
-        : null;
-      if (linPanel) bodySlot.appendChild(linPanel);
-    } else if (state.matchTab === 'stats' && matchExt) {
-      const flowWrap = el('div', 'match-flow-wrap');
-      const smap = typeof renderShotMap === 'function'
-        ? renderShotMap(matchExt.shots, { homeName, awayName, homeColor, awayColor })
-        : null;
-      const mstats = typeof renderMatchStatsCard === 'function'
-        ? renderMatchStatsCard(matchExt.stats, matchExt.advanced, { homeName, awayName, homeColor, awayColor })
-        : null;
-      flowWrap.append(...[smap, mstats].filter(Boolean));
-      bodySlot.appendChild(flowWrap);
-    } else {
-      bodySlot.appendChild(buildOverview(styleCard, momentumCard));
-    }
-  };
-
-  const baseTabs = [
-    ['overview', t('match.tab.overview')],
-    ['odds', t('match.tab.odds')],
-  ];
-  root.replaceChildren(header, tabsSlot, bodySlot);
-  drawTabsAndBody(baseTabs);
-
-  if (!isEliteserien || season < 2025 || typeof fetchMatchExtras !== 'function') return;
-  const token = ++matchExtrasToken;
-  const reqs = [
-    fetchMatchExtras(season),
-    played && typeof fetchSeasonLineups === 'function' ? fetchSeasonLineups(season) : Promise.resolve(null),
-  ];
-  Promise.all(reqs).then(([extrasDoc, lineupsDoc]) => {
-    if (token !== matchExtrasToken || state.activeView !== 'match' || String(state.matchId) !== String(match.match_id)) return;
-    matchExt = extrasDoc?.matches?.[String(match.match_id)] || null;
-    matchLin = lineupsDoc?.matches?.[String(match.match_id)] || null;
-    const hStyle = extrasDoc?.styles?.[String(match.home_id)] || null;
-    const aStyle = extrasDoc?.styles?.[String(match.away_id)] || null;
-    styleCard = (hStyle && aStyle && typeof renderPlayStyleRadar === 'function')
-      ? renderPlayStyleRadar(hStyle, aStyle, extrasDoc.league_avg, extrasDoc.style_bounds, {
-        aName: homeName, bName: awayName, aColor: homeColor, bColor: awayColor,
-        title: t('style.matchTitle'), note: t('style.seasonNote', { season }),
-      })
-      : null;
-    momentumCard = (played && matchExt?.momentum && typeof renderMomentumWave === 'function')
-      ? renderMomentumWave(matchExt.momentum, {
-        homeName, awayName, homeColor, awayColor, shots: matchExt.shots,
-        events: matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : null,
-      })
-      : null;
-
-    if (played && matchLin && typeof lineupMatchEvents === 'function') {
-      header.querySelector('.match-scorers')?.remove();
-      const scorers = renderScorerLines(lineupMatchEvents(matchLin));
-      if (scorers) header.appendChild(scorers);
-    }
-    const tabs = [...baseTabs];
-    if (played && matchLin) tabs.push(['lineups', t('match.tab.lineups')]);
-    if (played && matchExt) tabs.push(['stats', t('match.tab.stats')]);
-    drawTabsAndBody(tabs);
-  });
+  const main = el('div', 'match-main');
+  const side = el('aside', 'match-side');
+  main.append(...[
+    matchOddsCard(match, played, priced, report),
+    played ? matchXgCard(match, priced) : null,
+    matchGridCard(match, played, priced),
+    matchCompareCard(report, match, played),
+    matchLinksCard(report, match, played),
+  ].filter(Boolean));
+  const stakesCard = matchStakesCard(report, match, played);
+  const excitementCard = matchExcitementCard(report, match, played, priced);
+  const whoCard = matchWhoCard(report, match, played);
+  const hasStakes = stakesCard?.classList.contains('match-stakes-card--active');
+  side.append(...[
+    hasStakes ? stakesCard : null,
+    excitementCard,
+    whoCard,
+    !hasStakes ? stakesCard : null,
+    matchRefereeCard(report, match, played, priced),
+    matchH2hCard(match),
+  ].filter(Boolean));
+  const split = el('div', 'match-split');
+  split.append(main, side);
+  root.replaceChildren(matchHeader(report, match, played, priced), split);
 }
 
 if (typeof module !== 'undefined') {

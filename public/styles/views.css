@@ -1726,7 +1726,6 @@ section[data-section="matches"] #odds-legend {
   .matches-bar__head { width: 100%; gap: 0.5rem; }
   .matches-bar__head h2 { font-size: 1.0625rem; }
   .matches-bar__head .matches-fav-filter { min-height: 44px; padding: 0 0.7rem; }
-  .switch.matches-metric-switch button { min-height: 44px; min-width: 44px; }
   .matches-bar__nav { width: 100%; }
   .matches-bar__nav .played-nav { justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0; gap: 0.25rem; }
   .matches-bar__nav .played-nav__btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 0.5rem; font-size: 0.8125rem; }

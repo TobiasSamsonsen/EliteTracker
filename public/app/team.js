@@ -149,10 +149,8 @@ function renderTeamView(report) {
       tabBody.appendChild(overview);
       safeRender(() => renderTeamTableStats(row, career, colMain), 'stats');
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
-      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
-      safeRender(() => renderTeamKeyPlayers(teamId, report, colSide), 'keyPlayers');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
       safeRender(() => renderTeamPositions(career, colSide), 'positions');
       safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
@@ -412,104 +410,6 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
 /* The overview's first screen, after the club app's: what is next and how the
    club has played -- the next match in a card, then the last five as score
    chips (green win, grey draw, red loss) with the opponent's crest under each. */
-let teamStyleToken = 0;
-function renderTeamPlayStyle(teamId, teamName, report, container) {
-  const season = Number(report?.league?.season);
-  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchMatchExtras !== 'function') return;
-  const slot = el('div', 'team-style-slot');
-  container.appendChild(slot);
-  const token = ++teamStyleToken;
-  fetchMatchExtras(season).then((doc) => {
-    if (token !== teamStyleToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
-    const style = doc?.styles?.[String(teamId)];
-    if (!style || typeof renderPlayStyleRadar !== 'function') { slot.remove(); return; }
-    const kits = typeof clubKit === 'function' ? clubKit(teamId) : null;
-    const color = kits?.primary || 'var(--accent)';
-    const card = renderPlayStyleRadar(style, null, doc.league_avg, doc.style_bounds, {
-      aName: typeof shortName === 'function' ? shortName(teamName) : teamName,
-      aColor: color,
-      title: t('style.teamTitle'),
-      note: t('style.matchesNote', { n: style.n }),
-    });
-    if (card) slot.replaceChildren(card);
-    else slot.remove();
-  });
-}
-
-/* Key players: the squad's leaders this season from the PitchAPI lineups
-   (players-{season}.json), one line each, and a way into the full list. */
-let teamKeyPlayersToken = 0;
-function teamKeyPlayerLeaders(players, teamId) {
-  const mine = (players || []).filter((p) => String(p.team_id) === String(teamId) && p.mins > 0);
-  const best = (score, keep = () => true) => {
-    let top = null;
-    for (const p of mine) {
-      const v = score(p);
-      if (v == null || !(v > 0) || !keep(p)) continue;
-      if (!top || v > top.v || (v === top.v && p.mins > top.p.mins)) top = { p, v };
-    }
-    return top;
-  };
-  const sign = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`;
-  const leaders = [];
-  const add = (key, hit, fmt) => { if (hit) leaders.push({ key, player: hit.p, value: fmt(hit.v, hit.p) }); };
-  add('strength', best((p) => (p.composite == null ? null : p.composite + 100), (p) => p.mins >= 450), (_, p) => sign(p.composite));
-  add('goals', best((p) => p.goals), (v, p) => `${v} (${Number(p.xg || 0).toFixed(1)} xG)`);
-  add('assists', best((p) => p.assists), (v) => String(v));
-  add('chances', best((p) => p.ext?.kp), (v) => String(v));
-  add('defending', best((p) => (p.ext ? (p.ext.tkl || 0) + (p.ext.int || 0) : null)), (v) => String(v));
-  add('captain', best((p) => p.ext?.capt), (v) => t('team.key.matches', { n: v }));
-  add('cards', best((p) => (p.ext ? (p.ext.yc || 0) + 3 * (p.ext.rc || 0) : null)), (_, p) => ({ yc: p.ext.yc || 0, rc: p.ext.rc || 0 }));
-  return leaders;
-}
-
-function renderTeamKeyPlayers(teamId, report, container) {
-  const season = Number(report?.league?.season);
-  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchSeasonPlayers !== 'function') return;
-  const slot = el('div', 'team-keyplayers-slot');
-  container.appendChild(slot);
-  const token = ++teamKeyPlayersToken;
-  fetchSeasonPlayers(season).then((doc) => {
-    if (token !== teamKeyPlayersToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
-    const leaders = teamKeyPlayerLeaders(doc?.players, teamId);
-    if (!leaders.length) { slot.remove(); return; }
-    const section = el('div', 'team-section team-keyplayers');
-    const head = el('div', 'team-section__header');
-    head.appendChild(el('div', 'label', t('team.keyPlayers')));
-    const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allPlayers'), 14);
-    all.type = 'button';
-    all.addEventListener('click', (event) => {
-      state.playersClub = String(teamId);
-      openTool('players', event.currentTarget);
-    });
-    head.appendChild(all);
-    section.appendChild(head);
-    const list = el('dl', 'team-keyplayers__list');
-    for (const { key, player, value } of leaders) {
-      const name = el('dd', 'team-keyplayers__name');
-      const nameBtn = el('button', 'team-keyplayers__btn', player.name);
-      nameBtn.type = 'button';
-      nameBtn.addEventListener('click', () => openPlayerSeasonModal(player, doc.players, { clubName: typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '' }));
-      name.appendChild(nameBtn);
-      const val = el('dd', 'team-keyplayers__val');
-      if (typeof value === 'object') {
-        for (const [n, kind] of [[value.yc, 'yellow'], [value.rc, 'red']]) {
-          if (!n) continue;
-          const chip = el('span', 'team-keyplayers__cards');
-          chip.append(document.createTextNode(String(n)), el('i', `team-keyplayers__card is-${kind}`));
-          chip.title = t(kind === 'yellow' ? 'players.col.yc' : 'players.col.rc');
-          val.appendChild(chip);
-        }
-      } else {
-        val.textContent = value;
-      }
-      list.append(el('dt', 'team-keyplayers__label', t(`team.key.${key}`)), name, val);
-    }
-    section.appendChild(list);
-    slot.replaceChildren(section);
-  });
-}
-
 function renderTeamGlance(teamId, report, container) {
   const mine = (m) => String(m.home_id) === String(teamId) || String(m.away_id) === String(teamId);
   const upcoming = [...(report.fixtures || [])].filter(mine).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 3);

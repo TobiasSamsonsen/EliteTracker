@@ -29,7 +29,6 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, red_table, seed_ratings, shot_table,
     stakes_table, threat_table,
 )
-from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
     REFEREES_PATH, SHOTS_PATH, FetchError, fetch_match_referee, fetch_match_shots, fetch_match_xg,
     load_referees, load_shots, load_xg, save_referees, save_shots, save_xg,
@@ -589,144 +588,6 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
     }
 
 
-def backfill_pitchapi(
-    seasons: str = "2025-2026",
-    *,
-    delay: float = 0.05,
-    limit: int | None = None,
-    refresh: bool = False,
-    root: Path = NORMALIZED_DIR,
-    extras_path: Path = pitchapi.MATCH_EXTRAS_PATH,
-    lineups_path: Path = pitchapi.LINEUPS_PATH,
-    key: str | None = None,
-    lineups_only: bool = False,
-) -> int:
-    """Manual backfill of Tier 1 (match_extras.json) and Tier 2 (lineups.json) from PitchAPI.
-
-    Never overwrites existing xg.json, shots.json, red_cards.json, or referees.json.
-    """
-    resolved_key = key or pitchapi.api_key()
-    if not resolved_key:
-        print("PITCH_API_KEY is not set; nothing fetched.")
-        return 1
-
-    parts = [int(part) for part in seasons.split("-")]
-    first, last = (parts[0], parts[0]) if len(parts) == 1 else parts
-    extras_data = pitchapi.load_match_extras(extras_path)
-    lineups_data = pitchapi.load_lineups(lineups_path)
-
-    fetched = 0
-    for s in load_slices(root):
-        if s.league != "eliteserien" or not (first <= s.season <= last):
-            continue
-        try:
-            p_matches = pitchapi.fetch_season_matches(s.season, key=resolved_key)
-        except pitchapi.PitchAPIError as exc:
-            print(f"  season {s.season} skipped: {exc}")
-            if exc.status in (401, 429) and exc.code == "DAILY_QUOTA_EXCEEDED":
-                break
-            continue
-
-        idx = pitchapi.match_index(p_matches)
-        s_idx = {(pitchapi._stem(h), pitchapi._stem(a)): pm for (h, a), pm in idx.items()}
-        todo = []
-        for m in s.matches:
-            if not m.played:
-                continue
-            pm = pitchapi.find_pitch_match(m, idx, s_idx)
-            if pm is None or (pm.get("status") or "").lower() not in ("finished", "awarded"):
-                continue
-            has_both = m.match_id in extras_data["matches"] and m.match_id in lineups_data["matches"]
-            if lineups_only:
-                if not refresh and (lineups_data["matches"].get(m.match_id) or {}).get("v") == pitchapi.LINEUPS_FORMAT:
-                    continue
-            elif not refresh and has_both:
-                continue
-            todo.append((m, pm))
-
-        print(f"Eliteserien {s.season}: {len(todo)} matches to fetch", flush=True)
-        for m, pm in todo:
-            if limit is not None and fetched >= limit:
-                break
-            try:
-                bundle = pitchapi.fetch_match_bundle(
-                    pm["id"],
-                    key=resolved_key,
-                    include_core=False,
-                    include_extras=not lineups_only,
-                    include_lineups=True,
-                )
-            except pitchapi.PitchAPIError as exc:
-                print(f"  stopping/skipping {m.match_id}: {exc}")
-                if exc.status == 401 or exc.code == "DAILY_QUOTA_EXCEEDED":
-                    pitchapi.save_match_extras(extras_data, extras_path)
-                    pitchapi.save_lineups(lineups_data, lineups_path)
-                    return 1
-                continue
-
-            home_tid = str((pm.get("home_team") or {}).get("id") or "")
-            ex_entry = None if lineups_only else pitchapi.parse_match_extras(
-                home_tid,
-                shots_data=bundle.get("shots"),
-                stats_data=bundle.get("stats"),
-                momentum_data=bundle.get("momentum"),
-                advanced_data=bundle.get("advanced"),
-            )
-            if ex_entry is not None:
-                extras_data["matches"][m.match_id] = ex_entry
-                if m.match_id in extras_data["none"]:
-                    extras_data["none"].remove(m.match_id)
-
-            lin_entry = pitchapi.parse_lineups(
-                bundle.get("lineups"),
-                bundle.get("players"),
-                bundle.get("advanced_players"),
-                bundle.get("events"),
-            )
-            if lin_entry is not None:
-                lineups_data["matches"][m.match_id] = lin_entry
-                if m.match_id in lineups_data["none"]:
-                    lineups_data["none"].remove(m.match_id)
-
-            fetched += 1
-            if fetched % 10 == 0:
-                pitchapi.save_match_extras(extras_data, extras_path)
-                pitchapi.save_lineups(lineups_data, lineups_path)
-                print(f"  {fetched} fetched ({m.date})", flush=True)
-            if delay > 0:
-                time.sleep(delay)
-        if limit is not None and fetched >= limit:
-            break
-
-    pitchapi.save_match_extras(extras_data, extras_path)
-    pitchapi.save_lineups(lineups_data, lineups_path)
-    print(
-        f"done: {len(extras_data['matches'])} match_extras, "
-        f"{len(lineups_data['matches'])} lineups ({fetched} fetched)"
-    )
-    return 0
-
-
-def cmd_pitchapi(args: argparse.Namespace) -> int:
-    return backfill_pitchapi(
-        args.seasons,
-        delay=args.delay,
-        limit=args.limit,
-        refresh=args.refresh,
-        lineups_only=args.lineups_only,
-    )
-
-
-def cmd_pitchapi_players(args: argparse.Namespace) -> int:
-    key = pitchapi.api_key()
-    if not key:
-        print("PITCH_API_KEY is not set; nothing fetched.")
-        return 1
-    added = pitchapi.update_player_info(key=key, delay=args.delay, limit=args.limit)
-    print(f"done: {added} players added to {pitchapi.PLAYER_INFO_PATH}")
-    return 0
-
-
 def cmd_run(args: argparse.Namespace) -> int:
     return market_comparison(args.score_from)
 
@@ -759,14 +620,6 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run"); run.add_argument("--score-from", type=int, default=2022); run.set_defaults(func=cmd_run)
     values = sub.add_parser("market-values"); values.add_argument("--season", required=True, help="YYYY or YYYY-YYYY")
     values.add_argument("--dry-run", action="store_true"); values.set_defaults(func=cmd_market_values)
-    pa = sub.add_parser("pitchapi"); pa.add_argument("--seasons", default="2025-2026")
-    pa.add_argument("--delay", type=float, default=0.05); pa.add_argument("--limit", type=int)
-    pa.add_argument("--refresh", action="store_true", help="refetch matches already stored")
-    pa.add_argument("--lineups-only", action="store_true", help="refetch only lineups lacking the format-2 enrichment")
-    pa.set_defaults(func=cmd_pitchapi)
-    pp = sub.add_parser("pitchapi-players", help="nationality and short name of every lineup player")
-    pp.add_argument("--delay", type=float, default=0.05); pp.add_argument("--limit", type=int)
-    pp.set_defaults(func=cmd_pitchapi_players)
     args = parser.parse_args(argv)
     return args.func(args)
 
