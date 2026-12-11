@@ -15,6 +15,12 @@ and the clubs' names. A match whose goals do not add up to our final score is
 put in "mismatch", not stored.
 
     .venv/Scripts/python experiments/improvements/fetch_nifs_goals.py [--limit N]
+    .venv/Scripts/python experiments/improvements/fetch_nifs_goals.py --fotmob
+
+`--fotmob` fills the "mismatch" matches from FotMob's matchDetails instead (the
+scraping rules' 4-8 s wait, a stop at the first 403 or 429): each goal event's
+running score (`newScore`), its minute moved to NIFS's count (one lower, 45 and
+90 and later as they are). Those ids are listed under "fotmob".
 
 Output data/raw/nifs_goals.json: {"matches": {match_id: [[minute, side], ...]},
 "mismatch": [...], "unmatched": [...]}; side 0 is the home side, minute
@@ -92,11 +98,65 @@ def goals_of(detail: dict, home_nifs_id: int) -> list[list[float]]:
     return out
 
 
+def fotmob_goals(payload: dict) -> list[list[float]]:
+    """[[minute, side], ...] from FotMob's goal events, in NIFS's minute count."""
+    events = ((payload.get("content") or {}).get("matchFacts") or {}).get("events") or {}
+    out, prev = [], (0, 0)
+    for e in events.get("events") or []:
+        if not isinstance(e, dict) or e.get("type") != "Goal" or not e.get("newScore"):
+            continue
+        h, a = e["newScore"]
+        if (h, a) == (prev[0] + 1, prev[1]):
+            side = 0
+        elif (h, a) == (prev[0], prev[1] + 1):
+            side = 1
+        else:
+            return []
+        t = int(e.get("time") or 0)
+        extra = int(e.get("overloadTime") or 0)
+        minute = t + extra / 100.0 if extra or t in (45, 90) or t > 90 else t - 1
+        out.append([round(float(minute), 2), side])
+        prev = (h, a)
+    return out
+
+
+def fill_from_fotmob(data: dict) -> None:
+    from elitetracker.sources.fotmob import fetch_match_payload
+
+    ours = {m.match_id: m for s in load_slices() for m in s.matches}
+    data.setdefault("fotmob", [])
+    for n, mid in enumerate(list(data["mismatch"])):
+        if n:
+            time.sleep(random.uniform(4, 8))
+        try:
+            goals = fotmob_goals(fetch_match_payload(mid))
+        except Exception as exc:  # FetchError carries the status
+            if "403" in str(exc) or "429" in str(exc):
+                print(f"stopped: {exc}", flush=True)
+                return
+            print(f"  {mid}: {exc}", flush=True)
+            continue
+        m = ours[mid]
+        if [sum(1 for _, s in goals if s == 0), sum(1 for _, s in goals if s == 1)] == [m.home_goals, m.away_goals]:
+            data["matches"][mid] = goals
+            data["mismatch"].remove(mid)
+            data["fotmob"].append(mid)
+            print(f"  {mid} {m.home} - {m.away} {m.home_goals}-{m.away_goals}: filled", flush=True)
+        else:
+            print(f"  {mid} {m.home} - {m.away} {m.home_goals}-{m.away_goals}: FotMob's goals do not add up either", flush=True)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--fotmob", action="store_true", help="fill the mismatched matches from FotMob")
     args = ap.parse_args()
     data = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {"matches": {}, "mismatch": [], "unmatched": []}
+    if args.fotmob:
+        fill_from_fotmob(data)
+        OUT.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        print(f"done: {len(data['matches'])} stored, {len(data['mismatch'])} still mismatched", flush=True)
+        return 0
     done = set(data["matches"]) | set(data["mismatch"])
     ours = {(s.league, s.season): [m for m in s.matches if m.played] for s in load_slices()
             if s.league in WANTED and s.season in WANTED[s.league]}
