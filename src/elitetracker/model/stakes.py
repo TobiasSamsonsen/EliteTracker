@@ -11,7 +11,7 @@ its matches left r give its pressure
     P = exp(-max(0, d - 1) / (STAKES_TAU * r ** STAKES_POWER))
 
 which is 1 within a point of a line and falls off as the gap grows: steeply
-(elo-v20.1), so in practice only a side within a point or two of a line is
+(v8.1), so in practice only a side within a point or two of a line is
 under pressure, a little longer when many matches are left. The prediction moves by P_home - P_away: STAKES_ELO rating
 points on the Elo side, and the goals model's rates times exp(+-STAKES_GOALS
 times it). Like the surface edge, the ratings never see it.
@@ -38,7 +38,7 @@ the odds expected (t -2.31). Both divisions 2016+:
 tau is flat over 0.5-1.2. The gain grows past where t peaks (the walk-forward
 picks 45-130 points and 0.10-0.15); 30 and 0.05 are the t-peak values.
 
-elo-v20.1 (PROJECT_STATUS.md, "A stronger and steeper stakes term"): the
+v8.1 (PROJECT_STATUS.md, "A stronger and steeper stakes term"): the
 term underrated motivation in the last rounds, so twice the strength (60
 points, 0.10) on a steeper curve (tau 0.8 -> 0.2, matches left to the power
 0.25): -0.00041 log loss against elo-v20.0's term on all matches 2016+

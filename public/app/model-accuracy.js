@@ -594,7 +594,7 @@ function versionSkill(logLoss, base) {
   return 100 * (1 - logLoss / base);
 }
 
-/* "elo-v12.0" -> "v12", "elo-v11.1" -> "v11.1": the axis label. */
+/* "v8.0" -> "v8", "v8.1" -> "v8.1" (and an old "elo-v12.0" -> "v12"): the axis label. */
 function versionShort(version) {
   return version.replace(/^elo-/, '').replace(/\.0$/, '');
 }

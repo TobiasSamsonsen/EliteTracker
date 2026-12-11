@@ -820,7 +820,7 @@ function renderHero(report) {
     btn.setAttribute('aria-pressed', String(btn.dataset.league === state.league));
   }
 
-  $('#model-badge').textContent = model.version;
+  $('#model-badge').textContent = versionTag(model.version);
 
   renderRace(report);
 
@@ -902,10 +902,16 @@ function renderModelKpis(container, data) {
   }));
 }
 
+/* The version where room is short: "v8.1" -> "MOD-v8.1" (archived reports
+   carry the old "elo-v20.0", shown as it is). */
+function versionTag(version) {
+  return /^v\d/.test(version) ? `MOD-${version}` : version;
+}
+
 function renderModelCard(report) {
   const model = report.model;
   const pill = $('#model-version-pill');
-  if (pill) pill.textContent = model.version;
+  if (pill) pill.textContent = versionTag(model.version);
   const s1 = $('#model-step1-spec');
   if (s1) s1.textContent = `K = ${model.k_factor} · ${pct(model.xg_alpha, 0)} xG`;
   const s2 = $('#model-step2-spec');

@@ -86,7 +86,7 @@ def test_run_pressures_are_the_scalar_pressures():
 @pytest.fixture
 def gentle_curve(monkeypatch):
     """elo-v20.0's curve (tau 0.8, matches left to the power 1): the synthetic
-    season has no club within a point of a line, so the steep elo-v20.1 curve
+    season has no club within a point of a line, so the steep v8.1 curve
     leaves every gap near 0; these tests check the mechanism, not the curve."""
     import elitetracker.model.stakes as stakes
     monkeypatch.setattr(stakes, "STAKES_TAU", 0.8)
