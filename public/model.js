@@ -712,11 +712,7 @@ function setupStakes(root) {
       const d = [];
       for (let m = 0; m <= 15; m += 0.25) d.push(`${d.length ? 'L' : 'M'}${x(m).toFixed(1)},${y(stakesElo(m, left, stakes)).toFixed(1)}`);
       svg('path', { d: d.join(''), class: 'line', style: `stroke: ${colour}` }, f.root);
-      // Named at 8 points out, where the three stand furthest apart; a phone
-      // has no room for them there, so the legend alone names them.
-      if (f.right - f.left >= 420) {
-        text(f.root, x(8) + 4, y(stakesElo(8, left, stakes)) - 7, t('left', { n: left }), 'start', 'direct');
-      }
+      // The curves run close together: the legend names them.
     }
     // The crosshair shows only while the pointer is over the plot.
     const hover = svg('g', { visibility: 'hidden' }, f.root);
