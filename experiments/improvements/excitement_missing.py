@@ -295,8 +295,9 @@ def _load(path: str, key: str = "matches") -> dict:
     return __import__("json").loads(f.read_text(encoding="utf-8"))[key] if f.exists() else {}
 
 
-NIFS = _load("data/raw/nifs_goals.json")
-CARDS = _load("data/raw/fotmob_match_cards.json")
+EVENTS = _load("data/match_events.json")  # goal order (NIFS / FotMob) and cards, built by build_match_events.py
+NIFS = {k: v["goals"] for k, v in EVENTS.items() if v.get("goals") is not None}
+CARDS = {k: {"cards": v["cards"]} for k, v in EVENTS.items() if v.get("cards") is not None}
 
 
 def extras(r: dict) -> tuple[tuple | None, float | None]:
