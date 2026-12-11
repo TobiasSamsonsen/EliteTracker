@@ -3217,6 +3217,44 @@ bets on it that lose; every cell is a few dozen bets (|t| < 2 except the
 against-pressure rows), so the betting check neither confirms nor clearly
 refutes the log-loss gain.
 
+**Stakes fitted to the closing line; rivals; the draw (11 December 2026;
+`stakes_market.py`, `--diagnose`, `--candidates`, `--draw`).** Results cannot
+tell shapes apart, so the target is the close: Eliteserien 2016+, 478 run-in
+matches, de-vigged P(home) - P(away) minus the model's with the term off, in
+Elo points (slope 0.00279 a point). Per-side features from the table before
+the date. One coefficient on v8.0's gap: 51 Elo (t 12.0, R2 0.26); on v8.1's
+steep gap 32 (t 7.8, R2 0.12): the market prices the gentle curve, not the
+step. Home and away apart: +51 / -51, no asymmetry. With last two rounds: 37 +
+37 more (t 4.1). A side that can no longer cross any line ("dead", points
+only): -24 Elo for it beyond its pressure (t -5.7). Residual by distance, last
+two rounds: a side 0-1 point from a line against one 4+ away +89 Elo (se 12),
+4+ against 0-1 -45 (se 14). **Rivals** (owner's idea; `excitement.RIVALRY`,
+about 60 matches each way): spoil (a rival of a side under pressure, denying
+it) -18 / -34 Elo home / away (t -0.9 / -1.9; x (1 - own pressure) t -1.4 /
+-2.5), the wrong sign at home; soft (going easy against the club racing one's
+rival) +15 / -4 (t 0.9 / -0.2): nothing; in the combined fit spoil +6 (t 0.3).
+**Draw:** market minus model P(draw) where a draw is enough for both in the
+last round +0.013 (n 7, se 0.011); both under pressure +0.0025: nothing.
+**Diagnosis** of v8.1's last-two-round bets: the losers are bets on a side 4+
+points from any line against one 0-1 away (14 bets -7.8 u) and bets with both
+sides alive (15 bets -7.0 u).
+
+Candidates fitted on the close (Elo per unit of the v8.0 gap), scored on
+results (both divisions 2016+) and the value bets (edge >= 6 %, NT prices):
+
+| term | vs v8.0 (t) | vs v8.1 (t) | bets last two | bets run-in |
+|---|---|---|---|---|
+| v8.0 (30) | 0 | +0.00041 (+1.15) | 127, +3.2 u | 271, +19.5 u |
+| v8.1 (60, steep) | -0.00041 (-1.15) | 0 | 121, -2.4 u | 285, +7.5 u |
+| A: 51 | -0.00019 (-1.18) | +0.00023 | 114, +2.4 u | 248, +23.5 u |
+| **B: 37, 74 in the last two rounds** | **-0.00040 (-1.98)** | +0.00002 | 112, +1.3 u | 254, +22.4 u |
+| C: 36 + dead -24 | -0.00018 (-0.82) | +0.00023 | 101, -5.4 u | 239, +11.9 u |
+| D: 28, 56 last two, dead -21 | -0.00034 (-1.39) | +0.00008 | 97, -0.3 u | 234, +17.9 u |
+| E: D + spoil | -0.00034 (-1.38) | +0.00008 | 97, -0.3 u | 233, +18.9 u |
+
+B, fitted without the results, scores as well as v8.1 on them and keeps
+v8.0's betting; the dead flag fits the market but not the results.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
