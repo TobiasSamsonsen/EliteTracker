@@ -44,6 +44,9 @@ TIERS = {  # what each tier has
     "no_momentum": {"xg", "cards", "shots"},
     "xg_only": {"xg"},
     "score_only": set(),
+    "cards_only": {"cards"},  # the cards FotMob gave for every match (raw/fotmob_match_cards.json)
+    "goals_cards": {"cards", "goals"},  # + goal times (NIFS, raw/nifs_goals.json)
+    "xg_goals_cards": {"xg", "cards", "goals"},  # OBOS 2023-26 with both
 }
 
 
@@ -123,7 +126,8 @@ def current_fill(p: dict, hg: int, ag: int, has: set) -> dict:
     if "shots" not in has:
         q["moment"] = 0.05 if tot == 0 else X.MISSING_MOMENT_BASELINE
         q["screamer"] = 0.0 if tot == 0 else X.MISSING_SCREAMER_BASELINE
-        q["comeback"] = 0.0 if min(hg, ag) == 0 else X.MISSING_COMEBACK_BASELINE
+        if "goals" not in has:
+            q["comeback"] = 0.0 if min(hg, ag) == 0 else X.MISSING_COMEBACK_BASELINE
     q["momentum"] = X.missing_momentum_baseline(hg, ag)
     return q
 
@@ -145,6 +149,8 @@ def features(p: dict, hg: int, ag: int, has: set) -> np.ndarray:
         f.append(p["cards"])
     if "shots" in has:
         f += [p["moment"], p["screamer"], p["comeback"]]
+    elif "goals" in has:
+        f.append(p["comeback"])
     return np.array(f)
 
 
@@ -152,6 +158,9 @@ MISSING = {
     "no_momentum": ["momentum"],
     "xg_only": ["cards", "moment", "screamer", "comeback", "momentum"],
     "score_only": ["chances", "xg_tight", "cards", "moment", "screamer", "comeback", "momentum"],
+    "cards_only": ["chances", "xg_tight", "moment", "screamer", "comeback", "momentum"],
+    "goals_cards": ["chances", "xg_tight", "moment", "screamer", "momentum"],
+    "xg_goals_cards": ["moment", "screamer", "momentum"],
 }
 
 
@@ -281,7 +290,34 @@ def tier_of(r: dict) -> str | None:
     return None  # xG and shots without cards (63 Eliteserien 2020-21): left as they are
 
 
-def apply_all(rec: list[dict], mapped: bool = True) -> np.ndarray:
+def _load(path: str, key: str = "matches") -> dict:
+    f = Path(path)
+    return __import__("json").loads(f.read_text(encoding="utf-8"))[key] if f.exists() else {}
+
+
+NIFS = _load("data/raw/nifs_goals.json")
+CARDS = _load("data/raw/fotmob_match_cards.json")
+
+
+def extras(r: dict) -> tuple[tuple | None, float | None]:
+    """The cards (fotmob's card file) and the comeback (NIFS goal order) of a
+    match the shipped scoring had neither for."""
+    cards = None
+    c = CARDS.get(r["mid"])
+    if c is not None:
+        cs = c["cards"]
+        y = [sum(1 for x in cs if x[1] == s and x[2] == "Yellow") - sum(1 for x in cs if x[1] == s and x[2] == "YellowRed")
+             for s in (0, 1)]
+        rd = [sum(1 for x in cs if x[1] == s and x[2] in ("Red", "YellowRed")) for s in (0, 1)]
+        cards = (max(y[0], 0), max(y[1], 0), rd[0], rd[1])
+    comeback = None
+    g = NIFS.get(r["mid"])
+    if g is not None:
+        comeback = X.comeback_scores([[m, side, 0.0, 1, 0] for m, side in g])[0] if g else 0.0
+    return cards, comeback
+
+
+def apply_all(rec: list[dict], mapped: bool = True, use_extras: bool = False) -> np.ndarray:
     models = fitted(rec)
     out = []
     for r in rec:
@@ -289,13 +325,20 @@ def apply_all(rec: list[dict], mapped: bool = True) -> np.ndarray:
         if tier is None:
             out.append(r["out"][0])
             continue
-        has, coef, f = models[tier]
         hg, ag = r["args"][0], r["args"][1]
         p = parts(r)
-        cur = current_fill(p, hg, ag, has)
-        base = r["out"][0] - contribution(cur)
+        base = r["out"][0] - contribution(current_fill(p, hg, ag, TIERS[tier]))
+        if use_extras and tier in ("score_only", "xg_only"):
+            cards, comeback = extras(r)
+            if cards is not None and comeback is not None:
+                p = dict(p, cards=X.card_drama(cards), comeback=X.clamp01(comeback))
+                tier = "xg_goals_cards" if tier == "xg_only" else "goals_cards"
+            elif cards is not None and tier == "score_only":
+                p = dict(p, cards=X.card_drama(cards))
+                tier = "cards_only"
+        has, coef, f = models[tier]
         F = features(p, hg, ag, has)
-        q = dict(cur)
+        q = current_fill(p, hg, ag, has)
         for c in MISSING[tier]:
             q[c] = float(np.clip(F @ coef[c], 0, 1))
         v = base + contribution(q)
@@ -312,7 +355,8 @@ def report_real(rec: list[dict]) -> None:
         "ES 2015-19 score only": lambda r: tier_of(r) == "score_only" and r["league"] == "eliteserien",
         "OBOS 2015-24 score only": lambda r: tier_of(r) == "score_only" and r["league"] == "obosligaen",
     }
-    for label, v in (("now", now), ("impute", apply_all(rec, False)), ("impute+map", apply_all(rec, True))):
+    for label, v in (("now", now), ("impute", apply_all(rec, False)),
+                     ("impute + NIFS goals + cards", apply_all(rec, False, True))):
         print(f"== real matches: {label} ==")
         for g, f in groups.items():
             idx = np.array([f(r) for r in rec])
