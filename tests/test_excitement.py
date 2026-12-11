@@ -10,8 +10,10 @@ from elitetracker.model.excitement import (
     RIVALRY,
     card_drama,
     comeback_scores,
+    events_inputs,
     exciting_matches_payload,
     match_shot_drama,
+    missing_fill,
     missing_momentum_baseline,
     moment_score,
     momentum_drama_score,
@@ -173,10 +175,33 @@ def test_goalless_draw_dampens_tightness_and_zeros_impossible_baselines():
     nil_nil, _, _ = score_historical_match(0, 0, probs, grid, stakes_val=0.5, quality=0.5)
     two_two, _, _ = score_historical_match(2, 2, probs, grid, stakes_val=0.5, quality=0.5)
     assert nil_nil < two_two - 0.14
-    # Clean-sheet 1-0 with missing shots also gets zero comeback credit (no comeback possible)
-    one_nil_missing, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5)
-    one_nil_explicit, _, _ = score_historical_match(1, 0, probs, grid, stakes_val=0.5, quality=0.5, comeback=0.0)
-    assert one_nil_missing == one_nil_explicit
+    # Without the data a clean sheet still expects no comeback, and a 0-0 no
+    # screamer: the fill-ins learn what a scoreline makes impossible.
+    assert missing_fill(1, 0)["comeback"] < 0.01
+    assert missing_fill(0, 0)["screamer"] < 0.01 and missing_fill(0, 0)["comeback"] < 0.01
+
+
+def test_a_missing_part_is_its_expected_value_given_the_parts_the_match_has():
+    # Only what is missing is filled, and from the parts the match has.
+    full = dict(xg_pair=(1.5, 1.4), cards=(3, 2, 0, 0), shot_swing=0.5, low_xg_goals=[], comeback=0.2)
+    assert set(missing_fill(2, 1, **full)) == {"momentum"}
+    assert missing_fill(2, 1, **full, momentum_drama=0.4) == {}
+    assert set(missing_fill(3, 2, cards=(2, 2, 0, 0), comeback=0.5)) == {"chances", "xg_tight", "moment", "screamer",
+                                                                        "momentum"}
+    # A 3-3 expects more chances, cards and comeback than a 1-0 (momentum, live-weighted, need not).
+    open_game, tight_win = missing_fill(3, 3), missing_fill(1, 0)
+    assert all(open_game[part] > tight_win[part] for part in ("chances", "cards", "comeback", "screamer"))
+
+
+def test_goal_order_and_cards_from_match_events():
+    # 0-2 down, 3-2 up: a comeback; a second yellow counts once, as a red.
+    entry = {"goals": [[10.0, 1], [30.0, 1], [50.0, 0], [70.0, 0], [88.0, 0]],
+             "cards": [[20.0, 0, "Yellow"], [40.0, 1, "Yellow"], [60.0, 1, "YellowRed"], [65.0, 0, "Red"]]}
+    cards, comeback, last = events_inputs(entry)
+    assert cards == (1, 0, 1, 1)
+    assert comeback[0] > 0.5 and comeback[1] > comeback[2] and last == 0
+    assert events_inputs({"goals": [], "cards": [], "awarded": True}) == (None, None, None)
+    assert events_inputs(None) == (None, None, None)
 
 
 def test_v3_live_momentum_mutual_chances_and_margin_baselines():
@@ -213,8 +238,9 @@ def test_v3_live_momentum_mutual_chances_and_margin_baselines():
     onesided, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(3.9, 0.1), momentum_drama=0.5)
     assert balanced > onesided
 
-    # Explicit momentum_drama moves score symmetrically around close baseline (0.55)
-    high_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=0.9)
-    none_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=None)
-    low_mom, _, _ = score_historical_match(2, 1, probs, grid, xg_pair=(1.5, 1.4), momentum_drama=0.1)
+    # Explicit momentum_drama moves the score either side of its expected value when missing
+    rest = dict(xg_pair=(1.5, 1.4), cards=(3, 2, 0, 0), shot_swing=0.5, low_xg_goals=[], comeback=0.2)
+    high_mom, _, _ = score_historical_match(2, 1, probs, grid, **rest, momentum_drama=0.9)
+    none_mom, _, _ = score_historical_match(2, 1, probs, grid, **rest, momentum_drama=None)
+    low_mom, _, _ = score_historical_match(2, 1, probs, grid, **rest, momentum_drama=0.1)
     assert high_mom > none_mom > low_mom

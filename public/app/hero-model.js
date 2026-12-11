@@ -460,7 +460,10 @@ function scoreResult(report, match, eve) {
   const margin = Math.abs(diff);
   const totGoals = match.home_goals + match.away_goals;
   const goalsTight = clamp01(1 - margin / 3);
-  const xgTight = match.xg ? clamp01(1 - Math.abs(match.xg[0] - match.xg[1]) / 1.5) : goalsTight;
+  // A part this match lacks: its expected value from the parts it has (the
+  // report's `fill`, excitement.missing_fill), else the fixed baseline.
+  const fill = match.fill || {};
+  const xgTight = match.xg ? clamp01(1 - Math.abs(match.xg[0] - match.xg[1]) / 1.5) : (fill.xg_tight ?? goalsTight);
   const tight = ((goalsTight + xgTight) / 2) * (totGoals === 0 ? 0.45 : 1);
 
   let tail = null;
@@ -498,7 +501,7 @@ function scoreResult(report, match, eve) {
   });
   const quality = clubQuality(eve || report, hr, ar);
   const derby = typeof rivalry === 'function' ? rivalry(match.home_id, match.away_id) : 0;
-  let chances = 0;
+  let chances = fill.chances ?? 0;
   if (match.xg) {
     const totXg = clamp01((match.xg[0] + match.xg[1] - 2) / 3);
     const mutXg = clamp01((Math.sqrt(Math.max(0, match.xg[0] * match.xg[1])) - 0.90) / 1.25);
@@ -506,14 +509,16 @@ function scoreResult(report, match, eve) {
   }
   const drama = 0.5 * (Math.min(totGoals, 6) / 6) + 0.5 * (Math.min(Math.min(match.home_goals, match.away_goals), 3) / 3);
 
-  const cVal = Array.isArray(match.cards) ? cardDramaScore(match.cards) : MISSING_CARDS_BASELINE;
-  const mVal = match.shot_swing != null ? momentScore(match.shot_swing) : (totGoals === 0 ? 0.05 : MISSING_MOMENT_BASELINE);
-  const sVal = match.shot_swing != null ? screamerScore(match.low_xg_goals || []) : (totGoals === 0 ? 0.0 : MISSING_SCREAMER_BASELINE);
-  const cbDefault = Math.min(match.home_goals, match.away_goals) === 0 ? 0.0 : MISSING_COMEBACK_BASELINE;
+  const cVal = Array.isArray(match.cards) ? cardDramaScore(match.cards) : (fill.cards ?? MISSING_CARDS_BASELINE);
+  const mVal = match.shot_swing != null ? momentScore(match.shot_swing)
+    : (fill.moment ?? (totGoals === 0 ? 0.05 : MISSING_MOMENT_BASELINE));
+  const sVal = match.shot_swing != null ? screamerScore(match.low_xg_goals || [])
+    : (fill.screamer ?? (totGoals === 0 ? 0.0 : MISSING_SCREAMER_BASELINE));
+  const cbDefault = fill.comeback ?? (Math.min(match.home_goals, match.away_goals) === 0 ? 0.0 : MISSING_COMEBACK_BASELINE);
   const cbVal = match.comeback != null ? clamp01(match.comeback) : cbDefault;
   const momVal = match.momentum_drama != null
     ? clamp01(match.momentum_drama)
-    : missingMomentumBaseline(match.home_goals, match.away_goals);
+    : (fill.momentum ?? missingMomentumBaseline(match.home_goals, match.away_goals));
   const score = 0.11 * decisive + 0.09 * realized + 0.10 * tight + 0.10 * drama + 0.05 * chances
     + 0.11 * shock + 0.06 * quality + 0.05 * derby
     + 0.05 * cVal + 0.08 * mVal + 0.10 * cbVal + 0.02 * sVal + 0.08 * momVal;

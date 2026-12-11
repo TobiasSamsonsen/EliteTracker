@@ -24,6 +24,7 @@ Rules compared:
 """
 from __future__ import annotations
 
+import json
 import math
 import pickle
 import sys
@@ -141,8 +142,8 @@ CELLS = sorted({(a, b) for a in range(4) for b in range(4)})
 
 def features(p: dict, hg: int, ag: int, has: set) -> np.ndarray:
     """What a tier still knows: the scoreline cell, and the parts it has."""
-    f = [1.0 if cell(hg, ag) == c else 0.0 for c in CELLS]
-    f.append(min(hg + ag, 7) / 7.0)
+    f = [1.0, min(hg + ag, 7) / 7.0, min(min(hg, ag), 3) / 3.0, min(abs(hg - ag), 3) / 3.0, float(hg == ag)]
+    f += [1.0 if cell(hg, ag) == c else 0.0 for c in CELLS]
     if "xg" in has:
         f += [p["chances"], p["xg_tight"]]
     if "cards" in has:
@@ -162,10 +163,20 @@ MISSING = {
     "goals_cards": ["chances", "xg_tight", "moment", "screamer", "momentum"],
     "xg_goals_cards": ["moment", "screamer", "momentum"],
 }
+TIERS["xg_shots"] = {"xg", "shots"}  # 63 Eliteserien 2020-21 matches without cards
+MISSING["xg_shots"] = ["cards", "momentum"]
+
+
+SMOOTH = 5  # bias, total goals, losing side's goals, margin, draw: the trend a rare scoreline falls back on
+CELL_LAMBDA = 10.0  # the scoreline cells only correct that trend
 
 
 def ridge(Xm: np.ndarray, y: np.ndarray, lam: float = 1.0) -> np.ndarray:
-    return np.linalg.solve(Xm.T @ Xm + lam * np.eye(Xm.shape[1]), Xm.T @ y)
+    pen = np.full(Xm.shape[1], lam)
+    pen[0] = 0.0
+    pen[1:SMOOTH] = 0.01
+    pen[SMOOTH:SMOOTH + len(CELLS)] = CELL_LAMBDA
+    return np.linalg.solve(Xm.T @ Xm + np.diag(pen), Xm.T @ y)
 
 
 def spearman(a: np.ndarray, b: np.ndarray) -> float:
@@ -371,8 +382,61 @@ def report_real(rec: list[dict]) -> None:
         print("  top 5:", "; ".join(f"{rec[i]['season']} {rec[i]['league'][:4]} {rec[i]['args'][0]}-{rec[i]['args'][1]} {v[i]:.3f}" for i in top[:5]))
 
 
+# -- export: the fill-ins `model/excitement.py` reads ------------------------
+FILL_PATH = Path("src/elitetracker/model/excitement_fill.json")
+# Production tiers, keyed as `excitement.missing_fill` names them: the parts a
+# match has ("shots" brings moment, screamer and comeback; "goals" the comeback
+# from the goal order alone).
+EXPORT_TIERS = {
+    "cards+shots+xg": {"xg", "cards", "shots"},
+    "shots+xg": {"xg", "shots"},
+    "cards+goals+xg": {"xg", "cards", "goals"},
+    "cards+goals": {"cards", "goals"},
+    "xg": {"xg"},
+    "": set(),
+}
+PARTS = ("chances", "xg_tight", "cards", "moment", "screamer", "comeback", "momentum")
+
+
+def feature_names(has: set) -> list[str]:
+    names = ["bias", "total_goals", "min_goals", "margin", "draw"] + [f"cell_{a}_{b}" for a, b in CELLS]
+    if "xg" in has:
+        names += ["chances", "xg_tight"]
+    if "cards" in has:
+        names.append("cards")
+    if "shots" in has:
+        names += ["moment", "screamer", "comeback"]
+    elif "goals" in has:
+        names.append("comeback")
+    return names
+
+
+def export(rec: list[dict]) -> None:
+    full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
+    P = [parts(r) for r in full]
+    goals = [(r["args"][0], r["args"][1]) for r in full]
+    tiers = {}
+    for key, has in EXPORT_TIERS.items():
+        names = feature_names(has)
+        F = np.array([features(p, *g, has) for p, g in zip(P, goals)])
+        assert F.shape[1] == len(names)
+        missing = [c for c in PARTS if c not in names and not (c == "xg_tight" and "xg" in has)]
+        tiers[key] = {c: {n: round(float(w), 5) for n, w in zip(names, ridge(F, np.array([p[c] for p in P])))
+                          if abs(w) >= 5e-6} for c in missing}
+    out = {"note": "Expected value of each excitement part a match lacks, given the parts it has: ridge "
+                   "(a free bias, a smooth scoreline trend, scoreline cells as corrections at lambda 10, slopes "
+                   "at lambda 1) on the full-data matches (Eliteserien 2022-2026: xG, cards, shots, momentum). "
+                   "Written by experiments/improvements/excitement_missing.py --export.",
+           "fitted_on": len(full), "tiers": tiers}
+    FILL_PATH.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"wrote {FILL_PATH}: {', '.join(f'{k or chr(39)*2}: {sorted(v)}' for k, v in tiers.items())}")
+
+
 if __name__ == "__main__":
-    if "--real" in sys.argv:
+    if "--export" in sys.argv:
+        export(capture())
+    elif "--real" in sys.argv:
         report_real(capture())
     else:
         raise SystemExit(main())
