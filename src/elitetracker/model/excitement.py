@@ -735,7 +735,7 @@ def _load_eve_stakes(
                     outcome = "home_win" if m.home_goals > m.away_goals else "away_win" if m.home_goals < m.away_goals else "draw"
                     per_exp: dict[str, float] = {}
                     per_real: dict[str, float] = {}
-                    band_by: dict[str, str] = {}
+                    band_by: dict[str, set[str]] = {}
                     covered: set[str] = set()
                     for e in direct_by_mid.get(m.match_id, []):
                         tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
@@ -757,7 +757,7 @@ def _load_eve_stakes(
                         ) * tw
                         if exp_d > per_exp.get(tid, 0.0):
                             per_exp[tid] = exp_d
-                            band_by[tid] = e.get("band_label", "")
+                        band_by.setdefault(tid, set()).add(e.get("band_label", ""))
                         won = None if outcome == "draw" else ((outcome == "home_win") == is_home)
                         p_act = p_after_draw if won is None else (p_after_win if won else p_after_loss)
                         per_real[tid] = max(per_real.get(tid, 0.0), abs(p_act - base) * tw)
@@ -780,8 +780,10 @@ def _load_eve_stakes(
                             rw_real[tid] = max(rw_real.get(tid, 0.0), abs(e[out_key] - base) * tw)
 
                     exp_tot = _combine_pair(list(per_exp.values()))
+                    # A six-pointer when both sides race for one band, even if it is not
+                    # either side's biggest (Rosenborg - Molde 2026: Rosenborg's bronze, both's Europe).
                     labels = list(band_by.values())
-                    if len(labels) == 2 and labels[0] == labels[1]:
+                    if len(labels) == 2 and labels[0] & labels[1]:
                         exp_tot *= SIX_POINTER_BONUS
                     exp_tot += min(0.08, 0.5 * sum(rw_exp.values()))
 
