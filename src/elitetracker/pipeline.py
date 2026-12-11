@@ -169,6 +169,18 @@ LEAGUE_SPECS: dict[str, LeagueSpec] = {
     ),
 }
 
+# Silver and bronze in Eliteserien: not bands of the table, but races the
+# excitement rating counts (`excitement.STAKE_TONE_WEIGHT`, the report's
+# `medal_stakes`). The match odds leave them out: neither results nor a
+# placebo-checked close made them a model term (PROJECT_STATUS.md, "Silver and
+# bronze as stakes lines").
+MEDAL_BANDS = (Band("Silver", 2, 2, "silver"), Band("Bronze", 3, 3, "bronze"))
+
+
+def medal_bands(slug: str) -> tuple[Band, ...]:
+    return MEDAL_BANDS if slug == "eliteserien" else ()
+
+
 _MATCH_FILE = re.compile(r"^(?P<league>[a-z]+)_(?P<season>\d{4})_matches\.json$")
 
 
@@ -777,6 +789,8 @@ def build_report(
             playoff_matches(root).get(season, []),
         )) else {}),
         "next_stakes": _next_stakes(*stakes_inputs),
+        **({"medal_stakes": _next_stakes(*stakes_inputs[:4], medal_bands(slug), simulation)}
+           if medal_bands(slug) else {}),
         "rival_watch": _rival_watch(
             projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
             bands, simulation,

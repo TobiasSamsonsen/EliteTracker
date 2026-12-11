@@ -68,6 +68,8 @@ STAKE_TONE_WEIGHT: dict[str, float] = {
     "relegation": 0.78,
     "europe": 0.70,
     "playoff": 0.65,
+    "silver": 0.55,  # Eliteserien's medal races (`pipeline.MEDAL_BANDS`)
+    "bronze": 0.50,
 }
 SIX_POINTER_BONUS = 1.15
 
@@ -716,7 +718,8 @@ def _load_eve_stakes(
                     continue
                 target_mids = {m.match_id for m in sub}
                 direct_by_mid: dict[str, list[dict[str, Any]]] = {}
-                for e in (rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or []):
+                for e in ((rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or [])
+                          + (rep_lg.get("medal_stakes") or [])):
                     mid = norm(e["match_id"])
                     if mid in target_mids:
                         direct_by_mid.setdefault(mid, []).append(e)
@@ -801,6 +804,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         SEED_SEASON,
         bands_for,
         load_slices,
+        medal_bands,
         market_values,
         match_events_table,
         match_extras_table,
@@ -844,7 +848,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             continue
         spec = LEAGUE_SPECS.get(sl.league)
         n_clubs = len({t for m in sl.matches for t in team_ids(m)})
-        cuts = _weighted_cuts(bands_for(spec, sl.season, data_root), n_clubs) if spec else []
+        cuts = _weighted_cuts((*bands_for(spec, sl.season, data_root), *medal_bands(sl.league)), n_clubs) if spec else []
         hist_stakes.update(_season_stakes_proxy(sl.matches, cuts))
         for m in sl.matches:
             if m.played:
