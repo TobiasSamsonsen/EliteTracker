@@ -1141,42 +1141,54 @@ function matchRefereeSummaryCard(report, match, played, priced, onOpenOdds) {
     if (cur === 'ou') {
       const mid = Math.max(2, Math.round(total));
       const lines = [mid - 1, mid, mid + 1];
+      // One split bar per line: over in card yellow from the left, under from the right; once played, the
+      // side that came in is marked.
       const list = el('div', 'match-ref-ou');
+      const legend = el('div', 'match-ref-ou__legend');
+      legend.append(el('span', '', t('match.ref.overWord')));
+      if (got != null) {
+        const key = el('span', 'match-ref-ou__key');
+        key.append(el('i', 'match-ref-ou__swatch'), document.createTextNode(t('match.ref.xGot', { n: got })));
+        legend.appendChild(key);
+      }
+      legend.appendChild(el('span', '', t('match.ref.underWord')));
+      list.appendChild(legend);
       for (const k of lines) {
         const pUnder = poissonCdf(total, k);
         const pOver = 1 - pUnder;
+        const hit = got == null ? null : got > k ? 'over' : 'under';
         const row = el('div', 'match-ref-ou__row');
-        row.append(
-          el('span', 'match-ref-ou__line', `${k}.5`),
-          el('span', 'match-ref-ou__val', `${t('match.ref.over')} ${(pOver * 100).toFixed(0)} %`),
-          el('span', 'match-ref-ou__val is-muted', `${t('match.ref.under')} ${(pUnder * 100).toFixed(0)} %`),
-        );
+        row.setAttribute('aria-label', `${k}.5: ${t('match.ref.overWord')} ${(pOver * 100).toFixed(0)} %, ${t('match.ref.underWord')} ${(pUnder * 100).toFixed(0)} %`);
+        const bar = el('div', 'match-ref-ou__bar');
+        const over = el('span', 'match-ref-ou__seg is-over' + (hit === 'over' ? ' is-hit' : ''), `${(pOver * 100).toFixed(0)} %`);
+        const under = el('span', 'match-ref-ou__seg is-under' + (hit === 'under' ? ' is-hit' : ''), `${(pUnder * 100).toFixed(0)} %`);
+        over.style.flexGrow = String(Math.max(pOver, 0.18));
+        under.style.flexGrow = String(Math.max(pUnder, 0.18));
+        bar.append(over, under);
+        row.append(el('span', 'match-ref-ou__line', `${k}.5`), bar);
         list.appendChild(row);
       }
       body.appendChild(list);
     } else {
-      const hero = el('div', 'match-ref__hero');
-      const fig = el('div', 'match-ref__total');
+      // The figure, then the Odds tab's gauge (league average, and what the match got), then each side's share
+      // as card pips: the gauge carries what "over the average" and "got n" used to say in words.
+      const fig = el('div', 'match-ref__total match-ref-mini__total');
       fig.append(el('b', 'match-ref__totalval', num(total, 1)), el('span', 'match-ref__totallabel', t('match.ref.xLabel')));
-      hero.appendChild(fig);
-      if (model) {
-        const diff = total - model.league;
-        const vs = el('span', 'match-ref__vs' + (diff >= 0.05 ? ' is-up' : diff <= -0.05 ? ' is-down' : ''),
-          Math.abs(diff) < 0.05 ? t('match.ref.level') : t(diff > 0 ? 'match.ref.above' : 'match.ref.below', { d: num(Math.abs(diff), 1) }));
-        hero.appendChild(vs);
-      }
-      body.appendChild(hero);
-      const split = el('div', 'match-ref-mini__split');
+      body.appendChild(fig);
+      body.appendChild(refGauge(total, model ? model.league : null, got,
+        model && typeof expectedCardsReach === 'function' ? expectedCardsReach(rows, leagueSlug) : 0));
       const hName = typeof shortName === 'function' ? shortName(match.home) : match.home;
       const aName = typeof shortName === 'function' ? shortName(match.away) : match.away;
-      split.append(
-        el('span', '', `${hName} ${num(homeCards, 1)}`),
-        el('span', '', `${aName} ${num(awayCards, 1)}`),
-      );
-      body.appendChild(split);
-      if (got != null) {
-        body.appendChild(el('div', 'match-ref-mini__got', t('match.ref.actual', { n: got })));
+      const split = el('div', 'match-ref-mini__split');
+      for (const [side, nm, v] of [['home', hName, homeCards], ['away', aName, awayCards]]) {
+        const s = el('div', `match-ref-mini__side match-ref__side--${side}`);
+        s.setAttribute('aria-label', t('match.ref.sideAria', { team: nm, x: num(v, 1) }));
+        const top = el('div', 'match-ref-mini__sidetop');
+        top.append(el('b', 'match-ref-mini__sideval', num(v, 1)), refCardPips(v));
+        s.append(top, el('span', 'match-ref-mini__sidename', nm));
+        split.appendChild(s);
       }
+      body.appendChild(split);
     }
   };
 
