@@ -49,6 +49,7 @@ from elitetracker.sources.fotmob import (
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
 )
+from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, update_match_extras
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -258,6 +259,13 @@ def main(argv: list[str] | None = None) -> int:
     # Non-fatal by design -- the model falls back to goals.
     season = args.season or current_season(args.root)
     added = update_xg(load_matches(args.root / f"eliteserien_{season}_matches.json"))
+    # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
+    # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,
+    # the model reads plain xG for those matches.
+    extras = update_match_extras(load_matches(args.root / f"eliteserien_{season}_matches.json"), season,
+                                 args.root.parent / MATCH_EXTRAS_PATH.name)
+    if extras:
+        print(f"PitchAPI extras: {extras} new match(es) recorded")
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default

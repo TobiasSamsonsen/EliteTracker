@@ -63,7 +63,9 @@ def build(unseeded: str | None = None):
     slices = [SeasonSlice("eliteserien", "Eliteserien", 2025, [m for m in last if m.match_id.startswith("2025-e")]),
               SeasonSlice("obosligaen", "OBOS-ligaen", 2025, [m for m in last if m.match_id.startswith("2025-o")]),
               SeasonSlice("eliteserien", "Eliteserien", 2026, this)]
-    prior = AttackDefence.from_slices(slices, ADConfig(), shots=shots).replay(last)
+    # PitchAPI's xT on every match with xG, so xT's scale is known by 2026 (elo-v20.0).
+    threat = {mid: (round(v[0] * 0.6, 3), round(v[1] * 0.7, 3)) for mid, v in shots.items()}
+    prior = AttackDefence.from_slices(slices, ADConfig(), shots=shots, threat=threat).replay(last)
     start = prior.copy()
     start.start_season(2026)
     seeds = {team: TeamRating(team, team, round(1450 + 40 * i + rng.uniform(-5, 5), 1)) for i, team in enumerate(ELITE)}
@@ -88,7 +90,7 @@ def build(unseeded: str | None = None):
     edited = [dataclasses.replace(m, home_goals=1, away_goals=3, played=True) if m.match_id == taken.match_id else m
               for m in edited]
     edits = {"changed": {changed_id: new_score},
-             "appended": [[taken.match_id, taken.home_id, taken.away_id, 1, 3, None, None, None, None]]}
+             "appended": [[taken.match_id, taken.home_id, taken.away_id, 1, 3, None, None, None, None, None, None]]}
     return payload, edits, expected(this), expected(edited)
 
 
@@ -127,8 +129,10 @@ def test_the_payload_carries_each_clubs_start_and_the_played_matches():
     assert all(len(window) <= KEEPING_LEAGUE_ROWS for window in payload["windows"].values())
     assert any(row[5] is not None and row[7] is not None for row in payload["matches"])  # xG and xG on target
     assert any(row[5] is None for row in payload["matches"])  # and a match without
+    # The goals model's own signal rides along, xT blended in (elo-v20.0).
+    assert any(row[9] is not None and abs(row[9] - row[5]) > 1e-3 for row in payload["matches"])
 
 
 if __name__ == "__main__":
-    GOLDEN.write_text(json.dumps(rounded(json.loads(json.dumps(golden()))), indent=1) + "\n", encoding="utf-8")
+    GOLDEN.write_text(json.dumps(rounded(json.loads(json.dumps(golden()))), indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {GOLDEN}")

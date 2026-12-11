@@ -84,6 +84,7 @@ reports and `careers.json` carry them).
 | elo-v17.0 | 2026-11-21 | f73c54f | major | batches 2 and 3 of the model and simulation audits (batch 3: one shared play-off tie, finished seasons' play-offs as played, displayed average rates, `era_config`, payloads): published run-in stakes only for a side's next match (the later fixtures' odds change); the simulation's last tiebreak favours the club higher in today's table (a MINOR change, so the release is MAJOR) |
 | elo-v18.0 | 2026-11-22 | e3d7c86, 4d78f9f | major | the running season's play-off matches fetched by `refresh` (`playoff_fixtures.json`): a played ladder match, and the tie once both legs are played, go as they went in every run; a played play-off match moves both clubs' Elo (new data the ratings read); with the follow-up commit, every season's play-off matches 2015-2025 (`research playoffs`) in the replay too, so every season from 2016 starts from ratings that saw the play-off before it, and the backtest and the calibration view rate them. Absorbs the unreleased elo-v17.1 (the play-off results alone); deployed in two pushes the same evening, one version on the owner's call |
 | elo-v19.0 | 2026-11-26 | 297a4a2 | major | penalty xG counts 1.5 times in the xG the model learns from (the Elo update and the goals model's observation; `elo.PENALTY_XG_WEIGHT`, `model_xg`), read from npxG, which `xg.json` now holds for Eliteserien 2020-2026 (filled from the local shots for 1,608 matches; new data the ratings read). Also a red card's man advantage in the goals model's update (`ADConfig.man_advantage` 0.25, `attack_defence.man_advantage`; the Elo ratings untouched), read from the new `data/red_cards.json` (Eliteserien 2015 on, OBOS-ligaen 2015-2026; the refresh adds Eliteserien's from the match details it already fetches). Both shipped on the owner's call below the out-of-sample bar: see "Penalty xG at 1.5" and "Red cards" |
+| elo-v20.0 | unreleased | release/elo-v20 | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
 | elo-v19.1 | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
 
 Unbumped commits that only added output fields (`position_points`, projected
@@ -298,6 +299,93 @@ or more out.
 with an empty `starters` list — the eleven does not exist until about an hour before
 kickoff. The site projects ~111 remaining fixtures, so the adjustment would be zero for
 every one of them.
+
+**Team stats as separate signals in the goals model (2026-12-11; xT shipped as elo-v20.0).**
+This re-tests Test B of the 2026-12-08 PitchAPI team-signal test (blending a stat into the xG observation; logged with the PitchAPI UI work, not yet on main), with two changes: each stat is tried on its own, inside the attack/defence model only, and the weights are picked out of sample. Script: `experiments/improvements/team_stat_signals.py`; output in `experiments/improvements/out/`. Elo is untouched, and the baselines are the ones above.
+
+Two ways in:
+- **O** blends the stat into the xG observation at weight `w` from 0.1 to 1.0.
+- **S** gives each club a second attack/defence pair, learnt from the stat (from xG before the stat exists), and adds `β·(att2 − def2)` to each side's log rate, β from 0.1 to 0.5.
+
+Each stat is scaled to xG units using earlier matches only. `w` is picked on one half and scored on the other (both ways); "joined" means each half is scored at the other half's pick.
+
+PitchAPI track, 12 chance and threat stats. Shares and style stats were left out: possession, field tilt, PPDA.
+- **S, the separate ratings, hurts for every stat** (joined Δ log loss +0.002 to +0.010). Its xG control hurts too (+0.0018).
+- **The shrink control** (O blended toward each side's mean xG) gives +0.0037. Smoothing the observation buys nothing.
+- **Best O cells, joined out of sample (log loss, Brier and RPS t):**
+
+  | stat | Δ log loss | Brier t | RPS t |
+  |---|---|---|---|
+  | `shots_inside_box` | −0.00720 (t −1.29) | −1.29 | −1.44 |
+  | `xt` | −0.00632 (t −0.94) | −1.02 | −1.08 |
+  | `xag` | −0.00583 (t −1.08) | −0.86 | −0.97 |
+  | `big_chances` | −0.00448 (t −0.85) | | |
+
+  `vaep_off` and `pv` are null. `box_entries`, `passes_into_box`, `shots_on_target` and `final_third_entries` flip sign between the halves.
+- **Permutation null:** shuffling `shots_inside_box` within each season (20 draws) gives mean +0.0005, sd 0.0024. None of the draws reaches −0.0072.
+- **But:** every winner picks `w` = 0.75–1.0, which means replacing fotmob's xG outright. **PitchAPI's own xG** (correlation 0.992 with fotmob's) at `w = 1` also gains −0.00225 (t −1.41). Part of the gain is a second provider's xG, not the stat.
+- **On Test B:** xT's old in-sample −0.00155 (t −1.87, `w = 0.1`) becomes −0.00632 (t −0.94) once picked out of sample.
+
+fotmob shot track: Eliteserien 2020–2026, scored on 2021–23 (`n = 720`) and 2024–26 (`n = 648`). Four stats were derived from the shot rows: shots, shots on target, open-play xG, and chances of xG ≥ 0.3.
+- **Every O cell was worse:** +0.0006 to +0.0014, both halves positive.
+- **Every S cell was null or worse;** the best was −0.00014, inside its permutation null.
+- With five times the sample, these stats add nothing beyond xG.
+
+Verdict:
+- **Nothing ships.** The one candidate, PitchAPI's box-shot or xT picture in place of fotmob's xG, sits at t ≈ −1.3 on 312 matches.
+- The PitchAPI archive before 2025 returns `403 PLAN_UPGRADE_REQUIRED` (checked with one request for 2023), so the backfill that could settle it needs a paid plan.
+- Re-test when the 2027 season adds about 240 matches.
+
+**The same test on 2021–2026 PitchAPI data (2026-12-11, a ship candidate).** A one-month Pro plan opened PitchAPI's archive, so `research pitchapi` backfilled 2021–2024. `match_extras.json` now covers 1,392 Eliteserien matches. Same script, track `PL`: halves 2021–23 (`n = 720`, baseline 0.97412) and 2024–26 (`n = 672`, baseline 0.96484); weights picked on one half and scored on the other.
+- **Controls are null.**
+  - Shrinking xG toward its running mean: +0.00004.
+  - Second ratings learnt from xG: +0.00059.
+  - **PitchAPI's own xG** blended in: +0.00016 (t +0.49).
+  - So the 312-match gain that a second provider's xG also produced has gone. What remains is the stat itself.
+- **O xt** (`w` picked 0.75 and 0.5): −0.00175 (t −0.53) on 2021–23, −0.00420 (t −1.55) on 2024–26.
+  - Joined: **−0.00293 (t −1.36), Brier t −1.66, RPS t −1.83**.
+  - In sample the curve peaks at `w = 0.5` (−0.00307) and falls back at 1.0 (−0.00186).
+  - Shuffling xT within each season (20 draws): mean +0.00009, sd 0.00037. None reaches −0.0029.
+- **The same family**, negative on every score in both halves:
+  - `passes_into_box` −0.00255 (t −1.40);
+  - `box_entries` −0.00214 (t −1.09);
+  - `shots_inside_box` −0.00149 (t −1.01);
+  - `sca` −0.00119 (t −0.84).
+  - Averaging xT with PitchAPI's xG: −0.00300 (t −1.60), RPS t −2.00.
+- **Null or worse:** `vaep_off`, `pv`, `xag`, `big_chances`, `shots_on_target`, `final_third_entries`, `touches_opp_box`.
+- **Separate ratings (S):** null for every stat.
+- **Verdict:** misses the |t| ≥ 2 bar. It is consistent on all three scores, in both halves and at the out-of-sample pick, so it is the owner's call. Shipping means the goals model reads PitchAPI's xT for Eliteserien.
+  - The free plan covers the running season, so refresh keeps it fed.
+  - OBOS-ligaen has no PitchAPI data and would be unchanged.
+  - The weight would be about 0.4, shrunk from the 0.5–0.75 picks.
+- **Downgraded the same day on a burn-in check.** xT first enters the ratings on 2021-06-24, once 60 earlier matches fix its scale.
+  - Per season at `w = 0.25` / `0.5`:
+
+    | season | w 0.25 | w 0.5 |
+    |---|---|---|
+    | 2021 | −0.00343 (t −2.44) | −0.00647 (t −2.31) |
+    | **2022** | **+0.00228 (t +1.11)** | **+0.00553 (t +1.35)** |
+    | 2023 | −0.00316 (t −1.42) | −0.00511 (t −1.15) |
+    | 2024 | −0.00422 (t −1.76) | −0.00701 (t −1.48) |
+    | 2025 | −0.00102 (t −0.47) | −0.00069 (t −0.16) |
+    | 2026 | −0.00312 (t −1.22) | −0.00508 (t −1.00) |
+
+    Five of six seasons are negative. 2021, the burn-in season, is the strongest, so burn-in did not weaken the first half; 2022 did.
+  - Scored from 2022 at a fixed weight:
+    - `w = 0.25`: −0.00180 (t −1.76), Brier t −2.00, RPS t −1.94.
+    - `w = 0.5`: −0.00236 (t −1.17).
+  - Picked out of sample on 2022–23 | 2024–26, joined: only **−0.00054 (t −0.27)**.
+    - 2022–23 picks `w = 0.75` and is positive there.
+    - The other stats in the family are null on this split too.
+- **Full retune, Eliteserien 2021–2026 only (2026-12-11).** `experiments/improvements/full_retune.py` re-picks 27 knobs together by coordinate descent: the modern Elo config (from 2022, the era boundary), penalty xG, every outcome knob of the goals model, the Elo/grid blend, and xT's weight.
+  - Tuned on one half, scored on the other; 1,310 runs. Every knob moves the score.
+  - **Retuned without xT is worse than shipped out of sample:** +0.00121 (t +0.64). The halves disagree on the Elo step, `draw_scale`, both offseason regressions, `finishing_regression` and `early_boost`. On roughly 700 matches the full retune fits noise.
+  - Knobs that agree in all four descents: Elo `draw_base` 0.22, goals `home` 0.26, `base` 0.30, `alpha` 1.0, `keeping_weight` 1.0, `man_advantage` 0.35. These are leads for a 2016+ re-test, not evidence.
+  - **Retuned with xT:** both halves pick `w = 0.5`. Out of sample against shipped: −0.00135 (t −0.46), Brier t −0.82, RPS t −0.86. Against retuned-without-xT: −0.00256 (t −1.13), Brier t −1.38, RPS t −1.41.
+  - In sample, tuned and scored on the same half, every row looks like a win (t −2.4 to −2.9). That is the overfit the out-of-sample rows remove.
+- **Revised verdict:** not shipped as a clean candidate. In sample a small weight (0.2–0.25) still helps 2022–26, but the out-of-sample pick does not hold up once 2021 is left out. Re-test with 2027.
+- **Shipped on the owner's call (2026-12-11):** xT at 0.3 on the shipped settings, Eliteserien only, as elo-v20.0 (`ADConfig.xt_weight`). At 0.3, Eliteserien 2021-2026: -0.00236 (t -2.25, in sample for the weight), Brier t -2.49, RPS t -2.63; it misses the out-of-sample bar, as penalty xG x1.5 did in elo-v19.0.
+
 
 Sample size needed to detect the best (leaky) effect at t = 3: **n ≈ 12,950**. The entire
 replayable history of both Norwegian divisions since 2015 is 5,542 matches.

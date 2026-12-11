@@ -250,6 +250,21 @@
    "log_loss_priced": 0.99467,
    "vs_previous": -0.00026,
    "t_vs_previous": -1.01
+  },
+  {
+   "version": "elo-v20.0",
+   "released": "2026-12-11",
+   "log_loss": 0.99879,
+   "brier": 0.59653,
+   "rps": 0.20734,
+   "log_loss_eliteserien": 0.99359,
+   "log_loss_xg": 0.98161,
+   "log_loss_eliteserien_xg": 0.96911,
+   "log_loss_priced": 0.99359,
+   "vs_previous": -0.00055,
+   "t_vs_previous": -1.96,
+   "vs_previous_xg": -0.00121,
+   "t_vs_previous_xg": -1.93
   }
  ],
  "market_log_loss_priced": 0.98758,

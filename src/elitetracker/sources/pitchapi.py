@@ -800,6 +800,73 @@ def fetch_match_bundle(
     return bundle
 
 
+# A played match PitchAPI has not finished or rated yet is asked again on every
+# refresh; after this long it is recorded in `none` and left alone.
+EXTRAS_GIVE_UP_DAYS = 3
+
+
+def update_match_extras(
+    matches: list[Match],
+    season: int,
+    extras_path: Path = MATCH_EXTRAS_PATH,
+    *,
+    key: str | None = None,
+    now: datetime | None = None,
+    season_matches: list[dict[str, Any]] | None = None,
+    fetch_bundle: Callable[[str], dict[str, Any]] | None = None,
+) -> int:
+    """PitchAPI's team extras (shots, stats, momentum, advanced) for every played
+    Eliteserien match of `matches` without them: the xT the goals model reads
+    (elo-v20.0, `pipeline.threat_table`). Touches nothing else: xG, cards and
+    referees stay fotmob's. A match without xT yet is asked again on the next
+    run, until EXTRAS_GIVE_UP_DAYS after kickoff. Never raises on API errors;
+    returns the number of matches added."""
+    resolved_key = key or api_key()
+    if not resolved_key and fetch_bundle is None:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    data = load_match_extras(extras_path)
+    todo = [m for m in matches if m.played and m.match_id not in data["matches"] and m.match_id not in data["none"]]
+    if not todo:
+        return 0
+    try:
+        p_matches = season_matches if season_matches is not None else fetch_season_matches(season, key=resolved_key or "")
+    except FetchError as exc:
+        print(f"  PitchAPI extras skipped: {exc}")
+        return 0
+    idx = match_index(p_matches)
+    s_idx = {(_stem(h), _stem(a)): pm for (h, a), pm in idx.items()}
+    bundle_fn = fetch_bundle or (lambda pid: fetch_match_bundle(pid, key=resolved_key or "", include_core=False,
+                                                                include_lineups=False))
+    added = 0
+    changed = False
+    for match in todo:
+        pm = find_pitch_match(match, idx, s_idx)
+        entry = None
+        if pm is not None and (pm.get("status") or "").lower() in ("finished", "awarded"):
+            try:
+                bundle = bundle_fn(pm["id"])
+            except FetchError as exc:
+                print(f"  PitchAPI extras for {match.match_id} skipped: {exc}")
+                continue
+            home_tid = str((pm.get("home_team") or {}).get("id") or "")
+            entry = parse_match_extras(home_tid, shots_data=bundle.get("shots"), stats_data=bundle.get("stats"),
+                                       momentum_data=bundle.get("momentum"), advanced_data=bundle.get("advanced"))
+        has_xt = bool(entry and (entry.get("advanced") or {}).get("xt"))
+        kickoff = _kickoff(match)
+        gave_up = kickoff is not None and now - kickoff > timedelta(days=EXTRAS_GIVE_UP_DAYS)
+        if has_xt or (entry and gave_up):
+            data["matches"][match.match_id] = entry
+            added += 1
+            changed = True
+        elif gave_up:
+            data["none"].append(match.match_id)
+            changed = True
+    if changed:
+        save_match_extras(data, extras_path)
+    return added
+
+
 def update_eliteserien_details(
     matches: list[Match],
     season: int,

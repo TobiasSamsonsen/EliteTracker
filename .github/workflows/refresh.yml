@@ -50,7 +50,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
 
-      - name: Refresh current-season results from fotmob
+      - name: Refresh current-season results from fotmob (and PitchAPI's xT)
+        env:
+          PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
         run: python -m elitetracker.refresh
 
       - name: Commit and push if data changed
@@ -61,11 +63,11 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           # referees_upcoming.json too: a referee swapped before kick-off changes nothing else, and its
           # "checked" stamps must land or every run asks FotMob again.
-          if git diff --quiet -- data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/shots.json; then
+          if git diff --quiet -- data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/shots.json data/match_extras.json; then
             echo "No match-data changes; nothing to commit."
             exit 0
           fi
-          git add data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/shots.json
+          git add data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/shots.json data/match_extras.json
           git commit -m "Scheduled refresh: update $(date -u +%Y-%m-%d) match results"
           for i in 1 2 3; do
             git pull --rebase --autostash origin main && git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main && exit 0

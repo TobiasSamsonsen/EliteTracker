@@ -36,7 +36,11 @@ before pushing.
 ## CI (`.github/workflows/`)
 
 - **`refresh.yml`**, by the outside scheduler below every 15 minutes, and by its own (unreliable) cron once a day as the net: `elitetracker.refresh`, then a commit of
-  `data/normalized` and `data/xg.json` if anything changed. The refresh guard
+  `data/normalized` and `data/xg.json` if anything changed (and
+  `data/match_extras.json`: PitchAPI's xT for each newly played Eliteserien
+  match, which the goals model reads from elo-v20.0; it needs the
+  `PITCH_API_KEY` repository secret, PitchAPI's free plan, and without it the
+  model reads plain xG for those matches). The refresh guard
   skips a league with no unplayed match whose result is due: 100 minutes after
   kick-off (`KICKOFF_GRACE`), so the pings of a match's first hour and a half
   cost fotmob nothing, and from then on at every run until the result is in. A

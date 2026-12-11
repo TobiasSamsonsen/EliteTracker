@@ -196,6 +196,7 @@ def shipped_cards(
     playoffs: dict[int, list[Match]] | None = None,
     goals: dict[str, tuple[float, float]] | None = None,
     reds: dict[str, float] | None = None,
+    threat: dict[str, tuple[float, float]] | None = None,
 ) -> tuple[Scorecard, Scorecard]:
     """Elo alone and the odds the site shows (Elo blended with the
     attack/defence grid), walk-forward on the same matches.
@@ -210,7 +211,7 @@ def shipped_cards(
     elo = walk_forward(slices, seeds, EloConfig(), score_from_season=score_from_season, name="elo",
                        shots=shots, league=league, values=values, stakes=stakes, playoffs=playoffs)
     shipped = Scorecard(name="elo + attack/defence")
-    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds)
+    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat)
     for match in sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key):
         if match.match_id in elo.predictions:
             priced = match_odds(elo.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0))

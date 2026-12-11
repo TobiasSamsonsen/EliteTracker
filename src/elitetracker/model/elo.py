@@ -246,7 +246,7 @@ from dataclasses import dataclass, replace
 # `spread` 1.10 (`attack_defence.scoreline_rates`): the expected totals were
 # too spread. Ratings and match odds unchanged; the season simulation draws
 # its scorelines from that grid, so goal difference and its tiebreak move.
-MODEL_VERSION = "elo-v19.1"
+MODEL_VERSION = "elo-v20.0"
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

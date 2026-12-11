@@ -434,6 +434,7 @@ const translationsEn = {
   'versions.v.elo-v17.0': 'Stakes on published odds for the next match only; level clubs in the simulation in today’s table order',
   'versions.v.elo-v18.0': 'Play-off matches move the Elo ratings',
   'versions.v.elo-v19.0': 'Penalty xG counts 1.5 times; a red card’s man advantage taken out of what the goals model learns',
+  'versions.v.elo-v20.0': 'PitchAPI’s expected threat (xT) joins the xG the goals model learns from',
   'model.stakes': 'Run-in table stakes',
   'model.stakesValue': '{elo} pts from {from} played',
   'model.stakesScope': 'Stakes on published odds',
