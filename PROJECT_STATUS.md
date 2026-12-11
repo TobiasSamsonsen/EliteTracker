@@ -3167,6 +3167,22 @@ lines) are rare and small, and the shipped exponential already sends them near
 0. Kept the shipped form; what the data do support is a stronger term (the
 walk-forward picks x1.5-2, 45-60 Elo), as in the original fit.
 
+**A stronger and steeper stakes term, head to head (11 December 2026;
+`stakes_stronger.py`; not shipped yet).** P = exp(-max(0, d - 1) / (tau r^a)),
+tau 0.3 / 0.5 / 0.8, a 1 / 0.5 (lower when many matches are left), the gap
+x k 1-3 (Elo and goals model together), each against the shipped term (tau
+0.8, a 1, k 1); 1,041 run-in matches (344 in the last two rounds). Nothing
+reaches t 2 on all matches. Stronger at the shipped shape: k 1.5 -0.00015
+(t -1.30), last two -0.00208 (t -2.09), 3+ left -0.00008; k 2 -0.00022
+(t -1.00). Steeper and lower early: tau 0.3, a 0.5, k 1.5 -0.00030 (t -1.36),
+k 2 -0.00038 (t -1.13, the largest gain), last two -0.00226, 3+ left -0.00175;
+tau 0.8, a 0.5, k 1.5 -0.00022 (t -1.43, the highest t). Every cell with k >= 1.5
+gains; the last two rounds want more strength (k 3 at tau 0.8: -0.00602),
+earlier rounds a steeper, flatter-in-time curve. Walk-forward (2019+): strength
+only -0.00030 (t -1.44), picks 1 -> 2.5; whole grid -0.00042 (t -1.50), picks
+settle on tau 0.3, a 0.5, k 1.5-2 from 2021. Candidate for the owner: tau 0.3,
+a 0.5, k 2 (60 Elo, goals 0.10), below the t-2 bar.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance
