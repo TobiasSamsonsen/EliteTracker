@@ -814,19 +814,30 @@ function playerEventLine(row, names = new Map()) {
 function _lineupIcon(kind) {
   if (kind === 'goal') {
     const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--goal', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-    svg.appendChild(svgEl('circle', { cx: 8, cy: 8, r: 6.4, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4 }));
-    svg.appendChild(svgEl('polygon', { points: '8,4.7 10.9,6.8 9.8,10.2 6.2,10.2 5.1,6.8', fill: 'currentColor' }));
-    svg.appendChild(svgEl('path', { d: 'M8 4.7V1.8M10.9 6.8l2.7-.9M9.8 10.2l1.8 2.4M6.2 10.2l-1.8 2.4M5.1 6.8L2.4 5.9', stroke: 'currentColor', 'stroke-width': 1.1, fill: 'none' }));
+    // A ball turned in 3D (25° yaw, 20° pitch): a truncated icosahedron on a sphere, projected flat.
+    // Patches and seams on the near side only, cut at the rim.
+    svg.appendChild(svgEl('circle', { cx: 8, cy: 8, r: 6.9, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.2 }));
+    svg.appendChild(svgEl('path', { d: 'M13 7.2L12.8 6.2L12.5 5.1L12.1 4.2L11.2 4L10.3 3.8L9.3 3.8L9 4.6L8.7 5.5L8.4 6.4L9.2 7.1L10 7.8L10.7 8.5L11.5 8.1L12.3 7.6ZM3.7 2.8L4 2.9L4.3 3.1L4.8 3.5L5.8 3.1L6.8 2.8L7.8 2.6L8.1 2L8.3 1.6L8.6 1.3L7.7 1.2L6.8 1.2L6 1.4L5.2 1.7L4.4 2.2ZM3.1 10.2L3.8 10.2L4.7 10.2L5.6 10.1L5.8 9.1L6.1 8.1L6.3 7.1L5.6 6.4L4.8 5.8L4.2 5.3L3.4 5.9L2.8 6.6L2.2 7.3L2.4 8.3L2.7 9.3ZM5.5 14.4L5.4 14.4L5.3 14.2L5.2 13.8L4.4 13.3L3.6 12.5L2.9 11.7L2.4 11.6L2 11.3L1.8 11L2.1 11.7L2.6 12.3L3.1 12.9L3.9 13.5L4.7 14.1ZM14.8 9.3L14.9 8.5L14.9 7.7L14.8 7L14.7 7.4L14.5 7.9L14.1 8.3L14 9.3L13.8 10.4L13.4 11.3L13.6 11.6L13.7 11.8L13.7 11.9L14.2 11.1L14.5 10.2ZM9.8 14.2L10.5 13.7L11.2 13L11.8 12.3L11.4 11.8L10.8 11.2L10.2 10.6L9.2 11L8.2 11.3L7.2 11.5L7.1 12.4L7 13.1L7 13.8L7.9 14L8.9 14.2ZM11 1.8L10.8 1.7L10.7 1.6L10.5 1.6L11.3 2L12 2.6L12.6 3.3L13.3 3.8L13.8 4.4L14.2 5L14 4.7L13.8 4.3L13.6 3.9L12.8 3.1L11.9 2.3ZM1.2 9L1.1 8.3L1.2 7.5L1.4 6.8L1.6 5.8L1.9 4.9L2.3 4.1L2.3 4.2L2.2 4.3L2.1 4.4L1.6 5.4L1.3 6.5L1.1 7.7L1.1 8.2L1.1 8.6Z', fill: 'currentColor' }));
+    svg.appendChild(svgEl('path', { d: 'M9.3 3.8L8.8 3.3L8.3 2.9L7.8 2.6M8.4 6.4L7.7 6.6L7 6.8L6.3 7.1M13 7.2L13.4 7.5L13.8 7.9L14.1 8.3M10.7 8.5L10.6 9.2L10.4 9.9L10.2 10.6M12.1 4.2L12.3 3.9L12.5 3.6L12.6 3.3M4.8 3.5L4.6 4.1L4.4 4.7L4.2 5.3M3.1 10.2L3 10.8L2.9 11.3L2.9 11.7M5.6 10.1L6.1 10.6L6.7 11.1L7.2 11.5M2.2 7.3L1.9 7.1L1.6 6.9M5.2 13.8L5.8 13.9L6.4 13.8L7 13.8M13.4 11.3L12.9 11.7L12.4 12L11.8 12.3', fill: 'none', stroke: 'currentColor', 'stroke-width': 0.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     return svg;
   }
   if (kind === 'assist') {
-    // Minimalist football boot silhouette
+    // A low-cut football boot, turned 20° toe-down: the upper with three lace slits cut out,
+    // joined to the sole, and five short studs.
     const svg = svgEl('svg', { class: 'lineup-icon lineup-icon--assist', viewBox: '0 0 16 16', 'aria-hidden': 'true' });
-    svg.appendChild(svgEl('path', {
-      d: 'M3 4.5h3.2l.8 3.2 4.8 1.6c1.2.4 2 1.2 2 2.2v.7H2.5V6.2c0-1 .2-1.7.5-1.7z',
+    const boot = svgEl('g', { transform: 'translate(3.53 -4.62) scale(1.06) rotate(20)' });
+    boot.appendChild(svgEl('path', {
+      d: 'M1.68 10.92C1.38 9.52 1.58 7.8 2.42 6.58C3.56 6.92 4.92 6.88 6.12 6.22C7.16 7.44 8.76 8.1 10.76 8.56L13.18 9.12C14.68 9.52 15.38 10.14 15.18 10.84Z'
+        + 'M7.45 7.21L7.86 7.43L7.35 8.45L6.94 8.23ZM8.73 7.79L9.14 8.01L8.63 9.03L8.22 8.81ZM10.01 8.29L10.42 8.51L9.91 9.53L9.5 9.31Z',
+      fill: 'currentColor',
+      'fill-rule': 'evenodd',
+    }));
+    boot.appendChild(svgEl('path', {
+      d: 'M1.63 10.68H15.21C15.26 11.28 15 11.98 14 12.2H2.34C1.86 12.2 1.58 11.84 1.63 11.38Z'
+        + 'M2.34 12.2H3.4L3.28 12.75H2.46ZM4.4 12.2H5.46L5.34 12.75H4.52ZM8.64 12.2H9.7L9.58 12.75H8.76ZM10.9 12.2H11.96L11.84 12.75H11.02ZM13.06 12.2H14.02L13.9 12.75H13.18Z',
       fill: 'currentColor',
     }));
-    svg.appendChild(svgEl('path', { d: 'M3.5 13.5v1M6.5 13.5v1M9.8 13.5v1M12.5 13.5v1', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
+    svg.appendChild(boot);
     return svg;
   }
   if (kind === 'subOut' || kind === 'subIn') {
