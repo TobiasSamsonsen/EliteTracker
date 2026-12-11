@@ -1,0 +1,333 @@
+"""Excitement scores for matches without the data: how should they be scored?
+
+`model/excitement.py` scores every match with V3, but only Eliteserien 2022-2026
+has every input (xG, cards, shots, PitchAPI momentum). Elsewhere the missing
+parts get fixed neutral baselines (or nothing: `chances` is 0 without xG), so
+those matches bunch in the middle and never reach the top.
+
+The test: take the full-data matches, hide what a tier lacks, and score them
+the way that tier would be scored. A good rule for missing data should
+  - order the matches like the full score (Spearman rho), and
+  - spread them like the full score (median, p90, p99, the share above the
+    "great" and "elite" ratings).
+Every rule is fitted on the other seasons and scored on the held-out one.
+
+Rules compared:
+  current     the shipped baselines
+  impute      each missing part replaced by its expected value given what the
+              tier still has (ridge regression on the scoreline cell, and the
+              xG / shot / card parts the tier has), fitted on full-data matches
+  impute+map  the same, then a monotone quantile map from the tier's scores to
+              the full scores (fixes the spread the expected values shrink)
+
+    PYTHONPATH=src python experiments/improvements/excitement_missing.py
+"""
+from __future__ import annotations
+
+import math
+import pickle
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from elitetracker.model import excitement as X
+
+CACHE = Path(__file__).parent / "out" / "excitement_inputs.pkl"
+# The quantile map stops at the full scores' range instead of extending its end slopes.
+CLAMP = "--extrapolate" not in sys.argv
+
+# Weights of the data-dependent parts in V3's combine().
+W = {"cards": 0.05, "moment": 0.08, "screamer": 0.02, "comeback": 0.10, "momentum": 0.08, "chances": 0.05,
+     "tight": 0.10}
+TIERS = {  # what each tier has
+    "no_momentum": {"xg", "cards", "shots"},
+    "xg_only": {"xg"},
+    "score_only": set(),
+}
+
+
+def capture() -> list[dict]:
+    if CACHE.exists():
+        return pickle.loads(CACHE.read_bytes())
+    rec: list[dict] = []
+    orig = X.score_historical_match
+
+    def spy(*a, **k):
+        f = sys._getframe(1).f_locals
+        m = f["match"]
+        out = orig(*a, **k)
+        rec.append(dict(mid=m.match_id, season=f["season"], league=f["slug"], args=a, kw=k, out=out))
+        return out
+
+    X.score_historical_match = spy
+    try:
+        X.exciting_matches_payload(reports_dir=Path("public/data"))
+    finally:
+        X.score_historical_match = orig
+    CACHE.parent.mkdir(exist_ok=True)
+    CACHE.write_bytes(pickle.dumps(rec))
+    return rec
+
+
+def parts(r: dict) -> dict:
+    """The data-dependent parts of the neutral score as V3 computes them (None: not available)."""
+    hg, ag = r["args"][0], r["args"][1]
+    k = r["kw"]
+    tot = hg + ag
+    margin = abs(hg - ag)
+    goals_tight = X.clamp01(1.0 - margin / 3.0)
+    xg = k["xg_pair"]
+    p: dict = {}
+    if xg:
+        tot_xg = X.clamp01((xg[0] + xg[1] - 2.0) / 3.0)
+        mut_xg = X.clamp01((math.sqrt(max(0.0, xg[0] * xg[1])) - 0.90) / 1.25)
+        p["chances"] = 0.5 * tot_xg + 0.5 * mut_xg
+        xg_tight = X.clamp01(1.0 - abs(xg[0] - xg[1]) / 1.5)
+    else:
+        p["chances"] = None
+        xg_tight = None
+    p["xg_tight"] = xg_tight
+    p["cards"] = X.card_drama(k["cards"]) if k["cards"] is not None else None
+    if k["shot_swing"] is not None:
+        p["moment"] = X.moment_score(k["shot_swing"])
+        p["screamer"] = X.screamer_score(k["low_xg_goals"] or [])
+        p["comeback"] = X.clamp01(k["comeback"]) if k["comeback"] is not None else (0.0 if min(hg, ag) == 0 else X.MISSING_COMEBACK_BASELINE)
+    else:
+        p["moment"] = p["screamer"] = p["comeback"] = None
+    p["momentum"] = X.clamp01(k["momentum_drama"]) if k["momentum_drama"] is not None else None
+    p["goals_tight"] = goals_tight
+    p["zero"] = tot == 0
+    return p
+
+
+def contribution(p: dict) -> float:
+    """The data-dependent share of the neutral score, from complete parts."""
+    tight = (p["goals_tight"] + p["xg_tight"]) / 2.0
+    if p["zero"]:
+        tight *= 0.45
+    return (W["cards"] * p["cards"] + W["moment"] * p["moment"] + W["screamer"] * p["screamer"]
+            + W["comeback"] * p["comeback"] + W["momentum"] * p["momentum"] + W["chances"] * p["chances"]
+            + W["tight"] * tight)
+
+
+def current_fill(p: dict, hg: int, ag: int, has: set) -> dict:
+    """The shipped baselines for what the tier lacks."""
+    q = dict(p)
+    tot = hg + ag
+    if "xg" not in has:
+        q["chances"] = 0.0
+        q["xg_tight"] = p["goals_tight"]
+    if "cards" not in has:
+        q["cards"] = X.MISSING_CARDS_BASELINE
+    if "shots" not in has:
+        q["moment"] = 0.05 if tot == 0 else X.MISSING_MOMENT_BASELINE
+        q["screamer"] = 0.0 if tot == 0 else X.MISSING_SCREAMER_BASELINE
+        q["comeback"] = 0.0 if min(hg, ag) == 0 else X.MISSING_COMEBACK_BASELINE
+    q["momentum"] = X.missing_momentum_baseline(hg, ag)
+    return q
+
+
+def cell(hg: int, ag: int) -> tuple[int, int]:
+    return (min(min(hg, ag), 3), min(abs(hg - ag), 3))
+
+
+CELLS = sorted({(a, b) for a in range(4) for b in range(4)})
+
+
+def features(p: dict, hg: int, ag: int, has: set) -> np.ndarray:
+    """What a tier still knows: the scoreline cell, and the parts it has."""
+    f = [1.0 if cell(hg, ag) == c else 0.0 for c in CELLS]
+    f.append(min(hg + ag, 7) / 7.0)
+    if "xg" in has:
+        f += [p["chances"], p["xg_tight"]]
+    if "cards" in has:
+        f.append(p["cards"])
+    if "shots" in has:
+        f += [p["moment"], p["screamer"], p["comeback"]]
+    return np.array(f)
+
+
+MISSING = {
+    "no_momentum": ["momentum"],
+    "xg_only": ["cards", "moment", "screamer", "comeback", "momentum"],
+    "score_only": ["chances", "xg_tight", "cards", "moment", "screamer", "comeback", "momentum"],
+}
+
+
+def ridge(Xm: np.ndarray, y: np.ndarray, lam: float = 1.0) -> np.ndarray:
+    return np.linalg.solve(Xm.T @ Xm + lam * np.eye(Xm.shape[1]), Xm.T @ y)
+
+
+def spearman(a: np.ndarray, b: np.ndarray) -> float:
+    ra = np.argsort(np.argsort(a))
+    rb = np.argsort(np.argsort(b))
+    return float(np.corrcoef(ra, rb)[0, 1])
+
+
+def raw_for_rating(rating: float, med=0.275, floor=0.065, t10=0.730, a=2.8) -> float:
+    """The post-match raw score a rating starts at (inverse of excitementRating, upper branch)."""
+    frac = (rating - 6.0) / 3.95 * (1 - math.exp(-a))
+    return med + (t10 - med) * (-math.log(1 - frac) / a)
+
+
+GREAT, ELITE = raw_for_rating(8.0), raw_for_rating(9.0)
+
+
+def qmap(train_from: np.ndarray, train_to: np.ndarray):
+    """Monotone map matching train_from's quantiles to train_to's (linear beyond the ends)."""
+    qs = np.linspace(0, 1, 41)
+    x = np.quantile(train_from, qs)
+    y = np.quantile(train_to, qs)
+    x = np.maximum.accumulate(x + np.arange(len(x)) * 1e-9)
+
+    def f(v):
+        out = np.interp(v, x, y)
+        if CLAMP:
+            return out
+        lo_slope = (y[1] - y[0]) / max(x[1] - x[0], 1e-9)
+        hi_slope = (y[-1] - y[-2]) / max(x[-1] - x[-2], 1e-9)
+        out = np.where(v < x[0], y[0] + (v - x[0]) * lo_slope, out)
+        return np.where(v > x[-1], y[-1] + (v - x[-1]) * hi_slope, out)
+    return f
+
+
+def describe(v: np.ndarray) -> str:
+    return (f"median {np.median(v):.3f} p90 {np.percentile(v, 90):.3f} p99 {np.percentile(v, 99):.3f} "
+            f"max {v.max():.3f} great {100 * (v >= GREAT).mean():4.1f}% elite {100 * (v >= ELITE).mean():4.1f}%")
+
+
+def main() -> int:
+    rec = capture()
+    full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
+    print(f"{len(rec)} matches; full data: {len(full)} (Eliteserien {min(r['season'] for r in full)}-"
+          f"{max(r['season'] for r in full)}); great >= {GREAT:.3f}, elite >= {ELITE:.3f}")
+    P = [parts(r) for r in full]
+    goals = [(r["args"][0], r["args"][1]) for r in full]
+    true = np.array([r["out"][0] for r in full])
+    base = true - np.array([contribution(p) for p in P])
+    seasons = np.array([r["season"] for r in full])
+    print(f"full scores: {describe(true)}\n")
+
+    for tier, has in TIERS.items():
+        cur = np.array([b + contribution(current_fill(p, *g, has)) for b, p, g in zip(base, P, goals)])
+        F = np.array([features(p, *g, has) for p, g in zip(P, goals)])
+        imp = np.zeros(len(full))
+        mapped = np.zeros(len(full))
+        cur_mapped = np.zeros(len(full))
+        for s in sorted(set(seasons)):
+            tr, te = seasons != s, seasons == s
+            fill = {}
+            for comp in MISSING[tier]:
+                y = np.array([p[comp] for p in P])
+                fill[comp] = np.clip(F[te] @ ridge(F[tr], y[tr]), 0, 1)
+                fill[comp + "_tr"] = np.clip(F[tr] @ ridge(F[tr], y[tr]), 0, 1)
+
+            def score(idx, suffix):
+                out = []
+                for n, i in enumerate(np.where(idx)[0]):
+                    q = dict(P[i])
+                    for comp in MISSING[tier]:
+                        q[comp] = fill[comp + suffix][n]
+                    out.append(base[i] + contribution(q))
+                return np.array(out)
+            imp_te, imp_tr = score(te, ""), score(tr, "_tr")
+            imp[te] = imp_te
+            mapped[te] = qmap(imp_tr, true[tr])(imp_te)
+            cur_mapped[te] = qmap(cur[tr], true[tr])(cur[te])
+        print(f"== {tier} (has: {', '.join(sorted(has)) or 'the score only'}) ==")
+        for label, v in (("current", cur), ("current+map", cur_mapped), ("impute", imp), ("impute+map", mapped)):
+            print(f"  {label:12} rho {spearman(v, true):.3f}  {describe(v)}")
+        print()
+    return 0
+
+
+
+
+def fitted(rec: list[dict]):
+    """Fit each tier's fill-ins and map on every full-data match; return a scorer
+    for any match: (rule) -> neutral score."""
+    full = [r for r in rec if r["kw"]["momentum_drama"] is not None and r["kw"]["cards"] is not None
+            and r["kw"]["shot_swing"] is not None and r["kw"]["xg_pair"] is not None]
+    P = [parts(r) for r in full]
+    goals = [(r["args"][0], r["args"][1]) for r in full]
+    true = np.array([r["out"][0] for r in full])
+    base = true - np.array([contribution(p) for p in P])
+    models = {}
+    for tier, has in TIERS.items():
+        F = np.array([features(p, *g, has) for p, g in zip(P, goals)])
+        coef = {c: ridge(F, np.array([p[c] for p in P])) for c in MISSING[tier]}
+        imp = []
+        for i, (p, g) in enumerate(zip(P, goals)):
+            q = dict(p)
+            for c in MISSING[tier]:
+                q[c] = float(np.clip(F[i] @ coef[c], 0, 1))
+            imp.append(base[i] + contribution(q))
+        models[tier] = (has, coef, qmap(np.array(imp), true))
+    return models
+
+
+def tier_of(r: dict) -> str | None:
+    k = r["kw"]
+    if k["momentum_drama"] is not None:
+        return None
+    if k["xg_pair"] is not None and k["shot_swing"] is not None and k["cards"] is not None:
+        return "no_momentum"
+    if k["xg_pair"] is not None and k["shot_swing"] is None:
+        return "xg_only"
+    if k["xg_pair"] is None:
+        return "score_only"
+    return None  # xG and shots without cards (63 Eliteserien 2020-21): left as they are
+
+
+def apply_all(rec: list[dict], mapped: bool = True) -> np.ndarray:
+    models = fitted(rec)
+    out = []
+    for r in rec:
+        tier = tier_of(r)
+        if tier is None:
+            out.append(r["out"][0])
+            continue
+        has, coef, f = models[tier]
+        hg, ag = r["args"][0], r["args"][1]
+        p = parts(r)
+        cur = current_fill(p, hg, ag, has)
+        base = r["out"][0] - contribution(cur)
+        F = features(p, hg, ag, has)
+        q = dict(cur)
+        for c in MISSING[tier]:
+            q[c] = float(np.clip(F @ coef[c], 0, 1))
+        v = base + contribution(q)
+        out.append(float(f(np.array([v]))[0]) if mapped else v)
+    return np.array(out)
+
+
+def report_real(rec: list[dict]) -> None:
+    now = np.array([r["out"][0] for r in rec])
+    groups = {
+        "ES 2022-26 full": lambda r: tier_of(r) is None and r["league"] == "eliteserien" and r["kw"]["momentum_drama"] is not None,
+        "ES 2020-26 no momentum": lambda r: tier_of(r) == "no_momentum",
+        "OBOS 2023-26 xG only": lambda r: tier_of(r) == "xg_only",
+        "ES 2015-19 score only": lambda r: tier_of(r) == "score_only" and r["league"] == "eliteserien",
+        "OBOS 2015-24 score only": lambda r: tier_of(r) == "score_only" and r["league"] == "obosligaen",
+    }
+    for label, v in (("now", now), ("impute", apply_all(rec, False)), ("impute+map", apply_all(rec, True))):
+        print(f"== real matches: {label} ==")
+        for g, f in groups.items():
+            idx = np.array([f(r) for r in rec])
+            print(f"  {g:26} n {idx.sum():4}  {describe(v[idx])}")
+        top = np.argsort(-v)[:50]
+        comp = {}
+        for i in top:
+            key = f"{'ES' if rec[i]['league'] == 'eliteserien' else 'OBOS'} {tier_of(rec[i]) or 'full'}"
+            comp[key] = comp.get(key, 0) + 1
+        print(f"  all-time top 50: {comp}")
+        print("  top 5:", "; ".join(f"{rec[i]['season']} {rec[i]['league'][:4]} {rec[i]['args'][0]}-{rec[i]['args'][1]} {v[i]:.3f}" for i in top[:5]))
+
+
+if __name__ == "__main__":
+    if "--real" in sys.argv:
+        report_real(capture())
+    else:
+        raise SystemExit(main())
