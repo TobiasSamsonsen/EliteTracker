@@ -918,6 +918,11 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**Merging `feat/pitchapi-ui` back (December 2026):** the branch was merged into main by mistake (184f9c3)
+and reverted (4e09c40). Git still counts its commits as merged, so before merging the branch again, run
+`git revert 4e09c40` on main. Otherwise the UI, lineups, player info and the PitchAPI lineup fixes stay
+missing. The NIFS shot-count excitement commit is already on main (dae54b0).
+
 **The site's own ids (December 2026):** the published JSON, the crest files and `?match=` carry our ids
 (`public_ids.py`: club slugs from `TEAM_SLUGS`, matches as 8 base32 characters of a salted SHA-256), and
 fotmob's stay inside. No model number moved (all 117 current-season files identical to a HEAD build once
