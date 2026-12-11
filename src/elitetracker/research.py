@@ -464,6 +464,10 @@ VERSIONS_PATH = Path("data/model_versions.json")
 # The calibration view's betting: from 2021, the first season with a year of
 # xG behind the ratings, and edges split at 15 % (PROJECT_STATUS.md, 1.13).
 BETTING_FROM = 2021
+# The value test backs the best edge of at least MIN_EDGE; SMALL_EDGE splits small
+# edges from large. 6 % from the Norsk Tipping rule sweep (December 2026,
+# `experiments/improvements/nt_strategy.py`): the one cut that held out of sample.
+MIN_EDGE = 0.06
 SMALL_EDGE = 0.15
 
 
@@ -534,8 +538,9 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
         def run(**edges) -> dict:
             return {key: (round(value, 4) if isinstance(value, float) else value)
                     for key, value in benchmark.kelly(model_es, book_prices, bet_order, **edges).items()}
-        # Edges of 3-15 % against the rest: the small ones earn nothing.
-        return {**run(), "bands": {"small": run(max_edge=SMALL_EDGE), "large": run(min_edge=SMALL_EDGE)}}
+        # Edges of 6-15 % against the rest.
+        return {**run(min_edge=MIN_EDGE), "min_edge": MIN_EDGE,
+                "bands": {"small": run(min_edge=MIN_EDGE, max_edge=SMALL_EDGE), "large": run(min_edge=SMALL_EDGE)}}
 
     kelly = {**staking(prices), "first_season": BETTING_FROM} if bet_order else None
     books = benchmark.load_books()

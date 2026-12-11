@@ -546,9 +546,13 @@ function calibrationStakingFacts(data) {
   const signedPct = (value) => `${signed(value * 100, 1)}${percentSign()}`;
   // A bankroll can end above where it started: pct() stops at 100 %.
   const bankroll = (value) => `${num(value * 100, 0)}${percentSign()}`;
-  // What one unit on each bet returned, edges of 3-15 % against the bigger ones.
+  // The smallest edge backed (6 % from December 2026; 3 % in older files).
+  const minEdge = (block) => pct(block.min_edge ?? 0.03, 0);
+  // What one unit on each bet returned, small edges (up to 15 %) against the bigger ones.
   const bands = (block) => (block.bands
-    ? t('calib.fact.kellyBands', { small: signedPct(block.bands.small.flat_roi), large: signedPct(block.bands.large.flat_roi) })
+    ? t('calib.fact.kellyBands', {
+      min: Math.round((block.min_edge ?? 0.03) * 100), small: signedPct(block.bands.small.flat_roi), large: signedPct(block.bands.large.flat_roi),
+    })
     : '');
   if (data.kelly && data.kelly.bets) {
     // The bankroll, not the return per stake: Kelly staking can earn on what
@@ -558,7 +562,7 @@ function calibrationStakingFacts(data) {
       value: `${signed((kelly.bankroll - 1) * 100, 0)}${percentSign()}`,
       label: t('calib.fact.kelly'),
       text: t('calib.fact.kellyText', {
-        from: kelly.first_season, bets: num(kelly.bets), roi: signedPct(kelly.roi),
+        from: kelly.first_season, min: minEdge(kelly), bets: num(kelly.bets), roi: signedPct(kelly.roi),
         end: bankroll(kelly.bankroll), drawdown: pct(kelly.max_drawdown, 0),
       }) + (kelly.flat_roi != null
         ? t('calib.fact.kellyFlat', { flat: signedPct(kelly.flat_roi) })

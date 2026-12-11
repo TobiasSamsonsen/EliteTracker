@@ -2318,8 +2318,12 @@ H/D/A) and a price band; a rule must bet 15 times a season.
 - **Verdict:** no betting rule beats "back the best edge above a few percent"
   out of sample. A minimum edge of 6-8 % instead of 3 % is the one cut that
   holds in both checks (+12 to +17 units over 2022-26) but not at t 2; the
-  outsider tilt is the in-sample story and does not carry. The site's value
-  test is unchanged.
+  outsider tilt is the in-sample story and does not carry.
+- **Owner's call (same day): the site's value test backs edges of 6 % or more**
+  (`research.MIN_EDGE`, in `calibration.json` as `min_edge`; bands 6-15 % and
+  over 15 %). At the close: 811 bets, flat +12.3 %, Kelly +15.8 % on stakes,
+  x6.11, worst fall 45 % (3 %: 982 bets, +14.2 %); at NT's fitted prices 581
+  bets, flat +13.6 %, x3.16. Nothing the model publishes changes, so no bump.
 
 ### Scrapers (phase 2): nothing added (passive parsing came later: see "IMPROVEMENTS.md, checked item by item")
 
