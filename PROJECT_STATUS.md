@@ -3281,7 +3281,10 @@ asked for medal places in the pressure: the lines 1|2, 2|3 and 3|4 added to the 
 in most seasons, the other two were already band edges), against v8.1, both divisions 2016+.
 Eliteserien only: +0.00004 log loss (t +0.30; Brier t +0.35, RPS t +0.46), the 71 changed matches
 +0.00307 (t +0.29). Both divisions: +0.00011 (t +0.61), 148 changed +0.00401 (t +0.61). Slightly worse
-and far from t 2, so medal races show no motivation the results can see.
+and far from t 2. Blended (`--blend`): each side takes max(P to the band edges, w x P to a medal
+line), w 0.25 / 0.5 / 0.75 / 1. Eliteserien +0.00001 / +0.00002 / +0.00001 / +0.00004 (t +0.52 / +0.28 /
++0.13 / +0.30); both divisions +0.00002 / +0.00003 / +0.00005 / +0.00011 (t +0.55 / +0.41 / +0.37 / +0.61).
+No weight gains, so medal races show no motivation the results can see.
 
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
