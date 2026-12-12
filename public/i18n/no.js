@@ -1485,7 +1485,7 @@ const translationsNo = {
   'team.squad.fwd': 'Angrep',
   'team.squad.aria': '{mins} minutter, {apps} kamper, {starts} fra start',
   'team.cover.title': 'Bredde',
-  'team.cover.tip': 'Hvor godt laget er når en fast spiller er ute, i Elo. Inn går den treneren pleier å bruke: de som har startet i spillerens sted i det siste, ellers de som har spilt på plassen. Plassen taper spillerens kvalitet minus innbytterens (FotMob-rating mot plassens snitt, trukket mot markedsverdi og alder), regnet om slik at snittplassen i ligaen taper {mean} Elo, det en fast spiller ute har kostet. Kurven: Elo med 0 til 5 faste spillere borte, mot klubbene rundt.',
+  'team.cover.tip': 'Hvor godt laget er når en fast spiller er ute, i Elo. Inn går den treneren pleier å bruke: de som har startet i spillerens sted i det siste, ellers de som har spilt på plassen. Plassen taper {regular} Elo, pluss {gap} per poeng spilleren har over innbytteren i karrierekarakter (FotMob-karakter mot plassens snitt): det samme som oddsen trekker når lagoppstillingene er klare. Kurven: Elo med 0 til 5 faste spillere borte, mot klubbene rundt.',
   'team.cover.oneOut': 'Elo med én borte',
   'team.cover.perOut': '{n} per fravær',
   'team.cover.chart': 'Elo med 0 til 5 faste spillere borte',

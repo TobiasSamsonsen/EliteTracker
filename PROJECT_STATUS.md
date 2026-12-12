@@ -517,6 +517,17 @@ clubs. 2026, Elo with one out: Bodø/Glimt `1903` (`-19` per absence), Viking `1
 `1728` (`-18`) ... Molde `1671` (`-8`), KFUM `1562` (`-7`). The spread between clubs comes from the quality
 model; results cannot yet confirm it.
 
+*On v9.0's weights (same day).* A stand-in now costs what the odds charge once the XIs are confirmed: 7.8 Elo
+for the regular out plus 12.9 per point of career rating (FotMob rating against the role, shrunk 696 minutes;
+`model/lineup.py`, carried on each squad row) the regular has over him; a place no one fits gets a newcomer
+at the role's mean. The 12 Elo scale, the 40 cap and the off-role charge are gone, as the lineup term has
+none; quality (rating and value) still picks the stand-ins. Why: the old 12 rested on one npxG fit (t 2.5),
+the market's 5.2 per regular on t ~8, and the card and the lineup tag should agree. v9.0's formula over every
+2021-2026 absence: mean 8.2 Elo (middle 80 % 4.2-12.3, max 20.6; keepers 7.0, centre-backs 8.7). The card's
+176 places in 2026: quartiles 7.3 / 11.1, median 9.1, max 19.1, so the dots are blue under 7 and red over 11.
+Elo with one out: Bodø/Glimt `1911` (`-10.1` per absence), Viking `1848` (`-11.6`), Rosenborg `1736`
+(`-9.7`) ... Molde `1672` (`-7.1`), Start `1495` (`-8.8`); clubs now differ by 4.5 Elo per absence, not 12.
+
 ## 🧪 v9.0: the starting XIs on the odds (December 2026) - shipped
 
 A re-test of elo-v4's squad strength, with the two things that sank it changed: the XI is now known before

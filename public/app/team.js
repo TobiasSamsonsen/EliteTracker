@@ -663,7 +663,7 @@ function teamUsualEleven(sides, gone = new Set(), injured = new Map()) {
 function teamCurrentSquad(squadRows, players, teamId) {
   if (!Array.isArray(squadRows) || !squadRows.length) return null;
   const byId = new Map((players || []).map((p) => [p.id, p]));
-  const rows = squadRows.map(([name, shirt, line, injury, pid, q, roles]) => ({
+  const rows = squadRows.map(([name, shirt, line, injury, pid, q, roles, career]) => ({
     name,
     shirt,
     line,
@@ -671,6 +671,7 @@ function teamCurrentSquad(squadRows, players, teamId) {
     player: (pid && byId.get(pid)) || null,
     q: q ?? null,
     roles: String(roles || '').split(' ').filter(Boolean),
+    career: Number(career) || 0,
   }));
   const kept = new Set(rows.map((r) => r.player?.id).filter(Boolean));
   return {
@@ -711,19 +712,18 @@ function _injuryIcon(cls) {
    stand-ins the coach would pick (teamStandIns): those he has started in that regular's place lately, and his
    trust in the role (recent starts there, with DEPTH_NEAR_SHARE of it to those from a neighbouring role),
    worth one recent match of picks; past both, any fit squad player. The coach's picks named the actual stand-in 47 % of the time, the best
-   player for the role 39 % (experiments/improvements/squad_replacements.py). A stand-in costs the starter's
-   quality less his (model/squad_depth.py, in standard deviations of the role; DEPTH_RELATED_COST more from a
-   neighbouring role), nothing when he is as good. That turns into Elo so the league's average place loses
-   DEPTH_MEAN_ELO, what a missing regular cost a side in 2025-2026 (squad_coverage.py: about 0.06 xG a
-   match), each stand-in capped at DEPTH_CAP_ELO, as is a place no one fits. */
+   player for the role 39 % (experiments/improvements/squad_replacements.py). A stand-in costs what the odds
+   charge once the XIs are confirmed (v9.0, model/lineup.py; the report's model.lineup): DEPTH_PER_REGULAR
+   for the regular out, plus DEPTH_PER_GAP per point of career rating (FotMob rating against the role's
+   league mean, shrunk with 696 minutes) the regular has over him. A place no one fits gets a newcomer at the
+   role's league mean (career 0). */
 const DEPTH_LINES = ['gk', 'def', 'mid', 'fwd'];
 const DEPTH_RELATED = new Set(['cb fb', 'cm w', 'st w']);
-const DEPTH_RELATED_COST = 0.5;
 const DEPTH_NEAR_SHARE = 0.25;
-const DEPTH_MEAN_ELO = 12;
-const DEPTH_CAP_ELO = 40;
-const DEPTH_GOOD_ELO = 8;
-const DEPTH_BAD_ELO = 20;
+const DEPTH_PER_REGULAR = 7.8;
+const DEPTH_PER_GAP = 12.9;
+const DEPTH_GOOD_ELO = 7;
+const DEPTH_BAD_ELO = 11;
 const DEPTH_CURVE_OUT = 5;
 
 /* A role group from fotmob's position id (row * 10 + column, columns 1-9 right to left), as role_of in
@@ -781,11 +781,11 @@ function assignMin(cost) {
   return out;
 }
 
-/* What it costs, in standard deviations, to play someone with these roles in this one; null if he cannot. */
+/* How far someone with these roles is from this one: 0 his own, 1 a neighbouring one, null if he cannot play it. */
 function _depthFitCost(roles, role) {
   if (roles.includes(role)) return 0;
   if (role === 'gk' || roles.includes('gk')) return null;
-  return roles.some((r) => _depthRelated(r, role)) ? DEPTH_RELATED_COST : null;
+  return roles.some((r) => _depthRelated(r, role)) ? 1 : null;
 }
 
 /* Who the coach has sent out in a regular's place: each match's missing regulars (the usual eleven before
@@ -831,10 +831,13 @@ function teamStandIns(sides) {
   return { picks, trust };
 }
 
-/* The usual eleven's places, each with its stand-ins (`standIns`: {row, p, z}, likeliest first; row is the
-   squad row, p the chance he is the one, z his loss in standard deviations) and the expected loss `z` (null
-   when no one fits). Needs the squad (teamCurrentSquad) for the players' quality and roles. */
-function teamDepth(sides, squad) {
+/* The usual eleven's places, each with its stand-ins (`standIns`: {row, p, elo}, likeliest first; row is
+   the squad row, p the chance he is the one, elo what the place loses with him), the expected loss `elo` and
+   `none`, the loss to a newcomer at the role's league mean (the place's loss when no one fits). Needs the
+   squad (teamCurrentSquad) for the players' roles and careers; `weights` the report's model.lineup. */
+function teamDepth(sides, squad, weights = null) {
+  const perRegular = weights?.per_regular ?? DEPTH_PER_REGULAR;
+  const perGap = weights?.per_gap ?? DEPTH_PER_GAP;
   if (!squad) return null;
   const usual = teamUsualEleven(sides, squad.gone, squad.injured);
   if (!usual) return null;
@@ -847,7 +850,7 @@ function teamDepth(sides, squad) {
   const slots = usual.starters.map(([pid, name, pos]) => {
     const row = byPid.get(pid);
     const role = roleOfPos(pos) || row?.roles[0] || 'cm';
-    const q = row?.q ?? 0;
+    const career = row?.career ?? 0;
     const weight = new Map();
     const past = picks.get(pid);
     for (const r of pool) if (r.player && past?.has(r.player.id)) weight.set(r, past.get(r.player.id));
@@ -879,17 +882,18 @@ function teamDepth(sides, squad) {
     const standIns = [...weight].map(([r, w]) => ({
       row: r,
       p: w / total,
-      z: Math.max(0, q - r.q + (r.roles.includes(role) ? 0 : DEPTH_RELATED_COST)),
+      elo: perRegular + perGap * (career - r.career),
     })).sort((a, b) => b.p - a.p);
+    const none = perRegular + perGap * career;
     return {
       pid,
       name: row?.player?.name || name,
       line: lineOf(pos),
       role,
-      q,
       injury: row?.injury ?? null,
       standIns,
-      z: standIns.length ? sum(standIns.map((s) => s.p * s.z)) : null,
+      none,
+      elo: standIns.length ? sum(standIns.map((s) => s.p * s.elo)) : none,
     };
   });
   return { formation: usual.formation, slots };
@@ -905,23 +909,11 @@ function leagueDepth(report, lineupsDoc, players, squadsDoc) {
   const out = new Map();
   for (const row of report?.table || []) {
     const squad = teamCurrentSquad(squadsDoc?.teams?.[String(row.team_id)], players, row.team_id);
-    const d = teamDepth(teamLineupSides(row.team_id, report, lineupsDoc), squad);
+    const d = teamDepth(teamLineupSides(row.team_id, report, lineupsDoc), squad, report.model?.lineup);
     if (d) out.set(String(row.team_id), { ...d, id: String(row.team_id), name: row.team, rating: Number(row.rating) });
-  }
-  const slots = [...out.values()].flatMap((d) => d.slots);
-  const placeElo = (s, scale) => (s.z == null ? DEPTH_CAP_ELO : s.standIns.reduce((a, x) => a + x.p * Math.min(DEPTH_CAP_ELO, x.z * scale), 0));
-  let scale = 20;
-  for (let k = 0; k < 40 && slots.length; k++) {
-    const mean = slots.reduce((a, s) => a + placeElo(s, scale), 0) / slots.length;
-    if (!(mean > 0)) break;
-    scale *= DEPTH_MEAN_ELO / mean;
   }
   const avg = (xs) => xs.reduce((a, x) => a + x, 0) / xs.length;
   for (const d of out.values()) {
-    for (const s of d.slots) {
-      for (const x of s.standIns) x.elo = Math.min(DEPTH_CAP_ELO, x.z * scale);
-      s.elo = Math.round(placeElo(s, scale));
-    }
     d.lines = {};
     for (const line of DEPTH_LINES) {
       const mine = d.slots.filter((s) => s.line === line);
@@ -961,7 +953,7 @@ function depthCurve(d, most = DEPTH_CURVE_OUT, runs = 600) {
       for (const i of order.slice(0, k)) {
         const free = d.slots[i].standIns.filter((x) => !used.has(x.row));
         const mass = free.reduce((a, x) => a + x.p, 0);
-        if (!(mass > 0)) { total += DEPTH_CAP_ELO; continue; }
+        if (!(mass > 0)) { total += d.slots[i].none; continue; }
         let u = rand() * mass;
         let pick = free[free.length - 1];
         for (const x of free) { u -= x.p; if (u <= 0) { pick = x; break; } }
@@ -1219,9 +1211,10 @@ function renderTeamCoverage(teamId, league, open) {
   const label = el('div', 'label', t('team.cover.title'));
   head.appendChild(label);
   section.appendChild(head);
-  if (typeof attachTip === 'function') attachTip(label, esc(t('team.cover.tip', { mean: DEPTH_MEAN_ELO })));
+  const weights = { regular: num(DEPTH_PER_REGULAR, 1), gap: num(DEPTH_PER_GAP, 1) };
+  if (typeof attachTip === 'function') attachTip(label, esc(t('team.cover.tip', weights)));
   const loss = (v) => (Math.round(v) > 0 ? `−${Math.round(v)}` : '0');
-  const band = (s) => (s.z == null || s.elo > DEPTH_BAD_ELO ? 'is-bad' : s.elo < DEPTH_GOOD_ELO ? 'is-good' : 'is-mid');
+  const band = (s) => (!s.standIns.length || s.elo > DEPTH_BAD_ELO ? 'is-bad' : s.elo < DEPTH_GOOD_ELO ? 'is-good' : 'is-mid');
 
   const sum = el('div', 'team-cover__sum');
   const big = el('div', 'team-cover__big');

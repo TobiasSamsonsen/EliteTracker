@@ -2981,16 +2981,16 @@ test('teamDepth takes the coach\'s stand-ins: his past picks for the place, then
     const lineups = [swap('d2', 'cb2'), base, base, swap('d1', 'fbx'), base, swap('m1', 'moi'), swap('m1', 'moi'), base];
     const sides = lineups.map((xi) => ({ side: { formation: '4-3-3', starters: xi.map(([id, pos]) => [id, id, pos, 1]) } }));
     const role = { 11: 'gk', 32: 'fb', 34: 'cb', 36: 'cb', 38: 'fb', 73: 'cm', 75: 'cm', 77: 'cm', 103: 'w', 105: 'st', 107: 'w' };
-    const row = (id, q, roles, injury = null) => ({ name: id, player: { id, name: id }, q, roles, injury });
+    const row = (id, career, roles, injury = null) => ({ name: id, player: { id, name: id }, q: 0, career, roles, injury });
     const squad = {
       rows: [
-        ...base.map(([id, pos]) => row(id, 1, [role[pos]])),
-        row('gk2', 1, ['gk']), // never played: the only keeper left, as good
+        ...base.map(([id, pos]) => row(id, 0.4, [role[pos]])),
+        row('gk2', 0.4, ['gk']), // never played: the only keeper left, as good
         row('cb2', 0, ['cb']), // one old start at centre-back
         row('fbx', 0.2, ['fb']), // a full-back: only a slice of the centre-back places
-        row('moi', 0.5, ['cm']), // twice in m1's place lately
-        row('kvia', 0.9, ['cm']), // better, but never picked
-        row('hurt', 2, ['cm'], 'Doubtful'),
+        row('moi', 0.1, ['cm']), // twice in m1's place lately
+        row('kvia', 0.3, ['cm']), // better, but never picked
+        row('hurt', 1, ['cm'], 'Doubtful'),
       ],
       gone: new Set(),
       injured: new Map(),
@@ -2998,25 +2998,27 @@ test('teamDepth takes the coach\'s stand-ins: his past picks for the place, then
     const { picks } = teamStandIns(sides);
     assert.deepEqual([...picks.get('m1').keys()], ['moi']);
     assert.deepEqual([...picks.get('d1').keys()], ['fbx']);
-    const d = teamDepth(sides, squad);
+    const d = teamDepth(sides, squad, { per_regular: 7.8, per_gap: 12.9 });
     const at = Object.fromEntries(d.slots.map((s) => [s.pid, s]));
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
     assert.equal(at.m1.standIns[0].row.player.id, 'moi');
     assert.equal(at.m1.standIns[0].p, 1, 'kvia has never started: the coach\'s picks and trust leave him out');
-    assert.equal(at.m1.z, 0.5);
+    assert.ok(near(at.m1.elo, 7.8 + 12.9 * 0.3), 'the regular out, plus the career gap at the odds\' weights');
     assert.deepEqual(at.d2.standIns.map((x) => [x.row.player.id, x.p]), [['cb2', 0.75], ['fbx', 0.25]]);
-    assert.ok(Math.abs(at.d2.z - (0.75 * 1 + 0.25 * 1.3)) < 1e-9, 'a full-back at centre-back pays the neighbouring-role cost');
-    assert.deepEqual(at.gk.standIns.map((x) => [x.row.player.id, x.z]), [['gk2', 0]]);
-    assert.equal(at.f2.z, null, 'no one fits up front');
+    assert.ok(near(at.d2.elo, 0.75 * (7.8 + 12.9 * 0.4) + 0.25 * (7.8 + 12.9 * 0.2)), 'as in the lineup term: no charge for the role');
+    assert.ok(near(at.gk.standIns[0].elo, 7.8), 'as good a keeper still costs the regular out');
+    assert.equal(at.f2.standIns.length, 0, 'no one fits up front');
+    assert.ok(near(at.f2.elo, 7.8 + 12.9 * 0.4), 'a newcomer at the role\'s league mean');
     assert.ok(d.slots.every((s) => s.standIns.every((x) => x.row.player.id !== 'hurt')));
     assert.equal(teamDepth(sides, null), null);
+    assert.ok(near(teamDepth(sides, squad).slots.find((s) => s.pid === 'm1').elo, at.m1.elo), 'v9.0\'s weights by default');
 
-    for (const s of d.slots) for (const x of s.standIns) x.elo = Math.min(40, x.z * 20);
     const club = { ...d, id: 'x', rating: 1600 };
     const curve = depthCurve(club);
     assert.equal(curve.length, 6);
     assert.equal(curve[0], 1600);
     for (let k = 1; k < curve.length; k++) assert.ok(curve[k] < curve[k - 1]);
-    const mean = d.slots.reduce((a, s) => a + (s.z == null ? 40 : s.standIns.reduce((b, x) => b + x.p * x.elo, 0)), 0) / d.slots.length;
+    const mean = d.slots.reduce((a, s) => a + s.elo, 0) / d.slots.length;
     assert.ok(Math.abs(1600 - curve[1] - mean) < 1.5, 'one out loses the mean place');
     assert.deepEqual(depthCurve(club), curve, 'the same draw every time');
   } finally {

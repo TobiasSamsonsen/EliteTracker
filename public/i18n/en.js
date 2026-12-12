@@ -1488,7 +1488,7 @@ const translationsEn = {
   'team.squad.fwd': 'Forwards',
   'team.squad.aria': '{mins} minutes, {apps} apps, {starts} starts',
   'team.cover.title': 'Coverage',
-  'team.cover.tip': "How good the side is with a regular out, in Elo. In comes whoever the coach tends to use: those who have started in the player's place lately, else those who have played the role. The place loses the starter's quality less the stand-in's (FotMob rating against the role's average, pulled toward market value and age), scaled so the league's average place loses {mean} Elo, what a missing regular has cost. The curve: Elo with 0 to 5 regulars out, against the clubs around.",
+  'team.cover.tip': "How good the side is with a regular out, in Elo. In comes whoever the coach tends to use: those who have started in the player's place lately, else those who have played the role. The place loses {regular} Elo, plus {gap} per point the starter has over the stand-in in career rating (FotMob rating against the role's average): what the odds take off once the lineups are in. The curve: Elo with 0 to 5 regulars out, against the clubs around.",
   'team.cover.oneOut': 'Elo with one out',
   'team.cover.perOut': '{n} per absence',
   'team.cover.chart': 'Elo with 0 to 5 regulars out',

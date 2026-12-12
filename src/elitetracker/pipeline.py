@@ -2066,8 +2066,10 @@ def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, 
 def squads_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
     """The running season's Eliteserien squads and injuries, from fotmob's team pages (``squads.json``,
     refreshed daily by ``fotmob.update_squads``): club -> ``[name, shirt, line, injury, player, quality,
-    roles]`` rows, and when the oldest of them was read. ``player`` is the PitchAPI id (None for one yet to
-    play), ``quality`` and ``roles`` come from ``model.squad_depth`` for the coverage card; fotmob's market
+    roles, career]`` rows, and when the oldest of them was read. ``player`` is the PitchAPI id (None for one yet
+    to play), ``quality`` and ``roles`` come from ``model.squad_depth`` for the coverage card's stand-ins,
+    ``career`` is the player's career rating in the lineup term (``model.lineup``, v9.0; 0 for one it has never
+    seen), which prices what a stand-in costs, as the odds do once the XIs are confirmed; fotmob's market
     values, ages and position ids stay here. None for a past season, which has no squad of its own on file."""
     from elitetracker.model.squad_depth import squad_depth
 
@@ -2085,7 +2087,9 @@ def squads_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] |
         return None
     path = Path(root) / f"eliteserien_{season}_matches.json"
     depth = squad_depth(raw, load_matches(path) if path.exists() else [], lineups_table(root))
-    teams = {tid: [[*row[:4], d.get("pid"), d.get("q"), " ".join(d.get("roles") or [])] for row, d in zip(rows, depth[tid])]
+    careers = _lineup_model(root)
+    teams = {tid: [[*row[:4], d.get("pid"), d.get("q"), " ".join(d.get("roles") or []),
+                    round(careers.rating(d["pid"]), 3) if d.get("pid") else 0.0] for row, d in zip(rows, depth[tid])]
              for tid, rows in raw.items()}
     checked = min(e["checked"] for e in data["teams"].values() if isinstance(e, dict) and e.get("checked"))
     return {"season": season, "league": "eliteserien", "checked": checked, "teams": teams}
