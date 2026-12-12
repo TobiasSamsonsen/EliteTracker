@@ -2185,6 +2185,21 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
                     t["starts"] += 1
                 if ext is not None:
                     _add_player_ext(t, ext, int(mins))
+                # The same per club, for a player who moved mid-season (the club view shows its own matches).
+                c = t.setdefault("clubs", {}).setdefault(tid, {"apps": 0, "mins": 0, "starts": 0, "goals": 0,
+                                                              "assists": 0, "xg": 0.0, "xa": 0.0, "rs": 0.0, "rm": 0})
+                c["apps"] += 1
+                c["mins"] += int(mins)
+                c["starts"] += int(i < n_start)
+                c["goals"] += int(goals or 0)
+                c["assists"] += int(assists or 0)
+                c["xg"] += float(xg or 0.0)
+                c["xa"] += float(xa or 0.0)
+                if isinstance(rating, (int, float)):
+                    c["rs"] += rating * int(mins)
+                    c["rm"] += int(mins)
+                if ext is not None:
+                    _add_player_ext(c, ext, int(mins))
                 # Form: the last ten matches as [rating, opponent], oldest first.
                 form = t.setdefault("form", [])
                 form.append([rating, aid if side == "home" else hid])
@@ -2218,6 +2233,13 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
             "form": t.get("form", []),
             **({"nat": info[pid][1]} if info.get(pid) and info[pid][1] else {}),
             **({"ext": t["ext"]} if "ext" in t else {}),
+            # Only for a player with more than one club this season: each club's own share, rating the
+            # minutes-weighted mean of his match ratings there.
+            **({"clubs": {tid: {"apps": c["apps"], "mins": c["mins"], "starts": c["starts"], "goals": c["goals"],
+                                "assists": c["assists"], "xg": round(c["xg"], 2), "xa": round(c["xa"], 2),
+                                "rating": round(c["rs"] / c["rm"], 2) if c["rm"] else None,
+                                **({"ext": c["ext"]} if "ext" in c else {})}
+                          for tid, c in t["clubs"].items()}} if len(t.get("clubs", {})) > 1 else {}),
         })
     players_list.sort(key=lambda p: (-(p["composite"] if p["composite"] is not None else -99.0), -p["mins"], p["name"]))
     return {"season": season, "league": "eliteserien", "players": players_list}

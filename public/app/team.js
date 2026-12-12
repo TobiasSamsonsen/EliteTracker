@@ -441,6 +441,16 @@ function renderTeamPlayStyle(teamId, teamName, report, container) {
   });
 }
 
+/* The season's players as one club sees them: a player who moved mid-season (the payload's `clubs`) gets
+   that club's matches only (minutes, starts, goals, rating ...) and counts as its player. */
+function playersForTeam(players, teamId) {
+  const id = String(teamId);
+  return (players || []).map((p) => {
+    const c = p.clubs?.[id];
+    return c ? { ...p, ...c, team_id: typeof p.team_id === 'number' ? Number(id) : id, ext: c.ext ?? p.ext } : p;
+  });
+}
+
 /* Key players: the squad's leaders this season from the PitchAPI lineups
    (players-{season}.json), one line each, and a way into the full list. */
 let teamKeyPlayersToken = 0;
@@ -478,8 +488,9 @@ function renderTeamKeyPlayers(teamId, report, container) {
   const squads = typeof fetchSeasonSquads === 'function' ? fetchSeasonSquads(season) : Promise.resolve(null);
   Promise.all([fetchSeasonPlayers(season), squads]).then(([doc, squadsDoc]) => {
     if (token !== teamKeyPlayersToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
-    const gone = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], doc?.players, teamId)?.gone || new Set();
-    const leaders = teamKeyPlayerLeaders((doc?.players || []).filter((p) => !gone.has(p.id)), teamId).filter((l) => TEAM_KEY_OVERVIEW.includes(l.key));
+    const teamPlayers = playersForTeam(doc?.players, teamId);
+    const gone = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], teamPlayers, teamId)?.gone || new Set();
+    const leaders = teamKeyPlayerLeaders(teamPlayers.filter((p) => !gone.has(p.id)), teamId).filter((l) => TEAM_KEY_OVERVIEW.includes(l.key));
     if (!leaders.length) { slot.remove(); return; }
     const section = el('div', 'team-section team-keyplayers');
     const head = el('div', 'team-section__header');
@@ -1059,7 +1070,7 @@ function renderTeamSquad(teamId, report, container) {
   const squads = typeof fetchSeasonSquads === 'function' ? fetchSeasonSquads(season) : Promise.resolve(null);
   Promise.all([fetchSeasonPlayers(season), fetchSeasonLineups(season), squads]).then(([playersDoc, lineupsDoc, squadsDoc]) => {
     if (token !== teamSquadToken || state.activeView !== 'team' || state.teamTab !== 'squad' || String(state.teamFocusId) !== String(teamId)) return;
-    const players = playersDoc?.players || [];
+    const players = playersForTeam(playersDoc?.players, teamId);
     const sides = teamLineupSides(teamId, report, lineupsDoc);
     const squad = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], players, teamId);
     const gone = squad?.gone || new Set();
