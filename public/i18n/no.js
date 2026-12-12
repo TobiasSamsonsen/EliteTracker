@@ -366,7 +366,7 @@ const translationsNo = {
   'calib.fact.favourites': 'Favoritter med 70 % sjanse eller mer',
   'calib.fact.favouritesText': 'Snittsjansen mot hvor ofte de vant ({n} spådommer): modellen undervurderer fortsatt de store favorittene litt.',
   'calib.fact.market': 'Avstand til sluttoddsen',
-  'calib.fact.marketText': 'Hvor mye høyere log loss modellen har enn sluttoddsen (potensmetoden), på {n} Eliteserie-kamper med xG, fra {from} (t = {t}). Markedet kjenner lagnyheter og pengestrømmer som resultatene ikke viser.',
+  'calib.fact.marketText': 'Modellens log loss minus sluttoddsens (potensmetoden), på {n} Eliteserie-kamper med xG, fra {from} (t = {t}). Under null er modellen bedre.',
   'calib.fact.kelly': 'Spill der modellen ser verdi',
   'calib.fact.kellyFlat': ' Flat innsats: {flat}.',
   'calib.fact.kellyBooks': ' Pinnacles odds i {pinnacle} av kampene, markedssnittet i resten.',

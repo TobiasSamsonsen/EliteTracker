@@ -136,6 +136,14 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v5.4 (elo-v17.0) | 0.99966 | 5.9 % | 6.0 % | 7.4 % | 0.00000 (0.00) |
 | v6.0 (elo-v18.0) | 0.99960 | 5.9 % | 6.0 % | 7.5 % | -0.00006 (-1.10) |
 | v7.0 (elo-v19.0) | 0.99934 | 5.9 % | 6.1 % | 7.5 % | -0.00026 (-1.01) |
+| v8.0 (elo-v20.0) | 0.99879 | 6.0 % | 6.2 % | 7.6 % | -0.00055 (-1.96) |
+| v8.1 | 0.99842 | 6.0 % | 6.2 % | 7.6 % | -0.00037 (-1.87) |
+| v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
+
+v9.0 gains on Eliteserien 2021-2025 alone, the matches with lineups on file: Eliteserien 0.99301 -> 0.99164,
+its xG seasons 0.96847 -> 0.96618, now below the closing line's 0.96821 on the same matches (v8.1 was 0.00026
+above it). On the xG seasons -0.00154 (t -2.34). Its v8.1 run (main's `src`) reproduced the stored row (RPS
+0.20720 against 0.20721, rounding).
 
 elo-v19.0 gains mostly on Eliteserien (penalty xG weighted where npxG is
 known, and the red cards' man advantage): Eliteserien 0.99525 -> 0.99467,
@@ -452,12 +460,28 @@ how the closing market, set after the lineups, reacts to it rather than inferred
   `-0.0054`, 2025 `-0.0090`, 2026 `-0.0015`. Mean |shift| 14.1 Elo (SD 17.6). Against elo-v4's ceiling (the
   exact XIs worth at most `0.0025` at a 17 Elo spread, both divisions): this reaches it on Eliteserien, as a
   spread of 17.6 Elo should, because the weights come from the market instead of from inferred ability.
+- *Model view* (`research.calibration_payload`, Eliteserien xG matches 2021-2026, 1,376; v8.1 -> v9.0):
+  log loss `0.96559 -> 0.96280` (the close, power method, `0.96619`; paired t against it `-0.15 -> -0.88`),
+  Brier `0.57373 -> 0.57184`, RPS `0.2018 -> 0.20086`; calibration error `0.0072 -> 0.0100`. The value test
+  (edges of 6 % or more): at the close 811 -> 793 bets, flat `+12.1 % -> +15.5 %`, Kelly `+15.9 % -> +19.0 %`
+  on stakes, x6.13 -> x8.96, worst fall 44.9 % -> 45.7 %; edges 6-15 % flat `+2.8 % -> -1.1 %`, over 15 %
+  `+18.9 % -> +31.4 %`. At Norsk Tipping's fitted prices 582 -> 568 bets, flat `+13.2 % -> +12.4 %`, Kelly
+  `+13.9 % -> +14.7 %`, x3.24 -> x3.40. The close is set after the lineups, as v9.0's odds are.
+- *Version history* (`data/model_versions.json`, 4,800 matches 2016-2025): `0.99842 -> 0.99773`, `-0.00069`
+  (t `-2.34`); Eliteserien xG seasons `0.96847 -> 0.96618`, below the closing line's `0.96821`.
 - *Live* (`refresh`): each played Eliteserien match's lineup with its ratings (`pitchapi.update_played_lineups`,
   into `lineups.json`), then `/lineups` for the matches kicking off within 90 minutes, kept only when PitchAPI
   marks both sides `confirmed` with eleven placed starters (`update_confirmed_lineups`, into
   `lineups_confirmed.json`; before that it serves `lineup_type: predicted`), asked again every run until
   kick-off. The fixture's odds, its card's tag ("Lineups for X: +N Elo") and the season simulation take the
-  shift; the prediction game locks what is published at kick-off.
+  shift; the prediction game locks what is published at kick-off. A refresh that commits a confirmed XI
+  restamps the live view (`pipeline.inputs_digest` hashes the coming fixtures' XIs and the lineups behind
+  them), so the deploy reprices it, and Predict snapshots after every deploy. Checked on 12 December on
+  matches elsewhere: PitchAPI serves `lineup_type: predicted` until the XIs are named and `standard`,
+  `confirmed: true` once they are.
+- *Data gap.* PitchAPI's 2026 Eliteserien list holds 200 of the 240 matches: nothing between 11 July and
+  9 August (40 matches; no paging or date filter finds them). `lineups.json` lists them under `none`; the
+  usual XIs and ratings skip those rounds. 2021-2025 are complete (two 2022-2023 matches lack an eleven).
 
 ## 🧪 2026-09 model research: goals models, ensembles, xG
 

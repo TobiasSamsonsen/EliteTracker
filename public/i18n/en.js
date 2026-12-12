@@ -368,7 +368,7 @@ const translationsEn = {
   'calib.fact.favourites': 'Favourites priced 70 % and up',
   'calib.fact.favouritesText': 'Their average chance against how often they won ({n} predictions): the model still sells heavy favourites a little short.',
   'calib.fact.market': 'Gap to the closing line',
-  'calib.fact.marketText': 'How much higher the model’s log loss is than the closing odds’ (power method), on {n} Eliteserien matches with xG, {from} on (t = {t}). The market knows team news and money the results do not show.',
+  'calib.fact.marketText': 'The model’s log loss minus the closing odds’ (power method), on {n} Eliteserien matches with xG, {from} on (t = {t}). Below zero the model is better.',
   'calib.fact.kelly': 'Betting the edges',
   'calib.fact.kellyFlat': ' Flat stakes: {flat}.',
   'calib.fact.kellyBooks': ' Pinnacle’s price in {pinnacle} of matches, the market average in the rest.',
