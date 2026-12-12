@@ -304,7 +304,7 @@
   {
    "version": "v9.0",
    "was": "v9.0",
-   "released": null,
+   "released": "2026-12-12",
    "log_loss": 0.99773,
    "brier": 0.59579,
    "rps": 0.20697,
