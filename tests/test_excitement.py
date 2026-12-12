@@ -258,3 +258,15 @@ def test_medal_bands_add_silver_and_bronze_cuts_in_eliteserien_only():
     assert 2 not in plain and medals[2] == STAKE_TONE_WEIGHT["silver"]
     # A medal line that is also a band edge keeps the band's higher weight.
     assert medals[1] == plain[1] and medals[3] == plain[3]
+
+
+def test_rivalry_table_keeps_derbies_and_real_rivalries_only():
+    from elitetracker.model.excitement import DERBIES
+
+    assert rivalry("bodo-glimt", "rosenborg") == 0.0  # never in a title race together
+    assert rivalry("viking", "sandnes-ulf") > 0 and ("sandnes-ulf", "viking") in DERBIES
+    assert rivalry("viking", "bodo-glimt") > 0 and ("bodo-glimt", "viking") not in DERBIES
+    assert DERBIES <= set(RIVALRY)
+    js = (REPO / "public" / "app" / "helpers.js").read_text(encoding="utf-8")
+    block = js[js.index("const DERBIES"):js.index("]);", js.index("const DERBIES"))]
+    assert {tuple(p.split("|")) for p in re.findall(r"'([a-z0-9-]+\|[a-z0-9-]+)'", block)} == DERBIES

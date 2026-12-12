@@ -3307,6 +3307,18 @@ each side's biggest (Rosenborg 2-1 Molde, both racing for Europe, Rosenborg's bi
 it: -0.007, now +0.005); that rule alone moves 2 matches of all seasons (+0.012, +0.006). Past seasons
 move when the full build rebuilds their reports.
 
+**Rivalry table cut to derbies and real rivalries (12 December 2026; `rivalries.py`, the owner's rule).**
+The table had grown to 33 pairs, many only nearby clubs, and Bodo/Glimt - Rosenborg as "recent title
+rivals" though Rosenborg never finished within 5 points of a Glimt title. Now 20 pairs, each a derby
+(geography, 13) or a rivalry (a lasting sporting reason, 7), `excitement.DERBIES` / `helpers.js`
+`DERBIES` telling them apart (the match view's chip says Derby or Rivals). Added Viking - Sandnes Ulf
+(derby) and Viking - Glimt (the 2025 title race, 71 v 70). Removed Rosenborg - Glimt and every pair no
+source names (Odd - Sandefjord, Bryne - Haugesund, HamKam - Lillestrom checked on the clubs' Wikipedia
+pages; Brann - Haugesund kept as a rivalry, "a lesser rival"). The referee card model's fit
+(`referee_card_derbies.py`, which had found no pairs since the public slugs, fixed): rivalry x closeness
+-12.5 deviance (t -2.49) with the old table, -14.2 (t -2.45) with the new; refit b0 0.3878, away 0.1261,
+underdog 0.0636, club 0.8591, drawn 0.6311, referee 1.3674, derby 0.4682 (was 0.4294). Display only.
+
 **Rank 8, travel distance** (`rank8_distance.py`, each club's ground from known
 locations, great circle; median trip 310 km, 204 matches under 35 km). The
 shipped odds' miss by distance band is flat (|t| < 1.5, no slope); log distance

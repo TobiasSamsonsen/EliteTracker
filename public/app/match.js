@@ -1185,7 +1185,7 @@ function matchRefereeCard(report, match, played, priced) {
   if (model) {
     const shared = [];
     if (Math.abs(model.referee - 1) >= REF_REASON_MIN) shared.push(refReason('ref', model.referee));
-    if (model.rivalry > 0) shared.push(refReason('derby', model.derby));
+    if (model.rivalry > 0) shared.push(refReason(model.isDerby ? 'derby' : 'rivals', model.derby));
     if (shared.length) {
       const row = el('div', 'match-ref__chips match-ref__chips--shared');
       row.append(...shared);

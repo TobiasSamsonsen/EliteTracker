@@ -1449,6 +1449,7 @@ const translationsNo = {
   'match.ref.chip.favourite': 'Favoritt',
   'match.ref.chip.even': 'Jevn kamp',
   'match.ref.chip.derby': 'Derby',
+  'match.ref.chip.rivals': 'Rivaler',
   'match.ref.clubs': 'Poeng mot ventet med dommeren',
   'match.ref.clubsN': '{n} kamper ({wdl})',
   'match.ref.clubsFew': 'For få kamper ({n})',

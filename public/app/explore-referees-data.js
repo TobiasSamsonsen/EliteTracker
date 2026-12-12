@@ -642,22 +642,26 @@ function refereeScatterLabels(rows) {
    1,599 matches; mirrored by referee_card_fixtures.py). From matches before the match's day only:
    a side's cards = base x its own card rate x the cards its opponent usually draws x the referee's
    card rate (each against the league, decayed and shrunk) x the away and underdog tilt every referee
-   shares x a derby factor, exp(0.43 x rivalry x exp(-|xP gap|)), so an even derby runs hottest.
+   shares x a derby factor, exp(0.47 x rivalry x exp(-|xP gap|)), so an even derby runs hottest.
    Walk-forward on 2022-2026 it beats the tilt alone by 71 deviance (t -4.5, all five seasons); the
-   derby factor adds -13.3 more (t -2.66, all five; referee_card_derbies.py).
+   derby factor adds -14.2 more (t -2.45; rivalry table cut to real derbies and rivalries, 2026-12-12;
+   referee_card_derbies.py).
    Null when the league has no earlier matches (OBOS-ligaen has no referee rows yet). */
 /* The referee's own rates on display (match view tiles, Dommere view): half-life in his matches. Shorter
    than the model's refHalf: 25 predicts his next match's cards best of 8-60 (and ties 34), and follows a
    change of style twice as fast (PROJECT_STATUS.md, "Referee rates weighted to recent matches"). */
 const REF_DISPLAY_HALF = 25;
 const CARD_MODEL = {
-  b0: 0.3839, away: 0.1253, underdog: 0.0624, club: 0.8556, drawn: 0.6554, referee: 1.3278, derby: 0.4294,
+  b0: 0.3878, away: 0.1261, underdog: 0.0636, club: 0.8591, drawn: 0.6311, referee: 1.3674, derby: 0.4682,
   clubHalf: 38, clubShrink: 15, refHalf: 60, refShrink: 40,
 };
 /* Rivalry lookup shared with helpers.js (which loads before this file in the browser). */
 const _refRivalry = typeof rivalry === 'function'
   ? rivalry
   : (typeof require === 'function' ? require('./helpers.js').rivalry : () => 0);
+const _refIsDerby = typeof isDerby === 'function'
+  ? isDerby
+  : (typeof require === 'function' ? require('./helpers.js').isDerby : () => false);
 function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap, { neutral = false } = {}) {
   const M = CARD_MODEL;
   const day = String(cutoff).slice(0, 10);
@@ -703,6 +707,7 @@ function expectedCards(rows, league, cutoff, homeId, awayId, referee, xpGap, { n
     league: 2 * lc,
     referee: refFactor,
     rivalry: riv,
+    isDerby: riv > 0 && _refIsDerby(homeId, awayId),
     derby,
     home: side(homeId, awayId, neutral ? 0.5 : 0, -xpGap),
     away: side(awayId, homeId, neutral ? 0.5 : 1, xpGap),

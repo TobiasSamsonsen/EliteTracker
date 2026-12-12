@@ -1452,6 +1452,7 @@ const translationsEn = {
   'match.ref.chip.favourite': 'Favourite',
   'match.ref.chip.even': 'Even match',
   'match.ref.chip.derby': 'Derby',
+  'match.ref.chip.rivals': 'Rivals',
   'match.ref.clubs': 'Points against expected with this referee',
   'match.ref.clubsN': '{n} matches ({wdl})',
   'match.ref.clubsFew': 'Too few matches ({n})',

@@ -2328,7 +2328,7 @@ test('expectedCards matches the Python reference (referee_card_fixtures.py)', ()
     const close = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6, `${f.match_id} ${what}: ${a} vs ${b}`);
     close(got.league, f.expected.league, 'league'); close(got.referee, f.expected.referee, 'referee'); close(got.derby, f.expected.derby, 'derby');
     for (const s of ['home', 'away']) for (const k of ['mu', 'own', 'opp', 'venue']) close(got[s][k], f.expected[s][k], s + '.' + k);
-    for (const s of ['home', 'away']) close(got[s].where * got[s].strength * Math.exp(0.1253 / 2), got[s].venue, s + ' where x strength');
+    for (const s of ['home', 'away']) close(got[s].where * got[s].strength * Math.exp(0.1261 / 2), got[s].venue, s + ' where x strength');
     assert.ok(got.home.where < 1 && got.away.where > 1, 'home below an average side, away above');
   }
   assert.equal(expectedCards(rows, 'obosligaen', '2026-07-01', 1, 2, 'X', 0), null);
