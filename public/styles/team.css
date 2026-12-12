@@ -313,14 +313,14 @@ section[data-section="team"] > .panel {
   }
   .team-summary__header .team-summary__rating-block {
     grid-area: rating;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.45rem;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.15rem;
     margin-left: 0;
   }
   .team-summary__header .team-summary__rating-pos {
     line-height: 1.2;
+    white-space: nowrap;
   }
   .team-summary__header .team-summary__form {
     flex-basis: 100%;
@@ -472,8 +472,8 @@ section[data-section="team"] > .panel {
   .team-last__item { transition: none; }
   .team-last__item:hover { transform: none; }
 }
-.team-results.is-preview .team-match:nth-child(n+4),
-.team-results.is-preview > :not(.team-matches) { display: none; }
+/* On a phone the last five sit above as chips: the full list waits behind its button. */
+.team-results.is-preview { display: none; }
 .team-last__opp {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -509,6 +509,8 @@ section[data-section="team"] > .panel {
   .team-overview .team-stats:not(.team-stats--xg) { order: 1; }
   .team-overview .team-stats--xg { order: 2; }
   .team-overview .team-glance { order: 3; }
+  .team-overview .team-style-slot,
+  .team-overview .team-keyplayers-slot,
   .team-overview .team-mini-card { order: 4; }
   .team-overview .team-results-card { order: 5; }
   .team-overview .team-split { order: 6; }
@@ -852,23 +854,13 @@ button.team-match__name:hover { text-decoration: underline; }
   white-space: nowrap;
   color: var(--ink);
 }
-.team-match__exc-pill--elite { background: #7c3aed; color: #fff; }
-.team-match__exc-pill--great { background: #1261d1; color: #fff; }
-.team-match__exc-pill--good { background: #15803d; color: #fff; }
-.team-match__exc-pill--average { background: #925706; color: #fff; }
-.team-match__exc-pill--low { background: #c2410c; color: #fff; }
-.team-match__exc-pill--record {
-  background: linear-gradient(155deg, #fde047 0%, #f5b921 55%, #d9910b 100%);
-  color: #1a1200;
-  border-color: color-mix(in srgb, #b45309 55%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.65),
-    0 0 0 2px color-mix(in srgb, #f5b921 38%, transparent),
-    0 2px 8px color-mix(in srgb, #d9910b 32%, transparent);
-}
-.team-exciting__row--record {
-  background: color-mix(in srgb, #f0b429 8%, transparent);
-}
+.team-match__exc-pill--elite { background: var(--rating-elite); color: var(--rating-elite-ink); }
+.team-match__exc-pill--great { background: var(--rating-great); color: var(--rating-great-ink); }
+.team-match__exc-pill--good { background: var(--rating-good); color: var(--rating-good-ink); }
+.team-match__exc-pill--average { background: var(--rating-mid); color: var(--rating-mid-ink); }
+.team-match__exc-pill--low { background: var(--rating-low); color: var(--rating-low-ink); }
+/* The record is the scale's top step; its star says the rest, no gold or glow. */
+.team-match__exc-pill--record { background: var(--rating-elite); color: var(--rating-elite-ink); }
 .team-exciting .team-section__header {
   flex-wrap: wrap;
 }
@@ -892,8 +884,7 @@ button.team-match__name:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 .team-exciting__tag--record {
-  background: color-mix(in srgb, #f0b429 24%, var(--panel));
-  border-color: color-mix(in srgb, #d99b0e 60%, var(--rule));
+  border-color: var(--rule-strong);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1809,12 +1800,11 @@ button.team-match__name:hover { text-decoration: underline; }
   .hero { padding-inline: 0.75rem; }
 }
 
-/* Phones: five chips to a row leave ~60px a name; a step smaller so
-   "Kongsvinger" and "Fredrikstad" fit whole rather than end in an ellipsis. */
+/* Phones: five chips to a row leave no room for a name; the crest says who. */
 @media (max-width: 480px) {
   .team-last { gap: var(--space-1, 0.25rem); }
   .team-last__item { padding-inline: 0.1rem; }
-  .team-last__opp { font-size: 0.625rem; letter-spacing: -0.01em; }
+  .team-last__opp { display: none; }
 }
 
 /* Between the phone and a wide desktop (761-1199px) the side column is about
@@ -2254,87 +2244,248 @@ button.team-match__name:hover { text-decoration: underline; }
   font-weight: 600;
 }
 
-/* Key players: label, name, value on one line each. */
-.team-keyplayers__list {
+/* Key players: two columns of leaders split by hairlines, the number large. No boxes. */
+.team-keyplayers__grid {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 0.45rem 0.75rem;
-  margin: 0.35rem 0 0;
-  font-size: 0.86rem;
-  align-items: baseline;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.25rem;
+  margin-top: 0.2rem;
 }
+
+.team-keyplayers__tile {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0.7rem 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-keyplayers__tile:nth-child(-n + 2) { border-top: 0; }
+.team-keyplayers__tile:hover .team-keyplayers__name { text-decoration: underline; text-underline-offset: 3px; }
 
 .team-keyplayers__label {
+  font-size: 0.72rem;
   color: var(--ink-muted);
-  font-size: 0.78rem;
-}
-
-.team-keyplayers__name {
-  margin: 0;
-  font-weight: 600;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .team-keyplayers__val {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.team-keyplayers__cards {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.3rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
 }
 
-.team-keyplayers__cards + .team-keyplayers__cards {
-  margin-left: 0.5rem;
+.team-keyplayers__val .lineup-row__rating { font-size: 1.05rem; padding: 0.1rem 0.45rem; border-radius: 7px; }
+
+.team-keyplayers__name {
+  max-width: 100%;
+  font-size: 0.84rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .team-keyplayers__card {
   display: inline-block;
-  width: 9px;
-  height: 12px;
+  width: 11px;
+  height: 15px;
   border-radius: 2px;
 }
 
 .team-keyplayers__card.is-yellow { background: #facc15; }
-.team-keyplayers__card.is-red { background: #ef4444; }
 
-.team-keyplayers__btn {
+/* Squad tab: the leaders and the side on the left, everyone who has played on the right. */
+.team-squad { display: grid; gap: var(--space-4); align-items: start; }
+.team-squad__col { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+@media (min-width: 960px) {
+  .team-squad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+.team-eleven__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  min-height: 1.6rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+}
+.team-eleven__shape { color: var(--ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.team-eleven__match { min-width: 0; }
+.team-eleven__score { margin-left: auto; padding: 0.1rem 0.45rem; font-size: 0.78rem; }
+
+/* One club on the whole pitch, attacking up: its own placement, not the match view's halves. */
+.lineup-pitch__stage.squad-pitch { aspect-ratio: 68 / 78; max-width: 30rem; margin-inline: auto; border-radius: var(--radius-sm); overflow: hidden; }
+.squad-pitch .squad-pitch__svg { display: block; }
+.squad-pitch .pitch-player { left: var(--sx); top: var(--sy); scale: 1; }
+.squad-pitch .pitch-player__name { max-width: 76px; font-size: 0.7rem; }
+@media (max-width: 760px) {
+  .squad-pitch .pitch-player__node { width: 28px; height: 28px; font-size: 0.7rem; }
+  .squad-pitch .pitch-player__name { max-width: 64px; font-size: 0.64rem; }
+}
+
+/* Top players: each stat three deep, the leader in full ink and the rest muted. */
+.team-top__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+}
+.team-top__label { font-size: 0.75rem; color: var(--ink-muted); margin-bottom: 0.25rem; }
+.team-top__list { list-style: none; margin: 0; padding: 0; }
+.team-top__btn {
   appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.15rem 0;
   border: 0;
   background: none;
-  padding: 0;
+  color: var(--ink-muted);
   font: inherit;
-  color: inherit;
+  font-size: 0.84rem;
+  text-align: left;
   cursor: pointer;
+}
+.team-top__row.is-first .team-top__btn { color: var(--ink); font-weight: 700; }
+.team-top__btn:hover .team-top__name { text-decoration: underline; text-underline-offset: 3px; }
+.team-top__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-top__val { flex: none; font-variant-numeric: tabular-nums; font-weight: 700; }
+.team-top__val.lineup-row__rating { min-width: 2.2rem; text-align: center; }
+.team-top__row:not(.is-first) .team-top__val.lineup-row__rating { opacity: 0.75; }
+
+/* Players: by line, most minutes first; the bar is the share of the club's minutes. */
+.team-roster__row {
+  appearance: none;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 5.5rem 2.6rem 2.6rem;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.team-roster__row:hover .team-roster__name { text-decoration: underline; text-underline-offset: 3px; }
+.team-roster__cols {
+  min-height: 0;
+  padding: 0 0 0.3rem;
+  border-top: 0;
+  font-size: 0.7rem;
+  color: var(--ink-muted);
+  cursor: default;
+}
+.team-roster__line {
+  padding: 0.9rem 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.team-roster__num { color: var(--ink-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; text-align: right; }
+.team-roster__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.team-roster__bar { position: relative; height: 6px; border-radius: 3px; background: var(--panel-sunk); overflow: hidden; }
+.team-roster__cols .team-roster__bar { height: auto; background: none; overflow: visible; }
+.team-roster__fill { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--ink-muted); }
+.team-roster__apps { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
+.team-roster__rating { justify-self: end; min-width: 2.2rem; text-align: center; }
+.team-roster__rating.is-none { color: var(--ink-muted); }
+@media (max-width: 400px) {
+  .team-roster__row { grid-template-columns: 1.3rem minmax(0, 1fr) 3.5rem 2rem 2.4rem; gap: 0.45rem; }
+}
+
+/* Injury mark: a small red cross, beside a name in the list and on a node on the pitch. */
+.team-roster__name { display: flex; align-items: center; gap: 0.35rem; }
+.team-roster__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-roster__inj,
+.squad-pitch__inj { flex: none; width: 12px; height: 12px; }
+.team-roster__inj rect,
+.squad-pitch__inj rect { fill: var(--outcome-bad); }
+.team-roster__inj path,
+.squad-pitch__inj path { stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+.squad-pitch__inj { position: absolute; left: -5px; bottom: -4px; }
+.squad-pitch .pitch-player.is-injured .pitch-player__node { opacity: 0.55; }
+.team-roster__row.is-unplayed { cursor: default; }
+.team-roster__row.is-unplayed .team-roster__text { font-weight: 500; color: var(--ink-muted); }
+
+/* Coverage: the club's loss per absence and its rank, a dot per place, then each line's places from
+   starter to backup with the loss. Dots blue when covered, grey, red when thin (team.js DEPTH_*). */
+.team-cover__sum { display: flex; align-items: flex-end; justify-content: space-between; gap: 0.75rem; }
+.team-cover__big { display: flex; align-items: baseline; gap: 0.3rem; }
+.team-cover__elo { font-size: 2rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.team-cover__unit { font-size: 0.8rem; font-weight: 700; color: var(--ink-muted); }
+.team-cover__side { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; text-align: right; }
+.team-cover__caption { font-size: 0.75rem; color: var(--ink-muted); }
+.team-cover__rank { font-size: 0.9rem; font-weight: 700; }
+.team-cover__chart { display: block; width: 100%; height: 140px; margin: 0.6rem 0 0.5rem; overflow: visible; }
+.team-cover__rival { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.team-cover__rivalname, .team-cover__tick { fill: var(--ink-faint); font-size: 11px; }
+.team-cover__curve { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
+.team-cover__point { fill: var(--ink); }
+.team-cover__val { fill: var(--ink); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.team-cover__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ink-faint); }
+.team-cover__dot.is-good { background: var(--outcome-good); }
+.team-cover__dot.is-bad { background: var(--outcome-bad); }
+.team-cover__group { padding: 0.5rem 0 0.2rem; border-top: 1px solid var(--rule); }
+.team-cover__line { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 0.15rem; font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
+.team-cover__lineval { font-variant-numeric: tabular-nums; }
+.team-cover__slot {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 0.8rem minmax(0, 1fr) 2rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  padding: 0.2rem 0;
+  font-size: 0.84rem;
+}
+.team-cover__starter { display: flex; align-items: center; gap: 0.3rem; min-width: 0; font-weight: 600; }
+.team-cover__who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-cover__name {
+  appearance: none;
+  display: block;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
+button.team-cover__name:hover { text-decoration: underline; text-underline-offset: 2px; }
+.team-cover__sub { display: flex; align-items: baseline; gap: 0.3rem; min-width: 0; color: var(--ink-muted); }
+.team-cover__more { flex: none; font-size: 0.72rem; color: var(--ink-faint); cursor: help; font-variant-numeric: tabular-nums; }
+.team-cover__none { color: var(--outcome-bad-ink); font-weight: 600; }
+.team-cover__arrow { color: var(--ink-faint); text-align: center; }
+.team-cover__v { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.team-cover__key { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--rule); font-size: 0.72rem; color: var(--ink-muted); }
+.team-cover__keyitem { display: inline-flex; align-items: center; gap: 0.35rem; }
+.team-cover__key .team-cover__dot { width: 8px; height: 8px; }
 
-.team-keyplayers__btn:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-/* Phones: each key player is a 44px row to tap. */
+/* A rival match names two clubs: on a phone it takes its own line under the race and the date, whole. */
 @media (max-width: 760px) {
-  .team-keyplayers__list {
-    row-gap: 0;
-    align-items: center;
-  }
-
-  .team-keyplayers__btn {
-    min-height: 44px;
-    width: 100%;
-    text-align: left;
-  }
+  .team-rivals .stake__head { flex-wrap: wrap; row-gap: 0.15rem; }
+  .team-rivals .stake__match { order: 3; flex-basis: 100%; white-space: normal; }
 }

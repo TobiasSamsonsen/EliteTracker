@@ -317,9 +317,7 @@ function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } =
     }
     card.appendChild(lines);
   }
-  // What moved the odds beyond the ratings, under the scorelines.
-  const modifiers = fixtureModifiers(fixture);
-  if (modifiers.length) card.appendChild(el('div', 'fixture__mods', modifiers.join(' · ')));
+  // What moved the odds beyond the ratings is told on the match page, not in the list.
   if (typeof linkToMatch === 'function') linkToMatch(card, fixture.match_id);
 
   return card;

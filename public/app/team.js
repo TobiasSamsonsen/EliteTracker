@@ -48,7 +48,7 @@ function closeTeamView() {
    a phone shows one group at a time instead of eleven sections in a row.
    Only the open group is drawn: the charts size themselves to their box,
    which a hidden panel does not have. A finished season has no forecast. */
-const TEAM_TABS = [['overview', 'team.tab.overview'], ['forecast', 'team.tab.forecast'], ['history', 'team.tab.history'], ['referees', 'team.tab.referees']];
+const TEAM_TABS = [['overview', 'team.tab.overview'], ['squad', 'team.tab.squad'], ['forecast', 'team.tab.forecast'], ['history', 'team.tab.history'], ['referees', 'team.tab.referees']];
 
 function renderTeamView(report) {
   const teamId = state.teamFocusId;
@@ -130,7 +130,8 @@ function renderTeamView(report) {
     });
   }
 
-  const tabs = TEAM_TABS.filter(([key]) => key !== 'forecast' || (row && report.model?.matches_remaining > 0));
+  const tabs = TEAM_TABS.filter(([key]) => (key !== 'forecast' || (row && report.model?.matches_remaining > 0))
+    && (key !== 'squad' || teamHasSquad(report)));
   if (!tabs.some(([key]) => key === state.teamTab)) state.teamTab = 'overview';
   const bar = el('div', 'team-tabs');
   bar.setAttribute('role', 'group');
@@ -149,8 +150,8 @@ function renderTeamView(report) {
       tabBody.appendChild(overview);
       safeRender(() => renderTeamTableStats(row, career, colMain), 'stats');
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
-      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
+      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
       safeRender(() => renderTeamKeyPlayers(teamId, report, colSide), 'keyPlayers');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
@@ -170,6 +171,8 @@ function renderTeamView(report) {
         if (section.childNodes.length) forecast.appendChild(section);
       }, 'stakes');
       safeRender(() => renderTeamFixtures(teamId, teamName, report, forecast), 'fixtures');
+    } else if (state.teamTab === 'squad') {
+      safeRender(() => renderTeamSquad(teamId, report, tabBody), 'squad');
     } else if (state.teamTab === 'referees') {
       safeRender(() => renderTeamReferees(teamId, teamName, report, tabBody), 'referees');
     } else {
@@ -185,6 +188,7 @@ function renderTeamView(report) {
   for (const [key, label] of tabs) {
     const button = el('button', '', t(label));
     button.type = 'button';
+    button.dataset.tab = key;
     button.setAttribute('aria-pressed', String(key === state.teamTab));
     button.addEventListener('click', () => {
       if (state.teamTab === key) return;
@@ -297,7 +301,8 @@ function renderTeamSummary(teamId, row, career, report, container) {
     formEl.setAttribute('aria-label', form.detail);
     const icon = el('span', `team-summary__form-icon team-summary__trend--${form.direction}`);
     icon.innerHTML = form.svg;
-    formEl.append(el('span', 'team-summary__form-key', t('team.xgForm')), icon, el('span', '', form.label));
+    // The key and the arrow; the words behind it live in the tooltip.
+    formEl.append(el('span', 'team-summary__form-key', t('team.xgForm')), icon);
     attachTip(formEl, form.tip);
     ratingBlock.appendChild(formEl);
   }
@@ -423,11 +428,11 @@ function renderTeamPlayStyle(teamId, teamName, report, container) {
     if (token !== teamStyleToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
     const style = doc?.styles?.[String(teamId)];
     if (!style || typeof renderPlayStyleRadar !== 'function') { slot.remove(); return; }
-    const kits = typeof clubKit === 'function' ? clubKit(teamId) : null;
-    const color = kits?.primary || 'var(--accent)';
+    const color = (typeof clubAccent === 'function' && clubAccent(teamId)) || 'var(--accent)';
     const card = renderPlayStyleRadar(style, null, doc.league_avg, doc.style_bounds, {
       aName: typeof shortName === 'function' ? shortName(teamName) : teamName,
       aColor: color,
+      sd: doc.style_sd,
       title: t('style.teamTitle'),
       note: t('style.matchesNote', { n: style.n }),
     });
@@ -439,6 +444,8 @@ function renderTeamPlayStyle(teamId, teamName, report, container) {
 /* Key players: the squad's leaders this season from the PitchAPI lineups
    (players-{season}.json), one line each, and a way into the full list. */
 let teamKeyPlayersToken = 0;
+// The overview shows four of them; the squad tab has the rest, three deep.
+const TEAM_KEY_OVERVIEW = ['strength', 'goals', 'assists', 'chances'];
 function teamKeyPlayerLeaders(players, teamId) {
   const mine = (players || []).filter((p) => String(p.team_id) === String(teamId) && p.mins > 0);
   const best = (score, keep = () => true) => {
@@ -450,16 +457,15 @@ function teamKeyPlayerLeaders(players, teamId) {
     }
     return top;
   };
-  const sign = (v) => `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`;
   const leaders = [];
   const add = (key, hit, fmt) => { if (hit) leaders.push({ key, player: hit.p, value: fmt(hit.v, hit.p) }); };
-  add('strength', best((p) => (p.composite == null ? null : p.composite + 100), (p) => p.mins >= 450), (_, p) => sign(p.composite));
-  add('goals', best((p) => p.goals), (v, p) => `${v} (${Number(p.xg || 0).toFixed(1)} xG)`);
+  add('strength', best((p) => p.rating, (p) => p.mins >= 450), (v) => Number(v).toFixed(1));
+  add('goals', best((p) => p.goals), (v) => String(v));
   add('assists', best((p) => p.assists), (v) => String(v));
   add('chances', best((p) => p.ext?.kp), (v) => String(v));
   add('defending', best((p) => (p.ext ? (p.ext.tkl || 0) + (p.ext.int || 0) : null)), (v) => String(v));
-  add('captain', best((p) => p.ext?.capt), (v) => t('team.key.matches', { n: v }));
-  add('cards', best((p) => (p.ext ? (p.ext.yc || 0) + 3 * (p.ext.rc || 0) : null)), (_, p) => ({ yc: p.ext.yc || 0, rc: p.ext.rc || 0 }));
+  add('captain', best((p) => p.ext?.capt), (v) => String(v));
+  add('cards', best((p) => (p.ext ? (p.ext.yc || 0) + 3 * (p.ext.rc || 0) : null)), (_, p) => String((p.ext.yc || 0) + (p.ext.rc || 0)));
   return leaders;
 }
 
@@ -469,45 +475,929 @@ function renderTeamKeyPlayers(teamId, report, container) {
   const slot = el('div', 'team-keyplayers-slot');
   container.appendChild(slot);
   const token = ++teamKeyPlayersToken;
-  fetchSeasonPlayers(season).then((doc) => {
+  const squads = typeof fetchSeasonSquads === 'function' ? fetchSeasonSquads(season) : Promise.resolve(null);
+  Promise.all([fetchSeasonPlayers(season), squads]).then(([doc, squadsDoc]) => {
     if (token !== teamKeyPlayersToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
-    const leaders = teamKeyPlayerLeaders(doc?.players, teamId);
+    const gone = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], doc?.players, teamId)?.gone || new Set();
+    const leaders = teamKeyPlayerLeaders((doc?.players || []).filter((p) => !gone.has(p.id)), teamId).filter((l) => TEAM_KEY_OVERVIEW.includes(l.key));
     if (!leaders.length) { slot.remove(); return; }
     const section = el('div', 'team-section team-keyplayers');
     const head = el('div', 'team-section__header');
     head.appendChild(el('div', 'label', t('team.keyPlayers')));
-    const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allPlayers'), 14);
-    all.type = 'button';
-    all.addEventListener('click', (event) => {
-      state.playersClub = String(teamId);
-      openTool('players', event.currentTarget);
-    });
-    head.appendChild(all);
+    const squadTab = document.querySelector('.team-tabs button[data-tab="squad"]');
+    if (squadTab) {
+      const toSquad = setArrowLabel(el('button', 'team-mini__full'), t('team.toSquad'), 14);
+      toSquad.type = 'button';
+      toSquad.addEventListener('click', () => squadTab.click());
+      head.appendChild(toSquad);
+    }
     section.appendChild(head);
-    const list = el('dl', 'team-keyplayers__list');
+    // One tile per leader: what for, the number large, who.
+    const list = el('div', 'team-keyplayers__grid');
     for (const { key, player, value } of leaders) {
-      const name = el('dd', 'team-keyplayers__name');
-      const nameBtn = el('button', 'team-keyplayers__btn', player.name);
-      nameBtn.type = 'button';
-      nameBtn.addEventListener('click', () => openPlayerSeasonModal(player, doc.players, { clubName: typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '' }));
-      name.appendChild(nameBtn);
-      const val = el('dd', 'team-keyplayers__val');
-      if (typeof value === 'object') {
-        for (const [n, kind] of [[value.yc, 'yellow'], [value.rc, 'red']]) {
-          if (!n) continue;
-          const chip = el('span', 'team-keyplayers__cards');
-          chip.append(document.createTextNode(String(n)), el('i', `team-keyplayers__card is-${kind}`));
-          chip.title = t(kind === 'yellow' ? 'players.col.yc' : 'players.col.rc');
-          val.appendChild(chip);
-        }
+      const tile = el('button', `team-keyplayers__tile is-${key}`);
+      tile.type = 'button';
+      tile.addEventListener('click', () => openPlayerSeasonModal(player, doc.players, { clubName: typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '' }));
+      const big = el('span', 'team-keyplayers__val');
+      if (key === 'strength' && typeof lineupRatingClass === 'function') {
+        big.appendChild(el('span', `lineup-row__rating ${lineupRatingClass(Number(value))}`, value));
       } else {
-        val.textContent = value;
+        big.textContent = value;
+        if (key === 'cards') big.appendChild(el('i', 'team-keyplayers__card is-yellow'));
       }
-      list.append(el('dt', 'team-keyplayers__label', t(`team.key.${key}`)), name, val);
+      tile.append(
+        el('span', 'team-keyplayers__label', t(`team.key.${key}`)),
+        big,
+        el('span', 'team-keyplayers__name', typeof pitchPlayerName === 'function' ? pitchPlayerName(player.name) : player.name),
+      );
+      list.appendChild(tile);
     }
     section.appendChild(list);
     slot.replaceChildren(section);
   });
+}
+
+/* ---------- Squad tab: its leaders, the side, and who plays ---------- */
+
+function teamHasSquad(report) {
+  return report?.league?.slug === 'eliteserien' && Number(report?.league?.season) >= 2025
+    && typeof fetchSeasonPlayers === 'function' && typeof fetchSeasonLineups === 'function';
+}
+
+/* The club's side of each played match with a lineup, oldest first. */
+function teamLineupSides(teamId, report, lineupsDoc) {
+  const out = [];
+  const played = (report?.results || []).filter((m) => m.home_goals != null
+    && (String(m.home_id) === String(teamId) || String(m.away_id) === String(teamId)))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  for (const match of played) {
+    const lineup = lineupsDoc?.matches?.[String(match.match_id)];
+    const home = String(match.home_id) === String(teamId);
+    const side = lineup?.[home ? 'home' : 'away'];
+    if (side?.starters?.length) out.push({ side, match, home });
+  }
+  return out;
+}
+
+const _topKey = (counts) => [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
+/* Each player's usual line (keeper, defence, midfield, attack) and shirt, from every lineup he is in. */
+function teamSquadRoles(sides) {
+  const roles = new Map();
+  for (const { side } of sides) {
+    for (const [list, starter] of [[side.starters || [], true], [side.subs || [], false]]) {
+      for (const row of list) {
+        const pid = row?.[0];
+        if (!pid) continue;
+        const on = starter || row[5] > 0;
+        if (!on) continue;
+        const r = roles.get(pid) || { name: row[1], pos: new Map(), shirts: new Map(), starts: 0, lineStarts: {} };
+        const code = typeof playerPosCode === 'function' ? playerPosCode(row[2]) : null;
+        if (code) r.pos.set(code, (r.pos.get(code) || 0) + (starter ? 2 : 1));
+        if (code && starter) r.lineStarts[code] = (r.lineStarts[code] || 0) + 1;
+        if (row[3] != null) r.shirts.set(String(row[3]), (r.shirts.get(String(row[3])) || 0) + 1);
+        if (starter) r.starts += 1;
+        roles.set(pid, r);
+      }
+    }
+  }
+  const out = new Map();
+  for (const [pid, r] of roles) out.set(pid, { name: r.name, pos: _topKey(r.pos), shirt: _topKey(r.shirts), starts: r.starts, lineStarts: r.lineStarts });
+  return out;
+}
+
+/* Recency: a club's matches count half as much for every TEAM_HALF_LIFE matches back. Three named the next
+   starters best, eight matches ahead too, and the coach's next stand-ins (experiments/improvements/
+   squad_replacements.py). */
+const TEAM_HALF_LIFE = 3;
+const _recency = (n, i) => 0.5 ** ((n - 1 - i) / TEAM_HALF_LIFE);
+
+/* The side a club usually sends out, recent matches counting most: its shape, filled line by line with the
+   players who have started most there lately (keeper, defence, midfield, attack), each put in the place of
+   that shape he has started in most. A player out injured (`injured`, see teamCurrentSquad) keeps the
+   standing he had at his last start, if that was within ten matches. Returns starter rows in the lineup
+   format, so the pitch code places them. Players in `gone` are passed over. */
+function teamUsualEleven(sides, gone = new Set(), injured = new Map()) {
+  const full = (sides || []).map((s) => s.side || s).filter((s) => s?.starters?.length === 11);
+  if (!full.length) return null;
+  const n = full.length;
+  const shapes = new Map();
+  full.forEach((s, i) => shapes.set(s.formation || '', (shapes.get(s.formation || '') || 0) + _recency(n, i)));
+  const formation = [...shapes.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  const inShape = full.map((s, i) => [s, i]).filter(([s]) => (s.formation || '') === formation);
+  const template = inShape[inShape.length - 1][0].starters;
+  const byPos = template.every((row) => Number.isInteger(row[2]) && row[2] >= 11)
+    && new Set(template.map((row) => row[2])).size === template.length;
+  const slotOf = (row, i) => (byPos ? `p${row[2]}` : `i${i}`);
+  const lineOfPos = (pos) => (typeof playerPosCode === 'function' ? playerPosCode(pos) : null);
+  const roles = teamSquadRoles(full.map((side) => ({ side: { starters: side.starters } })));
+  const pairs = new Map();
+  for (const [s, at] of inShape) {
+    s.starters.forEach((row, i) => {
+      const key = `${slotOf(row, i)}|${row[0]}`;
+      pairs.set(key, (pairs.get(key) || 0) + _recency(n, at));
+    });
+  }
+  const startedAt = new Map();
+  full.forEach((s, i) => s.starters.forEach((row) => {
+    if (!row?.[0]) return;
+    if (!startedAt.has(row[0])) startedAt.set(row[0], []);
+    startedAt.get(row[0]).push(i);
+  }));
+  // Standing: the recency-weighted share of starts, to the end of the run or to an injured player's last start.
+  const standing = new Map();
+  for (const [pid, at] of startedAt) {
+    const lastStart = at[at.length - 1];
+    const end = injured.has(pid) && lastStart >= n - 10 ? lastStart : n - 1;
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i <= end; i++) den += 0.5 ** ((end - i) / TEAM_HALF_LIFE);
+    for (const i of at) if (i <= end) num += 0.5 ** ((end - i) / TEAM_HALF_LIFE);
+    standing.set(pid, num / den);
+  }
+  const byStarts = [...roles.entries()].sort((a, b) => (standing.get(b[0]) || 0) - (standing.get(a[0]) || 0) || b[1].starts - a[1].starts);
+  const picked = new Map();
+  const used = new Set();
+  const lines = new Map();
+  template.forEach((row, i) => {
+    const line = lineOfPos(row[2]) || 'mid';
+    if (!lines.has(line)) lines.set(line, []);
+    lines.get(line).push(slotOf(row, i));
+  });
+  for (const [line, slots] of lines) {
+    // The line's regulars: most starts there lately, topped up from anyone left if the line runs short.
+    const crew = byStarts.filter(([id, r]) => r.pos === line && !used.has(id) && !gone.has(id)).slice(0, slots.length).map(([id]) => id);
+    for (const [id] of byStarts) {
+      if (crew.length >= slots.length) break;
+      if (!used.has(id) && !gone.has(id) && !crew.includes(id) && (line === 'gk') === (roles.get(id).pos === 'gk')) crew.push(id);
+    }
+    crew.forEach((id) => used.add(id));
+    const ranked = [];
+    for (const id of crew) for (const slot of slots) ranked.push({ id, slot, n: pairs.get(`${slot}|${id}`) || 0 });
+    ranked.sort((a, b) => b.n - a.n);
+    const placed = new Set();
+    for (const r of ranked) {
+      if (picked.has(r.slot) || placed.has(r.id)) continue;
+      if (r.n === 0) break;
+      picked.set(r.slot, r.id);
+      placed.add(r.id);
+    }
+    const rest = crew.filter((id) => !placed.has(id));
+    for (const slot of slots) if (!picked.has(slot) && rest.length) picked.set(slot, rest.shift());
+  }
+  const starters = template.map((row, i) => {
+    const pid = picked.get(slotOf(row, i)) || row[0];
+    const role = roles.get(pid) || {};
+    return [pid, role.name || row[1], row[2], role.shirt, null];
+  });
+  return { formation, starters, matches: full.length, starts: new Map([...roles].map(([id, r]) => [id, r.starts])) };
+}
+
+/* ---------- The current squad: fotmob's team pages (squads-{season}.json), refreshed daily ---------- */
+
+/* The club's squad as fotmob lists it today, each row joined to the player's season record where he has one
+   (the build matches the names: model/squad_depth.py), with his quality and the places he can fill for the
+   coverage card. `gone` holds the club's players no longer in the squad (sold, released, loaned out);
+   `injured` the season records of those fotmob lists as injured. Null without a squad on file (a past
+   season), and then everyone who played counts. */
+function teamCurrentSquad(squadRows, players, teamId) {
+  if (!Array.isArray(squadRows) || !squadRows.length) return null;
+  const byId = new Map((players || []).map((p) => [p.id, p]));
+  const rows = squadRows.map(([name, shirt, line, injury, pid, q, roles]) => ({
+    name,
+    shirt,
+    line,
+    injury,
+    player: (pid && byId.get(pid)) || null,
+    q: q ?? null,
+    roles: String(roles || '').split(' ').filter(Boolean),
+  }));
+  const kept = new Set(rows.map((r) => r.player?.id).filter(Boolean));
+  return {
+    rows,
+    gone: new Set((players || []).filter((p) => String(p.team_id) === String(teamId) && !kept.has(p.id)).map((p) => p.id)),
+    injured: new Map(rows.filter((r) => r.player && r.injury != null).map((r) => [r.player.id, r.injury])),
+  };
+}
+
+const _MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+/* Fotmob's expected return ("Mid December 2026", "Doubtful", "Out for season") in the reader's language. */
+function injuryText(raw) {
+  const s = String(raw ?? '').trim();
+  const m = /^(early|mid|late)\s+([a-z]+)\s+(\d{4})$/i.exec(s);
+  const month = m ? _MONTHS_EN.indexOf(m[2].toLowerCase()) : -1;
+  if (month >= 0) {
+    const name = new Date(Date.UTC(Number(m[3]), month, 15)).toLocaleDateString(localeDate(), { month: 'long', timeZone: 'UTC' });
+    return t(`team.injury.${m[1].toLowerCase()}`, { month: name });
+  }
+  const key = { doubtful: 'doubtful', 'out for season': 'season', 'a few weeks': 'weeks', 'a few days': 'days', unknown: 'unknown' }[s.toLowerCase()];
+  if (key) return t(`team.injury.${key}`);
+  return s;
+}
+
+function injuryLine(raw) {
+  const when = injuryText(raw);
+  return when ? `${t('team.squad.injured')} · ${when}` : t('team.squad.injured');
+}
+
+function _injuryIcon(cls) {
+  const svg = svgEl('svg', { class: cls, viewBox: '0 0 12 12', 'aria-hidden': 'true' });
+  svg.appendChild(svgEl('rect', { x: 0.5, y: 0.5, width: 11, height: 11, rx: 2.5 }));
+  svg.appendChild(svgEl('path', { d: 'M6 3v6M3 6h6' }));
+  return svg;
+}
+
+/* Coverage: what the club is worth with a regular out, in Elo. The usual eleven's places each get the
+   stand-ins the coach would pick (teamStandIns): those he has started in that regular's place lately, and his
+   trust in the role (recent starts there, with DEPTH_NEAR_SHARE of it to those from a neighbouring role),
+   worth one recent match of picks; past both, any fit squad player. The coach's picks named the actual stand-in 47 % of the time, the best
+   player for the role 39 % (experiments/improvements/squad_replacements.py). A stand-in costs the starter's
+   quality less his (model/squad_depth.py, in standard deviations of the role; DEPTH_RELATED_COST more from a
+   neighbouring role), nothing when he is as good. That turns into Elo so the league's average place loses
+   DEPTH_MEAN_ELO, what a missing regular cost a side in 2025-2026 (squad_coverage.py: about 0.06 xG a
+   match), each stand-in capped at DEPTH_CAP_ELO, as is a place no one fits. */
+const DEPTH_LINES = ['gk', 'def', 'mid', 'fwd'];
+const DEPTH_RELATED = new Set(['cb fb', 'cm w', 'st w']);
+const DEPTH_RELATED_COST = 0.5;
+const DEPTH_NEAR_SHARE = 0.25;
+const DEPTH_MEAN_ELO = 12;
+const DEPTH_CAP_ELO = 40;
+const DEPTH_GOOD_ELO = 8;
+const DEPTH_BAD_ELO = 20;
+const DEPTH_CURVE_OUT = 5;
+
+/* A role group from fotmob's position id (row * 10 + column, columns 1-9 right to left), as role_of in
+   model/squad_depth.py: keeper, centre-back, full-back, central midfield, wide, striker. */
+function roleOfPos(pos) {
+  const n = Number(pos);
+  if (!Number.isInteger(n) || n < 11 || (n > 11 && n < 21)) return null;
+  if (n === 11) return 'gk';
+  const row = Math.floor(n / 10);
+  const col = n % 10;
+  const wide = [1, 2, 8, 9].includes(col);
+  if (row <= 4) return wide ? 'fb' : 'cb';
+  if (row === 5) return col === 5 ? 'cb' : 'fb';
+  if (row === 6) return 'cm';
+  if (row === 7) return wide ? 'w' : 'cm';
+  if (row <= 10) return [1, 2, 3, 7, 8, 9].includes(col) ? 'w' : row === 8 ? 'cm' : 'st';
+  return 'st';
+}
+
+const _depthRelated = (a, b) => DEPTH_RELATED.has([a, b].sort().join(' '));
+
+/* The cheapest way to give each row a column of its own (no more rows than columns): the Hungarian method. */
+function assignMin(cost) {
+  const n = cost.length;
+  const m = n ? cost[0].length : 0;
+  const u = new Array(n + 1).fill(0);
+  const v = new Array(m + 1).fill(0);
+  const p = new Array(m + 1).fill(0);
+  const way = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Array(m + 1).fill(Infinity);
+    const used = new Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity;
+      let j1 = 0;
+      for (let j = 1; j <= m; j++) {
+        if (used[j]) continue;
+        const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const out = new Array(n).fill(-1);
+  for (let j = 1; j <= m; j++) if (p[j]) out[p[j] - 1] = j - 1;
+  return out;
+}
+
+/* What it costs, in standard deviations, to play someone with these roles in this one; null if he cannot. */
+function _depthFitCost(roles, role) {
+  if (roles.includes(role)) return 0;
+  if (role === 'gk' || roles.includes('gk')) return null;
+  return roles.some((r) => _depthRelated(r, role)) ? DEPTH_RELATED_COST : null;
+}
+
+/* Who the coach has sent out in a regular's place: each match's missing regulars (the usual eleven before
+   it) paired with its newcomers, by role and then by side of the pitch, recent matches counting most
+   (`picks`: regular -> Map(stand-in -> weight)); and each player's recent starts per role (`trust`). */
+function teamStandIns(sides) {
+  const full = (sides || []).map((s) => s.side || s).filter((s) => s?.starters?.length === 11);
+  const n = full.length;
+  const picks = new Map();
+  const trust = new Map();
+  full.forEach((side, i) => {
+    const w = _recency(n, i);
+    for (const [pid, , pos] of side.starters) {
+      const role = roleOfPos(pos);
+      if (!pid || !role) continue;
+      if (!trust.has(pid)) trust.set(pid, new Map());
+      trust.get(pid).set(role, (trust.get(pid).get(role) || 0) + w);
+    }
+    if (i < 3) return;
+    const usual = teamUsualEleven(full.slice(0, i));
+    if (!usual) return;
+    const now = new Set(side.starters.map((row) => row[0]));
+    const regular = new Set(usual.starters.map((row) => row[0]));
+    const missing = usual.starters.filter(([pid]) => !now.has(pid));
+    const fresh = side.starters.filter(([pid]) => pid && !regular.has(pid));
+    if (!missing.length || !fresh.length) return;
+    const cost = (a, b) => {
+      const ra = roleOfPos(a);
+      const rb = roleOfPos(b);
+      return (ra === rb ? 0 : ra && rb && _depthRelated(ra, rb) ? 1 : 3) + 0.05 * Math.abs((a % 10) - (b % 10));
+    };
+    const pairs = [];
+    if (missing.length <= fresh.length) {
+      assignMin(missing.map(([, , a]) => fresh.map(([, , b]) => cost(a, b)))).forEach((j, k) => pairs.push([missing[k][0], fresh[j][0]]));
+    } else {
+      assignMin(fresh.map(([, , b]) => missing.map(([, , a]) => cost(a, b)))).forEach((k, j) => pairs.push([missing[k][0], fresh[j][0]]));
+    }
+    for (const [reg, sub] of pairs) {
+      if (!picks.has(reg)) picks.set(reg, new Map());
+      picks.get(reg).set(sub, (picks.get(reg).get(sub) || 0) + w);
+    }
+  });
+  return { picks, trust };
+}
+
+/* The usual eleven's places, each with its stand-ins (`standIns`: {row, p, z}, likeliest first; row is the
+   squad row, p the chance he is the one, z his loss in standard deviations) and the expected loss `z` (null
+   when no one fits). Needs the squad (teamCurrentSquad) for the players' quality and roles. */
+function teamDepth(sides, squad) {
+  if (!squad) return null;
+  const usual = teamUsualEleven(sides, squad.gone, squad.injured);
+  if (!usual) return null;
+  const { picks, trust } = teamStandIns(sides);
+  const byPid = new Map(squad.rows.filter((r) => r.player).map((r) => [r.player.id, r]));
+  const lineOf = (pos) => (typeof playerPosCode === 'function' ? playerPosCode(pos) : null) || 'mid';
+  const xi = new Set(usual.starters.map(([pid]) => pid));
+  const pool = squad.rows.filter((r) => r.injury == null && r.q != null && !(r.player && xi.has(r.player.id)));
+  const sum = (xs) => xs.reduce((a, x) => a + x, 0);
+  const slots = usual.starters.map(([pid, name, pos]) => {
+    const row = byPid.get(pid);
+    const role = roleOfPos(pos) || row?.roles[0] || 'cm';
+    const q = row?.q ?? 0;
+    const weight = new Map();
+    const past = picks.get(pid);
+    for (const r of pool) if (r.player && past?.has(r.player.id)) weight.set(r, past.get(r.player.id));
+    // Trust: recent starts in the role itself, or failing that a neighbouring one; each tier shared out
+    // within itself, so a backup's few starts there still count beside a busy player from next door.
+    const exact = new Map();
+    const near = new Map();
+    for (const r of pool) {
+      const roles = r.player && trust.get(r.player.id);
+      if (!roles) continue;
+      if (roles.get(role) > 0) exact.set(r, roles.get(role));
+      else {
+        const f = sum([...roles].filter(([k]) => _depthRelated(k, role)).map(([, v]) => v));
+        if (f > 0) near.set(r, f);
+      }
+    }
+    const nearShare = exact.size ? DEPTH_NEAR_SHARE : 1;
+    for (const [tier, mass] of [[exact, 1 - nearShare], [near, nearShare]]) {
+      const tierSum = sum([...tier.values()]);
+      for (const [r, v] of tier) weight.set(r, (weight.get(r) || 0) + (mass * v) / tierSum);
+    }
+    if (!weight.size) {
+      for (const r of pool) {
+        const c = _depthFitCost(r.roles, role);
+        if (c != null) weight.set(r, c ? DEPTH_NEAR_SHARE : 1);
+      }
+    }
+    const total = sum([...weight.values()]);
+    const standIns = [...weight].map(([r, w]) => ({
+      row: r,
+      p: w / total,
+      z: Math.max(0, q - r.q + (r.roles.includes(role) ? 0 : DEPTH_RELATED_COST)),
+    })).sort((a, b) => b.p - a.p);
+    return {
+      pid,
+      name: row?.player?.name || name,
+      line: lineOf(pos),
+      role,
+      q,
+      injury: row?.injury ?? null,
+      standIns,
+      z: standIns.length ? sum(standIns.map((s) => s.p * s.z)) : null,
+    };
+  });
+  return { formation: usual.formation, slots };
+}
+
+/* Every club's depth chart in Elo (see the coverage note above), once per report and set of files: per
+   stand-in and place `elo`, per line its mean, and the club's `loss` (mean per absence), `rating` (Elo now)
+   and `oneOut` (rating less loss). */
+const _depthCache = new WeakMap();
+function leagueDepth(report, lineupsDoc, players, squadsDoc) {
+  const hit = report && _depthCache.get(report);
+  if (hit && hit.doc === lineupsDoc && hit.players === players && hit.squads === squadsDoc) return hit.out;
+  const out = new Map();
+  for (const row of report?.table || []) {
+    const squad = teamCurrentSquad(squadsDoc?.teams?.[String(row.team_id)], players, row.team_id);
+    const d = teamDepth(teamLineupSides(row.team_id, report, lineupsDoc), squad);
+    if (d) out.set(String(row.team_id), { ...d, id: String(row.team_id), name: row.team, rating: Number(row.rating) });
+  }
+  const slots = [...out.values()].flatMap((d) => d.slots);
+  const placeElo = (s, scale) => (s.z == null ? DEPTH_CAP_ELO : s.standIns.reduce((a, x) => a + x.p * Math.min(DEPTH_CAP_ELO, x.z * scale), 0));
+  let scale = 20;
+  for (let k = 0; k < 40 && slots.length; k++) {
+    const mean = slots.reduce((a, s) => a + placeElo(s, scale), 0) / slots.length;
+    if (!(mean > 0)) break;
+    scale *= DEPTH_MEAN_ELO / mean;
+  }
+  const avg = (xs) => xs.reduce((a, x) => a + x, 0) / xs.length;
+  for (const d of out.values()) {
+    for (const s of d.slots) {
+      for (const x of s.standIns) x.elo = Math.min(DEPTH_CAP_ELO, x.z * scale);
+      s.elo = Math.round(placeElo(s, scale));
+    }
+    d.lines = {};
+    for (const line of DEPTH_LINES) {
+      const mine = d.slots.filter((s) => s.line === line);
+      if (mine.length) d.lines[line] = avg(mine.map((s) => s.elo));
+    }
+    d.loss = avg(d.slots.map((s) => s.elo));
+    d.oneOut = d.rating - d.loss;
+  }
+  if (report) _depthCache.set(report, { doc: lineupsDoc, players, squads: squadsDoc, out });
+  return out;
+}
+
+/* The club's Elo with 0 to `most` of its regulars out at random, each place taken by one of its stand-ins
+   as often as the coach picks him, no one standing in twice (a fixed-seed draw, so it reads the same every
+   time). */
+function depthCurve(d, most = DEPTH_CURVE_OUT, runs = 600) {
+  let seed = 7;
+  for (const ch of String(d.id)) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
+  const rand = () => {
+    seed = (seed + 0x6d2b79f5) >>> 0;
+    let x = seed;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+  const out = [d.rating];
+  const n = d.slots.length;
+  for (let k = 1; k <= Math.min(most, n); k++) {
+    let total = 0;
+    for (let run = 0; run < runs; run++) {
+      const order = d.slots.map((_, i) => i);
+      for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      const used = new Set();
+      for (const i of order.slice(0, k)) {
+        const free = d.slots[i].standIns.filter((x) => !used.has(x.row));
+        const mass = free.reduce((a, x) => a + x.p, 0);
+        if (!(mass > 0)) { total += DEPTH_CAP_ELO; continue; }
+        let u = rand() * mass;
+        let pick = free[free.length - 1];
+        for (const x of free) { u -= x.p; if (u <= 0) { pick = x; break; } }
+        used.add(pick.row);
+        total += pick.elo;
+      }
+    }
+    out.push(d.rating - total / runs);
+  }
+  return out;
+}
+
+/* Leaders three deep, for the squad tab. */
+const TEAM_TOP_STATS = [
+  { key: 'rating', score: (p) => (p.mins >= 450 ? p.rating : null), fmt: (v) => Number(v).toFixed(1), pill: true },
+  { key: 'goals', score: (p) => p.goals, fmt: (v) => String(v) },
+  { key: 'assists', score: (p) => p.assists, fmt: (v) => String(v) },
+  { key: 'xg', score: (p) => p.xg, fmt: (v) => Number(v).toFixed(1) },
+  { key: 'chances', score: (p) => p.ext?.kp, fmt: (v) => String(v) },
+  { key: 'defending', score: (p) => (p.ext ? (p.ext.tkl || 0) + (p.ext.int || 0) : null), fmt: (v) => String(v) },
+];
+function teamTopPlayers(players, teamId, n = 3) {
+  const mine = (players || []).filter((p) => String(p.team_id) === String(teamId) && p.mins > 0);
+  const out = [];
+  for (const stat of TEAM_TOP_STATS) {
+    const rows = mine.map((p) => ({ player: p, v: stat.score(p) }))
+      .filter((r) => r.v != null && r.v > 0)
+      .sort((a, b) => b.v - a.v || b.player.mins - a.player.mins)
+      .slice(0, n)
+      .map((r) => ({ ...r, value: stat.fmt(r.v) }));
+    if (rows.length) out.push({ key: stat.key, pill: Boolean(stat.pill), rows });
+  }
+  return out;
+}
+
+/* A one-club pitch, own goal at the bottom. */
+function _squadPitchSvg() {
+  const svg = svgEl('svg', { class: 'lineup-pitch__svg squad-pitch__svg', viewBox: '0 0 680 780', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+  const add = (tag, attrs) => svg.appendChild(svgEl(tag, { class: 'lineup-pitch__line', ...attrs }));
+  add('rect', { x: 20, y: 20, width: 640, height: 740, rx: 4 });
+  add('line', { x1: 20, y1: 390, x2: 660, y2: 390 });
+  add('circle', { cx: 340, cy: 390, r: 68 });
+  for (const top of [true, false]) {
+    const y0 = top ? 20 : 760;
+    const dir = top ? 1 : -1;
+    add('rect', { x: 150, y: top ? 20 : 760 - 120, width: 380, height: 120 });
+    add('rect', { x: 255, y: top ? 20 : 760 - 42, width: 170, height: 42 });
+    add('path', { d: `M 282 ${y0 + dir * 120} A 72 72 0 0 ${top ? 0 : 1} 398 ${y0 + dir * 120}` });
+  }
+  return svg;
+}
+
+function renderSquadPitch(starters, formation, { teamId, captainId = null, pill = () => null, tip = () => '', onClick = null, injured = new Map() } = {}) {
+  const stage = el('div', 'lineup-pitch__stage squad-pitch');
+  stage.appendChild(_squadPitchSvg());
+  const layer = el('div', 'lineup-pitch__players');
+  const color = (typeof clubAccent === 'function' && clubAccent(teamId)) || '#1e293b';
+  const fg = typeof kitInk === 'function' ? kitInk(color) : '#fff';
+  // formationPositions draws the home side attacking down the top half; turn it to attack up the whole
+  // pitch, the keeper on his line and the outfield lines spread from the back line to the forwards.
+  const placed = formationPositions(starters, formation, 'home').map((p) => ({ ...p, depth: (p.vy - 6.5) / 38 }));
+  const outfield = placed.filter((p) => p.depth > 0.01).map((p) => p.depth);
+  const lo = Math.min(...outfield);
+  const hi = Math.max(...outfield);
+  for (const { player, vx, depth } of placed) {
+    const y = depth <= 0.01 ? 89 : hi > lo ? 72 - ((depth - lo) / (hi - lo)) * 58 : 45;
+    const item = el('button', 'pitch-player squad-pitch__player');
+    item.type = 'button';
+    item.style.setProperty('--sx', `${(100 - vx).toFixed(2)}%`);
+    item.style.setProperty('--sy', `${y.toFixed(2)}%`);
+    item.style.setProperty('--kit-bg', color);
+    item.style.setProperty('--kit-fg', fg);
+    const [pid, name, , shirt] = player;
+    const node = el('span', 'pitch-player__node');
+    node.appendChild(el('span', 'pitch-player__num', shirt != null ? String(shirt) : ''));
+    const metric = pill(player);
+    if (metric) node.appendChild(el('span', `pitch-player__rating ${metric.cls || ''}`, metric.text));
+    if (injured.has(pid)) {
+      item.classList.add('is-injured');
+      node.appendChild(_injuryIcon('squad-pitch__inj'));
+    }
+    const label = el('span', 'pitch-player__name');
+    if (captainId && pid === captainId && typeof _captainBadge === 'function') label.appendChild(_captainBadge('pitch-player__capt'));
+    label.appendChild(el('span', 'pitch-player__label', pitchPlayerName(name)));
+    item.append(node, label);
+    const tipHtml = tip(player);
+    if (tipHtml && typeof attachTip === 'function') attachTip(item, tipHtml);
+    if (onClick) item.addEventListener('click', () => onClick(pid));
+    layer.appendChild(item);
+  }
+  stage.appendChild(layer);
+  return stage;
+}
+
+let teamSquadToken = 0;
+let teamSquadXi = 'usual';
+function renderTeamSquad(teamId, report, container) {
+  const season = Number(report?.league?.season);
+  const wrap = el('div', 'team-squad');
+  wrap.appendChild(el('p', 'team-shape--loading', t('match.loading')));
+  container.appendChild(wrap);
+  const token = ++teamSquadToken;
+  const squads = typeof fetchSeasonSquads === 'function' ? fetchSeasonSquads(season) : Promise.resolve(null);
+  Promise.all([fetchSeasonPlayers(season), fetchSeasonLineups(season), squads]).then(([playersDoc, lineupsDoc, squadsDoc]) => {
+    if (token !== teamSquadToken || state.activeView !== 'team' || state.teamTab !== 'squad' || String(state.teamFocusId) !== String(teamId)) return;
+    const players = playersDoc?.players || [];
+    const sides = teamLineupSides(teamId, report, lineupsDoc);
+    const squad = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], players, teamId);
+    const gone = squad?.gone || new Set();
+    const current = players.filter((p) => !gone.has(p.id));
+    const roles = teamSquadRoles(sides);
+    // Who to list: fotmob's squad when there is one, else everyone who has played for the club.
+    const entries = squad
+      ? squad.rows.map((r) => ({ name: r.player?.name || r.name, shirt: r.shirt ?? roles.get(r.player?.id)?.shirt ?? null, line: r.line, injury: r.injury, player: r.player }))
+      : current.filter((p) => String(p.team_id) === String(teamId) && p.mins > 0)
+        .map((p) => ({ name: p.name, shirt: roles.get(p.id)?.shirt ?? null, line: p.is_gk ? 'gk' : roles.get(p.id)?.pos || 'mid', injury: null, player: p }));
+    if (!entries.length && !sides.length) { wrap.replaceChildren(el('p', 'explore-empty', t('players.unavailable'))); return; }
+    const byId = new Map(players.map((p) => [p.id, p]));
+    const club = typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '';
+    const open = (pid) => { const p = byId.get(pid); if (p) openPlayerSeasonModal(p, players, { clubName: club }); };
+    const colA = el('div', 'team-squad__col');
+    const colB = el('div', 'team-squad__col');
+    wrap.replaceChildren(colA, colB);
+    const top = renderTeamTopPlayers(teamId, current, open);
+    if (top) colA.appendChild(top);
+    if (sides.length) colA.appendChild(renderTeamEleven(teamId, sides, byId, open, gone, squad?.injured || new Map()));
+    const cover = renderTeamCoverage(teamId, leagueDepth(report, lineupsDoc, players, squadsDoc), open);
+    if (cover) colB.appendChild(cover);
+    if (entries.length) colB.appendChild(renderTeamSquadList(entries, sides.length, open));
+  });
+}
+
+function renderTeamEleven(teamId, sides, byId, open, gone, injured = new Map()) {
+  const usual = teamUsualEleven(sides, gone, injured);
+  const last = sides[sides.length - 1];
+  const section = el('div', 'team-section team-eleven');
+  const head = el('div', 'team-section__header');
+  head.appendChild(el('div', 'label', t('team.xi.title')));
+  const modes = el('div', 'switch switch--compact');
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', t('team.xi.title'));
+  head.appendChild(modes);
+  section.appendChild(head);
+  const meta = el('div', 'team-eleven__meta');
+  const body = el('div', 'team-eleven__body');
+  section.append(meta, body);
+  const captainOf = (rows) => {
+    let best = null;
+    for (const [pid] of rows) {
+      const capt = byId.get(pid)?.ext?.capt || 0;
+      if (capt > 0 && (!best || capt > best.capt)) best = { pid, capt };
+    }
+    return best?.pid || null;
+  };
+  const draw = () => {
+    const mode = teamSquadXi === 'last' || !usual ? 'last' : 'usual';
+    for (const b of modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    if (mode === 'usual') {
+      meta.replaceChildren(el('strong', 'team-eleven__shape', usual.formation || '–'));
+      const rows = usual.starters.map((row) => [row[0], byId.get(row[0])?.name || row[1], ...row.slice(2)]);
+      body.replaceChildren(renderSquadPitch(rows, usual.formation, {
+        teamId,
+        captainId: captainOf(usual.starters),
+        pill: ([pid]) => {
+          const r = byId.get(pid)?.rating;
+          return r != null ? { text: Number(r).toFixed(1), cls: lineupRatingClass(r) } : null;
+        },
+        tip: ([pid, name]) => `<b>${esc(name)}</b><br>${esc(t('team.xi.starts', { n: usual.starts.get(pid) || 0, total: usual.matches }))}`
+          + (injured.has(pid) ? `<br>${esc(injuryLine(injured.get(pid)))}` : ''),
+        injured,
+        onClick: open,
+      }));
+    } else {
+      const { side, match, home } = last;
+      const opp = shortName(home ? match.away : match.home);
+      const gf = home ? match.home_goals : match.away_goals;
+      const ga = home ? match.away_goals : match.home_goals;
+      const res = gf > ga ? 'w' : gf < ga ? 'l' : 'd';
+      const score = el('span', `team-last__score team-eleven__score form__chip--${res}`, `${gf}–${ga}`);
+      const when = new Date(`${match.date}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short' });
+      meta.replaceChildren(
+        el('strong', 'team-eleven__shape', side.formation || '–'),
+        el('span', 'team-eleven__match', `${t(home ? 'team.xi.home' : 'team.xi.away', { opponent: opp })} · ${when}`),
+        score,
+      );
+      const capt = side.starters.find((row) => row[12]?.c)?.[0] || null;
+      const rows = side.starters.map((row) => [row[0], byId.get(row[0])?.name || row[1], ...row.slice(2)]);
+      body.replaceChildren(renderSquadPitch(rows, side.formation, {
+        teamId,
+        captainId: capt,
+        pill: (row) => (row[4] != null ? { text: Number(row[4]).toFixed(1), cls: lineupRatingClass(row[4]) } : null),
+        tip: (row) => `<b>${esc(row[1])}</b>${row[5] ? `<br>${row[5]}'` : ''}`,
+        onClick: open,
+      }));
+    }
+  };
+  if (usual) {
+    for (const [key, label] of [['usual', t('team.xi.usual')], ['last', t('team.xi.last')]]) {
+      const b = el('button', '', label);
+      b.type = 'button';
+      b.dataset.mode = key;
+      b.addEventListener('click', () => { teamSquadXi = key; draw(); });
+      modes.appendChild(b);
+    }
+  } else modes.remove();
+  draw();
+  return section;
+}
+
+function renderTeamTopPlayers(teamId, players, open) {
+  const cats = teamTopPlayers(players, teamId);
+  if (!cats.length) return null;
+  const section = el('div', 'team-section team-top');
+  const head = el('div', 'team-section__header');
+  head.appendChild(el('div', 'label', t('team.topPlayers')));
+  const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allPlayers'), 14);
+  all.type = 'button';
+  all.addEventListener('click', (event) => {
+    state.playersClub = String(teamId);
+    openTool('players', event.currentTarget);
+  });
+  head.appendChild(all);
+  section.appendChild(head);
+  const grid = el('div', 'team-top__grid');
+  for (const { key, pill, rows } of cats) {
+    const cat = el('div', 'team-top__cat');
+    cat.appendChild(el('div', 'team-top__label', t(`team.top.${key}`)));
+    const list = el('ol', 'team-top__list');
+    rows.forEach(({ player, v, value }, i) => {
+      const li = el('li', `team-top__row${i ? '' : ' is-first'}`);
+      const b = el('button', 'team-top__btn');
+      b.type = 'button';
+      b.addEventListener('click', () => open(player.id));
+      b.appendChild(el('span', 'team-top__name', pitchPlayerName(player.name)));
+      b.appendChild(pill ? el('span', `lineup-row__rating team-top__val ${lineupRatingClass(v)}`, value) : el('span', 'team-top__val', value));
+      li.appendChild(b);
+      list.appendChild(li);
+    });
+    cat.appendChild(list);
+    grid.appendChild(cat);
+  }
+  section.appendChild(grid);
+  return section;
+}
+
+/* Coverage card: the club's Elo with one regular out and its rank on that, a curve of its Elo with up to
+   DEPTH_CURVE_OUT out against the clubs around it, then each line's places from starter to the coach's
+   likeliest stand-in (the others in a tip). Dots: blue under DEPTH_GOOD_ELO, red over DEPTH_BAD_ELO. */
+function renderTeamCoverage(teamId, league, open) {
+  const mine = league.get(String(teamId));
+  if (!mine) return null;
+  const all = [...league.values()];
+  const section = el('div', 'team-section team-cover');
+  const head = el('div', 'team-section__header');
+  const label = el('div', 'label', t('team.cover.title'));
+  head.appendChild(label);
+  section.appendChild(head);
+  if (typeof attachTip === 'function') attachTip(label, esc(t('team.cover.tip', { mean: DEPTH_MEAN_ELO })));
+  const loss = (v) => (Math.round(v) > 0 ? `−${Math.round(v)}` : '0');
+  const band = (s) => (s.z == null || s.elo > DEPTH_BAD_ELO ? 'is-bad' : s.elo < DEPTH_GOOD_ELO ? 'is-good' : 'is-mid');
+
+  const sum = el('div', 'team-cover__sum');
+  const big = el('div', 'team-cover__big');
+  big.append(el('strong', 'team-cover__elo', String(Math.round(mine.oneOut))), el('span', 'team-cover__unit', t('team.cover.oneOut')));
+  const side = el('div', 'team-cover__side');
+  side.append(
+    el('span', 'team-cover__rank', t('team.cover.rank', { rank: 1 + all.filter((c) => c.oneOut > mine.oneOut + 1e-9).length, n: all.length })),
+    el('span', 'team-cover__caption', t('team.cover.perOut', { n: loss(mine.loss) })),
+  );
+  sum.append(big, side);
+  section.appendChild(sum);
+
+  const chart = svgEl('svg', { class: 'team-cover__chart', role: 'img', 'aria-label': t('team.cover.chart') });
+  section.appendChild(chart);
+  const curve = depthCurve(mine);
+  let drawnAt = 0;
+  const draw = () => {
+    const width = Math.round(chart.getBoundingClientRect().width);
+    if (!width || width === drawnAt) return;
+    drawnAt = width;
+    _drawDepthCurve(chart, width, mine, curve, all);
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(draw).observe(chart);
+  else if (typeof requestAnimationFrame === 'function') requestAnimationFrame(draw);
+
+  const nameCell = (player, name, cls) => {
+    if (!player) return el('span', `${cls} team-cover__name`, pitchPlayerName(name));
+    const b = el('button', `${cls} team-cover__name`, pitchPlayerName(player.name || name));
+    b.type = 'button';
+    b.addEventListener('click', () => open(player.id));
+    return b;
+  };
+  for (const line of DEPTH_LINES) {
+    if (mine.lines[line] == null) continue;
+    const group = el('div', 'team-cover__group');
+    const lh = el('div', 'team-cover__line');
+    lh.append(el('span', 'team-cover__label', t(`team.cover.${line}`)), el('span', 'team-cover__lineval', loss(mine.lines[line])));
+    group.appendChild(lh);
+    for (const s of mine.slots.filter((x) => x.line === line)) {
+      const row = el('div', 'team-cover__slot');
+      const starter = el('span', 'team-cover__starter');
+      starter.appendChild(nameCell({ id: s.pid, name: s.name }, s.name, 'team-cover__who'));
+      if (s.injury != null) starter.appendChild(_injuryIcon('team-roster__inj'));
+      const arrow = el('span', 'team-cover__arrow', '→');
+      arrow.setAttribute('aria-hidden', 'true');
+      const sub = el('span', 'team-cover__sub');
+      const first = s.standIns[0];
+      if (!first) sub.appendChild(el('span', 'team-cover__who team-cover__none', t('team.cover.none')));
+      else {
+        sub.appendChild(nameCell(first.row.player, first.row.name, 'team-cover__who'));
+        const more = s.standIns.filter((x) => x.p >= 0.05).slice(0, 5);
+        if (more.length > 1 || first.p < 0.95) {
+          const tip = more.map((x) => `${esc(pitchPlayerName(x.row.player?.name || x.row.name))} <b>${Math.round(100 * x.p)} %</b>`).join('<br>');
+          const chip = el('span', 'team-cover__more', more.length > 1 ? `+${more.length - 1}` : `${Math.round(100 * first.p)} %`);
+          chip.tabIndex = 0;
+          if (typeof attachTip === 'function') attachTip(chip, tip);
+          sub.appendChild(chip);
+        }
+      }
+      row.append(el('i', `team-cover__dot ${band(s)}`), starter, arrow, sub, el('span', 'team-cover__v', loss(s.elo)));
+      group.appendChild(row);
+    }
+    section.appendChild(group);
+  }
+  const key = el('div', 'team-cover__key');
+  for (const [cls, text] of [
+    ['is-good', t('team.cover.keyGood', { n: DEPTH_GOOD_ELO })],
+    ['is-mid', `${DEPTH_GOOD_ELO}–${DEPTH_BAD_ELO}`],
+    ['is-bad', t('team.cover.keyBad', { n: DEPTH_BAD_ELO })],
+  ]) {
+    const item = el('span', 'team-cover__keyitem');
+    item.append(el('i', `team-cover__dot ${cls}`), document.createTextNode(text));
+    key.appendChild(item);
+  }
+  section.appendChild(key);
+  return section;
+}
+
+/* The curve: the club's Elo by regulars out, the clubs around it as faint rules. */
+function _drawDepthCurve(svg, width, mine, curve, all) {
+  const height = 140;
+  const pad = { top: 16, right: 76, bottom: 32, left: 10 };
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('height', String(height));
+  svg.replaceChildren();
+  const lo = Math.min(...curve);
+  const hi = Math.max(...curve);
+  // The clubs the curve passes, and the nearest above and below it (within 90 Elo), four at most.
+  const others = all.filter((c) => c.id !== mine.id);
+  const inside = others.filter((c) => c.rating >= lo && c.rating <= hi);
+  const above = others.filter((c) => c.rating > hi && c.rating <= hi + 90).sort((a, b) => a.rating - b.rating)[0];
+  const below = others.filter((c) => c.rating < lo && c.rating >= lo - 90).sort((a, b) => b.rating - a.rating)[0];
+  const rivals = [above, below, ...inside.sort((a, b) => Math.abs(a.rating - (lo + hi) / 2) - Math.abs(b.rating - (lo + hi) / 2))]
+    .filter(Boolean).slice(0, 4);
+  const yMin = Math.min(lo, ...rivals.map((c) => c.rating)) - 6;
+  const yMax = Math.max(hi, ...rivals.map((c) => c.rating)) + 6;
+  const x = (k) => pad.left + (k / (curve.length - 1)) * (width - pad.left - pad.right);
+  const y = (v) => pad.top + ((yMax - v) / (yMax - yMin || 1)) * (height - pad.top - pad.bottom);
+  const add = (tag, attrs, text) => {
+    const node = svgEl(tag, attrs);
+    if (text != null) node.textContent = text;
+    svg.appendChild(node);
+    return node;
+  };
+  const placed = [];
+  for (const c of rivals.sort((a, b) => b.rating - a.rating)) {
+    const yy = y(c.rating);
+    add('line', { class: 'team-cover__rival', x1: pad.left, x2: width - pad.right + 6, y1: yy, y2: yy });
+    if (placed.every((p) => Math.abs(p - yy) >= 12)) {
+      placed.push(yy);
+      const name = typeof shortName === 'function' ? shortName(c.name || '') : c.name;
+      add('text', { class: 'team-cover__rivalname', x: width - pad.right + 10, y: yy + 4 }, name);
+    }
+  }
+  add('polyline', { class: 'team-cover__curve', points: curve.map((v, k) => `${x(k).toFixed(1)},${y(v).toFixed(1)}`).join(' ') });
+  curve.forEach((v, k) => {
+    add('circle', { class: 'team-cover__point', cx: x(k), cy: y(v), r: 3.5 });
+    add('text', { class: 'team-cover__tick', x: x(k), y: height - 6, 'text-anchor': 'middle' }, String(k));
+  });
+  add('text', { class: 'team-cover__val', x: x(0), y: y(curve[0]) - 8, 'text-anchor': 'start' }, String(Math.round(curve[0])));
+  const last = curve.length - 1;
+  add('text', { class: 'team-cover__val', x: x(last), y: y(curve[last]) + 16, 'text-anchor': 'end' }, String(Math.round(curve[last])));
+  add('text', { class: 'team-cover__tick', x: width - pad.right + 10, y: height - 6 }, t('team.cover.out'));
+}
+
+/* The squad by line, most minutes first, those yet to play last: the bar is a player's share of the club's
+   minutes; a cross marks an injury, with fotmob's expected return in its tip. */
+function renderTeamSquadList(entries, matches, open) {
+  const section = el('div', 'team-section team-roster');
+  const head = el('div', 'team-section__header');
+  head.appendChild(el('div', 'label', t('team.squad.title')));
+  section.appendChild(head);
+  const cols = el('div', 'team-roster__row team-roster__cols');
+  cols.setAttribute('aria-hidden', 'true');
+  cols.append(el('span', 'team-roster__num', '#'), el('span', 'team-roster__name', ''), el('span', 'team-roster__bar', t('team.squad.mins')),
+    el('span', 'team-roster__apps', t('team.squad.apps')), el('span', 'team-roster__rating', t('team.squad.rating')));
+  section.appendChild(cols);
+  const total = Math.max(1, matches) * 90;
+  for (const line of ['gk', 'def', 'mid', 'fwd']) {
+    const group = entries.filter((e) => e.line === line)
+      .sort((a, b) => (b.player?.mins || 0) - (a.player?.mins || 0) || (a.shirt ?? 999) - (b.shirt ?? 999));
+    if (!group.length) continue;
+    section.appendChild(el('div', 'team-roster__line', t(`team.squad.${line}`)));
+    for (const { name, shirt, injury, player: p } of group) {
+      const row = el(p ? 'button' : 'div', `team-roster__row${p ? '' : ' is-unplayed'}${injury != null ? ' is-injured' : ''}`);
+      if (p) {
+        row.type = 'button';
+        row.addEventListener('click', () => open(p.id));
+      }
+      const bar = el('span', 'team-roster__bar');
+      if (p?.mins > 0) {
+        const fill = el('i', 'team-roster__fill');
+        fill.style.width = `${(Math.min(1, p.mins / total) * 100).toFixed(1)}%`;
+        bar.appendChild(fill);
+      }
+      const nameCell = el('span', 'team-roster__name');
+      nameCell.appendChild(el('span', 'team-roster__text', name));
+      if (injury != null) nameCell.appendChild(_injuryIcon('team-roster__inj'));
+      const rating = p?.rating != null
+        ? el('span', `lineup-row__rating team-roster__rating ${lineupRatingClass(p.rating)}`, Number(p.rating).toFixed(1))
+        : el('span', 'team-roster__rating is-none', '–');
+      row.append(
+        el('span', 'team-roster__num', shirt != null ? String(shirt) : ''),
+        nameCell,
+        bar,
+        el('span', 'team-roster__apps', p ? String(p.apps ?? 0) : '–'),
+        rating,
+      );
+      const facts = [p ? t('team.squad.aria', { mins: p.mins, apps: p.apps ?? 0, starts: p.starts ?? 0 }) : t('team.squad.unplayed')];
+      if (injury != null) facts.push(injuryLine(injury));
+      row.setAttribute('aria-label', `${name}: ${facts.join(' · ')}`);
+      if (typeof attachTip === 'function') attachTip(row, `<b>${esc(name)}</b><br>${facts.map(esc).join('<br>')}`);
+      section.appendChild(row);
+    }
+  }
+  return section;
 }
 
 function renderTeamGlance(teamId, report, container) {
@@ -1034,7 +1924,8 @@ function stakeTrack(results, baseline, color, drop, words) {
     else positions[1] = Math.min(0.88, positions[0] + 0.15);
   }
   ends.forEach((result, index) => {
-    const figure = el('span', `stake__figure stake__figure--${result.key}`, pct(result.value, 0));
+    // A race lost outright reads 0 %, not pct's dash for "too small to show".
+    const figure = el('span', `stake__figure stake__figure--${result.key}`, result.value < 0.005 ? `0${percentSign()}` : pct(result.value, 0));
     const lower = index === 0;
     const pos = positions[index];
     const near = lower ? pos < 0.1 : pos > 0.9;
@@ -1832,7 +2723,6 @@ function renderTeamResults(teamId, teamName, report, container) {
   // behind a button, unless it was open (or paged) a moment ago.
   if (window.matchMedia('(max-width: 760px)').matches) {
     const open = !!state.teamResultsOpen;
-    // Closed, the card still shows its three latest rows rather than nothing.
     body.classList.toggle('is-preview', !open);
     const toggle = el('button', 'team-mini__full', t(open ? 'team.hideResults' : 'team.allResults'));
     toggle.type = 'button';
@@ -1854,5 +2744,8 @@ function renderTeamResults(teamId, teamName, report, container) {
    ticks to 4px. `lastShape` is what a window resize redraws when the chart
    crosses that width. */
 if (typeof module !== 'undefined') {
-  module.exports = { trendDegree, rivalCopy, rivalResults, sortTeamFixtures };
+  module.exports = {
+    trendDegree, rivalCopy, rivalResults, sortTeamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamSquadRoles,
+    teamCurrentSquad, roleOfPos, assignMin, teamDepth, leagueDepth,
+  };
 }

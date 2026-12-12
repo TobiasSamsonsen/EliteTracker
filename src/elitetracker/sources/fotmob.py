@@ -479,6 +479,106 @@ def update_upcoming_referees(matches, path: Path = UPCOMING_REFEREES_PATH, *, no
     return fetched
 
 
+SQUADS_PATH = Path("data/squads.json")
+SQUAD_RECHECK = timedelta(hours=20)
+_SQUAD_LINES = {"keepers": "gk", "defenders": "def", "midfielders": "mid", "attackers": "fwd"}
+
+
+def parse_team_squad(props: dict[str, Any]) -> list[list[Any]] | None:
+    """The squad on a fotmob team page as ``[name, shirt, line, injury, positions, value, age]`` rows:
+    line ``gk``, ``def``, ``mid`` or ``fwd`` from fotmob's groups (the coach left out), injury ``None``
+    when fit, else fotmob's expected return ("Mid December 2026", "Doubtful"; "" when it gives none),
+    positions fotmob's position ids for him, most played first ("32,34,38"; the lineups' numbering),
+    value its transfer value estimate in EUR and age in years (``None`` where it has none). Players out
+    on loan are not in fotmob's squad. Fotmob's player ids are left behind: the site does not publish
+    them, and the published squad (``pipeline.squads_payload``) keeps only the first four fields."""
+    fallback = props.get("fallback") or {}
+    team = next((v for k, v in fallback.items() if str(k).startswith("team-") and isinstance(v, dict)), None)
+    groups = ((team or {}).get("overview") or {}).get("squad")
+    if not isinstance(groups, list):
+        return None
+    rows: list[list[Any]] = []
+    for group in groups:
+        line = _SQUAD_LINES.get(group.get("title")) if isinstance(group, dict) else None
+        if not line:
+            continue
+        for member in group.get("members") or []:
+            name = member.get("name") if isinstance(member, dict) else None
+            if not name:
+                continue
+            injury = None
+            if member.get("injured") or member.get("injury"):
+                injury = str((member.get("injury") or {}).get("expectedReturn") or "")
+            shirt = member.get("shirtNumber")
+            if isinstance(shirt, str) and shirt.isdigit():
+                shirt = int(shirt)
+            positions = member.get("positionIds")
+            value = member.get("transferValue")
+            age = member.get("age")
+            rows.append([
+                name, shirt if isinstance(shirt, int) else None, line, injury,
+                str(positions) if positions else None,
+                int(value) if isinstance(value, (int, float)) else None,
+                int(age) if isinstance(age, (int, float)) else None,
+            ])
+    return rows or None
+
+
+def fetch_team_squad(team_id: str, name: str = "") -> list[list[Any]] | None:
+    """One fotmob team page's squad (see ``parse_team_squad``)."""
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "team"
+    url = f"https://www.fotmob.com/teams/{team_id}/squad/{slug}"
+    return parse_team_squad(_page_props(_download(url), url))
+
+
+def update_squads(matches, path: Path = SQUADS_PATH, *, now: datetime | None = None, fetch=None,
+                  delay: tuple[float, float] = (4.0, 8.0)) -> int:
+    """Each club's squad and injuries in ``matches`` (the running Eliteserien season) from its fotmob team
+    page, at most once every 20 hours a club (``squads.json``: fotmob team id -> {checked, players}).
+    Display only: the squad tab, never the model. A jittered 4-8 s between pages; a 403 or 429 stops the
+    round, any other failure skips the club and keeps its last squad. Clubs no longer in the season leave
+    the file. Returns how many pages were fetched. Never raises."""
+    import random
+
+    now = now or datetime.now(timezone.utc)
+    fetch = fetch or fetch_team_squad
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    except (OSError, json.JSONDecodeError):
+        data = {}
+    stored = data.get("teams") if isinstance(data.get("teams"), dict) else {}
+    clubs: dict[str, str] = {}
+    for match in matches:
+        for tid, name in ((match.home_id, match.home), (match.away_id, match.away)):
+            if tid:
+                clubs[str(tid)] = name
+    teams = {tid: stored[tid] for tid in clubs if tid in stored}
+    fetched = 0
+    for tid, name in sorted(clubs.items()):
+        entry = teams.get(tid) or {}
+        checked = entry.get("checked")
+        last = datetime.fromisoformat(checked.replace("Z", "+00:00")) if checked else None
+        if last is not None and now - last < SQUAD_RECHECK:
+            continue
+        if fetched:
+            time.sleep(random.uniform(*delay))
+        try:
+            rows = fetch(tid, name)
+        except FetchError as exc:
+            print(f"  squad for {name} skipped: {exc}")
+            if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
+                break
+            continue
+        fetched += 1
+        if rows:
+            teams[tid] = {"checked": _stamp(now), "players": rows}
+    if teams != stored:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"teams": teams}, indent=1, sort_keys=True, ensure_ascii=False) + "\n",
+                        encoding="utf-8", newline="\n")
+    return fetched
+
+
 def load_referees(path: Path = REFEREES_PATH) -> dict[str, Any]:
     """Load ``{"matches": {match_id: {...}}, "none": [...]}`` from disk."""
     if path.exists():

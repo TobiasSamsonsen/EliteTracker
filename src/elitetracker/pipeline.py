@@ -36,7 +36,9 @@ from elitetracker.model.table import table_from_matches
 from elitetracker.normalize.matches import Match
 from elitetracker.normalize.standings import load_standings
 from elitetracker.normalize.surfaces import SURFACE_EDGE, is_grass, surface_edge
-from elitetracker.sources.fotmob import RED_CARDS_PATH, REFEREES_PATH, XG_PATH, load_red_cards, load_referees, load_xg
+from elitetracker.sources.fotmob import (
+    RED_CARDS_PATH, REFEREES_PATH, SQUADS_PATH, XG_PATH, load_red_cards, load_referees, load_xg,
+)
 # Transfermarkt squad values per club-season, for the goals model's offseason
 # pull (`ADConfig.value_pull`); `research market-values` adds a season by hand.
 from elitetracker.sources.transfermarkt import MARKET_VALUES_PATH
@@ -1868,6 +1870,7 @@ def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, 
     style_metrics = (
         "ppda", "field_tilt", "direct_speed", "xt", "vaep",
         "box_entries", "high_turnovers", "possession_pct", "passes_per_sequence",
+        "counterpress_5s",
     )
     acc: dict[str, dict[str, list[float]]] = {}
     for m in matches:
@@ -1902,14 +1905,19 @@ def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, 
 
     league_avg: dict[str, float | None] = {}
     style_bounds: dict[str, list[float]] = {}
+    # The spread between clubs, so the radar can place a club by how far it sits from the average
+    # (one outlier no longer squeezes the rest, as a min-max scale does).
+    style_sd: dict[str, float] = {}
     for k in style_metrics:
         pairs = [(tid, s[k]) for tid, s in styles.items() if s.get(k) is not None]
         if not pairs:
             league_avg[k] = None
             continue
         vals = [v for _, v in pairs]
-        league_avg[k] = round(sum(vals) / len(vals), 2)
+        mean = sum(vals) / len(vals)
+        league_avg[k] = round(mean, 2)
         style_bounds[k] = [round(min(vals), 2), round(max(vals), 2)]
+        style_sd[k] = round((sum((v - mean) ** 2 for v in vals) / len(vals)) ** 0.5, 3)
         ordered = sorted(pairs, key=lambda x: x[1] if k == "ppda" else -x[1])
         for rank, (tid, _) in enumerate(ordered, 1):
             styles[tid]["ranks"][k] = rank
@@ -1921,7 +1929,36 @@ def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, 
         "styles": styles,
         "league_avg": league_avg,
         "style_bounds": style_bounds,
+        "style_sd": style_sd,
     }
+
+
+def squads_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
+    """The running season's Eliteserien squads and injuries, from fotmob's team pages (``squads.json``,
+    refreshed daily by ``fotmob.update_squads``): club -> ``[name, shirt, line, injury, player, quality,
+    roles]`` rows, and when the oldest of them was read. ``player`` is the PitchAPI id (None for one yet to
+    play), ``quality`` and ``roles`` come from ``model.squad_depth`` for the coverage card; fotmob's market
+    values, ages and position ids stay here. None for a past season, which has no squad of its own on file."""
+    from elitetracker.model.squad_depth import squad_depth
+
+    path = Path(root).parent / SQUADS_PATH.name
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if season != current_season(root):
+            return None
+    except (OSError, json.JSONDecodeError, FileNotFoundError):
+        return None
+    raw = {tid: e["players"] for tid, e in (data.get("teams") or {}).items() if isinstance(e, dict) and e.get("players")}
+    if not raw:
+        return None
+    path = Path(root) / f"eliteserien_{season}_matches.json"
+    depth = squad_depth(raw, load_matches(path) if path.exists() else [], lineups_table(root))
+    teams = {tid: [[*row[:4], d.get("pid"), d.get("q"), " ".join(d.get("roles") or [])] for row, d in zip(rows, depth[tid])]
+             for tid, rows in raw.items()}
+    checked = min(e["checked"] for e in data["teams"].values() if isinstance(e, dict) and e.get("checked"))
+    return {"season": season, "league": "eliteserien", "checked": checked, "teams": teams}
 
 
 def lineups_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:

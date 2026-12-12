@@ -216,11 +216,7 @@ function refVerdict(head, { name, strictness, league }) {
   const fig = el('p', 'ref-verdict__figure');
   fig.append(el('b', '', signed(meStrict.diff, 1)), el('span', 'ref-verdict__unit', t('referee.verdict.unit')));
   wrap.appendChild(fig);
-  const lo = meStrict.diff - 1.96 * meStrict.se;
-  const hi = meStrict.diff + 1.96 * meStrict.se;
-  wrap.appendChild(el('p', 'ref-verdict__why', verdict === 'even'
-    ? t('referee.verdict.whyEven')
-    : t('referee.verdict.whySide', { lo: signed(lo, 1), hi: signed(hi, 1) })));
+  // Chance's range is the whisker on the strip below, not a sentence here.
 
   const pages = new Set(typeof refereePageNames === 'function' ? refereePageNames(state.referees?.rows || []) : []);
   const peers = strictness.filter((s) => s.referee !== name && s.matches >= REF_PAGE_FROM && pages.has(s.referee));
@@ -436,7 +432,6 @@ function refPageStrictness(box, { name, es, series }) {
   const big = el('p', 'ref-page__headline');
   big.innerHTML = t('referee.strict.headline', { k: `<b>${more}</b>`, n: items.length });
   sec.appendChild(big);
-  sec.appendChild(el('p', 'explore-note explore-note--lead', t('referee.strict.lead', { got: num(gotAvg, 1), exp: num(expAvg, 1) })));
 
   const svg = svgEl('svg', { class: 'chart ref-strip', role: 'group', 'aria-label': t('referee.strict.aria') });
   sec.appendChild(svg);

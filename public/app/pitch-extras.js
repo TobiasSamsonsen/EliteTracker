@@ -3,6 +3,7 @@
 const _pitchExtrasCache = new Map();
 const _pitchLineupsCache = new Map();
 const _pitchPlayersCache = new Map();
+const _squadsCache = new Map();
 
 function _fetchSeasonJson(cache, url) {
   if (!cache.has(url)) {
@@ -26,28 +27,53 @@ function fetchSeasonLineups(season) {
   return _fetchSeasonJson(_pitchLineupsCache, `/data/lineups-${season}.json`);
 }
 
+// The running season's squads and injuries from fotmob (none for a past season: the fetch 404s to null).
+function fetchSeasonSquads(season) {
+  if (!season || Number(season) < 2025) return Promise.resolve(null);
+  return _fetchSeasonJson(_squadsCache, `/data/squads-${season}.json`);
+}
+
 function fetchSeasonPlayers(season) {
   if (!season || Number(season) < 2025) return Promise.resolve(null);
   return _fetchSeasonJson(_pitchPlayersCache, `/data/players-${season}.json`);
 }
 
-/* Six tactical axes for the overlapping Play-Style radar. */
+/* The six corners of the play-style hexagon: how a club plays, not how good it is. Territory and box
+   entries are left out: across the league they move with possession and xT almost one for one (r 0.92 to
+   0.98), so they drew the same thing three times and made the shape a picture of strength. Attack on the
+   right (the ball, danger, directness), the game without the ball on the left. `invert`: less is more
+   (PPDA counts the passes a side allows before it acts). */
 const PLAY_STYLE_AXES = [
+  { key: 'possession_pct', label: 'style.axis.possession', fmt: (v) => `${Number(v).toFixed(1)} %` },
+  { key: 'xt', label: 'style.axis.threat', fmt: (v) => `${Number(v).toFixed(2)} xT` },
+  { key: 'direct_speed', label: 'style.axis.directness', fmt: (v) => `${Number(v).toFixed(2)} m/s` },
+  { key: 'counterpress_5s', label: 'style.axis.counterpress', fmt: (v) => `${Number(v).toFixed(1)}` },
+  { key: 'high_turnovers', label: 'style.axis.highTurnovers', fmt: (v) => `${Number(v).toFixed(1)}` },
   { key: 'ppda', label: 'style.axis.pressing', invert: true, fmt: (v) => `${Number(v).toFixed(1)} PPDA` },
-  { key: 'field_tilt', label: 'style.axis.fieldTilt', invert: false, fmt: (v) => `${Number(v).toFixed(1)} %` },
-  { key: 'direct_speed', label: 'style.axis.directness', invert: false, fmt: (v) => `${Number(v).toFixed(2)} m/s` },
-  { key: 'xt', label: 'style.axis.threat', invert: false, fmt: (v) => `${Number(v).toFixed(2)} xT` },
-  { key: 'box_entries', label: 'style.axis.boxEntries', invert: false, fmt: (v) => `${Number(v).toFixed(1)}` },
-  { key: 'high_turnovers', label: 'style.axis.highTurnovers', invert: false, fmt: (v) => `${Number(v).toFixed(1)}` },
 ];
 
-function styleAxisNorm(value, bounds, invert = false) {
-  if (value == null || !Array.isArray(bounds) || bounds.length < 2) return 0.5;
-  const [lo, hi] = bounds;
-  if (hi <= lo) return 0.5;
-  const raw = (value - lo) / (hi - lo);
-  const clamped = Math.max(0, Math.min(1, invert ? 1 - raw : raw));
-  return 0.16 + clamped * 0.80;
+/* How far out on its spoke a value sits, 0 to 1, with the league average at the middle ring (0.5): two
+   standard deviations either side reach the rim and the centre, so one outlier (Glimt's 74 % field tilt)
+   no longer squeezes the other fifteen together. Without a spread (older files), the min-max scale. */
+const STYLE_SD_REACH = 2.5;
+function stylePos(value, axis, { avg = null, sd = null, bounds = null } = {}) {
+  if (value == null) return null;
+  const mean = avg?.[axis.key];
+  const spread = sd?.[axis.key];
+  let p;
+  if (mean != null && spread > 0) {
+    p = 0.5 + ((value - mean) / spread) / (2 * STYLE_SD_REACH);
+  } else {
+    const [lo, hi] = bounds?.[axis.key] || [];
+    p = hi > lo ? (value - lo) / (hi - lo) : 0.5;
+  }
+  if (axis.invert) p = 1 - p;
+  return Math.max(0.06, Math.min(1, p));
+}
+
+/* A colour that reads as a dot on the panel: the kit's own unless it is pale. */
+function styleDotColor(color, fallback) {
+  return typeof kitInk === 'function' && kitInk(color) === '#ffffff' ? color : fallback;
 }
 
 function renderPlayStyleRadar(aStyle, bStyle, leagueAvg, bounds, {
@@ -55,154 +81,103 @@ function renderPlayStyleRadar(aStyle, bStyle, leagueAvg, bounds, {
   bName = '',
   aColor = 'var(--home)',
   bColor = 'var(--away)',
+  sd = null,
   title = '',
   note = '',
 } = {}) {
   if (!aStyle) return null;
   const card = matchCard(title || t('style.title'), note || '');
   card.classList.add('style-card');
-  card.style.setProperty('--style-a', aColor);
-  card.style.setProperty('--home-bar', kitInk(aColor) === '#ffffff' ? aColor : '#94a3b8');
-  card.style.setProperty('--away-bar', kitInk(bColor) === '#ffffff' ? bColor : '#94a3b8');
+  const aDot = styleDotColor(aColor, 'var(--home)');
+  let bDot = styleDotColor(bColor, 'var(--away)');
+  if (bStyle && aDot === bDot) bDot = 'var(--away)';
+  const scale = { avg: leagueAvg, sd, bounds };
 
-  const wrap = el('div', 'style-radar-wrap');
-  const W = 380;
-  const H = 256;
+  // The hexagon: rings at a quarter, half (the league average), three quarters and the rim.
+  const W = 340;
+  const H = 250;
   const cx = W / 2;
-  const cy = H / 2;
-  const radius = 78;
-  const svg = svgEl('svg', { class: 'style-radar', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title || t('style.title') });
-
+  const cy = 126;
+  const R = 94;
   const n = PLAY_STYLE_AXES.length;
-  const pt = (i, rFrac) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-    return [cx + Math.cos(angle) * radius * rFrac, cy + Math.sin(angle) * radius * rFrac];
+  const pt = (i, f) => {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f];
   };
-
-  for (const ring of [0.25, 0.5, 0.75, 1.0]) {
-    const pts = PLAY_STYLE_AXES.map((_, i) => pt(i, ring).map((v) => v.toFixed(1)).join(',')).join(' ');
-    svg.appendChild(svgEl('polygon', { class: 'style-radar__grid', points: pts }));
+  const pts = (fs) => fs.map((f, i) => pt(i, f).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const svg = svgEl('svg', { class: 'style-radar', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': title || t('style.title') });
+  for (const ring of [0.25, 0.5, 0.75, 1]) {
+    svg.appendChild(svgEl('polygon', { class: `style-radar__grid${ring === 1 ? ' is-rim' : ''}`, points: pts(PLAY_STYLE_AXES.map(() => ring)) }));
   }
   PLAY_STYLE_AXES.forEach((axis, i) => {
-    const [x2, y2] = pt(i, 1.0);
-    svg.appendChild(svgEl('line', { class: 'style-radar__spoke', x1: cx, y1: cy, x2: x2.toFixed(1), y2: y2.toFixed(1) }));
-    const [lx, ly] = pt(i, 1.22);
-    const isCenter = Math.abs(lx - cx) < 12;
-    const lbl = svgEl('text', {
+    const [x, y] = pt(i, 1);
+    svg.appendChild(svgEl('line', { class: 'style-radar__spoke', x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1) }));
+    const [lx, ly] = pt(i, 1.1);
+    const centred = Math.abs(lx - cx) < 1;
+    const label = svgEl('text', {
       class: 'style-radar__label',
-      x: (isCenter ? cx : lx + (lx > cx ? 4 : -4)).toFixed(1),
-      y: (isCenter ? (ly < cy ? ly - 2 : ly + 8) : ly + 3.5).toFixed(1),
-      'text-anchor': isCenter ? 'middle' : lx > cx ? 'start' : 'end',
+      x: (centred ? cx : lx + (lx > cx ? 5 : -5)).toFixed(1),
+      y: (centred ? (ly < cy ? ly - 3 : ly + 11) : ly + 4).toFixed(1),
+      'text-anchor': centred ? 'middle' : lx > cx ? 'start' : 'end',
     });
-    lbl.textContent = t(axis.label);
-    svg.appendChild(lbl);
+    label.textContent = t(axis.label);
+    svg.appendChild(label);
   });
-
+  // The league average is the middle ring by construction: drawn dashed, it is the reference line.
   if (leagueAvg) {
-    const avgPts = PLAY_STYLE_AXES.map((axis, i) => pt(i, styleAxisNorm(leagueAvg[axis.key], bounds?.[axis.key], axis.invert)).map((v) => v.toFixed(1)).join(',')).join(' ');
-    svg.appendChild(svgEl('polygon', { class: 'style-radar__avg', points: avgPts }));
+    svg.appendChild(svgEl('polygon', { class: 'style-radar__avg', points: pts(PLAY_STYLE_AXES.map((axis) => stylePos(leagueAvg[axis.key], axis, scale) ?? 0.5)) }));
   }
-
-  const drawPoly = (style, color, cls) => {
-    if (!style) return;
-    const pts = PLAY_STYLE_AXES.map((axis, i) => pt(i, styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert)).map((v) => v.toFixed(1)).join(',')).join(' ');
-    svg.appendChild(svgEl('polygon', {
-      class: `style-radar__poly ${cls}`,
-      points: pts,
-      style: `fill: ${color}; stroke: ${color}`,
-    }));
+  const drawSide = (style, color, cls, name) => {
+    const fs = PLAY_STYLE_AXES.map((axis) => stylePos(style[axis.key], axis, scale) ?? 0.06);
+    svg.appendChild(svgEl('polygon', { class: `style-radar__poly ${cls}`, points: pts(fs), style: `fill: ${color}; stroke: ${color}` }));
     PLAY_STYLE_AXES.forEach((axis, i) => {
-      const [px, py] = pt(i, styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert));
-      svg.appendChild(svgEl('circle', {
-        class: 'style-radar__dot',
-        cx: px.toFixed(1),
-        cy: py.toFixed(1),
-        r: 3.2,
-        style: `fill: ${color}`,
-      }));
+      const [x, y] = pt(i, fs[i]);
+      const dot = svgEl('circle', { class: 'style-radar__dot', cx: x.toFixed(1), cy: y.toFixed(1), r: 3.4, style: `fill: ${color}` });
+      const v = style[axis.key];
+      const rank = style.ranks?.[axis.key];
+      if (v != null && typeof attachTip === 'function') {
+        attachTip(dot, `<b>${esc(name)}</b> · ${esc(t(axis.label))}<br>${esc(axis.fmt(v))}${rank != null ? ` · ${esc(t('style.rank', { n: rank }))}` : ''}`);
+      }
+      svg.appendChild(dot);
     });
   };
+  if (bStyle) drawSide(bStyle, bDot, 'style-radar__poly--b', bName);
+  drawSide(aStyle, aDot, 'style-radar__poly--a', aName);
+  card.appendChild(svg);
 
-  drawPoly(bStyle, bColor, 'style-radar__poly--b');
-  drawPoly(aStyle, aColor, 'style-radar__poly--a');
-  wrap.appendChild(svg);
-
-  // Legend
+  // The key: who is which colour, and the dashed average.
   const legend = el('div', 'style-legend');
-  const legItem = (label, color, dashed = false) => {
+  const item = (label, color, dashed = false) => {
     const span = el('span', 'style-legend__item');
-    const sw = el('i', dashed ? 'style-legend__swatch is-dashed' : 'style-legend__swatch');
+    const sw = el('i', `style-legend__swatch${dashed ? ' is-dashed' : ''}`);
     sw.style.setProperty('--swatch', color);
     span.append(sw, document.createTextNode(label));
-    return span;
+    legend.appendChild(span);
   };
-  legend.appendChild(legItem(aName, aColor));
-  if (bStyle && bName) legend.appendChild(legItem(bName, bColor));
-  if (leagueAvg) legend.appendChild(legItem(t('style.leagueAvg'), 'var(--ink-faint)', true));
-  wrap.appendChild(legend);
+  if (aName) item(aName, aDot);
+  if (bStyle && bName) item(bName, bDot);
+  if (leagueAvg) item(t('style.leagueAvg'), 'var(--ink-faint)', true);
+  card.appendChild(legend);
 
-  // Compact 6-row breakdown table
-  const table = el('div', 'style-rows');
+  // The numbers behind it, folded: the technical names and units live here only.
+  const more = el('details', 'style-numbers');
+  more.appendChild(el('summary', '', t('style.numbers')));
+  const table = el('div', 'style-numbers__rows');
   for (const axis of PLAY_STYLE_AXES) {
-    const row = el('div', 'style-row');
-    const aVal = aStyle[axis.key];
-    const aRank = aStyle.ranks?.[axis.key];
-    const left = el('span', 'style-row__val style-row__val--a');
-    left.textContent = aVal != null ? axis.fmt(aVal) : '–';
-    if (aRank != null) left.appendChild(el('em', 'style-row__rank', `#${aRank}`));
-
-    const mid = el('span', 'style-row__label', t(axis.label));
-    row.append(left, mid);
-
-    if (bStyle) {
-      const bVal = bStyle[axis.key];
-      const bRank = bStyle.ranks?.[axis.key];
-      const right = el('span', 'style-row__val style-row__val--b');
-      if (bRank != null) right.appendChild(el('em', 'style-row__rank', `#${bRank}`));
-      right.appendChild(document.createTextNode(bVal != null ? axis.fmt(bVal) : '–'));
-      row.appendChild(right);
-    } else if (leagueAvg) {
-      const avgVal = leagueAvg[axis.key];
-      const right = el('span', 'style-row__val style-row__val--avg', avgVal != null ? axis.fmt(avgVal) : '–');
-      row.appendChild(right);
-    }
-    // The radar's scale as a bar under each row, read without the numbers: one club against the
-    // league-average tick, or two clubs from the middle with the one further along bright.
-    const norm = (style) => (style?.[axis.key] != null ? styleAxisNorm(style[axis.key], bounds?.[axis.key], axis.invert) : null);
-    const aN = norm(aStyle);
-    if (bStyle) {
-      const bN = norm(bStyle);
-      if (aN != null && bN != null) {
-        if (aN !== bN) row.classList.add(aN > bN ? 'lead-h' : 'lead-a');
-        const bars = el('div', 'mstats-bars style-row__bars');
-        for (const [side, v] of [['h', aN], ['a', bN]]) {
-          const track = el('span', `mstats-track is-${side}`);
-          const fill = el('i');
-          fill.style.width = `${(v * 100).toFixed(1)}%`;
-          track.appendChild(fill);
-          bars.appendChild(track);
-        }
-        row.appendChild(bars);
-      }
-    } else if (aN != null) {
-      const bar = el('div', 'style-row__bar');
-      const fill = el('i');
-      fill.style.width = `${(aN * 100).toFixed(1)}%`;
-      bar.appendChild(fill);
-      const avgN = leagueAvg?.[axis.key] != null ? styleAxisNorm(leagueAvg[axis.key], bounds?.[axis.key], axis.invert) : null;
-      if (avgN != null) {
-        const tick = el('b', 'style-row__avg-tick');
-        tick.style.left = `${(avgN * 100).toFixed(1)}%`;
-        bar.appendChild(tick);
-      }
-      row.appendChild(bar);
-    }
+    const row = el('div', 'style-numbers__row');
+    const val = (style) => {
+      const cell = el('span', 'style-numbers__val', style?.[axis.key] != null ? axis.fmt(style[axis.key]) : '–');
+      const rank = style?.ranks?.[axis.key];
+      if (rank != null) cell.appendChild(el('em', '', t('style.rank', { n: rank })));
+      return cell;
+    };
+    row.append(val(aStyle), el('span', 'style-numbers__label', t(axis.label)));
+    if (bStyle) row.appendChild(val(bStyle));
+    else if (leagueAvg) row.appendChild(el('span', 'style-numbers__val is-avg', leagueAvg[axis.key] != null ? axis.fmt(leagueAvg[axis.key]) : '–'));
     table.appendChild(row);
   }
-
-  const body = el('div', 'style-body');
-  body.append(wrap, table);
-  card.appendChild(body);
+  more.appendChild(table);
+  card.appendChild(more);
   return card;
 }
 
@@ -215,12 +190,17 @@ function renderMomentumWave(momentum, {
   events = null,
 } = {}) {
   if (!Array.isArray(momentum) || !momentum.length) return null;
-  const card = matchCard(t('match.flow.momentum'), t('match.flow.momentumNote'));
+  const card = matchCard(t('match.flow.momentum'), '');
   card.classList.add('momentum-card');
+  homeColor = styleDotColor(homeColor, 'var(--home)');
+  awayColor = styleDotColor(awayColor, 'var(--away)');
+  if (homeColor === awayColor) awayColor = 'var(--away)';
 
-  const W = 560;
-  const H = 148;
-  const pad = { top: 20, right: 10, bottom: 24, left: 10 };
+  // Drawn about as wide as it shows, so marks keep their size: narrower on phones.
+  const narrow = typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+  const W = narrow ? 440 : 660;
+  const H = 168;
+  const pad = { top: 26, right: 10, bottom: 26, left: 10 };
   const pw = W - pad.left - pad.right;
   const midY = pad.top + (H - pad.top - pad.bottom) / 2;
   const halfH = (H - pad.top - pad.bottom) / 2 - 4;
@@ -232,26 +212,44 @@ function renderMomentumWave(momentum, {
   const htX = xOf(45);
   svg.appendChild(svgEl('line', { class: 'momentum-ht', x1: htX, x2: htX, y1: pad.top, y2: H - pad.bottom }));
 
-  const barW = Math.max(2.2, (pw / Math.max(momentum.length, 90)) * 0.78);
-  for (const [m, val] of momentum) {
-    if (!val) continue;
-    const h = Math.max(2, (Math.min(100, Math.abs(val)) / 100) * halfH);
-    const x = xOf(m) - barW / 2;
-    const y = val > 0 ? midY - h : midY;
-    const rect = svgEl('rect', {
-      class: 'momentum-bar',
-      x: x.toFixed(1),
-      y: y.toFixed(1),
-      width: barW.toFixed(1),
-      height: h.toFixed(1),
-      rx: 1,
-      style: `fill: ${val > 0 ? homeColor : awayColor}`,
-    });
-    if (typeof attachTip === 'function') {
-      const side = val > 0 ? homeName : awayName;
-      attachTip(rect, `<b>${Math.round(m)}'</b> · ${esc(side)} (${Math.abs(Math.round(val))})`);
+  // One smooth line through the minutes, filled to the middle: above it in the home colour,
+  // below in the away colour (the same path, clipped to each half).
+  const pts = [...momentum]
+    .filter(([m]) => Number.isFinite(Number(m)))
+    .sort((p, q) => p[0] - q[0])
+    .map(([m, v]) => [xOf(m), midY - (Math.max(-100, Math.min(100, Number(v) || 0)) / 100) * halfH]);
+  if (pts.length > 1) {
+    let d = `M${pts[0][0].toFixed(1)},${midY.toFixed(1)} L${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+      const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+      d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
     }
-    svg.appendChild(rect);
+    d += ` L${pts[pts.length - 1][0].toFixed(1)},${midY.toFixed(1)} Z`;
+    const uid = `mw${Math.random().toString(36).slice(2, 8)}`;
+    const defs = svgEl('defs', {});
+    const clipTop = svgEl('clipPath', { id: `${uid}t` });
+    clipTop.appendChild(svgEl('rect', { x: 0, y: 0, width: W, height: midY }));
+    const clipBot = svgEl('clipPath', { id: `${uid}b` });
+    clipBot.appendChild(svgEl('rect', { x: 0, y: midY, width: W, height: H - midY }));
+    defs.append(clipTop, clipBot);
+    svg.appendChild(defs);
+    svg.appendChild(svgEl('path', { class: 'momentum-area', d, 'clip-path': `url(#${uid}t)`, style: `fill: ${homeColor}` }));
+    svg.appendChild(svgEl('path', { class: 'momentum-area', d, 'clip-path': `url(#${uid}b)`, style: `fill: ${awayColor}` }));
+  }
+  // Invisible minute strips carry the tooltips.
+  if (typeof attachTip === 'function') {
+    const stripW = pw / Math.max(momentum.length, 1);
+    for (const [m, val] of momentum) {
+      if (!val) continue;
+      const hit = svgEl('rect', { class: 'momentum-hit', x: (xOf(m) - stripW / 2).toFixed(1), y: pad.top, width: stripW.toFixed(1), height: H - pad.top - pad.bottom });
+      attachTip(hit, `<b>${Math.round(m)}'</b> · ${esc(val > 0 ? homeName : awayName)}`);
+      svg.appendChild(hit);
+    }
   }
 
   // Goals and red cards from the lineup events, on each side's edge: home above, away below.
@@ -261,16 +259,16 @@ function renderMomentumWave(momentum, {
     for (const e of marks) {
       const x = xOf(_minuteValue(e.min));
       let lane = 0;
-      while (placed[e.side].some((u) => u.lane === lane && Math.abs(u.x - x) < 15)) lane += 1;
+      while (placed[e.side].some((u) => u.lane === lane && Math.abs(u.x - x) < 22)) lane += 1;
       placed[e.side].push({ x, lane });
-      const y = e.side === 'home' ? pad.top - 9 + lane * 15 : H - pad.bottom + 9 - lane * 15;
+      const y = e.side === 'home' ? pad.top - 13 + lane * 21 : H - pad.bottom + 13 - lane * 21;
       const color = e.side === 'home' ? homeColor : awayColor;
       const g = svgEl('g', { class: `momentum-event is-${e.kind}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})` });
       if (_isGoal(e)) {
         // The ball icon used everywhere else, on a disc in the side's colour.
-        g.appendChild(svgEl('circle', { r: 7.5, style: `fill: ${color}` }));
+        g.appendChild(svgEl('circle', { r: 10, style: `fill: ${color}` }));
         const ball = _lineupIcon('goal');
-        for (const [k, v] of Object.entries({ x: -6, y: -6, width: 12, height: 12 })) ball.setAttribute(k, v);
+        for (const [k, v] of Object.entries({ x: -8, y: -8, width: 16, height: 16 })) ball.setAttribute(k, v);
         ball.style.color = kitInk(color);
         g.appendChild(ball);
       } else {
@@ -304,13 +302,11 @@ function renderMomentumWave(momentum, {
     svg.appendChild(dot);
   }
 
-  for (const [m, lbl] of [[0, "0'"], [45, 'HT'], [90, "90'"]]) {
-    const tx = svgEl('text', { class: 'momentum-tick', x: xOf(m).toFixed(1), y: H - 4, 'text-anchor': m === 0 ? 'start' : m === 90 ? 'end' : 'middle' });
-    tx.textContent = lbl;
-    svg.appendChild(tx);
-  }
-
   card.appendChild(svg);
+  // The minute axis as text under the chart, so it reads the same size on every screen.
+  const axis = el('div', 'momentum-axis');
+  axis.append(el('span', '', "0'"), el('span', '', t('match.flow.ht')), el('span', '', "90'"));
+  card.appendChild(axis);
   const leg = el('div', 'style-legend');
   const mk = (name, color) => {
     const s = el('span', 'style-legend__item');
@@ -331,8 +327,35 @@ function renderShotMap(shots, {
   awayColor = 'var(--away)',
 } = {}) {
   if (!Array.isArray(shots) || !shots.length) return null;
-  const card = matchCard(t('match.flow.shotMap'), t('match.flow.shotMapNote'));
+  const card = matchCard(t('match.flow.shotMap'), '');
   card.classList.add('shotmap-card');
+  homeColor = styleDotColor(homeColor, 'var(--home)');
+  awayColor = styleDotColor(awayColor, 'var(--away)');
+  if (homeColor === awayColor) awayColor = 'var(--away)';
+
+  // Each side's shots in two numbers first: how many, and their chance quality.
+  const tally = [0, 1].map((side) => {
+    const mine = shots.filter((x) => x[1] === side);
+    return {
+      n: mine.length,
+      xg: mine.reduce((acc, x) => acc + (Number(x[4]) || 0), 0),
+    };
+  });
+  const sum = el('div', 'shotmap-sum');
+  for (const [side, name, color] of [[0, homeName, homeColor], [1, awayName, awayColor]]) {
+    const col = el('div', `shotmap-sum__side is-${side ? 'a' : 'h'}`);
+    col.style.setProperty('--c', color);
+    col.appendChild(el('span', 'shotmap-sum__name', name));
+    const figs = el('div', 'shotmap-sum__figs');
+    for (const [v, label] of [[tally[side].n, t('match.flow.shots')], [tally[side].xg.toFixed(1), 'xG']]) {
+      const f = el('span', 'shotmap-sum__fig');
+      f.append(el('b', '', String(v)), el('small', '', label));
+      figs.appendChild(f);
+    }
+    col.appendChild(figs);
+    sum.appendChild(col);
+  }
+  card.appendChild(sum);
 
   // 105 x 68 pitch scaled 4x -> 420 x 272 with 12px margin
   const S = 4;
@@ -388,10 +411,20 @@ function renderShotMap(shots, {
   const foot = el('div', 'shotmap-foot');
   foot.append(
     el('span', 'shotmap-foot__dir', `← ${awayName}`),
-    el('span', 'shotmap-foot__key', t('match.flow.shotLegend')),
     el('span', 'shotmap-foot__dir', `${homeName} →`),
   );
   card.appendChild(foot);
+  // The key as marks, not a sentence: dot size is the chance (xG), a ring is a goal.
+  const key = el('p', 'shotmap-key');
+  const item = (marks, label) => {
+    const span = el('span', 'shotmap-key__item');
+    for (const m of marks) span.appendChild(el('i', `shotmap-key__dot ${m}`));
+    span.appendChild(document.createTextNode(label));
+    key.appendChild(span);
+  };
+  item(['is-s', 'is-l'], 'xG');
+  item(['is-goal'], t('match.flow.goal'));
+  card.appendChild(key);
   return card;
 }
 
@@ -417,10 +450,7 @@ function renderMatchStatsCard(stats, advanced, {
     push('shots', t('match.stats.saves'), stats.saves, int);
   }
   if (advanced) {
-    push('play', t('style.axis.fieldTilt'), advanced.field_tilt, (v) => `${Number(v).toFixed(1)} %`);
-    push('model', t('style.axis.threat'), advanced.xt, (v) => Number(v).toFixed(2));
-    push('model', 'VAEP', advanced.vaep, (v) => Number(v).toFixed(2));
-    push('model', t('style.axis.pressing'), advanced.ppda, (v) => `${Number(v).toFixed(1)} PPDA`, true);
+    push('play', t('match.stats.fieldTilt'), advanced.field_tilt, (v) => `${Math.round(v)} %`);
   }
   if (!Object.values(groups).some((g) => g.length)) return null;
 
@@ -433,8 +463,25 @@ function renderMatchStatsCard(stats, advanced, {
   // A white or pale kit vanishes as a bar on a light card: such a side's bars go slate instead.
   card.style.setProperty('--home-bar', kitInk(homeColor) === '#ffffff' ? homeColor : '#94a3b8');
   card.style.setProperty('--away-bar', kitInk(awayColor) === '#ffffff' ? awayColor : '#94a3b8');
+  // Possession first, as one wide bar with each side's share inside it.
+  const poss = stats?.possession;
+  const hasPoss = poss && poss[0] != null && poss[1] != null;
+  if (hasPoss) {
+    const box = el('div', 'mstats-poss');
+    box.appendChild(el('span', 'mstats-poss__label', t('match.stats.possession')));
+    const bar = el('div', 'mstats-poss__bar');
+    const h = el('span', 'is-h', `${Math.round(poss[0])}%`);
+    const a = el('span', 'is-a', `${Math.round(poss[1])}%`);
+    h.style.flexGrow = String(Math.max(1, Number(poss[0])));
+    a.style.flexGrow = String(Math.max(1, Number(poss[1])));
+    bar.append(h, a);
+    box.appendChild(bar);
+    card.appendChild(box);
+  }
+  const shownBig = new Set(hasPoss ? [t('match.stats.possession')] : []);
   const wrap = el('div', 'mstats-groups');
-  for (const [key, rows] of Object.entries(groups)) {
+  for (const [key, all] of Object.entries(groups)) {
+    const rows = all.filter((r) => !shownBig.has(r.label));
     if (!rows.length) continue;
     const box = el('div', 'mstats-group');
     box.appendChild(el('h4', 'mstats-group__title', t(`match.stats.group.${key}`)));
@@ -448,30 +495,7 @@ function renderMatchStatsCard(stats, advanced, {
         el('span', `mstats-row__val is-a${lead === 'a' ? ' is-lead' : ''}`, r.fmt(r.a)),
       );
       item.appendChild(top);
-      const hPos = Math.max(0, r.h);
-      const aPos = Math.max(0, r.a);
-      const sum = hPos + aPos;
-      // A lower PPDA is the better press: the bars show each side's share of the better value.
-      const hShare = sum > 0 ? (r.invert ? aPos : hPos) / sum : 0.5;
-      if (key === 'play' && r.label === t('match.stats.possession')) {
-        // Possession splits one whole: one bar, as both sites draw it.
-        const bar = el('div', 'mstats-split');
-        const bh = el('i', 'is-h');
-        bh.style.width = `${(hShare * 100).toFixed(1)}%`;
-        bar.append(bh, el('i', 'is-a'));
-        item.appendChild(bar);
-      } else {
-        // Each side grows from the middle on its own track; the leader is bright, the other dimmed.
-        const bars = el('div', 'mstats-bars');
-        for (const [side, share] of [['h', hShare], ['a', 1 - hShare]]) {
-          const track = el('span', `mstats-track is-${side}`);
-          const fill = el('i');
-          fill.style.width = `${(share * 100).toFixed(1)}%`;
-          track.appendChild(fill);
-          bars.appendChild(track);
-        }
-        item.appendChild(bars);
-      }
+      // No bar under each row: the leader's figure is marked, and the possession bar carries the one picture.
       box.appendChild(item);
     }
     wrap.appendChild(box);
@@ -556,8 +580,9 @@ function formationPositions(starters, formation, side = 'home') {
   return starters.map((player, i) => {
     const { d, u } = norm[i];
     const hx = isHome ? 6.5 + d * 38 : 93.5 - d * 38;
-    const hy = isHome ? 9 + (1 - u) * 82 : 9 + u * 82;
-    const vx = isHome ? 9 + u * 82 : 9 + (1 - u) * 82;
+    // Kept off the touchlines, so a wing-back's marker and its pill stay on the pitch.
+    const hy = isHome ? 13 + (1 - u) * 74 : 13 + u * 74;
+    const vx = isHome ? 12 + u * 76 : 12 + (1 - u) * 76;
     const vy = isHome ? 6.5 + d * 38 : 93.5 - d * 38;
     return { player, hx, hy, vx, vy };
   });
@@ -912,11 +937,7 @@ function renderLineupPitch(lineup, {
   const buildSideHead = (sideKey, name, color, teamId, elo) => {
     const sd = lineup[sideKey] || {};
     const box = el('div', `lineup-pitch__side lineup-pitch__side--${sideKey}`);
-    if (elo != null) {
-      const eloPill = el('span', 'lineup-pitch__elo', String(elo));
-      eloPill.title = `Elo ${elo}`;
-      box.appendChild(eloPill);
-    }
+    // The rating is in the match header already; the pitch head names the side, its shape and its average.
     if (teamId && typeof teamLogo === 'function') {
       box.appendChild(teamLogo(teamId, name));
     } else {
@@ -954,7 +975,7 @@ function renderLineupPitch(lineup, {
   const pillRefs = [];
   const modes = [
     ['rating', t('match.lineups.modeRating')],
-    ['vaep', 'VAEP'],
+    ['vaep', t('match.lineups.modeImpact')],
     ['xg', 'xG'],
   ];
   for (const [key, label] of modes) {
@@ -1008,7 +1029,7 @@ function renderLineupPitch(lineup, {
       const offAt = lineupOffMinute(player);
       if (offAt != null) {
         const subOff = el('span', 'pitch-player__suboff');
-        subOff.append(_lineupIcon('subOut'), el('span', '', `${offAt}'`));
+        subOff.appendChild(_lineupIcon('subOut'));
         node.appendChild(subOff);
       }
 
@@ -1045,7 +1066,7 @@ function renderLineupPitch(lineup, {
         const adv = [];
         if (xg != null && xg > 0) adv.push(`${Number(xg).toFixed(2)} xG`);
         if (xa != null && xa > 0) adv.push(`${Number(xa).toFixed(2)} xA`);
-        if (vaep != null) adv.push(`${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)} VAEP`);
+        if (vaep != null) adv.push(`${t('match.lineups.modeImpact')} ${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}`);
         const numPrefix = shirt != null ? `#${esc(String(shirt))} ` : '';
         attachTip(
           item,
@@ -1096,9 +1117,7 @@ function playerDerivedStats(p) {
 // Percentile metrics for the season card, by role.
 const SEASON_METRICS = {
   out: [
-    ['composite', 'players.col.impact', 'sign'],
-    ['vaep90', 'VAEP/90', 'sign'],
-    ['xt90', 'xT/90', 'f2'],
+    ['rating', 'players.col.rating', 'f2'],
     ['kp90', 'players.col.kp90', 'f2'],
     ['sh90', 'players.col.sh90', 'f2'],
     ['drb90', 'players.col.drb90', 'f2'],
@@ -1109,7 +1128,7 @@ const SEASON_METRICS = {
     ['aerPct', 'players.col.aerPct', 'pct'],
   ],
   gk: [
-    ['composite', 'players.col.impact', 'sign'],
+    ['rating', 'players.col.rating', 'f2'],
     ['gpr', 'players.col.gpr', 'sign'],
     ['savePct', 'players.col.savePct', 'pct'],
     ['sav90', 'players.col.sav90', 'f2'],
@@ -1188,7 +1207,7 @@ function openPlayerSeasonModal(player, players, { clubName = '' } = {}) {
   closeBtn.addEventListener('click', close);
   const actions = el('div', 'player-modal__actions');
   actions.appendChild(closeBtn);
-  head.append(ident, actions);
+  head.append(actions, ident);
   dialog.appendChild(head);
 
   const chips = el('div', 'season-chips');
@@ -1222,8 +1241,30 @@ function openPlayerSeasonModal(player, players, { clubName = '' } = {}) {
 
   const rows = seasonPercentileRows(player, players);
   if (rows.length) {
+    const label = (r) => (r.label.includes('.') ? t(r.label) : r.label);
+    // Strengths and weaknesses in words first: top fifth and bottom fifth of the role.
+    const good = rows.filter((r) => r.pct >= 80).sort((x, y) => y.pct - x.pct).slice(0, 3);
+    const weak = rows.filter((r) => r.pct <= 20).sort((x, y) => x.pct - y.pct).slice(0, 2);
+    if (good.length || weak.length) {
+      const sw = el('div', 'season-strengths');
+      sw.appendChild(el('div', 'player-modal__shots-head', t(player.is_gk ? 'players.season.vsGk' : 'players.season.vsOut', { n: SEASON_MIN_MINS })));
+      const list = el('div', 'season-strengths__list');
+      for (const r of good) {
+        const c = el('span', 'season-strength is-good');
+        c.append(el('b', '', t('players.season.top', { n: Math.max(1, 100 - r.pct) })), document.createTextNode(` ${label(r)}`));
+        list.appendChild(c);
+      }
+      for (const r of weak) {
+        const c = el('span', 'season-strength is-weak');
+        c.append(el('b', '', t('players.season.bottom', { n: Math.max(1, r.pct) })), document.createTextNode(` ${label(r)}`));
+        list.appendChild(c);
+      }
+      sw.appendChild(list);
+      dialog.appendChild(sw);
+    }
+    const fold = el('details', 'player-modal__more');
+    fold.appendChild(el('summary', '', t('players.season.allBars')));
     const box = el('div', 'season-pct');
-    box.appendChild(el('div', 'player-modal__shots-head', t(player.is_gk ? 'players.season.vsGk' : 'players.season.vsOut', { n: SEASON_MIN_MINS })));
     for (const r of rows) {
       const line = el('div', `season-pct__row ${_pctTier(r.pct)}`);
       const bar = el('span', 'season-pct__bar');
@@ -1231,7 +1272,7 @@ function openPlayerSeasonModal(player, players, { clubName = '' } = {}) {
       fill.style.width = `${Math.max(3, r.pct)}%`;
       bar.appendChild(fill);
       line.append(
-        el('span', 'season-pct__label', r.label.includes('.') ? t(r.label) : r.label),
+        el('span', 'season-pct__label', label(r)),
         bar,
         el('span', 'season-pct__val', _fmtSeason(r.value, r.kind)),
         el('span', 'season-pct__num', String(r.pct)),
@@ -1239,7 +1280,8 @@ function openPlayerSeasonModal(player, players, { clubName = '' } = {}) {
       line.title = t('players.season.pctTip', { pct: r.pct });
       box.appendChild(line);
     }
-    dialog.appendChild(box);
+    fold.appendChild(box);
+    dialog.appendChild(fold);
     if (player.mins < SEASON_MIN_MINS) dialog.appendChild(el('p', 'player-modal__events', t('players.season.fewMins', { n: SEASON_MIN_MINS })));
   }
   document.body.appendChild(backdrop);
@@ -1482,13 +1524,14 @@ function openPlayerMatchModal(players, startIndex, shots = [], nameIndex = new M
     }
     const titleBox = el('div', 'player-modal__titlebox');
     const nameRow = el('div', 'player-modal__namerow');
-    if (shirt != null) nameRow.appendChild(el('span', 'player-modal__num', `#${shirt}`));
     nameRow.appendChild(el('strong', 'player-modal__name', name || '–'));
     titleBox.appendChild(nameRow);
     const posCode = playerPosCode(posId);
     const subBits = [
       entry.sideName,
-      posCode ? t(`match.lineups.pos.${posCode}`) : null,
+      shirt != null ? t('match.lineups.shirt', { n: shirt }) : null,
+      posCode ? t(`match.lineups.posLong.${posCode}`) : null,
+      mins != null && mins > 0 ? `${mins} min` : null,
       lineupExt(entry.row).c ? t('match.lineups.captain') : null,
     ].filter(Boolean);
     titleBox.appendChild(el('span', 'player-modal__sub', subBits.join(' · ')));
@@ -1503,40 +1546,50 @@ function openPlayerMatchModal(players, startIndex, shots = [], nameIndex = new M
 
     const navWrap = el('div', 'player-modal__actions');
     navWrap.append(navLeft, navRight, closeBtn);
-    head.append(ident, navWrap);
+    head.append(navWrap, ident);
     dialog.appendChild(head);
 
+    const evLine = playerEventLine(entry.row, nameIndex);
+    if (evLine) dialog.appendChild(el('p', 'player-modal__events', evLine));
+    const bests = playerMatchBests(players.map((p) => p.row), idx);
+    const bestKeys = new Set(bests.map((x) => x.key));
+    const statLabel = (key) => (key === 'vaep' ? t('match.lineups.modeImpact') : key === 'xg' ? 'xG' : key === 'shots' ? t('match.lineups.stat.shotsAll') : t(`match.lineups.stat.${key}`));
+    if (bests.length) {
+      const strip = el('div', 'match-best');
+      strip.setAttribute('aria-label', t('match.lineups.best'));
+      for (const x of bests) {
+        const pill = el('span', 'match-best__pill');
+        pill.append(_lineupIcon('star'), document.createTextNode(t(x.joint ? 'match.lineups.mostJoint' : 'match.lineups.most', { stat: statLabel(x.key).toLowerCase() })));
+        strip.appendChild(pill);
+      }
+      dialog.appendChild(strip);
+    }
+
+    // The few numbers that tell this player's match, large; the rest folded below.
+    const nums = playerKeyNumbers(entry.row, 4);
+    if (nums.length) {
+      const strip = el('div', 'motm-hero__nums player-modal__keynums');
+      for (const n of nums) {
+        const cell = el('div', 'motm-hero__num');
+        cell.append(el('strong', '', n.text), el('span', '', n.label));
+        strip.appendChild(cell);
+      }
+      dialog.appendChild(strip);
+    }
+
+    const more = el('details', 'player-modal__more');
+    more.appendChild(el('summary', '', t('match.lineups.allStats')));
     const statsGrid = el('div', 'player-modal__stats');
     const addStat = (label, val) => {
       const tile = el('div', 'player-modal__stat');
       tile.append(el('span', 'player-modal__stat-label', label), el('strong', 'player-modal__stat-val', val));
       statsGrid.appendChild(tile);
     };
-    addStat(t('match.lineups.minutes'), mins != null ? `${mins}'` : '–');
-    if (goals > 0) addStat(t('match.lineups.goals'), String(goals));
-    if (assists > 0) addStat(t('match.lineups.assists'), String(assists));
-    if (xg > 0) addStat('xG', Number(xg).toFixed(2));
-    if (xa > 0) addStat('xA', Number(xa).toFixed(2));
-    addStat('VAEP', vaep != null ? `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}` : '–');
-    addStat('xT', xt != null ? `${xt >= 0 ? '+' : ''}${Number(xt).toFixed(2)}` : '–');
-    const evLine = playerEventLine(entry.row, nameIndex);
-    if (evLine) dialog.appendChild(el('p', 'player-modal__events', evLine));
-    const bests = playerMatchBests(players.map((p) => p.row), idx);
-    const bestKeys = new Set(bests.map((x) => x.key));
-    if (bests.length) {
-      const strip = el('div', 'match-best');
-      strip.setAttribute('aria-label', t('match.lineups.best'));
-      for (const x of bests) {
-        const pill = el('span', 'match-best__pill');
-        const label = x.key === 'vaep' ? 'VAEP' : x.key === 'xg' ? 'xG' : x.key === 'shots' ? t('match.lineups.stat.shotsAll') : t(`match.lineups.stat.${x.key}`);
-        const shown = x.key === 'vaep' ? `+${x.value.toFixed(2)}` : x.key === 'xg' ? x.value.toFixed(2) : String(x.value);
-        pill.append(el('b', 'match-best__rank', x.joint ? '=1' : '1'), document.createTextNode(` ${label} `), el('strong', '', shown));
-        pill.title = t(x.joint ? 'match.lineups.bestJoint' : 'match.lineups.best');
-        strip.appendChild(pill);
-      }
-      dialog.appendChild(strip);
-    }
-    dialog.appendChild(statsGrid);
+    if (xg > 0) addStat(t('match.lineups.xgLong'), Number(xg).toFixed(2));
+    if (xa > 0) addStat(t('match.lineups.xaLong'), Number(xa).toFixed(2));
+    if (vaep != null) addStat(t('match.lineups.modeImpact'), `${vaep >= 0 ? '+' : ''}${Number(vaep).toFixed(2)}`);
+    if (xt != null) addStat(t('match.lineups.xtLong'), `${xt >= 0 ? '+' : ''}${Number(xt).toFixed(2)}`);
+    if (statsGrid.childNodes.length) more.appendChild(statsGrid);
 
     const groups = playerMatchStatGroups(entry.row);
     if (groups.length) {
@@ -1561,13 +1614,14 @@ function openPlayerMatchModal(players, startIndex, shots = [], nameIndex = new M
         box.appendChild(grid);
         gWrap.appendChild(box);
       }
-      dialog.appendChild(gWrap);
+      more.appendChild(gWrap);
     }
+    if (more.childNodes.length > 1) dialog.appendChild(more);
 
     const pShots = shotsForPlayer(shots, entry.sideKey, name);
     if (pShots.length) {
       const sSec = el('div', 'player-modal__shots');
-      sSec.appendChild(el('div', 'player-modal__shots-head', `${t('match.lineups.shots')} · xG`));
+      sSec.appendChild(el('div', 'player-modal__shots-head', t('match.lineups.shots')));
       const list = el('div', 'player-modal__shots-list');
       for (const s of pShots) {
         const [min, , , , sxg, sxgot, sgoal, sog, sonTarget] = s;
@@ -1618,7 +1672,6 @@ function renderLineupsPanel(lineup, {
     }
   }
   const byRating = [...allPlayers].filter((x) => x.row[4] != null).sort((a, b) => b.row[4] - a.row[4]);
-  const byVaep = [...allPlayers].filter((x) => x.row[10] != null).sort((a, b) => b.row[10] - a.row[10]);
   const motmId = byRating[0]?.row?.[0] || null;
 
   // Ordered active players (starters + used subs) for click-a-player modal navigation
@@ -1640,42 +1693,52 @@ function renderLineupsPanel(lineup, {
     if (idx != null) openPlayerMatchModal(activePlayers, idx, shots, nameOf);
   };
 
-  // 1. Pitch Card
+  // 1. Best on the pitch: who, how good, and what they did, before the pitch itself.
+  if (byRating.length) {
+    const top = byRating[0];
+    const hero = el('div', 'match-card motm-hero is-clickable');
+    hero.setAttribute('role', 'button');
+    hero.tabIndex = 0;
+    hero.style.setProperty('--kit-bg', top.color);
+    hero.style.setProperty('--kit-fg', kitInk(top.color));
+    const shirt = el('span', 'motm-hero__shirt', top.row[3] != null ? String(top.row[3]) : '');
+    const who = el('div', 'motm-hero__who');
+    who.append(
+      el('span', 'motm-hero__label', t(byRating[1] && byRating[1].row[4] === top.row[4] ? 'match.lineups.bestJoint' : 'match.lineups.motm')),
+      el('strong', 'motm-hero__name', top.row[1] || '–'),
+    );
+    const team = el('span', 'motm-hero__team');
+    const crest = top.teamId && typeof teamLogo === 'function' ? teamLogo(top.teamId, top.sideName, true) : null;
+    if (crest) team.appendChild(crest);
+    team.appendChild(document.createTextNode(top.sideName));
+    who.appendChild(team);
+    const rating = el('span', `motm-hero__rating ${lineupRatingClass(top.row[4])}`);
+    rating.append(document.createTextNode(Number(top.row[4]).toFixed(1)), _lineupIcon('star'));
+    const headRow = el('div', 'motm-hero__head');
+    headRow.append(shirt, who, rating);
+    hero.appendChild(headRow);
+    const nums = playerKeyNumbers(top.row, 3);
+    if (nums.length) {
+      const strip = el('div', 'motm-hero__nums');
+      for (const n of nums) {
+        const cell = el('div', 'motm-hero__num');
+        cell.append(el('strong', '', n.text), el('span', '', n.label));
+        strip.appendChild(cell);
+      }
+      hero.appendChild(strip);
+    }
+    const open = () => openPlayer(top.row[0], top.sideKey);
+    hero.addEventListener('click', open);
+    hero.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    wrap.appendChild(hero);
+  }
+
+  // 2. The pitch.
   const pitchCard = renderLineupPitch(lineup, {
     homeName, awayName, homeColor, awayColor, homeId, awayId, homeElo, awayElo, motmId,
     onPlayerClick: openPlayer,
   });
   if (pitchCard) wrap.appendChild(pitchCard);
-
-  // 2. MotM + Top VAEP strip
-  if (byRating.length || byVaep.length) {
-    const motmCard = el('div', 'match-card motm-strip');
-    if (byRating.length) {
-      const top = byRating[0];
-      const box = el('div', 'motm-item');
-      const valRow = el('span', 'motm-item__sub');
-      const rBadge = el('span', `lineup-row__rating ${lineupRatingClass(top.row[4])} is-motm`);
-      rBadge.append(document.createTextNode(Number(top.row[4]).toFixed(1)), _lineupIcon('star'));
-      valRow.append(document.createTextNode(`${top.sideName} · `), rBadge);
-      box.append(
-        el('span', 'motm-item__label', t('match.lineups.motm')),
-        el('strong', 'motm-item__name', top.row[1] || '–'),
-        valRow,
-      );
-      motmCard.appendChild(box);
-    }
-    if (byVaep.length) {
-      const topV = byVaep[0];
-      const box = el('div', 'motm-item');
-      box.append(
-        el('span', 'motm-item__label', t('match.lineups.topVaep')),
-        el('strong', 'motm-item__name', topV.row[1] || '–'),
-        el('span', 'motm-item__sub', `${topV.sideName} · ${topV.row[10] >= 0 ? '+' : ''}${Number(topV.row[10]).toFixed(2)} VAEP`),
-      );
-      motmCard.appendChild(box);
-    }
-    wrap.appendChild(motmCard);
-  }
 
   const appendEventIcons = (parent, goals, assists) => {
     if (goals > 0) {
@@ -1691,138 +1754,133 @@ function renderLineupsPanel(lineup, {
     }
   };
 
-  // 3. Used Substitutes (2-column Home | Away split)
-  // Every player list below the pitch reads best first: highest rating on top, unrated last.
+  // 3. One list of the players, a team at a time: starters best first, then who came on,
+  // then the unused bench folded.
   const byRatingDesc = (rows) => [...rows].sort((a, b) => (b[4] ?? -Infinity) - (a[4] ?? -Infinity));
-  const usedHome = byRatingDesc((lineup.home?.subs || []).filter((p) => p[5] != null && p[5] > 0));
-  const usedAway = byRatingDesc((lineup.away?.subs || []).filter((p) => p[5] != null && p[5] > 0));
-  if (usedHome.length || usedAway.length) {
-    const subsCard = matchCard(t('match.lineups.subs'), '');
-    subsCard.classList.add('lineup-split-card');
-    const cols = el('div', 'lineup-split-cols');
-    for (const [sideKey, sideName, rows] of [['home', homeName, usedHome], ['away', awayName, usedAway]]) {
-      const col = el('div', 'lineup-split-col');
-      col.appendChild(el('div', 'lineup-subhead', sideName));
-      const ul = el('div', 'lineup-list');
-      for (const p of rows) {
-        const [pid, name, , shirt, rating, mins, goals, assists] = p;
-        const row = el('button', 'lineup-row is-clickable');
-        row.type = 'button';
-        row.addEventListener('click', () => openPlayer(pid, sideKey));
-        row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
-        const main = el('span', 'lineup-row__name');
-        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
-        appendEventIcons(main, goals, assists);
-        appendLineupFlags(main, p);
-        const ext = lineupExt(p);
-        const replaced = ext.for ? nameOf.get(ext.for) : null;
-        if (replaced) {
-          const stack = el('span', 'lineup-row__stack');
-          stack.append(main, el('span', 'lineup-row__for', t('match.lineups.forName', { name: pitchPlayerName(replaced) })));
-          row.appendChild(stack);
-        } else {
-          row.appendChild(main);
-        }
-        const metaCols = el('span', 'lineup-row__meta');
-        const subIn = el('span', 'lineup-row__subin');
-        subIn.append(_lineupIcon('subIn'), document.createTextNode(`${ext.on ?? (90 - mins)}'`));
-        metaCols.appendChild(subIn);
-        row.appendChild(metaCols);
-        row.appendChild(
-          rating != null
-            ? el('span', `lineup-row__rating ${lineupRatingClass(rating)}`, Number(rating).toFixed(1))
-            : el('span', 'lineup-row__rating is-empty', '–'),
-        );
-        ul.appendChild(row);
-      }
-      col.appendChild(ul);
-      cols.appendChild(col);
+  const playerRow = (p, sideKey, { sub = false } = {}) => {
+    const [pid, name, , shirt, rating, mins, goals, assists] = p;
+    const row = el('button', 'lineup-row is-clickable');
+    row.type = 'button';
+    row.addEventListener('click', () => openPlayer(pid, sideKey));
+    row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
+    const main = el('span', 'lineup-row__name');
+    main.appendChild(el('span', 'lineup-row__nm', name || '–'));
+    appendEventIcons(main, goals, assists);
+    appendLineupFlags(main, p);
+    const ext = lineupExt(p);
+    let note = null;
+    if (sub) {
+      const replaced = ext.for ? nameOf.get(ext.for) : null;
+      note = `${ext.on ?? (90 - mins)}'${replaced ? ` · ${t('match.lineups.forName', { name: pitchPlayerName(replaced) })}` : ''}`;
+    } else {
+      const off = lineupOffMinute(p);
+      if (off != null) note = t('match.lineups.offAt', { min: off });
     }
-    subsCard.appendChild(cols);
-    wrap.appendChild(subsCard);
-  }
+    if (note) {
+      const stack = el('span', 'lineup-row__stack');
+      const sm = el('span', 'lineup-row__for');
+      sm.append(_lineupIcon(sub ? 'subIn' : 'subOut'), document.createTextNode(note));
+      stack.append(main, sm);
+      row.appendChild(stack);
+    } else {
+      row.appendChild(main);
+    }
+    const isMotm = Boolean(motmId && pid && pid === motmId);
+    const rEl = el('span', ['lineup-row__rating', rating != null ? lineupRatingClass(rating) : 'is-empty', isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
+    rEl.appendChild(document.createTextNode(rating != null ? Number(rating).toFixed(1) : '–'));
+    if (isMotm) rEl.appendChild(_lineupIcon('star'));
+    row.appendChild(rEl);
+    return row;
+  };
 
-  // 4. Unused Bench (2-column Home | Away split)
-  const benchHome = (lineup.home?.subs || []).filter((p) => p[5] == null || p[5] === 0);
-  const benchAway = (lineup.away?.subs || []).filter((p) => p[5] == null || p[5] === 0);
-  if (benchHome.length || benchAway.length) {
-    const benchCard = matchCard(t('match.lineups.bench'), '');
-    benchCard.classList.add('lineup-split-card', 'lineup-bench-card');
-    const cols = el('div', 'lineup-split-cols');
-    for (const [, sideName, rows] of [['home', homeName, benchHome], ['away', awayName, benchAway]]) {
-      const col = el('div', 'lineup-split-col');
-      col.appendChild(el('div', 'lineup-subhead', sideName));
-      const ul = el('div', 'lineup-list');
-      for (const p of rows) {
+  const listCard = el('div', 'match-card lineup-players');
+  const switcher = el('div', 'lineup-players__switch');
+  switcher.setAttribute('role', 'tablist');
+  const panes = [];
+  for (const [sideKey, sideName, color, teamId] of sides) {
+    const sd = lineup[sideKey];
+    if (!sd) continue;
+    const btn = el('button', 'lineup-players__tab');
+    btn.type = 'button';
+    btn.setAttribute('role', 'tab');
+    const crest = teamId && typeof teamLogo === 'function' ? teamLogo(teamId, sideName, true) : null;
+    if (crest) btn.appendChild(crest);
+    btn.appendChild(el('span', '', sideName));
+    switcher.appendChild(btn);
+
+    const pane = el('div', 'lineup-players__pane');
+    const list = el('div', 'lineup-list');
+    for (const p of byRatingDesc(sd.starters || [])) list.appendChild(playerRow(p, sideKey));
+    pane.appendChild(list);
+    const used = byRatingDesc((sd.subs || []).filter((p) => p[5] != null && p[5] > 0));
+    if (used.length) {
+      pane.appendChild(el('div', 'lineup-subhead', t('match.lineups.subs')));
+      const subList = el('div', 'lineup-list');
+      for (const p of used) subList.appendChild(playerRow(p, sideKey, { sub: true }));
+      pane.appendChild(subList);
+    }
+    const bench = (sd.subs || []).filter((p) => p[5] == null || p[5] === 0);
+    if (bench.length) {
+      const fold = el('details', 'lineup-bench');
+      fold.appendChild(el('summary', '', t('match.lineups.benchN', { n: bench.length })));
+      const benchList = el('div', 'lineup-list');
+      for (const p of bench) {
         const [, name, posId, shirt] = p;
         const row = el('div', 'lineup-row lineup-row--bench');
         row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
-        const main = el('span', 'lineup-row__name');
-        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
-        row.appendChild(main);
+        row.appendChild(el('span', 'lineup-row__name', name || '–'));
         const posCode = playerPosCode(posId);
         row.appendChild(posCode ? el('span', 'lineup-pos-tag', t(`match.lineups.pos.${posCode}`)) : el('span', ''));
-        ul.appendChild(row);
+        benchList.appendChild(row);
       }
-      col.appendChild(ul);
-      cols.appendChild(col);
+      fold.appendChild(benchList);
+      pane.appendChild(fold);
     }
-    benchCard.appendChild(cols);
-    wrap.appendChild(benchCard);
+    panes.push({ btn, pane, color });
+    listCard.appendChild(pane);
   }
-
-  // 5. Full Player Stats below (starters + used subs, clickable)
-  const statsSection = el('div', 'lineups-stats-section');
-  statsSection.appendChild(el('h3', 'lineups-stats-section__title', t('match.lineups.fullStats')));
-  const grid = el('div', 'lineups-grid');
-
-  for (const [sideKey, sideName, color] of sides) {
-    const sd = lineup[sideKey];
-    if (!sd) continue;
-    const meta = [sd.formation, sd.coach ? `${t('match.lineups.coach')}: ${sd.coach}` : ''].filter(Boolean).join(' · ');
-    const card = matchCard(sideName, meta);
-    card.classList.add('lineup-card');
-    card.style.setProperty('--side-color', color);
-
-    const renderList = (rows, heading) => {
-      if (!rows.length) return;
-      if (heading) card.appendChild(el('div', 'lineup-subhead', heading));
-      const ul = el('div', 'lineup-list');
-      for (const p of rows) {
-        const [pid, name, , shirt, rating, , goals, assists] = p;
-        const row = el('button', 'lineup-row is-clickable');
-        row.type = 'button';
-        row.addEventListener('click', () => openPlayer(pid, sideKey));
-        row.appendChild(el('span', 'lineup-row__num', shirt != null ? String(shirt) : ''));
-        const main = el('span', 'lineup-row__name');
-        main.appendChild(el('span', 'lineup-row__nm', name || '–'));
-        appendEventIcons(main, goals, assists);
-        appendLineupFlags(main, p);
-        row.appendChild(main);
-        const isMotm = Boolean(motmId && pid && pid === motmId);
-        const rEl = el('span', ['lineup-row__rating', lineupRatingClass(rating), isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
-        rEl.appendChild(document.createTextNode(rating != null ? Number(rating).toFixed(1) : '–'));
-        if (isMotm) rEl.appendChild(_lineupIcon('star'));
-        row.appendChild(rEl);
-        ul.appendChild(row);
-      }
-      card.appendChild(ul);
-    };
-
-    renderList(byRatingDesc(sd.starters || []), t('match.lineups.starters'));
-    const usedSubs = byRatingDesc((sd.subs || []).filter((p) => p[5] != null && p[5] > 0));
-    renderList(usedSubs, t('match.lineups.subs'));
-    grid.appendChild(card);
-  }
-  statsSection.appendChild(grid);
-  wrap.appendChild(statsSection);
+  const show = (i) => panes.forEach((x, j) => {
+    x.btn.setAttribute('aria-selected', String(i === j));
+    x.pane.hidden = i !== j;
+  });
+  panes.forEach((x, i) => {
+    x.btn.addEventListener('click', () => show(i));
+    x.btn.style.setProperty('--side-color', x.color);
+  });
+  show(0);
+  listCard.insertBefore(switcher, listCard.firstChild);
+  listCard.insertBefore(el('h3', 'match-card__title', t('match.lineups.players')), switcher);
+  wrap.appendChild(listCard);
   return wrap;
+}
+
+/* A player's few numbers that tell the story of their match, chosen by position:
+   goals and assists first when there are any, then what the role is judged on. */
+function playerKeyNumbers(row, limit = 4) {
+  const st = lineupExt(row).s || {};
+  const num = (k) => (typeof st[k] === 'number' && st[k] > 0 ? st[k] : null);
+  const pair = (k) => (Array.isArray(st[k]) && st[k][1] > 0 ? `${st[k][0]}/${st[k][1]}` : null);
+  const out = [];
+  const add = (key, v) => { if (v != null && out.length < limit) out.push({ label: t(key), text: String(v) }); };
+  add('match.lineups.goals', row?.[6] > 0 ? row[6] : null);
+  add('match.lineups.assists', row?.[7] > 0 ? row[7] : null);
+  const pos = typeof playerPosCode === 'function' ? playerPosCode(row?.[2]) : null;
+  const shots = num('sh') ? `${st.sot ?? 0}/${st.sh}` : null;
+  const defActs = (st.tkl || 0) + (st.int || 0) || null;
+  const plan = {
+    gk: [['match.lineups.stat.saves', typeof st.sav === 'number' ? st.sav : null], ['match.lineups.stat.conceded', typeof st.gc === 'number' ? st.gc : null], ['match.lineups.stat.passes', pair('pas')]],
+    def: [['match.lineups.stat.tacklesInt', defActs], ['match.lineups.stat.clearances', num('clr')], ['match.lineups.stat.duelsWon', num('dw')], ['match.lineups.stat.passes', pair('pas')]],
+    mid: [['match.lineups.stat.keyPasses', num('kp')], ['match.lineups.stat.passes', pair('pas')], ['match.lineups.stat.tacklesInt', defActs], ['match.lineups.stat.dribbles', pair('drb')]],
+    fwd: [['match.lineups.stat.shots', shots], ['match.lineups.stat.keyPasses', num('kp')], ['match.lineups.stat.dribbles', pair('drb')], ['match.lineups.stat.boxTouches', num('box')]],
+  }[pos || 'mid'] || [];
+  for (const [key, v] of plan) add(key, v);
+  return out;
 }
 
 if (typeof module !== 'undefined') {
   module.exports = {
     PLAY_STYLE_AXES,
-    styleAxisNorm,
+    stylePos,
     pitchPlayerName,
     kitInk,
     formationPositions,
@@ -1834,6 +1892,7 @@ if (typeof module !== 'undefined') {
     lineupOffMinute,
     lineupCardKind,
     playerMatchStatGroups,
+    playerKeyNumbers,
     playerEventLine,
     playerDerivedStats,
     seasonPercentile,

@@ -1147,3 +1147,47 @@ body.has-scenario { overflow: hidden; }
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Players: the page's gutter, and a lighter filter block */
+.players-explore { padding: 0.75rem 1rem 1.25rem; }
+.players-controls { flex-direction: column; align-items: stretch; }
+.players-controls__row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.55rem; }
+.players-controls .players-select { width: 100%; min-width: 0; }
+.players-controls .players-switch { align-self: flex-start; }
+.players-views { margin-bottom: 0.75rem; }
+.players-table .players-rating { display: inline-block; min-width: 2.6rem; padding: 0.12rem 0.4rem; font-size: 0.8rem; font-weight: 800; text-align: center; border-radius: 6px; }
+@media (min-width: 761px) {
+  .players-controls { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .players-controls__row { display: flex; }
+  .players-controls .players-select { width: auto; }
+}
+.players-controls .players-search { flex: none; min-width: 0; width: 100%; }
+@media (min-width: 761px) {
+  .players-controls .players-search { flex: 1 1 220px; width: auto; }
+}
+.players-table th { text-align: left; }
+@media (max-width: 600px) {
+  .players-table th, .players-table td { padding: 0.46rem 0.3rem; }
+  .players-table td.players-name { white-space: normal; min-width: 7.5rem; line-height: 1.25; }
+  .players-table .players-nat { display: none; }
+}
+
+/* Pass 3: the position filter is a quiet text toggle, the stat views an underline tab strip;
+   on phones the club crest sits beside the name so the stat columns fit without scrolling. */
+.players-controls .players-switch { background: none; border: 0; padding: 0; gap: 0.25rem; }
+.players-controls .players-switch > button { border-radius: 999px; padding: 0.35rem 0.85rem; font-weight: 600; background: none; color: var(--ink-muted); box-shadow: none; }
+.players-controls .players-switch > button[aria-pressed="true"] { background: var(--panel-sunk); color: var(--ink); }
+.players-views.switch { background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 0; gap: 0.25rem; width: 100%; }
+.players-views.switch > button { border-radius: 0; padding: 0.55rem 0.7rem; background: none; color: var(--ink-muted); font-weight: 600; box-shadow: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.players-views.switch > button[aria-pressed="true"] { background: none; color: var(--ink); border-bottom-color: var(--accent); }
+.players-name-crest { display: none; width: 16px; height: 16px; object-fit: contain; flex: none; }
+@media (max-width: 600px) {
+  .players-table th:nth-child(3), .players-table td.players-club { display: none; }
+  .players-table td.players-name { position: relative; padding-left: 1.65rem; }
+  .players-name-crest { display: block; position: absolute; left: 0.25rem; top: 50%; margin-top: -8px; }
+  .players-table th, .players-table td { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .players-table td.players-rank { color: var(--ink-faint); }
+}
+/* The sliding thumb follows the same quiet styles: a soft fill for the position filter, an underline for the views. */
+.players-controls .players-switch > .switch__thumb { background: var(--panel-sunk); box-shadow: none; border-radius: 999px; }
+.players-views.switch > .switch__thumb { background: none; box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }

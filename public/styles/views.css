@@ -1807,13 +1807,6 @@ section[data-section="matches"] #odds-legend {
   }
 }
 
-.fixture__mods {
-  margin-top: 0.35rem;
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-  text-align: center;
-}
-
 .fixture__lines {
   display: flex;
   flex-wrap: nowrap;
@@ -1896,6 +1889,8 @@ section[data-section="matches"] #odds-legend {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
 
+/* A labelled segment keeps room for its figure: "13 %" never clips in a narrow bar. */
+.odds__seg:not(:empty) { min-width: 2.3rem; }
 .odds__seg:first-child { border-radius: 7px 4px 4px 7px; }
 .odds__seg:last-child { border-radius: 4px 7px 7px 4px; }
 .odds__seg[data-outcome="home"] { --seg: var(--home); }
@@ -2046,7 +2041,6 @@ body[data-view="compare"] .hero { display: none; }
   color: var(--ink-faint);
   margin-right: 0.4rem;
 }
-.compare-head__venue-note { margin-top: 0; }
 .compare__swap-center {
   font: inherit; font-size: 1.25rem; line-height: 1; color: var(--ink);
   background: var(--panel); border: 1px solid var(--rule); border-radius: 999px;
@@ -2946,4 +2940,9 @@ footer a { color: var(--ink); }
 .ladder__club.is-fav .ladder__name {
   font-weight: 700;
   color: var(--accent-ink);
+}
+
+/* Compare's club line: rating, then division and place; the dot between them only where they share a line. */
+@media (min-width: 761px) {
+  .compare-head__club .match-head__info > span + span::before { content: "· "; }
 }

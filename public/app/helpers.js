@@ -189,6 +189,7 @@ function bandEdgeName(band) {
   else if (label === 'Champions League qualification') key = 'band.edge.CL';
   else if (label === 'Europa League qualification') key = 'band.edge.EL';
   else if (label === 'Conference League qualification') key = 'band.edge.ECL';
+  else if (label === 'Relegation play-off') key = 'table.zone.bad.playoff'; // "Nedrykkskvalik"
   else return bandName(band);
   return t(key) === key ? bandName(band) : t(key);
 }

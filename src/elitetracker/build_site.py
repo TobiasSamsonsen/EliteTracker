@@ -64,6 +64,7 @@ from elitetracker.pipeline import (
     match_extras_payload,
     performance_payload,
     players_payload,
+    squads_payload,
     referees_payload,
     current_season,
     inputs_digest,
@@ -445,6 +446,7 @@ def build_site(
             ("match-extras", match_extras_payload),
             ("lineups", lineups_payload),
             ("players", players_payload),
+            ("squads", squads_payload),
         ):
             payload = builder(season, root)
             if payload is not None:

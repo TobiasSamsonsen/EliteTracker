@@ -554,10 +554,6 @@ function drawTeamChart(career) {
     }
   }
 
-  const axis = svgEl('text', { class: 'axis-title', x: pad.left, y: height - 3 });
-    axis.textContent = t('season.shape.axis');
-  chart.appendChild(axis);
-
   // Crosshair readout
   const crosshair = svgEl('line', { class: 'crosshair', y1: pad.top, y2: pad.top + plotHeight, x1: -10, x2: -10 });
   crosshair.style.opacity = '0';
@@ -990,8 +986,6 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
     header.appendChild(toggle);
 
     body.replaceChildren();
-    body.appendChild(el('p', 'team-section__hint', t(mode === 'team' ? 'team.exciting.hintPositive' : 'team.exciting.hintNeutral')));
-
     if (!rows.length) {
       body.appendChild(el('p', 'team-section__hint', t('team.exciting.empty')));
       return;

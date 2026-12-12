@@ -37,6 +37,7 @@ from elitetracker.pipeline import (
     match_extras_payload,
     performance_payload,
     players_payload,
+    squads_payload,
     referees_payload,
     current_season,
     reload_inputs,
@@ -123,6 +124,7 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         ("match-extras-", match_extras_payload),
         ("lineups-", lineups_payload),
         ("players-", players_payload),
+        ("squads-", squads_payload),
     ):
         if name.startswith(prefix) and name.endswith(".json"):
             season_str = name[len(prefix):-5]

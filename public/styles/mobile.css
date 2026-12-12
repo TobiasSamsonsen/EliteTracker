@@ -4,21 +4,18 @@
   .team-summary__header { flex-wrap: wrap; gap: 0.5rem; }
   .team-back { margin-bottom: 0; }
   .team-logo--large { width: 56px; height: 56px; }
-  /* The rating with its rank beside it, the xG form line under both: two
-     rows rather than a column of three. */
+  /* The rating, its rank under it, then the xG form: one short column. */
   .team-summary__rating-block {
     flex-basis: 100%;
     margin-left: 0;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 0.85rem;
-    align-items: center;
-    justify-items: start;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
   }
   .team-summary__rating-pos { line-height: 1.25; }
   .team-summary__trend { font-size: 2rem; }
-  /* Key and verdict wrap as wholes, never mid-phrase. */
-  .team-summary__form { grid-column: 1 / -1; margin-top: 0.1rem; flex-wrap: wrap; }
+  .team-summary__form { margin-top: 0.1rem; flex-wrap: wrap; }
   .team-summary__form > * { white-space: nowrap; }
   /* Spaced capitals broke "Mest sannsynlig" into three lines in a tile;
      sentence case fits two and reads quicker. */
@@ -132,7 +129,6 @@
 
 @media (max-width: 480px) {
   .compare-head__xg { font-size: 1.15rem; }
-  .compare-head__venue-note { font-size: 0.6875rem; }
 }
 
 /* ----- Model Card mobile refinements ----- */
@@ -574,4 +570,10 @@ body.has-sheet { overflow: hidden; }
   .ladder__row:active {
     transform: none !important;
   }
+}
+
+/* Every pager on a phone: "Side 1 av 3" and its buttons keep to one line. */
+@media (max-width: 760px) {
+  .played-nav__label, .played-nav__btn { white-space: nowrap; }
+  .played-nav__btn { padding-inline: 0.6rem; font-size: 0.8125rem; }
 }

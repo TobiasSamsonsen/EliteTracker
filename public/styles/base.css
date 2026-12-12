@@ -113,6 +113,19 @@
   --draw: #8c8c86;
   --away: #d92b36;
 
+  /* The 1-10 scale, one set for player ratings and the excitement rating, both themes:
+     orange under 6, brown 6-6.9, green 7-7.9, blue 8-8.9, purple 9 and up. White text on all. */
+  --rating-low: #c2410c;
+  --rating-low-ink: #ffffff;
+  --rating-mid: #925706;
+  --rating-mid-ink: #ffffff;
+  --rating-good: #15803d;
+  --rating-good-ink: #ffffff;
+  --rating-great: #1261d1;
+  --rating-great-ink: #ffffff;
+  --rating-elite: #7c3aed;
+  --rating-elite-ink: #ffffff;
+
 
 
   /* Division identity: brand-derived electric light blue (Eliteserien) and

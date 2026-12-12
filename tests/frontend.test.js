@@ -34,7 +34,9 @@ globalThis.excitingScoreFor = excitingScoreFor;
 const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { expectedFinish, timelineReports } = gridMod;
-const { trendDegree, rivalCopy, rivalResults, sortTeamFixtures } = require('../public/app/team.js');
+const {
+  trendDegree, rivalCopy, rivalResults, sortTeamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
+} = require('../public/app/team.js');
 const { PERF_WINDOW, teamPerformanceRows, teamExcitingRows } = require('../public/app/team-charts.js');
 globalThis.stakesForFixture = stakesForFixture;
 const heroModelMod = require('../public/app/hero-model.js');
@@ -2842,13 +2844,13 @@ test('season percentiles rank a player within their role pool of 450+ minutes', 
   assert.equal(seasonPercentile(2, [1, 2, 3, 4]), 38);
   assert.equal(seasonPercentile(null, [1]), null);
   const players = [
-    { id: 'a', is_gk: false, mins: 900, composite: 0.5, kp90: 2 },
-    { id: 'b', is_gk: false, mins: 900, composite: 0.1, kp90: 1 },
-    { id: 'c', is_gk: false, mins: 100, composite: 9, kp90: 9 },
-    { id: 'g', is_gk: true, mins: 900, composite: 0.3 },
+    { id: 'a', is_gk: false, mins: 900, rating: 7.4, kp90: 2 },
+    { id: 'b', is_gk: false, mins: 900, rating: 6.8, kp90: 1 },
+    { id: 'c', is_gk: false, mins: 100, rating: 9, kp90: 9 },
+    { id: 'g', is_gk: true, mins: 900, rating: 7.0 },
   ];
   const rows = seasonPercentileRows(players[0], players);
-  assert.deepEqual(rows.map((r) => [r.key, r.pct]), [['composite', 75], ['kp90', 75]]);
+  assert.deepEqual(rows.map((r) => [r.key, r.pct]), [['rating', 75], ['kp90', 75]]);
 });
 
 test('lineupMatchEvents orders goals, cards and subs and credits own goals to the other side', () => {
@@ -2873,4 +2875,150 @@ test('playerMatchBests lists only stats nobody in the match beat, above the floo
   ]);
   assert.deepEqual(playerMatchBests(rows, 2).map((b) => b.key), ['shots']);
   assert.deepEqual(playerMatchBests(rows, 1).map((b) => [b.key, b.joint]), [['tackles', true]]);
+});
+
+test('teamUsualEleven fills the most used shape with each line\'s regulars, each in his usual place', () => {
+  const posCode = globalThis.playerPosCode;
+  globalThis.playerPosCode = (n) => (n === 11 ? 'gk' : n < 60 ? 'def' : n < 100 ? 'mid' : 'fwd');
+  try {
+    const xi = (formation, ids) => ({ formation, starters: ids.map(([id, pos]) => [id, id.toUpperCase(), pos, id.length]) });
+    const base = [['gk', 11], ['d1', 32], ['d2', 34], ['d3', 36], ['d4', 38], ['m1', 73], ['m2', 75], ['m3', 77], ['f1', 103], ['f2', 105], ['f3', 107]];
+    const sides = [
+      xi('4-3-3', base),
+      xi('4-3-3', base.map(([id, pos]) => (id === 'f3' ? ['f4', pos] : [id, pos]))),
+      xi('4-3-3', base.map(([id, pos]) => (id === 'm1' ? ['m4', 77] : id === 'm3' ? ['m1', 73] : [id, pos]))),
+      xi('4-4-2', base.slice(0, 10)),
+    ];
+    const usual = teamUsualEleven(sides);
+    assert.equal(usual.formation, '4-3-3');
+    assert.equal(usual.matches, 3);
+    const at = Object.fromEntries(usual.starters.map((row) => [row[2], row[0]]));
+    assert.equal(at[11], 'gk');
+    assert.equal(at[73], 'm1');
+    assert.equal(at[77], 'm3');
+    assert.equal(at[107], 'f3', 'two starts beat one');
+    assert.equal(new Set(usual.starters.map((row) => row[0])).size, 11);
+    assert.equal(teamUsualEleven([]), null);
+  } finally {
+    globalThis.playerPosCode = posCode;
+  }
+});
+
+test('teamUsualEleven counts recent matches most and keeps an injured regular\'s standing', () => {
+  const posCode = globalThis.playerPosCode;
+  globalThis.playerPosCode = (n) => (n === 11 ? 'gk' : n < 60 ? 'def' : n < 100 ? 'mid' : 'fwd');
+  try {
+    const base = [['gk', 11], ['d1', 32], ['d2', 34], ['d3', 36], ['d4', 38], ['m1', 73], ['m2', 75], ['m3', 77], ['f1', 103], ['f2', 105], ['f3', 107]];
+    const swap = (out, inn) => base.map(([id, pos]) => (id === out ? [inn, pos] : [id, pos]));
+    // f3 started six, then new boy f4 the last three: recent form wins the place.
+    const lineups = [...Array(6).fill(base), ...Array(3).fill(swap('f3', 'f4'))];
+    const sides = lineups.map((xi) => ({ side: { formation: '4-3-3', starters: xi.map(([id, pos]) => [id, id, pos, 1]) } }));
+    const at = (u) => Object.fromEntries(u.starters.map((row) => [row[2], row[0]]));
+    assert.equal(at(teamUsualEleven(sides))[107], 'f4');
+    assert.equal(at(teamUsualEleven(sides, new Set(), new Map([['f3', 'Late December 2026']])))[107], 'f3', 'out injured, not dropped');
+  } finally {
+    globalThis.playerPosCode = posCode;
+  }
+});
+
+test('teamTopPlayers ranks the club\'s players three deep and leaves out short spells from the rating', () => {
+  const players = [
+    { id: 'a', name: 'A', team_id: 'x', mins: 900, rating: 7.4, goals: 5, assists: 1, xg: 4.2, ext: { kp: 10, tkl: 3, int: 2 } },
+    { id: 'b', name: 'B', team_id: 'x', mins: 300, rating: 8.9, goals: 2, assists: 0, xg: 1.1, ext: { kp: 2, tkl: 9, int: 1 } },
+    { id: 'c', name: 'C', team_id: 'x', mins: 800, rating: 7.1, goals: 0, assists: 3, xg: 0.3, ext: { kp: 12, tkl: 0, int: 0 } },
+    { id: 'd', name: 'D', team_id: 'y', mins: 900, rating: 9.5, goals: 20, assists: 9, xg: 15, ext: { kp: 40, tkl: 40, int: 9 } },
+  ];
+  const cats = Object.fromEntries(teamTopPlayers(players, 'x').map((c) => [c.key, c.rows.map((r) => [r.player.id, r.value])]));
+  assert.deepEqual(cats.rating, [['a', '7.4'], ['c', '7.1']]);
+  assert.deepEqual(cats.goals, [['a', '5'], ['b', '2']]);
+  assert.deepEqual(cats.xg, [['a', '4.2'], ['b', '1.1'], ['c', '0.3']]);
+  assert.deepEqual(cats.defending, [['b', '10'], ['a', '5']]);
+});
+
+test('teamCurrentSquad joins fotmob\'s squad by the build\'s player ids and lists who has gone and who is injured', () => {
+  const players = [
+    { id: 'a', name: 'Zlatko Tripić', team_id: 'v', mins: 900 },
+    { id: 'b', name: 'Henrik Rørvik Bjørdal', team_id: 'v', mins: 500 },
+    { id: 'c', name: 'Edvin Austbø', team_id: 'v', mins: 300 },
+    { id: 'd', name: 'Sakarias Opsahl', team_id: 'h', mins: 400 },
+  ];
+  const squad = teamCurrentSquad([
+    ['Zlatko Tripić', 10, 'fwd', null, 'a', 3.03, 'w'],
+    ['Henrik Bjørdal', 16, 'mid', 'Mid December 2026', 'b', 1.08, 'st cm w'],
+    ['Sakarias Opsahl', 5, 'mid', null, 'd', 0.2, 'cm'],
+    ['New Boy', 42, 'fwd', null, null, -0.4, 'w'],
+  ], players, 'v');
+  assert.deepEqual(squad.rows.map((r) => r.player?.id ?? null), ['a', 'b', 'd', null]);
+  assert.deepEqual(squad.rows[1].roles, ['st', 'cm', 'w']);
+  assert.equal(squad.rows[3].q, -0.4);
+  assert.deepEqual([...squad.gone], ['c']);
+  assert.deepEqual([...squad.injured], [['b', 'Mid December 2026']]);
+  assert.equal(teamCurrentSquad(null, players, 'v'), null);
+});
+
+test('roleOfPos reads fotmob\'s position grid as the build does', () => {
+  const roles = Object.fromEntries([11, 32, 34, 36, 38, 33, 51, 59, 64, 73, 72, 78, 83, 85, 87, 103, 105, 107, 104, 115].map((n) => [n, roleOfPos(n)]));
+  assert.deepEqual(roles, {
+    11: 'gk', 32: 'fb', 34: 'cb', 36: 'cb', 38: 'fb', 33: 'cb', 51: 'fb', 59: 'fb', 64: 'cm', 73: 'cm', 72: 'w', 78: 'w',
+    83: 'w', 85: 'cm', 87: 'w', 103: 'w', 105: 'st', 107: 'w', 104: 'st', 115: 'st',
+  });
+  assert.equal(roleOfPos(null), null);
+  assert.equal(roleOfPos(3), null);
+});
+
+test('assignMin finds the cheapest one-to-one assignment', () => {
+  assert.deepEqual(assignMin([[4, 1, 3], [2, 0, 5], [3, 2, 2]]), [1, 0, 2]);
+  assert.deepEqual(assignMin([[1, 9, 9, 0], [9, 1, 9, 9]]), [3, 1]);
+});
+
+test('teamDepth takes the coach\'s stand-ins: his past picks for the place, then his trust in the role', () => {
+  const posCode = globalThis.playerPosCode;
+  globalThis.playerPosCode = (n) => (n === 11 ? 'gk' : n < 60 ? 'def' : n < 100 ? 'mid' : 'fwd');
+  try {
+    const base = [['gk', 11], ['d1', 32], ['d2', 34], ['d3', 36], ['d4', 38], ['m1', 73], ['m2', 75], ['m3', 77], ['f1', 103], ['f2', 105], ['f3', 107]];
+    const swap = (out, inn) => base.map(([id, pos]) => (id === out ? [inn, pos] : [id, pos]));
+    const lineups = [swap('d2', 'cb2'), base, base, swap('d1', 'fbx'), base, swap('m1', 'moi'), swap('m1', 'moi'), base];
+    const sides = lineups.map((xi) => ({ side: { formation: '4-3-3', starters: xi.map(([id, pos]) => [id, id, pos, 1]) } }));
+    const role = { 11: 'gk', 32: 'fb', 34: 'cb', 36: 'cb', 38: 'fb', 73: 'cm', 75: 'cm', 77: 'cm', 103: 'w', 105: 'st', 107: 'w' };
+    const row = (id, q, roles, injury = null) => ({ name: id, player: { id, name: id }, q, roles, injury });
+    const squad = {
+      rows: [
+        ...base.map(([id, pos]) => row(id, 1, [role[pos]])),
+        row('gk2', 1, ['gk']), // never played: the only keeper left, as good
+        row('cb2', 0, ['cb']), // one old start at centre-back
+        row('fbx', 0.2, ['fb']), // a full-back: only a slice of the centre-back places
+        row('moi', 0.5, ['cm']), // twice in m1's place lately
+        row('kvia', 0.9, ['cm']), // better, but never picked
+        row('hurt', 2, ['cm'], 'Doubtful'),
+      ],
+      gone: new Set(),
+      injured: new Map(),
+    };
+    const { picks } = teamStandIns(sides);
+    assert.deepEqual([...picks.get('m1').keys()], ['moi']);
+    assert.deepEqual([...picks.get('d1').keys()], ['fbx']);
+    const d = teamDepth(sides, squad);
+    const at = Object.fromEntries(d.slots.map((s) => [s.pid, s]));
+    assert.equal(at.m1.standIns[0].row.player.id, 'moi');
+    assert.equal(at.m1.standIns[0].p, 1, 'kvia has never started: the coach\'s picks and trust leave him out');
+    assert.equal(at.m1.z, 0.5);
+    assert.deepEqual(at.d2.standIns.map((x) => [x.row.player.id, x.p]), [['cb2', 0.75], ['fbx', 0.25]]);
+    assert.ok(Math.abs(at.d2.z - (0.75 * 1 + 0.25 * 1.3)) < 1e-9, 'a full-back at centre-back pays the neighbouring-role cost');
+    assert.deepEqual(at.gk.standIns.map((x) => [x.row.player.id, x.z]), [['gk2', 0]]);
+    assert.equal(at.f2.z, null, 'no one fits up front');
+    assert.ok(d.slots.every((s) => s.standIns.every((x) => x.row.player.id !== 'hurt')));
+    assert.equal(teamDepth(sides, null), null);
+
+    for (const s of d.slots) for (const x of s.standIns) x.elo = Math.min(40, x.z * 20);
+    const club = { ...d, id: 'x', rating: 1600 };
+    const curve = depthCurve(club);
+    assert.equal(curve.length, 6);
+    assert.equal(curve[0], 1600);
+    for (let k = 1; k < curve.length; k++) assert.ok(curve[k] < curve[k - 1]);
+    const mean = d.slots.reduce((a, s) => a + (s.z == null ? 40 : s.standIns.reduce((b, x) => b + x.p * x.elo, 0)), 0) / d.slots.length;
+    assert.ok(Math.abs(1600 - curve[1] - mean) < 1.5, 'one out loses the mean place');
+    assert.deepEqual(depthCurve(club), curve, 'the same draw every time');
+  } finally {
+    globalThis.playerPosCode = posCode;
+  }
 });

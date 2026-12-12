@@ -24,7 +24,7 @@ function renderExplorePlayers(report, body) {
     const wrap = el('div', 'players-explore');
     const presetClub = state.playersClub && allPlayers.some((p) => String(p.team_id) === state.playersClub) ? state.playersClub : 'all';
     state.playersClub = null;
-    const filters = { club: presetClub, pos: 'all', minMins: 450, query: '', sort: 'composite', desc: true, view: 'impact' };
+    const filters = { club: presetClub, pos: 'all', minMins: 450, query: '', sort: 'rating', desc: true, view: 'impact' };
     for (const p of allPlayers) Object.assign(p, playerDerivedStats(p));
     const hasExt = allPlayers.some((p) => p.ext);
 
@@ -64,18 +64,14 @@ function renderExplorePlayers(report, body) {
       posSwitch.appendChild(b);
     }
 
-    const minSwitch = el('div', 'switch players-switch');
-    for (const [val, lbl] of [[0, t('players.mins.all')], [450, '450+'], [900, '900+']]) {
-      const b = el('button', '', lbl);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', String(filters.minMins === val));
-      b.addEventListener('click', () => {
-        filters.minMins = val;
-        for (const o of minSwitch.children) o.setAttribute('aria-pressed', String(o === b));
-        draw();
-      });
-      minSwitch.appendChild(b);
+    const minSel = document.createElement('select');
+    minSel.className = 'players-select';
+    minSel.setAttribute('aria-label', t('players.mins.label'));
+    for (const [val, lbl] of [[0, t('players.mins.all')], [450, t('players.mins.n', { n: 450 })], [900, t('players.mins.n', { n: 900 })]]) {
+      minSel.appendChild(new Option(lbl, String(val)));
     }
+    minSel.value = String(filters.minMins);
+    minSel.addEventListener('change', () => { filters.minMins = Number(minSel.value); draw(); });
 
     const viewSwitch = el('div', 'switch players-switch players-views');
     viewSwitch.setAttribute('role', 'group');
@@ -98,10 +94,14 @@ function renderExplorePlayers(report, body) {
       viewSwitch.appendChild(b);
     }
 
-    bar.append(search, clubSel, posSwitch, minSwitch);
-    if (viewKeys.length) bar.appendChild(viewSwitch);
+    // Search on its own line; club, minutes and position on one row; the stat views as a strip.
+    const selects = el('div', 'players-controls__row');
+    selects.append(clubSel, minSel);
+    bar.append(search, selects, posSwitch);
     const tableWrap = el('div', 'table-wrap players-table-wrap');
-    wrap.append(bar, tableWrap);
+    wrap.append(bar);
+    if (viewKeys.length) wrap.appendChild(viewSwitch);
+    wrap.appendChild(tableWrap);
     body.replaceChildren(wrap);
 
     const f2 = (v) => (v == null ? '–' : Number(v).toFixed(2));
@@ -125,7 +125,6 @@ function renderExplorePlayers(report, body) {
         { key: 'kp90', label: t('players.col.kp90'), fmt: f2 },
         { key: 'ft90', label: t('players.col.ft90'), fmt: f1 },
         { key: 'lbPct', label: t('players.col.lbPct'), fmt: fpct },
-        { key: 'xt90', label: 'xT/90', fmt: f2 },
         { key: 'mins', label: t('players.col.mins'), fmt: fint },
       ],
       defence: [
@@ -152,15 +151,15 @@ function renderExplorePlayers(report, body) {
         { key: 'mins', label: t('players.col.mins'), fmt: fint },
       ],
     };
+    // The default view: what fans read first. Average match rating as a pill, then goals, assists, minutes.
+    const ratingPill = (v) => {
+      if (v == null) return '–';
+      return el('span', `lineup-row__rating players-rating ${lineupRatingClass(v)}`, Number(v).toFixed(1));
+    };
     const cols = [
-      { key: 'composite', label: t('players.col.impact'), fmt: (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`) },
-      { key: 'rating', label: t('players.col.rating'), fmt: (v) => (v == null ? '–' : Number(v).toFixed(2)) },
-      { key: 'vaep', label: 'VAEP', fmt: (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`) },
-      { key: 'vaep90', label: 'VAEP/90', fmt: (v) => (v == null ? '–' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}`) },
-      { key: 'xt90', label: 'xT/90', fmt: (v) => (v == null ? '–' : Number(v).toFixed(2)) },
+      { key: 'rating', label: t('players.col.rating'), fmt: ratingPill },
       { key: 'goals', label: t('players.col.goals'), fmt: (v) => String(v ?? 0) },
       { key: 'assists', label: t('players.col.assists'), fmt: (v) => String(v ?? 0) },
-      { key: 'xg', label: 'xG', fmt: (v) => (v == null ? '–' : Number(v).toFixed(2)) },
       { key: 'mins', label: t('players.col.mins'), fmt: (v) => String(v ?? 0) },
     ];
     viewCols.impact = cols;
@@ -207,6 +206,14 @@ function renderExplorePlayers(report, body) {
         const tr = el('tr');
         tr.appendChild(el('td', 'num players-rank', String(idx + 1)));
         const nameTd = el('td', 'players-name');
+        // Phones show the club as a crest beside the name; wider screens keep the club column.
+        const crest = document.createElement('img');
+        crest.className = 'players-name-crest';
+        crest.src = `/logos/${p.team_id}.webp`;
+        crest.alt = '';
+        crest.width = 16;
+        crest.height = 16;
+        nameTd.appendChild(crest);
         const nameBtn = el('button', 'players-name-btn', p.name);
         nameBtn.type = 'button';
         nameBtn.addEventListener('click', () => openPlayerSeasonModal(p, allPlayers, { clubName: clubName(p.team_id) }));
@@ -230,7 +237,10 @@ function renderExplorePlayers(report, body) {
         tr.appendChild(clubTd);
 
         for (const c of activeCols) {
-          tr.appendChild(el('td', `num${c.key === filters.sort ? ' is-sorted' : ''}`, c.fmt(p[c.key])));
+          const v = c.fmt(p[c.key]);
+          const td = el('td', `num${c.key === filters.sort ? ' is-sorted' : ''}`);
+          if (v instanceof Node) td.appendChild(v); else td.textContent = v;
+          tr.appendChild(td);
         }
         tbody.appendChild(tr);
       });

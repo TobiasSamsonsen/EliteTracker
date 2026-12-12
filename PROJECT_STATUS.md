@@ -448,6 +448,66 @@ returns the same content as the match page at 313 kB against 1.19 MB — roughly
 the bytes, and far less gzipped. Nothing currently fetches match detail, but that is the
 route if anything ever does.
 
+**Squad coverage for the club view (2026-12-12, display only; no model change).** What a club loses when
+a regular is out, for the squad tab's coverage card (`model/squad_depth.py`, `team.js` `teamDepth`).
+Research in `experiments/improvements/squad_coverage.py` on 2025–2026 Eliteserien (432 matches, PitchAPI
+lineups, fotmob npxG and today's fotmob squads with value, age and positions):
+
+- *FotMob rating is a poor measure of a backup.* Odd/even matches within a player-season (`n = 544`):
+  split-half `r = 0.46`, one 90-minute rating scatters `0.75` around a player's level against a `0.27`
+  true spread, so a season rating is half signal at `696` minutes. It depends on role (2026 league means:
+  keepers `6.71`, centre-backs `6.83`, full-backs `6.95`, strikers `7.11`, central midfield `7.15`, wide
+  `7.17`) and on the club (`0.75` of a club's offset carries to its players).
+- *Prior for a low-minute player* (2026 first half -> second half, prior weight 696 min): position mean RMSE
+  `0.446` against replacement level (the old card's prior, 270 min) `0.495`; adding value and age lifts the
+  correlation from `0.323` to `0.386`.
+- *What moves a club's results within its season* (npxG difference; club strength from the pre-match Elo,
+  each XI against the club's own usual XI so far, chronological, `n = 332`): coach's choice (start rate
+  when in the matchday squad) `+0.121` per unit (`t 2.14`); usual starters missing `0.074` npxG each
+  (`t 2.53`), about 12–15 Elo (100 Elo = `0.49` npxG); rating `-0.002` (`t -0.02`); market value
+  `+0.025` (`t 0.34`, 2026 only, `n = 143`). Selection counted from alternate matches instead looked twice
+  as strong (`t 3.6`, goals `t 6.3`): coaches drop players after bad results, so only earlier matches count.
+- *Clubs do not measurably differ in what an absence costs.* Club-season slopes on missing regulars (32):
+  SD `0.187` against a sampling SE `0.218`, true spread indistinguishable from zero; strong clubs lose no
+  more per absence (`-0.018` npxG per 100 Elo, `t -0.77`); no depth measure predicted the loss (coach's-
+  choice gap `-0.043`, `t -2.95`, the wrong way; rating gap `t -1.45`; backups with 450+ minutes `t 0.57`).
+- *Usual starters missing per match:* 0: 2 %, 1: 12 %, 2: 26 %, 3: 25 %, 4: 19 %, 5: 12 %, 6+: 5 %;
+  mean `3.05`. A full reserve side never happens, so the card measures one absence at a time.
+
+Rejected for the card: the first version (backups' ratings on the league scale, 0–100, each player counted
+in every line he could play; Molde top), coach's choice alone (Molde top again: it rotated most, while
+Glimt's backups rarely start), raw or role-blind ratings (a striker came out as the best cover for a
+centre-back), and a second version that ranked clubs by the loss itself (Glimt last while 60 Elo clear) and
+gave each place the best-quality backup (Bjørdal for Tripić).
+
+*Rework (same day): who the coach sends in, and the club's Elo after the loss*
+(`experiments/improvements/squad_replacements.py`, walk-forward from each club's 6th match):
+
+- *Usual XI half-life* (share of the starters h matches ahead it names): no recency `0.662 / 0.616 / 0.572`
+  (h 1 / 4 / 8), 8 matches `0.714 / 0.641 / 0.588`, 3 matches `0.759 / 0.665 / 0.601`, 1 match
+  `0.804 / 0.680 / 0.606`. Shipped 3: nearly as good eight ahead, and one rotated match does not flip it.
+- *Stand-ins* (each match's missing regulars paired with its newcomers by role, 1788 pairs; scored on the
+  newcomer): the coach's recent picks for that regular plus his trust in the role, top-1 `0.470`
+  (log-lik `-2.430`); trust in the role only `0.420`; past picks only `0.327`; the old card's best-quality
+  fit backup `0.394` even though it chose only from that day's matchday squad. History half-life 3 `0.470`,
+  8 `0.421`, none `0.376`. Trust from neighbouring roles shared as a fixed 25 % tier `0.468` (`-2.466`)
+  against `0.470` when weighed in with the role's own (0.35): the same accuracy, and a busy full-back no longer
+  outweighs a centre-back's few old starts. Shipped: the tiered version.
+- *Model signal:* missing regulars and the rating gap to their stand-ins, priced at lineup time, tested
+  and shipped as a model term on its own branch (`feat/v9-lineups`): PROJECT_STATUS.md there, "v9.0: the
+  starting XIs on the odds".
+
+Shipped card: quality = half role-adjusted rating, shrunk with 696 minutes toward a prior from club, value,
+age and start share; half value for age; each in SDs within the role. The usual XI weighs recent matches
+(half-life 3; an injured regular keeps his standing from his last start). Each place's stand-ins are the
+coach's recent picks for that player plus one match's worth of trust in the role, a share per player; the
+place loses the expected quality gap (0.5 SD more from a neighbouring role), scaled so the league's average
+place loses 12 Elo, each stand-in capped at 40. The card shows the club's Elo with one out and its rank on
+that, and a curve with 0–5 regulars out (a fixed-seed draw, no stand-in used twice) against the nearest
+clubs. 2026, Elo with one out: Bodø/Glimt `1903` (`-19` per absence), Viking `1846` (`-14`), Rosenborg
+`1728` (`-18`) ... Molde `1671` (`-8`), KFUM `1562` (`-7`). The spread between clubs comes from the quality
+model; results cannot yet confirm it.
+
 ## 🧪 2026-09 model research: goals models, ensembles, xG
 
 Question: can more data beat elo-v6? Harness: `python -m elitetracker.research run`

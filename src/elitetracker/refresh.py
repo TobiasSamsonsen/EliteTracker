@@ -46,7 +46,7 @@ from elitetracker.pipeline import (
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
-    update_upcoming_referees, update_xg,
+    SQUADS_PATH, update_squads, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -366,6 +366,9 @@ def main(argv: list[str] | None = None) -> int:
     update_upcoming_referees(eliteserien_matches,
                              args.root.parent / "referees_upcoming.json",
                              fetch=upcoming_fetch)
+    # Each Eliteserien club's squad and injuries from its fotmob team page, at most once a day a club
+    # (display only: the squad tab). Asked for in December 2026; see docs/data.md, scraping rules.
+    update_squads(eliteserien_matches, args.root.parent / SQUADS_PATH.name)
     if _in_ci() and not args.obos_xg:
         # Sofascore refuses GitHub's runner ranges outright, so a scheduled run
         # would ask, be told no, and ask again in half an hour -- 48 pointless

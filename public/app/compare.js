@@ -526,15 +526,11 @@ function teamMetaById(id) {
   return null;
 }
 
-function compareVenueNote(venue, aName, bName, priced, aId) {
-  const parts = [];
-  if (venue === 'neutral') parts.push(t('compare.noteNeutral'));
-  else parts.push(t('compare.note', { team: venue === 'home' ? aName : bName }));
-  if (priced.surfaceEdge > 0 && priced.surfaceTeamId) {
-    const team = String(priced.surfaceTeamId) === String(aId) ? aName : bName;
-    parts.push(t('fixture.surfaceTag', { team, elo: Math.round(priced.surfaceEdge) }));
-  }
-  return parts.join(' · ');
+/* What moved the odds that the page shows nowhere else: the surface edge. The venue is the switch's to say. */
+function compareVenueNote(priced, aName, bName, aId) {
+  if (!(priced.surfaceEdge > 0 && priced.surfaceTeamId)) return '';
+  const team = String(priced.surfaceTeamId) === String(aId) ? aName : bName;
+  return t('fixture.surfaceTag', { team, elo: Math.round(priced.surfaceEdge) });
 }
 
 function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, bMeta, venue, priced }) {
@@ -544,7 +540,7 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
   if (kits.away) head.style.setProperty('--away-tint', kits.away);
 
   const top = el('div', 'compare-head__top');
-  const titleText = `${t('compare.title')} · ${t('share.season', { season: report.league.season })}`;
+  const titleText = `${t('compare.title')} · ${report.league.season}`;
   const shareCells = [];
   priced.grid.forEach((row, i) => row.forEach((p, j) => {
     shareCells.push({ home_goals: i, away_goals: j, probability: p });
@@ -592,7 +588,8 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
     info.appendChild(el('span', '', String(Math.round(rating))));
     if (meta?.row) {
       const divShort = meta.slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
-      info.appendChild(el('span', '', `· ${divShort} · ${meta.row.position}.`));
+      // No leading dot: on a phone this part wraps under the rating.
+      info.appendChild(el('span', '', `${divShort} · ${meta.row.position}.`));
     }
     btn.appendChild(info);
     btn.addEventListener('click', () => {
@@ -616,10 +613,7 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
   );
   xgLine.title = t('compare.xg');
   mid.appendChild(xgLine);
-  const subText = venue === 'neutral'
-    ? t('compare.neutral')
-    : t('compare.venue.home', { team: venue === 'home' ? shortName(aName) : shortName(bName) });
-  mid.appendChild(el('div', 'match-head__sub compare-head__venue-note', subText));
+  // Who hosts is the badges' and the venue switch's to say, not a third line here.
 
   const swapBtn = el('button', 'compare__swap-center');
   swapBtn.appendChild(uiIcon('swap', 16));
@@ -723,7 +717,8 @@ function compareOddsCard(aName, bName, aId, venue, priced) {
     fig('away', odds.away_win, bName),
   );
   card.appendChild(legend);
-  card.appendChild(el('p', 'match-card__foot', compareVenueNote(venue, aName, bName, priced, aId)));
+  const note = compareVenueNote(priced, aName, bName, aId);
+  if (note) card.appendChild(el('p', 'match-card__foot', note));
   return card;
 }
 
@@ -780,7 +775,6 @@ function compareGridCard(aName, bName, priced) {
   }
   wrap.appendChild(setArrowLabel(el('span', 'match-grid__axis match-grid__axis--home'), `↓ ${aName}`, 12));
   wrap.appendChild(table);
-  wrap.appendChild(el('span', 'match-grid__note', t('compare.gridNote')));
 
   const top = [];
   priced.grid.forEach((row, i) => row.forEach((p, j) => top.push({ i, j, p })));
@@ -971,24 +965,11 @@ function compareCardsCard(report, aId, bId, aName, bName, venue, priced) {
   const figure = el('div', 'match-ref__total');
   figure.append(el('b', 'match-ref__totalval', num(total, 1)), el('span', 'match-ref__totallabel', t('match.ref.xLabel')));
   hero.appendChild(figure);
-  const diff = total - model.league;
-  const vs = el('span', 'match-ref__vs' + (diff >= 0.05 ? ' is-up' : diff <= -0.05 ? ' is-down' : ''),
-    Math.abs(diff) < 0.05 ? t('match.ref.level') : t(diff > 0 ? 'match.ref.above' : 'match.ref.below', { d: num(Math.abs(diff), 1) }));
-  hero.appendChild(vs);
   section.appendChild(hero);
   section.appendChild(refGauge(total, model.league, null, expectedCardsReach(rows, 'eliteserien')));
 
-  const shared = [];
-  if (chosenRef && Math.abs(model.referee - 1) >= REF_REASON_MIN) shared.push(refReason('ref', model.referee));
-  if (model.rivalry > 0) shared.push(refReason('derby', model.derby));
-  if (shared.length) {
-    const row = el('div', 'match-ref__chips match-ref__chips--shared');
-    row.append(...shared);
-    section.appendChild(row);
-  }
-
   const sides = el('div', 'match-ref__sides');
-  const sideBox = (key, id, clubName, s, venueKey) => {
+  const sideBox = (key, id, clubName, s) => {
     const box = el('div', `match-ref__side match-ref__side--${key}`);
     box.setAttribute('role', 'group');
     box.setAttribute('aria-label', t('match.ref.sideAria', { team: clubName, x: num(s.mu, 1) }));
@@ -999,22 +980,11 @@ function compareCardsCard(report, aId, bId, aName, bName, venue, priced) {
     const line = el('div', 'match-ref__sideline');
     line.append(el('b', 'match-ref__sideval', num(s.mu, 1)), refCardPips(s.mu));
     box.append(top, line);
-    const strengthKey = s.strength >= 1.005 ? 'underdog' : s.strength <= 0.995 ? 'favourite' : 'even';
-    const reasons = [['own', s.own], ['opp', s.opp]]
-      .filter(([, f]) => Math.abs(f - 1) >= REF_REASON_MIN)
-      .concat(venueKey ? [[venueKey, s.where]] : [])
-      .concat([[strengthKey, s.strength]])
-      .sort((x, y) => Math.abs(y[1] - 1) - Math.abs(x[1] - 1));
-    if (reasons.length) {
-      const chips = el('div', 'match-ref__chips');
-      chips.append(...reasons.map(([k, f]) => refReason(k, f)));
-      box.appendChild(chips);
-    }
     return box;
   };
   sides.append(
-    sideBox('home', aId, aName, sideA, venue === 'neutral' ? null : 'home'),
-    sideBox('away', bId, bName, sideB, venue === 'neutral' ? null : 'away'),
+    sideBox('home', aId, aName, sideA),
+    sideBox('away', bId, bName, sideB),
   );
   section.appendChild(sides);
   card.appendChild(section);
@@ -1184,11 +1154,9 @@ function renderCompare(report) {
       const sA = doc?.styles?.[String(aId)];
       const sB = doc?.styles?.[String(bId)];
       if (!sA || !sB || typeof renderPlayStyleRadar !== 'function') { styleSlot.remove(); return; }
-      const kits = typeof matchKits === 'function' ? matchKits(aId, bId) : {};
+      // The page's home and away colours, as its odds bar and its other charts have them.
       const card = renderPlayStyleRadar(sA, sB, doc.league_avg, doc.style_bounds, {
-        aName, bName,
-        aColor: kits.home || 'var(--home)',
-        bColor: kits.away || 'var(--away)',
+        aName, bName, sd: doc.style_sd,
         title: t('style.matchTitle'),
         note: t('style.seasonNote', { season }),
       });
