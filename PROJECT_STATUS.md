@@ -94,7 +94,7 @@ reports and `careers.json` carry them).
 | v7.1 (elo-v19.1) | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
 | v8.0 (elo-v20.0) | 2026-12-11 | ae6f8cd | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
 | v8.1 | 2026-12-11 | c5f4e86 | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
-| v9.0 | unreleased | -- | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00255 log loss (t -2.39), Brier t -2.37, RPS t -2.46. See "v9.0: the starting XIs on the odds" |
+| v9.0 | unreleased | -- | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -479,9 +479,16 @@ how the closing market, set after the lineups, reacts to it rather than inferred
   them), so the deploy reprices it, and Predict snapshots after every deploy. Checked on 12 December on
   matches elsewhere: PitchAPI serves `lineup_type: predicted` until the XIs are named and `standard`,
   `confirmed: true` once they are.
-- *Data gap.* PitchAPI's 2026 Eliteserien list holds 200 of the 240 matches: nothing between 11 July and
-  9 August (40 matches; no paging or date filter finds them). `lineups.json` lists them under `none`; the
-  usual XIs and ratings skip those rounds. 2021-2025 are complete (two 2022-2023 matches lack an eleven).
+- *Data gap, filled from FotMob.* PitchAPI's 2026 Eliteserien list holds 200 of the 240 matches: nothing
+  between 11 July and 9 August (40 matches; no paging or date filter finds them). PitchAPI's ratings and
+  position ids are FotMob's (one match checked both ways: 23 players, mean difference `-0.009`, the rounding;
+  every position id equal), so the 40 came from FotMob's match pages (41 requests, 4-8 s apart, 12 December),
+  players under their PitchAPI id by name within the club (1,572 of 1,583 rows; the other 11 are five
+  youngsters PitchAPI never listed, kept as `fm_<id>`). 2021-2025 were complete (two 2022-2023 matches lack
+  an eleven). Re-scored: `0.96411 -> 0.96161`, **`-0.00250` (t `-2.31`)**, Brier t `-2.43`, RPS t `-2.47`;
+  2026 `-0.0012` (t `-0.43`; was `-0.0015`), the others unchanged; 1,151 matches shifted, mean |shift|
+  13.9 Elo (SD 17.5). The model view and version history above were measured before the fill (the version
+  history ends in 2025, so it does not move).
 
 ## 🧪 2026-09 model research: goals models, ensembles, xG
 
