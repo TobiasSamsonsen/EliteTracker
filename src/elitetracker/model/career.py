@@ -25,7 +25,7 @@ from typing import Callable, Iterator
 from elitetracker.model.elo import EloConfig, era_config, model_xg, updated_pair
 from elitetracker.model.initial_ratings import TeamRating, rating_for_unseeded_team
 from elitetracker.model.table import table_from_matches
-from elitetracker.normalize.matches import Match
+from elitetracker.normalize.matches import Match, on_pitch
 
 
 @dataclass(frozen=True)
@@ -194,10 +194,14 @@ def replay(
             for match, league in played:
                 home, away = team_ids(match)
                 before = (ratings[home], ratings[away])
+                pitch = on_pitch(match)
+                if pitch is None:  # a walkover: in the table, not the ratings
+                    yield match, before
+                    continue
                 match_shots = shots.get(match.match_id)
                 home_xg, away_xg = model_xg(match_shots) if match_shots and len(match_shots) >= 2 else (None, None)
                 ratings[home], ratings[away] = updated_pair(
-                    ratings[home], ratings[away], match.home_goals, match.away_goals,
+                    ratings[home], ratings[away], pitch.home_goals, pitch.away_goals,
                     config_for(league, season), home_xg, away_xg,
                 )
                 yield match, before

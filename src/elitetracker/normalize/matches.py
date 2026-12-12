@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -55,6 +55,24 @@ class Match:
         an unknown time is not the same as midnight.
         """
         return (self.date, self.time or "99:99", self.match_id)
+
+
+# Results awarded by the federation, whose official score is not the one
+# played. The table and points keep the official score; the ratings read the
+# score on the pitch, or skip the match when none was played (a walkover).
+AWARDED_ON_PITCH: dict[str, tuple[int, int] | None] = {
+    "4695581": (3, 3),  # Vålerenga - Kristiansund 2025, 3-3 on the pitch, awarded 3-0
+    "2948710": None,    # Sandnes Ulf - Strømmen 2019 (OBOS-ligaen), walkover, awarded 0-3
+}
+
+
+def on_pitch(match: Match) -> Match | None:
+    """The match as played, for the ratings: an awarded result's on-pitch
+    score in place of the official one, or None for a walkover."""
+    if match.match_id not in AWARDED_ON_PITCH:
+        return match
+    score = AWARDED_ON_PITCH[match.match_id]
+    return None if score is None else replace(match, home_goals=score[0], away_goals=score[1])
 
 
 def clean_text(value: Any) -> str | None:

@@ -55,7 +55,7 @@ from dataclasses import dataclass, field
 from elitetracker.model.career import SeasonSlice, team_ids
 from elitetracker.model.elo import model_xg
 from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN, MatchProbabilities
-from elitetracker.normalize.matches import Match
+from elitetracker.normalize.matches import Match, on_pitch
 
 GOAL_CAP = 8  # P(9+) is under 1e-4 at Norwegian scoring rates; the grid is renormalised
 OUTCOME_BLEND = 0.25  # weight on the Elo odds when the two models' outcome odds are blended
@@ -544,6 +544,9 @@ class AttackDefence:
         return 1.0 + cfg.early_boost * math.exp(-self._played.get(team_id, 0) / cfg.early_tau)
 
     def observe(self, match: Match) -> None:
+        match = on_pitch(match)  # an awarded result's on-pitch score; a walkover is skipped
+        if match is None:
+            return
         home, away = team_ids(match)
         lam, mu = self._learning_rates(home, away, match.date)
         obs_home, obs_away, k = self.observed(match)
