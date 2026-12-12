@@ -50,7 +50,10 @@ from elitetracker.sources.fotmob import (
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
 )
-from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH, update_match_extras
+from elitetracker.sources.pitchapi import (
+    CONFIRMED_LINEUPS_PATH, LINEUPS_PATH, MATCH_EXTRAS_PATH, update_confirmed_lineups, update_match_extras,
+    update_played_lineups,
+)
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -267,6 +270,17 @@ def main(argv: list[str] | None = None) -> int:
                                  args.root.parent / MATCH_EXTRAS_PATH.name)
     if extras:
         print(f"PitchAPI extras: {extras} new match(es) recorded")
+    # The starting XIs on the odds (v9.0, model.lineup): each played match's lineup with its players' ratings
+    # (the usual XIs and career ratings the term reads), then the XIs of the matches kicking off within 90
+    # minutes once PitchAPI marks both confirmed, which reprice those fixtures. Without PITCH_API_KEY, or on an
+    # API error, the fixtures keep their odds without lineups.
+    eliteserien = load_matches(args.root / f"eliteserien_{season}_matches.json")
+    played_lineups = update_played_lineups(eliteserien, season, args.root.parent / LINEUPS_PATH.name)
+    if played_lineups:
+        print(f"PitchAPI lineups: {played_lineups} new match(es) recorded")
+    confirmed = update_confirmed_lineups(eliteserien, season, args.root.parent / CONFIRMED_LINEUPS_PATH.name)
+    if confirmed:
+        print(f"PitchAPI confirmed lineups: {confirmed} match(es)")
     # Goal order and cards for OBOS-ligaen's newly played matches (display only:
     # the excitement scoring of matches without shot data), one match page each.
     try:

@@ -224,7 +224,7 @@
   </nav>
 
   <header class="doc__head">
-    <div class="label"><span lang="nb">Modellen</span><span lang="en">The model</span> · v8.1</div>
+    <div class="label"><span lang="nb">Modellen</span><span lang="en">The model</span> · v9.0</div>
     <h1><span lang="nb">Slik fungerer modellen</span><span lang="en">How the model works</span></h1>
     <p class="lead" lang="nb">Hver klubb i Eliteserien og OBOS-ligaen har en styrkerating som lærer av hver kamp. To modeller gjør ratingene om til odds for hver kamp, og resten av sesongen spilles 50&nbsp;000 ganger for å se hvor hver klubb trolig ender. Først kort forklart, så med alle formlene.</p>
     <p class="lead" lang="en">Every club in Eliteserien and OBOS-ligaen has a strength rating that learns from each match. Two models turn the ratings into odds for every match, and the rest of the season is played out 50,000 times to see where each club is likely to finish. First in plain words, then with every formula.</p>
@@ -247,7 +247,7 @@
           <li><a href="#malmodellen"><span lang="nb">Målmodellen</span><span lang="en">The goals model</span></a></li>
           <li><a href="#resultater"><span lang="nb">Resultatene</span><span lang="en">Scorelines</span></a></li>
           <li><a href="#blanding"><span lang="nb">De to modellene sammen</span><span lang="en">The two models together</span></a></li>
-          <li><a href="#tabellinnsats"><span lang="nb">Tabellinnsats i sluttspurten</span><span lang="en">Table stakes in the run-in</span></a></li>
+          <li><a href="#tabellinnsats"><span lang="nb">Tabellinnsats og lagoppstillinger</span><span lang="en">Table stakes and lineups</span></a></li>
           <li><a href="#simulering"><span lang="nb">Sesongsimuleringen</span><span lang="en">The season simulation</span></a></li>
           <li><a href="#avgjorende"><span lang="nb">Avgjørende kamper</span><span lang="en">Decisive matches</span></a></li>
           <li><a href="#testing"><span lang="nb">Slik testes den</span><span lang="en">How it is tested</span></a></li>
@@ -314,8 +314,8 @@
   <!-- ================================================================ -->
   <section id="dybden">
     <h2><span lang="nb">I dybden</span><span lang="en">In depth</span></h2>
-    <p lang="nb">Resten av siden er modellen slik koden regner, versjon v8.1. <var>H</var> står for hjemmelaget og <var>A</var> for bortelaget (away) hele veien.</p>
-    <p lang="en">The rest of the page is the model as the code computes it, version v8.1. <var>H</var> stands for the home side and <var>A</var> for the away side throughout.</p>
+    <p lang="nb">Resten av siden er modellen slik koden regner, versjon v9.0. <var>H</var> står for hjemmelaget og <var>A</var> for bortelaget (away) hele veien.</p>
+    <p lang="en">The rest of the page is the model as the code computes it, version v9.0. <var>H</var> stands for the home side and <var>A</var> for the away side throughout.</p>
 
     <h3 id="data"><span lang="nb">Dataene</span><span lang="en">The data</span></h3>
     <p lang="nb">Alle seriekamper i Eliteserien og OBOS-ligaen fra 2015, begge divisjoner på én ratingskala, med sluttabellene fra 2014 som utgangspunkt. Forventede mål per skudd kommer fra FotMob for Eliteserien fra 2020, også xG på mål, som keeperratingen bruker, og xG uten straffer, og fra Sofascore for OBOS-ligaen fra 2023. xT for Eliteserien fra 2021 kommer fra PitchAPI. Eldre kamper rates på mål alene. Røde kort, med minutt og lag, kommer fra FotMobs kamphendelser: for Eliteserien fra 2015 og for OBOS-ligaen 2015–2026. Markedsverdiene for stallene kommer fra Transfermarkt, og i tillegg vet modellen hvilke klubber som spiller hjemmekampene på naturgress.</p>
@@ -332,8 +332,8 @@
         <math display="block"><mi>Δ</mi><mo>=</mo><msub><mi>R</mi><mi>H</mi></msub><mo>+</mo><mi>h</mi><mo>+</mo><mi>s</mi><mo>−</mo><msub><mi>R</mi><mi>A</mi></msub></math>
       </div>
     </div>
-    <p lang="nb">der <var>h</var>&nbsp;=&nbsp;60 er hjemmefordelen og <var>s</var> en underlagsfordel på 20 poeng i Eliteserien når bortelaget spiller hjemmekampene sine på et annet underlag (gress mot kunstgress). I sluttspurten legger tabellinnsatsen også til på <var>Δ</var> (avsnitt 8). Ved 400 poengs forskjell er det sterkeste lagets forventede poengandel ti ganger det svakestes.</p>
-    <p lang="en">where <var>h</var>&nbsp;=&nbsp;60 is home advantage and <var>s</var> a 20-point surface edge in Eliteserien when the visitors play their home matches on the other surface (grass against artificial turf). In the run-in, table stakes add to <var>Δ</var> as well (section 8). At a gap of 400 points the stronger side’s expected score is ten times the weaker side’s.</p>
+    <p lang="nb">der <var>h</var>&nbsp;=&nbsp;60 er hjemmefordelen og <var>s</var> en underlagsfordel på 20 poeng i Eliteserien når bortelaget spiller hjemmekampene sine på et annet underlag (gress mot kunstgress). I sluttspurten legger tabellinnsatsen også til på <var>Δ</var>, og det gjør lagoppstillingene når de er bekreftet (avsnitt 8). Ved 400 poengs forskjell er det sterkeste lagets forventede poengandel ti ganger det svakestes.</p>
+    <p lang="en">where <var>h</var>&nbsp;=&nbsp;60 is home advantage and <var>s</var> a 20-point surface edge in Eliteserien when the visitors play their home matches on the other surface (grass against artificial turf). In the run-in, table stakes add to <var>Δ</var> as well, and so do the lineups once confirmed (section 8). At a gap of 400 points the stronger side’s expected score is ten times the weaker side’s.</p>
 
     <h3 id="odds"><span lang="nb">2. Fra ratingforskjell til odds</span><span lang="en">2. From a rating gap to odds</span></h3>
     <p lang="nb"><var>E</var> er ennå ikke tre odds: uavgjort tar litt fra begge sider. Uavgjort er mest sannsynlig mellom like lag og blir sjeldnere jo større forskjellen er, noe modellen beskriver med en klokkekurve. Halvparten av uavgjort-sannsynligheten tas fra hver side, så de tre oddsene gir den samme forventede poengandelen:</p>
@@ -600,7 +600,7 @@
       </math>
     </div>
 
-    <h3 id="tabellinnsats"><span lang="nb">8. Tabellinnsats i sluttspurten</span><span lang="en">8. Table stakes in the run-in</span></h3>
+    <h3 id="tabellinnsats"><span lang="nb">8. Tabellinnsats og lagoppstillinger</span><span lang="en">8. Table stakes and lineups</span></h3>
     <p lang="nb">Sent i sesongen spiller en klubb nær en strek i tabellen (gull, Europa- eller opprykksplass, kvalifisering, nedrykk) som om den er sterkere enn ratingen sier, og en klubb uten noe å spille for som om den er svakere. Når begge lag har spilt 24 kamper, er hvert lags press</p>
     <p lang="en">Late in a season, a club near a line in the table (the title, the European or promotion places, the play-offs, relegation) plays as if stronger than its rating says, and a club with nothing left to play for as if weaker. Once both sides have played 24 matches, each side’s pressure is</p>
     <div class="eq">
@@ -621,8 +621,8 @@
         <math display="block"><mi>μ</mi><mo>←</mo><mi>μ</mi><mo>&#x2062;</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>ψ</mi><mo>&#x2062;</mo><mi>β</mi><mrow><mo>(</mo><msub><mi>Π</mi><mi>H</mi></msub><mo>−</mo><msub><mi>Π</mi><mi>A</mi></msub><mo>)</mo></mrow></mrow></msup></math>
       </div>
     </div>
-    <p lang="nb">Tabellen er den før kampdagen; i simuleringen er det hver simulerte sesongs egen tabell. For en kamp som vises på siden finnes bare tabellen slik den står nå, og den er kampens tabell bare når kampen er begge lags neste: bare slike kamper får tabellinnsats, mens senere kamper vises med vanlige odds til de står for tur. Kampkortet merker kampen når underlaget eller tabellpresset har flyttet oddsene.</p>
-    <p lang="en">The table is the one before the match day; in the simulation it is each simulated season’s own table. For a match shown on the site there is only the table as it stands, and that is the match’s table only when it is both sides’ next match: only those carry stakes, and later matches show the plain odds until their turn comes. The match card tags a match when the surface edge or the table pressure has moved its odds.</p>
+    <p lang="nb">Tabellen er den før kampdagen; i simuleringen er det hver simulerte sesongs egen tabell. For en kamp som vises på siden finnes bare tabellen slik den står nå, og den er kampens tabell bare når kampen er begge lags neste: bare slike kamper får tabellinnsats, mens senere kamper vises med vanlige odds til de står for tur. Kampkortet merker kampen når underlaget, tabellpresset eller lagoppstillingene har flyttet oddsene.</p>
+    <p lang="en">The table is the one before the match day; in the simulation it is each simulated season’s own table. For a match shown on the site there is only the table as it stands, and that is the match’s table only when it is both sides’ next match: only those carry stakes, and later matches show the plain odds until their turn comes. The match card tags a match when the surface edge, the table pressure or the lineups have moved its odds.</p>
 
     <figure class="fig" id="fig-stakes">
       <div class="fig__head">
@@ -636,6 +636,16 @@
       <div class="fig__chart"></div>
       <figcaption><span lang="nb">I de to siste rundene teller presset 2.33 ganger. To lag med likt press påvirker ikke hverandres odds.</span><span lang="en">In the last two rounds the pressure counts 2.33 times. Two sides under equal pressure leave each other’s odds alone.</span></figcaption>
     </figure>
+
+    <p lang="nb">Lagoppstillingene flytter spådommen gjennom samme ledd, i Eliteserien fra hvert lags sjette kamp. Når begge lags startellevere er bekreftet, omtrent en time før avspark, settes hvert lags ellever mot den vanlige (de siste kampene teller mest): <var>k</var> er hvor mange faste spillere som mangler, og <var>g</var> hvor mye svakere de som kommer inn er enn dem de erstatter, i FotMob-karakter mot rollens snitt gjennom karrieren. Begge regnes mot det klubben pleier å rotere, så et lag som alltid roterer ikke trekkes ned to ganger.</p>
+    <p lang="en">The lineups move the prediction through the same term, in Eliteserien from each side's sixth match. Once both starting XIs are confirmed, about an hour before kick-off, each side's XI is set against its usual one (recent matches counting most): <var>k</var> is how many regulars are missing, and <var>g</var> how much weaker the players who come in are than those they replace, in FotMob rating against the role's mean over their careers. Both count against the rotation the club usually makes, so a side that always rotates is not marked down twice.</p>
+    <div class="eq">
+      <math display="block">
+        <mi>Δ</mi><mo>←</mo><mi>Δ</mi><mo>+</mo><mn>7.8</mn><mo>&#x2062;</mo><mrow><mo>(</mo><msub><mi>k</mi><mi>A</mi></msub><mo>−</mo><msub><mi>k</mi><mi>H</mi></msub><mo>)</mo></mrow><mo>+</mo><mn>12.9</mn><mo>&#x2062;</mo><mrow><mo>(</mo><msub><mi>g</mi><mi>A</mi></msub><mo>−</mo><msub><mi>g</mi><mi>H</mi></msub><mo>)</mo></mrow>
+      </math>
+    </div>
+    <p lang="nb">Vektene er sluttoddsenes egne, ganget med 1.5: oddsene som settes etter at lagene er kjent, flytter seg omtrent 5 Elo for hver fast spiller som mangler. Målene flyttes også, som for tabellinnsatsen; ratingene aldri.</p>
+    <p lang="en">The weights are the closing odds' own, times 1.5: the odds set after the lineups are known move about 5 Elo for each missing regular. The goals move too, as for table stakes; the ratings never do.</p>
 
     <h3 id="simulering"><span lang="nb">9. Sesongsimuleringen</span><span lang="en">9. The season simulation</span></h3>
     <p lang="nb">Tabellsjansene kommer av å spille hver gjenstående kamp 50&nbsp;000 ganger. I hver gjennomkjøring trekker hver klubb først et styrkesjokk <var>z</var> fra en normalfordeling med standardavvik <var>ξ</var>&nbsp;=&nbsp;0.20, som gjelder hele gjennomkjøringen, fordi dagens rating bare er et anslag. Sjokket vipper hver av klubbens kamper:</p>

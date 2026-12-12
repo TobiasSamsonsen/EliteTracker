@@ -31,6 +31,7 @@ from elitetracker.model.initial_ratings import SeedingConfig, TeamRating, initia
 from elitetracker.model.pricing import SURFACE_LEAGUE, elo_odds, match_odds
 from elitetracker.model.probabilities import match_probabilities
 from elitetracker.model.ratings import build_rating_table
+from elitetracker.model import lineup as lineup_model
 from elitetracker.model import stakes as table_stakes
 from elitetracker.model.table import table_from_matches
 from elitetracker.normalize.matches import Match
@@ -389,6 +390,84 @@ def stakes_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
 
 
 @functools.cache
+def lineup_history(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
+    """match_id -> PitchAPI lineup for every Eliteserien match on file: 2021-2024 from the archive, 2025 on from
+    ``lineups.json`` (refreshed as matches are played). The lineup term's history (`model.lineup`, v9.0)."""
+    from elitetracker.sources.pitchapi import LINEUPS_ARCHIVE_PATH, LINEUPS_PATH, load_lineups
+
+    out: dict[str, dict[str, Any]] = {}
+    for name in (LINEUPS_ARCHIVE_PATH.name, LINEUPS_PATH.name):
+        path = Path(root).parent / name
+        if path.exists():
+            out.update(load_lineups(path).get("matches", {}))
+    return out
+
+
+def _eliteserien_played(root: Path) -> list[tuple[int, Match]]:
+    return [(s.season, m) for s in load_slices(root) if s.league == "eliteserien" for m in s.matches if m.played]
+
+
+@functools.cache
+def lineup_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
+    """match_id -> Elo for the home side from the two XIs (`model.lineup`, v9.0), walk-forward, for every
+    played Eliteserien match both of whose sides can be measured: what the backtest prices each match with."""
+    from elitetracker.model import lineup
+
+    lineups = lineup_history(root)
+    out: dict[str, float] = {}
+
+    def score(season: int, match: Match, model: lineup.LineupModel) -> None:
+        home, away = lineup.xi_of(lineups[match.match_id].get("home")), lineup.xi_of(lineups[match.match_id].get("away"))
+        shift = model.shift(season, match.home_id, match.away_id, home, away) if home and away else None
+        if shift:
+            out[match.match_id] = shift
+
+    lineup.walk(_eliteserien_played(root), lineups, on_match=score)
+    return out
+
+
+@functools.cache
+def prediction_shifts(root: Path = NORMALIZED_DIR) -> dict[str, float]:
+    """match_id -> everything that moves a played match's prediction beyond the ratings, in the stakes term's
+    units (P_home - P_away; `model.stakes`): the run-in's table stakes and, from v9.0, the two XIs
+    (`lineup_table`, Elo over STAKES_ELO). What the shipped model's backtest prices each match with."""
+    out = dict(stakes_table(root))
+    for match_id, elo in lineup_table(root).items():
+        out[match_id] = out.get(match_id, 0.0) + elo / table_stakes.STAKES_ELO
+    return out
+
+
+@functools.cache
+def _lineup_model(root: Path) -> Any:
+    from elitetracker.model import lineup
+
+    return lineup.walk(_eliteserien_played(root), lineup_history(root))
+
+
+def fixture_lineups(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> dict[str, float]:
+    """match_id -> Elo for the home side for each unplayed Eliteserien fixture whose two XIs are confirmed
+    (``lineups_confirmed.json``, refreshed in the 90 minutes before kick-off), from every lineup played so far."""
+    from elitetracker.model import lineup
+    from elitetracker.sources.pitchapi import CONFIRMED_LINEUPS_PATH, load_lineups
+
+    path = Path(root).parent / CONFIRMED_LINEUPS_PATH.name
+    if slug != "eliteserien" or not path.exists():
+        return {}
+    confirmed = load_lineups(path).get("matches", {})
+    todo = [m for m in matches if not m.played and m.match_id in confirmed]
+    if not todo:
+        return {}
+    model = _lineup_model(root)
+    out: dict[str, float] = {}
+    for match in todo:
+        home, away = lineup.xi_of(confirmed[match.match_id].get("home")), lineup.xi_of(confirmed[match.match_id].get("away"))
+        shift = model.shift(season, match.home_id, match.away_id, home, away) if home and away else None
+        if shift:
+            out[match.match_id] = shift
+    return out
+
+
+@functools.cache
 def market_values(root: Path = NORMALIZED_DIR) -> dict[int, dict[str, float]]:
     """season -> team_id -> squad value in EUR, as Transfermarkt listed it that
     season. A season's pull reads the season before, so a missing file or
@@ -491,7 +570,8 @@ def attack_trend(slug: str, season: int, root: Path = NORMALIZED_DIR) -> dict[st
 def reload_inputs() -> None:
     """Forget every input read so far: the next read takes the files as they are now."""
     for loader in (load_slices, shot_table, threat_table, raw_shot_table, referee_table, stakes_table, market_values,
-                   prior_attack_defence, season_end_rates, first_xg_seasons, match_performance):
+                   prior_attack_defence, season_end_rates, first_xg_seasons, match_performance,
+                   lineup_history, lineup_table, prediction_shifts, _lineup_model):
         loader.cache_clear()
 
 
@@ -519,6 +599,7 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
     extras = [hashlib.sha256(standings.read_bytes()).hexdigest() for standings in sorted(root.glob("*_standings.json"))]
 
     shot_dates: dict[str, str] = {}
+    unplayed: set[str] = set()
     records: list[dict[str, Any]] = []
     for path in sorted(root.glob("*_matches.json")):
         found = _MATCH_FILE.match(path.name)
@@ -526,6 +607,8 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
             continue
         for match in load_matches(path):
             shot_dates[match.match_id] = match.date
+            if not match.played:
+                unplayed.add(match.match_id)
             record = asdict(match)
             if asof and match.played and match.date > asof:
                 # A rewound view shows every match after its date as unplayed,
@@ -561,6 +644,24 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
     extras.append(repr(available_seasons(root)))
+
+    # The lineup term (v9.0): a live view prices its coming fixtures with their confirmed XIs, measured against
+    # every lineup played so far; careers.json's performance tables come from the backtest, which reads every
+    # played lineup. A rewound view never knew a confirmed XI, so none of this stamps it.
+    from elitetracker.sources.pitchapi import CONFIRMED_LINEUPS_PATH, LINEUPS_ARCHIVE_PATH, LINEUPS_PATH, load_lineups
+
+    lineup_files = [hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
+                    for path in (root.parent / LINEUPS_ARCHIVE_PATH.name, root.parent / LINEUPS_PATH.name)]
+    if season is None:
+        extras += lineup_files
+    elif asof is None:
+        confirmed_path = root.parent / CONFIRMED_LINEUPS_PATH.name
+        confirmed = load_lineups(confirmed_path).get("matches", {}) if confirmed_path.exists() else {}
+        coming = {mid: {side: entry.get(side) for side in ("home", "away")}
+                  for mid, entry in sorted(confirmed.items()) if mid in unplayed}
+        if coming:
+            records.append({"confirmed_lineups": coming})
+            extras += lineup_files
 
     # The goals model's offseason pull reads each season's squad values from
     # the season before, so only the pages before this season count.
@@ -679,8 +780,10 @@ def build_report(
     lines = stakes_lines(slug, season, matches, root)
     bands = bands_for(spec, season, root)
     live_table = table_from_matches(matches)
-    projection = _base_run(slug, season, root, by_league, ratings, ad, simulation, elo_config, share)
-    _postseason(slug, season, root, by_league, ratings, ad, simulation, elo_config, projection, share)
+    # The confirmed XIs of the fixtures about to kick off (v9.0); a rewound view never knew them.
+    xi_shifts = {} if asof else fixture_lineups(slug, season, matches, root)
+    projection = _base_run(slug, season, root, by_league, ratings, ad, simulation, elo_config, share, asof)
+    _postseason(slug, season, root, by_league, ratings, ad, simulation, elo_config, projection, share, asof)
     stakes_inputs = (
         projection.conditionals,
         # The clubs, in the live table's order, which is the order
@@ -737,6 +840,11 @@ def build_report(
                        "tau": table_stakes.STAKES_TAU, "power": table_stakes.STAKES_POWER,
                        "last_rounds": table_stakes.STAKES_LAST_ROUNDS, "last_boost": table_stakes.STAKES_LAST_BOOST,
                        "from": table_stakes.STAKES_FROM},
+            # The confirmed XIs on a fixture's odds (model.lineup, v9.0): Elo per missing regular and per
+            # unit of rating gap to the stand-ins, from a side's match `from`. Eliteserien only.
+            **({"lineup": {"per_regular": round(lineup_model.ELO_PER_REGULAR, 1),
+                           "per_gap": round(lineup_model.ELO_PER_GAP, 1),
+                           "from": lineup_model.MIN_MATCHES + 1}} if slug == "eliteserien" else {}),
             "matches_played": projection.matches_played,
             "matches_remaining": projection.matches_remaining,
             # Median points per finishing position: the expected points threshold
@@ -777,7 +885,7 @@ def build_report(
         # The attack map's trend, pooled over the division's earlier seasons.
         "attack_trend": attack_trend(spec.slug, season, root),
         "fixtures": _fixtures_payload(matches, ratings, elo_config, ad, league=slug,
-                                      stakes=table_stakes.fixture_gaps(matches, lines)),
+                                      stakes=table_stakes.fixture_gaps(matches, lines), lineups=xi_shifts),
         "results": _results_payload(matches, pre_match, era, shots=shots,
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
                                     match_extras=match_extras_table(root), match_events=match_events_table(root)),
@@ -996,18 +1104,22 @@ def _settle_playoffs(projection: SeasonProjection, slug: str, outcome: dict[str,
 def _base_run(
     slug: str, season: int, root: Path, by_league: dict[str, list[Match]], ratings: dict[str, float],
     ad: AttackDefence, simulation: SimulationConfig, elo_config: EloConfig, share: dict[str, SeasonProjection],
+    asof: str | None = None,
 ) -> SeasonProjection:
     """One league's season simulation without its play-offs (it keeps its runs for
     them), once per view: `share` holds it for the other league's report, whose
     ties are played against these runs. The two leagues' reports of a view
-    take the same ratings and goals model, so each is what its own report simulates."""
+    take the same ratings and goals model, so each is what its own report simulates. The live view (no
+    `asof`) prices the fixtures about to kick off with their confirmed XIs, as its fixture list does."""
     if slug not in share:
         matches = by_league[slug]
+        xi_shifts = {} if asof else fixture_lineups(slug, season, matches, root)
         bands = bands_for(LEAGUE_SPECS[slug], season, root)
         share[slug] = simulate_season(
             matches, ratings, ad=ad, config=simulation, elo_config=elo_config, league=slug,
             stakes_lines=stakes_lines(slug, season, matches, root),
             rival_bands=tuple((band.first, band.last) for band in bands), keep_runs=True,
+            shifts={mid: elo / table_stakes.STAKES_ELO for mid, elo in xi_shifts.items()},
         )
     return share[slug]
 
@@ -1015,7 +1127,7 @@ def _base_run(
 def _postseason(
     slug: str, season: int, root: Path, by_league: dict[str, list[Match]], ratings: dict[str, float],
     ad: AttackDefence, simulation: SimulationConfig, elo_config: EloConfig, projection: SeasonProjection,
-    share: dict[str, SeasonProjection],
+    share: dict[str, SeasonProjection], asof: str | None = None,
 ) -> None:
     """Play this league's post-season ties over its kept runs (or, for a finished
     season, take them as they went), writing the chances into `projection`.
@@ -1046,7 +1158,7 @@ def _postseason(
         if other == slug or not by_league.get(other):
             continue
         other_bracket, other_survival = _playoff_bands(other, season, root)
-        runs = _base_run(other, season, root, by_league, ratings, ad, simulation, elo_config, share)
+        runs = _base_run(other, season, root, by_league, ratings, ad, simulation, elo_config, share, asof)
         if bracket and other_survival:
             # Our bracket winner meets their survival place, run by run.
             final = kept_at(runs, other_survival.first)
@@ -1599,24 +1711,28 @@ def _table_payload(
 
 def _fixtures_payload(
     matches: list[Match], ratings: dict[str, float], elo_config: EloConfig, ad: AttackDefence,
-    *, league: str = "", stakes: dict[str, float] | None = None,
+    *, league: str = "", stakes: dict[str, float] | None = None, lineups: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     """Upcoming fixtures with three-way odds and the most likely scorelines,
     priced as everywhere else (`model.pricing`). `stakes` (match_id ->
     P_home - P_away, `model.stakes.fixture_gaps`) adds the table-stakes term,
-    from the table as it stands, for the fixtures that are both sides' next."""
+    from the table as it stands, for the fixtures that are both sides' next. `lineups` (match_id -> Elo
+    for the home side, `fixture_lineups`) adds the confirmed XIs' term through the same channel."""
     stakes = stakes or {}
+    lineups = lineups or {}
     payload = []
     for match in matches:
         if match.played:
             continue
         home_id, away_id = team_ids(match)
         gap = stakes.get(match.match_id, 0.0)
+        xi = lineups.get(match.match_id, 0.0)
         # What moved the odds beyond the ratings, in Elo points for the home side
         # (negative: for the away side); absent when it moved nothing.
         edge = surface_edge(home_id, away_id, match.date) if league == SURFACE_LEAGUE else 0.0
         moved = {key: round(value, 1) for key, value in (
-            ("surface_elo", edge), ("stakes_elo", table_stakes.STAKES_ELO * gap)) if abs(value) >= 0.5}
+            ("surface_elo", edge), ("stakes_elo", table_stakes.STAKES_ELO * gap), ("lineup_elo", xi)) if abs(value) >= 0.5}
+        gap += xi / table_stakes.STAKES_ELO
         priced = match_odds(elo_odds(match, ratings[home_id], ratings[away_id], elo_config, league, stakes=gap),
                             ad, match, stakes=gap)
         probabilities = priced.odds
@@ -1970,7 +2086,7 @@ def match_performance(root: Path = NORMALIZED_DIR) -> dict[str, MatchPerformance
         score_from_season=SEED_SEASON + 1,
         shots=shots,
         values=values,
-        stakes=stakes_table(root),
+        stakes=prediction_shifts(root),
         playoffs=playoffs,
         goals=goals,
         reds=reds,

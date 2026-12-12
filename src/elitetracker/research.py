@@ -26,8 +26,8 @@ from pathlib import Path
 from elitetracker.model import benchmark
 from elitetracker.model.backtest import Scorecard, paired, reliability, restrict, shipped_cards
 from elitetracker.pipeline import (
-    NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, red_table, seed_ratings, shot_table,
-    stakes_table, threat_table,
+    NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, prediction_shifts, red_table,
+    seed_ratings, shot_table, threat_table,
 )
 from elitetracker.sources.fotmob import (
     REFEREES_PATH, SHOTS_PATH, FetchError, fetch_match_referee, fetch_match_shots, fetch_match_xg,
@@ -425,7 +425,7 @@ def market_comparison(score_from: int) -> int:
     seeds = {team_id: seed.rating for team_id, seed in seed_ratings().items()}
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shot_table(),
-                                 values=market_values(), league="eliteserien", stakes=stakes_table(),
+                                 values=market_values(), league="eliteserien", stakes=prediction_shifts(),
                                  playoffs=playoff_played(), reds=red_table(), threat=threat_table())
     matches = [m for s in slices for m in s.matches
                if s.league == "eliteserien" and int(m.date[:4]) >= score_from]
@@ -496,7 +496,7 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
     shots = shot_table(root)
     scoreline_ids = set(shots) if shots else None
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shots, values=market_values(root),
-                                 scorelines=scorelines, scoreline_ids=scoreline_ids, stakes=stakes_table(root),
+                                 scorelines=scorelines, scoreline_ids=scoreline_ids, stakes=prediction_shifts(root),
                                  playoffs=playoff_played(root), reds=red_table(root),
                                  threat=threat_table(root))
     dates = {m.match_id: m.date for s in slices for m in s.matches}

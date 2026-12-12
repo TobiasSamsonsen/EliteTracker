@@ -434,10 +434,15 @@ const translationsNo = {
   'versions.v.v7.0': 'En straffes xG teller 1.5 ganger; overtall etter rødt kort trekkes ut av det målmodellen lærer',
   'versions.v.v8.0': 'PitchAPIs forventede trussel (xT) blir en del av xG-en målmodellen lærer av',
   'versions.v.v8.1': 'Tabellpresset tilpasset sluttoddsene: 31 Elo, 72 i de to siste rundene',
+  'versions.v.v9.0': 'Bekreftede lagoppstillinger flytter oddsene: borte faste spillere og svakere erstattere',
   'model.stakes': 'Tabellpress i innspurten',
   'model.stakesValue': '{elo} poeng fra {from} spilte kamper',
   'model.stakesScope': 'Tabellpress i publiserte odds',
   'model.stakesScopeValue': 'Begge lags neste kamp',
+  'model.lineup': 'Lagoppstillinger',
+  'model.lineupValue': '{elo} poeng per fast spiller borte',
+  'model.lineupScope': 'Lagoppstillinger i publiserte odds',
+  'model.lineupScopeValue': 'Når begge er bekreftet',
   'model.tiebreak': 'Rekkefølge ved likt i simuleringen',
   'model.tiebreakValue': 'Poeng, målforskjell, scorede mål, så dagens tabell',
   'model.expectedPoints': 'Forventede poeng',
@@ -694,6 +699,7 @@ const translationsNo = {
   'rival.away': 'borteseier',
   'fixture.surfaceTag': 'Underlagsfordel for {team}: +{elo} Elo',
   'fixture.stakesTag': 'Tabellpress for {team}: +{elo} Elo',
+  'fixture.lineupTag': 'Lagoppstillingene for {team}: +{elo} Elo',
 
   // Matches: results
   'played.empty': 'Ingen spilte kamper ennå.',

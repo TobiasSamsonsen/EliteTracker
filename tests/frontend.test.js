@@ -827,7 +827,7 @@ test('every version-history string exists in both languages', () => {
     'versions.tipStep', 'versions.tipStepNoT', 'versions.note', 'versions.fact.skill', 'versions.fact.skillText',
     'versions.fact.step', 'versions.fact.stepText', 'versions.fact.stepTextNoT', 'versions.fact.gap', 'versions.fact.gapText',
     ...['v1.0', 'v1.1', 'v1.2', 'v1.3', 'v1.4', 'v2.0', 'v2.1', 'v2.2', 'v2.3', 'v3.0', 'v3.1', 'v3.2',
-      'v4.0', 'v5.0', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v6.0', 'v7.0', 'v8.0', 'v8.1'].map((v) => `versions.v.${v}`),
+      'v4.0', 'v5.0', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v6.0', 'v7.0', 'v8.0', 'v8.1', 'v9.0'].map((v) => `versions.v.${v}`),
   ]);
 });
 
@@ -1546,7 +1546,8 @@ test('the rival-watch strings exist in both languages', () => {
 });
 
 test('the fixture-card tag strings exist in both languages', () => {
-  assertBothLanguages(['fixture.surfaceTag', 'fixture.stakesTag']);
+  assertBothLanguages(['fixture.surfaceTag', 'fixture.stakesTag', 'fixture.lineupTag']);
+  assertBothLanguages(['model.lineup', 'model.lineupValue', 'model.lineupScope', 'model.lineupScopeValue']);
 });
 
 /* A fixture's card odds: the published ones, moved by the re-rating's ratio. */

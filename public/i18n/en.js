@@ -436,10 +436,15 @@ const translationsEn = {
   'versions.v.v7.0': 'Penalty xG counts 1.5 times; a red card’s man advantage taken out of what the goals model learns',
   'versions.v.v8.0': 'PitchAPI’s expected threat (xT) joins the xG the goals model learns from',
   'versions.v.v8.1': 'Table pressure fitted to the closing odds: 31 Elo, 72 in the last two rounds',
+  'versions.v.v9.0': 'Confirmed lineups move the odds: missing regulars and weaker stand-ins',
   'model.stakes': 'Run-in table stakes',
   'model.stakesValue': '{elo} pts from {from} played',
   'model.stakesScope': 'Stakes on published odds',
   'model.stakesScopeValue': 'Next match of both sides',
+  'model.lineup': 'Lineups',
+  'model.lineupValue': '{elo} pts per missing regular',
+  'model.lineupScope': 'Lineups on published odds',
+  'model.lineupScopeValue': 'Once both are confirmed',
   'model.tiebreak': 'Tie order in the simulation',
   'model.tiebreakValue': 'Points, goal difference, goals scored, then today’s table',
   'model.expectedPoints': 'Expected points',
@@ -697,6 +702,7 @@ const translationsEn = {
   'rival.away': 'an away win',
   'fixture.surfaceTag': 'Surface edge for {team}: +{elo} Elo',
   'fixture.stakesTag': 'Table pressure for {team}: +{elo} Elo',
+  'fixture.lineupTag': 'Lineups for {team}: +{elo} Elo',
 
   // Matches: results
   'played.empty': 'No played matches yet.',

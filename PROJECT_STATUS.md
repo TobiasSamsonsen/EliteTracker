@@ -94,6 +94,7 @@ reports and `careers.json` carry them).
 | v7.1 (elo-v19.1) | 2026-12-04 | 19531ca | minor | the published scorelines take their own grid: the match's level (half the two sides' summed attack - defence terms) stretched by `ADConfig.total_spread` 0.80 instead of `spread` 1.10 (`attack_defence.scoreline_rates`), used by `pricing.match_odds`, the season simulation's scoreline tables and the browser ports (`compare.js` `scoreGrid`, the model page). Ratings and match odds identical to the bit; scorelines, expected goals and the simulation's goal difference move. Kind is MINOR by the letter of the rules (neither ratings nor odds change), though a model term was added: see "The total's own spread" |
 | v8.0 (elo-v20.0) | 2026-12-11 | ae6f8cd | major | PitchAPI's expected threat (xT) in the goals model's shot signal: (1 - 0.3) * xG + 0.3 * xT, xT put in xG units by the ratio of the two over the matches before (`ADConfig.xt_weight`, `pipeline.threat_table`, from `data/match_extras.json`), Eliteserien 2021 on (PitchAPI backfilled 2021-2024). Elo untouched. Eliteserien 2021-2026 -0.00236 log loss (t -2.25) at 0.3, out-of-sample pick -0.00293 (t -1.36). Version history 2016-2025 (`data/model_versions.json`): -0.00055 (t -1.96) on all 4,800 matches, -0.00121 (t -1.93) on the xG seasons; Eliteserien xG matches 2021+ 0.96607 against the closing line's 0.96619 (t -0.03; 0.9684 under v19). See "Team stats as separate signals" |
 | v8.1 | 2026-12-11 | c5f4e86 | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
+| v9.0 | unreleased | -- | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00255 log loss (t -2.39), Brier t -2.37, RPS t -2.46. See "v9.0: the starting XIs on the odds" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -306,7 +307,8 @@ or more out.
 **It is also unshippable regardless.** Upcoming fixtures return `lineupType: "unavailable"`
 with an empty `starters` list — the eleven does not exist until about an hour before
 kickoff. The site projects ~111 remaining fixtures, so the adjustment would be zero for
-every one of them.
+every one of them. (Re-tested in December 2026 with the XIs as they are named and repriced at lineup time,
+and shipped: "v9.0: the starting XIs on the odds".)
 
 **Team stats as separate signals in the goals model (2026-12-11; xT shipped as elo-v20.0).**
 This re-tests Test B of the 2026-12-08 PitchAPI team-signal test (blending a stat into the xG observation; logged with the PitchAPI UI work, not yet on main), with two changes: each stat is tried on its own, inside the attack/defence model only, and the weights are picked out of sample. Script: `experiments/improvements/team_stat_signals.py`; output in `experiments/improvements/out/`. Elo is untouched, and the baselines are the ones above.
@@ -402,6 +404,60 @@ By-product worth remembering: `https://www.fotmob.com/api/data/matchDetails?matc
 returns the same content as the match page at 313 kB against 1.19 MB — roughly a quarter
 the bytes, and far less gzipped. Nothing currently fetches match detail, but that is the
 route if anything ever does.
+
+## 🧪 v9.0: the starting XIs on the odds (December 2026) - shipped
+
+A re-test of elo-v4's squad strength, with the two things that sank it changed: the XI is now known before
+kick-off (PitchAPI names it about an hour before, and the refresh reprices then), and the term is measured by
+how the closing market, set after the lineups, reacts to it rather than inferred from ability alone.
+
+- *First test, 2025-2026* (`lineups.json`, 347 matches, the shipped harness): pre-match Elo shifted by missing
+  regulars against the club's own recent load. npxG per missing regular `+0.019` (t `0.62`) with a 3-match
+  usual XI, `+0.049` (t `1.62`, about 10 Elo) with 8 matches; 1X2 log loss with the 8-match XI at 12 Elo per
+  absence: 2025 `-0.0096` (t `-2.07`), 2026 `-0.0022` (t `-0.46`); fit 2025 -> 2026 `-0.0001`. Under the bar in
+  2026; parked until odds could move at lineup time.
+- *Re-test on 2021-2026.* PitchAPI's Pro plan backfilled 2021-2024 lineups into `data/lineups_archive.json`
+  (960 matches). 1,129 matches with both sides 6+ played (usual XI half-life 3, load half-life 8):
+  - *The closing market prices the XI* (market minus the walk-forward model, in Elo from home expected
+    score, n 1,073): `5.4` Elo per missing regular (t `7.27`), positive every season (2021 `+7.4`, 2022
+    `+2.8`, 2023 `+4.6`, 2024 `+3.3`, 2025 `+9.2`, 2026 `+3.6`); with the rating gap between the missing
+    regulars and their stand-ins (career FotMob rating against the role, shrunk 696 minutes): `5.1` per
+    regular (t `6.91`) and `7.6` per unit of gap (t `3.14`). The keeper alone adds nothing beyond the count
+    (t `0.66`).
+  - *npxG* (the model's Elo edge as the control): count `+0.030` (t `1.81`, about 6 Elo), gap `+0.163`
+    (t `3.02`).
+  - *1X2 log loss* (no xT; baseline `0.96470`): count at 6 Elo `-0.00168` (t `-1.92`), leave-one-season-out
+    `-0.00045`; gap at 15 `-0.00109` (t `-1.58`); the market's weights as they are (nothing fitted on
+    results) `-0.00206` (t `-2.38`), at half `-0.00114` (t `-2.62`); scale picked on five seasons, scored on
+    the sixth, `-0.00278`.
+- *Settings searched on the shipped model with xT* (`experiments/improvements/lineup_search.py`, one
+  walk-forward pass for every variant, baseline `0.96231`). Grid: usual-XI half-life 2/3/5/8, load half-life
+  4/8/16/none, prior 300/696/1500 minutes.
+  - *Market regression* barely moves with the settings: `5.0`-`5.5` Elo per regular (t ~8) throughout, gap
+    `4.4`-`11.7` (t `2.3`-`4.7`). Best R^2 at XI 8 / load 16-none (`0.082`-`0.083`; XI 8 / load 16 / prior 696:
+    k `5.20` (t `8.04`), gap `8.59` (t `4.36`)); XI 3 / load 8 / prior 696 `0.072`.
+  - *Log loss at the market's weights, scaled* (the scale is the one thing results pick): XI 8 / load 16 /
+    prior 696 x1 `-0.00237` (t `-2.63`), **x1.5 `-0.00321` (t `-2.37`)**, x2 `-0.00381` (t `-2.12`); XI 3 /
+    load 8 x1 `-0.00203` (t `-2.37`), x1.5 `-0.00273` (t `-2.13`). The best cells (XI 2 / load 4 / prior 300
+    x3 `-0.00502`, t `-2.12`) win on 2021 and 2025 alone; past x1.5 the gain grows while t falls.
+  - *Weights fitted on results* reach `-0.00528` in sample, but setting and weights picked on five seasons
+    and scored on the sixth give `-0.00120` (t `-0.42`); the market's weights with a picked scale `-0.00256`
+    (t `-1.08`). Fitting on results overfits; the market's own weights travel.
+  - Shipped: the setting the market explains best (XI 8, load 16, prior 696) at its weights x 1.5 (7.8 Elo a
+    regular, 12.9 a unit of gap): a regression on noisy features understates the market's reaction, and x1.5
+    is the largest scale whose t stays over 2.
+- *Shipped backtest* (`pipeline.prediction_shifts` in `shipped_cards`, the production code, against v8.1):
+  Eliteserien 2021-2026 `0.96413 -> 0.96158`, **`-0.00255` (t `-2.39`)**, Brier t `-2.37`, RPS t `-2.46`; the
+  1,111 matches with a shift `-0.00328`; by season 2021 `-0.0015`, 2022 `+0.0019`, 2023 `+0.0003`, 2024
+  `-0.0054`, 2025 `-0.0090`, 2026 `-0.0015`. Mean |shift| 14.1 Elo (SD 17.6). Against elo-v4's ceiling (the
+  exact XIs worth at most `0.0025` at a 17 Elo spread, both divisions): this reaches it on Eliteserien, as a
+  spread of 17.6 Elo should, because the weights come from the market instead of from inferred ability.
+- *Live* (`refresh`): each played Eliteserien match's lineup with its ratings (`pitchapi.update_played_lineups`,
+  into `lineups.json`), then `/lineups` for the matches kicking off within 90 minutes, kept only when PitchAPI
+  marks both sides `confirmed` with eleven placed starters (`update_confirmed_lineups`, into
+  `lineups_confirmed.json`; before that it serves `lineup_type: predicted`), asked again every run until
+  kick-off. The fixture's odds, its card's tag ("Lineups for X: +N Elo") and the season simulation take the
+  shift; the prediction game locks what is published at kick-off.
 
 ## 🧪 2026-09 model research: goals models, ensembles, xG
 

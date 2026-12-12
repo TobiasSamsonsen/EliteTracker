@@ -153,6 +153,26 @@ class TestPrefixStamping:
         values.write_text(json.dumps({"2025": {"A": {"total": 1.0}}}), encoding="utf-8")
         assert stamp(two_matches, "2026-05-08") != before
 
+    def test_a_confirmed_lineup_rebuilds_the_live_view_only(self, two_matches):
+        """v9.0: a fixture's confirmed XIs move its odds in the live view; a rewound view never knew them."""
+        live, rewound = stamp(two_matches), stamp(two_matches, "2026-05-08")
+        played = two_matches.parent / "lineups.json"
+        played.write_text(json.dumps({"matches": {"2": {"home": {}}}, "none": []}), encoding="utf-8")
+        assert stamp(two_matches) == live  # without a confirmed XI the live view reads no lineup
+        confirmed = two_matches.parent / "lineups_confirmed.json"
+        confirmed.write_text(json.dumps({"matches": {"3": {"home": {"starters": [["p", "P", 11, 1]]}}}}), encoding="utf-8")
+        assert stamp(two_matches) != live
+        assert stamp(two_matches, "2026-05-08") == rewound
+        with_xi = stamp(two_matches)
+        played.write_text(json.dumps({"matches": {"2": {"home": {"x": 1}}}, "none": []}), encoding="utf-8")
+        assert stamp(two_matches) != with_xi  # the XIs are measured against the lineups played so far
+
+    def test_careers_follow_the_played_lineups(self, two_matches):
+        """careers.json's performance tables come from the backtest, which reads every played lineup."""
+        before = build_site.careers_stamp(two_matches, season_regression=0.88)
+        (two_matches.parent / "lineups.json").write_text(json.dumps({"matches": {}, "none": []}), encoding="utf-8")
+        assert build_site.careers_stamp(two_matches, season_regression=0.88) != before
+
     def test_careers_follow_the_squad_values_and_the_seed_tables(self, two_matches):
         """careers.json replays every season with the values pull, from the
         2014 tables: a change to either must rebuild it."""

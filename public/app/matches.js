@@ -170,7 +170,8 @@ function fixtureModifiers(fixture) {
   const tag = (key, elo) => (elo
     ? t(key, { team: elo > 0 ? fixture.home : fixture.away, elo: num(Math.abs(elo)) })
     : null);
-  return [tag('fixture.surfaceTag', fixture.surface_elo), tag('fixture.stakesTag', fixture.stakes_elo)].filter(Boolean);
+  return [tag('fixture.surfaceTag', fixture.surface_elo), tag('fixture.stakesTag', fixture.stakes_elo),
+    tag('fixture.lineupTag', fixture.lineup_elo)].filter(Boolean);
 }
 
 const MATCHES_METRIC_KEY = 'elitetracker-matches-metric';
