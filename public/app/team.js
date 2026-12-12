@@ -1180,13 +1180,6 @@ function renderTeamTopPlayers(teamId, players, open) {
   const section = el('div', 'team-section team-top');
   const head = el('div', 'team-section__header');
   head.appendChild(el('div', 'label', t('team.topPlayers')));
-  const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allPlayers'), 14);
-  all.type = 'button';
-  all.addEventListener('click', (event) => {
-    state.playersClub = String(teamId);
-    openTool('players', event.currentTarget);
-  });
-  head.appendChild(all);
   section.appendChild(head);
   const grid = el('div', 'team-top__grid');
   for (const { key, pill, rows } of cats) {

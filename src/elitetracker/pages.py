@@ -55,7 +55,6 @@ EXPLORE = {
     "whatif": "hva-om",
     "runin": "restprogrammet",
     "playoff": "nedrykkskvalik",
-    "players": "spillere",
 }
 
 VIEWS = {
