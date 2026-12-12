@@ -678,10 +678,25 @@ function renderVersionHistory(report, body, data) {
     svg.appendChild(svgEl('line', { class: v ? 'grid-line' : 'axis-line', x1: pad.left, x2: width - pad.right, y1: y(v), y2: y(v) }));
     text('tick', `${num(v)}${percentSign()}`, { x: pad.left - 6, y: y(v) + 3.5, 'text-anchor': 'end' });
   }
-  rows.forEach((row, i) => {
-    if (narrow && i % 2 && i !== rows.length - 1) return;
-    text('tick', versionShort(row.version), { x: x(i), y: height - pad.bottom + 15, 'text-anchor': 'middle' });
-  });
+  // Labels from the newest back, each kept only with room beside the last one kept (its drawn width; about
+  // 5.6 px a character where the chart is not laid out yet), so the newest always has its label and none touch.
+  const widthOf = (node) => {
+    try {
+      return node.getComputedTextLength() || node.textContent.length * 5.6;
+    } catch {
+      return node.textContent.length * 5.6;
+    }
+  };
+  let kept = null;
+  for (let i = rows.length - 1; i >= 0; i -= 1) {
+    const node = text('tick', versionShort(rows[i].version), { x: x(i), y: height - pad.bottom + 15, 'text-anchor': 'middle' });
+    const w = widthOf(node);
+    if (kept && x(kept.i) - x(i) < (kept.w + w) / 2 + 4) {
+      node.remove();
+      continue;
+    }
+    kept = { i, w };
+  }
   text('axis-title', t('versions.y'), { x: pad.left, y: pad.top - 3 });
   text('axis-title', t('versions.x'), { x: width - pad.right, y: height - 4, 'text-anchor': 'end' });
 

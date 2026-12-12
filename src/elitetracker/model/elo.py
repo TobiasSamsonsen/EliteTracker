@@ -246,7 +246,12 @@ from dataclasses import dataclass, replace
 # `spread` 1.10 (`attack_defence.scoreline_rates`): the expected totals were
 # too spread. Ratings and match odds unchanged; the season simulation draws
 # its scorelines from that grid, so goal difference and its tiebreak move.
-MODEL_VERSION = "v8.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+#
+# v9.0: the starting XIs on the odds. Once both sides' lineups are confirmed (PitchAPI, about an hour
+# before kick-off), missing regulars and the rating gap to their stand-ins move the prediction through the
+# stakes term (`model.lineup`, `pipeline.fixture_lineups`; the backtest `pipeline.lineup_table`). Ratings
+# untouched. See PROJECT_STATUS.md, "v9.0: the starting XIs on the odds".
+MODEL_VERSION = "v9.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

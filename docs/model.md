@@ -33,7 +33,10 @@ Its rates make a Dixon-Coles score grid (0-8 goals a side).
    the ratings never carry -- the surface edge (Eliteserien only,
    `normalize/surfaces.py`) and the table stakes in the run-in
    (`model/stakes.py`, for a side's next match only: the table as it stands is that
-   match's table) -- into the three-way Elo odds
+   match's table) and, once both XIs are confirmed before kick-off, the
+   lineups (`model/lineup.py`, v9.0: missing regulars and the rating gap to
+   their stand-ins, against the club's usual rotation; through the stakes
+   term, so on the goals too) -- into the three-way Elo odds
    (`model/probabilities.py`).
 2. **Goals side**: the goals model's rates at the gap the Elo odds were priced
    at, with the stakes on the goals too, into the score grid.

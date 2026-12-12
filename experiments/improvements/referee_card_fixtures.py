@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 D = json.loads((ROOT / "public" / "data" / "referees.json").read_text(encoding="utf-8"))
-C = dict(b0=0.3839, away=0.1253, underdog=0.0624, club=0.8556, drawn=0.6554, referee=1.3278, derby=0.4294)
+C = dict(b0=0.3878, away=0.1261, underdog=0.0636, club=0.8591, drawn=0.6311, referee=1.3674, derby=0.4682)
 import sys; sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rivalries import R  # noqa: E402
 from elitetracker.pipeline import NORMALIZED_DIR  # noqa: E402

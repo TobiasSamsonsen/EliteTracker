@@ -244,3 +244,29 @@ def test_v3_live_momentum_mutual_chances_and_margin_baselines():
     none_mom, _, _ = score_historical_match(2, 1, probs, grid, **rest, momentum_drama=None)
     low_mom, _, _ = score_historical_match(2, 1, probs, grid, **rest, momentum_drama=0.1)
     assert high_mom > none_mom > low_mom
+
+
+def test_medal_bands_add_silver_and_bronze_cuts_in_eliteserien_only():
+    from elitetracker.model.excitement import STAKE_TONE_WEIGHT, _weighted_cuts
+    from elitetracker.pipeline import LEAGUE_SPECS, MEDAL_BANDS, bands_for, medal_bands
+
+    assert medal_bands("obosligaen") == () and medal_bands("eliteserien") == MEDAL_BANDS
+    # 2019: CL 1st, EL 2nd-3rd, so 2|3 is a medal line only.
+    bands = bands_for(LEAGUE_SPECS["eliteserien"], 2019)
+    plain = dict(_weighted_cuts(bands, 16))
+    medals = dict(_weighted_cuts((*bands, *MEDAL_BANDS), 16))
+    assert 2 not in plain and medals[2] == STAKE_TONE_WEIGHT["silver"]
+    # A medal line that is also a band edge keeps the band's higher weight.
+    assert medals[1] == plain[1] and medals[3] == plain[3]
+
+
+def test_rivalry_table_keeps_derbies_and_real_rivalries_only():
+    from elitetracker.model.excitement import DERBIES
+
+    assert rivalry("bodo-glimt", "rosenborg") == 0.0  # never in a title race together
+    assert rivalry("viking", "sandnes-ulf") > 0 and ("sandnes-ulf", "viking") in DERBIES
+    assert rivalry("viking", "bodo-glimt") > 0 and ("bodo-glimt", "viking") not in DERBIES
+    assert DERBIES <= set(RIVALRY)
+    js = (REPO / "public" / "app" / "helpers.js").read_text(encoding="utf-8")
+    block = js[js.index("const DERBIES"):js.index("]);", js.index("const DERBIES"))]
+    assert {tuple(p.split("|")) for p in re.findall(r"'([a-z0-9-]+\|[a-z0-9-]+)'", block)} == DERBIES

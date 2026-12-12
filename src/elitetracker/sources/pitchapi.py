@@ -52,6 +52,11 @@ ELITESERIEN_ID = "l_0uqFK8"
 MATCH_EXTRAS_PATH = Path("data/match_extras.json")
 PLAYER_INFO_PATH = Path("data/player_info.json")
 LINEUPS_PATH = Path("data/lineups.json")
+# 2021-2024 lineups, backfilled on the one-month Pro plan (December 2026) for the lineup term's history
+# (v9.0, `model.lineup`); lineups.json takes 2025 on, one match at a time as they are played.
+LINEUPS_ARCHIVE_PATH = Path("data/lineups_archive.json")
+# Each upcoming Eliteserien match's XIs once both are confirmed, about an hour before kick-off (v9.0).
+CONFIRMED_LINEUPS_PATH = Path("data/lineups_confirmed.json")
 
 _USER_AGENT = "elitetracker/1.0"
 _TIMEOUT_SECONDS = 25
@@ -1064,6 +1069,149 @@ def update_match_extras(
     if changed:
         save_match_extras(data, extras_path)
     return added
+
+
+def update_played_lineups(
+    matches: list[Match],
+    season: int,
+    path: Path = LINEUPS_PATH,
+    *,
+    key: str | None = None,
+    now: datetime | None = None,
+    season_matches: list[dict[str, Any]] | None = None,
+    fetch: Callable[[str], tuple[Any, Any]] | None = None,
+) -> int:
+    """The lineup, with each player's FotMob rating and minutes, of every played Eliteserien match of `matches`
+    not in ``lineups.json`` yet: the usual XIs and career ratings the lineup term reads (v9.0, `model.lineup`).
+    Two calls a match (``/lineups``, ``/players``). A match whose ratings are not in yet is asked again on the
+    next run, until EXTRAS_GIVE_UP_DAYS after kick-off, then kept as it is (or listed in ``none`` without a
+    lineup). Entries already there are never rewritten. Never raises on API errors; returns the number added."""
+    resolved_key = key or api_key()
+    if not resolved_key and fetch is None:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    data = load_lineups(path)
+    data.setdefault("none", [])
+    todo = [m for m in matches if m.played and m.match_id not in data["matches"] and m.match_id not in data["none"]]
+    if not todo:
+        return 0
+    try:
+        p_matches = season_matches if season_matches is not None else fetch_season_matches(season, key=resolved_key or "")
+    except FetchError as exc:
+        print(f"  PitchAPI lineups skipped: {exc}")
+        return 0
+    idx = match_index(p_matches)
+    s_idx = {(_stem(h), _stem(a)): pm for (h, a), pm in idx.items()}
+    get = fetch or (lambda pid: (_get_optional(f"/v1/matches/{pid}/lineups", key=resolved_key or ""),
+                                 _get_optional(f"/v1/matches/{pid}/players", key=resolved_key or "")))
+    added, changed = 0, False
+    for match in todo:
+        pm = find_pitch_match(match, idx, s_idx)
+        entry = None
+        if pm is not None and (pm.get("status") or "").lower() in ("finished", "awarded"):
+            try:
+                lineups_data, players = get(pm["id"])
+            except FetchError as exc:
+                print(f"  PitchAPI lineup for {match.match_id} skipped: {exc}")
+                continue
+            entry = parse_lineups(lineups_data, players.get("players") if isinstance(players, dict) else players)
+        rated = bool(entry) and all(
+            any(isinstance(row[4], (int, float)) for row in (entry.get(side) or {}).get("starters") or [])
+            for side in ("home", "away"))
+        kickoff = _kickoff(match)
+        gave_up = kickoff is not None and now - kickoff > timedelta(days=EXTRAS_GIVE_UP_DAYS)
+        if rated or (entry and gave_up):
+            data["matches"][match.match_id] = entry
+            added, changed = added + 1, True
+        elif gave_up:
+            data["none"].append(match.match_id)
+            changed = True
+    if changed:
+        save_lineups(data, path)
+    return added
+
+
+# How long before kick-off to start asking for the confirmed XIs: PitchAPI serves a predicted XI until the
+# clubs name theirs, about an hour before. The refresh runs every 15 minutes and asks again until kick-off,
+# so a late change replaces the first.
+CONFIRMED_AHEAD = timedelta(minutes=90)
+
+
+def parse_confirmed_lineup(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    """``/v1/matches/{id}/lineups`` before kick-off -> ``{home, away}`` with ``formation`` and ``starters``
+    (``[player_id, name, position_id, shirt]``, the played lineups' first four fields), or None until both
+    sides are confirmed with eleven placed starters (before that PitchAPI serves ``lineup_type: predicted``)."""
+    out: dict[str, Any] = {}
+    for side in ("home", "away"):
+        data_side = (data or {}).get(side) or {}
+        if not data_side.get("confirmed"):
+            return None
+        starters = [[p.get("player_id"), p.get("name"), p.get("position_id"), p.get("shirt_number")]
+                    for p in data_side.get("starters") or [] if isinstance(p, dict)]
+        if len(starters) != 11 or not all(r[0] and isinstance(r[2], int) for r in starters):
+            return None
+        out[side] = {"formation": data_side.get("formation"), "starters": starters}
+    return out
+
+
+def update_confirmed_lineups(
+    matches: list[Match],
+    season: int,
+    path: Path = CONFIRMED_LINEUPS_PATH,
+    *,
+    key: str | None = None,
+    now: datetime | None = None,
+    season_matches: list[dict[str, Any]] | None = None,
+    fetch: Callable[[str], dict[str, Any]] | None = None,
+) -> int:
+    """Record the confirmed XIs of the Eliteserien matches kicking off within CONFIRMED_AHEAD: one ``/lineups``
+    call a match a run, until kick-off. Returns how many changed (a first confirmation, or a late change). The
+    model prices a fixture with them once both are in (`pipeline.fixture_lineups`). Never raises on API errors."""
+    resolved_key = key or api_key()
+    if not resolved_key and fetch is None:
+        return 0
+    now = now or datetime.now(timezone.utc)
+    due = []
+    for m in matches:
+        kickoff = None if m.played else _kickoff(m)
+        if kickoff is not None and timedelta(0) <= kickoff - now <= CONFIRMED_AHEAD:
+            due.append(m)
+    if not due:
+        return 0
+    try:
+        p_matches = season_matches if season_matches is not None else fetch_season_matches(season, key=resolved_key or "")
+    except FetchError as exc:
+        print(f"  PitchAPI confirmed lineups skipped: {exc}")
+        return 0
+    idx = match_index(p_matches)
+    s_idx = {(_stem(h), _stem(a)): pm for (h, a), pm in idx.items()}
+    get = fetch or (lambda pid: _get(f"/v1/matches/{pid}/lineups", key=resolved_key or ""))
+    data = load_lineups(path)
+    changed = 0
+    for m in due:
+        pm = find_pitch_match(m, idx, s_idx)
+        if pm is None:
+            print(f"  confirmed lineup {m.match_id}: not found at PitchAPI")
+            continue
+        try:
+            raw = get(pm["id"])
+        except FetchError as exc:
+            print(f"  confirmed lineup {m.match_id}: {exc}")
+            continue
+        entry = parse_confirmed_lineup(raw)
+        if entry is None:
+            kinds = "/".join(str(((raw or {}).get(side) or {}).get("lineup_type")) for side in ("home", "away"))
+            print(f"  confirmed lineup {m.match_id}: not yet ({kinds})")
+            continue
+        old = data["matches"].get(m.match_id) or {}
+        if {k: old.get(k) for k in ("home", "away")} == entry:
+            continue
+        data["matches"][m.match_id] = {**entry, "checked": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        changed += 1
+        print(f"  confirmed lineup {m.match_id}: {m.home} - {m.away}{' (changed)' if old else ''}")
+    if changed:
+        save_lineups(data, path)
+    return changed
 
 
 def update_eliteserien_details(

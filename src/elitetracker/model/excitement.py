@@ -26,40 +26,43 @@ from elitetracker.public_ids import TEAM_SLUGS
 
 # Rivalry ratings 0-1 (mirrored in public/app/helpers.js and experiments/improvements/rivalries.py).
 RIVALRY: dict[tuple[str, str], float] = {
-    ("jerv", "start"): 0.8,
-    ("kfum", "valerenga"): 0.6,
-    ("kfum", "lillestrom"): 0.3,
-    ("kfum", "stabaek"): 0.4,
-    ("mjondalen", "odd"): 0.3,
-    ("mjondalen", "stromsgodset"): 0.9,
-    ("odd", "stromsgodset"): 0.4,
-    ("odd", "sandefjord"): 0.6,
-    ("odd", "start"): 0.3,
-    ("stromsgodset", "valerenga"): 0.3,
-    ("rosenborg", "valerenga"): 0.4,
-    ("hamkam", "valerenga"): 0.3,
     ("lillestrom", "valerenga"): 1.0,
-    ("stabaek", "valerenga"): 0.5,
-    ("sandefjord", "stromsgodset"): 0.4,
-    ("bodo-glimt", "rosenborg"): 0.5,
+    ("mjondalen", "stromsgodset"): 0.9,
     ("bodo-glimt", "tromso"): 0.85,
-    ("bodo-glimt", "molde"): 0.4,
-    ("aalesund", "kristiansund"): 0.5,
-    ("aalesund", "molde"): 0.75,
     ("fredrikstad", "sarpsborg-08"): 0.85,
-    ("brann", "rosenborg"): 0.5,
-    ("kristiansund", "rosenborg"): 0.4,
-    ("rosenborg", "tromso"): 0.3,
-    ("molde", "rosenborg"): 0.85,
-    ("hamkam", "lillestrom"): 0.5,
-    ("brann", "viking"): 0.9,
-    ("brann", "haugesund"): 0.4,
-    ("lillestrom", "stabaek"): 0.3,
+    ("jerv", "start"): 0.8,
+    ("sandnes-ulf", "viking"): 0.8,
+    ("aalesund", "molde"): 0.75,
     ("haugesund", "viking"): 0.7,
     ("bryne", "viking"): 0.7,
-    ("bryne", "haugesund"): 0.5,
+    ("kfum", "valerenga"): 0.6,
     ("kristiansund", "molde"): 0.6,
+    ("aalesund", "kristiansund"): 0.5,
+    ("stabaek", "valerenga"): 0.5,
+    ("brann", "viking"): 0.9,
+    ("molde", "rosenborg"): 0.85,
+    ("bodo-glimt", "viking"): 0.5,
+    ("brann", "rosenborg"): 0.5,
+    ("rosenborg", "valerenga"): 0.4,
+    ("bodo-glimt", "molde"): 0.4,
+    ("brann", "haugesund"): 0.4,
 }
+# The pairs above that are derbies (geography); the rest are rivalries (a lasting sporting reason).
+DERBIES: frozenset[tuple[str, str]] = frozenset({
+    ("lillestrom", "valerenga"),
+    ("mjondalen", "stromsgodset"),
+    ("bodo-glimt", "tromso"),
+    ("fredrikstad", "sarpsborg-08"),
+    ("jerv", "start"),
+    ("sandnes-ulf", "viking"),
+    ("aalesund", "molde"),
+    ("haugesund", "viking"),
+    ("bryne", "viking"),
+    ("kfum", "valerenga"),
+    ("kristiansund", "molde"),
+    ("aalesund", "kristiansund"),
+    ("stabaek", "valerenga"),
+})
 
 
 STAKE_TONE_WEIGHT: dict[str, float] = {
@@ -68,6 +71,8 @@ STAKE_TONE_WEIGHT: dict[str, float] = {
     "relegation": 0.78,
     "europe": 0.70,
     "playoff": 0.65,
+    "silver": 0.55,  # Eliteserien's medal races (`pipeline.MEDAL_BANDS`)
+    "bronze": 0.50,
 }
 SIX_POINTER_BONUS = 1.15
 
@@ -716,7 +721,8 @@ def _load_eve_stakes(
                     continue
                 target_mids = {m.match_id for m in sub}
                 direct_by_mid: dict[str, list[dict[str, Any]]] = {}
-                for e in (rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or []):
+                for e in ((rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or [])
+                          + (rep_lg.get("medal_stakes") or [])):
                     mid = norm(e["match_id"])
                     if mid in target_mids:
                         direct_by_mid.setdefault(mid, []).append(e)
@@ -732,7 +738,7 @@ def _load_eve_stakes(
                     outcome = "home_win" if m.home_goals > m.away_goals else "away_win" if m.home_goals < m.away_goals else "draw"
                     per_exp: dict[str, float] = {}
                     per_real: dict[str, float] = {}
-                    band_by: dict[str, str] = {}
+                    band_by: dict[str, set[str]] = {}
                     covered: set[str] = set()
                     for e in direct_by_mid.get(m.match_id, []):
                         tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
@@ -754,7 +760,7 @@ def _load_eve_stakes(
                         ) * tw
                         if exp_d > per_exp.get(tid, 0.0):
                             per_exp[tid] = exp_d
-                            band_by[tid] = e.get("band_label", "")
+                        band_by.setdefault(tid, set()).add(e.get("band_label", ""))
                         won = None if outcome == "draw" else ((outcome == "home_win") == is_home)
                         p_act = p_after_draw if won is None else (p_after_win if won else p_after_loss)
                         per_real[tid] = max(per_real.get(tid, 0.0), abs(p_act - base) * tw)
@@ -777,8 +783,10 @@ def _load_eve_stakes(
                             rw_real[tid] = max(rw_real.get(tid, 0.0), abs(e[out_key] - base) * tw)
 
                     exp_tot = _combine_pair(list(per_exp.values()))
+                    # A six-pointer when both sides race for one band, even if it is not
+                    # either side's biggest (Rosenborg - Molde 2026: Rosenborg's bronze, both's Europe).
                     labels = list(band_by.values())
-                    if len(labels) == 2 and labels[0] == labels[1]:
+                    if len(labels) == 2 and labels[0] & labels[1]:
                         exp_tot *= SIX_POINTER_BONUS
                     exp_tot += min(0.08, 0.5 * sum(rw_exp.values()))
 
@@ -801,6 +809,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         SEED_SEASON,
         bands_for,
         load_slices,
+        medal_bands,
         market_values,
         match_events_table,
         match_extras_table,
@@ -844,7 +853,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             continue
         spec = LEAGUE_SPECS.get(sl.league)
         n_clubs = len({t for m in sl.matches for t in team_ids(m)})
-        cuts = _weighted_cuts(bands_for(spec, sl.season, data_root), n_clubs) if spec else []
+        cuts = _weighted_cuts((*bands_for(spec, sl.season, data_root), *medal_bands(sl.league)), n_clubs) if spec else []
         hist_stakes.update(_season_stakes_proxy(sl.matches, cuts))
         for m in sl.matches:
             if m.played:

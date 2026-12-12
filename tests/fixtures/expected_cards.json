@@ -11,54 +11,14 @@
    0.6
   ],
   [
-   "kfum",
-   "lillestrom",
-   0.3
-  ],
-  [
-   "kfum",
-   "stabaek",
-   0.4
-  ],
-  [
-   "mjondalen",
-   "odd",
-   0.3
-  ],
-  [
    "mjondalen",
    "stromsgodset",
    0.9
   ],
   [
-   "odd",
-   "stromsgodset",
-   0.4
-  ],
-  [
-   "odd",
-   "sandefjord",
-   0.6
-  ],
-  [
-   "odd",
-   "start",
-   0.3
-  ],
-  [
-   "valerenga",
-   "stromsgodset",
-   0.3
-  ],
-  [
    "valerenga",
    "rosenborg",
    0.4
-  ],
-  [
-   "valerenga",
-   "hamkam",
-   0.3
   ],
   [
    "valerenga",
@@ -71,13 +31,13 @@
    0.5
   ],
   [
-   "stromsgodset",
-   "sandefjord",
-   0.4
+   "sandnes-ulf",
+   "viking",
+   0.8
   ],
   [
    "bodo-glimt",
-   "rosenborg",
+   "viking",
    0.5
   ],
   [
@@ -112,23 +72,8 @@
   ],
   [
    "rosenborg",
-   "kristiansund",
-   0.4
-  ],
-  [
-   "rosenborg",
-   "tromso",
-   0.3
-  ],
-  [
-   "rosenborg",
    "molde",
    0.85
-  ],
-  [
-   "hamkam",
-   "lillestrom",
-   0.5
   ],
   [
    "brann",
@@ -141,11 +86,6 @@
    0.4
   ],
   [
-   "lillestrom",
-   "stabaek",
-   0.3
-  ],
-  [
    "viking",
    "haugesund",
    0.7
@@ -154,77 +94,137 @@
    "viking",
    "bryne",
    0.7
-  ],
-  [
-   "haugesund",
-   "bryne",
-   0.5
   ],
   [
    "kristiansund",
    "molde",
    0.6
+  ],
+  [
+   "aalesund",
+   "kristiansund",
+   0.5
+  ],
+  [
+   "aalesund",
+   "molde",
+   0.75
+  ],
+  [
+   "bodo-glimt",
+   "molde",
+   0.4
+  ],
+  [
+   "bodo-glimt",
+   "tromso",
+   0.85
+  ],
+  [
+   "bodo-glimt",
+   "viking",
+   0.5
+  ],
+  [
+   "brann",
+   "haugesund",
+   0.4
+  ],
+  [
+   "brann",
+   "rosenborg",
+   0.5
+  ],
+  [
+   "brann",
+   "viking",
+   0.9
+  ],
+  [
+   "bryne",
+   "viking",
+   0.7
+  ],
+  [
+   "fredrikstad",
+   "sarpsborg-08",
+   0.85
+  ],
+  [
+   "haugesund",
+   "viking",
+   0.7
+  ],
+  [
+   "jerv",
+   "start",
+   0.8
+  ],
+  [
+   "kfum",
+   "valerenga",
+   0.6
+  ],
+  [
+   "kristiansund",
+   "molde",
+   0.6
+  ],
+  [
+   "lillestrom",
+   "valerenga",
+   1.0
+  ],
+  [
+   "mjondalen",
+   "stromsgodset",
+   0.9
+  ],
+  [
+   "molde",
+   "rosenborg",
+   0.85
+  ],
+  [
+   "rosenborg",
+   "valerenga",
+   0.4
+  ],
+  [
+   "sandnes-ulf",
+   "viking",
+   0.8
+  ],
+  [
+   "stabaek",
+   "valerenga",
+   0.5
   ]
  ],
  "cases": [
   {
-   "match_id": "u4fqcmu3",
-   "date": "2020-06-16",
-   "home_id": "stabaek",
-   "away_id": "mjondalen",
-   "referee": "Tore Hansen",
-   "gap": 0.901,
-   "expected": null
-  },
-  {
-   "match_id": "dutpy3ty",
-   "date": "2020-08-22",
-   "home_id": "stromsgodset",
-   "away_id": "viking",
-   "referee": "Kai Erik Steen",
-   "gap": 1.1360000000000001,
-   "expected": {
-    "league": 3.415929203539823,
-    "referee": 1.0998815221293243,
-    "rivalry": 0.0,
-    "derby": 1.0,
-    "home": {
-     "mu": 1.5124832577438203,
-     "own": 0.9679219822475804,
-     "opp": 1.038877254015518,
-     "venue": 0.9315677122090046
-    },
-    "away": {
-     "mu": 1.7755927101213376,
-     "own": 0.9369364790605815,
-     "opp": 0.964626028874685,
-     "venue": 1.216753687084873
-    }
-   }
-  },
-  {
-   "match_id": "j3bdo42t",
+   "match_id": "c55qbx5m",
    "date": "2023-04-10",
-   "home_id": "rosenborg",
-   "away_id": "viking",
-   "referee": "Espen Eskås",
-   "gap": 1.346,
+   "home_id": "sarpsborg-08",
+   "away_id": "bodo-glimt",
+   "referee": "Ola Hobber Nilsen",
+   "gap": -0.963,
    "expected": {
     "league": 3.1522070015220702,
-    "referee": 1.0314736734407668,
+    "referee": 0.9368235487649645,
     "rivalry": 0.0,
     "derby": 1.0,
     "home": {
-     "mu": 1.455024994067719,
-     "own": 0.9739955556057487,
-     "opp": 1.0730161194329462,
-     "venue": 0.9194400826775507
+     "mu": 1.7318286640902785,
+     "own": 1.0929427163172016,
+     "opp": 1.0795212036083717,
+     "venue": 1.0631612700125939
     },
     "away": {
-     "mu": 2.18779500000569,
-     "own": 1.0936236633794691,
-     "opp": 1.0716704640431602,
-     "venue": 1.2328029525302333
+     "mu": 1.210271721381917,
+     "own": 0.8172684896206254,
+     "opp": 1.0052533874299712,
+     "venue": 1.067002376937617
     }
    }
   },
@@ -234,23 +234,23 @@
    "home_id": "hamkam",
    "away_id": "fredrikstad",
    "referee": "Daniel Higraff",
-   "gap": 0.006999999999999895,
+   "gap": 0.04899999999999993,
    "expected": {
     "league": 3.156496062992126,
-    "referee": 0.8802261698213268,
+    "referee": 0.8768834407644996,
     "rivalry": 0.0,
     "derby": 1.0,
     "home": {
-     "mu": 1.0818633720512838,
-     "own": 0.9400320707768878,
-     "opp": 0.8910447562907954,
-     "venue": 0.9995632953832317
+     "mu": 1.0834221567090023,
+     "own": 0.9397942972372678,
+     "opp": 0.8948640763178344,
+     "venue": 0.9968884509340213
     },
     "away": {
-     "mu": 1.3186292599348184,
-     "own": 1.0072885845995263,
-     "opp": 0.8933920218020563,
-     "venue": 1.1339836645011538
+     "mu": 1.3289337023298622,
+     "own": 1.0073185088251186,
+     "opp": 0.8971338906082776,
+     "venue": 1.1379363469489454
     }
    }
   },
@@ -259,58 +259,58 @@
    "date": "2025-04-27",
    "home_id": "rosenborg",
    "away_id": "molde",
-   "referee": "Espen Eskås",
-   "gap": 0.9079999999999999,
+   "referee": "Espen Esk\u00e5s",
+   "gap": 0.917,
    "expected": {
     "league": 3.167525773195876,
-    "referee": 0.9919869368246284,
+    "referee": 0.9917489456832415,
     "rivalry": 0.85,
-    "derby": 1.1585989173042512,
+    "derby": 1.1724260313232204,
     "home": {
-     "mu": 1.8778774896644874,
-     "own": 1.1366713920678064,
-     "opp": 1.0362734733709336,
-     "venue": 0.9449160418863646
+     "mu": 1.9025723631476124,
+     "own": 1.1372672040440168,
+     "opp": 1.034905378042045,
+     "venue": 0.9433468957463887
     },
     "away": {
-     "mu": 2.311880552799276,
-     "own": 1.034156079934733,
-     "opp": 1.1045635374055807,
-     "venue": 1.1995652506192074
+     "mu": 2.34549658464669,
+     "own": 1.0342981713227961,
+     "opp": 1.1004982050013061,
+     "venue": 1.2025222188004383
     }
    }
   },
   {
-   "match_id": "ae6zog6v",
-   "date": "2026-11-29",
-   "home_id": "start",
-   "away_id": "sarpsborg-08",
-   "referee": "Jørgen Haugen",
-   "gap": -0.395,
+   "match_id": "wynaqhxy",
+   "date": "2026-12-06",
+   "home_id": "tromso",
+   "away_id": "start",
+   "referee": "Stian R\u00f8vig Sletner",
+   "gap": 1.226,
    "expected": {
-    "league": 3.238244514106583,
-    "referee": 1.0528100590280245,
+    "league": 3.2418952618453867,
+    "referee": 1.0081654162440357,
     "rivalry": 0.0,
     "derby": 1.0,
     "home": {
-     "mu": 1.707845662025118,
-     "own": 1.0365765585433757,
-     "opp": 1.0400807773380245,
-     "venue": 1.0249542731148742
+     "mu": 1.3054058381032823,
+     "own": 0.9812505035849453,
+     "opp": 0.9680058160148625,
+     "venue": 0.9249888459267345
     },
     "away": {
-     "mu": 1.6251175583736777,
-     "own": 0.9870767148804331,
-     "opp": 0.9632645773809287,
-     "venue": 1.1058917244715831
+     "mu": 1.8439702107702678,
+     "own": 1.0390467917881523,
+     "opp": 0.9739565016939457,
+     "venue": 1.2263884123217905
     }
    }
   },
   {
    "match_id": "new-ref",
    "date": "2026-07-01",
-   "home_id": "start",
-   "away_id": "sarpsborg-08",
+   "home_id": "tromso",
+   "away_id": "start",
    "referee": "Nobody Newman",
    "gap": 0.4,
    "expected": {
@@ -319,16 +319,16 @@
     "rivalry": 0.0,
     "derby": 1.0,
     "home": {
-     "mu": 1.5711950754430979,
-     "own": 1.077434632863562,
-     "opp": 1.0184823720196556,
-     "venue": 0.9753489252050721
+     "mu": 1.2473746616560284,
+     "own": 0.9639017063785285,
+     "opp": 0.900727080923458,
+     "venue": 0.9748808700631945
     },
     "away": {
-     "mu": 1.5229429112950397,
-     "own": 0.9950754569901114,
-     "opp": 0.8971082872499598,
-     "venue": 1.1621363589047935
+     "mu": 1.792719966636124,
+     "own": 1.0777634039191846,
+     "opp": 0.9699662804104845,
+     "venue": 1.163624845872623
     }
    }
   }

@@ -227,6 +227,23 @@ def test_a_published_fixture_names_the_terms_that_moved_its_odds():
     assert not any(key in row for row in plain for key in ("surface_elo", "stakes_elo"))
 
 
+def test_confirmed_lineups_move_the_published_fixture_and_the_simulation_alike():
+    """v9.0: a fixture's lineup shift (Elo for the home side) prices it through the stakes term, in the
+    published odds, its tag and the season simulation."""
+    config, ad = app_state()
+    matches = [fixture("A", "B", match_id="1"), fixture("B", "A", match_id="2")]
+    ratings = {"A": 1720.0, "B": 1480.0}
+    plain = _fixtures_payload(matches, ratings, config, ad, league="obosligaen")
+    shifted = _fixtures_payload(matches, ratings, config, ad, league="obosligaen", lineups={"1": -20.0})
+    assert shifted[0]["lineup_elo"] == -20.0 and "lineup_elo" not in shifted[1]
+    assert shifted[0]["home_win"] < plain[0]["home_win"] and shifted[1] == plain[1]
+    simulated = _fixtures(matches, ratings, {"A": 0, "B": 1}, config, ad, league="obosligaen",
+                          shifts={"1": -20.0 / STAKES_ELO})
+    assert shifted[0]["home_win"] == round(float(simulated.home_win[0]), 4)
+    elo = elo_odds(matches[0], 1720.0, 1480.0, config, "obosligaen", stakes=-20.0 / STAKES_ELO)
+    assert shifted[0]["home_win"] == round(match_odds(elo, ad, matches[0], stakes=-20.0 / STAKES_ELO).odds.home_win, 4)
+
+
 if __name__ == "__main__":
     GOLDEN.parent.mkdir(exist_ok=True)
     GOLDEN.write_text(json.dumps(golden(), indent=1) + "\n", encoding="utf-8")
