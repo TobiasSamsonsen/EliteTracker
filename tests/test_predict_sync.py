@@ -661,3 +661,16 @@ def test_static_export_writes_public_docs_and_skips_private_league_boards(tmp_pa
     second = sync.run(store, now=T0 + timedelta(hours=6), matches_by_slug=season(played={101: (2, 0)}),
                       season=SEASON, report=REPORT, data_dir=tmp_path / "predict", static_dir=static_dir)
     assert second["static"] == 0
+
+def test_report_read_back_to_source_ids():
+    """build_site publishes hashed match ids and club slugs (public_ids.py); Predict keys by fotmob's."""
+    from elitetracker.public_ids import match_public_id
+
+    match = Match(match_id="5105080", date="2026-12-13", time="17:00", home="Viking", away="HamKam",
+                  home_goals=None, away_goals=None, played=False, home_id="8478", away_id="8448")
+    back = sync.source_ids([match])
+    report = {"eliteserien": {"model": {"version": "v9.0"},
+                              "fixtures": [{"match_id": match_public_id("5105080"), "home_win": 0.6, "draw": 0.25, "away_win": 0.15}],
+                              "table": [{"team_id": "hamkam", "mean_points": 30}, {"team_id": "viking", "mean_points": 50}]}}
+    assert sync.report_odds(report, back) == {"5105080": {"h": 0.6, "d": 0.25, "a": 0.15, "v": "v9.0"}}
+    assert sync.report_table_order(report, "eliteserien", back) == ["8478", "8448"]

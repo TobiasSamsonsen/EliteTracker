@@ -34,6 +34,7 @@ from elitetracker.predict import boards as boards_mod
 from elitetracker.predict import nicknames, tables
 from elitetracker.predict.curve import CURVE_VERSION
 from elitetracker.predict.scoring import MIN_CROWD, outcome, score_round
+from elitetracker.public_ids import TEAM_SLUGS, match_public_id
 from elitetracker.sources.firestore import FirestoreError, Write, decode_document
 
 LEAGUES = ("eliteserien", "obosligaen")
@@ -238,14 +239,24 @@ def _merge_stats_update(stats_updates: dict[str, dict[str, Any]], uid: str, patc
             dest[key] = value
 
 
-def report_odds(report: Mapping) -> dict[str, dict]:
-    """match id -> the model's published odds for every fixture in the report."""
+def source_ids(matches: Iterable[Match]) -> dict[str, str]:
+    """Public id -> source id, for reading the published report: build_site swaps fotmob's
+    match and club ids for the site's own (public_ids.py), while Predict keeps fotmob's."""
+    back = {slug: team_id for team_id, slug in TEAM_SLUGS.items()}
+    back.update({match_public_id(m.match_id): m.match_id for m in matches})
+    return back
+
+
+def report_odds(report: Mapping, back: Mapping[str, str] | None = None) -> dict[str, dict]:
+    """match id -> the model's published odds for every fixture in the report (public ids
+    read back to source ids through `back`, from `source_ids`)."""
+    back = back or {}
     found: dict[str, dict] = {}
     for slug in LEAGUES:
         block = report.get(slug) or {}
         version = (block.get("model") or {}).get("version")
         for fixture in block.get("fixtures", []):
-            found[str(fixture["match_id"])] = {"h": fixture["home_win"], "d": fixture["draw"], "a": fixture["away_win"],
+            found[back.get(str(fixture["match_id"]), str(fixture["match_id"]))] = {"h": fixture["home_win"], "d": fixture["draw"], "a": fixture["away_win"],
                                                "v": version}
     return found
 
@@ -326,7 +337,8 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
 
     # 2. the model's odds as published, kept until each match kicks off
     snaps = _load(data_dir / "locked_odds.json")
-    published = report_odds(report)
+    back = source_ids(m for ms in matches_by_slug.values() for m in ms)
+    published = report_odds(report, back)
     for doc in docs.values():
         for slot in doc["slots"].values():
             # Until kick-off the latest published odds are kept, so the last run before it holds the final
@@ -339,7 +351,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     crowd_file = _load(data_dir / "crowd.json")
     locked_tables = _load(data_dir / "locked_tables.json")
     for key in tablegames:                      # the model's expected table, kept fresh until the game closes
-        order = report_table_order(report, key.split("_", 1)[1])
+        order = report_table_order(report, key.split("_", 1)[1], back)
         if order:
             locked_tables[key] = order
 
@@ -596,10 +608,11 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     return summary
 
 
-def report_table_order(report: Mapping, slug: str) -> list[str]:
+def report_table_order(report: Mapping, slug: str, back: Mapping[str, str] | None = None) -> list[str]:
     """The model's expected final table from the report: club ids by mean points, best first."""
+    back = back or {}
     rows = (report.get(slug) or {}).get("table", [])
-    return [str(r["team_id"]) for r in sorted(rows, key=lambda r: -r.get("mean_points", r.get("expected_points", 0)))]
+    return [back.get(str(r["team_id"]), str(r["team_id"])) for r in sorted(rows, key=lambda r: -r.get("mean_points", r.get("expected_points", 0)))]
 
 
 def final_order(matches: Sequence[Match]) -> list[str] | None:
