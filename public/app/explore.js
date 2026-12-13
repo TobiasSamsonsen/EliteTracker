@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const EXPLORE_ITEMS = ['whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
@@ -70,6 +70,15 @@ function exploreThumb(id) {
     pill(14, 34, '1–1', null);
     pill(104, 11, '2–1', true);
     pill(104, 57, '1–1', false);
+  } else if (id === 'best') {
+    // A ranked list: five rows, each a rank, a scoreline stub and its match
+    // value pill, the values falling from the elite purple down the scale.
+    [['--rating-elite', 92], ['--rating-elite', 84], ['--rating-great', 76], ['--rating-great', 70], ['--rating-good', 62]].forEach(([tone, width], row) => {
+      const y = 12 + row * 14;
+      svg.appendChild(svgEl('circle', { cx: 22, cy: y + 4.5, r: 3, style: 'fill: var(--ink-faint); opacity: 0.6' }));
+      svg.appendChild(svgEl('rect', { x: 32, y: y + 2, width, height: 5, rx: 2.5, style: 'fill: var(--ink-muted); opacity: 0.35' }));
+      svg.appendChild(svgEl('rect', { x: 128, y, width: 18, height: 9, rx: 3, style: `fill: var(${tone})` }));
+    });
   } else if (id === 'luck') {
     // Two dice the same size, a six in the home blue and a one in the away red,
     // leaning towards each other as if just thrown --
@@ -232,6 +241,18 @@ function openExplore(id, origin = null) {
   runExploreWindow(id || from, Boolean(id), update, origin);
 }
 
+/* Best matches opened from elsewhere: a club's list (`club`) or one match to
+   find and mark in it (`focus`). The tool's own script loads later, so the
+   filter is set here. */
+function openBest(origin = null, { club = null, view = 'neutral', focus = null } = {}) {
+  state.best = {
+    league: 'all', season: null, club: club != null ? String(club) : null, view: club != null ? view : 'neutral', flags: [],
+    shown: window.matchMedia('(max-width: 760px)').matches ? 20 : 50,
+    focus: focus != null ? String(focus) : null,
+  };
+  openTool('best', origin);
+}
+
 const EXPLORE_SCRIPTS = {
   mountain: ['/app/explore-mountain.js'],
   luck: ['/app/explore-luck.js'],
@@ -239,6 +260,7 @@ const EXPLORE_SCRIPTS = {
   races: ['/app/explore-mountain.js', '/app/explore-races.js'],
   runin: ['/app/explore-runin.js'],
   playoff: ['/app/explore-playoff.js'],
+  best: ['/app/explore-best.js'],
 };
 let exploreLoadToken = 0;
 
@@ -303,6 +325,7 @@ function renderExplore(report) {
     if (which === 'races') return renderTimeAxis(which, report, body, renderRaces, false);
     if (which === 'runin') return renderTimeAxis(which, report, body, renderRunIn, true);
     if (which === 'playoff') return renderPlayoff(report, body);
+    if (which === 'best') return renderBest(report, body);
   };
   const ready = {
     mountain: () => typeof renderMountain === 'function',
@@ -311,6 +334,7 @@ function renderExplore(report) {
     races: () => typeof renderRaces === 'function',
     runin: () => typeof renderRunIn === 'function',
     playoff: () => typeof renderPlayoff === 'function',
+    best: () => typeof renderBest === 'function',
   };
 
   if (item === 'attack') return renderAttackMap(report, body);

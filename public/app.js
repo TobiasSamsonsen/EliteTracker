@@ -386,6 +386,7 @@ const SHIPPED_HEAD = {
 const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
+  best: 'beste-kamper',
 };
 const VIEW_SLUGS = {
   table: 'tabell', matches: 'kamper', compare: 'sammenlign',
@@ -1076,6 +1077,7 @@ function render() {
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
   else params.delete('viz');
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
+  if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf']) params.delete(key); // renderBest writes them
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);

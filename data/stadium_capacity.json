@@ -1,0 +1,871 @@
+{
+ "_note": "Spectator capacity available for a league match, per stadium (NIFS stadium id) and season, researched December 2026 against NIFS's listed figures (which include long-gone standing areas in places) and each ground's largest crowds 2015-2026. capacity null: a temporary venue without a figure. Read by model/excitement.py for the crowd's fill; NIFS's own figure is used for a stadium not listed here.",
+ "stadiums": {
+  "9022": {
+   "name": "AJ Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2015,
+     1800,
+     "No capacity; estimated from crowds (2015 crowd 1,815)"
+    ]
+   ],
+   "sources": []
+  },
+  "11314": {
+   "name": "Aka Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2023,
+     1900,
+     "NIFS 3,633 far above crowds (max 1,857); estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "8028": {
+   "name": "Aker stadion",
+   "confidence": "high",
+   "periods": [
+    [
+     2015,
+     2026,
+     11249,
+     "Molde FK official figure; 2016 crowd 11348 slightly above"
+    ]
+   ],
+   "sources": [
+    "https://moldefk.no/english/aker-stadium",
+    "https://en.wikipedia.org/wiki/Aker_Stadion"
+   ]
+  },
+  "10113": {
+   "name": "Arendal idrettspark",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2017,
+     1200,
+     "NIFS seating 1,200, unverified; 2017 crowd 1,125"
+    ]
+   ],
+   "sources": []
+  },
+  "6978": {
+   "name": "Aspmyra stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     8270,
+     "Wikipedia seated 8,270; StadiumDB 8,215; 2024 crowd 8257"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Aspmyra_Stadion",
+    "https://stadiumdb.com/stadiums/nor/aspmyra_stadion"
+   ]
+  },
+  "8863": {
+   "name": "Bislett",
+   "confidence": "low",
+   "periods": [
+    [
+     2024,
+     2026,
+     7000,
+     "Football capacity not found; NIFS 15,400 is the athletics figure; estimated from crowds (max 7,012)"
+    ]
+   ],
+   "sources": [
+    "https://www.dagbladet.no/sport/ut-mot-findings/82232408"
+   ]
+  },
+  "7012": {
+   "name": "Brann Stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     17500,
+     "SNL public capacity 17,500 (2025); Wikipedia/StadiumDB 17,686; 2026 crowd 17800"
+    ]
+   ],
+   "sources": [
+    "https://snl.no/Brann_stadion",
+    "https://en.wikipedia.org/wiki/Brann_Stadion"
+   ]
+  },
+  "7562": {
+   "name": "Briskeby",
+   "confidence": "medium",
+   "periods": [
+    [
+     2018,
+     2021,
+     6384,
+     "Pre-2022 seat count (no.wiki); capacity for these years not verified"
+    ],
+    [
+     2022,
+     2026,
+     7800,
+     "Hamar kommune figure June 2023"
+    ]
+   ],
+   "sources": [
+    "https://lokalhistoriewiki.no/wiki/Briskeby_stadion",
+    "https://stadiumdb.com/stadiums/nor/briskeby_stadion"
+   ]
+  },
+  "7036": {
+   "name": "Bryne stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2024,
+     4000,
+     "Time kommune 4,000; one match approved for 4,750 in 2024"
+    ],
+    [
+     2025,
+     2026,
+     5000,
+     "Expanded before 2025 season; owner says about 5,000"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Bryne_Stadion",
+    "https://www.time.kommune.no/_f/p1/ib90a8f68-8d7d-4e6b-b24a-0fb949aa4a06/trafikknotat_bryne-stadion.pdf",
+    "https://www.dagbladet.no/sport/helt-sprott/82173272"
+   ]
+  },
+  "8978": {
+   "name": "Color Line stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     10778,
+     "Most sources 10,778; StadiumDB 10,720; record 10,902 in 2006"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Color_Line_Stadion",
+    "https://stadiumdb.com/stadiums/nor/color_line_stadion"
+   ]
+  },
+  "12285": {
+   "name": "Consto Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2025,
+     4200,
+     "NIFS 4,200 (seats 3,050), unverified; crowds consistent"
+    ]
+   ],
+   "sources": []
+  },
+  "14807": {
+   "name": "Ekeberg kunstgress",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     null,
+     "Temporary venue; no capacity or crowd data"
+    ]
+   ],
+   "sources": []
+  },
+  "10794": {
+   "name": "Element Nor Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2016,
+     2016,
+     2250,
+     "No capacity; estimated from crowds (max 2,221)"
+    ]
+   ],
+   "sources": []
+  },
+  "7295": {
+   "name": "Elverum stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2017,
+     1650,
+     "NIFS 1,650 (seats 850), unverified; max crowd 1,507"
+    ]
+   ],
+   "sources": []
+  },
+  "10790": {
+   "name": "Extra Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     3000,
+     "NIFS 3,000 (seats 1,500), unverified; crowds max 2925"
+    ]
+   ],
+   "sources": []
+  },
+  "7406": {
+   "name": "Florø stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2018,
+     1600,
+     "NIFS 2,710 (seats 1,370) far above max 1,586; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "8519": {
+   "name": "Fosshaugane Campus",
+   "confidence": "high",
+   "periods": [
+    [
+     2015,
+     2026,
+     5600,
+     "Club page 5,600 (VIP 600); Wikipedia 5,622"
+    ]
+   ],
+   "sources": [
+    "https://www.sogndalfotball.no/english/fosshaugane-campus",
+    "https://en.wikipedia.org/wiki/Fosshaugane_Campus"
+   ]
+  },
+  "9972": {
+   "name": "Fredrikstad stadion",
+   "confidence": "high",
+   "periods": [
+    [
+     2015,
+     2026,
+     12565,
+     "Wikipedia no 12,565 (record 12,565 in 2011); en 12,560"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Fredrikstad_Stadion",
+    "https://www.wikiwand.com/no/Fredrikstad_stadion"
+   ]
+  },
+  "14920": {
+   "name": "Frøya storhall",
+   "confidence": "low",
+   "periods": [
+    [
+     2025,
+     2025,
+     null,
+     "Temporary venue; only crowd 456 (2025), no capacity source"
+    ]
+   ],
+   "sources": []
+  },
+  "8290": {
+   "name": "Gjemselund stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2016,
+     2026,
+     5824,
+     "Club page/Wikipedia 5,824; max crowd 4,507 (2025)"
+    ]
+   ],
+   "sources": [
+    "https://kil.no/english/gjemselund-stadium",
+    "https://en.wikipedia.org/wiki/Gjemselund_Stadion"
+   ]
+  },
+  "7528": {
+   "name": "Grorud idrettspark",
+   "confidence": "low",
+   "periods": [
+    [
+     2022,
+     2022,
+     1800,
+     "NIFS 3,000 (seats 500) far above 2022 crowd 1,741; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "8572": {
+   "name": "Guldbergaunet Tobb Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2017,
+     null,
+     "Temporary venue; single match 450 crowd (2017); NIFS 4,000 unverified"
+    ]
+   ],
+   "sources": []
+  },
+  "7222": {
+   "name": "Haugesund Sparebank Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     8754,
+     "NIFS figure only, unverified; crowds max 8210"
+    ]
+   ],
+   "sources": []
+  },
+  "13305": {
+   "name": "Høddvoll",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     4081,
+     "Nye Høddvoll 4,081 (sporteden/Wikipedia); old ground 4,433 before the 2015 move"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Nye_H%C3%B8ddvoll",
+    "https://en.wikipedia.org/wiki/H%C3%B8ddvoll_Stadion"
+   ]
+  },
+  "14368": {
+   "name": "Intility Arena",
+   "confidence": "medium",
+   "periods": [
+    [
+     2017,
+     2026,
+     17333,
+     "StadiumDB total 17,333 (15,389 int'l); NIFS 16,556; 2017 crowd 17,011 exceeds NIFS"
+    ]
+   ],
+   "sources": [
+    "https://stadiumdb.com/stadiums/nor/valerenga_stadion",
+    "https://en.wikipedia.org/wiki/Intility_Arena"
+   ]
+  },
+  "6806": {
+   "name": "J.J. Ugland stadion - Levermyr",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2023,
+     3300,
+     "NIFS 3,300 (seats 2,075), unverified; crowds max 3002"
+    ]
+   ],
+   "sources": []
+  },
+  "12288": {
+   "name": "Jessheim stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2016,
+     2019,
+     1750,
+     "NIFS 3,500 far above crowds (max 1,728); estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "10277": {
+   "name": "Jotun Arena",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     6598,
+     "Sport Eden 6,598 (equals 2023-26 crowds); Wikipedia record 8,103 in 2007 predates seating"
+    ]
+   ],
+   "sources": [
+    "https://sporteden.com/football/venue/669/jotun-arena",
+    "https://en.wikipedia.org/wiki/Sandefjord_Arena"
+   ]
+  },
+  "10895": {
+   "name": "KFUM Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2016,
+     2026,
+     3500,
+     "NIFS 3,300 but 2025 crowd 3,501 exceeds it; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "9425": {
+   "name": "Kongsvingerhallen",
+   "confidence": "low",
+   "periods": [
+    [
+     2022,
+     2022,
+     null,
+     "Temporary indoor hall; NIFS 4,000 not credible against 630 crowd; no source"
+    ]
+   ],
+   "sources": []
+  },
+  "8348": {
+   "name": "Lerkendal stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     21423,
+     "Wikipedia 21,423; StadiumDB 21,366; 2026 crowd 21,522 exceeds it"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Lerkendal_Stadion",
+    "https://stadiumdb.com/stadiums/nor/lerkendal_stadion"
+   ]
+  },
+  "8831": {
+   "name": "Lyse Arena",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     15900,
+     "Wikipedia 15,900 (2018+ crowds up to 15,900); StadiumDB 15,300; soccerway 16,600"
+    ]
+   ],
+   "sources": [
+    "https://stadiumdb.com/stadiums/nor/viking_stadion",
+    "https://www.sporteden.com/tr-TR/football/venue/673/lyse-arena"
+   ]
+  },
+  "8595": {
+   "name": "Marienlyst stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     8935,
+     "Wikipedia 8,935; Dutch wiki 8,500"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Marienlyst_Stadion",
+    "https://wikiwand.com/no/Marienlyst_stadion"
+   ]
+  },
+  "8049": {
+   "name": "Melløs stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2023,
+     2026,
+     3200,
+     "Moss FK: licence certifies 3,200 (en.wiki); no.wiki 3,170; 2024 crowd 3200"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Moss_FK",
+    "https://wikiwand.com/no/articles/Mell%C3%B8s"
+   ]
+  },
+  "7871": {
+   "name": "Moan gress",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2015,
+     2500,
+     "No capacity; estimated from crowds (2015 crowd 2,500)"
+    ]
+   ],
+   "sources": []
+  },
+  "8953": {
+   "name": "Myrdal stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2018,
+     2180,
+     "NIFS 2,180, unverified; max crowd 2158 in 2015"
+    ]
+   ],
+   "sources": []
+  },
+  "7066": {
+   "name": "Nadderud stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     4938,
+     "Old ground: Wikipedia/Soccerway 4,938; StadiumDB 4,750; replaced by Nye Nadderud (id 17401) in 2026"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Nadderud_Stadion"
+   ]
+  },
+  "13851": {
+   "name": "Nammo stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2016,
+     2026,
+     3000,
+     "NIFS 2,500 below 2024 crowd 3,042; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "7507": {
+   "name": "Norac stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2019,
+     3238,
+     "NIFS 3,238 (seats 2,750), unverified; crowds 938-3,018"
+    ]
+   ],
+   "sources": []
+  },
+  "12914": {
+   "name": "Nordmøre stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     4444,
+     "NIFS 4,444 equals 2019/2022 max crowd; no source found, estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "17401": {
+   "name": "Nye Nadderud stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2026,
+     2026,
+     8000,
+     "Municipality: 8,000 spectator places, four stands; opened 2026"
+    ]
+   ],
+   "sources": [
+    "https://www.baerum.kommune.no/baringen/utvikling/nye-nadderud-stadion-er-apnet/",
+    "https://www.tu.no/artikler/stabaek-satser-gront-nadderud-far-norges-forste-moderne-tretribune/548552"
+   ]
+  },
+  "10886": {
+   "name": "Obos idrettspark Nordre Åsen",
+   "confidence": "low",
+   "periods": [
+    [
+     2019,
+     2026,
+     1600,
+     "NIFS 1,500 below 2025 crowd 1,600; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "11003": {
+   "name": "Optime Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2018,
+     2019,
+     2257,
+     "NIFS seats 2,257 (total 3,700 unverified); max crowd 1,373"
+    ]
+   ],
+   "sources": []
+  },
+  "8707": {
+   "name": "Romssa Arena",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     6800,
+     "Karlobag/Wikipedia 6,687-6,800; sporteden 8,585 outlier; 2024 crowd 6991"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Romssa_Arena",
+    "https://karlobag.eu/en/venues/stadium/norway/tromso/romssa-arena-85cha/"
+   ]
+  },
+  "8404": {
+   "name": "Sandnes Stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2019,
+     4969,
+     "NIFS 4,969, unverified; crowd max 4364"
+    ]
+   ],
+   "sources": []
+  },
+  "8071": {
+   "name": "Sarpsborg stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     8022,
+     "Wikipedia 8,022; stands added 2010-16; NIFS 8029"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Sarpsborg_Stadion",
+    "https://stadiumdb.com/stadiums/nor/sarpsborg_stadion"
+   ]
+  },
+  "10181": {
+   "name": "Skagerak Arena",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     11767,
+     "Wikipedia/TheSportsDB 11,767; Soccerway 12,000; stadiumguide 13,500 (unclear definition)"
+    ]
+   ],
+   "sources": [
+    "https://en.wikipedia.org/wiki/Skagerak_Arena",
+    "https://www.thesportsdb.com/venue/17289-skagerak-arena"
+   ]
+  },
+  "7416": {
+   "name": "Ski stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2015,
+     2200,
+     "NIFS 2,200, unverified; max crowd 1,890"
+    ]
+   ],
+   "sources": []
+  },
+  "9971": {
+   "name": "Sparebanken Norge Arena Kristiansand",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2026,
+     14448,
+     "Club site seating 14,448; guide 14,563; StadiumDB 14,300; crowds 6-10k most years"
+    ]
+   ],
+   "sources": [
+    "https://ikstart.no/english/sparebanken-sor-arena",
+    "https://stadiumdb.com/stadiums/nor/sor_arena"
+   ]
+  },
+  "8594": {
+   "name": "Strømmen stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     2000,
+     "NIFS 3,000 (seats 1,100) far above all crowds; estimated from crowds, unverified"
+    ]
+   ],
+   "sources": []
+  },
+  "15021": {
+   "name": "TMT stadion Sandskogan",
+   "confidence": "low",
+   "periods": [
+    [
+     2022,
+     2022,
+     1027,
+     "NIFS seating 960; 2022 crowd 1,027; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "7695": {
+   "name": "TUIL Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2019,
+     1200,
+     "NIFS 3,000 (seats 1,130) far above crowds; estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "14590": {
+   "name": "Tobb Arena Levanger",
+   "confidence": "low",
+   "periods": [
+    [
+     2017,
+     2024,
+     2400,
+     "NIFS 2,400, unverified; max crowd 2188"
+    ]
+   ],
+   "sources": []
+  },
+  "7937": {
+   "name": "Ullevaal Stadion",
+   "confidence": "medium",
+   "periods": [
+    [
+     2015,
+     2024,
+     27000,
+     "SNL ~27,000 seats; 27,200 after 2013 rebuild; 2024 crowd 24,003"
+    ]
+   ],
+   "sources": [
+    "https://snl.no/Ullevaal_Stadion",
+    "https://en.wikipedia.org/wiki/Ullevaal_Stadion"
+   ]
+  },
+  "9048": {
+   "name": "Vestlandshallen",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     null,
+     "Temporary indoor hall; NIFS 4,800; no crowd data"
+    ]
+   ],
+   "sources": []
+  },
+  "7265": {
+   "name": "XL-Bygg Sørvest Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2024,
+     2026,
+     1700,
+     "NIFS 4,000 far above crowds (max 1,613); estimated from crowds"
+    ]
+   ],
+   "sources": []
+  },
+  "8080": {
+   "name": "Ågotnes Idrettsanlegg",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2019,
+     1500,
+     "NIFS null; estimated from crowds (max 1500)"
+    ]
+   ],
+   "sources": []
+  },
+  "7886": {
+   "name": "Åråsen stadion",
+   "confidence": "low",
+   "periods": [
+    [
+     2015,
+     2026,
+     11500,
+     "Sources conflict 10,540 (SNL/wiki old) to 12,250; 2026 crowd 10,556 exceeds 10,540; Soccerway 11,500 used"
+    ]
+   ],
+   "sources": [
+    "https://snl.no/Åråsen",
+    "https://stadiumdb.com/stadiums/nor/arasen_stadion"
+   ]
+  },
+  "15736": {
+   "name": "Åsane Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2022,
+     2026,
+     3700,
+     "NIFS 3,700, unverified; crowds 1,000-1,700 except 3,507 in 2022"
+    ]
+   ],
+   "sources": []
+  },
+  "14870": {
+   "name": "Øster Hus Arena",
+   "confidence": "low",
+   "periods": [
+    [
+     2022,
+     2026,
+     6046,
+     "NIFS figure only; crowds max 4,892"
+    ]
+   ],
+   "sources": []
+  }
+ }
+}

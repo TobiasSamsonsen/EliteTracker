@@ -2575,8 +2575,18 @@ test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards card
   assert.equal(cardDramaScore([3, 3, 1, 0]), 1);
   assert.equal(momentScore(0.45), 0);
   assert.equal(momentScore(1.65), 1);
-  assert.equal(screamerScore([0.02]), 1);
-  assert.equal(clubQuality(eve, 1700, 1700), 1);
+  assert.equal(screamerScore([0.015]), 1);
+  assert.equal(screamerScore([0.05]), 0);
+  assert.equal(clubQuality(eve, 1720, 1720), 1);
+  assert.equal(clubQuality(eve, 1320, 1320), 0);
+  assert.equal(clubQuality(null, 1500, 1540), 0.5);
+  // A second-tier stake counts 0.8 of the same top-flight one.
+  const stake = [{ match_id: 'm1', team_id: 'a', team: 'A', band_label: 'Opprykk', band_tone: 'top', swing: 0.2,
+    p_favourable: 0.6, p_unfavourable: 0.3, p_draw: 0.45, p: 0.45 }];
+  const top = matchStakes({ league: { slug: 'eliteserien' }, next_stakes: stake }, 'm1');
+  const second = matchStakes({ league: { slug: 'obosligaen' }, next_stakes: stake }, 'm1');
+  assert.ok(top.decisive > 0);
+  assert.ok(Math.abs(second.decisive - 0.8 * top.decisive) < 1e-9);
 });
 
 test('sortTeamFixtures sorts by date or entertainment value and filters by venue', () => {
@@ -2626,7 +2636,16 @@ test('teamExcitingRows supports neutral and positive team perspectives', () => {
   assert.equal(positive[0].comeback, 0.76);
 });
 
-const { matchExcitementScores } = require('../public/app/match.js');
+const { matchExcitementScores, goalOrderEvents } = require('../public/app/match.js');
+
+test('goalOrderEvents reads the goal order into events with minutes and running score', () => {
+  const row = (id, date, home, away, goals) => [id, date, 2018, 0, 1, home, away, 2, 1, 0.4, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, goals];
+  const data = { matches: [row('a1', '2018-05-01', 'x', 'y', [12, -45.02, 90.03]), row('a2', '2018-05-02', 'x', 'z', null)] };
+  const ev = goalOrderEvents(data, { match_id: 'zz', date: '2018-05-01', home_id: 'x', away_id: 'y' });
+  assert.deepEqual(ev.map((e) => [e.min, e.side, e.score]), [['12', 'home', '1–0'], ['45+2', 'away', '1–1'], ['90+3', 'home', '2–1']]);
+  assert.deepEqual(goalOrderEvents(data, { match_id: 'a2' }), []);
+  assert.deepEqual(goalOrderEvents(null, { match_id: 'a1' }), []);
+});
 
 test('matchExcitementScores returns pre-match and post-match scores for upcoming and played matches', () => {
   const fixture = {
@@ -2683,12 +2702,13 @@ const { excitementRating, excitementTier, loadExcitingMatches } = require('../pu
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.275, 'post'), 6.0);
-  assert.equal(excitementRating(0.666, 'post'), 9.8);
-  assert.equal(excitementRating(0.700, 'post'), 9.9);
-  assert.equal(excitementRating(0.730, 'post'), 10.0);
+  assert.equal(excitementRating(0.284, 'post'), 6.0);
+  assert.equal(excitementRating(0.089, 'post'), 2.4);
+  assert.equal(excitementRating(0.679, 'post'), 9.8);
+  assert.equal(excitementRating(0.710, 'post'), 9.9);
+  assert.equal(excitementRating(0.743, 'post'), 10.0);
   assert.equal(excitementRating(0.900, 'post'), 10.0);
-  assert.equal(excitementRating(0.082, 'post'), 2.5);
+  assert.equal(excitementRating(0.100, 'post'), 2.5);
   assert.equal(excitementRating(0.429, 'pre'), 6.0);
   assert.equal(excitementRating(0.906, 'pre'), 9.9);
   assert.equal(excitementRating(0.930, 'pre'), 10.0);
@@ -3024,4 +3044,77 @@ test('teamDepth takes the coach\'s stand-ins: his past picks for the place, then
   } finally {
     globalThis.playerPosCode = posCode;
   }
+});
+
+const {
+  bestFilter, bestBins, bestSeasons, bestClubs, bestTags, bestFromParams, bestToParams, bestGoals,
+} = require('../public/app/explore-best.js');
+
+test('Best matches: filters, the club view, marks and the summaries', () => {
+  globalThis.excitementRating = excitementRating;
+  globalThis.excitementTier = excitementTier;
+  const data = {
+    leagues: ['eliteserien', 'obosligaen'],
+    teams: { a: 'A', b: 'B', c: 'C' },
+    matches: [
+      ['m1', '2024-05-01', 2024, 0, 5, 'a', 'b', 4, 3, 0.70, 0.65, 0.40, 2.1, 1.9, 3, 1, 1.5, 1, 0, 0.8, 0.9, 0.1],
+      ['m2', '2023-06-01', 2023, 1, 7, 'c', 'a', 2, 2, 0.50, 0.30, 0.60, null, null, 2, 0, null, null, 0.5, 0.2, 0.1, 0.6],
+      ['m3', '2024-08-01', 2024, 0, 9, 'b', 'c', 0, 0, 0.10, 0.10, 0.10, 0.3, 0.4, 1, 0, 0.2, 0, 0, 0.05, 0.05, 0.05],
+    ],
+  };
+  const ids = (rows) => rows.map((m) => m.match_id);
+  assert.deepEqual(ids(bestFilter(data, {})), ['m1', 'm2', 'm3']);
+  assert.equal(bestFilter(data, {})[0].rating, excitementRating(0.70, 'post'));
+  assert.deepEqual(ids(bestFilter(data, { league: 'obosligaen' })), ['m2']);
+  assert.deepEqual(ids(bestFilter(data, { season: 2024 })), ['m1', 'm3']);
+  assert.deepEqual(ids(bestFilter(data, { season: 2024 }, { skip: 'season' })), ['m1', 'm2', 'm3']);
+  assert.deepEqual(ids(bestFilter(data, { club: 'a' })), ['m1', 'm2']);
+  // The club's own view ranks by its score and reads the comeback from its side.
+  const own = bestFilter(data, { club: 'c', view: 'club' });
+  assert.deepEqual(ids(own), ['m2', 'm3']);
+  assert.equal(own[0].score, 0.30);
+  assert.deepEqual(ids(bestFilter(data, { club: 'a', flags: ['comeback'] })), ['m1']);
+  assert.deepEqual(ids(bestFilter(data, { club: 'a', view: 'club', flags: ['comeback'] })), ['m1', 'm2']);
+  assert.deepEqual(ids(bestFilter(data, { flags: ['red'] })), ['m1']);
+  // m2's 0.5 is a rivalry weight between made-up clubs, not a derby: no tag, no match for the filter.
+  assert.deepEqual(ids(bestFilter(data, { flags: ['derby'] })), []);
+  const derby = { leagues: ['eliteserien'], teams: {}, matches: [['d1', '2024-04-01', 2024, 0, 1, 'valerenga', 'lillestrom', 1, 0, 0.3, 0.3, 0.3, null, null, null, null, null, null, 1.0, 0, 0, 0, null]] };
+  const rival = { leagues: ['eliteserien'], teams: {}, matches: [['r1', '2024-04-01', 2024, 0, 1, 'brann', 'viking', 1, 0, 0.3, 0.3, 0.3, null, null, null, null, null, null, 0.9, 0, 0, 0, null]] };
+  assert.deepEqual(ids(bestFilter(derby, { flags: ['derby'] })), ['d1']);
+  assert.deepEqual(ids(bestFilter(rival, { flags: ['derby'] })), []);
+
+  const rows = bestFilter(data, {});
+  const bins = bestBins(rows, 2.4);
+  assert.equal(bins[0].from, 2.0);
+  assert.equal(bins.at(-1).from, 9.5);
+  assert.equal(bins.reduce((sum, b) => sum + b.n, 0), rows.length);
+  const seasons = bestSeasons(rows);
+  assert.deepEqual(seasons.get(2024).eliteserien, { n: 2, great: 1 });
+  assert.deepEqual(bestClubs(rows).map((c) => [c.id, c.n]), [['a', 2], ['b', 1], ['c', 1]]);
+  assert.deepEqual(bestTags(rows[0]).map((tag) => tag.kind), ['comeback', 'moment', 'screamer', 'red', 'goals']);
+
+  // The timeline: signed minutes, home positive; added time sits just past 45 or 90.
+  const goals = bestGoals([12, -45.02, 90.03]);
+  assert.deepEqual(goals.map((g) => [g.side, g.label, g.score]), [['home', "12'", '1–0'], ['away', "45+2'", '1–1'], ['home', "90+3'", '2–1']]);
+  assert.equal(goals[1].at, 46 / 94);
+  assert.equal(goals[2].at, 91.5 / 94);
+  assert.deepEqual(bestGoals(null), []);
+
+  const filter = { league: 'obosligaen', season: 2023, club: 'c', view: 'club', flags: ['derby'], shown: 50, focus: null };
+  const params = bestToParams(filter, new URLSearchParams('view=explore'));
+  assert.equal(params.toString(), 'view=explore&bl=obos&bs=2023&bc=c&bv=club&bf=derby');
+  assert.deepEqual(bestFromParams(params), filter);
+  assert.equal(bestToParams(bestFromParams(new URLSearchParams('')), new URLSearchParams('view=explore')).toString(), 'view=explore');
+
+  assertBothLanguages([
+    'explore.best.title', 'explore.best.desc', 'explore.best.short', 'explore.best.seo',
+    'best.loading', 'best.unavailable', 'best.league.label', 'best.league.all', 'best.season.label', 'best.season.all',
+    'best.club.label', 'best.club.all', 'best.flags.label', 'best.flag.comeback', 'best.flag.red',
+    'best.empty', 'best.reset', 'best.side', 'best.heroAria', 'best.round', 'best.goals', 'best.list.title', 'best.count',
+    'best.more', 'best.shown', 'best.dist.title', 'best.dist.lead', 'best.dist.aria', 'best.dist.tip',
+    'best.seasons.title', 'best.seasons.lead', 'best.clubs.title', 'best.clubs.lead',
+    'best.clubs.tip', 'best.clubs.none', 'best.seeAll', 'best.matchRank', 'best.timeline', 'best.halfTime',
+  ]);
+  delete globalThis.excitementRating;
+  delete globalThis.excitementTier;
 });

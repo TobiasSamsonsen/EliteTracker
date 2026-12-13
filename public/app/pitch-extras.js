@@ -1407,13 +1407,17 @@ function renderEventTimeline(events, { homeName = '', awayName = '', homeColor =
       yellow: t('match.lineups.yellow'), red: t('match.lineups.red'), second: t('match.lineups.secondYellow'), sub: t('match.lineups.on'),
     }[e.kind];
     const who = e.kind === 'sub' && e.other ? `${e.name} ↔ ${e.other}` : e.name;
-    const tip = `${e.min}' · ${what}${e.score ? ` ${e.score}` : ''} · ${who} (${e.side === 'home' ? homeName : awayName})`;
+    const team = e.side === 'home' ? homeName : awayName;
+    const tip = `${e.min}' · ${what}${e.score ? ` ${e.score}` : ''} · ${who ? `${who} (${team})` : team}`;
     mark.setAttribute('aria-label', tip);
     mark.setAttribute('role', 'img');
     if (typeof attachTip === 'function') attachTip(mark, esc(tip));
     else mark.title = tip;
     track.appendChild(mark);
   }
+  // The axis sits mid-track, so a stacked lane on either side adds a lane's height on both.
+  const deepest = Math.min(3, Math.max(0, ...lanes.home.map((u) => u.lane), ...lanes.away.map((u) => u.lane)));
+  if (deepest) track.style.height = `${104 + deepest * 44}px`;
   const legend = el('div', 'match-events-legend');
   for (const [name, color, arrow] of [[homeName, homeColor, '▲'], [awayName, awayColor, '▼']]) {
     const item = el('span');
@@ -1809,6 +1813,12 @@ function renderLineupsPanel(lineup, {
     switcher.appendChild(btn);
 
     const pane = el('div', 'lineup-players__pane');
+    // Its team's name over each list where both show side by side (a wide screen, match.css).
+    const paneHead = el('div', 'lineup-players__pane-head');
+    const paneCrest = teamId && typeof teamLogo === 'function' ? teamLogo(teamId, sideName, true) : null;
+    if (paneCrest) { paneCrest.alt = ''; paneHead.appendChild(paneCrest); }
+    paneHead.appendChild(el('span', '', sideName));
+    pane.appendChild(paneHead);
     const list = el('div', 'lineup-list');
     for (const p of byRatingDesc(sd.starters || [])) list.appendChild(playerRow(p, sideKey));
     pane.appendChild(list);

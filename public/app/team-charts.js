@@ -517,43 +517,6 @@ function drawTeamChart(career) {
     })
   );
 
-  // Coaching-change vertical markers (2025+ Eliteserien, skipping the initial baseline coach)
-  if (Array.isArray(career.coaches) && career.coaches.length > 1) {
-    let lastCoachX = -Infinity;
-    for (let i = 1; i < career.coaches.length; i += 1) {
-      const [cDate, cName] = career.coaches[i];
-      const ct = Date.parse(`${cDate}T12:00:00Z`);
-      if (Number.isNaN(ct) || ct < first || ct > times[times.length - 1]) continue;
-      const cx = x(ct);
-      const lineEl = svgEl('line', {
-        class: 'coach-marker-line',
-        x1: cx.toFixed(1),
-        x2: cx.toFixed(1),
-        y1: pad.top,
-        y2: pad.top + plotHeight,
-      });
-      const dotEl = svgEl('circle', {
-        class: 'coach-marker-dot',
-        cx: cx.toFixed(1),
-        cy: pad.top + 5,
-        r: 3.5,
-      });
-      if (typeof attachTip === 'function') {
-        const tip = `<b>${t('team.coachChange')}</b><br>${esc(cName)} (${whenDate(cDate)})`;
-        attachTip(lineEl, tip);
-        attachTip(dotEl, tip);
-      }
-      chart.append(lineEl, dotEl);
-      if (!narrow && cx - lastCoachX >= 58) {
-        lastCoachX = cx;
-        const shortCoach = String(cName).split(' ').slice(-1)[0];
-        const lbl = svgEl('text', { class: 'coach-marker-label', x: (cx + 4).toFixed(1), y: pad.top + 9 });
-        lbl.textContent = shortCoach;
-        chart.appendChild(lbl);
-      }
-    }
-  }
-
   // Crosshair readout
   const crosshair = svgEl('line', { class: 'crosshair', y1: pad.top, y2: pad.top + plotHeight, x1: -10, x2: -10 });
   crosshair.style.opacity = '0';
@@ -1019,7 +982,8 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
 
       const tags = el('span', 'team-exciting__tags');
       if (isRecord) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--record', `★ ${t('team.exciting.tagRecord')}`));
-      if (r.derby >= 0.5) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--derby', t('match.ref.chip.derby')));
+      // Derbies only (geography); a rivalry alone carries no tag.
+      if (r.derby > 0 && typeof isDerby === 'function' && isDerby(r.home_id, r.away_id)) tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--derby', t('match.ref.chip.derby')));
       if (r.reds > 0) {
         const redLabel = r.reds === 1 ? t('team.exciting.tagRedOne') : t('team.exciting.tagRedMany', { n: r.reds });
         tags.appendChild(el('span', 'team-exciting__tag team-exciting__tag--red', redLabel));
@@ -1067,6 +1031,13 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
 
     if (totalPages > 1) {
       body.appendChild(paginator(page, totalPages, (p) => { state.teamExcitingPage = p; draw(); }));
+    }
+    if (typeof openBest === 'function') {
+      // The whole list, all clubs' matches, with this club picked (and its own view kept).
+      const all = setArrowLabel(el('button', 'team-mini__full team-exciting__all'), `${t('best.seeAll')} →`, 14);
+      all.type = 'button';
+      all.addEventListener('click', (event) => openBest(event.currentTarget, { club: teamId, view: mode === 'team' ? 'club' : 'neutral' }));
+      body.appendChild(all);
     }
   };
 

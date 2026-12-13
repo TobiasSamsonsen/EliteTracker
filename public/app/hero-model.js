@@ -132,7 +132,7 @@ function divisionOnDay(report, day) {
         if (state.activeView === 'matches') {
           const rep = state.reports[state.league];
           renderRace(rep);
-          if (rep && typeof matchesMetricMode === 'function' && matchesMetricMode() === 'excitement' && typeof renderMatches === 'function') {
+          if (rep && typeof renderMatches === 'function') {
             renderMatches(rep);
           } else if (rep && typeof renderMatchesSidebar === 'function') {
             renderMatchesSidebar(rep, Boolean(rep.fixtures?.length), state.matchesWeek);
@@ -158,10 +158,20 @@ function prefetchWeekEve(report) {
    scoring threat, card drama, WPA shot moment, and low-xG screamers. */
 const STAKE_TONE_WEIGHT = { champion: 1.0, top: 0.85, relegation: 0.78, europe: 0.70, playoff: 0.65 };
 const SIX_POINTER_BONUS = 1.15;
+/* Mirrors model/excitement.py: a promotion race counts 0.8 of a top-flight one, and club quality
+   reads one Elo range for both divisions. */
+const LEAGUE_STAKES_WEIGHT = { obosligaen: 0.80 };
+const QUALITY_ELO = [1320, 1720];
+/* The crowd part (model/excitement.py, from NIFS attendance) is in the built scores only; a match
+   scored here, before the file has it, takes the typical crowd. */
+const CROWD_WEIGHT = 0.03;
+const QUALITY_WEIGHT = 0.03;
+const PITCH_SCALE = 0.72 / 0.69;
+const MISSING_CROWD_BASELINE = 0.37;
 const MISSING_CARDS_BASELINE = 0.20;
 const MISSING_MOMENT_BASELINE = 0.15;
 const MISSING_COMEBACK_BASELINE = 0.08;
-const MISSING_SCREAMER_BASELINE = 0.10;
+const MISSING_SCREAMER_BASELINE = 0.05;
 
 function missingMomentumBaseline(homeGoals, awayGoals) {
   const tot = homeGoals + awayGoals;
@@ -173,11 +183,13 @@ function missingMomentumBaseline(homeGoals, awayGoals) {
 }
 
 /* FotMob-style 1.0-10.0 calibration anchored to each scale's empirical median,
-   floor, and 10.0 threshold (V3 post: med 0.275, floor 0.065, t10 0.730,
-   empirical max 0.666 -> 9.8; pre: med 0.429, floor 0.080, t10 0.930).
-   Median maps to 6.0; 10.0 awaits a genuine >= 0.730 classic. */
+   floor, and 10.0 threshold (post refit 2026-12-13 on all 5,752 scored
+   matches, after the 0.8 second-tier stakes, the shared quality range, the crowd and the
+   on-pitch refit and researched capacities: med 0.284, floor 0.089, t10 0.743, max 0.679 -> 9.8;
+   pre: med 0.429, floor 0.080, t10 0.930).
+   Median maps to 6.0; 10.0 awaits a genuine >= 0.743 classic. */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.275, floor: 0.065, t10: 0.730, a: 2.8 },
+  post: { med: 0.284, floor: 0.089, t10: 0.743, a: 2.8 },
   pre: { med: 0.429, floor: 0.080, t10: 0.930, a: 2.8 },
 };
 
@@ -302,21 +314,13 @@ function matchStakes(eve, matchId, { outcome = null, homeId = null, fixture = nu
   const realVals = [...realizedPerClub.values()].sort((a, b) => b - a);
   const rwRealSum = [...rwReal.values()].reduce((a, b) => a + b, 0);
   const realTotal = (realVals[0] || 0) + 0.5 * (realVals[1] || 0) + Math.min(0.08, 0.5 * rwRealSum);
-  return { decisive: Math.min(1, total / 0.22), realized: Math.min(1, realTotal / 0.25), entries };
-}
-
-/* Division Elo bounds (2nd-lowest to 2nd-highest to stay outlier-proof). */
-function divisionEloBounds(report) {
-  const ratings = (report?.table || []).map((r) => r.rating).filter((v) => v != null).sort((a, b) => a - b);
-  if (ratings.length >= 4) return [ratings[1], ratings[ratings.length - 2]];
-  if (ratings.length >= 2) return [ratings[0], ratings[ratings.length - 1]];
-  return [1400, 1800];
+  const leagueW = LEAGUE_STAKES_WEIGHT[eve?.league?.slug] ?? 1;
+  return { decisive: leagueW * Math.min(1, total / 0.22), realized: leagueW * Math.min(1, realTotal / 0.25), entries };
 }
 
 function clubQuality(report, homeRating, awayRating) {
   if (homeRating == null || awayRating == null) return 0.5;
-  const [lo, hi] = divisionEloBounds(report);
-  if (hi <= lo) return 0.5;
+  const [lo, hi] = QUALITY_ELO;
   return clamp01(((homeRating + awayRating) / 2 - lo) / (hi - lo));
 }
 
@@ -357,9 +361,10 @@ function momentScore(shotSwing) {
   return clamp01((shotSwing - 0.45) / 1.2);
 }
 
+/* Mirrors model/excitement.py: goals under SCREAMER_XG (0.05) count, rising to full credit at 0.015. */
 function screamerScore(lowXgGoals) {
   if (!Array.isArray(lowXgGoals) || !lowXgGoals.length) return 0;
-  return Math.min(1, lowXgGoals.reduce((sum, xg) => sum + clamp01((0.08 - xg) / 0.06), 0));
+  return Math.min(1, lowXgGoals.reduce((sum, xg) => sum + clamp01((0.05 - xg) / 0.035), 0));
 }
 
 /* Of a week's fixtures, the most worth watching (V2): decisive weight ramps
@@ -519,9 +524,12 @@ function scoreResult(report, match, eve) {
   const momVal = match.momentum_drama != null
     ? clamp01(match.momentum_drama)
     : (fill.momentum ?? missingMomentumBaseline(match.home_goals, match.away_goals));
-  const score = 0.11 * decisive + 0.09 * realized + 0.10 * tight + 0.10 * drama + 0.05 * chances
-    + 0.11 * shock + 0.06 * quality + 0.05 * derby
+  // Mirrors model/excitement.py: quality and the crowd set the divisions apart, so they weigh less
+  // and the on-pitch parts carry quality's former share.
+  const offPitch = 0.11 * decisive + 0.09 * realized + QUALITY_WEIGHT * quality + 0.05 * derby;
+  const onPitch = 0.10 * tight + 0.10 * drama + 0.05 * chances + 0.11 * shock
     + 0.05 * cVal + 0.08 * mVal + 0.10 * cbVal + 0.02 * sVal + 0.08 * momVal;
+  const score = (1 - CROWD_WEIGHT) * (offPitch + PITCH_SCALE * onPitch) + CROWD_WEIGHT * MISSING_CROWD_BASELINE;
 
   // What the result did to a club's band, as the eve's report conditioned
   // it: the stake that moved furthest.
@@ -997,9 +1005,9 @@ function renderModelCard(report) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    STAKE_TONE_WEIGHT, SIX_POINTER_BONUS,
+    STAKE_TONE_WEIGHT, SIX_POINTER_BONUS, LEAGUE_STAKES_WEIGHT, QUALITY_ELO,
     EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMatches,
-    matchStakes, divisionEloBounds, clubQuality,
+    matchStakes, clubQuality,
     fixtureExpectedGoals, fixtureGoals, fixtureThreat,
     cardDramaScore, momentScore, screamerScore,
     scoreFixtures, pickFixture, scoreResult,

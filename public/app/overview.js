@@ -11,7 +11,7 @@
    button stretched over it), and a club in it opens the club. One button into
    the Explore tools closes the page. */
 const OVERVIEW_DIVISIONS = ['eliteserien', 'obosligaen'];
-const OVERVIEW_TOOL_ORDER = ['whatif', 'luck', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const OVERVIEW_TOOL_ORDER = ['whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 const OVERVIEW_RACE_CLUBS = 4;
 const OVERVIEW_DONE_CLUBS = 6;
 const OVERVIEW_TOP_ROWS = 4;

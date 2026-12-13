@@ -966,6 +966,14 @@ def _elapsed_str(match: Match, now: datetime) -> str:
     return f"+{int((now - ko).total_seconds() // 60)}m"
 
 
+def _ahead_str(match: Match, now: datetime) -> str:
+    """Minutes left to kickoff as '-62m', or '?' when kickoff is unknown."""
+    ko = _kickoff(match)
+    if ko is None:
+        return "?"
+    return f"-{int((ko - now).total_seconds() // 60)}m"
+
+
 def _get_optional(path: str, *, key: str) -> Any:
     """GET an optional endpoint, returning None on HTTP 404."""
     try:
@@ -1115,12 +1123,21 @@ def update_played_lineups(
                 print(f"  PitchAPI lineup for {match.match_id} skipped: {exc}")
                 continue
             entry = parse_lineups(lineups_data, players.get("players") if isinstance(players, dict) else players)
+        elif pm is not None:
+            print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)}: "
+                  f"PitchAPI not ready (status={pm.get('status')})")
         rated = bool(entry) and all(
             any(isinstance(row[4], (int, float)) for row in (entry.get(side) or {}).get("starters") or [])
             for side in ("home", "away"))
         kickoff = _kickoff(match)
         gave_up = kickoff is not None and now - kickoff > timedelta(days=EXTRAS_GIVE_UP_DAYS)
+        if entry and not rated and not gave_up:
+            print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)}: "
+                  "PitchAPI has no player ratings yet")
         if rated or (entry and gave_up):
+            if rated:
+                print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)} "
+                      "via PitchAPI")
             data["matches"][match.match_id] = entry
             added, changed = added + 1, True
         elif gave_up:
@@ -1201,14 +1218,15 @@ def update_confirmed_lineups(
         entry = parse_confirmed_lineup(raw)
         if entry is None:
             kinds = "/".join(str(((raw or {}).get(side) or {}).get("lineup_type")) for side in ("home", "away"))
-            print(f"  confirmed lineup {m.match_id}: not yet ({kinds})")
+            print(f"  [latency] confirmed lineup {m.match_id} ({m.home}-{m.away}) {_ahead_str(m, now)}: not yet ({kinds})")
             continue
         old = data["matches"].get(m.match_id) or {}
         if {k: old.get(k) for k in ("home", "away")} == entry:
             continue
         data["matches"][m.match_id] = {**entry, "checked": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
         changed += 1
-        print(f"  confirmed lineup {m.match_id}: {m.home} - {m.away}{' (changed)' if old else ''}")
+        print(f"  [latency] confirmed lineup {m.match_id} ({m.home}-{m.away}) {_ahead_str(m, now)} via PitchAPI"
+              f"{' (changed)' if old else ''}")
     if changed:
         save_lineups(data, path)
     return changed

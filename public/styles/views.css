@@ -1641,16 +1641,13 @@ section[data-section="matches"] .matches-card .played-card {
   padding: 0.85rem 1.15rem;
 }
 section[data-section="matches"] .matches-card .played-card:last-child { border-bottom: 0; }
-.played-card__exc { flex: none; display: flex; align-items: center; justify-content: flex-end; width: 3.4rem; }
+/* The match rating in the row's middle: beside the kick-off time, or beside the xG under a score. */
+.played-card__exc { display: inline-flex; align-items: center; }
+.played-card__exc .team-match__exc-pill { min-width: 2rem; padding: 0.06rem 0.34rem; font-size: 0.6875rem; line-height: 1.3; }
 .team-match__exc-pill.played-card__exc-dash { background: var(--panel-sunk); color: var(--ink-faint); border-color: var(--rule); }
-@media (min-width: 761px) {
-  section[data-section="matches"] .matches-card .played-card--exc { padding-inline: 2.35rem; }
-  section[data-section="matches"] .matches-card .played-card--exc .played-card__matchup::before {
-    content: "";
-    flex: none;
-    width: 3.4rem;
-  }
-}
+.played-card__date:has(.played-card__exc) { display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.played-card__meta { display: flex; align-items: center; justify-content: center; gap: 0.4rem; margin-top: 0.3rem; }
+.played-card__meta .played-card__xg { margin-top: 0; }
 section[data-section="matches"] #odds-legend {
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -1726,32 +1723,15 @@ section[data-section="matches"] #odds-legend {
   .matches-bar__head { width: 100%; gap: 0.5rem; }
   .matches-bar__head h2 { font-size: 1.0625rem; }
   .matches-bar__head .matches-fav-filter { min-height: 44px; padding: 0 0.7rem; }
-  .switch.matches-metric-switch button { min-height: 44px; min-width: 44px; }
   .matches-bar__nav { width: 100%; }
   .matches-bar__nav .played-nav { justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0; gap: 0.25rem; }
   .matches-bar__nav .played-nav__btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 0.5rem; font-size: 0.8125rem; }
   .matches-bar__nav .played-nav__label,
   .matches-bar__nav .played-nav__pick { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 0.25rem 0.35rem; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   section[data-section="matches"] .matches-card .played-card { padding: 0.6rem 0.65rem; }
-  section[data-section="matches"] .matches-card .played-card--exc { padding-inline: 1.75rem; }
-  .played-card--exc .played-card__exc { width: 3.35rem; }
-  .played-card--exc .played-card__matchup::before { content: ""; flex: none; width: 3.35rem; }
-  section[data-section="matches"] .matches-card .played-card--exc:has(.fixture__odds-col):not(:has(.played-card__date)) { padding-top: 2.35rem; }
-  section[data-section="matches"] .matches-card .played-card--exc:has(.fixture__odds-col) .played-card__date {
-    min-height: 1.65rem;
-    margin-bottom: 0.25rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  section[data-section="matches"] .matches-card .played-card--exc:has(.fixture__odds-col) .played-card__matchup::before { display: none; }
-  section[data-section="matches"] .matches-card .played-card--exc:has(.fixture__odds-col) .played-card__exc {
-    position: absolute;
-    top: 0.55rem;
-    right: 1.75rem;
-    width: auto;
-  }
-  .matches-bar__tools { margin-left: 0; width: 100%; justify-content: space-between; gap: 0.45rem; }
+  /* The metric switch shares the title's row where it fits; with a club filter beside it, a row of its own. */
+  .matches-bar__tools { margin-left: auto; justify-content: space-between; gap: 0.45rem; }
+  .matches-bar.has-fav .matches-bar__tools { margin-left: 0; width: 100%; }
   .matches-featured .overview-match { padding: 0.85rem 1rem 0.95rem; gap: 0.7rem; }
   .matches-featured .overview-match:active { background-color: var(--panel-sunk); }
   .matches-featured .overview-card__head .overview-card__open { font-size: 0.8125rem; }
@@ -2504,21 +2484,6 @@ button.played-card__team-name:hover { text-decoration: underline; }
   section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot + .stake-dot::after,
   section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot:has(+ .stake-dot)::after {
     inset: -12px -1px;
-  }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__matchup { gap: 0.45rem; }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__side .team-logo { width: 34px; height: 34px; }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__matchup:has(.fixture__odds-col) .fixture__odds-col {
-    flex: 0 1 clamp(120px, calc(100% - 5.5rem), 360px);
-  }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) .stake-dots {
-    grid-row: 1 / 3;
-    align-self: center;
-  }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .stake-dots {
-    margin-left: -0.65rem;
-  }
-  section[data-section="matches"] #fixtures .played-card--exc .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .stake-dots {
-    margin-right: -0.65rem;
   }
 
   .compare__team { padding: 0.6rem 0.7rem; gap: 0.4rem; }

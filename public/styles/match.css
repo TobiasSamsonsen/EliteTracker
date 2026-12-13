@@ -205,6 +205,13 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 .match-cmp__row.is-away-ahead .match-cmp__track--away b { background: var(--away); }
 .match-cmp__row--form > .form__chips:last-child { justify-self: end; }
 .match-cmp__row--form { grid-template-columns: auto minmax(0, 1fr) auto; }
+/* In the 320px side column: each side's figure on the label's line, the bar the full width under it. */
+.match-side .match-cmp__row:not(.match-cmp__row--form) { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 0.35rem; }
+.match-side .match-cmp__row:not(.match-cmp__row--form) > .match-cmp__label { grid-column: 2; grid-row: 1; margin: 0; font-size: 0.75rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ink-muted); }
+.match-side .match-cmp__row:not(.match-cmp__row--form) > .match-cmp__v { grid-row: 1; }
+.match-side .match-cmp__row:not(.match-cmp__row--form) > .match-cmp__v:not(.match-cmp__v--away) { grid-column: 1; }
+.match-side .match-cmp__row:not(.match-cmp__row--form) > .match-cmp__v--away { grid-column: 3; }
+.match-side .match-cmp__row:not(.match-cmp__row--form) > .match-cmp__bars { grid-column: 1 / -1; grid-row: 2; }
 
 /* Stakes */
 
@@ -632,21 +639,51 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 .match-exc__track { position: relative; height: 5px; border-radius: 999px; background: var(--rule); overflow: hidden; }
 .match-exc__fill { display: block; height: 100%; border-radius: 999px; background: var(--exc-bg); transform-origin: left; animation: bar-grow-x 380ms var(--ease-out) both; }
 .match-exc__record {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink-muted);
+  text-align: left;
+  cursor: pointer;
 }
+.match-exc__record:hover { color: var(--accent-ink); }
+@media (max-width: 760px) { .match-exc__record { min-height: 44px; margin-block: 0 -0.5rem; } }
 
 /* ---------- PitchAPI Match View tabs, play style, flow, shots & lineups ---------- */
 
 .match-tabs {
   margin: 0.75rem 0 0.9rem;
 }
+/* The tabs close the header card: a hairline over them, edge to edge, no card of their own. */
+.match-head:has(> .match-tabs-slot) { padding-bottom: 0; overflow: clip; }
+.match-head > .match-tabs-slot { margin: var(--space-4) -1.15rem 0; border-top: 1px solid var(--rule); }
+.match-head > .match-tabs-slot:empty { display: none; }
+.match-head .match-tabs { margin: 0; border: 0; border-radius: 0 0 var(--radius) var(--radius); background: transparent; box-shadow: none; }
+@media (max-width: 760px) {
+  .match-head > .match-tabs-slot { margin-inline: calc(-1 * var(--space-4)); margin-top: var(--space-3); }
+  .match-head .match-tabs { position: relative; top: auto; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .match-head .match-tabs button { padding-inline: 0.35rem; }
+}
 
 .match-flow-wrap {
   display: grid;
   gap: 0.9rem;
+}
+/* Stats tab: the shot map and the box score side by side on a wide screen. */
+@media (min-width: 960px) {
+  .match-flow-wrap:has(> .shotmap-card + .mstats-card) {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .match-flow-wrap .mstats-groups { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Play style: a hexagon, the league average as the dashed middle ring */
@@ -827,12 +864,9 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 
 .mstats-group__title {
   margin: 0;
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-  text-align: center;
+  color: var(--ink);
 }
 
 .mstats-row__top {
@@ -2564,4 +2598,20 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 
 /* Play style traits: a plain list under each crest, a team-colour dot per line, the away side mirrored */
 
-@media (min-width: 761px) { .motm-hero__nums { max-width: 440px; } }
+/* Wide: the numbers join the name's row, between it and the rating, so the card is one line. */
+@media (min-width: 761px) {
+  .motm-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 0.85rem; }
+  .motm-hero__head { display: contents; }
+  .motm-hero__nums { order: 1; margin: 0 var(--space-4) 0 0; padding: 0; border: 0; min-width: 18rem; }
+  .motm-hero__rating { order: 2; }
+}
+/* Wide: both teams' players side by side, no switch. */
+@media (min-width: 960px) {
+  .lineup-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-5); align-items: start; }
+  .lineup-players > .match-card__title { grid-column: 1 / -1; }
+  .lineup-players__switch { display: none; }
+  .lineup-players__pane[hidden] { display: block; }
+  .lineup-players .lineup-players__pane-head { display: flex; }
+}
+.lineup-players__pane-head { display: none; align-items: center; gap: 0.4rem; padding: 0.35rem 0 0.5rem; border-bottom: 1px solid var(--rule); font-size: 0.875rem; font-weight: 700; color: var(--ink); }
+.lineup-players__pane-head img { width: 18px; height: 18px; object-fit: contain; }

@@ -5447,6 +5447,69 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
+## Match value: stricter dream goals, derby tag, scale refit (2026-12-13): display only, no version
+
+**Dream goals.** Every goal under 0.08 xG counted as a screamer, so 49.0 % of the 1,672 matches with shots carried the "Drømmemål" tag (1,191 of 5,077 goals). Goal xG quantiles: 1 % 0.017, 5 % 0.033, 10 % 0.045. Now:
+- the screamer part counts goals under 0.05 xG (`SCREAMER_XG`), each rising linearly to full credit at 0.015 (`SCREAMER_FULL_XG`; was full at 0.02, zero at 0.08). Mean screamer part over matches with a goal 0.336 → 0.168, so `MISSING_SCREAMER_BASELINE` 0.10 → 0.05;
+- the tag needs a goal under 0.03 xG (`DREAM_GOAL_XG`): 192 of 1,672 matches (11.5 %), about one goal in 25. Payload field 17 is now that count (`dream_goals`, was every goal under 0.08);
+- `excitement_fill.json` refit (`excitement_missing.py --export`); its screamer fill-ins and, through the screamer input, some card and momentum ones moved.
+
+**Derby tag.** The tag and the Derby filter (Best matches, a club's exciting matches) now need a derby by geography (`DERBIES`); rivalries in `RIVALRY` (Brann-Viking, Molde-Rosenborg, ...) keep their weight in the score but no tag.
+
+**Scale.** `EXCITEMENT_CALIBRATION.post` re-anchored on the 5,752 scored matches (2015-2026, both divisions; built as the live server builds it). The V3 fit had drifted: before this change set the median raw was 0.296 (season medians 0.287-0.311), not 0.275, so 61.8 % of matches showed 6.0 or more. After the screamer change: `med 0.292` (was 0.275), `floor 0.071` (the lowest match; was 0.065), `t10 0.730` and `a 2.8` kept (best match 0.670, 9.8).
+
+| | old scale | new |
+|---|---|---|
+| 6.0 or more | 61.8 % | 51.1 % |
+| 7.0 or more | 2,325 | 1,859 |
+| 8.0 or more | 1,064 | 842 |
+| 9.0 or more | 210 | 163 |
+| range | 2.5-9.9 | 2.4-9.8 |
+
+The pre-match scale (`pre`) is not refitted: its raw scores are not in the payload. Display only: `MODEL_VERSION` unchanged.
+
+## Match value: researched stadium capacities (2026-12-13): display only, no version
+
+NIFS lists today's capacity, in places with long-gone standing areas: Bryne stadion 10,000 (largest crowd since 2015: 5,500), Melløs 9,410 (3,200), Bislett 15,400 (7,012), Briskeby 8,068; 12 grounds drew more than their NIFS figure. `data/stadium_capacity.json` holds a capacity per stadium and season for all 60 grounds, with confidence and sources (3 high, 20 medium, 37 low: the low ones keep NIFS's figure or an estimate from crowds). Changes over time: Bryne 4,000 to 2024 and 5,000 from 2025; Briskeby 6,384 to 2021 and 7,800 from 2022; Nye Nadderud 8,000 from 2026. NIFS's figure stays for a stadium not in the table; a ground without a figure (5 temporary venues, 6 matches with attendance) takes the median fill part `MISSING_FILL` 0.30 instead of size alone. `MISSING_CROWD_BASELINE` 0.36 → 0.37 (median 0.369). `EXCITING_FORMAT` 5; scale med 0.284, floor 0.089, t10 0.743.
+
+Effect is small: the largest top-150 move is Stjørdals Blink 3-2 Stabæk 2022, rank 87 → 76 (Sandskogan now 1,027, 58 % full); Bryne 3-3 Egersund 2026 rank 113 → 110 (fill 15 % → 30 %); Ull/Kisa 2-3 Kristiansund 2016 rank 107 → 99 (Jessheim 3,500 → 1,750). Median rating Eliteserien 6.3, OBOS-ligaen 5.7; 8+ 482/285; top 50: 40 Eliteserien.
+
+## Match value: on-pitch refit, crowd from refresh (2026-12-13): display only, no version
+
+**Why.** After the crowd, the median match was 6.6 in Eliteserien against 5.4 in OBOS-ligaen. Mean parts by league: every on-pitch part alike (tight 0.466/0.468, drama 0.381/0.395, chances 0.373/0.405, shock 0.202/0.201, cards 0.249/0.249, moment 0.276/0.270, comeback 0.089/0.093, screamer 0.159/0.165, momentum 0.467/0.472); the gap is quality 0.713/0.199 and crowd 0.543/0.188 (stakes 0.285/0.298 after the 0.8).
+
+**Trials** (re-anchored each time; median gap, 8+ ES/OBOS, top 50 ES): current 1.2, 562/208, 44; quality 0.04 crowd 0.04: 0.9, 517/257, 42; quality 0.03 crowd 0.04: 0.8, 496/280, 40; **quality 0.03 crowd 0.03: 0.6, 487/288, 40**; quality 0.02 crowd 0.03: 0.6, 471/311, 38.
+
+**Shipped.** `QUALITY_WEIGHT` 0.06 → 0.03, its share to the on-pitch parts (`PITCH_SCALE` 0.72/0.69); `CROWD_WEIGHT` 0.05 → 0.03. Post scale med 0.283, floor 0.078, t10 0.743. Median rating Eliteserien 6.3, OBOS-ligaen 5.7; 8+ 487/288; 9+ 94/44; top 50: 40 Eliteserien; the top three unchanged. All: 50.9 % at 6+, 1,818 at 7+, 775 at 8+, 138 at 9+.
+
+**Refresh.** `sources/nifs.update_crowds` keeps the current season's attendance: one NIFS season list per league, only while a played match lacks attendance (a blank retried for 7 days), one match detail for a stadium new to the file. A run with nothing outstanding sends no request.
+
+## Match value: the crowd (2026-12-13): display only, no version
+
+Owner's choice after the trial below: a blend of size and fill, the same in the neutral score whoever wins, full for the home club's own score and half for the away club's.
+- `crowd_score`: 0.5 x size (log scale, 0 at 1,000, 1 at 15,000) + 0.5 x fill (0 at 25 %, 1 at 95 %), from `data/raw/nifs_crowds.json` with today's capacity for every season; size alone where a ground has no capacity. 2020-2021 (COVID limits) and matches without attendance take `MISSING_CROWD_BASELINE` 0.36 (median of the 4,787 known, 0.355; 965 missing).
+- Weight `CROWD_WEIGHT` 0.05, the other parts scaled 0.95; `AWAY_CROWD_SHARE` 0.5 in the away club's score. The browser's own scoring (matches not yet in the built file) takes the baseline. The build stamp reads the crowd file; `EXCITING_FORMAT` 4.
+- Post scale re-anchored: med 0.289, floor 0.078, t10 0.742 (max 0.679 -> 9.8).
+
+Numbers: median rating Eliteserien 6.4 -> 6.5, OBOS-ligaen 5.7 -> 5.4; 8+ 566 against 209; 9+ 114 against 29; top 50: 44 Eliteserien (was 41); 9 of the top 10 unchanged. All: 50.5 % at 6+, 1,829 at 7+, 775 at 8+, 143 at 9+. Club scores, median: home wins 0.272, away wins 0.298 (the upset credit outweighs the half crowd).
+
+## Crowd fill for match value: data fetched, trial (2026-12-13)
+
+**Data.** `data/raw/nifs_crowds.json` from NIFS, 423 requests at about 1 s: attendance for 5,712 of 5,752 league matches 2015-2026 (blanks mostly 2020-2021), 60 stadiums, 52 with a capacity. NIFS gives a stadium's current capacity only: one lookup per stadium and season returned the same number every season for all 60, and 27 matches drew more than today's capacity.
+
+**Trial (not shipped).** Fill = attendance / capacity, 2020-2021 left out (COVID limits; Eliteserien median 200 and 2000). Median fill Eliteserien 0.54-0.66, OBOS-ligaen 0.26-0.35. Correlation with the current raw score 0.19 (4,670 matches), so it is mostly new information. A crowd part at weight 0.05, clamp((fill - 0.25) / 0.70), the other parts scaled 0.95, missing at the median part 0.27: median raw Eliteserien 0.301 → 0.309, OBOS-ligaen 0.274 → 0.267; top 50 Eliteserien 41 → 43. Waiting on the owner's choice of measure and weight.
+
+## Match value: second-tier stakes at 0.8, one quality range (2026-12-13): display only, no version
+
+**Why.** OBOS-ligaen rated higher than Eliteserien: median raw 0.301 against 0.283 (rating 6.2 against 5.7). Split by part over all 5,752 matches, the gap (+0.018) was 90 % stakes: expected stakes 0.372 against 0.285 (+0.0096 weighted), realised impact 0.310 against 0.238 (+0.0065), in every season 2015-2026. Without stakes, impact and derby the medians were 0.233 against 0.228. Club quality was normalised within each league, so OBOS-ligaen's top two counted as Eliteserien's.
+
+**Change.**
+- `LEAGUE_STAKES_WEIGHT = {obosligaen: 0.80}` scales both stakes parts (Python payload and `matchStakes` in `hero-model.js`, so the pre-match rating follows).
+- `QUALITY_ELO = (1320, 1720)`: one Elo range for both divisions. Pre-match Elo is on one scale (pooled 6th-94th percentile 1326-1710; per season Eliteserien median 1582-1621, OBOS-ligaen 1366-1413), so a fixed range replaces the per-league percentiles, and the browser needs no second division.
+- Post scale re-anchored: med 0.292 → 0.285, floor 0.071, t10 0.730 → 0.751 (max 0.686 → 9.8). `EXCITING_FORMAT` 3. The pre-match anchors are not refit.
+
+**Numbers.** Median rating Eliteserien 5.7 → 6.4, OBOS-ligaen 6.2 → 5.7. 8+: 497 against 254; 9+: 90 against 37; top 50: 41 Eliteserien, 9 OBOS-ligaen. All matches: 50.8 % at 6+, 1,828 at 7+, 751 at 8+, 127 at 9+.
+
 ## Awarded results rated as played (2026-12-11): data fix, no version
 - Vålerenga - Kristiansund 2025 (`4695581`) ended 3-3 on the pitch and was awarded 3-0. The ratings read it as a 3-0 home win. Sandnes Ulf - Strømmen 2019 (`2948710`, OBOS-ligaen) was a walkover, awarded 0-3, and the ratings rated it as a match. Now `normalize.matches.AWARDED_ON_PITCH` holds the on-pitch score (or none, for a walkover). Elo (`career.replay`) and the goals model (`AttackDefence.observe`) read that score, or skip a walkover. The table, points and positional odds keep the official result.
 - Effect today: Elo Kristiansund +2.7, Vålerenga −2.6, Strømmen −0.4; every other club within ±0.2. Goals model, right after the match: Kristiansund attack 0.019 -> 0.032. By the end of 2026 the three goals sit in Kristiansund's finishing (−0.108 -> −0.048), so its attack is lower (0.044 -> −0.006) and attack plus finishing higher. Vålerenga's defence goes 0.004 -> 0.032. The ratings were reading a result that was not played, so this is a fix to the data and not a model change: no `MODEL_VERSION` bump.

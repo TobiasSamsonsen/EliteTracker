@@ -360,30 +360,14 @@ def test_upcoming_referee_fetcher_uses_pitchapi_and_falls_back_to_fotmob():
     assert fb_calls == ["2"]
 
 
-def test_momentum_drama_and_club_coaches_diacritic_dedupe():
-    from elitetracker.model.career import SeasonSlice
+def test_momentum_drama_score_rises_with_volatility():
     from elitetracker.model.excitement import momentum_drama_score
-    from elitetracker.pipeline import club_coaches
 
     # Quiet flat momentum vs volatile flipping momentum
     quiet = [[i, 5] for i in range(90)]
     wild = [[i, 60 if i % 4 < 2 else -60] for i in range(90)]
     assert momentum_drama_score(quiet) < momentum_drama_score(wild)
     assert momentum_drama_score([]) is None
-
-    # Diacritic variant ("Azar Karadas" vs "Azar Karadaş") must not emit a coaching change
-    m1 = _match("1", "Start", "Tromsø", played=True, kickoff="2026-03-15T16:00:00Z", hg=1, ag=0)
-    m2 = _match("2", "Start", "Tromsø", played=True, kickoff="2026-04-15T16:00:00Z", hg=2, ag=1)
-    m3 = _match("3", "Start", "Tromsø", played=True, kickoff="2026-05-15T16:00:00Z", hg=0, ag=1)
-    sl = SeasonSlice(2026, "eliteserien", "Eliteserien", [m1, m2, m3])
-    lin = {
-        "1": {"home": {"coach": "Azar Karadas"}, "away": {"coach": "Jørgen Vik"}},
-        "2": {"home": {"coach": "Azar Karadaş"}, "away": {"coach": "Jørgen Vik"}},
-        "3": {"home": {"coach": "New Coach"}, "away": {"coach": "Jørgen Vik"}},
-    }
-    coaches = club_coaches([sl], lin)
-    assert coaches["8608"] == [["2026-03-15", "Azar Karadas"], ["2026-05-15", "New Coach"]]
-    assert coaches["9919"] == [["2026-03-15", "Jørgen Vik"]]
 
 
 

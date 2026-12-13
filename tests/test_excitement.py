@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
@@ -60,7 +61,7 @@ def test_match_shot_drama_excludes_own_goals_and_scores_screamers():
     assert res is not None
     shot_swing, low_xg, cb = res
     assert shot_swing > 0.45
-    assert low_xg == [0.035, 0.05]
+    assert low_xg == [0.035]  # 0.05 is not under SCREAMER_XG
     assert cb > 0.0
     assert match_shot_drama([], (1.0, 1.0)) is None
     assert match_shot_drama(shots, None) is None
@@ -112,7 +113,10 @@ def test_score_historical_match_draw_neutral_and_team_positive():
     # Away upset: home lost -> None; away won -> positive score
     neutral_up, h_loss, a_win = score_historical_match(1, 2, fav_probs, grid, xg_pair=(1.5, 1.3))
     assert h_loss is None
-    assert a_win is not None and a_win == neutral_up
+    # The away club's own score takes half the crowd part (missing here: the typical crowd).
+    from elitetracker.model.excitement import AWAY_CROWD_SHARE, CROWD_WEIGHT, MISSING_CROWD_BASELINE
+    gap = CROWD_WEIGHT * (1 - AWAY_CROWD_SHARE) * MISSING_CROWD_BASELINE
+    assert a_win is not None and abs((neutral_up - a_win) - gap) < 0.002
 
 
 def test_score_historical_match_renormalises_missing_cards_and_shots():
@@ -130,7 +134,8 @@ def test_score_historical_match_renormalises_missing_cards_and_shots():
     assert card_drama((1, 1, 0, 0)) == 0.0
     assert card_drama((4, 3, 1, 0)) == 1.0
     assert moment_score(0.45) == 0.0 and moment_score(1.65) == 1.0
-    assert screamer_score([0.02]) == 1.0
+    assert screamer_score([0.015]) == 1.0 and screamer_score([0.05]) == 0.0
+    assert abs(screamer_score([0.0325]) - 0.5) < 1e-9
 
 
 def test_results_payload_attaches_optional_cards_and_shot_drama():
@@ -270,3 +275,53 @@ def test_rivalry_table_keeps_derbies_and_real_rivalries_only():
     js = (REPO / "public" / "app" / "helpers.js").read_text(encoding="utf-8")
     block = js[js.index("const DERBIES"):js.index("]);", js.index("const DERBIES"))]
     assert {tuple(p.split("|")) for p in re.findall(r"'([a-z0-9-]+\|[a-z0-9-]+)'", block)} == DERBIES
+
+
+def test_league_stakes_and_quality_range_match_the_frontend():
+    import re
+    from pathlib import Path
+    from elitetracker.model.excitement import LEAGUE_STAKES_WEIGHT, QUALITY_ELO
+    js = (Path(__file__).resolve().parents[1] / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
+    assert LEAGUE_STAKES_WEIGHT == {"obosligaen": 0.80}
+    assert re.search(r"LEAGUE_STAKES_WEIGHT = \{ obosligaen: 0\.80 \}", js)
+    lo, hi = QUALITY_ELO
+    assert f"QUALITY_ELO = [{lo:.0f}, {hi:.0f}]" in js
+
+
+def test_crowd_score_blends_size_and_fill_and_skips_covid_seasons():
+    from elitetracker.model.excitement import MISSING_FILL, crowd_score
+    assert crowd_score(15000, 15000, 2019) == 1.0
+    assert crowd_score(1000, 4000, 2019) == 0.0  # 1,000 is the size floor, 25 % the fill floor
+    assert crowd_score(15000, None, 2019) == round(0.5 + 0.5 * MISSING_FILL, 4)  # no capacity: typical fill
+    assert crowd_score(3000, 3000, 2024) == round(0.5 * (math.log(3) / math.log(15)) + 0.5, 4)
+    assert crowd_score(600, 21000, 2021) is None
+    assert crowd_score(None, 10000, 2019) is None
+
+
+def test_crowd_counts_in_full_for_the_home_club_and_half_for_the_away_club():
+    from elitetracker.model.excitement import CROWD_WEIGHT, AWAY_CROWD_SHARE
+    probs = MatchProbabilities(home_win=0.4, draw=0.3, away_win=0.3)
+    grid = [[0.05] * 5 for _ in range(5)]
+    def run(crowd, hg, ag):
+        return score_historical_match(hg, ag, probs, grid, stakes_val=0.3, quality=0.5, crowd=crowd)
+    full, empty = run(1.0, 2, 1), run(0.0, 2, 1)
+    assert abs((full[0] - empty[0]) - CROWD_WEIGHT) < 0.0015
+    assert abs((full[1] - empty[1]) - CROWD_WEIGHT) < 0.0015
+    away_full, away_empty = run(1.0, 1, 2), run(0.0, 1, 2)
+    assert abs((away_full[2] - away_empty[2]) - CROWD_WEIGHT * AWAY_CROWD_SHARE) < 0.0015
+
+
+def test_quality_and_crowd_give_way_to_the_pitch():
+    from elitetracker.model.excitement import PITCH_SCALE, QUALITY_WEIGHT
+    # The off-pitch weights and the on-pitch ones still add up to one before the crowd.
+    assert abs((0.11 + 0.09 + QUALITY_WEIGHT + 0.05) + PITCH_SCALE * 0.69 - 1.0) < 1e-9
+    js = (Path(__file__).resolve().parents[1] / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
+    assert "const QUALITY_WEIGHT = 0.03;" in js and "const PITCH_SCALE = 0.72 / 0.69;" in js
+    assert "const CROWD_WEIGHT = 0.03;" in js
+
+
+def test_stadium_capacity_reads_the_researched_table_by_season():
+    from elitetracker.model.excitement import stadium_capacity
+    assert stadium_capacity("7036", 2024) == 4000  # Bryne stadion, NIFS lists 10,000
+    assert stadium_capacity("7036", 2025) == 5000
+    assert stadium_capacity(None, 2025) is None

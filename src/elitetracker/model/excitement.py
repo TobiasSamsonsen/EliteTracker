@@ -75,13 +75,30 @@ STAKE_TONE_WEIGHT: dict[str, float] = {
     "bronze": 0.50,
 }
 SIX_POINTER_BONUS = 1.15
+# A promotion race is worth less than the same swing at the top flight's title, Europe or drop.
+LEAGUE_STAKES_WEIGHT: dict[str, float] = {"obosligaen": 0.80}
+# Club quality on one Elo range for both divisions (the pooled 6th-94th percentile of 2015-2026
+# pre-match ratings, 1326-1710), so a top-flight match outranks a second-tier one.
+QUALITY_ELO = (1320.0, 1720.0)
+# Club quality and the crowd are what set the divisions apart; the on-pitch parts are alike in both.
+# Quality weighs 0.03 (was 0.06) and its share goes to the on-pitch parts, scaled from 0.69 to 0.72,
+# so equal drama on the pitch sits closer across the divisions.
+QUALITY_WEIGHT = 0.03
+PITCH_SCALE = 0.72 / 0.69
 
 # Empirical neutral baselines substituted when card or shot data is absent
 # (OBOS-ligaen / pre-2020) so missing sparse bonus terms do not inflate base scores.
 MISSING_CARDS_BASELINE = 0.20
 MISSING_MOMENT_BASELINE = 0.15
 MISSING_COMEBACK_BASELINE = 0.08
-MISSING_SCREAMER_BASELINE = 0.10
+MISSING_SCREAMER_BASELINE = 0.05
+
+# Low-xG goals (2026-12-13). A goal under SCREAMER_XG adds to the screamer part, rising to full
+# credit at SCREAMER_FULL_XG and below; a dream goal, the tag, is one under DREAM_GOAL_XG (about one
+# goal in 25; before, every goal under 0.08 counted and half the matches with shots had one).
+SCREAMER_XG = 0.05
+SCREAMER_FULL_XG = 0.015
+DREAM_GOAL_XG = 0.03
 MISSING_MOMENTUM_ZERO_BASELINE = 0.45
 MISSING_MOMENTUM_CLOSE_BASELINE = 0.55
 MISSING_MOMENTUM_TWO_BASELINE = 0.36
@@ -98,6 +115,67 @@ FILL_PATH = Path(__file__).with_name("excitement_fill.json")
 
 
 NIFS_SHOTS_PATH = Path(__file__).resolve().parents[3] / "data" / "raw" / "nifs_shots.json"
+
+
+CROWDS_PATH = Path(__file__).resolve().parents[3] / "data" / "raw" / "nifs_crowds.json"
+CAPACITY_PATH = Path(__file__).resolve().parents[3] / "data" / "stadium_capacity.json"
+# The crowd: half its size (log scale, 0 at 1,000, 1 at 15,000), half how full the ground was
+# (0 at 25 %, 1 at 95 %). Capacity per stadium and season from the researched table
+# (`data/stadium_capacity.json`), NIFS's own figure for a stadium not in it; a ground without a
+# figure takes the typical fill. 2020-2021 crowds were capped by COVID rules and count as
+# missing, as do matches without attendance.
+CROWD_WEIGHT = 0.03
+CROWD_SIZE = (1000.0, 15000.0)
+CROWD_FILL = (0.25, 0.95)
+CROWD_SKIP_SEASONS = frozenset({2020, 2021})
+MISSING_CROWD_BASELINE = 0.37
+MISSING_FILL = 0.30  # the median fill part, for a ground without a capacity
+AWAY_CROWD_SHARE = 0.5  # an away club's own score: its fans are a small part of the crowd
+
+
+@functools.cache
+def _crowd_rows() -> tuple[dict[str, list[Any]], dict[str, int], dict[str, list[list[Any]]]]:
+    if not CROWDS_PATH.exists():
+        return {}, {}, {}
+    data = json.loads(CROWDS_PATH.read_text(encoding="utf-8"))
+    nifs_caps = {sid: max([s[0] for s in st.get("seasons", {}).values() if s and s[0]] or [0])
+                 for sid, st in (data.get("stadiums") or {}).items()}
+    table = (json.loads(CAPACITY_PATH.read_text(encoding="utf-8")).get("stadiums") or {}
+             if CAPACITY_PATH.exists() else {})
+    periods = {sid: st.get("periods") or [] for sid, st in table.items()}
+    return data.get("matches") or {}, nifs_caps, periods
+
+
+def stadium_capacity(sid: str | None, season: int) -> int | None:
+    """A ground's capacity in a season: the researched table first, else NIFS's figure."""
+    if not sid:
+        return None
+    _, nifs_caps, periods = _crowd_rows()
+    if sid in periods:
+        for start, end, capacity, *_ in periods[sid]:
+            if start <= season <= end:
+                return capacity or None
+        return None
+    return nifs_caps.get(sid) or None
+
+
+def crowd_score(attendance: int | None, capacity: int | None, season: int) -> float | None:
+    """The crowd part in [0, 1], or None when it is unknown (no attendance, or a COVID season)."""
+    if season in CROWD_SKIP_SEASONS or not attendance or attendance <= 0:
+        return None
+    lo, hi = CROWD_SIZE
+    size = clamp01(math.log(attendance / lo) / math.log(hi / lo))
+    if not capacity:
+        return round(0.5 * size + 0.5 * MISSING_FILL, 4)
+    f_lo, f_hi = CROWD_FILL
+    fill = clamp01((min(1.0, attendance / capacity) - f_lo) / (f_hi - f_lo))
+    return round(0.5 * size + 0.5 * fill, 4)
+
+
+def match_crowd(match_id: str, season: int) -> float | None:
+    rows, _, _ = _crowd_rows()
+    att, sid = (rows.get(str(match_id)) or [None, None])[:2]
+    return crowd_score(att, stadium_capacity(sid, season), season)
 
 
 NIFS_SHOTS_PER_MATCH = 20.0  # the scale the fill-in weights read: NIFS's 2015-2025 average
@@ -317,7 +395,7 @@ def match_shot_drama(
 
     `shot_swing` is the largest absolute WPA expected-points swing among
     notable shots (`>= 0.45 xP`, `0.0` when shots exist with no large swing).
-    `low_xg_goals` lists non-own-goal goals with `0 < xG < 0.08`, sorted ascending.
+    `low_xg_goals` lists non-own-goal goals with `0 < xG < SCREAMER_XG`, sorted ascending.
     `comeback` is the neutral comeback/lead-turn score in `[0, 1]`.
     Returns `None` when shot data or match xG is unavailable.
     """
@@ -328,7 +406,7 @@ def match_shot_drama(
     low_xg_goals = sorted(
         round(float(xg), 3)
         for _, _, xg, goal, og in shots
-        if goal and not og and xg is not None and 0.0 < float(xg) < 0.08
+        if goal and not og and xg is not None and 0.0 < float(xg) < SCREAMER_XG
     )
     neutral_cb, _, _ = comeback_scores(shots)
     return shot_swing, low_xg_goals, neutral_cb
@@ -346,8 +424,9 @@ def moment_score(shot_swing: float) -> float:
 
 
 def screamer_score(low_xg_goals: list[float]) -> float:
-    """Low-xG screamer bonus in [0, 1] from non-own-goal goals under 0.08 xG."""
-    return min(1.0, sum(clamp01((0.08 - xg) / 0.06) for xg in low_xg_goals))
+    """Low-xG screamer bonus in [0, 1] from non-own-goal goals under SCREAMER_XG, each
+    rising to full credit at SCREAMER_FULL_XG."""
+    return min(1.0, sum(clamp01((SCREAMER_XG - xg) / (SCREAMER_XG - SCREAMER_FULL_XG)) for xg in low_xg_goals))
 
 
 def momentum_drama_score(
@@ -442,6 +521,34 @@ def momentum_drama_score(
     return round(raw, 3)
 
 
+# Bumped when a row of `exciting-matches.json` changes shape, so a build whose
+# inputs are unchanged still writes the file again (`build_site.exciting_matches_stamp`).
+EXCITING_FORMAT = 5
+
+
+def goal_timeline(shots: list[list[Any]] | None, events: dict[str, Any] | None,
+                  home_goals: int, away_goals: int) -> list[float] | None:
+    """The goals in order as signed minutes, home positive and away negative:
+    `[12, -34, 90.03]` is 1-0 on 12, 1-1 on 34 and 2-1 in the third added minute
+    (FotMob's minutes, 45+2 is 45.02). From the shots (an own goal counts for the
+    other side), else from `match_events.json`'s goal order. None when neither has
+    the goals or they do not add up to the final score."""
+    if shots:
+        goals = [(float(minute), (1 - int(side)) if og else int(side)) for minute, side, _, goal, og in shots if goal]
+    elif events and not events.get("awarded") and events.get("goals") is not None:
+        goals = [(float(minute), int(side)) for minute, side in events["goals"]]
+    else:
+        return None
+    if sum(1 for _, side in goals if side == 0) != home_goals or sum(1 for _, side in goals if side == 1) != away_goals:
+        return None
+    out: list[float] = []
+    for minute, side in sorted(goals, key=lambda g: g[0]):
+        value = max(1.0, round(minute, 2))
+        value = int(value) if value == int(value) else value
+        out.append(value if side == 0 else -value)
+    return out
+
+
 def _last_goal_scorer(shots: list[list[Any]] | None) -> int | None:
     """Return `0` if home scored the final goal, `1` if away did, else `None`."""
     if not shots:
@@ -473,6 +580,7 @@ def score_historical_match(
     last_scorer: int | None = None,
     momentum_drama: float | None = None,
     shot_count: tuple[float, float] | None = None,
+    crowd: float | None = None,
 ) -> tuple[float, float | None, float | None]:
     """V3 post-match excitement score: `(neutral, home_positive, away_positive)`.
 
@@ -538,23 +646,23 @@ def score_historical_match(
         else fill.get("momentum", missing_momentum_baseline(home_goals, away_goals))
     )
 
-    def combine(shock_val: float, cb_val: float | None) -> float:
+    crowd_val = clamp01(crowd) if crowd is not None else MISSING_CROWD_BASELINE
+
+    def combine(shock_val: float, cb_val: float | None, crowd_share: float = 1.0) -> float:
         cb_score = clamp01(cb_val) if cb_val is not None else cb_default
-        return (
-            0.11 * stakes_val
-            + 0.09 * imp_val
-            + 0.10 * tight
+        off_pitch = 0.11 * stakes_val + 0.09 * imp_val + QUALITY_WEIGHT * quality + 0.05 * derby
+        on_pitch = (
+            0.10 * tight
             + 0.10 * drama
             + 0.05 * chances
             + 0.11 * shock_val
-            + 0.06 * quality
-            + 0.05 * derby
             + 0.05 * c_val
             + 0.08 * m_val
             + 0.10 * cb_score
             + 0.02 * s_val
             + 0.08 * mom_val
         )
+        return (1.0 - CROWD_WEIGHT) * (off_pitch + PITCH_SCALE * on_pitch) + CROWD_WEIGHT * crowd_share * crowd_val
 
     neutral = round(combine(shock, comeback), 3)
 
@@ -577,7 +685,7 @@ def score_historical_match(
         else:
             upset_for = clamp01((opp_win - 0.50) / 0.35)
             team_shock = max(upset_for, freak)
-        return round(combine(team_shock, team_cb), 3)
+        return round(combine(team_shock, team_cb, 1.0 if is_home else AWAY_CROWD_SHARE), 3)
 
     home_pos = team_positive(
         True, home_goals, away_goals, probs.home_win, probs.away_win,
@@ -801,7 +909,9 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     Compact row format:
     [match_id, date, season, league_idx, round, home_id, away_id, hg, ag,
      score, home_pos_score, away_pos_score,
-     home_xg, away_xg, yellows, reds, shot_swing, low_xg_count, derby].
+     home_xg, away_xg, yellows, reds, shot_swing, dream_goals, derby,
+     comeback, home_comeback, away_comeback, goals];
+    goals is `goal_timeline`: signed minutes in order, or None.
     """
     from elitetracker.pipeline import (
         LEAGUE_SPECS,
@@ -865,24 +975,11 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs,
     )
     pre_elo: dict[str, tuple[float, float]] = {}
-    season_ratings: dict[tuple[int, str], list[float]] = {}
     for season, _, _, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
         if season <= SEED_SEASON:
             continue
         for match, (hr, ar) in played_pairs:
             pre_elo[match.match_id] = (hr, ar)
-            meta = slice_meta.get(match.match_id)
-            if meta:
-                season_ratings.setdefault(meta, []).extend((hr, ar))
-
-    # Division Elo bounds (6th-94th percentile proxy) per (season, league).
-    elo_bounds: dict[tuple[int, str], tuple[float, float]] = {}
-    for key, vals in season_ratings.items():
-        svals = sorted(vals)
-        n = len(svals)
-        lo = svals[max(0, int(0.06 * n))] if n else 1400.0
-        hi = svals[min(n - 1, int(0.94 * n))] if n else 1800.0
-        elo_bounds[key] = (lo, hi)
 
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds,
                                    threat=threat_table(data_root))
@@ -910,8 +1007,8 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         teams[away_id] = match.away
 
         hr, ar = pre_elo.get(match.match_id, (1500.0, 1500.0))
-        lo, hi = elo_bounds.get((season, slug), (1400.0, 1800.0))
-        quality = clamp01(((hr + ar) / 2.0 - lo) / (hi - lo)) if hi > lo else 0.5
+        lo, hi = QUALITY_ELO
+        quality = clamp01(((hr + ar) / 2.0 - lo) / (hi - lo))
         derby = rivalry(home_id, away_id)
 
         xg = shots.get(match.match_id)
@@ -946,6 +1043,8 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         else:
             stk_val = hist_stakes.get(match.match_id, 0.0)
             imp_val = stk_val
+        league_w = LEAGUE_STAKES_WEIGHT.get(slug, 1.0)
+        stk_val, imp_val = stk_val * league_w, imp_val * league_w
 
         mom_drama = momentum_drama_score(
             (match_extras.get(match.match_id) or {}).get("momentum"),
@@ -973,6 +1072,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             last_scorer=last_scorer,
             momentum_drama=mom_drama,
             shot_count=shot_counts.get(match.match_id) if shot_drama is None else None,
+            crowd=match_crowd(match.match_id, season),
         )
         rows.append([
             match.match_id,
@@ -992,11 +1092,13 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             (cards[0] + cards[1]) if cards is not None else None,
             (cards[2] + cards[3]) if cards is not None else None,
             shot_swing,
-            len(low_xg_goals) if low_xg_goals is not None else None,
+            sum(1 for xg in low_xg_goals if xg < DREAM_GOAL_XG) if low_xg_goals is not None else None,
             round(derby, 2),
             round(neutral_cb, 2) if neutral_cb is not None else None,
             round(home_cb, 2) if home_cb is not None else None,
             round(away_cb, 2) if away_cb is not None else None,
+            goal_timeline(m_shots if shot_drama is not None else None, match_events.get(match.match_id),
+                          match.home_goals, match.away_goals),
         ])
 
     rows.sort(key=lambda r: (-r[9], r[1] != "", -int(r[1].replace("-", "")) if r[1] else 0, str(r[0])))

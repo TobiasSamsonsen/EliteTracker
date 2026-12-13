@@ -212,8 +212,8 @@ function renderTeamView(report) {
     });
     bar.appendChild(button);
   }
-  content.appendChild(sentinel);
-  content.appendChild(bar);
+  // The tabs are the header card's foot, as on the match page.
+  headerCard.append(sentinel, bar);
   content.appendChild(tabBody);
   drawTab();
 }
@@ -1085,14 +1085,16 @@ function renderTeamSquad(teamId, report, container) {
     const byId = new Map(players.map((p) => [p.id, p]));
     const club = typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '';
     const open = (pid) => { const p = byId.get(pid); if (p) openPlayerSeasonModal(p, players, { clubName: club }); };
+    // Two columns of about equal length: the side and its cover on the left, the leaders over everyone
+    // on the right. In one column (team.css) they read leaders, side, cover, everyone.
     const colA = el('div', 'team-squad__col');
     const colB = el('div', 'team-squad__col');
     wrap.replaceChildren(colA, colB);
-    const top = renderTeamTopPlayers(teamId, current, open);
-    if (top) colA.appendChild(top);
     if (sides.length) colA.appendChild(renderTeamEleven(teamId, sides, byId, open, gone, squad?.injured || new Map()));
     const cover = renderTeamCoverage(teamId, leagueDepth(report, lineupsDoc, players, squadsDoc), open);
-    if (cover) colB.appendChild(cover);
+    if (cover) colA.appendChild(cover);
+    const top = renderTeamTopPlayers(teamId, current, open);
+    if (top) colB.appendChild(top);
     if (entries.length) colB.appendChild(renderTeamSquadList(entries, sides.length, open));
   });
 }

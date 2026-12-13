@@ -1374,11 +1374,6 @@ function matchExcitementCard(report, match, played, priced) {
       return card;
     }
   }
-  if (played && !state.excitingMatches && typeof loadExcitingMatches === 'function') {
-    loadExcitingMatches().then((data) => {
-      if (data?.matches?.length && state.activeView === 'match') renderMatchView();
-    });
-  }
   const { pre, post } = matchExcitementScores(report, match, played, priced, eve, state.excitingMatches || null);
   if (pre == null && post == null) return null;
 
@@ -1429,10 +1424,68 @@ function matchExcitementCard(report, match, played, priced) {
     tile(t('match.excitement.post'), postVal, { primary: played && postVal != null, record: isAllTimeRecord }),
   );
   card.appendChild(grid);
-  if (isAllTimeRecord && allTimeCount > 0) {
-    card.appendChild(el('p', 'match-exc__record', `★ ${t('match.excitement.record', { n: num(allTimeCount) })}`));
+  // Where the match stands among every scored match, as a link into Best matches with it marked.
+  const rankAt = allTimeCount > 0 ? excitingRankOf(state.excitingMatches, match) : -1;
+  if (rankAt >= 0) {
+    const fileId = state.excitingMatches.matches[rankAt][0];
+    const text = isAllTimeRecord
+      ? `★ ${t('match.excitement.record', { n: num(allTimeCount) })}`
+      : t('best.matchRank', { rank: num(rankAt + 1), n: num(allTimeCount) });
+    const link = el('button', 'match-exc__record');
+    link.type = 'button';
+    if (typeof openBest === 'function') {
+      setArrowLabel(link, `${text} →`, 13);
+      link.addEventListener('click', (event) => openBest(event.currentTarget, { focus: fileId }));
+    } else {
+      link.textContent = text;
+    }
+    card.appendChild(link);
   }
   return card;
+}
+
+/* A match's place in `exciting-matches.json` (best first), by id or by date and clubs; -1 if absent. */
+function excitingRankOf(data, match) {
+  if (!data?.matches || !match) return -1;
+  const id = match.match_id != null ? String(match.match_id) : null;
+  const key = `${match.date}|${match.home_id}|${match.away_id}`;
+  return data.matches.findIndex((m) => (id != null && String(m[0]) === id) || `${m[1]}|${m[5]}|${m[6]}` === key);
+}
+
+/* The goals of a match without lineups, from the goal order in `exciting-matches.json`
+   (signed minutes, home positive, 45+2 as 45.02), in the shape lineupMatchEvents gives:
+   minute label, side, kind and the score after it. No names: the goal order has none. */
+function goalOrderEvents(data, match) {
+  const at = excitingRankOf(data, match);
+  const goals = at >= 0 ? data.matches[at][22] : null;
+  if (!Array.isArray(goals) || !goals.length) return [];
+  const score = { home: 0, away: 0 };
+  return goals.map((value) => {
+    const side = value > 0 ? 'home' : 'away';
+    const minute = Math.abs(value);
+    const base = Math.floor(minute + 1e-9);
+    const added = Math.round((minute - base) * 100);
+    score[side] += 1;
+    return { min: added ? `${base}+${added}` : String(base), side, kind: 'goal', name: '', score: `${score.home}–${score.away}` };
+  });
+}
+
+/* Goal minutes under the scoreline, one line a side ("12', 45+2'"), for a match without scorers. */
+function renderGoalTimes(events) {
+  if (!events.length) return null;
+  const wrap = el('div', 'match-scorers match-scorers--times');
+  for (const side of ['home', 'away']) {
+    const col = el('div', `match-scorers__side match-scorers__side--${side}`);
+    const mins = events.filter((e) => e.side === side).map((e) => `${e.min}'`);
+    if (mins.length) {
+      const line = el('div', 'match-scorers__line');
+      if (typeof _lineupIcon === 'function') line.appendChild(_lineupIcon('goal'));
+      line.appendChild(el('span', '', mins.join(', ')));
+      col.appendChild(line);
+    }
+    wrap.appendChild(col);
+  }
+  return wrap;
 }
 
 let matchExtrasToken = 0;
@@ -1461,13 +1514,18 @@ function renderMatchView() {
   const buildOverview = (styleCard = null, momentumCard = null) => {
     const main = el('div', 'match-main');
     const side = el('aside', 'match-side');
-    const events = played && matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : [];
+    const lineupEvents = played && matchLin && typeof lineupMatchEvents === 'function' ? lineupMatchEvents(matchLin) : [];
+    const events = lineupEvents.length ? lineupEvents : goalEvents;
+    // A played match with its momentum or play style fills the main column, so the two sides'
+    // comparison moves beside it, next to the head-to-head; otherwise it stays in the main column.
+    const compareCard = matchCompareCard(report, match, played);
+    const compareAside = played && Boolean(momentumCard || styleCard);
     main.append(...[
       matchOddsCard(match, played, priced, report),
       events.length && !momentumCard ? renderEventTimeline(events, { homeName, awayName, ...sideColors }) : null,
       played ? momentumCard : null,
       styleCard,
-      matchCompareCard(report, match, played),
+      compareAside ? null : compareCard,
       matchLinksCard(report, match, played),
     ].filter(Boolean));
     const stakesCard = matchStakesCard(report, match, played);
@@ -1484,6 +1542,7 @@ function renderMatchView() {
     side.append(...[
       hasStakes ? stakesCard : null,
       excitementCard,
+      compareAside ? compareCard : null,
       whoCard,
       matchRefereeSummaryCard(report, match, played, priced, openOddsTab),
       matchH2hCard(match),
@@ -1516,6 +1575,17 @@ function renderMatchView() {
   let momentumCard = null;
 
   const header = matchHeader(report, match, played, priced);
+  // Goal minutes and the timeline for a match without lineups come from the goal order of every
+  // scored match; the file is asked once, and the view draws again when it lands.
+  const goalEvents = played ? goalOrderEvents(state.excitingMatches, match) : [];
+  const goalTimes = renderGoalTimes(goalEvents);
+  if (goalTimes) header.appendChild(goalTimes);
+  if (played && !state.excitingMatches && typeof loadExcitingMatches === 'function') {
+    const asked = String(match.match_id);
+    loadExcitingMatches().then((data) => {
+      if (data?.matches?.length && state.activeView === 'match' && String(state.matchId) === asked) renderMatchView();
+    });
+  }
   const tabsSlot = el('div', 'match-tabs-slot');
   const bodySlot = el('div', 'match-body-slot');
 
@@ -1584,7 +1654,9 @@ function renderMatchView() {
     ['overview', t('match.tab.overview')],
     ['odds', t('match.tab.odds')],
   ];
-  root.replaceChildren(header, tabsSlot, bodySlot);
+  // The tabs are the header card's foot, not a bar of their own.
+  header.appendChild(tabsSlot);
+  root.replaceChildren(header, bodySlot);
   drawTabsAndBody(baseTabs);
 
   if (!isEliteserien || season < 2025 || typeof fetchMatchExtras !== 'function') return;
@@ -1615,7 +1687,7 @@ function renderMatchView() {
     if (played && matchLin && typeof lineupMatchEvents === 'function') {
       header.querySelector('.match-scorers')?.remove();
       const scorers = renderScorerLines(lineupMatchEvents(matchLin));
-      if (scorers) header.appendChild(scorers);
+      if (scorers) header.insertBefore(scorers, tabsSlot);
     }
     const tabs = [...baseTabs];
     if (played && matchLin) tabs.push(['lineups', t('match.tab.lineups')]);
@@ -1625,5 +1697,5 @@ function renderMatchView() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { findMatch, priceMatch, matchExcitementScores };
+  module.exports = { findMatch, priceMatch, matchExcitementScores, goalOrderEvents };
 }

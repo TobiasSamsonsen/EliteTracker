@@ -43,7 +43,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
-from elitetracker.sources import pitchapi
+from elitetracker.sources import nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
     SQUADS_PATH, update_squads, update_upcoming_referees, update_xg,
@@ -373,6 +373,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"OBOS match events: {events} new match(es) recorded")
     except FileNotFoundError:
         pass
+    # Attendance and stadium capacity for the crowd part of the excitement scoring (display only):
+    # a season match list per league from NIFS, only while a played match lacks its attendance.
+    try:
+        crowd_leagues = {}
+        for league in nifs.TOURNAMENTS:
+            try:
+                crowd_leagues[league] = load_matches(args.root / f"{league}_{season}_matches.json")
+            except FileNotFoundError:
+                continue
+        crowds = nifs.update_crowds(crowd_leagues, season, args.root.parent / "raw" / nifs.CROWDS_FILE)
+        if crowds:
+            print(f"NIFS attendance: {crowds} new match(es) recorded")
+    except nifs.NifsBlocked as exc:
+        print(f"NIFS attendance skipped: {exc}")
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"NIFS attendance skipped: {exc}")
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default

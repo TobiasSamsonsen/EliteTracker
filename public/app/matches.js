@@ -174,29 +174,6 @@ function fixtureModifiers(fixture) {
     tag('fixture.lineupTag', fixture.lineup_elo)].filter(Boolean);
 }
 
-const MATCHES_METRIC_KEY = 'elitetracker-matches-metric';
-
-function matchesMetricMode() {
-  if (typeof state !== 'undefined' && (state.matchesMetric === 'elo' || state.matchesMetric === 'excitement')) {
-    return state.matchesMetric;
-  }
-  try {
-    const saved = localStorage.getItem(MATCHES_METRIC_KEY);
-    if (saved === 'excitement' || saved === 'elo') {
-      if (typeof state !== 'undefined') state.matchesMetric = saved;
-      return saved;
-    }
-  } catch { /* private window */ }
-  return 'elo';
-}
-
-function setMatchesMetricMode(mode) {
-  const val = mode === 'excitement' ? 'excitement' : 'elo';
-  if (typeof state !== 'undefined') state.matchesMetric = val;
-  try { localStorage.setItem(MATCHES_METRIC_KEY, val); } catch { /* private window */ }
-  return val;
-}
-
 const excitingLookupCache = new WeakMap();
 function excitingScoreLookup(data) {
   if (!data || !Array.isArray(data.matches) || !data.matches.length) {
@@ -239,7 +216,7 @@ function excitingScoreFor(data, match) {
 }
 
 function matchRatingBadge(rawScore, kind, { isRecord = false } = {}) {
-  const wrap = el('div', 'played-card__exc');
+  const wrap = el('span', 'played-card__exc');
   if (rawScore == null) {
     wrap.appendChild(el('span', 'team-match__exc-pill played-card__exc-dash', '–'));
     return wrap;
@@ -258,12 +235,15 @@ function matchRatingBadge(rawScore, kind, { isRecord = false } = {}) {
 
 function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } = {}) {
   const showExc = matchRating !== undefined;
-  const card = el('div', `played-card${showExc ? ' played-card--exc' : ''}`);
-  card.appendChild(el('div', 'played-card__date', formatDate(fixture.date) + (fixture.time ? ` \u00b7 ${fixture.time}` : '')));
+  const card = el('div', 'played-card');
+  const dateLine = el('div', 'played-card__date', formatDate(fixture.date) + (fixture.time ? ` \u00b7 ${fixture.time}` : ''));
+  // The match rating rides on the kick-off line, as it rides on the xG line under a result.
+  if (showExc) dateLine.appendChild(matchRatingBadge(matchRating, 'pre'));
+  card.appendChild(dateLine);
 
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
-  if (!showExc) homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
+  homeSide.appendChild(el('span', 'played-card__rating-value', num(fixture.home_rating)));
   const homeName = sideBlock(fixture.home, fixture.home_id, false, undefined, { toTeam: !fixture.match_id });
   homeSide.appendChild(homeName);
   matchup.appendChild(homeSide);
@@ -275,9 +255,8 @@ function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } =
   const awaySide = el('div', 'played-card__side played-card__side--away');
   const awayName = sideBlock(fixture.away, fixture.away_id, true, undefined, { toTeam: !fixture.match_id });
   awaySide.appendChild(awayName);
-  if (!showExc) awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
+  awaySide.appendChild(el('span', 'played-card__rating-value', num(fixture.away_rating)));
   matchup.appendChild(awaySide);
-  if (showExc) matchup.appendChild(matchRatingBadge(matchRating, 'pre'));
   card.appendChild(matchup);
 
   // Decisive-match dots: one per band a team has a stake in on this fixture,
@@ -328,7 +307,7 @@ function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } =
    with the delta the result produced on the outside. */
 function playedCard(match, ratingChanges, { matchRating = undefined, isRecord = false } = {}) {
   const showExc = matchRating !== undefined;
-  const card = el('div', `played-card${showExc ? ' played-card--exc' : ''}`);
+  const card = el('div', 'played-card');
   if (match.home_goals > match.away_goals) card.classList.add('played-card--home-win');
   else if (match.away_goals > match.home_goals) card.classList.add('played-card--away-win');
   // The winner's shirt for this match washes in from its own side, as Ukens kamp's do.
@@ -354,23 +333,28 @@ function playedCard(match, ratingChanges, { matchRating = undefined, isRecord = 
 
   const matchup = el('div', 'played-card__matchup');
   const homeSide = el('div', 'played-card__side played-card__side--home');
-  if (!showExc) homeSide.appendChild(ratingBlock(match.home_id));
+  homeSide.appendChild(ratingBlock(match.home_id));
   homeSide.appendChild(sideBlock(match.home, match.home_id, false, undefined, { toTeam: !match.match_id }));
   const awaySide = el('div', 'played-card__side played-card__side--away');
   awaySide.appendChild(sideBlock(match.away, match.away_id, true, undefined, { toTeam: !match.match_id }));
-  if (!showExc) awaySide.appendChild(ratingBlock(match.away_id));
+  awaySide.appendChild(ratingBlock(match.away_id));
   matchup.appendChild(homeSide);
   const score = el('div', 'played-card__score', `${match.home_goals}\u2013${match.away_goals}`);
   // xG under the score: the rating moves on both, so a "lucky" win shows why
   // it earned less than the scoreline suggests.
-  if (match.xg) {
-    const xg = el('span', 'played-card__xg', `xG ${num(match.xg[0], 1)}\u2013${num(match.xg[1], 1)}`);
-    xg.title = t('played.xgHint');
+  const xg = match.xg ? el('span', 'played-card__xg', `xG ${num(match.xg[0], 1)}\u2013${num(match.xg[1], 1)}`) : null;
+  if (xg) xg.title = t('played.xgHint');
+  if (showExc) {
+    // The match rating sits beside the xG under the score, in the row's own middle.
+    const meta = el('span', 'played-card__meta');
+    if (xg) meta.appendChild(xg);
+    meta.appendChild(matchRatingBadge(matchRating, 'post', { isRecord }));
+    score.appendChild(meta);
+  } else if (xg) {
     score.appendChild(xg);
   }
   matchup.appendChild(score);
   matchup.appendChild(awaySide);
-  if (showExc) matchup.appendChild(matchRatingBadge(matchRating, 'post', { isRecord }));
   card.appendChild(matchup);
   if (typeof linkToMatch === 'function') linkToMatch(card, match.match_id);
   return card;
@@ -448,6 +432,7 @@ function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
       list.appendChild(makeTool('predict', t('predict.title'), short, () => openPredict('matches')));
     }
     list.appendChild(makeTool('whatif', t('explore.whatif.title'), t('explore.whatif.short'), (event) => openTool('whatif', event.currentTarget)));
+    list.appendChild(makeTool('best', t('explore.best.title'), t('explore.best.short'), (event) => openTool('best', event.currentTarget)));
     card.appendChild(list);
     aside.appendChild(card);
   }
@@ -467,8 +452,11 @@ function appendGroupedMatches(container, list, buildCard) {
     // (keep kick-off time on upcoming fixtures if present).
     const dateEl = card.querySelector('.played-card__date');
     if (dateEl) {
+      const badge = dateEl.querySelector('.played-card__exc');
       if (item.time && item.home_goals == null) dateEl.textContent = item.time;
+      else if (badge) dateEl.textContent = '';
       else dateEl.remove();
+      if (badge && dateEl.parentNode) dateEl.appendChild(badge);
     }
     container.appendChild(card);
   }
@@ -536,8 +524,6 @@ function renderMatches(report) {
   if (!favRow && state.matchesFavOnly) { state.matchesFavOnly = false; state.matchesFavPage = null; }
   const favOnly = Boolean(favRow && state.matchesFavOnly);
 
-  const metric = matchesMetricMode();
-  const showExc = metric === 'excitement';
   const matchesBar = document.querySelector('.matches-bar');
   const matchesHead = matchesBar?.querySelector('.matches-bar__head');
   if (matchesBar) {
@@ -548,21 +534,6 @@ function renderMatches(report) {
     matchesHead.querySelector('.matches-bar__tools')?.remove();
     matchesHead.querySelector('.matches-fav-filter')?.remove();
     const tools = el('div', 'matches-bar__tools');
-    const sw = el('div', 'switch switch--compact matches-metric-switch');
-    sw.setAttribute('role', 'group');
-    sw.setAttribute('aria-label', t('matches.metric.label'));
-    for (const [val, label] of [['elo', t('matches.metric.elo')], ['excitement', t('matches.metric.rating')]]) {
-      const btn = el('button', '', label);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(metric === val));
-      btn.addEventListener('click', () => {
-        if (matchesMetricMode() === val) return;
-        setMatchesMetricMode(val);
-        renderMatches(report);
-      });
-      sw.appendChild(btn);
-    }
-    tools.appendChild(sw);
     if (favRow) {
       const filterBtn = el('button', `matches-fav-filter${favOnly ? ' is-active' : ''}`);
       filterBtn.type = 'button';
@@ -577,7 +548,7 @@ function renderMatches(report) {
       });
       tools.appendChild(filterBtn);
     }
-    matchesHead.appendChild(tools);
+    if (tools.childNodes.length) matchesHead.appendChild(tools);
     if (typeof syncSwitchThumbs === 'function' && matchesBar) syncSwitchThumbs(matchesBar);
   }
 
@@ -666,14 +637,14 @@ function renderMatches(report) {
   let preScores = null;
   let excLookup = { byId: new Map(), bestId: null };
   let weekEveRep = null;
-  if (showExc) {
+  {
     if (shownFixtures.length && typeof scoreFixtures === 'function') {
       preScores = new Map(scoreFixtures(report, shownFixtures).map((x) => [String(x.fixture.match_id), x.score]));
     }
     if (shownResults.length) {
       if (!state.excitingMatches && typeof loadExcitingMatches === 'function') {
         loadExcitingMatches().then((data) => {
-          if (data?.matches?.length && state.activeView === 'matches' && matchesMetricMode() === 'excitement' && state.reports?.[state.league]) {
+          if (data?.matches?.length && state.activeView === 'matches' && state.reports?.[state.league]) {
             renderMatches(state.reports[state.league]);
           }
         });
@@ -684,9 +655,9 @@ function renderMatches(report) {
       }
     }
   }
-  const fixtureOpts = (fixture) => (showExc ? { matchRating: preScores?.get(String(fixture.match_id)) ?? null } : {});
+  // Every card carries both the clubs' Elo and the match rating (1-10) in its middle.
+  const fixtureOpts = (fixture) => ({ matchRating: preScores?.get(String(fixture.match_id)) ?? null });
   const resultOpts = (match) => {
-    if (!showExc) return {};
     const found = excitingScoreFor(state.excitingMatches, match);
     let raw = found.score;
     if (raw == null && typeof scoreResult === 'function') {
@@ -698,7 +669,7 @@ function renderMatches(report) {
   const cardHead = (title, subKey) => {
     const head = el('div', 'matches-card__head');
     head.appendChild(el('span', '', title));
-    if (showExc) head.appendChild(el('span', 'matches-card__head-meta', `${t(subKey)} · ${t('match.excitement.scale')}`));
+    head.appendChild(el('span', 'matches-card__head-meta', `${t('matches.metric.rating')} · ${t(subKey).toLowerCase()} · ${t('match.excitement.scale')}`));
     return head;
   };
   if (favOnly && shownFixtures.length) {

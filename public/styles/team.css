@@ -97,6 +97,20 @@ section[data-section="team"] > .panel {
   box-shadow: var(--surface-highlight), var(--shadow);
   overflow: clip;
 }
+/* The tabs close the header card: a hairline over them, edge to edge, no bar of their own. */
+.team-header:has(> .team-tabs) { border-bottom: 1px solid var(--rule); border-radius: var(--radius); }
+#team-content .team-header > .team-tabs {
+  position: relative;
+  top: auto;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 :root[data-resolved-theme="dark"] .team-header {
   background: radial-gradient(65% 130% at 8% 0%, color-mix(in srgb, var(--club-tint, var(--accent)) 15%, transparent) 0%, transparent 65%), var(--panel);
 }
@@ -259,7 +273,7 @@ section[data-section="team"] > .panel {
 }
 /* On a phone the header is compact: back, crest and name on row 1,
    rating on the left and the three 44px action buttons in a horizontal row on
-   row 2. The tab bar sticks under the masthead as you scroll. */
+   row 2. The tabs close the header card (no longer a sticky bar of their own). */
 @media (max-width: 760px) {
   .team-header {
     border-radius: var(--radius);
@@ -2222,28 +2236,6 @@ button.team-match__name:hover { text-decoration: underline; }
   .disc-venue-row__bar { grid-area: bar; }
 }
 
-/* Coaching-change markers on Club Rating History chart */
-.coach-marker-line {
-  stroke: var(--accent);
-  stroke-width: 1.2;
-  stroke-dasharray: 3 3;
-  opacity: 0.7;
-  cursor: pointer;
-}
-
-.coach-marker-dot {
-  fill: var(--accent);
-  stroke: var(--panel);
-  stroke-width: 1.4;
-  cursor: pointer;
-}
-
-.coach-marker-label {
-  fill: var(--ink-muted);
-  font-size: 9.5px;
-  font-weight: 600;
-}
-
 /* Key players: two columns of leaders split by hairlines, the number large. No boxes. */
 .team-keyplayers__grid {
   display: grid;
@@ -2308,9 +2300,15 @@ button.team-match__name:hover { text-decoration: underline; }
 
 .team-keyplayers__card.is-yellow { background: #facc15; }
 
-/* Squad tab: the leaders and the side on the left, everyone who has played on the right. */
+/* Squad tab: the side and its cover on the left, the leaders over everyone on the right; in one
+   column the leaders come first and everyone last. */
 .team-squad { display: grid; gap: var(--space-4); align-items: start; }
 .team-squad__col { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+@media (max-width: 959px) {
+  .team-squad__col { display: contents; }
+  .team-squad .team-top { order: -1; }
+  .team-squad .team-roster { order: 1; }
+}
 @media (min-width: 960px) {
   .team-squad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
@@ -2489,3 +2487,6 @@ button.team-cover__name:hover { text-decoration: underline; text-underline-offse
   .team-rivals .stake__head { flex-wrap: wrap; row-gap: 0.15rem; }
   .team-rivals .stake__match { order: 3; flex-basis: 100%; white-space: normal; }
 }
+
+/* Best matches from a club's history: the full list, this club picked. */
+.team-exciting__all { margin-top: var(--space-3); }

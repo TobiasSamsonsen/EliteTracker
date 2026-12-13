@@ -55,6 +55,7 @@ EXPLORE = {
     "whatif": "hva-om",
     "runin": "restprogrammet",
     "playoff": "nedrykkskvalik",
+    "best": "beste-kamper",
 }
 
 VIEWS = {

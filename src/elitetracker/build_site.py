@@ -180,14 +180,19 @@ def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
 
 
 def exciting_matches_stamp(root: Path, *, season_regression: float) -> str:
-    """Digest for exciting-matches.json, combining careers, referees, shots, PitchAPI extras
-    and the goal order and cards of the matches without shots (match_events.json)."""
+    """Digest for exciting-matches.json, combining careers, referees, shots, PitchAPI extras,
+    the goal order and cards of the matches without shots (match_events.json) and the crowds."""
+    from elitetracker.model.excitement import CAPACITY_PATH, CROWDS_PATH, EXCITING_FORMAT
+
     hashes = [hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
-              for path in (Path(root).parent / MATCH_EXTRAS_PATH.name, Path(root).parent / MATCH_EVENTS_PATH.name)]
+              for path in (Path(root).parent / MATCH_EXTRAS_PATH.name, Path(root).parent / MATCH_EVENTS_PATH.name,
+                           CROWDS_PATH, CAPACITY_PATH)]
+
     return _digest([
         referees_stamp(root, season_regression=season_regression),
         luck_shots_stamp(root, season_regression=season_regression),
         *hashes,
+        f"format-{EXCITING_FORMAT}",
     ])
 
 

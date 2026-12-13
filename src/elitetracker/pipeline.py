@@ -1956,37 +1956,6 @@ def lineups_table(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
     return load_lineups(path).get("matches", {}) if path.exists() else {}
 
 
-def club_coaches(slices: list[SeasonSlice], lineups: dict[str, dict[str, Any]]) -> dict[str, list[list[str]]]:
-    """Chronological coaching spells per team_id: ``{team_id: [[date, coach_name], ...]}``.
-
-    Normalizes diacritics when comparing consecutive names so spelling variants
-    like ``Azar Karadas`` / ``Azar Karadaş`` never emit a bogus coaching change.
-    """
-    import unicodedata
-
-    def norm_coach(name: str) -> str:
-        s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode("ascii")
-        return " ".join(s.lower().strip().split())
-
-    all_played = sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key)
-    spells: dict[str, list[list[str]]] = {}
-    last_norm: dict[str, str] = {}
-    for m in all_played:
-        ld = lineups.get(m.match_id)
-        if not ld:
-            continue
-        hid, aid = team_ids(m)
-        for side, tid in (("home", hid), ("away", aid)):
-            name = str((ld.get(side) or {}).get("coach") or "").strip()
-            if not name:
-                continue
-            nk = norm_coach(name)
-            if last_norm.get(tid) != nk:
-                spells.setdefault(tid, []).append([m.date, name])
-                last_norm[tid] = nk
-    return spells
-
-
 def match_extras_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] | None:
     """Per-season Eliteserien PitchAPI match extras + club play-style profiles."""
     extras = match_extras_table(root)
@@ -2251,8 +2220,6 @@ def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_D
     Not thinned: Played Results and the table's trend arrows read each match's
     rating change off these points by date, so a dropped point is a wrong delta.
     """
-    lineups = lineups_table(root)
-    coaches_by_team = club_coaches(load_slices(root), lineups) if lineups else {}
     teams = []
     for team_id, career in sorted(careers.items(), key=lambda kv: kv[1].team):
         points = career.points
@@ -2279,8 +2246,6 @@ def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_D
                 for record in career.seasons
             ],
         }
-        if coaches_by_team.get(team_id):
-            row["coaches"] = coaches_by_team[team_id]
         teams.append(row)
     return {"seed_season": SEED_SEASON, "model": MODEL_VERSION, "teams": teams}
 
