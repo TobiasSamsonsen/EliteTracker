@@ -114,11 +114,15 @@ MISSING_MOMENTUM_BLOWOUT_BASELINE = 0.20
 FILL_PATH = Path(__file__).with_name("excitement_fill.json")
 
 
-NIFS_SHOTS_PATH = Path(__file__).resolve().parents[3] / "data" / "raw" / "nifs_shots.json"
+# The repo's data/ when run from a checkout (an editable install); the working directory's data/, as
+# pipeline.NORMALIZED_DIR, when the package is installed (CI's `pip install .` puts it in site-packages).
+_REPO_DATA = Path(__file__).resolve().parents[3] / "data"
+DATA_DIR = _REPO_DATA if _REPO_DATA.is_dir() else Path("data")
+NIFS_SHOTS_PATH = DATA_DIR / "raw" / "nifs_shots.json"
 
 
-CROWDS_PATH = Path(__file__).resolve().parents[3] / "data" / "raw" / "nifs_crowds.json"
-CAPACITY_PATH = Path(__file__).resolve().parents[3] / "data" / "stadium_capacity.json"
+CROWDS_PATH = DATA_DIR / "raw" / "nifs_crowds.json"
+CAPACITY_PATH = DATA_DIR / "stadium_capacity.json"
 # The crowd: half its size (log scale, 0 at 1,000, 1 at 15,000), half how full the ground was
 # (0 at 25 %, 1 at 95 %). Capacity per stadium and season from the researched table
 # (`data/stadium_capacity.json`), NIFS's own figure for a stadium not in it; a ground without a
