@@ -31339,6 +31339,264 @@
 3
 ]
 },
+"5105073": {
+"cards_at": [
+[
+35,
+1,
+"Y"
+],
+[
+77,
+0,
+"Y"
+]
+],
+"fouls": [
+9,
+10
+],
+"penalties": [
+1,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Espen Eskås",
+"yellow": [
+1,
+1
+]
+},
+"5105074": {
+"cards_at": [
+[
+53,
+0,
+"Y"
+],
+[
+88,
+1,
+"Y"
+],
+[
+90,
+1,
+"Y"
+]
+],
+"fouls": [
+6,
+13
+],
+"penalties": [
+1,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Usman Aslam",
+"yellow": [
+1,
+2
+]
+},
+"5105075": {
+"cards_at": [
+[
+33,
+1,
+"Y"
+],
+[
+45,
+1,
+"Y"
+],
+[
+76,
+1,
+"Y"
+]
+],
+"fouls": [
+10,
+12
+],
+"penalties": [
+0,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Mathias Støfringshaug",
+"yellow": [
+0,
+3
+]
+},
+"5105076": {
+"cards_at": [
+[
+87,
+1,
+"Y"
+]
+],
+"fouls": [
+6,
+10
+],
+"penalties": [
+0,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Ola Hobber Nilsen",
+"yellow": [
+0,
+1
+]
+},
+"5105077": {
+"cards_at": [
+[
+23,
+0,
+"Y"
+]
+],
+"fouls": [
+11,
+11
+],
+"penalties": [
+0,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Rohit Saggi",
+"yellow": [
+1,
+0
+]
+},
+"5105078": {
+"cards_at": [
+[
+39,
+1,
+"Y"
+],
+[
+57,
+1,
+"Y"
+],
+[
+60,
+1,
+"Y"
+],
+[
+80,
+1,
+"Y"
+]
+],
+"fouls": [
+14,
+17
+],
+"penalties": [
+1,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Tore Hansen",
+"yellow": [
+0,
+4
+]
+},
+"5105079": {
+"cards_at": [
+[
+28,
+1,
+"Y"
+],
+[
+47,
+0,
+"Y"
+],
+[
+90,
+1,
+"Y"
+]
+],
+"fouls": [
+13,
+10
+],
+"penalties": [
+0,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Sigurd Smehus Kringstad",
+"yellow": [
+1,
+2
+]
+},
+"5105080": {
+"cards_at": [
+[
+48,
+1,
+"Y"
+]
+],
+"fouls": [
+17,
+7
+],
+"penalties": [
+0,
+0
+],
+"red": [
+0,
+0
+],
+"referee": "Stian Røvig Sletner",
+"yellow": [
+0,
+1
+]
+},
 "5105081": {
 "fouls": [
 19,
