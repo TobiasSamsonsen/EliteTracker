@@ -397,7 +397,7 @@ function reviewMountRealMountain(host, { leagueSlug, season, orderedTeamIds, tea
     });
 
     const t0 = performance.now();
-    const holdMs = 700;
+    const holdMs = 350;
     const animMs = 7500;
 
     const animate = () => {
