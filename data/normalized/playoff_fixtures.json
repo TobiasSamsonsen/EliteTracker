@@ -805,6 +805,34 @@
    "away_goals": 1,
    "played": true,
    "eliminated": null
+  },
+  {
+   "match_id": "6893644",
+   "date": "2026-12-17",
+   "time": "18:00",
+   "kickoff_utc": "2026-12-17T17:00:00Z",
+   "home": "Kongsvinger",
+   "home_id": "8179",
+   "away": "Hamarkameratene",
+   "away_id": "8448",
+   "home_goals": null,
+   "away_goals": null,
+   "played": false,
+   "eliminated": null
+  },
+  {
+   "match_id": "6893645",
+   "date": "2026-12-21",
+   "time": "18:00",
+   "kickoff_utc": "2026-12-21T17:00:00Z",
+   "home": "Hamarkameratene",
+   "home_id": "8448",
+   "away": "Kongsvinger",
+   "away_id": "8179",
+   "home_goals": null,
+   "away_goals": null,
+   "played": false,
+   "eliminated": null
   }
  ]
 }
