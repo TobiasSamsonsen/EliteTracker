@@ -2568,6 +2568,8 @@ const translationsEn = {
   'review.players.ratingAvg': 'Avg rating',
   'review.intro.everyMin': 'A goal every {m} minutes.',
   'review.players.formLabel': 'Last 10 matches',
+  'review.players.bestMatchesLabel': 'Best matches',
+  'review.players.vsOpp': 'vs {opp}',
   'review.players.vaep': 'VAEP',
   'review.predict.pollTitle': 'Who wins the title in 2027?',
   'review.predict.pollPicked': 'Your early 2027 pick: {team}!',

@@ -1093,6 +1093,18 @@ def _build_league_review(
                     "kp": int(ext.get("kp") or 0),
                     "bcc": int(ext.get("bcc") or 0),
                     "form": form_vals[-10:],
+                    "best_matches": [
+                        {
+                            "rating": round(float(f[0]), 2),
+                            "opp_id": str(f[1]) if len(f) > 1 and f[1] else "",
+                            "opp": names.get(str(f[1]), str(f[1])) if len(f) > 1 and f[1] else "",
+                        }
+                        for f in sorted(
+                            (f for f in form_raw if isinstance(f, list) and f and f[0] is not None),
+                            key=lambda f: float(f[0]),
+                            reverse=True,
+                        )[:3]
+                    ],
                 }
 
             p_awards = []

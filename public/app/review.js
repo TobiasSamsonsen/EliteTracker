@@ -724,7 +724,7 @@ function reviewCreateMusicEngine() {
         filter.frequency.setTargetAtTime(mood.cutoff, now, 0.25);
         master.gain.cancelScheduledValues(now);
         master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), now);
-        master.gain.linearRampToValueAtTime(mood.gain, now + 0.7);
+        master.gain.linearRampToValueAtTime(mood.gain * 2.1, now + 0.7);
         if (!playing) {
           playing = true;
           step = 0;
@@ -747,7 +747,7 @@ function reviewCreateMusicEngine() {
         filter.frequency.cancelScheduledValues(now);
         filter.frequency.linearRampToValueAtTime(mood.cutoff, now + 0.6);
         master.gain.cancelScheduledValues(now);
-        master.gain.linearRampToValueAtTime(mood.gain, now + 0.6);
+        master.gain.linearRampToValueAtTime(mood.gain * 2.1, now + 0.6);
         if (stepChanged && timer) {
           clearInterval(timer);
           timer = setInterval(tick, mood.stepMs);
@@ -827,7 +827,7 @@ function reviewSfx(kind, durMs = 1200) {
       osc.type = type;
       osc.frequency.setValueAtTime(freq, start);
       gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(vol, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(vol * 1.9, start + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -855,7 +855,7 @@ function reviewSfx(kind, durMs = 1200) {
       flt.frequency.exponentialRampToValueAtTime(1800, now + dur);
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.042, now + dur * 0.85);
+      gain.gain.linearRampToValueAtTime(0.08, now + dur * 0.85);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + dur + 0.05);
       flt.connect(gain);
       gain.connect(ctx.destination);
@@ -2447,19 +2447,20 @@ function renderReview(report, body) {
           addPStat(t('review.players.vaep'), reviewFormatNum(p.vaep, 2, lang), pctBadge(p.pcts?.vaep) || t('review.players.vaepHint'));
         }
         card.appendChild(stats3);
-        if (p.form?.length >= 2) {
+        if (p.best_matches?.length) {
           const fHead = el('div', 'review-form-head');
-          const hi = Math.max(...p.form);
-          fHead.append(el('span', '', t('review.players.formLabel')), el('span', '', `Max ${reviewFormatNum(hi, 2, lang)}`));
-          const bars = el('div', 'review-form-bars');
-          for (const val of p.form) {
-            const b = el('div', 'review-form-bar');
-            const pct = Math.max(16, Math.min(100, ((val - 5.5) / 4.2) * 100));
-            b.style.height = `${pct}%`;
-            b.title = reviewFormatNum(val, 2, lang);
-            bars.appendChild(b);
+          fHead.append(el('span', '', t('review.players.bestMatchesLabel')));
+          const list = el('div', 'review-best-matches');
+          for (const m of p.best_matches) {
+            const row = el('div', 'review-best-match');
+            if (m.opp_id) row.appendChild(reviewCrestImg(m.opp_id, m.opp, 'review-badge-crest'));
+            row.append(
+              el('span', 'review-best-match__opp', t('review.players.vsOpp', { opp: m.opp || '–' })),
+              el('b', 'review-best-match__rat', reviewFormatNum(m.rating, 2, lang))
+            );
+            list.appendChild(row);
           }
-          card.append(fHead, bars);
+          card.append(fHead, list);
         }
         cardSlot.replaceChildren(card);
         for (const b of tabs.querySelectorAll('button')) b.classList.toggle('is-active', Number(b.dataset.i) === pIdx);

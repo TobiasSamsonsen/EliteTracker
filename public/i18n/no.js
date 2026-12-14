@@ -2565,6 +2565,8 @@ const translationsNo = {
   'review.players.ratingAvg': 'Snittbørs',
   'review.intro.everyMin': 'Ett mål hvert {m}. minutt.',
   'review.players.formLabel': 'Siste 10 kamper',
+  'review.players.bestMatchesLabel': 'Beste kamper',
+  'review.players.vsOpp': 'mot {opp}',
   'review.players.vaep': 'VAEP',
   'review.predict.pollTitle': 'Hvem vinner gullet i 2027?',
   'review.predict.pollPicked': 'Ditt tidlige 2027-tips: {team}!',
