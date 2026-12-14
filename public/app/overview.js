@@ -1162,14 +1162,22 @@ function renderOverview() {
       const acts = el('div', 'overview-review-banner__actions');
       const openBtn = el('button', 'overview-review-banner__btn', t('review.banner.cta'));
       openBtn.type = 'button';
-      openBtn.addEventListener('click', () => { state.reviewTeam = null; openTool('review'); });
+      openBtn.addEventListener('click', () => {
+        if (typeof track === 'function') track('review_open', { from: 'overview_banner', league: activeReport.league.slug });
+        state.reviewTeam = null;
+        openTool('review');
+      });
       acts.appendChild(openBtn);
       const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
       const favRow = favId && activeReport.table?.find((r) => String(r.team_id) === String(favId));
       if (favRow) {
         const favBtn = el('button', 'overview-review-banner__btn overview-review-banner__btn--club', t('review.banner.favCta', { team: favRow.team }));
         favBtn.type = 'button';
-        favBtn.addEventListener('click', () => { state.reviewTeam = String(favId); openTool('review'); });
+        favBtn.addEventListener('click', () => {
+          if (typeof track === 'function') track('review_open', { from: 'overview_club', league: activeReport.league.slug, club: favRow.team });
+          state.reviewTeam = String(favId);
+          openTool('review');
+        });
         acts.appendChild(favBtn);
       }
       banner.append(copy, acts);

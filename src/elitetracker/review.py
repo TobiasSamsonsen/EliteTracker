@@ -543,26 +543,58 @@ def _build_league_review(
 
     # --- Real Season Mountain (3D stacked position probabilities, quantized permille) ---
     mountain_out = None
-    if tl_dates_raw and table:
+    if table:
         mtn_teams = [str(r["team_id"]) for r in table]
-        mtn_idxs = _downsample_indices(len(tl_dates_raw), 26)
-        prob_by_dt: dict[tuple[str, str], list[float]] = {}
-        for i in mtn_idxs:
-            d_str = tl_dates_raw[i]
-            for entry in ((timeline["dates"][d_str] or {}).get(slug) or []):
+        per_round = max(1, len(table) // 2)
+        days = league_info.get("matchdays") or []
+        last_date = str(days[-1]["date"]) if days else None
+        matches_played = int(model.get("matches_played") or 0)
+        tl_dates_map = (timeline or {}).get("dates") or {}
+
+        def _probs_for_date(d_str: str) -> dict[str, list[float]]:
+            out: dict[str, list[float]] = {}
+            for entry in ((tl_dates_map.get(d_str) or {}).get(slug) or []):
                 if len(entry) >= 4 and isinstance(entry[3], list):
-                    prob_by_dt[(d_str, str(entry[0]))] = [float(p) for p in entry[3]]
-        mountain_out = {
-            "teams": mtn_teams,
-            "dates": [tl_dates_raw[i] for i in mtn_idxs],
-            "layers": [
-                [
-                    [int(round(p * 1000)) for p in (prob_by_dt.get((tl_dates_raw[i], tid)) or [])]
-                    for tid in mtn_teams
-                ]
-                for i in mtn_idxs
-            ],
-        }
+                    out[str(entry[0])] = [float(p) for p in entry[3]]
+            if not out and last_date and d_str == last_date:
+                for r in table:
+                    probs = r.get("position_probabilities") or []
+                    if probs:
+                        out[str(r["team_id"])] = [float(p) for p in probs]
+            return out
+
+        mtn_dates: list[str] = []
+        mtn_layers: list[list[list[int]]] = []
+
+        preseason = league_info.get("preseason")
+        if preseason:
+            p_pre = _probs_for_date(str(preseason))
+            if p_pre:
+                mtn_dates.append(str(preseason))
+                mtn_layers.append([[int(round(p * 1000)) for p in (p_pre.get(tid) or [])] for tid in mtn_teams])
+
+        for k in range(1, matches_played // per_round + 1):
+            day = next((d for d in days if int(d.get("matches_played") or 0) >= k * per_round), None)
+            if not day:
+                continue
+            d_str = str(day["date"])
+            p_day = _probs_for_date(d_str)
+            if p_day:
+                mtn_dates.append(d_str)
+                mtn_layers.append([[int(round(p * 1000)) for p in (p_day.get(tid) or [])] for tid in mtn_teams])
+
+        if last_date and (not mtn_dates or mtn_dates[-1] != last_date):
+            p_last = _probs_for_date(last_date)
+            if p_last:
+                mtn_dates.append(last_date)
+                mtn_layers.append([[int(round(p * 1000)) for p in (p_last.get(tid) or [])] for tid in mtn_teams])
+
+        if mtn_dates:
+            mountain_out = {
+                "teams": mtn_teams,
+                "dates": mtn_dates,
+                "layers": mtn_layers,
+            }
 
     # --- Elo Movers ---
     movers = None

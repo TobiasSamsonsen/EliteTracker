@@ -93,3 +93,13 @@ block shows the last round of 2026, and nothing once 2027 has started but has no
 - **Tracked events & routes added (2026-12-06):**
   - Clean static routes `/tabell/`, `/kamper/`, `/sammenlign/` (`pages.py` `VIEWS`, `app.js` `VIEW_SLUGS`) so Table, Matches, and Compare split out of `/` in Umami and have dedicated search entry pages.
   - `match_open` (`{ from }`) in `public/app/match.js`, `compare_clubs` swap/venue tracking in `compare.js` & `app.js`, and `set_favorite_club` (`{ club }`) in `helpers.js`.
+
+## Sesongoppsummering (Season Review)
+
+- `review_open` (`public/app/overview.js`): `{ from, league, club? }` from the Overview banner (`overview_banner` or `overview_club`).
+- `review_start` (`public/app/review.js`): `{ mode, league, season, club? }` when a league or club story starts.
+- `review_complete`: `{ mode, league, season, total_slides, club? }` once when reaching the finale slide.
+- `review_exit`: `{ mode, league, season, slide, slide_index, total_slides, pct, club? }` when exiting before reaching the finale.
+- `review_audio`: `{ on, mode, league, slide }` when toggling background music.
+- `review_interact`: `{ widget, league, value?, mode? }` for `league_switch`, `scratch_reveal`, `player_tab`, and `mountain_tab`.
+- `review_share`: `{ action, mode, league, variant?, format?, club? }` for finale `share`, `download`, and `copy_link`.

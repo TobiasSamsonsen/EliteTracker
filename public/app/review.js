@@ -1275,6 +1275,7 @@ function renderReview(report, body) {
   let activeMountainCtl = null;
   let paused = false;
   let closing = false;
+  let storyCompleted = false;
   let backdrop = null;
   let ambientBackdrop = null;
   let gateBackdrop = null;
@@ -1334,6 +1335,15 @@ function renderReview(report, body) {
     window.removeEventListener('resize', onResize);
   };
 
+  function reviewTrack(name, params = {}) {
+    if (typeof track === 'function') track(name, params);
+  }
+
+  function activeClubName() {
+    if (activeMode !== 'club' || !activeTeamId) return null;
+    return leagueData()?.clubs?.[String(activeTeamId)]?.team || String(activeTeamId);
+  }
+
   function leagueData() {
     return bundle?.leagues?.[activeLeague] || Object.values(bundle?.leagues || {})[0] || null;
   }
@@ -1363,6 +1373,19 @@ function renderReview(report, body) {
 
   function exitToGate() {
     if (closing) return;
+    if (!storyCompleted && slides.length) {
+      const club = activeClubName();
+      reviewTrack('review_exit', {
+        mode: activeMode,
+        league: activeLeague,
+        season: activeSeason,
+        slide: slides[slideIdx]?.id || '',
+        slide_index: slideIdx + 1,
+        total_slides: slides.length,
+        pct: Math.round(((slideIdx + 1) / Math.max(1, slides.length)) * 100),
+        ...(club ? { club } : {}),
+      });
+    }
     reviewMusicCtl?.stop();
     if (theaterPortal && !reducedMotion) {
       closing = true;
@@ -1398,6 +1421,14 @@ function renderReview(report, body) {
     lastSlideIdx = 0;
     paused = false;
     closing = false;
+    storyCompleted = false;
+    const club = activeClubName();
+    reviewTrack('review_start', {
+      mode,
+      league: activeLeague,
+      season: activeSeason,
+      ...(club ? { club } : {}),
+    });
     reviewSfx('tick');
     renderCurrent();
   }
@@ -1445,7 +1476,11 @@ function renderReview(report, body) {
       const btn = el('button', 'review-pill', bundle.leagues[slug].meta.name);
       btn.type = 'button';
       btn.setAttribute('aria-pressed', String(slug === activeLeague));
-      btn.addEventListener('click', () => { activeLeague = slug; renderGate(); });
+      btn.addEventListener('click', () => {
+        activeLeague = slug;
+        reviewTrack('review_interact', { widget: 'league_switch', league: slug });
+        renderGate();
+      });
       ctrls.appendChild(btn);
     }
 
@@ -1782,7 +1817,12 @@ function renderReview(report, body) {
         const b = el('button', 'review-tab', lbl);
         b.type = 'button';
         b.dataset.m = mKey;
-        b.addEventListener('click', (e) => { e.stopPropagation(); mtnMode = mKey; draw(true, true); });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          mtnMode = mKey;
+          reviewTrack('review_interact', { widget: 'mountain_tab', value: mKey, mode: activeMode, league: activeLeague });
+          draw(true, true);
+        });
         tabs.appendChild(b);
       }
       draw(false, true);
@@ -2111,9 +2151,17 @@ function renderReview(report, body) {
       scratch.appendChild(ans);
       const revBtn = el('button', 'review-pill review-beat-3', t('review.heist.revealBtn'));
       revBtn.type = 'button';
+      let heistRevealed = false;
       const ctl = reviewAttachScratchCanvas(scratch, {
         label: t('review.heist.scratchHint'),
-        onReveal: () => { revBtn.classList.add('review-keep-hidden'); reviewSfx('correct'); },
+        onReveal: () => {
+          revBtn.classList.add('review-keep-hidden');
+          reviewSfx('correct');
+          if (!heistRevealed) {
+            heistRevealed = true;
+            reviewTrack('review_interact', { widget: 'scratch_reveal', league: activeLeague });
+          }
+        },
       });
       revBtn.addEventListener('click', (e) => { e.stopPropagation(); ctl.revealAll(); });
       container.append(scratch, revBtn);
@@ -2482,7 +2530,12 @@ function renderReview(report, body) {
         const b = el('button', 'review-tab', t(`review.players.award.${p.key}`));
         b.type = 'button';
         b.dataset.i = String(i);
-        b.addEventListener('click', (e) => { e.stopPropagation(); pIdx = i; drawPlayer(true); });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          pIdx = i;
+          reviewTrack('review_interact', { widget: 'player_tab', value: d.awards[i]?.key || String(i), league: activeLeague });
+          drawPlayer(true);
+        });
         tabs.appendChild(b);
       });
       drawPlayer();
@@ -2788,7 +2841,12 @@ function renderReview(report, body) {
         const b = el('button', 'review-tab', lbl);
         b.type = 'button';
         b.dataset.m = mKey;
-        b.addEventListener('click', (e) => { e.stopPropagation(); clubMode = mKey; draw(true); });
+        b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          clubMode = mKey;
+          reviewTrack('review_interact', { widget: 'mountain_tab', value: mKey, mode: activeMode, league: activeLeague });
+          draw(true);
+        });
         tabs.appendChild(b);
       }
       draw(true);
@@ -3071,9 +3129,15 @@ function renderReview(report, body) {
         if (!currentBlob) return;
         const filename = `elitetracker-2026-${isClub ? clubObj.team_id : activeLeague}-${posterFormat}.png`;
         const file = new File([currentBlob], filename, { type: 'image/png' });
+        const club = activeClubName();
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try { await navigator.share({ files: [file], title: buildLabels().title }); return; } catch { /* fallback */ }
+          try {
+            await navigator.share({ files: [file], title: buildLabels().title });
+            reviewTrack('review_share', { action: 'share', mode: activeMode, league: activeLeague, variant: posterVariant, format: posterFormat, ...(club ? { club } : {}) });
+            return;
+          } catch { /* fallback */ }
         }
+        reviewTrack('review_share', { action: 'download', mode: activeMode, league: activeLeague, variant: posterVariant, format: posterFormat, ...(club ? { club } : {}) });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(currentBlob);
         a.download = filename;
@@ -3084,6 +3148,8 @@ function renderReview(report, body) {
       copyBtn.type = 'button';
       copyBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        const club = activeClubName();
+        reviewTrack('review_share', { action: 'copy_link', mode: activeMode, league: activeLeague, ...(club ? { club } : {}) });
         navigator.clipboard?.writeText(window.location.href).catch(() => {});
         copyBtn.textContent = t('review.finale.copied');
         setTimeout(() => { copyBtn.textContent = t('review.finale.copyLink'); }, 1800);
@@ -3118,6 +3184,12 @@ function renderReview(report, body) {
   function toggleTheaterSound() {
     reviewSoundOn = !reviewSoundOn;
     syncTheaterSoundBtn();
+    reviewTrack('review_audio', {
+      on: reviewSoundOn,
+      mode: activeMode,
+      league: activeLeague,
+      slide: slides[slideIdx]?.id || '',
+    });
     if (reviewSoundOn) {
       if (!reviewMusicCtl) reviewMusicCtl = reviewCreateMusicEngine();
       reviewMusicCtl.start(slides[slideIdx]?.world || 'midnight');
@@ -3137,6 +3209,17 @@ function renderReview(report, body) {
   function renderSlideInStage() {
     const s = slides[slideIdx];
     if (!s || !slideStackEl) return;
+    if (slideIdx === slides.length - 1 && !storyCompleted) {
+      storyCompleted = true;
+      const club = activeClubName();
+      reviewTrack('review_complete', {
+        mode: activeMode,
+        league: activeLeague,
+        season: activeSeason,
+        total_slides: slides.length,
+        ...(club ? { club } : {}),
+      });
+    }
     const accent = s.accent || REVIEW_FALLBACK_ACCENT;
     const onAccent = reviewContrastInk(accent);
     if (theaterPortal) {
