@@ -1484,6 +1484,20 @@ html.review-fullscreen-open body {
   flex: none;
 }
 
+.review-race-legend__val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.review-race-legend__date {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--review-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .review-race-readout {
   min-height: 44px;
   margin-top: 6px;

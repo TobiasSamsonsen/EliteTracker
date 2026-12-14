@@ -1799,17 +1799,21 @@ function renderReview(report, body) {
       const box = el('div', 'review-chart-box review-chart-box--mountain review-beat-2');
       const legendColors = ['#f5c518', '#1f5eff', '#22d3ee', '#ff3b46'];
       const legRow = el('div', 'review-race-legend');
+      const legVals = [];
       d.series.slice(0, 4).forEach((s, si) => {
         const item = el('span', 'review-race-legend__item');
         const dot = el('span', 'review-race-legend__dot');
         dot.style.background = legendColors[si % legendColors.length];
-        item.append(dot, reviewCrestImg(s.team_id, s.team, 'review-legend-crest'), el('span', '', s.team));
+        const valSpan = el('span', 'review-race-legend__val');
+        legVals.push({ s, valSpan });
+        item.append(dot, reviewCrestImg(s.team_id, s.team, 'review-legend-crest'), el('span', '', s.team), valSpan);
         legRow.appendChild(item);
       });
+      const dateSpan = el('span', 'review-race-legend__date');
+      legRow.appendChild(dateSpan);
       box.appendChild(legRow);
       let idx = d.dates.length - 1;
       const chartSlot = el('div');
-      const readout = el('p', 'review-mtn-readout');
       const scrub = el('input', 'review-scrubber');
       scrub.type = 'range';
       scrub.min = '0';
@@ -1820,16 +1824,14 @@ function renderReview(report, body) {
 
       const draw = (animateLines = true) => {
         chartSlot.replaceChildren(reviewBuildRaceSvg(d, idx, 'prob', animateLines));
-        readout.replaceChildren(el('span', 'review-nowrap', `${d.dates[idx]} — `));
-        d.series.slice(0, 3).forEach((s, si) => {
-          if (si > 0) readout.append(' · ');
-          const valStr = reviewFormatPct(s.probs[idx], 1, lang);
-          readout.appendChild(el('span', 'review-nowrap', `${s.team} ${valStr}`));
-        });
+        dateSpan.textContent = d.dates[idx];
+        for (const { s, valSpan } of legVals) {
+          valSpan.textContent = reviewFormatPct(s.probs[idx], 1, lang);
+        }
       };
       draw(true);
       scrub.addEventListener('input', (e) => { e.stopPropagation(); idx = Number(scrub.value); draw(false); });
-      box.append(chartSlot, scrub, readout);
+      box.append(chartSlot, scrub);
       container.appendChild(box);
 
       const statsGrid = el('div', 'review-race-stats review-beat-3');
