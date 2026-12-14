@@ -52,6 +52,7 @@ const state = {
   lastPrimaryView: 'table',
   // Open visualisation in the explore view (?viz=); null shows the gallery.
   exploreItem: null,
+  reviewTeam: null,
   raceBand: null,
   _prevActiveView: null,
   // Team focus: team_id when viewing the team tab, null otherwise.
@@ -386,7 +387,7 @@ const SHIPPED_HEAD = {
 const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
-  best: 'beste-kamper',
+  best: 'beste-kamper', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
   table: 'tabell', matches: 'kamper', compare: 'sammenlign',

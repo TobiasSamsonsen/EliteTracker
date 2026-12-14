@@ -158,3 +158,6 @@ def write_summary(out_dir: Path, root: Path | None = None) -> str | None:
     path = out_dir / summary_name()
     path.write_text(json.dumps(_public(payload, root), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return path.name
+
+
+from elitetracker.review import review_name, review_payload, write_reviews  # noqa: E402, F401

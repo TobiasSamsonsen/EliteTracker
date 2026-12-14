@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const EXPLORE_ITEMS = ['review', 'whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
@@ -9,6 +9,15 @@ const EXPLORE_REWIND = new Set(['attack', 'luck', 'referees', 'whatif', 'playoff
 
 function exploreThumb(id) {
   const svg = svgEl('svg', { class: 'explore-card__thumb', viewBox: '0 0 160 90', 'aria-hidden': 'true', 'data-tool': id });
+  if (id === 'review') {
+    svg.appendChild(svgEl('rect', { x: 0, y: 0, width: 160, height: 90, rx: 8, style: 'fill: #08101f' }));
+    svg.appendChild(svgEl('path', { d: 'M0 24 Q40 10 80 24 T160 20', style: 'fill: none; stroke: #1f5eff; stroke-width: 1.8; opacity: 0.65' }));
+    svg.appendChild(svgEl('path', { d: 'M0 52 Q45 36 90 52 T160 46', style: 'fill: none; stroke: #3db2c4; stroke-width: 1.6; opacity: 0.55' }));
+    svg.appendChild(svgEl('path', { d: 'M0 74 Q40 62 80 74 T160 70', style: 'fill: none; stroke: #f2c600; stroke-width: 1.4; opacity: 0.45' }));
+    svg.appendChild(svgEl('circle', { cx: 80, cy: 45, r: 19, style: 'fill: #1f5eff; opacity: 0.22' }));
+    svg.appendChild(svgEl('path', { d: 'M80 29 L84 40 L96 41 L87 48 L90 59 L80 53 L70 59 L73 48 L64 41 L76 40 Z', style: 'fill: #f2c600' }));
+    return svg;
+  }
   if (id === 'mountain') {
     // Horizon baseline + crisp layered Viridis/YlGnBu probability peak.
     svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 81, y2: 81 }));
@@ -261,6 +270,7 @@ const EXPLORE_SCRIPTS = {
   runin: ['/app/explore-runin.js'],
   playoff: ['/app/explore-playoff.js'],
   best: ['/app/explore-best.js'],
+  review: ['/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
 };
 let exploreLoadToken = 0;
 
@@ -274,6 +284,7 @@ function renderExplore(report) {
   const body = $('#explore-body');
   exploreDrawn = Promise.resolve();
   if (item !== 'mountain' && typeof mountainStop === 'function') mountainStop();
+  if (item !== 'review' && typeof reviewStop === 'function') reviewStop();
   if (item !== 'whatif') whatIfLeave();
 
   // Horizontal quick-switcher bar when an Explore tool is open (1-click hop between tools).
@@ -326,6 +337,7 @@ function renderExplore(report) {
     if (which === 'runin') return renderTimeAxis(which, report, body, renderRunIn, true);
     if (which === 'playoff') return renderPlayoff(report, body);
     if (which === 'best') return renderBest(report, body);
+    if (which === 'review') return renderReview(report, body);
   };
   const ready = {
     mountain: () => typeof renderMountain === 'function',
@@ -335,6 +347,7 @@ function renderExplore(report) {
     runin: () => typeof renderRunIn === 'function',
     playoff: () => typeof renderPlayoff === 'function',
     best: () => typeof renderBest === 'function',
+    review: () => typeof renderReview === 'function',
   };
 
   if (item === 'attack') return renderAttackMap(report, body);
@@ -357,7 +370,7 @@ function renderExplore(report) {
     return;
   }
   const gallery = el('div', 'explore-gallery');
-  const interactive = new Set(['whatif', 'mountain']);
+  const interactive = new Set(['review', 'whatif', 'mountain']);
   for (const id of EXPLORE_ITEMS) {
     const card = el('button', 'explore-card');
     card.type = 'button';

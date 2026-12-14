@@ -11,7 +11,7 @@
    button stretched over it), and a club in it opens the club. One button into
    the Explore tools closes the page. */
 const OVERVIEW_DIVISIONS = ['eliteserien', 'obosligaen'];
-const OVERVIEW_TOOL_ORDER = ['whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const OVERVIEW_TOOL_ORDER = ['review', 'whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 const OVERVIEW_RACE_CLUBS = 4;
 const OVERVIEW_DONE_CLUBS = 6;
 const OVERVIEW_TOP_ROWS = 4;
@@ -1152,6 +1152,29 @@ function renderOverview() {
     const strip = overviewClubStrip(activeReport);
     if (strip) head.appendChild(strip);
     blocks.push(head);
+    if (Number(activeReport.league?.season) === 2026 && (activeReport.model?.matches_remaining ?? 99) <= 16) {
+      const banner = el('div', 'overview-review-banner');
+      const copy = el('div');
+      copy.append(
+        el('h2', 'overview-review-banner__title', t('review.banner.title', { league: activeReport.league.name, season: activeReport.league.season })),
+        el('p', 'overview-review-banner__sub', t('review.banner.sub'))
+      );
+      const acts = el('div', 'overview-review-banner__actions');
+      const openBtn = el('button', 'overview-review-banner__btn', t('review.banner.cta'));
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', () => { state.reviewTeam = null; openTool('review'); });
+      acts.appendChild(openBtn);
+      const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+      const favRow = favId && activeReport.table?.find((r) => String(r.team_id) === String(favId));
+      if (favRow) {
+        const favBtn = el('button', 'overview-review-banner__btn overview-review-banner__btn--club', t('review.banner.favCta', { team: favRow.team }));
+        favBtn.type = 'button';
+        favBtn.addEventListener('click', () => { state.reviewTeam = String(favId); openTool('review'); });
+        acts.appendChild(favBtn);
+      }
+      banner.append(copy, acts);
+      blocks.push(banner);
+    }
   }
   const predict = overviewPredict();
   const returningPlayer = hasPredictSession();

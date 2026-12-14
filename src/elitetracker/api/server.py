@@ -45,6 +45,7 @@ from elitetracker.pipeline import (
 )
 from elitetracker.public_ids import id_map, legacy_payload, publish
 from elitetracker.research import calibration_payload
+from elitetracker.review import REVIEW_MIN_SEASON, review_payload
 
 WEB_DIR = Path(__file__).resolve().parents[3] / "public"
 
@@ -120,6 +121,16 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return calibration(root), 200
     if name == "legacy-ids.json":
         return legacy_payload(root), 200
+    if name.startswith("review-") and name.endswith(".json"):
+        season_str = name[len("review-"):-5]
+        if season_str.isdigit():
+            if int(season_str) < REVIEW_MIN_SEASON:
+                return {"error": "not found"}, 404
+            cached = WEB_DIR / "data" / name
+            if cached.exists():
+                return json.loads(cached.read_text(encoding="utf-8")), 200
+            payload = review_payload(WEB_DIR / "data", int(season_str))
+            return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     for prefix, builder in (
         ("match-extras-", match_extras_payload),
         ("lineups-", lineups_payload),

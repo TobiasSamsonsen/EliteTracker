@@ -117,6 +117,20 @@ function renderTeamView(report) {
       openCompareWith(teamId, nextOppId);
     });
     clubActions.appendChild(compareBtn);
+    if (row && Number(report.league?.season) === 2026) {
+      const revBtn = el('button', 'team-summary__compare');
+      revBtn.type = 'button';
+      revBtn.title = t('explore.review.title');
+      revBtn.setAttribute('aria-label', t('explore.review.title'));
+      revBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 1.5l1.9 4 4.4.6-3.2 3.1.8 4.4L8 11.5l-3.9 2.1.8-4.4-3.2-3.1 4.4-.6L8 1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+      revBtn.appendChild(el('span', 'team-summary__compare-words', t('review.teamBtn')));
+      revBtn.addEventListener('click', () => {
+        state.reviewTeam = String(teamId);
+        if (typeof openTool === 'function') openTool('review');
+        else if (typeof openExplore === 'function') openExplore('review');
+      });
+      clubActions.appendChild(revBtn);
+    }
     clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
   }
 

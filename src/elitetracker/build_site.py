@@ -45,7 +45,7 @@ for _threads in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_threads, "1")
 
 
-from elitetracker.bundles import write_summary, write_timelines
+from elitetracker.bundles import write_reviews, write_summary, write_timelines
 from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
@@ -466,6 +466,10 @@ def build_site(
     # The Luck table's and the scorecard's slice of every season, rewritten each
     # build: the current season's part changes with every result.
     write_summary(out_dir, root)
+    # Compact per-season "Wrapped" review bundles built from the reports on disk.
+    review_written = write_reviews(out_dir, {spec[0] for spec in specs}, root)
+    if review_written:
+        print(f"wrote {len(review_written)} review(s)", flush=True)
 
     # One entry page per club, tool and division, and the sitemap, next to
     # index.html (skipped where there is none, e.g. a build into a scratch dir).

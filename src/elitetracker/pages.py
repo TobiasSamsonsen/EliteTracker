@@ -56,6 +56,7 @@ EXPLORE = {
     "runin": "restprogrammet",
     "playoff": "nedrykkskvalik",
     "best": "beste-kamper",
+    "review": "sesongoppsummering",
 }
 
 VIEWS = {
