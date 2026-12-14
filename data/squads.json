@@ -1,7 +1,7 @@
 {
  "teams": {
   "2305": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Emil Ødegaard",
@@ -276,7 +276,7 @@
    ]
   },
   "8007": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Oscar Hedvall",
@@ -524,7 +524,7 @@
    ]
   },
   "8402": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Julian Faye Lund",
@@ -725,15 +725,6 @@
      18
     ],
     [
-     "Andreas Helmersen",
-     9,
-     "fwd",
-     null,
-     "105",
-     1840937,
-     28
-    ],
-    [
      "Jens Petter Hauge",
      10,
      "fwd",
@@ -761,6 +752,15 @@
      27
     ],
     [
+     "Andreas Helmersen",
+     21,
+     "fwd",
+     null,
+     "105",
+     1840937,
+     28
+    ],
+    [
      "Joel Mvuka",
      22,
      "fwd",
@@ -781,7 +781,7 @@
    ]
   },
   "8404": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Luca Podlech",
@@ -841,7 +841,7 @@
      "Simen Haram",
      4,
      "def",
-     "Mid December 2026",
+     null,
      "33",
      854158,
      21
@@ -877,7 +877,7 @@
      "Cheikh Mbacke Diop",
      28,
      "def",
-     "Mid December 2026",
+     null,
      "35",
      1715234,
      20
@@ -1056,7 +1056,7 @@
    ]
   },
   "8417": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Øystein Øvretveit",
@@ -1272,7 +1272,7 @@
      null,
      "105,107",
      381733,
-     29
+     30
     ],
     [
      "Liam West",
@@ -1313,7 +1313,7 @@
    ]
   },
   "8422": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Leopold Wahlstedt",
@@ -1391,7 +1391,7 @@
      "Adrian Pereira",
      19,
      "def",
-     "Mid December 2026",
+     null,
      "38",
      891554,
      27
@@ -1579,7 +1579,7 @@
    ]
   },
   "8448": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Marcus Sandberg",
@@ -1705,7 +1705,7 @@
      null,
      "73",
      338147,
-     27
+     28
     ],
     [
      "Luc Mares",
@@ -1818,7 +1818,7 @@
    ]
   },
   "8468": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Tom Bramel",
@@ -2057,7 +2057,7 @@
    ]
   },
   "8476": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Stefan Hagerup",
@@ -2314,7 +2314,7 @@
    ]
   },
   "8478": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Arild Østbø",
@@ -2589,7 +2589,7 @@
    ]
   },
   "8509": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Tord Flolid",
@@ -2846,7 +2846,7 @@
    ]
   },
   "8605": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Michael Lansing",
@@ -3067,7 +3067,7 @@
    ]
   },
   "8608": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Oeystein Norheim",
@@ -3306,7 +3306,7 @@
    ]
   },
   "8609": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Alf Lukas Grønneberg",
@@ -3572,7 +3572,7 @@
    ]
   },
   "9917": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Mads Kikkenborg",
@@ -3829,7 +3829,7 @@
    ]
   },
   "9919": {
-   "checked": "2026-12-13T12:15:45Z",
+   "checked": "2026-12-14T08:31:02Z",
    "players": [
     [
      "Magnus Smelhus Sjøeng",
