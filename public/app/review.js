@@ -358,8 +358,8 @@ function reviewMountRealMountain(host, { leagueSlug, season, orderedTeamIds, tea
       const cx = Number.isFinite(x0) ? (x0 + x1) / 2 : 0;
       const cz = Number.isFinite(z0) ? (z0 + z1) / 2 : 0;
       const cy = Math.max(1.5, topY);
-      endTarget = new THREE.Vector3(0, cy, cz);
-      endPos = new THREE.Vector3(0, cy + 10.5, cz + 33);
+      endTarget = new THREE.Vector3(cx, cy, cz);
+      endPos = new THREE.Vector3(cx, cy + 10.5, cz + 33);
     } else {
       endTarget = new THREE.Vector3(0, topY, 0);
       endPos = new THREE.Vector3(0, topY + 21, 44);
@@ -2453,11 +2453,23 @@ function renderReview(report, body) {
           const list = el('div', 'review-best-matches');
           for (const m of p.best_matches) {
             const row = el('div', 'review-best-match');
-            if (m.opp_id) row.appendChild(reviewCrestImg(m.opp_id, m.opp, 'review-badge-crest'));
-            row.append(
-              el('span', 'review-best-match__opp', t('review.players.vsOpp', { opp: m.opp || '–' })),
-              el('b', 'review-best-match__rat', reviewFormatNum(m.rating, 2, lang))
-            );
+            if (m.home_id && m.away_id) {
+              const fix = el('div', 'review-best-match__fixture');
+              const hSide = el('span', 'review-best-match__side review-best-match__side--home');
+              hSide.append(reviewCrestImg(m.home_id, m.home, 'review-best-match__crest'), el('span', 'review-best-match__name', m.home));
+              const score = el('span', 'review-best-match__score', `${m.home_goals}–${m.away_goals}`);
+              const aSide = el('span', 'review-best-match__side review-best-match__side--away');
+              aSide.append(el('span', 'review-best-match__name', m.away), reviewCrestImg(m.away_id, m.away, 'review-best-match__crest'));
+              fix.append(hSide, score, aSide);
+              row.appendChild(fix);
+            } else {
+              if (m.opp_id) row.appendChild(reviewCrestImg(m.opp_id, m.opp, 'review-best-match__crest'));
+              row.appendChild(el('span', 'review-best-match__opp', t('review.players.vsOpp', { opp: m.opp || '–' })));
+            }
+            const rCls = typeof lineupRatingClass === 'function'
+              ? lineupRatingClass(m.rating)
+              : (m.rating >= 9 ? 'is-elite' : m.rating >= 8 ? 'is-great' : m.rating >= 7 ? 'is-good' : m.rating >= 6 ? 'is-mid' : 'is-low');
+            row.appendChild(el('b', `review-best-match__rat ${rCls}`, reviewFormatNum(m.rating, 2, lang)));
             list.appendChild(row);
           }
           card.append(fHead, list);

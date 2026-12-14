@@ -1059,10 +1059,46 @@ def _build_league_review(
             min_mins = 450 if any((p.get("mins") or 0) >= 450 for p in plist) else 0
             qual = [p for p in plist if (p.get("mins") or 0) >= min_mins]
 
+            team_opp_matches: dict[tuple[str, str], list[dict[str, Any]]] = {}
+            for m in sorted(results, key=lambda x: str(x.get("date") or "")):
+                if m.get("home_goals") is None or m.get("away_goals") is None:
+                    continue
+                hid = str(m.get("home_id") or "")
+                aid = str(m.get("away_id") or "")
+                info = {
+                    "home_id": hid,
+                    "home": names.get(hid, str(m.get("home") or hid)),
+                    "away_id": aid,
+                    "away": names.get(aid, str(m.get("away") or aid)),
+                    "home_goals": int(m["home_goals"]),
+                    "away_goals": int(m["away_goals"]),
+                }
+                team_opp_matches.setdefault((hid, aid), []).append(info)
+                team_opp_matches.setdefault((aid, hid), []).append(info)
+
             def _player_card(key: str, p: dict[str, Any]) -> dict[str, Any]:
                 tid = str(p["team_id"])
                 form_raw = p.get("form") or []
                 form_vals = [round(float(f[0]), 2) for f in form_raw if isinstance(f, list) and f and f[0] is not None]
+                opp_seen: dict[str, int] = {}
+                enriched_matches: list[dict[str, Any]] = []
+                for f in form_raw:
+                    if not (isinstance(f, list) and f and f[0] is not None):
+                        continue
+                    opp_id = str(f[1]) if len(f) > 1 and f[1] else ""
+                    occ = opp_seen.get(opp_id, 0)
+                    opp_seen[opp_id] = occ + 1
+                    candidates = team_opp_matches.get((tid, opp_id)) or []
+                    m_info = candidates[occ] if occ < len(candidates) else (candidates[-1] if candidates else None)
+                    entry: dict[str, Any] = {
+                        "rating": round(float(f[0]), 2),
+                        "opp_id": opp_id,
+                        "opp": names.get(opp_id, opp_id) if opp_id else "",
+                    }
+                    if m_info:
+                        entry.update(m_info)
+                    enriched_matches.append(entry)
+                enriched_matches.sort(key=lambda x: x["rating"], reverse=True)
                 ext = p.get("ext") or {}
                 drb = ext.get("drb") if isinstance(ext.get("drb"), list) else [0, 0]
                 return {
@@ -1093,18 +1129,7 @@ def _build_league_review(
                     "kp": int(ext.get("kp") or 0),
                     "bcc": int(ext.get("bcc") or 0),
                     "form": form_vals[-10:],
-                    "best_matches": [
-                        {
-                            "rating": round(float(f[0]), 2),
-                            "opp_id": str(f[1]) if len(f) > 1 and f[1] else "",
-                            "opp": names.get(str(f[1]), str(f[1])) if len(f) > 1 and f[1] else "",
-                        }
-                        for f in sorted(
-                            (f for f in form_raw if isinstance(f, list) and f and f[0] is not None),
-                            key=lambda f: float(f[0]),
-                            reverse=True,
-                        )[:3]
-                    ],
+                    "best_matches": enriched_matches[:3],
                 }
 
             p_awards = []

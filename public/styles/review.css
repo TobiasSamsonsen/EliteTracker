@@ -1931,22 +1931,77 @@ html.review-fullscreen-open body {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
+.review-best-match__fixture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.review-best-match__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.review-best-match__side--home {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.review-best-match__side--away {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.review-best-match__crest {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
+
+.review-best-match__name,
 .review-best-match__opp {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgba(255, 255, 255, 0.9);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.review-best-match__rat {
-  margin-left: auto;
-  font-size: 0.85rem;
+.review-best-match__score {
+  font-size: 0.8rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #fde047;
+  color: #ffffff;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  flex: none;
 }
+
+.review-best-match__rat {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--rating-good, #16a34a);
+  color: var(--rating-good-ink, #ffffff);
+}
+
+.review-best-match__rat.is-elite { background: var(--rating-elite, #8b5cf6); color: var(--rating-elite-ink, #ffffff); }
+.review-best-match__rat.is-great { background: var(--rating-great, #2563eb); color: var(--rating-great-ink, #ffffff); }
+.review-best-match__rat.is-good { background: var(--rating-good, #16a34a); color: var(--rating-good-ink, #ffffff); }
+.review-best-match__rat.is-mid { background: var(--rating-mid, #d97706); color: var(--rating-mid-ink, #ffffff); }
+.review-best-match__rat.is-low { background: var(--rating-low, #dc2626); color: var(--rating-low-ink, #ffffff); }
 
 .review-form-bar {
   flex: 1;
