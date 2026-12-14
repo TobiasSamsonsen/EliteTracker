@@ -269,6 +269,7 @@ def _build_league_review(
     careers: dict[str, Any] | None,
     players_data: dict[str, Any] | None,
     extras_data: dict[str, Any] | None,
+    lineups_data: dict[str, Any] | None = None,
     summary_all: dict[str, Any] | None = None,
     out_dir: Path | None = None,
 ) -> dict[str, Any]:
@@ -1059,13 +1060,17 @@ def _build_league_review(
             min_mins = 450 if any((p.get("mins") or 0) >= 450 for p in plist) else 0
             qual = [p for p in plist if (p.get("mins") or 0) >= min_mins]
 
+            match_by_id: dict[str, dict[str, Any]] = {}
             team_opp_matches: dict[tuple[str, str], list[dict[str, Any]]] = {}
             for m in sorted(results, key=lambda x: str(x.get("date") or "")):
                 if m.get("home_goals") is None or m.get("away_goals") is None:
                     continue
                 hid = str(m.get("home_id") or "")
                 aid = str(m.get("away_id") or "")
+                mid = str(m.get("match_id") or "")
                 info = {
+                    "match_id": mid,
+                    "date": str(m.get("date") or ""),
                     "home_id": hid,
                     "home": names.get(hid, str(m.get("home") or hid)),
                     "away_id": aid,
@@ -1073,32 +1078,61 @@ def _build_league_review(
                     "home_goals": int(m["home_goals"]),
                     "away_goals": int(m["away_goals"]),
                 }
+                if mid:
+                    match_by_id[mid] = info
                 team_opp_matches.setdefault((hid, aid), []).append(info)
                 team_opp_matches.setdefault((aid, hid), []).append(info)
 
+            player_matches: dict[str, list[dict[str, Any]]] = {}
+            if lineups_data and lineups_data.get("league") == slug and isinstance(lineups_data.get("matches"), dict):
+                for mid, ld in lineups_data["matches"].items():
+                    m_info = match_by_id.get(str(mid))
+                    if not m_info or not isinstance(ld, dict):
+                        continue
+                    for side in ("home", "away"):
+                        sd = ld.get(side) or {}
+                        opp_id = m_info["away_id"] if side == "home" else m_info["home_id"]
+                        for row in (sd.get("starters") or []) + (sd.get("subs") or []):
+                            if not isinstance(row, list) or len(row) < 6:
+                                continue
+                            pid, rating, mins = str(row[0] or ""), row[4], row[5]
+                            if not pid or rating is None or not mins or int(mins) <= 0:
+                                continue
+                            player_matches.setdefault(pid, []).append({
+                                **m_info,
+                                "rating": round(float(rating), 2),
+                                "opp_id": opp_id,
+                                "opp": names.get(opp_id, opp_id),
+                            })
+
             def _player_card(key: str, p: dict[str, Any]) -> dict[str, Any]:
+                pid = str(p.get("id") or "")
                 tid = str(p["team_id"])
                 form_raw = p.get("form") or []
                 form_vals = [round(float(f[0]), 2) for f in form_raw if isinstance(f, list) and f and f[0] is not None]
-                opp_seen: dict[str, int] = {}
-                enriched_matches: list[dict[str, Any]] = []
-                for f in form_raw:
-                    if not (isinstance(f, list) and f and f[0] is not None):
-                        continue
-                    opp_id = str(f[1]) if len(f) > 1 and f[1] else ""
-                    occ = opp_seen.get(opp_id, 0)
-                    opp_seen[opp_id] = occ + 1
-                    candidates = team_opp_matches.get((tid, opp_id)) or []
-                    m_info = candidates[occ] if occ < len(candidates) else (candidates[-1] if candidates else None)
-                    entry: dict[str, Any] = {
-                        "rating": round(float(f[0]), 2),
-                        "opp_id": opp_id,
-                        "opp": names.get(opp_id, opp_id) if opp_id else "",
-                    }
-                    if m_info:
-                        entry.update(m_info)
-                    enriched_matches.append(entry)
-                enriched_matches.sort(key=lambda x: x["rating"], reverse=True)
+                if player_matches.get(pid):
+                    best_matches = sorted(player_matches[pid], key=lambda x: (-x["rating"], str(x.get("date") or "")))[:3]
+                else:
+                    opp_seen: dict[str, int] = {}
+                    enriched_matches: list[dict[str, Any]] = []
+                    for f in form_raw:
+                        if not (isinstance(f, list) and f and f[0] is not None):
+                            continue
+                        opp_id = str(f[1]) if len(f) > 1 and f[1] else ""
+                        occ = opp_seen.get(opp_id, 0)
+                        opp_seen[opp_id] = occ + 1
+                        candidates = team_opp_matches.get((tid, opp_id)) or []
+                        m_info = candidates[occ] if occ < len(candidates) else (candidates[-1] if candidates else None)
+                        entry: dict[str, Any] = {
+                            "rating": round(float(f[0]), 2),
+                            "opp_id": opp_id,
+                            "opp": names.get(opp_id, opp_id) if opp_id else "",
+                        }
+                        if m_info:
+                            entry.update(m_info)
+                        enriched_matches.append(entry)
+                    enriched_matches.sort(key=lambda x: x["rating"], reverse=True)
+                    best_matches = enriched_matches[:3]
                 ext = p.get("ext") or {}
                 drb = ext.get("drb") if isinstance(ext.get("drb"), list) else [0, 0]
                 return {
@@ -1129,7 +1163,7 @@ def _build_league_review(
                     "kp": int(ext.get("kp") or 0),
                     "bcc": int(ext.get("bcc") or 0),
                     "form": form_vals[-10:],
-                    "best_matches": enriched_matches[:3],
+                    "best_matches": best_matches,
                 }
 
             p_awards = []
@@ -1513,6 +1547,7 @@ def review_payload(out_dir: Path, season: int) -> dict[str, Any] | None:
     careers = _load_json(out_dir / "careers.json")
     players_data = _load_json(out_dir / f"players-{season}.json")
     extras_data = _load_json(out_dir / f"match-extras-{season}.json")
+    lineups_data = _load_json(out_dir / f"lineups-{season}.json")
 
     leagues: dict[str, Any] = {}
     for slug in ("eliteserien", "obosligaen"):
@@ -1531,6 +1566,7 @@ def review_payload(out_dir: Path, season: int) -> dict[str, Any] | None:
                 careers=careers,
                 players_data=players_data,
                 extras_data=extras_data,
+                lineups_data=lineups_data,
                 summary_all=summary,
                 out_dir=out_dir,
             )
