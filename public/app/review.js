@@ -1859,7 +1859,7 @@ function renderReview(report, body) {
         card.appendChild(el('div', 'review-race-stat__val', t('review.goldRace.leadVal', { n: d.lead_changes ?? 0 })));
         if (d.days_at_top?.length) {
           const topStr = d.days_at_top.slice(0, 3).map((x) => `${x.team} ${x.days}`).join(' · ');
-          card.appendChild(el('span', 'review-race-stat__sub', topStr));
+          card.appendChild(el('span', 'review-race-stat__sub', t('review.goldRace.daysAtTop', { list: topStr })));
         }
         statsGrid.appendChild(card);
       }

@@ -2641,6 +2641,7 @@ const translationsNo = {
   'review.goldRace.gapThird': ' · {gap}p foran #3',
   'review.goldRace.leadLabel': 'Tabelltopp',
   'review.goldRace.leadVal': '{n} lederskifter',
+  'review.goldRace.daysAtTop': 'Kampdager på #1: {list}',
   'review.goldRace.swingLabel': 'Dramatikk',
   'review.goldRace.swingSub': '{winner} nede på {min} · {runner} oppe på {peak}',
   'review.goldRace.h2hLabel': 'Innbyrdes',

@@ -2644,6 +2644,7 @@ const translationsEn = {
   'review.goldRace.gapThird': ' · {gap} pts clear of #3',
   'review.goldRace.leadLabel': 'Top of the table',
   'review.goldRace.leadVal': '{n} lead changes',
+  'review.goldRace.daysAtTop': 'Matchdays at #1: {list}',
   'review.goldRace.swingLabel': 'Swings',
   'review.goldRace.swingSub': '{winner} low {min} · {runner} peak {peak}',
   'review.goldRace.h2hLabel': 'Head-to-head',
