@@ -546,7 +546,7 @@ section[data-section="team"] > .panel {
 
 /* The seasons' places as a line: circles on a scale of places, coloured by
    division, the line by whether the club rose or fell. */
-.team-positions { display: block; width: 100%; height: auto; overflow: visible; }
+.team-positions { display: block; width: 100%; max-width: 480px; height: auto; margin: 0 auto; overflow: visible; }
 .team-positions__seg { fill: none; stroke-width: 2.5; stroke-linecap: round; }
 .team-positions__seg--up { stroke: var(--outcome-good); }
 .team-positions__seg--down { stroke: var(--outcome-bad); }
