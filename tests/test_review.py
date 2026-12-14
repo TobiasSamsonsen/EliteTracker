@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from elitetracker.api.server import data_payload
 from elitetracker.review import review_name, review_payload, write_reviews
 
 PUBLIC_DATA = Path(__file__).resolve().parent.parent / "public" / "data"
 
 
+@pytest.mark.skipif(not (PUBLIC_DATA / "report-2026.json").exists(), reason="requires built public/data/report-2026.json")
 def test_review_payload_2026_has_rich_sections():
     payload = review_payload(PUBLIC_DATA, 2026)
     assert payload is not None
@@ -98,6 +101,7 @@ def test_review_payload_degrades_gracefully_without_optional_files(tmp_path):
     assert not (tmp_path / "review-2018.json").exists()
 
 
+@pytest.mark.skipif(not (PUBLIC_DATA / "report-2026.json").exists(), reason="requires built public/data/report-2026.json")
 def test_server_serves_review_bundle():
     payload, status = data_payload(Path("data/normalized"), "review-2026.json")
     assert status == 200

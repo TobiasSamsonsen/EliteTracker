@@ -2665,7 +2665,7 @@ const translationsNo = {
   'review.gate.statGoals': 'Mål',
   'review.gate.statAvg': 'Mål / kamp',
   'review.players.mins': 'Minutter',
-  'review.players.pct': '{n}. pers.',
+  'review.players.pct': 'Bedre enn {n} %',
   'review.players.topPct': 'Topp {n} %',
 };
 

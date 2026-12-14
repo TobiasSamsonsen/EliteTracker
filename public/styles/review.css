@@ -1063,6 +1063,7 @@ html.review-fullscreen-open body {
 .review-slide > *:not(.review-watermark) {
   position: relative;
   z-index: 2;
+  flex-shrink: 0;
 }
 
 .review-beat-1 { animation: reviewBeatUp 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0ms both; }
@@ -1086,8 +1087,9 @@ html.review-fullscreen-open body {
   font-size: clamp(1.75rem, 5.2vw, 2.35rem);
   font-weight: 800;
   font-stretch: 122%;
-  line-height: 1.04;
+  line-height: 1.16;
   letter-spacing: -0.02em;
+  overflow-wrap: break-word;
   color: #ffffff;
   animation: reviewStretchReveal 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -1103,7 +1105,7 @@ html.review-fullscreen-open body {
   font-size: clamp(3.2rem, 12vw, 4.6rem);
   font-weight: 800;
   font-stretch: 125%;
-  line-height: 0.92;
+  line-height: 1.06;
   letter-spacing: -0.03em;
   color: #ffffff;
   text-shadow: 0 8px 32px color-mix(in srgb, var(--review-accent) 45%, transparent);
@@ -2547,6 +2549,20 @@ html.review-fullscreen-open body {
 }
 
 @media (max-width: 520px) {
+  .review-slide {
+    padding: 8px 16px 14px;
+    gap: 10px;
+  }
+
+  .review-headline {
+    font-size: clamp(1.45rem, 6.2vw, 1.95rem);
+  }
+
+  .review-chart-box--race {
+    height: auto;
+    min-height: 240px;
+  }
+
   .review-grid-2 .review-stat-tile__val {
     font-size: 1.08rem;
   }

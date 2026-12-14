@@ -2414,7 +2414,7 @@ function renderReview(report, body) {
         const stats3 = el('div', 'review-grid-3');
         const pctBadge = (pct) => {
           if (pct == null) return '';
-          return pct >= 90 ? t('review.players.topPct', { n: Math.max(1, 100 - pct) }) : t('review.players.pct', { n: pct });
+          return pct >= 50 ? t('review.players.topPct', { n: Math.max(1, 100 - pct) }) : t('review.players.pct', { n: pct });
         };
         const addPStat = (lbl, val, hintText = '') => {
           const s = el('div', 'review-stat-tile');
