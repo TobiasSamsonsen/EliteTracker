@@ -5608,3 +5608,23 @@ chain over results", `markov_h_offseason.py`, `markov_i_relknob.py`, cache rebui
   (0.2, 150, 0.2-0.4) from 2020. The rebound on top of the re-tuned knobs, walk-forward: -0.00022 (t -0.72).
 
 Nothing ships. The rebound is closest; with 2027 it gets its first fully clean season (B is frozen).
+
+**Keeping, re-swept (`keeping_2026.py`).** The note under "Re-test over a rolling window" (re-test at
+N 45-60 once 2026 is over) predates elo-v14.0, which shipped the term (window 45, weight 0.75);
+`keeping_rolling.py` replaces the shipped rates and no longer passes its identity check on this model,
+so the shipped knobs were swept instead: window 30 / 45 / 60 / 90 x weight 0.5 / 0.75 / 1.0, against shipped.
+
+| setting | all 2016+ LL (t) | Eliteserien 2021+ LL (t) | Eliteserien 2026 LL |
+|---|---|---|---|
+| no keeping (weight 0) | +0.00050 (+1.99) | +0.00148 (+1.89) | +0.00011 |
+| 45, 0.5 | +0.00012 (+1.50) | +0.00038 (+1.47) | -0.00008 |
+| **45, 1.0** | **-0.00008 (-1.01)** | **-0.00027 (-1.05)** | +0.00020 |
+| 60, 0.75 | +0.00019 (+0.95) | +0.00009 (+0.15) | -0.00076 |
+| 60, 1.0 | +0.00015 (+0.65) | -0.00018 (-0.26) | -0.00087 |
+| 30, 0.75 | +0.00036 (+1.29) | +0.00109 (+1.19) | -0.00093 |
+| 90, 1.0 | +0.00031 (+1.16) | +0.00030 (+0.34) | -0.00129 |
+| walk-forward from 2021 (45, 1.0 every season) | -0.00009 (-0.67), halves -0.65 / -0.29 | -0.00027 (-1.05), Brier t -0.97, RPS t -1.22 | |
+
+The term earns its place (removing it is t +1.99). Window 45 is still best; a larger weight (the full
+retune's 1.0 lead) gains -0.00009 out of sample, t -0.67 overall and Brier t -0.97 on Eliteserien, short of
+the relaxed bar, and 2026 alone prefers 0.75. Longer windows only win on 2026's 240 matches. No change.
