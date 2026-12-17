@@ -1755,9 +1755,9 @@ function renderReview(report, body) {
       let mtnMode = hasMtn ? 'mountain' : 'pos';
       const tabs = el('div', 'review-tabs review-beat-2');
       const box = el('div', 'review-chart-box review-chart-box--mountain review-beat-2');
-      const legendColors = ['#f5c518', '#1f5eff', '#22d3ee', '#ff3b46'];
+      const legendColors = ['#f5c518', '#1f5eff', '#22d3ee', '#ff3b46', '#a855f7'];
       const legRow = el('div', 'review-race-legend');
-      (d.series || []).slice(0, 4).forEach((s, si) => {
+      (d.series || []).forEach((s, si) => {
         const item = el('span', 'review-race-legend__item');
         const dot = el('span', 'review-race-legend__dot');
         dot.style.background = legendColors[si % legendColors.length];
@@ -1837,10 +1837,10 @@ function renderReview(report, body) {
       container.appendChild(el('span', 'review-eyebrow review-beat-1', t('review.goldRace.eyebrow')));
       container.appendChild(el('h2', 'review-headline review-beat-1', t('review.goldRace.headline')));
       const box = el('div', 'review-chart-box review-chart-box--mountain review-beat-2');
-      const legendColors = ['#f5c518', '#1f5eff', '#22d3ee', '#ff3b46'];
+      const legendColors = ['#f5c518', '#1f5eff', '#22d3ee', '#ff3b46', '#a855f7'];
       const legRow = el('div', 'review-race-legend');
       const legVals = [];
-      d.series.slice(0, 4).forEach((s, si) => {
+      d.series.forEach((s, si) => {
         const item = el('span', 'review-race-legend__item');
         const dot = el('span', 'review-race-legend__dot');
         dot.style.background = legendColors[si % legendColors.length];
@@ -1964,7 +1964,7 @@ function renderReview(report, body) {
         addTile(t('review.champ.xgDiff'), reviewFormatSigned(d.xg_diff, 1, lang), `xG ${reviewFormatNum(d.xg_for, 1, lang)}–${reviewFormatNum(d.xg_against, 1, lang)}`);
       }
       if (d.clean_sheets != null) {
-        const csSub = d.win_streak >= 3 ? t('review.champ.streakSub', { n: d.win_streak }) : (d.days_at_top ? t('review.champ.topDays', { n: d.days_at_top }) : '');
+        const csSub = d.played ? t('review.champ.csSub', { n: d.played }) : '';
         addTile(t('review.champ.cleanSheets'), String(d.clean_sheets), csSub);
       }
       staged.appendChild(g);
@@ -2032,7 +2032,7 @@ function renderReview(report, body) {
         const t3 = el('div', 'review-stat-tile');
         const mkRow = (tag, k) => {
           const r = el('span', 'review-streaks-king-row review-club-inline');
-          r.append(el('span', 'review-streaks-king-tag', tag), reviewCrestImg(k.team_id, k.team, 'review-inline-crest'), el('span', '', `${k.team} ${k.points}p`));
+          r.append(el('span', 'review-streaks-king-tag', tag), el('span', 'review-streaks-king-name', k.team), el('span', 'review-streaks-king-pts', `${k.points}p`));
           return r;
         };
         t3.append(
@@ -2268,10 +2268,12 @@ function renderReview(report, body) {
         replayBtn.type = 'button';
         replayBtn.append(reviewSvgIcon('replay', 15), el('span', '', t('review.drama.replay')));
 
-        const runReplay = () => {
+        // One match minute per tick; the first run waits a beat after the slide opens.
+        const REPLAY_TICK_MS = 85;
+        const runReplay = (delayMs = 0) => {
           if (replayInterval) { clearInterval(replayInterval); replayInterval = null; }
           if (reducedMotion || (!pips.length && !momBars.length)) {
-            clock.textContent = "90'";
+            clock.textContent = 'FT';
             digits.textContent = `${item.home_goals} – ${item.away_goals}`;
             fill.style.width = '100%';
             pips.forEach((p) => p.pip.classList.add('is-shown'));
@@ -2287,8 +2289,8 @@ function renderReview(report, body) {
           feed.replaceChildren();
           digits.textContent = '0 – 0';
           fill.style.width = '0%';
-          replayInterval = setInterval(() => {
-            curMin += 2;
+          const tick = () => {
+            curMin += 1;
             clock.textContent = `${Math.min(90, curMin)}'`;
             fill.style.width = `${Math.min(100, (curMin / 95) * 100)}%`;
             for (const b of momBars) {
@@ -2318,7 +2320,13 @@ function renderReview(report, body) {
               digits.textContent = `${item.home_goals} – ${item.away_goals}`;
               clock.textContent = "FT";
             }
-          }, 55);
+          };
+          // A timeout and an interval share one id pool, so clearInterval stops either.
+          if (delayMs > 0) {
+            replayInterval = setTimeout(() => { replayInterval = setInterval(tick, REPLAY_TICK_MS); }, delayMs);
+          } else {
+            replayInterval = setInterval(tick, REPLAY_TICK_MS);
+          }
         };
 
         replayBtn.addEventListener('click', (e) => { e.stopPropagation(); runReplay(); });
@@ -2329,7 +2337,7 @@ function renderReview(report, body) {
         if (cardsRow) board.appendChild(cardsRow);
         board.append(feed, replayBtn);
         boardSlot.replaceChildren(board);
-        runReplay();
+        runReplay(animateSwap ? 0 : 500);
         for (const b of tabs.querySelectorAll('button')) b.classList.toggle('is-active', b.dataset.k === activeKey);
       };
 
@@ -2376,7 +2384,11 @@ function renderReview(report, body) {
           el('b', 'review-stat-tile__val', reviewFormatNum(st.ppda, 1, lang)),
           el('span', 'review-stat-tile__hint', t('review.styles.ppdaHint'))
         );
-        pPoss.replaceChildren(el('span', 'review-stat-tile__label', t('review.styles.poss')), el('b', 'review-stat-tile__val', reviewFormatPct(st.possession_pct / 100, 1, lang)));
+        pPoss.replaceChildren(
+          el('span', 'review-stat-tile__label', t('review.styles.poss')),
+          el('b', 'review-stat-tile__val', reviewFormatPct(st.possession_pct / 100, 1, lang)),
+          el('span', 'review-stat-tile__hint', t('review.styles.possHint'))
+        );
         pXt.title = t('review.styles.xtHint');
         pXt.replaceChildren(
           el('span', 'review-stat-tile__label', t('review.styles.xt')),
@@ -2446,7 +2458,7 @@ function renderReview(report, body) {
       container.appendChild(el('span', 'review-eyebrow review-beat-1', t('review.players.eyebrow')));
       container.appendChild(el('h2', 'review-headline review-beat-1', t('review.players.title')));
       let pIdx = 0;
-      const tabs = el('div', 'review-tabs review-beat-2');
+      const tabs = el('div', 'review-tabs review-tabs--scroll review-beat-2');
       const cardSlot = el('div', 'review-beat-3');
 
       const foilColors = { mvp: '#f5c518', scorer: '#fb923c', dribbler: '#ec4899', ballwinner: '#10b981', keeper: '#3b82f6' };
@@ -2614,14 +2626,15 @@ function renderReview(report, body) {
         );
         container.appendChild(esc);
       }
-      const g = el('div', 'review-grid-2 review-beat-3');
-      const addRow = (r, label) => {
+      const g = el('div', 'review-grid-2 review-bottom-grid review-beat-3');
+      const addRow = (r, label, wide = false) => {
         const tile = el('div', 'review-stat-tile');
+        if (wide) tile.style.gridColumn = '1 / -1';
         tile.append(el('span', 'review-stat-tile__label', `#${r.position} · ${label}`), clubInline(r.team_id, r.team, 'review-stat-tile__val review-club-inline'), el('span', 'review-stat-tile__sub', `${r.points} ${t('review.ptsShort')}`));
         g.appendChild(tile);
       };
       for (const r of d.promoted || []) addRow(r, t('review.bottom.promoted'));
-      if (d.playoff_spot) addRow(d.playoff_spot, t('review.bottom.playoff'));
+      if (d.playoff_spot) addRow(d.playoff_spot, t('review.bottom.playoff'), true);
       for (const r of d.relegated || []) addRow(r, t('review.bottom.relegated'));
       container.appendChild(g);
       return;
@@ -2926,7 +2939,7 @@ function renderReview(report, body) {
       container.appendChild(el('h2', 'review-headline review-beat-1', t('review.club.topPlayers')));
       const top = d.top_players[0];
       if (top) {
-        const card = el('div', 'review-holo-card review-beat-2');
+        const card = el('div', 'review-holo-card review-holo-card--club review-beat-2');
         card.appendChild(reviewCrestImg(d.team_id, '', 'review-holo-card__wm'));
         reviewAttachHoloTilt(card, reducedMotion);
         card.append(
@@ -2937,7 +2950,7 @@ function renderReview(report, body) {
         container.appendChild(card);
       }
       for (const p of d.top_players.slice(1, 3)) {
-        const row = el('div', 'review-stat-tile review-beat-3');
+        const row = el('div', 'review-stat-tile review-club-player review-beat-3');
         row.append(el('b', 'review-stat-tile__val', p.name), el('span', 'review-stat-tile__sub', `${reviewFormatNum(p.rating, 2, lang)} / 10 · ${p.goals} ${t('review.players.goals')} · ${p.assists} ${t('review.players.assists')}`));
         container.appendChild(row);
       }
