@@ -360,7 +360,6 @@ class TestPitchApiPrimaryAndFallback:
             today=TODAY,
         )
         assert fotmob_calls == []
-        assert "[latency] result 0002" in capsys.readouterr().out
         records = json.loads((tmp_path / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
         assert len(records) == 240
         assert all(m["played"] and m["home_goals"] == 2 and m["away_goals"] == 1 for m in records)
@@ -382,7 +381,7 @@ class TestPitchApiPrimaryAndFallback:
             today=TODAY,
         )
         assert fotmob_calls == ["fotmob"]
-        assert "via FotMob fallback" in capsys.readouterr().out
+        assert "PitchAPI failed" in capsys.readouterr().out
         records = json.loads((tmp_path / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
         assert {m["match_id"] for m in records if m["played"]} == {"0001", "0002"}
 

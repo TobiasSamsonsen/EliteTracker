@@ -132,30 +132,21 @@ def refresh_matches(
             and path.exists()
             and (pitch_fetch is not None or (use_pitchapi is not False and fetch is fetch_matches and key is not None))
         )
-        prev_played_ids: set[str] | None = None
         if try_pitch:
             try:
                 existing = load_matches(path)
-                prev_played_ids = {m.match_id for m in existing if m.played}
                 raw_pitch = pitch_fetch(season) if pitch_fetch is not None else pitchapi.fetch_season_matches(season, key=key or "")
                 overdue_fn = lambda m: (
                     m.kickoff_utc is not None
                     and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
                 )
-                updated, newly_finished, missing_overdue = pitchapi.apply_results(existing, raw_pitch, is_overdue=overdue_fn)
+                updated, _, missing_overdue = pitchapi.apply_results(existing, raw_pitch, is_overdue=overdue_fn)
                 if missing_overdue:
                     print(f"{lg.name} {season}: PitchAPI missing {len(missing_overdue)} overdue result(s), falling back to fotmob")
                 else:
                     report = validate(updated, expected_teams=lg.team_count, today=today)
                     if report.ok:
                         dump(updated, path)
-                        if newly_finished:
-                            for m in updated:
-                                if m.played and m.match_id not in prev_played_ids:
-                                    print(
-                                        f"  [latency] result {m.match_id} ({m.home} {m.home_goals}-{m.away_goals} {m.away}) "
-                                        f"{pitchapi._elapsed_str(m, now)} via PitchAPI"
-                                    )
                         played = [m for m in updated if m.played]
                         last = f", last result {max(m.date for m in played)}" if played else ""
                         print(
@@ -176,13 +167,6 @@ def refresh_matches(
             )
 
         dump(matches, path)
-        if prev_played_ids is not None:
-            for m in matches:
-                if m.played and m.match_id not in prev_played_ids:
-                    print(
-                        f"  [latency] result {m.match_id} ({m.home} {m.home_goals}-{m.away_goals} {m.away}) "
-                        f"{pitchapi._elapsed_str(m, now)} via FotMob fallback"
-                    )
         played = [m for m in matches if m.played]
         last = f", last result {max(m.date for m in played)}" if played else ""
         print(

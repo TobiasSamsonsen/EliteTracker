@@ -289,7 +289,7 @@ def test_parse_match_extras_and_lineups():
     assert lin["home"]["subs"][0][0] == "p_sub"
 
 
-def test_update_eliteserien_details_writes_all_files_and_skips_missing(tmp_path, capsys):
+def test_update_eliteserien_details_writes_all_files_and_skips_missing(tmp_path):
     now = datetime(2026, 12, 6, 18, 30, tzinfo=timezone.utc)
     m_ok = _match("5105001", "Tromsø", "Start", played=True, kickoff="2026-12-06T16:00:00Z", hg=2, ag=0)
     m_missing = _match("5105002", "Brann", "Molde", played=True, kickoff="2026-12-06T16:00:00Z", hg=1, ag=1)
@@ -307,9 +307,6 @@ def test_update_eliteserien_details_writes_all_files_and_skips_missing(tmp_path,
         fetch_bundle=lambda pid: (calls.append(pid), _sample_bundle())[1],
     )
     assert added == 1 and calls == ["m_3D7DUT"]
-    out = capsys.readouterr().out
-    assert "[latency] 5105001 (Tromsø-Start) +150m via PitchAPI: xg=1.10-0.14 ready=[shots,momentum,advanced,lineups]" in out
-    assert "[latency] 5105002 (Brann-Molde) +150m: PitchAPI not ready (status=missing), leaving for FotMob" in out
     assert "5105001" in load_xg(tmp_path / "xg.json")["matches"]
     assert "5105001" in load_xg(tmp_path / "xg.json")["pending"]
     assert "5105002" not in load_xg(tmp_path / "xg.json")["matches"]  # left for FotMob fallback
@@ -327,12 +324,12 @@ def test_update_eliteserien_details_writes_all_files_and_skips_missing(tmp_path,
     ) == 0
     assert calls == []
 
-    # +3h refetch logs old -> new xG
+    # +3h refetch: the revised xG is fetched again
     assert pitchapi.update_eliteserien_details(
         [m_ok], 2026, data_dir=tmp_path, now=now + timedelta(hours=3), delay=0,
         season_matches=season_ms, fetch_bundle=lambda pid: _sample_bundle(),
     ) == 1
-    assert "xg=1.10-0.14 -> 1.10-0.14" in capsys.readouterr().out
+    assert load_xg(tmp_path / "xg.json")["matches"]["5105001"][:2] == [1.10, 0.14]
 
 
 def test_upcoming_referee_fetcher_uses_pitchapi_and_falls_back_to_fotmob():

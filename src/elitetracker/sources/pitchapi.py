@@ -958,22 +958,6 @@ def update_player_info(
 
 # ---------- Live bundle fetch & incremental refresh --------------------------
 
-def _elapsed_str(match: Match, now: datetime) -> str:
-    """Minutes elapsed since kickoff as '+118m', or '?' when kickoff is unknown."""
-    ko = _kickoff(match)
-    if ko is None:
-        return "?"
-    return f"+{int((now - ko).total_seconds() // 60)}m"
-
-
-def _ahead_str(match: Match, now: datetime) -> str:
-    """Minutes left to kickoff as '-62m', or '?' when kickoff is unknown."""
-    ko = _kickoff(match)
-    if ko is None:
-        return "?"
-    return f"-{int((ko - now).total_seconds() // 60)}m"
-
-
 def _get_optional(path: str, *, key: str) -> Any:
     """GET an optional endpoint, returning None on HTTP 404."""
     try:
@@ -1123,21 +1107,12 @@ def update_played_lineups(
                 print(f"  PitchAPI lineup for {match.match_id} skipped: {exc}")
                 continue
             entry = parse_lineups(lineups_data, players.get("players") if isinstance(players, dict) else players)
-        elif pm is not None:
-            print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)}: "
-                  f"PitchAPI not ready (status={pm.get('status')})")
         rated = bool(entry) and all(
             any(isinstance(row[4], (int, float)) for row in (entry.get(side) or {}).get("starters") or [])
             for side in ("home", "away"))
         kickoff = _kickoff(match)
         gave_up = kickoff is not None and now - kickoff > timedelta(days=EXTRAS_GIVE_UP_DAYS)
-        if entry and not rated and not gave_up:
-            print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)}: "
-                  "PitchAPI has no player ratings yet")
         if rated or (entry and gave_up):
-            if rated:
-                print(f"  [latency] lineup {match.match_id} ({match.home}-{match.away}) {_elapsed_str(match, now)} "
-                      "via PitchAPI")
             data["matches"][match.match_id] = entry
             added, changed = added + 1, True
         elif gave_up:
@@ -1217,16 +1192,12 @@ def update_confirmed_lineups(
             continue
         entry = parse_confirmed_lineup(raw)
         if entry is None:
-            kinds = "/".join(str(((raw or {}).get(side) or {}).get("lineup_type")) for side in ("home", "away"))
-            print(f"  [latency] confirmed lineup {m.match_id} ({m.home}-{m.away}) {_ahead_str(m, now)}: not yet ({kinds})")
             continue
         old = data["matches"].get(m.match_id) or {}
         if {k: old.get(k) for k in ("home", "away")} == entry:
             continue
         data["matches"][m.match_id] = {**entry, "checked": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
         changed += 1
-        print(f"  [latency] confirmed lineup {m.match_id} ({m.home}-{m.away}) {_ahead_str(m, now)} via PitchAPI"
-              f"{' (changed)' if old else ''}")
     if changed:
         save_lineups(data, path)
     return changed
@@ -1318,14 +1289,8 @@ def update_eliteserien_details(
 
     for match, refetches, is_known in due_matches:
         pm = find_pitch_match(match, idx, s_idx)
-        elapsed = _elapsed_str(match, now)
         if pm is None or (pm.get("status") or "").lower() not in ("finished", "awarded"):
-            status_lbl = pm.get("status") if pm is not None else "missing"
-            print(
-                f"  [latency] {match.match_id} ({match.home}-{match.away}) {elapsed}: "
-                f"PitchAPI not ready (status={status_lbl}), leaving for FotMob"
-            )
-            continue
+            continue                                  # not ready at PitchAPI: left for FotMob
         try:
             bundle = bundle_fn(pm["id"])
         except FetchError as exc:
@@ -1336,13 +1301,8 @@ def update_eliteserien_details(
         home_tid = str((match_info.get("home_team") or pm.get("home_team") or {}).get("id") or "")
         xg_vals = parse_xg_details(home_tid, bundle.get("shots"), bundle.get("events"))
         if xg_vals is None:
-            print(
-                f"  [latency] {match.match_id} ({match.home}-{match.away}) {elapsed}: "
-                "PitchAPI has no shots yet, leaving for FotMob"
-            )
-            continue
+            continue                                  # no shots at PitchAPI yet: left for FotMob
 
-        prev_xg = xg_data["matches"].get(match.match_id)
         xg_data["matches"][match.match_id] = list(xg_vals)
         if match.match_id in xg_data["none"]:
             xg_data["none"].remove(match.match_id)
@@ -1393,25 +1353,6 @@ def update_eliteserien_details(
             if match.match_id in lineups_data["none"]:
                 lineups_data["none"].remove(match.match_id)
             lineups_changed = True
-
-        ready = ["shots"]
-        missing_ep: list[str] = []
-        for label, ok in (
-            ("momentum", bool(extras_entry and extras_entry.get("momentum"))),
-            ("advanced", bool(extras_entry and extras_entry.get("advanced"))),
-            ("lineups", lin_entry is not None),
-        ):
-            (ready if ok else missing_ep).append(label)
-        new_xg_str = f"{xg_vals[0]:.2f}-{xg_vals[1]:.2f}"
-        if prev_xg is not None and len(prev_xg) >= 2:
-            xg_str = f"{prev_xg[0]:.2f}-{prev_xg[1]:.2f} -> {new_xg_str}"
-        else:
-            xg_str = new_xg_str
-        miss_part = f" missing=[{','.join(missing_ep)}]" if missing_ep else ""
-        print(
-            f"  [latency] {match.match_id} ({match.home}-{match.away}) {elapsed} "
-            f"via PitchAPI: xg={xg_str} ready=[{','.join(ready)}]{miss_part}"
-        )
 
         if any(moment > now for moment in refetches):
             pending[match.match_id] = _stamp(now)
@@ -1470,15 +1411,14 @@ def upcoming_referee_fetcher(
     def _fetch(match_id: str) -> dict[str, Any]:
         pid = mid_to_pid.get(match_id)
         if pid is None:
-            print(f"  [latency] upcoming referee {match_id}: PitchAPI fallback -> FotMob (missing)")
+            print(f"  upcoming referee {match_id}: not at PitchAPI, asking FotMob")
             return fallback(match_id)
         try:
             info = get_match(pid)
         except FetchError as exc:
-            print(f"  [latency] upcoming referee {match_id}: PitchAPI fallback -> FotMob ({exc})")
+            print(f"  upcoming referee {match_id}: PitchAPI failed ({exc}), asking FotMob")
             return fallback(match_id)
         ref = str((info or {}).get("referee") or "").strip()
-        print(f"  [latency] upcoming referee {match_id}: PitchAPI -> {ref or None!r}")
         return {"content": {"matchFacts": {"infoBox": {"Referee": {"text": ref} if ref else {}}}}}
 
     return _fetch
