@@ -74,7 +74,8 @@ Y = np.where(HG > AG, 0, np.where(HG == AG, 1, 2))
 HAS_XG = np.array([m.match_id in SHOTS for m, _, _ in PLAYED])
 # elo-v16.0: the xG margin unclamped, and the run-in's table stakes on the
 # prediction (match_id -> P_home - P_away, `model.stakes`). Before it, neither.
-_VERSION = tuple(int(x) for x in MODEL_VERSION.removeprefix("elo-v").split("."))
+# vMAJOR.MINOR (December 2026 on) all postdate elo-v16.0.
+_VERSION = tuple(int(x) for x in MODEL_VERSION.removeprefix("elo-v").split(".")) if MODEL_VERSION.startswith("elo-v") else (99,)
 CLAMPED = _VERSION < (16,)
 STAKES = _pipeline.stakes_table() if hasattr(_pipeline, "stakes_table") else {}
 # elo-v19.0: match_id -> the home side's man advantage (red cards), in the goals model's update.
