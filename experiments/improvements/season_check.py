@@ -1,4 +1,4 @@
-"""Season odds, old vs new model: every finished season 2016-2025, both
+"""Season odds, old vs new model: every finished season 2016-2026, both
 divisions, simulated from pre-season, a quarter, half and three quarters in
 (10,000 runs), scored against the final table: RPS over the 16 places and the
 log loss of the actual place, clustered by season-league for t.
@@ -20,7 +20,7 @@ from elitetracker.simulation.season import SimulationConfig
 def run(out, sd=None):
     careers = build_all_careers()
     rows = []
-    for season in range(2016, 2026):
+    for season in range(2016, 2027):
         for slug in LEAGUE_SPECS:
             matches = load_matches(NORMALIZED_DIR / f"{slug}_{season}_matches.json")
             final = {r.team_id: i for i, r in enumerate(table_from_matches(matches))}

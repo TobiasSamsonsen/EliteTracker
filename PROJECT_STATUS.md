@@ -5561,3 +5561,29 @@ matches it touched. The per-match candidates already logged are all measured
 (second xG provider, cup ties as rating updates, rest days, lineups), so the
 next data worth a scrape is new per-match information about these clubs, not
 more seasons for calibration.
+
+
+## 🧪 The re-tests parked for "once 2026 is in" (2026-12-17) - nothing ships, no version
+
+Eliteserien 2026 finished on 13 December, so every check deferred until then was run on the full season
+(5,280 matches 2015-2026 in the harness; `v9.0`). `harness.py` now reads the `vMAJOR.MINOR` numbering (it
+crashed parsing `v9.0`; every such version postdates elo-v16.0). Verdicts: strict = |t| >= 2; relaxed =
+walk-forward pick negative on log loss, Brier and RPS, both halves negative, OOS t <= -1.
+
+**C. Strength shock 0.20 vs 0.25 (frozen check C; `season_check.py`, `season_sd_oos.py` now 2016-2026).**
+Season odds, 10,000 runs from pre-season and each quarter, both divisions, 22 season-leagues:
+
+| sd vs 0.20 | RPS over places (t) | log loss of the place (t) |
+|---|---|---|
+| 0.225 | -0.00013 (-1.65) | |
+| 0.25 | -0.00019 (-1.24); Eliteserien -0.00018 (-1.06), OBOS-ligaen -0.00020 (-0.76); at mid-season -0.00027 (-2.06) | -0.00037 (-0.13) |
+| 0.30 | -0.00007 (-0.23) | |
+| 2026 alone, 0.25 | Eliteserien +0.00052 (worse), OBOS-ligaen -0.00020 | |
+| walk-forward {0.20, 0.25}, 2019-2026 | -0.00016 (-0.94); 2019-2021 +0.00022, 2022-2026 -0.00039 | -0.00021 (-0.07); +0.00436 / -0.00295 |
+| walk-forward {0.20, 0.225, 0.25, 0.30} | -0.00010 (-0.86) | -0.00039 (-0.21) |
+
+Picks: 0.25 in 2019, 0.20 in 2020-2023, 0.25 in 2024-2026. Before (2016-2025): walk-forward RPS -0.00030
+(t -1.90). Adding 2026 halved it: the one new Eliteserien season went the other way. The basin is flat from
+0.20 to 0.25. The frozen rule ("stays 0.20 unless 0.25 is better on both measures") holds on the means,
+both negative, but the walk-forward log loss is t -0.07 and the early half is positive, so the relaxed bar
+fails. `STRENGTH_SD` stays 0.20. Re-check on 2027.

@@ -30,7 +30,7 @@ def main(base, files):
     runs = {sd: clusters(path) for sd, path in files.items()}
     keys = sorted(runs[base])
     picks, rows = {}, []
-    for season in range(2019, 2026):
+    for season in range(2019, 2027):
         prior = [k for k in keys if 2016 <= k[0] < season]
         best = min(runs, key=lambda sd: (np.mean([runs[sd][k][0] for k in prior]), sd != base))
         picks[season] = best
@@ -41,7 +41,7 @@ def main(base, files):
     late = np.array([v for k, v in rows if k[0] >= 2022])
     for i, name in enumerate(("RPS over places", "log loss of the place")):
         print(f"{name}: {d[:, i].mean():+.5f} (t {t(d[:, i]):+.2f}), 2019-2021 {early[:, i].mean():+.5f}, "
-              f"2022-2025 {late[:, i].mean():+.5f} ({len(d)} season-leagues)")
+              f"2022-2026 {late[:, i].mean():+.5f} ({len(d)} season-leagues)")
 
 
 if __name__ == "__main__":
