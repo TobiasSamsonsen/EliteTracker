@@ -10,6 +10,7 @@ import pytest
 from elitetracker.normalize.matches import Match
 from elitetracker.predict import boards, sync
 from elitetracker.predict.scoring import score_match
+from elitetracker.public_ids import match_public_id
 from elitetracker.sources.firestore import Write
 from tests.predict_fakes import FakeStore
 
@@ -56,9 +57,9 @@ def test_fixtures_get_stable_slots_and_a_seven_day_window(tmp_path):
     store = FakeStore()
     go(store, T0 - timedelta(days=10), season(), tmp_path)
     doc = store.docs[f"fixtures/{KEY}"]
-    assert [doc["slots"][s]["id"] for s in ("s1", "s2", "s3")] == ["101", "102", "103"]
+    assert [doc["slots"][s]["id"] for s in ("s1", "s2", "s3")] == [match_public_id(m) for m in ("101", "102", "103")]
     assert doc["closes"] == T0 and doc["opens"] == T0 - timedelta(days=7)
-    assert store.docs[f"fixtures/{SEASON}_obosligaen_1"]["slots"]["s1"]["id"] == "201"
+    assert store.docs[f"fixtures/{SEASON}_obosligaen_1"]["slots"]["s1"]["id"] == match_public_id("201")
     # a second run changes nothing in fixtures
     before = len(store.writes_to("fixtures/"))
     go(store, T0 - timedelta(days=9), season(), tmp_path)
@@ -72,7 +73,7 @@ def test_a_postponed_match_keeps_its_slot(tmp_path):
     later["eliteserien"][0] = match(101, "A", "B", T0 + timedelta(days=30))   # moved to the end of the month
     go(store, T0 - timedelta(days=2), later, tmp_path)
     doc = store.docs[f"fixtures/{KEY}"]
-    assert doc["slots"]["s1"]["id"] == "101" and doc["slots"]["s1"]["kickoff"] == T0 + timedelta(days=30)
+    assert doc["slots"]["s1"]["id"] == match_public_id("101") and doc["slots"]["s1"]["kickoff"] == T0 + timedelta(days=30)
     assert doc["closes"] == T0 + timedelta(hours=3)
 
 
@@ -674,3 +675,56 @@ def test_report_read_back_to_source_ids():
                               "table": [{"team_id": "hamkam", "mean_points": 30}, {"team_id": "viking", "mean_points": 50}]}}
     assert sync.report_odds(report, back) == {"5105080": {"h": 0.6, "d": 0.25, "a": 0.15, "v": "v9.0"}}
     assert sync.report_table_order(report, "eliteserien", back) == ["8478", "8448"]
+
+
+def test_the_browser_gets_the_sites_ids_and_a_table_pick_is_read_back():
+    """Predict keys by fotmob's ids; fixtures, reveal, tablegames and standings carry the site's."""
+    viking = Match(match_id="5105080", date="2027-04-04", time="12:00", home="Viking", away="HamKam",
+                   home_goals=2, away_goals=0, played=True, kickoff_utc="2027-04-04T12:00:00Z", round=1,
+                   home_id="8478", away_id="8448")
+    slot = sync.published_fixture(sync.build_fixtures({"eliteserien": [viking]}, SEASON)[KEY])["slots"]["s1"]
+    assert (slot["id"], slot["home_id"], slot["away_id"]) == (match_public_id("5105080"), "viking", "hamkam")
+    reveal = sync.reveal_doc(sync.build_fixtures({"eliteserien": [viking]}, SEASON)[KEY], {"5105080": viking}, {}, {}, T0)
+    assert reveal["matches"]["s1"]["id"] == match_public_id("5105080")
+    standings = sync.standings_doc({"eliteserien": [viking]}, SEASON)["leagues"]["eliteserien"]
+    assert standings["order"] == ["viking", "hamkam"] and standings["names"]["viking"] == "Viking"
+    upcoming = Match(**{**viking.__dict__, "played": False, "home_goals": None, "away_goals": None})
+    game = sync.build_tablegames({"eliteserien": [upcoming]}, SEASON, T0 - timedelta(days=5), {})[f"{SEASON}_eliteserien"]
+    assert game["clubs"] == ["hamkam", "viking"] and game["names"]["hamkam"] == "HamKam"
+    with pytest.raises(KeyError):
+        sync.public_team("999999")                     # a fotmob number with no slug fails, as in build_site
+
+
+def test_reveal_documents_written_before_the_sites_ids_are_rewritten_once(tmp_path):
+    store = FakeStore()
+    go(store, T0 + timedelta(hours=6), season(played={101: (2, 0)}), tmp_path)
+    store.docs[f"reveal/{KEY}"]["matches"]["s1"]["id"] = "101"      # as the job wrote it before the switch
+    store.docs["meta/sync"].pop("public_ids")
+    go(store, T0 + timedelta(hours=7), season(played={101: (2, 0)}), tmp_path)
+    assert store.docs[f"reveal/{KEY}"]["matches"]["s1"]["id"] == match_public_id("101")
+    assert store.docs["meta/sync"]["public_ids"] == {str(SEASON): True}
+    reveals = len(store.writes_to("reveal/"))
+    go(store, T0 + timedelta(hours=8), season(played={101: (2, 0)}), tmp_path)
+    assert len(store.writes_to("reveal/")) == reveals                # done once
+
+
+def test_a_table_pick_in_the_sites_ids_is_scored(tmp_path):
+    def game(mid, home, away, day):
+        return Match(match_id=str(mid), date="2027-04-04", time="12:00", home=home, away=away, home_goals=1,
+                     away_goals=0, played=True, kickoff_utc=(T0 + timedelta(days=day)).isoformat().replace("+00:00", "Z"),
+                     round=day + 1, home_id={"Viking": "8478", "Brann": "8468"}[home],
+                     away_id={"Viking": "8478", "Brann": "8468"}[away])
+    played = [game(1, "Viking", "Brann", 0), game(2, "Viking", "Brann", 1)]
+    store = FakeStore()
+    data = tmp_path / "predict"
+    data.mkdir()
+    key = f"{SEASON}_eliteserien"
+    (data / "locked_tables.json").write_text(json.dumps({key: ["8478", "8468"]}))
+    store.docs[f"tables/u1/picks/{key}"] = {"r": key, "order": ["viking", "brann"]}     # the site's ids
+    store.docs[f"tables/u2/picks/{key}"] = {"r": key, "order": ["8468", "8478"]}        # fotmob's, from before
+    store.docs["users/u1"] = {"nick": "Slug", "hidden": False, "created": T0}
+    store.docs["users/u2"] = {"nick": "Number", "hidden": False, "created": T0}
+    summary = sync.run(store, now=T0 + timedelta(days=30), matches_by_slug={"eliteserien": played, "obosligaen": []},
+                       season=SEASON, report={}, data_dir=data, purge=False)
+    assert summary["tables"] == [key]
+    assert store.docs["stats/u1"]["tables"][key]["accuracy"] > store.docs["stats/u2"]["tables"][key]["accuracy"]

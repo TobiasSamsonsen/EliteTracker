@@ -1131,10 +1131,11 @@ fotmob's stay inside. No model number moved (all 117 current-season files identi
 mapped), so no version bump.
 - [ ] Before the deploy that ships it: run `past-seasons.yml` so the archive carries the new ids (the old
       archive's past seasons would show fotmob ids and miss their crests).
-- [ ] Predict still writes fotmob ids to Firestore (round slots, reveals, table games); the site maps them
-      through `/data/legacy-ids.json`. Switch `predict/sync.py` to public ids after the 2026 season's last
-      match (2026-12-13), rewriting the stored 2026 `fixtures/`/`reveal/` docs and static reveal files, and
-      keeping the 2026 table game's picks scorable.
+- [x] Predict writes the site's ids (2026-12-17): `predict/sync.py` swaps them in at the write (fixtures,
+      reveals, table games, `meta/standings`) and keys by fotmob's inside; its first run rewrites the stored
+      `fixtures/` (their digests change) and every season's `reveal/` docs once, static files included. Table
+      picks are read back to fotmob's ids, old ones too (no 2026 table game was ever opened: Predict launched
+      mid-season, so `locked_tables.json` does not exist). The git files stay keyed by fotmob's. No model number moves.
 - [ ] Around 2026-12-27, and only after the Predict switch above (Predict's crests and the match view's
       crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
       `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,

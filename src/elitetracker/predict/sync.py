@@ -11,6 +11,10 @@ tests), and writes:
              data/predict/crowd.json         anonymous per-match aggregates, n >= 5
              data/predict/engagement.json    players per round, new and returning (counts only)
 
+The job keys everything by fotmob's ids, like the rest of the code; what it writes for the
+browser (fixtures, reveal, tablegames, meta/standings, in Firestore and as static files) carries
+the site's own (public_ids.py), and a table pick read back is turned into fotmob's again.
+
 Reads are the scarce resource on the free plan (50,000 a day), so a round's
 entries are fetched only when something new needs them: a match has kicked off
 (crowd aggregate) or another has settled (scores). Scores are recomputed for a
@@ -34,7 +38,7 @@ from elitetracker.predict import boards as boards_mod
 from elitetracker.predict import nicknames, tables
 from elitetracker.predict.curve import CURVE_VERSION
 from elitetracker.predict.scoring import MIN_CROWD, outcome, score_round
-from elitetracker.public_ids import TEAM_SLUGS, match_public_id
+from elitetracker.public_ids import TEAM_SLUGS, match_public_id, team_public_id
 from elitetracker.sources.firestore import FirestoreError, Write, decode_document
 
 LEAGUES = ("eliteserien", "obosligaen")
@@ -61,6 +65,20 @@ def kickoff_of(match: Match) -> datetime | None:
 
 def _digest(doc: Mapping) -> str:
     return hashlib.sha1(json.dumps(doc, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def public_team(team_id: str) -> str:
+    """A club's id as the site publishes it. A fotmob number with no slug fails, as in build_site;
+    an id that is not a number (the tests' made-up ones) passes through."""
+    team_id = str(team_id)
+    return team_public_id(team_id) if team_id.isdigit() else team_id
+
+
+def published_fixture(doc: Mapping) -> dict:
+    """fixtures/{key} as written: the slots' match and club ids swapped for the site's own."""
+    return {**doc, "slots": {slot: {**info, "id": match_public_id(info["id"]), "home_id": public_team(info["home_id"]),
+                                    "away_id": public_team(info["away_id"])}
+                             for slot, info in doc["slots"].items()}}
 
 
 def _match_order(match: Match) -> tuple:
@@ -104,7 +122,7 @@ def build_tablegames(matches_by_slug: Mapping[str, Sequence[Match]], season: int
         key = f"{season}_{slug}"
         names: dict[str, str] = {}
         for m in matches:
-            names[m.home_id], names[m.away_id] = m.home, m.away
+            names[public_team(m.home_id)], names[public_team(m.away_id)] = m.home, m.away
         started = opened.get(key)
         docs[key] = {"season": season, "league": slug, "opens": started if isinstance(started, datetime) else now,
                      "closes": min(kicks), "clubs": sorted(names), "names": dict(sorted(names.items()))}
@@ -137,7 +155,8 @@ def standings_doc(matches_by_slug: Mapping[str, Sequence[Match]], season: int) -
     for slug, matches in matches_by_slug.items():
         if matches:
             rows = table_from_matches(list(matches))
-            leagues[slug] = {"order": [row.team_id for row in rows], "names": {row.team_id: row.team for row in rows},
+            leagues[slug] = {"order": [public_team(row.team_id) for row in rows],
+                             "names": {public_team(row.team_id): row.team for row in rows},
                              "played": sum(1 for m in matches if m.played)}
     return {"season": season, "leagues": leagues}
 
@@ -150,7 +169,7 @@ def reveal_doc(doc: Mapping, by_id: Mapping[str, Match], snaps: Mapping, crowd_f
         if info["kickoff"] > now:
             continue
         match = by_id[info["id"]]
-        entry: dict[str, Any] = {"id": info["id"]}
+        entry: dict[str, Any] = {"id": match_public_id(info["id"])}
         if info["id"] in snaps:
             entry["model"] = {k: snaps[info["id"]][k] for k in ("h", "d", "a", "v")}
         published = crowd_file.get(info["id"], {})
@@ -240,8 +259,8 @@ def _merge_stats_update(stats_updates: dict[str, dict[str, Any]], uid: str, patc
 
 
 def source_ids(matches: Iterable[Match]) -> dict[str, str]:
-    """Public id -> source id, for reading the published report: build_site swaps fotmob's
-    match and club ids for the site's own (public_ids.py), while Predict keeps fotmob's."""
+    """Public id -> source id, for reading the published report and the players' table picks: both
+    carry the site's ids (public_ids.py), while the job keys by fotmob's."""
     back = {slug: team_id for team_id, slug in TEAM_SLUGS.items()}
     back.update({match_public_id(m.match_id): m.match_id for m in matches})
     return back
@@ -322,9 +341,10 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     # 1. what the browser may pick: fixtures and the table game
     docs = build_fixtures(matches_by_slug, season)
     for key, doc in docs.items():
-        digest = _digest(doc)
+        shown = published_fixture(doc)
+        digest = _digest(shown)
         if known.get(key) != digest:
-            writes.append(Write.set(f"fixtures/{key}", doc))
+            writes.append(Write.set(f"fixtures/{key}", shown))
             meta_updates.setdefault("fixtures", {})[key] = digest
             summary["fixtures"] += 1
     tablegames = build_tablegames(matches_by_slug, season, now, meta.get("tablegames", {})) if publish else {}
@@ -476,6 +496,15 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
     for info_list in rounds_info.values():
         info_list.sort(key=lambda r: r["round"])
 
+    # 4.1 once per season: the reveal documents written before the site's own ids, rewritten with them
+    # (fixtures, tablegames and meta/standings follow by themselves: their digests changed with the ids).
+    if not (meta.get("public_ids") or {}).get(str(season)):
+        done = {w.path for w in writes}
+        for key, doc in docs.items():
+            if f"reveal/{key}" not in done and any(v["kickoff"] <= now for v in doc["slots"].values()):
+                writes.append(Write.set(f"reveal/{key}", reveal_doc(doc, by_id, snaps, crowd_file, now)))
+        meta_updates["public_ids"] = {str(season): True}
+
     # 4a. the round index: kick-offs, and how much of each round is scored.
     # Rewritten when a fixture changes or another match settles.
     if publish:
@@ -503,8 +532,9 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
         if sorted(locked_tables.get(key, [])) != sorted(truth):
             summary["unscorable"].append(f"table:{key}")      # no locked model table for this season
             continue
-        picks = {path.split("/")[1]: data["order"] for path, data in store.query_group("picks", "r", key)
-                 if sorted(data.get("order", [])) == sorted(truth)}
+        # a pick names the clubs by the site's ids (one made before them, by fotmob's): read back to fotmob's
+        picks = {path.split("/")[1]: order for path, data in store.query_group("picks", "r", key)
+                 if sorted(order := [back.get(str(c), str(c)) for c in data.get("order", [])]) == sorted(truth)}
         plan = tables.bonus_plan(slug, ((report.get(slug) or {}).get("league") or {}).get("bands", []))
         result = tables.score_tables(picks, truth, locked_tables[key], plan)
         writes += _table_results(store, key, result, now, set(summary["purged"]), stats_updates)
@@ -575,7 +605,7 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
                 for key, doc in docs.items():
                     p = f"fixtures/{key}"
                     if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
-                        if _write_static(static_dir, p, doc):
+                        if _write_static(static_dir, p, published_fixture(doc)):
                             static_written += 1
                 for key, doc in tablegames.items():
                     p = f"tablegames/{key}"

@@ -84,6 +84,12 @@ never load the game's code or read Firestore.
 
 ## The job (`predict/sync.py`)
 
+Ids: the job keys by fotmob's match and club ids, like the rest of the code, and swaps in the site's own
+(`public_ids.py`) in what the browser reads: `fixtures`, `reveal`, `tablegames`, `meta/standings`, in Firestore and
+as static files. A table pick (the browser's, so the site's ids) is read back to fotmob's before it is scored, and a
+pick from before the switch still scores. The files in git (`locked_odds`, `crowd`, `shadow`, `locked_tables`) stay
+keyed by fotmob's. The first run after the switch rewrote every season's `reveal` documents once (`meta/sync.public_ids`).
+
 1. `fixtures`, `meta/rounds` and `tablegames` from `data/normalized` (written only when their digest changes).
 2. Snapshot the model's odds from the live site's `report.json` for matches kicking off within 48 hours: `data/predict/locked_odds.json` (git). The latest published odds are kept until kick-off (rewritten only when they change), so the last run before it holds the final ones, and a missed run or two no longer leaves a match unscorable. The file is saved before the Firestore commit. Archived reports are re-rated by later releases, so this is the only honest "odds at kick-off".
    The crowd as it stood in the last run before each kick-off is kept apart in `data/predict/shadow.json` (one read of the round's entries per distinct kick-off, in the hour before it): the final aggregate in `crowd.json` includes picks made after that run, so the shadow test of a crowd term uses the shadow file.
