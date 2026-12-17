@@ -1,4 +1,5 @@
-"""The shots in data/raw/fotmob_match_extras.json (Eliteserien 2020-2026), the
+"""The shots in data/raw/fotmob_match_extras.json (Eliteserien 2020-2026; the
+last 72 of 2026 from data/shots.json), the
 right way round, for rank3_gamestate_xg.py and rank5_openplay_xg.py.
 
 Each shot is [minute, side, xg, situation, own_goal, event]. `side` is 1 for
@@ -22,6 +23,11 @@ import numpy as np
 import harness as h
 
 X = json.load(open("data/raw/fotmob_match_extras.json", encoding="utf-8"))
+# The October dump stops at 168 of Eliteserien 2026's 240 matches; the rest come
+# from data/shots.json ([minute, side 0 = home, xg, goal, own goal], no situation).
+for _mid, _rows in json.load(open("data/shots.json", encoding="utf-8"))["matches"].items():
+    if _mid not in X:
+        X[_mid] = {"shots": [[mi, side, xg, None, own, "Goal" if goal else "Miss"] for mi, side, xg, goal, own in _rows]}
 MATCH = {m.match_id: m for m, _, _ in h.PLAYED}
 
 
@@ -83,21 +89,30 @@ def reweigh(weight, normalise: bool = True) -> dict:
         s = h.SHOTS[mid]
         ratio = [sums[side][1] / sums[side][0] if sums[side][0] > 0 else 1.0 for side in (True, False)]
         out[mid] = (s[0] * ratio[0] * norm, s[1] * ratio[1] * norm) + tuple(s[2:])
+        if len(s) >= 6:  # npxG (values 5 and 6, `model_xg`) scales with the xG it is part of
+            out[mid] = out[mid][:4] + (s[4] * ratio[0] * norm, s[5] * ratio[1] * norm) + tuple(s[6:])
     return out
 
 
 def signal_hook(table: dict):
-    """AttackDefence.observed with the xG signal from `table`; finishing and
-    keeping keep reading the stored values."""
+    """AttackDefence.observed with each side's shot signal scaled by the
+    ratio of `table`'s xG to the stored xG; finishing and keeping keep reading
+    the stored values. Goes through the shipped `observed` (model xG, xT, the
+    man advantage), so a table equal to SHOTS is the shipped model to the bit.
+    (Rebuilt December 2026: the old hand-written copy missed those terms.)"""
+    from elitetracker.model.attack_defence import AttackDefence
+
     def observed(ad, match):
-        goals = (float(match.home_goals), float(match.away_goals))
-        shots = ad.shots.get(match.match_id)
-        cfg = ad.config
-        if not shots or cfg.alpha == 0.0:
-            return goals[0], goals[1], cfg.k
-        sig = table.get(match.match_id, shots)
-        a = cfg.alpha
-        return (1 - a) * goals[0] + a * sig[0], (1 - a) * goals[1] + a * sig[1], cfg.k_shots or cfg.k
+        stored, new = ad.shots.get(match.match_id), table.get(match.match_id)
+        if not stored or new is None or tuple(new[:2]) == tuple(stored[:2]):
+            return AttackDefence.observed(ad, match)
+        ratio = [new[i] / stored[i] if stored[i] > 0 else 1.0 for i in (0, 1)]
+        shipped = AttackDefence.shot_signal
+        ad.shot_signal = lambda m: tuple(x * q for x, q in zip(shipped(ad, m), ratio))
+        try:
+            return AttackDefence.observed(ad, match)
+        finally:
+            del ad.shot_signal
     return observed
 
 

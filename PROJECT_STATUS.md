@@ -5628,3 +5628,27 @@ so the shipped knobs were swept instead: window 30 / 45 / 60 / 90 x weight 0.5 /
 The term earns its place (removing it is t +1.99). Window 45 is still best; a larger weight (the full
 retune's 1.0 lead) gains -0.00009 out of sample, t -0.67 overall and Brier t -0.97 on Eliteserien, short of
 the relaxed bar, and 2026 alone prefers 0.75. Longer windows only win on 2026's 240 matches. No change.
+
+**The late damper (Rank 3, game-state xG; `late_damper_2026.py`).** Shots at a margin of two or more goals
+from the 75th minute count x(1 - d) in the xG the Elo update and the goals model learn from (each side's
+stored xG and npxG scaled by its damped share, one constant keeping the corpus total). Eliteserien
+2020-2026, 1,680 matches with shots: the October dump (`data/raw/fotmob_match_extras.json`) stops at 168 of
+2026's 240, so `shots_local.py` now takes the other 72 from `data/shots.json` (1,674 of 1,680 give the
+final score). Two fixes to `shots_local.py` on the way, without which the grid did not run: its goals-model
+hook was a hand copy of `observed` that missed the man advantage, `model_xg` and xT (0.059 off the
+shipped model with no damper), and now goes through the shipped `observed`; and `reweigh` now scales npxG
+with xG (a damped side's penalty part went negative).
+
+| | before (elo-v15.0, 2020-2026 part-season) | now (v9.0, 2026 complete) |
+|---|---|---|
+| 0.5 from 75', two goals, shots matches | -0.00065 (t -1.35) | -0.00059 (t -1.15), Brier t -1.16, RPS t -1.26, halves t -1.51 / -0.20 |
+| the same, all matches 2016+ | | -0.00015 (t -0.94) |
+| walk-forward, planned grid (0.25 / 0.5) | -0.00042 (t -1.08), halves t -1.81 / -0.21 | -0.00035 (t -0.86), halves -1.77 / +0.05 |
+| walk-forward, strength, minute, margin free | +0.00012 (t +0.14) | +0.00046 (t +0.54), halves -1.21 / +1.38 |
+| walk-forward, strength only (75', two goals) | -0.00043 (t -0.55), second half +0.00041 | -0.00032 (t -0.40), second half +0.00071 |
+| 2026 alone, 0.5 from 75', two goals | | -0.00037 (t -0.26) |
+
+Two-goal margins help at every strength from 70' on; three-goal margins and from 60' do not, and 2026 alone
+is worse for every three-goal or 60' cell. The walk-forward picks drift to full strength (1.0) as the
+seasons add up, and the gain lives in 2020-2022: the second half is flat or positive in every family.
+Strict and relaxed fail; not shipped. The parsed field the pipeline would need is not worth building on this.
