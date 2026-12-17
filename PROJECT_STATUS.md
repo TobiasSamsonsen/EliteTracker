@@ -5587,3 +5587,24 @@ Picks: 0.25 in 2019, 0.20 in 2020-2023, 0.25 in 2024-2026. Before (2016-2025): w
 0.20 to 0.25. The frozen rule ("stays 0.20 unless 0.25 is better on both measures") holds on the means,
 both negative, but the walk-forward log loss is t -0.07 and the early half is positive, so the relaxed bar
 fails. `STRENGTH_SD` stays 0.20. Re-check on 2027.
+
+**Relegation and the rebound (frozen checks A and B; steps 9 and 10 of "Shocks, rebounds and a Markov
+chain over results", `markov_h_offseason.py`, `markov_i_relknob.py`, cache rebuilt on the final 2026).**
+
+- *A, relegated clubs' first OBOS-ligaen season.* Strømsgodset (level +3.17) residual +0.16, Haugesund
+  (+1.01) +0.47, Bryne (+0.02) -0.16; mean +0.160. Slope before 2026 +0.094 per sd (n 24; +0.091 on
+  23 November, the blend has moved since), pooled +0.079 (n 27). Three clubs: no test yet.
+- *B, the frozen rebound term on 2026.* 480 matches: log loss -0.00071 (t -0.56), Brier -0.00071 (t -0.78),
+  RPS -0.00031 (t -0.69), halves t -0.84 / +1.00. On 22 November (455 matches): -0.00084 (t -0.62). In
+  sample 2016+ -0.00054 (t -1.13; was -0.00053, t -1.10).
+- *Step 9, the rebound re-swept.* 231 cells, 85 % below zero; best in sample Elo-only, relegated clubs,
+  150 points: -0.00027 (t -2.11), halves t -1.56 / -1.44. Walk-forward, both models, all clubs: log loss
+  -0.00041 (t -0.96), Brier -0.00035 (t -1.14), RPS -0.00016 (t -1.11), halves t -0.67 / -0.70; xG matches
+  -0.00018 (t -0.40). Over every family: -0.00027 (t -0.56), halves -0.81 / +0.29. Relaxed bar: misses
+  by the log-loss t alone (-0.96 against -1). Still the one term here with the same sign in every cut.
+- *Step 10, the relegation knobs re-tuned.* 320 cells, 42 % below zero; best in sample (Elo 0.2 / 150,
+  goals 0.2) -0.00035 (t -1.02; was -0.00034, t -0.99). Walk-forward -0.00021 (t -0.60), halves
+  -1.03 / +0.40, xG matches +0.00014 (was +0.00026, t +0.49, on the wider grid). Picks settle on
+  (0.2, 150, 0.2-0.4) from 2020. The rebound on top of the re-tuned knobs, walk-forward: -0.00022 (t -0.72).
+
+Nothing ships. The rebound is closest; with 2027 it gets its first fully clean season (B is frozen).
