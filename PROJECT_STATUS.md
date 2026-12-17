@@ -5513,3 +5513,51 @@ Numbers: median rating Eliteserien 6.4 -> 6.5, OBOS-ligaen 5.7 -> 5.4; 8+ 566 ag
 ## Awarded results rated as played (2026-12-11): data fix, no version
 - Vålerenga - Kristiansund 2025 (`4695581`) ended 3-3 on the pitch and was awarded 3-0. The ratings read it as a 3-0 home win. Sandnes Ulf - Strømmen 2019 (`2948710`, OBOS-ligaen) was a walkover, awarded 0-3, and the ratings rated it as a match. Now `normalize.matches.AWARDED_ON_PITCH` holds the on-pitch score (or none, for a walkover). Elo (`career.replay`) and the goals model (`AttackDefence.observe`) read that score, or skip a walkover. The table, points and positional odds keep the official result.
 - Effect today: Elo Kristiansund +2.7, Vålerenga −2.6, Strømmen −0.4; every other club within ±0.2. Goals model, right after the match: Kristiansund attack 0.019 -> 0.032. By the end of 2026 the three goals sit in Kristiansund's finishing (−0.108 -> −0.048), so its attack is lower (0.044 -> −0.006) and attack plus finishing higher. Vålerenga's defence goes 0.004 -> 0.032. The ratings were reading a result that was not played, so this is a fix to the data and not a model change: no `MODEL_VERSION` bump.
+
+
+## 🧪 More calibration data: other leagues' xG seasons, or older Norwegian seasons? (October 2026) - measured, neither worth fetching
+
+The question: with every Norwegian xG season in hand, would the constants fit
+better on other leagues' xG seasons, or the non-xG parts on Eliteserien and
+OBOS-ligaen before 2015? Neither is on disk (the scraping rules forbid a
+speculative backfill), so `experiments/improvements/data_volume.py` measured,
+on elo-v16.0, what the 18 fitted constants gain from the data already here.
+
+**Learning curve.** Each knob over a grid, per-match log loss of the blend, cut
+into season-division blocks 2016-2026 (22; 11 with xG). A held-out block is
+scored with the value picked on m random other blocks; g(m) = g_inf + c / m
+fitted, so the shipped constants' estimation regret is about c / M and
+doubling the blocks is worth c / (2M). That assumes the new blocks behave like
+the old ones, so it is a ceiling for either source.
+
+| knob group | blocks | doubling the blocks is worth (per match, on those blocks) |
+|---|---|---|
+| xG-only knobs (modern K, xG alpha, xG margin, k_shots, xG weight, finishing, keeping) | 11 | -0.00030 (k_shots -0.00023 of it; the rest within ±0.00008) |
+| non-xG-only knobs (legacy K, goals-model k) | 11 | -0.00004 |
+| shared knobs (home ×2, draw, rho, regression ×2, value pull, spread, blend) | 22 | -0.00029 (AD spread -0.00014, AD home -0.00012) |
+
+The in-sample best value on all of 2016+ beats the shipped one by at most
+0.00031 for any knob (keeping weight), 0.00024 for Elo home, under 0.0002 for
+the rest: the constants already sit at the optimum on what we have.
+
+**Does older data help at all?** Walk-forward from 2019, each season scored
+with the value picked on its last 1 / 2 / 3 seasons or all since 2016, summed
+over the 18 knobs against the shipped values: +0.00143 for the last three,
++0.00183 for all. The full history is no better than the last three seasons
+(home advantage and value pull prefer the long window; spread, AD home and
+the regressions the short one). Seasons further back would carry the same drift.
+
+**Read.** Doubling the data, at best -0.0003 log loss overall (about 0.03 pp of
+"better than base rates"), and only if the new seasons behaved like Norway's
+2016-2026. Older Norwegian seasons: the only knobs they alone inform gain
+-0.00004; the legacy-era constants do not price a single 2026 match (modern
+config from 2022) and the 2014 seeds have washed out by 2016; the shared knobs
+show drift, not a shortage of data. Other leagues: only the xG-structural
+knobs could plausibly transfer (home advantage, draw rate and parity are
+league-specific), and those are worth -0.0003 on xG matches at most, mostly
+k_shots, the noisiest curve. For comparison, the data that moved the model fed
+the *ratings* per match: OBOS-ligaen xG, -0.0025 overall and -0.0133 on the
+matches it touched. The per-match candidates already logged are all measured
+(second xG provider, cup ties as rating updates, rest days, lineups), so the
+next data worth a scrape is new per-match information about these clubs, not
+more seasons for calibration.
