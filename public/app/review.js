@@ -1899,7 +1899,7 @@ function renderReview(report, body) {
         card.appendChild(el('div', 'review-race-stat__val', t('review.goldRace.leadVal', { n: d.lead_changes ?? 0 })));
         if (d.days_at_top?.length) {
           const topStr = d.days_at_top.slice(0, 3).map((x) => `${x.team} ${x.days}`).join(' · ');
-          card.appendChild(el('span', 'review-race-stat__sub', t('review.goldRace.daysAtTop', { list: topStr })));
+          card.appendChild(el('span', 'review-race-stat__sub', t('review.goldRace.daysAtTop', { list: topStr, n: d.matchdays ?? '–' })));
         }
         statsGrid.appendChild(card);
       }
@@ -1910,7 +1910,7 @@ function renderReview(report, body) {
           const tp = d.turning_point;
           const val = el('div', 'review-race-stat__val');
           if (tp.team_id) val.appendChild(reviewCrestImg(tp.team_id, tp.team, 'review-badge-crest'));
-          val.appendChild(el('span', '', `${tp.team} ${reviewFormatSigned(tp.delta_prob * 100, 1, lang)} %`));
+          val.appendChild(el('span', '', `${tp.team} ${reviewFormatSigned(tp.delta_prob * 100, 1, lang)}${lang === 'en' ? '' : ' '}pp`));
           card.appendChild(val);
         }
         card.appendChild(el('span', 'review-race-stat__sub', t('review.goldRace.swingSub', {
@@ -2023,7 +2023,7 @@ function renderReview(report, body) {
         const t2 = el('div', 'review-stat-tile');
         t2.append(
           el('span', 'review-stat-tile__label', t('review.streaks.unbeaten')),
-          el('b', 'review-stat-tile__val', `${d.unbeaten.length} ${t('review.players.apps')}`),
+          el('b', 'review-stat-tile__val', `${d.unbeaten.length} ${t('review.streaks.matches')}`),
           clubInline(d.unbeaten.team_id, d.unbeaten.team, 'review-stat-tile__sub review-club-inline')
         );
         g.appendChild(t2);
@@ -2604,7 +2604,7 @@ function renderReview(report, body) {
 
     if (slide.type === 'bottom') {
       container.appendChild(el('span', 'review-eyebrow review-beat-1', t('review.bottom.eyebrow')));
-      container.appendChild(el('h2', 'review-headline review-beat-1', t('review.bottom.title')));
+      container.appendChild(el('h2', 'review-headline review-beat-1', t(d.promoted?.length ? 'review.bottom.titleObos' : 'review.bottom.title')));
       if (d.great_escape) {
         const esc = el('div', 'review-stat-tile review-beat-2');
         esc.append(
@@ -2615,18 +2615,21 @@ function renderReview(report, body) {
         container.appendChild(esc);
       }
       const g = el('div', 'review-grid-2 review-beat-3');
-      for (const r of d.relegated || []) {
+      const addRow = (r, label) => {
         const tile = el('div', 'review-stat-tile');
-        tile.append(el('span', 'review-stat-tile__label', `#${r.position}`), clubInline(r.team_id, r.team, 'review-stat-tile__val review-club-inline'), el('span', 'review-stat-tile__sub', `${r.points} ${t('review.ptsShort')}`));
+        tile.append(el('span', 'review-stat-tile__label', `#${r.position} · ${label}`), clubInline(r.team_id, r.team, 'review-stat-tile__val review-club-inline'), el('span', 'review-stat-tile__sub', `${r.points} ${t('review.ptsShort')}`));
         g.appendChild(tile);
-      }
+      };
+      for (const r of d.promoted || []) addRow(r, t('review.bottom.promoted'));
+      if (d.playoff_spot) addRow(d.playoff_spot, t('review.bottom.playoff'));
+      for (const r of d.relegated || []) addRow(r, t('review.bottom.relegated'));
       container.appendChild(g);
       return;
     }
 
     if (slide.type === 'predict') {
       container.appendChild(el('span', 'review-eyebrow review-beat-1', 'EliteTracker Predict'));
-      container.appendChild(el('h2', 'review-headline review-beat-1', d ? t('review.predict.titleUser') : t('review.predict.pollTitle')));
+      container.appendChild(el('h2', 'review-headline review-beat-1', d ? t('review.predict.titleUser') : t('review.predict.pollTitle', { season: ld.next_season?.season ?? REVIEW_SEASON + 1 })));
       if (d) {
         const g = el('div', 'review-grid-2 review-beat-2');
         const t1 = el('div', 'review-stat-tile');
@@ -2644,13 +2647,21 @@ function renderReview(report, body) {
         });
         container.appendChild(btn);
       } else {
-        const top3 = Object.values(ld.clubs || {}).sort((a, b) => a.position - b.position).slice(0, 3);
+        const next = ld.next_season;
+        const nextSeason = next?.season ?? REVIEW_SEASON + 1;
+        const top3 = next?.favourites?.length
+          ? next.favourites
+          : Object.values(ld.clubs || {}).sort((a, b) => a.position - b.position).slice(0, 3);
+        if (next?.favourites?.length) {
+          container.appendChild(el('p', 'review-lead review-beat-2', t('review.predict.pollLead', { league: ld.meta.name })));
+        }
         const list = el('div', 'review-quiz-list review-beat-2');
         const fb = el('div', 'review-quiz-feedback');
+        const pickKey = `review.pick${nextSeason}.${activeLeague}`;
         let savedPick = null;
-        try { savedPick = localStorage.getItem(`review.pick2027.${activeLeague}`); } catch { /* ignore */ }
+        try { savedPick = localStorage.getItem(pickKey); } catch { /* ignore */ }
         if (savedPick) {
-          fb.textContent = t('review.predict.pollPicked', { team: savedPick });
+          fb.textContent = t('review.predict.pollPicked', { team: savedPick, season: nextSeason });
           fb.classList.add('is-visible');
         }
         for (const c of top3) {
@@ -2659,17 +2670,21 @@ function renderReview(report, body) {
           optBtn.append(reviewCrestImg(c.team_id, c.team), el('span', '', c.team));
           optBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            try { localStorage.setItem(`review.pick2027.${activeLeague}`, c.team); } catch { /* ignore */ }
+            try { localStorage.setItem(pickKey, c.team); } catch { /* ignore */ }
             for (const b of list.querySelectorAll('button')) b.classList.remove('is-correct');
             optBtn.classList.add('is-correct');
             reviewSfx('correct');
             backdrop?.burstConfetti([reviewAccentColor(c.team_id), '#f5c518', '#ffffff']);
-            fb.textContent = t('review.predict.pollPicked', { team: c.team });
+            fb.textContent = t('review.predict.pollPicked', { team: c.team, season: nextSeason });
             fb.classList.add('is-visible');
           });
           list.appendChild(optBtn);
         }
-        container.append(list, fb, el('div', 'review-predict-note review-beat-3', t('review.predict.soon')));
+        container.append(list, fb);
+        if (next?.pending?.length) {
+          container.appendChild(el('div', 'review-predict-note review-beat-3', t('review.predict.pollPending', { teams: next.pending.map((x) => x.team).join(', ') })));
+        }
+        container.appendChild(el('div', 'review-predict-note review-beat-3', t('review.predict.soon')));
       }
       return;
     }

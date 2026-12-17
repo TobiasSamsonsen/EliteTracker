@@ -459,7 +459,10 @@ def _build_league_review(
         # Lead changes & matchdays at #1
         leader_seq: list[str] = []
         days_at_top: dict[str, int] = {}
+        league_days = {str(m.get("date") or "") for m in results}
         for d in tl_dates_raw:
+            if d not in league_days:
+                continue
             rows = (timeline["dates"][d] or {}).get(slug) or []
             if rows:
                 top_entry = min(rows, key=lambda x: int(x[1]))
@@ -491,7 +494,7 @@ def _build_league_review(
                 "team_id": w_tid,
                 "team": names.get(w_tid, w_tid),
                 "points": int(table[0]["points"]),
-                "gd": int(table[0].get("gd", 0)),
+                "gd": int(table[0].get("goal_difference") or 0),
                 "min_prob": round(float(w_min_p), 4),
                 "min_prob_date": w_min_d,
             }
@@ -502,7 +505,7 @@ def _build_league_review(
                 "team_id": r_tid,
                 "team": names.get(r_tid, r_tid),
                 "points": int(table[1]["points"]),
-                "gd": int(table[1].get("gd", 0)),
+                "gd": int(table[1].get("goal_difference") or 0),
                 "peak_prob": round(float(r_max_p), 4),
                 "peak_prob_date": r_max_d,
             }
@@ -530,6 +533,7 @@ def _build_league_review(
             "series": series,
             "turning_point": best_swing,
             "lead_changes": max(0, len(leader_seq) - 1),
+            "matchdays": sum(1 for d in tl_dates_raw if d in league_days),
             "days_at_top": [
                 {"team_id": tid, "team": names.get(tid, tid), "days": cnt}
                 for tid, cnt in sorted(days_at_top.items(), key=lambda x: -x[1])[:3]
@@ -1353,11 +1357,16 @@ def _build_league_review(
         {"team_id": str(table[-3]["team_id"]), "team": names[str(table[-3]["team_id"])], "position": int(table[-3]["position"]), "points": int(table[-3].get("points") or 0)}
         if len(table) >= 3 else None
     )
+    # Promoted straight up: OBOS-ligaen's top two.
+    promoted = [
+        {"team_id": str(r["team_id"]), "team": names[str(r["team_id"])], "position": int(r["position"]), "points": int(r.get("points") or 0)}
+        for r in table[:2]
+    ] if slug == "obosligaen" and len(table) >= 2 else []
     great_escape = None
     if tl_dates_raw and len(table) >= 4:
-        safe_ids = {str(r["team_id"]) for r in table[:-2]}
+        # The 14th still has a play-off to survive, so it has not escaped.
         best_rel = 0.0
-        for row in table[:-2]:
+        for row in table[:-3]:
             tid = str(row["team_id"])
             pts = tl_by_team.get(tid) or []
             if not pts:
@@ -1378,6 +1387,7 @@ def _build_league_review(
     playoff_raw = body.get("relegation_playoff") or {}
     bottom = {
         "relegated": relegated,
+        "promoted": promoted,
         "playoff_spot": playoff_spot,
         "playoff_settled": bool(playoff_raw.get("settled")),
         "great_escape": great_escape,
@@ -1557,6 +1567,79 @@ def _build_league_review(
     }
 
 
+def _decided(stay: Any) -> bool:
+    return stay is not None and float(stay) in (0.0, 1.0)
+
+
+def _next_season_fields(report: dict[str, Any], leagues: dict[str, Any]) -> None:
+    """Attach `next_season` to each finished league: next season's favourites
+    by rating among the clubs sure to play in that division, after promotion
+    and relegation. Clubs whose play-off is still running are listed as
+    `pending` instead of guessed."""
+    es, obos = leagues.get("eliteserien"), leagues.get("obosligaen")
+    if not es or not obos or not (es["meta"]["finished"] and obos["meta"]["finished"]):
+        return
+    by_pos = {
+        slug: sorted(leagues[slug]["clubs"].values(), key=lambda c: c["position"])
+        for slug in ("eliteserien", "obosligaen")
+    }
+    tie = (report.get("eliteserien") or {}).get("relegation_playoff") or (report.get("obosligaen") or {}).get("relegation_playoff") or {}
+    pairs = tie.get("pairs") or []
+    survival = (report.get("obosligaen") or {}).get("relegation_playoff", {}).get("survival") or []
+    pending: set[str] = set()
+    up: set[str] = set()    # OBOS-ligaen clubs promoted through the play-off
+    down: set[str] = set()  # Eliteserien clubs relegated through it, OBOS-ligaen's through the survival tie
+    stays: set[str] = set()
+    if tie.get("settled") or (len(pairs) == 1 and _decided(pairs[0].get("stay"))):
+        for pair in pairs:
+            if float(pair["stay"]) == 1.0:
+                stays.add(str(pair["top"]))
+            else:
+                down.add(str(pair["top"]))
+                up.add(str(pair["bottom"]))
+    else:
+        pending |= {str(pair[k]) for pair in pairs for k in ("top", "bottom")}
+    for entry in survival:
+        tid = str(entry["team_id"])
+        if not _decided(entry.get("stay")):
+            pending.add(tid)
+        elif float(entry["stay"]) == 1.0:
+            stays.add(tid)
+        else:
+            down.add(tid)
+
+    es_rows, obos_rows = by_pos["eliteserien"], by_pos["obosligaen"]
+    es_ids = {c["team_id"] for c in es_rows}
+    obos_14 = obos_rows[13]["team_id"] if len(obos_rows) >= 14 else None
+    fields = {
+        "eliteserien": es_rows[:13]
+        + [c for c in es_rows[13:14] if c["team_id"] in stays]
+        + obos_rows[:2]
+        + [c for c in obos_rows[2:] if c["team_id"] in up],
+        "obosligaen": es_rows[14:]
+        + [c for c in es_rows[13:14] if c["team_id"] in down]
+        + [c for c in obos_rows[2:13] if c["team_id"] not in pending and c["team_id"] not in up]
+        + [c for c in obos_rows[13:14] if c["team_id"] in stays],
+    }
+    in_play = {c["team_id"]: c["team"] for rows in by_pos.values() for c in rows}
+    for slug, field in fields.items():
+        favourites = sorted(field, key=lambda c: -float(c.get("rating") or 0.0))[:3]
+        leagues[slug]["next_season"] = {
+            "season": int(leagues[slug]["meta"]["season"]) + 1,
+            "favourites": [
+                {"team_id": c["team_id"], "team": c["team"], "rating": c["rating"],
+                 "from": "eliteserien" if c["team_id"] in es_ids else "obosligaen"}
+                for c in favourites
+            ],
+            # Still playing for a place: only the ties that touch this division.
+            "pending": [
+                {"team_id": tid, "team": in_play[tid]}
+                for tid in sorted(pending, key=lambda t: in_play.get(t, t))
+                if tid in in_play and (slug == "obosligaen" or tid != obos_14)
+            ],
+        }
+
+
 def review_payload(out_dir: Path, season: int) -> dict[str, Any] | None:
     """Build the Season Review bundle for `season` from built files in `out_dir`."""
     report = _load_json(out_dir / f"report-{season}.json")
@@ -1604,6 +1687,7 @@ def review_payload(out_dir: Path, season: int) -> dict[str, Any] | None:
             )
     if not leagues:
         return None
+    _next_season_fields(report, leagues)
     return {"season": season, "leagues": leagues}
 
 
