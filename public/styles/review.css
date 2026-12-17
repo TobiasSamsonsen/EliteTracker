@@ -893,7 +893,12 @@ html.review-fullscreen-open body {
 
 .review-ref-grid .review-stat-tile {
   min-height: 146px;
-  justify-content: space-between;
+  justify-content: flex-start;
+}
+
+/* Meters sit on one line across the pair, whatever the names wrap to. */
+.review-ref-grid .review-meter {
+  margin-top: auto;
 }
 
 .review-luck-val {
@@ -2701,5 +2706,94 @@ html.review-fullscreen-open body {
   .review-progress__track.is-active .review-progress__fill {
     animation: none;
     transform: scaleX(1);
+  }
+}
+
+
+/* Award tabs: one row that scrolls, so a fifth award never sits alone below. */
+.review-tabs--scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+}
+
+.review-tabs--scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.review-tabs--scroll .review-tab {
+  flex: 1 0 auto;
+  white-space: nowrap;
+}
+
+/* Club standouts: the MVP card sizes to its content and keeps the largest name. */
+.review-holo-card--club {
+  min-height: 0;
+  padding-block: 20px;
+}
+
+.review-holo-card--club .review-headline {
+  min-height: 0;
+  font-size: clamp(1.4rem, 5vw, 1.8rem);
+}
+
+.review-club-player .review-stat-tile__val {
+  font-size: 1.05rem;
+}
+
+/* Home and away kings: name shrinks before the points do. */
+.review-streaks-king-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.review-streaks-king-pts {
+  flex: none;
+  color: var(--review-muted);
+}
+
+/* Up, out and down: names like Strømsgodset fit a half-width tile. */
+.review-bottom-grid .review-stat-tile__val {
+  font-size: 1.08rem;
+}
+
+.review-bottom-grid .review-stat-tile__val {
+  font-size: 1rem;
+  font-stretch: 100%;
+}
+
+.review-streaks-king-row {
+  font-size: 0.8rem;
+}
+
+/* The title race carries a five-club legend and four stat cards: they stay
+   compact so the last card clears the slide counter. */
+.review-race-legend {
+  gap: 4px 10px;
+}
+
+.review-race-stats {
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.review-race-stat {
+  padding: 7px 11px;
+  gap: 2px;
+}
+
+.review-race-stat__val {
+  font-size: 14px;
+  flex-wrap: nowrap;
+}
+
+/* Narrow phones: long club names (Strømsgodset) take Archivo's condensed width
+   rather than an ellipsis. */
+@media (max-width: 400px) {
+  .review-bottom-grid .review-stat-tile__val,
+  .review-streaks-king-name {
+    font-stretch: 80%;
   }
 }
