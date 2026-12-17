@@ -1136,10 +1136,10 @@ mapped), so no version bump.
       `fixtures/` (their digests change) and every season's `reveal/` docs once, static files included. Table
       picks are read back to fotmob's ids, old ones too (no 2026 table game was ever opened: Predict launched
       mid-season, so `locked_tables.json` does not exist). The git files stay keyed by fotmob's. No model number moves.
-- [ ] Around 2026-12-27, and only after the Predict switch above (Predict's crests and the match view's
-      crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
-      `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,
-      predict.js), and the file's handling in build_site and the server.
+- [x] The legacy id map removed (2026-12-17, ahead of the planned 2026-12-27): `legacy-ids.json` is no longer
+      written or served, and `migrateLegacyParams`, `legacyIds`/`publicTeamId` and their callers are gone. A link
+      shared before the switch with a numeric `?match=` or `?lock=` id no longer resolves. Ship it only after the
+      Predict switch above has run once in production (its reveal and fixture files must carry the new ids first).
 - [x] The `[latency]` lines of round 30 (2026-12-13, eight matches at 16:00 UTC; 238 `refresh.yml` runs from
       12:00 that day to 2026-12-15 read), then the prints removed (2026-12-17):
       - Results: all eight via PitchAPI in the first run after full time (18:00, +121 min; the 17:45 run, before

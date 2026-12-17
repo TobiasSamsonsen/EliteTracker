@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 from elitetracker.pipeline import NORMALIZED_DIR
-from elitetracker.public_ids import TEAM_SLUGS, id_map, legacy_payload, match_public_id, publish
+from elitetracker.public_ids import TEAM_SLUGS, id_map, match_public_id, publish
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -31,13 +31,6 @@ def test_publish_swaps_values_keys_and_tab_pairs_but_not_numbers():
     out = publish(payload, root)
     assert out == {"bodo-glimt": {"team_id": "bodo-glimt", "match_id": mapping[match], "pair": "bodo-glimt\tviking",
                                   "rating": 1706, "note": "8402x"}}
-
-
-def test_legacy_map_points_old_ids_at_new_ones():
-    legacy = legacy_payload(NORMALIZED_DIR)
-    assert legacy["teams"]["8402"] == "bodo-glimt"
-    old, new = next(iter(legacy["matches"].items()))
-    assert new == match_public_id(old)
 
 
 def _digit_strings(node, path=""):
