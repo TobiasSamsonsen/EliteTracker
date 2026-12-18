@@ -1151,6 +1151,15 @@ mapped), so no version bump.
       lineup players in `data/player_info.json` (`research pitchapi-players`; the refresh tops up new players; 6 are
       refused by PitchAPI with PLAN_UPGRADE_REQUIRED). Display only: no model number moves, so no version bump.
 
+**Adaptive refresh (December 2026, branch `feat/adaptive-refresh`):** round 30 of 2026 went from the final whistle to the
+site in 6.6 to 12.2 minutes (average 8.8): 6.0 of it was the wait for the next 15-minute ping, which always fell at
+kick-off +105 (before full time, +111 to +117) and +120. Now `refresh.yml` polls about once a minute in the full-time
+window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/operations.md, step 5).
+- [ ] Add the secrets `CRONJOB_API_KEY` and `CRONJOB_JOB_ID` (until then the fixed 15-minute schedule stays).
+- [ ] On the first 2027 matchdays: measure whistle to site again (FotMob's `halfs.gameEnded` against the deploy), and
+      PitchAPI's own delay from the polling runs' logs; check the PitchAPI daily quota against the polling.
+- [ ] The Predict job's own cron-job.org ping (every 30 minutes) could follow the same booking.
+
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.
        Flat surface (t=−0.24 at best β).  See "elo-v12 candidates" section.
