@@ -262,7 +262,7 @@ def apply_results(
                     away_id=m.away_id,
                 )
             )
-        elif not m.played and status == "not_started" and kickoff is not None:
+        elif not m.played and (status == "not_started" or status in OFF_STATUSES) and kickoff is not None:
             updated.append(
                 Match(
                     match_id=m.match_id,
@@ -1152,6 +1152,10 @@ def update_played_lineups(
 # clubs name theirs, about an hour before. The refresh runs every 15 minutes and asks again until kick-off,
 # so a late change replaces the first.
 CONFIRMED_AHEAD = timedelta(minutes=90)
+
+# Statuses of a match that will not finish today. Not seen in PitchAPI's data yet (2026 had no postponement
+# after the switch), so the set names the usual spellings; any of them stops the polling and the FotMob fallback.
+OFF_STATUSES = frozenset({"postponed", "cancelled", "canceled", "abandoned", "suspended", "interrupted", "delayed"})
 
 
 def parse_confirmed_lineup(data: dict[str, Any] | None) -> dict[str, Any] | None:

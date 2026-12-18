@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_matches
-from elitetracker.normalize.matches import NormalizationError, dump
+from elitetracker.normalize.matches import Match, NormalizationError, dump
 from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
@@ -46,7 +46,7 @@ from elitetracker.pipeline import (
 from elitetracker.sources import nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
-    SQUADS_PATH, update_squads, update_upcoming_referees, update_xg,
+    SQUADS_PATH, fetch_match_payload, parse_match_xi, update_squads, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -68,6 +68,14 @@ STALE_CHECK_HOURS = (6, 18)          # UTC, in the first quarter of the hour
 # A result PitchAPI has not marked finished this soon after kick-off is most likely still being played: the
 # run polls PitchAPI about once a minute then (refresh_schedule.py), and must not ask fotmob every time.
 PITCH_FALLBACK_AFTER = timedelta(minutes=130)
+# The run booked just before kick-off asks fotmob for an XI PitchAPI has not confirmed (refresh_schedule.py).
+FOTMOB_XI_BEFORE = timedelta(minutes=12)
+
+
+def _fixture_check_due(now: datetime) -> bool:
+    """Twice a day every league's file is fetched whatever the guard says, so a fixture moved or added
+    without a result due reaches the data (the schedule books a run at these times)."""
+    return now.hour in STALE_CHECK_HOURS and now.minute < 15
 
 
 def _result_due(kickoff: datetime, now: datetime) -> bool:
@@ -91,9 +99,39 @@ def _needs_refresh(slug: str, season: int, root: Path, now: datetime | None = No
     except (json.JSONDecodeError, ValueError, TypeError):
         return True  # corrupted or unreadable -- refetch
     now = now or datetime.now(timezone.utc)
-    return any(not m.played and m.kickoff_utc is not None
-               and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
-               for m in matches)
+    return _fixture_check_due(now) or any(
+        not m.played and m.kickoff_utc is not None
+        and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
+        for m in matches)
+
+
+def _played_count(path: Path) -> int:
+    try:
+        return sum(1 for m in load_matches(path) if m.played)
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, TypeError):
+        return 0
+
+
+def _kickoffs(path: Path) -> dict[str, str | None]:
+    try:
+        return {m.match_id: m.kickoff_utc for m in load_matches(path) if not m.played}
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, TypeError):
+        return {}
+
+
+def drop_moved_xis(path: Path, moved: Iterable[str]) -> int:
+    """A confirmed XI belongs to the kick-off it was named for: when the match moves, it goes."""
+    moved = set(moved)
+    if not moved or not path.exists():
+        return 0
+    data = pitchapi.load_lineups(path)
+    gone = [mid for mid in moved if mid in data["matches"]]
+    for mid in gone:
+        del data["matches"][mid]
+    if gone:
+        pitchapi.save_lineups(data, path)
+        print(f"confirmed XIs dropped for moved match(es): {', '.join(sorted(gone))}")
+    return len(gone)
 
 
 def refresh_matches(
@@ -106,7 +144,9 @@ def refresh_matches(
     today: date | None = None,
     pitch_fetch: Callable[[int], list[dict[str, Any]]] | None = None,
     use_pitchapi: bool | None = None,
-) -> None:
+    fotmob_fallback: bool = True,
+    off_out: set[str] | None = None,
+) -> int:
     """Refetch and rewrite the match files for every requested league.
 
     Each league is fetched, normalized and validated in turn; a payload that
@@ -117,17 +157,19 @@ def refresh_matches(
     For Eliteserien, when a normalized schedule already exists and PitchAPI is
     configured (``PITCH_API_KEY``), PitchAPI is queried first and FotMob is
     only called if PitchAPI errors, misses an overdue result, or fails validation.
+
+    Eliteserien is read from PitchAPI on every run (one request), so a moved kick-off is seen at once; fotmob
+    is still asked only when a result is due. ``fotmob_fallback`` False (the polling runs) never asks fotmob
+    for Eliteserien. A confirmed XI of a match whose kick-off moved is dropped. Returns the results added.
     """
     season = season or current_season(root)
     root = Path(root)
     now = datetime.now(timezone.utc)
+    new_results = 0
+    moved: set[str] = set()
 
     for slug in leagues or sorted(LEAGUES):
         lg = LEAGUES[slug]
-        if refresh_guard and not _needs_refresh(slug, season, root):
-            print(f"{lg.name} {season}: no finished matches to pick up, skipping")
-            continue
-
         path = root / f"{slug}_{season}_matches.json"
         key = pitchapi.api_key() if (pitch_fetch is None and use_pitchapi is not False) else None
         try_pitch = (
@@ -135,6 +177,12 @@ def refresh_matches(
             and path.exists()
             and (pitch_fetch is not None or (use_pitchapi is not False and fetch is fetch_matches and key is not None))
         )
+        due = not refresh_guard or _needs_refresh(slug, season, root)
+        if not due and not try_pitch:
+            print(f"{lg.name} {season}: no finished matches to pick up, skipping")
+            continue
+        before = _kickoffs(path)
+        played_before = _played_count(path)
         prev_played_ids: set[str] | None = None
         if try_pitch:
             try:
@@ -146,8 +194,13 @@ def refresh_matches(
                     and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
                 )
                 updated, newly_finished, missing_overdue = pitchapi.apply_results(existing, raw_pitch, is_overdue=overdue_fn)
-                missing_overdue = [m for m in missing_overdue
-                                   if now - datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")) >= PITCH_FALLBACK_AFTER]
+                off = _off_ids(existing, raw_pitch)
+                if off_out is not None:
+                    off_out |= off
+                missing_overdue = [m for m in missing_overdue if m.match_id not in off
+                                   and now - datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")) >= PITCH_FALLBACK_AFTER]
+                if missing_overdue and not (due and fotmob_fallback):
+                    missing_overdue = []            # nothing due, or a polling run: wait for PitchAPI
                 if missing_overdue:
                     print(f"{lg.name} {season}: PitchAPI missing {len(missing_overdue)} overdue result(s), falling back to fotmob")
                 else:
@@ -167,10 +220,15 @@ def refresh_matches(
                             f"{lg.name} {season}: {len(updated)} matches "
                             f"({len(played)} played, {len(updated) - len(played)} upcoming){last} (via PitchAPI)"
                         )
+                        new_results += len(played) - played_before
+                        moved |= _moved(before, updated)
                         continue
                     print(f"{lg.name} {season}: PitchAPI payload failed validation, falling back to fotmob")
             except (FetchError, ValueError, TypeError, json.JSONDecodeError) as exc:
                 print(f"{lg.name} {season}: PitchAPI failed ({exc}), falling back to fotmob")
+        if try_pitch and not (due and fotmob_fallback):
+            print(f"{lg.name} {season}: fotmob not asked (no result due, or a polling run)")
+            continue
 
         matches = normalize_matches(fetch(slug, season))
         report = validate(matches, expected_teams=lg.team_count, today=today)
@@ -194,6 +252,84 @@ def refresh_matches(
             f"{lg.name} {season}: {len(matches)} matches "
             f"({len(played)} played, {len(matches) - len(played)} upcoming){last}"
         )
+        new_results += len(played) - played_before
+        moved |= _moved(before, matches)
+    drop_moved_xis(root.parent / CONFIRMED_LINEUPS_PATH.name, moved)
+    return max(new_results, 0)
+
+
+def _moved(before: dict[str, str | None], matches: Iterable[Match]) -> set[str]:
+    return {m.match_id for m in matches
+            if not m.played and before.get(m.match_id) and m.kickoff_utc and before[m.match_id] != m.kickoff_utc}
+
+
+def _off_ids(existing: Iterable[Match], raw_pitch: list[dict[str, Any]]) -> set[str]:
+    """The matches PitchAPI says will not finish today (postponed, abandoned, ...)."""
+    idx = pitchapi.match_index(raw_pitch)
+    s_idx = {(pitchapi._stem(h), pitchapi._stem(a)): pm for (h, a), pm in idx.items()}
+    off = set()
+    for m in existing:
+        pm = pitchapi.find_pitch_match(m, idx, s_idx)
+        if pm is not None and str(pm.get("status") or "").lower() in pitchapi.OFF_STATUSES:
+            off.add(m.match_id)
+    return off
+
+
+def map_xi(xi: dict[str, Any], match: Match, played: dict[str, Any], played_matches: Iterable[Match]) -> dict[str, Any]:
+    """A fotmob XI with each player under PitchAPI's id, as the model knows him from the club's played
+    lineups: by folded name, else a unique surname; a player PitchAPI has never listed keeps fotmob's id."""
+    from elitetracker.model.squad_depth import fold_name
+
+    sides = {}
+    for m in played_matches:
+        if m.match_id in played:
+            for side, team in (("home", m.home_id), ("away", m.away_id)):
+                for row in (played[m.match_id].get(side) or {}).get("starters") or []:
+                    sides.setdefault(team, {})[fold_name(row[1])] = row[0]
+    out = {}
+    for side, team in (("home", match.home_id), ("away", match.away_id)):
+        known = sides.get(team, {})
+        surnames: dict[str, list[str]] = {}
+        for name, pid in known.items():
+            surnames.setdefault(name.split(" ")[-1], []).append(pid)
+        rows = []
+        for fid, name, pos, shirt in xi[side]["starters"]:
+            folded = fold_name(name)
+            pid = known.get(folded)
+            if pid is None and len(surnames.get(folded.split(" ")[-1], [])) == 1:
+                pid = surnames[folded.split(" ")[-1]][0]
+            rows.append([pid or f"fotmob:{fid}", name, pos, shirt])
+        out[side] = {"formation": xi[side].get("formation"), "starters": rows}
+    return out
+
+
+def update_fotmob_xis(matches: list[Match], path: Path, played_path: Path, *, now: datetime | None = None,
+                      fetch: Callable[[str], dict[str, Any]] = fetch_match_payload) -> int:
+    """The last run before kick-off: an XI PitchAPI has not confirmed, from the match page on fotmob (one
+    request a match, only inside FOTMOB_XI_BEFORE). Returns how many were recorded."""
+    now = now or datetime.now(timezone.utc)
+    data = pitchapi.load_lineups(path)
+    due = [m for m in matches if not m.played and m.kickoff_utc and m.match_id not in data["matches"]
+           and timedelta(0) <= datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")) - now <= FOTMOB_XI_BEFORE]
+    if not due:
+        return 0
+    played = pitchapi.load_lineups(played_path).get("matches", {})
+    added = 0
+    for m in due:
+        try:
+            xi = parse_match_xi(fetch(m.match_id))
+        except (FetchError, OSError, ValueError) as exc:
+            print(f"  fotmob XI for {m.match_id} skipped: {exc}")
+            continue
+        if xi is None:
+            print(f"  fotmob XI for {m.match_id}: not confirmed yet")
+            continue
+        data["matches"][m.match_id] = {**map_xi(xi, m, played, matches), "source": "fotmob",
+                                       "checked": now.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        added += 1
+    if added:
+        pitchapi.save_lineups(data, path)
+    return added
 
 
 def refresh_uefa_rank(
@@ -315,7 +451,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="fetch even if no matches appear to have finished")
     parser.add_argument("--obos-xg", action="store_true",
                         help="fetch OBOS xG even in CI (only useful where Sofascore serves this network)")
+    parser.add_argument("--results-only", action="store_true",
+                        help="the polling runs: results only, Eliteserien from PitchAPI alone; exit 0 when one "
+                             "landed, 1 when none, 2 when no match in its full-time window is still being played")
     args = parser.parse_args(argv)
+    if args.results_only:
+        return _results_only(args.root, args.season)
     refresh_matches(args.root, season=args.season, refresh_guard=not args.force)
     refresh_uefa_rank(args.root, args.season)
     refresh_playoffs(args.root, args.season)
@@ -369,6 +510,10 @@ def main(argv: list[str] | None = None) -> int:
     confirmed = update_confirmed_lineups(eliteserien, season, args.root.parent / CONFIRMED_LINEUPS_PATH.name)
     if confirmed:
         print(f"PitchAPI confirmed lineups: {confirmed} match(es)")
+    fotmob_xis = update_fotmob_xis(eliteserien, args.root.parent / CONFIRMED_LINEUPS_PATH.name,
+                                   args.root.parent / LINEUPS_PATH.name)
+    if fotmob_xis:
+        print(f"fotmob confirmed lineups: {fotmob_xis} match(es) PitchAPI had not confirmed")
     # Goal order and cards for OBOS-ligaen's newly played matches (display only:
     # the excitement scoring of matches without shot data), one match page each.
     try:
@@ -434,6 +579,19 @@ def main(argv: list[str] | None = None) -> int:
     if added:
         print(f"xG: {added} new match(es) recorded")
     return 0
+
+
+def _results_only(root: Path, season: int | None) -> int:
+    from elitetracker import refresh_schedule
+
+    off: set[str] = set()
+    added = refresh_matches(root, season=season, fotmob_fallback=False, off_out=off)
+    if added:
+        return 0
+    season = season or current_season(root)
+    matches = [m for slug in sorted(LEAGUES) if (root / f"{slug}_{season}_matches.json").exists()
+               for m in load_matches(root / f"{slug}_{season}_matches.json")]
+    return 1 if refresh_schedule.polling_due(matches, datetime.now(timezone.utc), off=off) else 2
 
 
 if __name__ == "__main__":
