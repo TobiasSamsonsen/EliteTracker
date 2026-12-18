@@ -1155,7 +1155,9 @@ CONFIRMED_AHEAD = timedelta(minutes=90)
 
 # Statuses of a match that will not finish today. Not seen in PitchAPI's data yet (2026 had no postponement
 # after the switch), so the set names the usual spellings; any of them stops the polling and the FotMob fallback.
-OFF_STATUSES = frozenset({"postponed", "cancelled", "canceled", "abandoned", "suspended", "interrupted", "delayed"})
+# A match paused or delayed (pyro, a protest) still finishes today, so "interrupted", "suspended" and "delayed"
+# are not in it: it is polled on.
+OFF_STATUSES = frozenset({"postponed", "cancelled", "canceled", "abandoned"})
 
 
 def parse_confirmed_lineup(data: dict[str, Any] | None) -> dict[str, Any] | None:

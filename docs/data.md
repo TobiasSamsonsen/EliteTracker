@@ -79,6 +79,10 @@ onto paid APIs and break the site. So:
   jittered 4-8 s apart, the round ending at the first 403 or 429. PitchAPI has no
   squad, injury or transfer endpoint, and NIFS gives the squad but injuries only
   as live-commentary prose, so fotmob is the one source for both.
+  The confirmed XIs (`refresh.update_fotmob_xis`), asked for in December 2026, are the fourth: one match page
+  per Eliteserien match whose XI PitchAPI has not confirmed, only in the run booked five minutes before
+  kick-off (inside `FOTMOB_XI_BEFORE`), once a match; a failed fetch is skipped. PitchAPI confirmed only four
+  of eight XIs before round 30's kick-off in 2026.
 - Never re-scrape past seasons in bulk from tests, CI or model sweeps, and
   never loop over extra endpoints (no Sofascore for Eliteserien, no extra
   fotmob endpoints).

@@ -487,10 +487,10 @@ _SQUAD_LINES = {"keepers": "gk", "defenders": "def", "midfielders": "mid", "atta
 def parse_match_xi(payload: dict[str, Any] | None) -> dict[str, Any] | None:
     """The two XIs on a fotmob match page before kick-off, as ``{home, away}`` with ``formation`` and
     ``starters`` (``[fotmob id, name, position id, shirt]``; fotmob numbers positions as PitchAPI does), or
-    None while fotmob shows a predicted lineup or either side lacks eleven placed starters. The "predicted"
-    spelling is fotmob's for a played match's absent lineup; checked against a live page only after kick-off."""
+    None unless fotmob calls the lineup ``standard`` (a played match's page does; any other label, a predicted
+    one included, stores nothing) and each side has eleven placed starters."""
     lineup = ((payload or {}).get("content") or {}).get("lineup") or {}
-    if not lineup or str(lineup.get("lineupType") or "").lower() == "predicted":
+    if str(lineup.get("lineupType") or "").lower() != "standard":
         return None
     out: dict[str, Any] = {}
     for side, key in (("home", "homeTeam"), ("away", "awayTeam")):

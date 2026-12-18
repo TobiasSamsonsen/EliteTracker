@@ -482,6 +482,44 @@ class TestKickoffsPostponementsAndPolling:
                                fotmob_fallback=False, today=datetime.now(timezone.utc).date(), pitch_fetch=lambda season: done) == 1
 
 
+    def test_a_polling_run_asks_fotmob_when_pitchapi_is_down(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=110)
+        self._seed(root, kickoff)
+        asked = []
+
+        def down(season):
+            raise FetchError("PitchAPI down")
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fotmob_fallback=False, today=TODAY,
+                        fetch=lambda *a, **k: asked.append(1) or raw_payload({f"{i:04d}" for i in range(1, 240)}),
+                        pitch_fetch=down)
+        assert asked == [1]
+
+    def test_a_paused_match_is_not_postponed(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=110)
+        last = self._seed(root, kickoff)
+        off: set = set()
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob, off_out=off,
+                        fotmob_fallback=False, today=TODAY,
+                        pitch_fetch=lambda season: self._pitch(last, "interrupted", kickoff))
+        assert off == set()
+
+    def test_the_same_pitchapi_list_twice_changes_nothing(self, tmp_path):
+        root = tmp_path / "normalized"
+        planned = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+        last = self._seed(root, planned)
+        rows = self._pitch(last, "not_started", planned)
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                        pitch_fetch=lambda season: rows, today=TODAY)
+        (tmp_path / "lineups_confirmed.json").write_text(json.dumps({"matches": {"0240": {"home": {}}}, "none": []}))
+        first = (root / "eliteserien_2026_matches.json").read_text(encoding="utf-8")
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                        pitch_fetch=lambda season: rows, today=TODAY)
+        assert (root / "eliteserien_2026_matches.json").read_text(encoding="utf-8") == first
+        assert "0240" in json.loads((tmp_path / "lineups_confirmed.json").read_text())["matches"]
+
+
 def test_fotmob_names_the_xi_pitchapi_has_not_confirmed(tmp_path):
     from elitetracker.normalize.matches import Match
 
