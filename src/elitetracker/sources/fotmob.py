@@ -484,6 +484,25 @@ SQUAD_RECHECK = timedelta(hours=20)
 _SQUAD_LINES = {"keepers": "gk", "defenders": "def", "midfielders": "mid", "attackers": "fwd"}
 
 
+def parse_match_xi(payload: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The two XIs on a fotmob match page before kick-off, as ``{home, away}`` with ``formation`` and
+    ``starters`` (``[fotmob id, name, position id, shirt]``; fotmob numbers positions as PitchAPI does), or
+    None unless fotmob calls the lineup ``standard`` (a played match's page does; any other label, a predicted
+    one included, stores nothing) and each side has eleven placed starters."""
+    lineup = ((payload or {}).get("content") or {}).get("lineup") or {}
+    if str(lineup.get("lineupType") or "").lower() != "standard":
+        return None
+    out: dict[str, Any] = {}
+    for side, key in (("home", "homeTeam"), ("away", "awayTeam")):
+        team = lineup.get(key) or {}
+        starters = [[p.get("id"), p.get("name"), p.get("positionId"), str(p.get("shirtNumber") or "")]
+                    for p in team.get("starters") or [] if isinstance(p, dict)]
+        if len(starters) != 11 or not all(r[0] and isinstance(r[2], int) for r in starters):
+            return None
+        out[side] = {"formation": team.get("formation"), "starters": starters}
+    return out
+
+
 def parse_team_squad(props: dict[str, Any]) -> list[list[Any]] | None:
     """The squad on a fotmob team page as ``[name, shirt, line, injury, positions, value, age]`` rows:
     line ``gk``, ``def``, ``mid`` or ``fwd`` from fotmob's groups (the coach left out), injury ``None``

@@ -321,7 +321,9 @@ def test_a_played_match_or_a_missing_file_is_decided_as_before(tmp_path):
     kickoff = datetime(2026, 11, 28, 15, 0, tzinfo=timezone.utc)
     assert refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff)           # no file yet
     _league_file(tmp_path, kickoff, played=True)
-    assert not refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff + timedelta(hours=3))
+    assert not refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff + timedelta(hours=4))
+    # twice a day every league's fixtures are fetched, so a moved or added match is seen without a result due
+    assert refresh._needs_refresh("eliteserien", 2026, tmp_path, kickoff + timedelta(hours=3))
 
 
 class TestPitchApiPrimaryAndFallback:
@@ -421,3 +423,170 @@ class TestPitchApiPrimaryAndFallback:
         )
         assert fotmob_calls == []
 
+
+
+class TestKickoffsPostponementsAndPolling:
+    """Eliteserien is read from PitchAPI on every run; fotmob only when a result is due and not polling."""
+
+    def _seed(self, root, kickoff):
+        """A season played but for its last match (0240), kicking off at `kickoff`."""
+        root.mkdir()
+        refresh_matches(root, season=2026, leagues=["eliteserien"], refresh_guard=False,
+                        fetch=lambda *a, **k: raw_payload({f"{i:04d}" for i in range(1, 240)}), today=TODAY)
+        path = root / "eliteserien_2026_matches.json"
+        records = json.loads(path.read_text(encoding="utf-8"))
+        last = next(r for r in records if r["match_id"] == "0240")
+        last["kickoff_utc"] = kickoff.strftime("%Y-%m-%dT%H:%M:%SZ")
+        last["date"] = kickoff.date().isoformat()
+        path.write_text(json.dumps(records), encoding="utf-8")
+        return last
+
+    def _pitch(self, last, status, kickoff):
+        return [{"id": "m_last", "status": status, "time_utc": kickoff.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                 "home_team": {"name": last["home"]}, "away_team": {"name": last["away"]}}]
+
+    def _no_fotmob(self, *a, **k):
+        raise AssertionError("fotmob asked")
+
+    def test_a_kick_off_moved_earlier_is_seen_with_nothing_due_and_its_xi_dropped(self, tmp_path):
+        root = tmp_path / "normalized"
+        planned = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+        last = self._seed(root, planned)
+        (tmp_path / "lineups_confirmed.json").write_text(json.dumps({"matches": {"0240": {"home": {}}}, "none": []}))
+        moved = planned - timedelta(days=1)
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                        pitch_fetch=lambda season: self._pitch(last, "not_started", moved), today=TODAY)
+        records = json.loads((root / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
+        assert next(r for r in records if r["match_id"] == "0240")["kickoff_utc"] == moved.strftime("%Y-%m-%dT%H:%M:%SZ")
+        assert json.loads((tmp_path / "lineups_confirmed.json").read_text())["matches"] == {}
+
+    def test_a_postponed_match_sends_nobody_to_fotmob(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=140)
+        last = self._seed(root, kickoff)
+        off: set = set()
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob, off_out=off,
+                        pitch_fetch=lambda season: self._pitch(last, "postponed", kickoff), today=TODAY)
+        assert off == {"0240"}
+
+    def test_a_polling_run_waits_for_pitchapi(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=140)
+        last = self._seed(root, kickoff)
+        added = refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                                fotmob_fallback=False, today=TODAY,
+                                pitch_fetch=lambda season: self._pitch(last, "in_progress", kickoff))
+        assert added == 0
+        done = [{**self._pitch(last, "finished", kickoff)[0], "score_home": 2, "score_away": 0}]
+        assert refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                               fotmob_fallback=False, today=datetime.now(timezone.utc).date(), pitch_fetch=lambda season: done) == 1
+
+
+    def test_a_polling_run_asks_fotmob_when_pitchapi_is_down(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=110)
+        self._seed(root, kickoff)
+        asked = []
+
+        def down(season):
+            raise FetchError("PitchAPI down")
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fotmob_fallback=False, today=TODAY,
+                        fetch=lambda *a, **k: asked.append(1) or raw_payload({f"{i:04d}" for i in range(1, 240)}),
+                        pitch_fetch=down)
+        assert asked == [1]
+
+    def test_a_paused_match_is_not_postponed(self, tmp_path):
+        root = tmp_path / "normalized"
+        kickoff = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=110)
+        last = self._seed(root, kickoff)
+        off: set = set()
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob, off_out=off,
+                        fotmob_fallback=False, today=TODAY,
+                        pitch_fetch=lambda season: self._pitch(last, "interrupted", kickoff))
+        assert off == set()
+
+    def test_the_same_pitchapi_list_twice_changes_nothing(self, tmp_path):
+        root = tmp_path / "normalized"
+        planned = datetime.now(timezone.utc).replace(microsecond=0) + timedelta(days=3)
+        last = self._seed(root, planned)
+        rows = self._pitch(last, "not_started", planned)
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                        pitch_fetch=lambda season: rows, today=TODAY)
+        (tmp_path / "lineups_confirmed.json").write_text(json.dumps({"matches": {"0240": {"home": {}}}, "none": []}))
+        first = (root / "eliteserien_2026_matches.json").read_text(encoding="utf-8")
+        refresh_matches(root, season=2026, leagues=["eliteserien"], fetch=self._no_fotmob,
+                        pitch_fetch=lambda season: rows, today=TODAY)
+        assert (root / "eliteserien_2026_matches.json").read_text(encoding="utf-8") == first
+        assert "0240" in json.loads((tmp_path / "lineups_confirmed.json").read_text())["matches"]
+
+
+def test_fotmob_names_the_xi_pitchapi_has_not_confirmed(tmp_path):
+    from elitetracker.normalize.matches import Match
+
+    now = datetime(2027, 4, 4, 15, 52, tzinfo=timezone.utc)
+    upcoming = Match(match_id="9", date="2027-04-04", time="18:00", home="Viking", away="Brann", home_goals=None,
+                     away_goals=None, played=False, kickoff_utc="2027-04-04T16:00:00Z", round=2,
+                     home_id="8478", away_id="8468")
+    before = Match(match_id="8", date="2027-03-30", time="18:00", home="Viking", away="Brann", home_goals=1,
+                   away_goals=0, played=True, kickoff_utc="2027-03-30T16:00:00Z", round=1,
+                   home_id="8478", away_id="8468")
+    played = {"matches": {"8": {"home": {"starters": [["p_ost", "Arild Østbø", 11, "1"]]},
+                                "away": {"starters": [["p_kn", "Mathias Knudsen", 11, "1"]]}}}, "none": []}
+    (tmp_path / "lineups.json").write_text(json.dumps(played), encoding="utf-8")
+
+    def side(keeper):
+        return {"formation": "4-3-3", "starters": [{"id": 100 + i, "name": keeper if i == 0 else f"New Player {i}",
+                                                     "positionId": 11 if i == 0 else 30 + i, "shirtNumber": str(i + 1)}
+                                                    for i in range(11)]}
+    page = {"content": {"lineup": {"lineupType": "standard", "homeTeam": side("Arild Ostbo"), "awayTeam": side("M. Knudsen")}}}
+    path = tmp_path / "lineups_confirmed.json"
+    assert refresh.update_fotmob_xis([upcoming, before], path, tmp_path / "lineups.json", now=now,
+                                     fetch=lambda mid: page) == 1
+    stored = json.loads(path.read_text(encoding="utf-8"))["matches"]["9"]
+    assert stored["source"] == "fotmob"
+    assert stored["home"]["starters"][0][0] == "p_ost"            # the model's player, by folded name
+    assert stored["away"]["starters"][0][0] == "p_kn"             # by a surname unique in the club
+    assert stored["home"]["starters"][1][0] == "fotmob:101"       # never listed by PitchAPI
+    # predicted, or outside the last twelve minutes: nothing asked or stored
+    assert refresh.update_fotmob_xis([upcoming], tmp_path / "other.json", tmp_path / "lineups.json",
+                                     now=now - timedelta(minutes=30), fetch=lambda mid: 1 / 0) == 0
+    predicted = {"content": {"lineup": {**page["content"]["lineup"], "lineupType": "predicted"}}}
+    assert refresh.update_fotmob_xis([upcoming], tmp_path / "other.json", tmp_path / "lineups.json", now=now,
+                                     fetch=lambda mid: predicted) == 0
+
+
+def _obos_file(tmp_path, kickoff):
+    record = {"match_id": "7", "date": kickoff.date().isoformat(), "time": "12:00", "home": "A", "away": "B",
+              "home_goals": None, "away_goals": None, "played": False,
+              "kickoff_utc": kickoff.isoformat().replace("+00:00", "Z"), "round": 1, "home_id": "a", "away_id": "b"}
+    (tmp_path / "obosligaen_2026_matches.json").write_text(json.dumps([record]), encoding="utf-8")
+
+
+def test_obos_is_asked_at_four_minutes_in_its_full_time_window(tmp_path, monkeypatch):
+    """Polls every 35 seconds from +100 to +150 ask fotmob for OBOS four times: +114, +117, +120, +130."""
+    kickoff = datetime(2027, 4, 4, 13, 0, tzinfo=timezone.utc)
+    _obos_file(tmp_path, kickoff)
+    state = tmp_path / "probes.json"
+    monkeypatch.setenv("OBOS_PROBE_STATE", str(state))
+    asked = []
+    now = kickoff + timedelta(minutes=100)
+    while now < kickoff + timedelta(minutes=150):
+        if refresh._needs_refresh("obosligaen", 2026, tmp_path, now, fixture_check=False):
+            asked.append(round((now - kickoff).total_seconds() / 60, 1))
+            _, taken = refresh._probe_state()
+            matches = refresh.load_matches(tmp_path / "obosligaen_2026_matches.json")
+            state.write_text(json.dumps(sorted(taken | refresh._due_probes(matches, now))))
+        now += timedelta(seconds=35)
+    assert [int(m) for m in asked] == [114, 117, 120, 130]
+    assert all(m - int(m) < 0.6 for m in asked)                       # within 35 seconds of each minute
+
+
+def test_obos_late_and_long_overdue(tmp_path, monkeypatch):
+    monkeypatch.delenv("OBOS_PROBE_STATE", raising=False)
+    kickoff = datetime(2027, 4, 4, 13, 0, tzinfo=timezone.utc)
+    _obos_file(tmp_path, kickoff)
+    asked = lambda minutes: refresh._needs_refresh("obosligaen", 2026, tmp_path, kickoff + timedelta(minutes=minutes),  # noqa: E731
+                                                   fixture_check=False)
+    assert not asked(100) and not asked(140) and asked(190) and not asked(200) and asked(250)
+    assert refresh._needs_refresh("obosligaen", 2026, tmp_path, datetime(2027, 4, 5, 6, 5, tzinfo=timezone.utc),
+                                  fixture_check=False)                 # 17 hours on, at the 06 UTC check

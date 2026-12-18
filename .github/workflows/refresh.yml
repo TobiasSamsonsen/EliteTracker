@@ -55,6 +55,7 @@ jobs:
         env:
           PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
           PAT: ${{ secrets.REFRESH_PAT }}
+          OBOS_PROBE_STATE: ${{ runner.temp }}/obos_probes.json   # the OBOS pages this run has asked for
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -77,15 +78,26 @@ jobs:
             done
             return 1
           }
-          # Each result is pushed as it lands (each push deploys). The loop ends when no match is left in
-          # its full-time window, or after 13 minutes; the booking below then starts the next run at once.
+          # One full refresh, then, while an Eliteserien match is in its full-time window, a results-only poll
+          # (one PitchAPI request; fotmob for OBOS only at its four fixed minutes) about every 30 seconds; a result
+          # that lands gets the full refresh (its xG, lineups, extras) and is pushed at once (each push
+          # deploys). The loop ends when nothing is left to wait for, or after 13 minutes; the booking
+          # below then starts the next run at once.
           deadline=$(( $(date +%s) + 780 ))
-          while :; do
-            python -m elitetracker.refresh
-            push
-            python -m elitetracker.refresh_schedule poll || break
-            [ "$(date +%s)" -ge "$deadline" ] && break
+          python -m elitetracker.refresh
+          push
+          while python -m elitetracker.refresh_schedule poll && [ "$(date +%s)" -lt "$deadline" ]; do
             sleep 30
+            code=0
+            python -m elitetracker.refresh --results-only || code=$?
+            if [ "$code" -eq 0 ]; then
+              python -m elitetracker.refresh
+              push
+            elif [ "$code" -eq 2 ]; then
+              break                     # what is left in the window is postponed or the like
+            elif [ "$code" -ne 1 ]; then
+              exit "$code"
+            fi
           done
 
       - name: Book the next run on cron-job.org
@@ -93,4 +105,5 @@ jobs:
         env:
           CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
           CRONJOB_JOB_ID: ${{ secrets.CRONJOB_JOB_ID }}
+          PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
         run: python -m elitetracker.refresh_schedule book

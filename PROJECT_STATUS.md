@@ -1159,6 +1159,17 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
 - [ ] On the first 2027 matchdays: measure whistle to site again (FotMob's `halfs.gameEnded` against the deploy), and
       PitchAPI's own delay from the polling runs' logs; check the PitchAPI daily quota against the polling.
 - [ ] The Predict job's own cron-job.org ping (every 30 minutes) could follow the same booking.
+- [x] Hardening (2026-12-18, `feat/adaptive-refresh-2`): PitchAPI's kick-off times applied on every run (one
+      request; OBOS fixtures at the 06:02/18:02 checks), a confirmed XI dropped when its match moves, postponed
+      and the like (PitchAPI's spellings not yet seen live) neither polled nor sent to fotmob, polls after the
+      first results-only (a full refresh only when a result lands), fotmob's XI at −5 min when PitchAPI has none
+      (mapped to PitchAPI's player ids by folded name; fotmob's "predicted" lineup type checked only on played
+      pages), lineup runs at −60/−45/−30/−15/−5 instead of every 15 min from −105, the +26 h booking dropped,
+      the job switched on with every booking, and a booking an hour on when working out the next run fails.
+- [x] OBOS politeness (2026-12-18): OBOS-ligaen is no longer polled with Eliteserien (up to ~75 fotmob league
+      pages a kick-off) but asked at +114, +117, +120 and +130, then hourly: four pages a kick-off. From round 30's
+      whistles (+111 to +117) that is a wait of about 1.5 minutes on average, about 3 at most, for a match ending in
+      regular stoppage time. The fotmob XI fallback takes no version bump: same data, another provider (AGENTS.md).
 
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.

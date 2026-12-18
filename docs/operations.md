@@ -128,9 +128,15 @@ A deploy starts the Predict job only when new results changed the data; this one
 snapshots, deletions and new mini-league boards on time when nothing did. (Without `live` the run is a dry run that writes nothing.)
 
 **5. Let the refresh book its own runs.** Each run sets the job's schedule to the next moment it is needed
-(`refresh_schedule.py`): 2 hours before a kick-off, every 15 minutes up to it, kick-off +100 (that run polls
-about once a minute until the results are in), the xG revisions 5 and 26 hours after kick-off, and otherwise
-6 hours on. Off-season that is four runs a day instead of 96. It needs:
+(`refresh_schedule.py`, which lists them): 2 hours before a kick-off, then 60, 45, 30, 15 and 5 minutes before
+(the XIs; none once a match's XI is stored, and the run at −5 asks fotmob for an XI PitchAPI has not confirmed),
+kick-off +100 (that run polls about every 30 seconds, results only, until the results are in, to +150), the first
+xG revision 5 hours after kick-off, 06:02 and 18:02 UTC (every league's fixtures fetched, so a moved or added
+match is seen), and otherwise 6 hours on. A match PitchAPI marks postponed or the like is not polled for.
+Only Eliteserien is polled: OBOS-ligaen, whose results come from fotmob alone, is asked at +114, +117, +120 and
++130, then hourly (one league page each, `refresh.OBOS_PROBES`), and those minutes are booked too.
+Off-season that is four runs a day instead of 96. Every run also reads Eliteserien's fixtures from PitchAPI (one
+request), so a moved kick-off is applied at once and a confirmed XI for the old time is dropped. It needs:
 
 - An API key: cron-job.org Console, Settings, API, create a key (no IP restriction: GitHub's runners have no fixed address).
 - The job's id: the number in the job's address in the Console (`.../jobs/<id>`).
