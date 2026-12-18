@@ -1166,6 +1166,10 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
       (mapped to PitchAPI's player ids by folded name; fotmob's "predicted" lineup type checked only on played
       pages), lineup runs at −60/−45/−30/−15/−5 instead of every 15 min from −105, the +26 h booking dropped,
       the job switched on with every booking, and a booking an hour on when working out the next run fails.
+- [x] OBOS politeness (2026-12-18): OBOS-ligaen is no longer polled with Eliteserien (up to ~75 fotmob league
+      pages a kick-off) but asked at +114, +117, +120 and +130, then hourly: four pages a kick-off. From round 30's
+      whistles (+111 to +117) that is a wait of about 1.5 minutes on average, about 3 at most, for a match ending in
+      regular stoppage time. The fotmob XI fallback takes no version bump: same data, another provider (AGENTS.md).
 
 **Next, in rough order of expected value:**
 - [x] Home advantage shaped by the rating gap — coded, measured, rejected.

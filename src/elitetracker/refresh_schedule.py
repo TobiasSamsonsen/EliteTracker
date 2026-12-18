@@ -11,7 +11,9 @@ MAX_GAP ahead. Off-season and on days without matches that is about four runs a 
     +5 h               the xG revision (the later one, +26 h, is picked up by the six-hourly runs)
     06:02, 18:02 UTC   every league's fixtures fetched whatever is due (refresh._fixture_check_due)
 
-A match PitchAPI marks postponed, abandoned or the like is neither polled nor booked for.
+A match PitchAPI marks postponed, abandoned or the like is neither polled nor booked for. Only Eliteserien is
+polled; OBOS-ligaen (fotmob alone) is asked about at +114, +117, +120 and +130, then hourly
+(refresh.OBOS_PROBES), and those minutes are booked too.
 
     python -m elitetracker.refresh_schedule poll   # exit 0 while a match is in its full-time window
     python -m elitetracker.refresh_schedule book   # point the cron-job.org job at the next run
@@ -35,7 +37,7 @@ from typing import Callable, Iterable
 
 from elitetracker.normalize.matches import Match
 from elitetracker.pipeline import NORMALIZED_DIR, current_season, load_matches
-from elitetracker.refresh import KICKOFF_GRACE, STALE_AFTER, STALE_CHECK_HOURS, _off_ids
+from elitetracker.refresh import KICKOFF_GRACE, STALE_AFTER, STALE_CHECK_HOURS, _off_ids, _probe_minutes
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import MATCH_HOURS, REFETCH_HOURS
 
@@ -74,12 +76,18 @@ def _fixture_checks(now: datetime) -> list[datetime]:
 
 
 def next_run(matches: Iterable[Match], now: datetime, confirmed: Iterable[str] = (),
-             off: Iterable[str] = ()) -> datetime:
+             off: Iterable[str] = (), obos: Iterable[Match] = ()) -> datetime:
     """The next moment a refresh is needed, at most MAX_GAP ahead and at least MIN_GAP, to the minute.
-    `confirmed`: matches whose XIs are stored; `off`: matches PitchAPI marks postponed or the like."""
+    `matches`: Eliteserien's; `confirmed`: matches whose XIs are stored; `off`: matches PitchAPI marks
+    postponed or the like; `obos`: OBOS-ligaen's, which are not polled but asked about at fixed minutes after
+    kick-off (refresh.OBOS_PROBES, then hourly), one fotmob page each."""
     confirmed, off = set(confirmed), set(off)
     earliest = now + MIN_GAP
     wanted = [now + MAX_GAP, *_fixture_checks(now)]
+    for match in obos:
+        kickoff = _kickoff(match)
+        if kickoff is not None and not match.played:
+            wanted += [kickoff + timedelta(minutes=m) for m in _probe_minutes()]
     for match in matches:
         kickoff = _kickoff(match)
         if kickoff is None or match.match_id in off:
@@ -127,14 +135,9 @@ def book(moment: datetime, job_id: str, key: str,
         reply.read()
 
 
-def current_matches() -> list[Match]:
-    season = current_season(NORMALIZED_DIR)
-    found: list[Match] = []
-    for slug in LEAGUES:
-        path = NORMALIZED_DIR / f"{slug}_{season}_matches.json"
-        if path.exists():
-            found += load_matches(path)
-    return found
+def current_matches(slug: str = "eliteserien") -> list[Match]:
+    path = NORMALIZED_DIR / f"{slug}_{current_season(NORMALIZED_DIR)}_matches.json"
+    return load_matches(path) if path.exists() else []
 
 
 def stored_xis() -> set[str]:
@@ -181,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if polling_due(current_matches(), now) else 1
     try:
         matches = current_matches()
-        moment = next_run(matches, now, confirmed=stored_xis(), off=off_matches(matches, now))
+        moment = next_run(matches, now, confirmed=stored_xis(), off=off_matches(matches, now),
+                          obos=current_matches("obosligaen"))
     except Exception as error:                      # whatever went wrong, the chain must not stop here
         moment = (now + FALLBACK).replace(second=0, microsecond=0)
         print(f"working out the next refresh failed ({error!r}); booking {moment:%H:%M} UTC instead", file=sys.stderr)

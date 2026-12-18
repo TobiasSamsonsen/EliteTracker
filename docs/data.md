@@ -82,7 +82,11 @@ onto paid APIs and break the site. So:
   The confirmed XIs (`refresh.update_fotmob_xis`), asked for in December 2026, are the fourth: one match page
   per Eliteserien match whose XI PitchAPI has not confirmed, only in the run booked five minutes before
   kick-off (inside `FOTMOB_XI_BEFORE`), once a match; a failed fetch is skipped. PitchAPI confirmed only four
-  of eight XIs before round 30's kick-off in 2026.
+  of eight XIs before round 30's kick-off in 2026. It is the same data the model already reads from PitchAPI,
+  from another provider, so it takes no version bump (AGENTS.md, Model Versioning).
+  OBOS-ligaen's results (fotmob alone) are asked for at fixed minutes after kick-off: +114, +117, +120 and +130,
+  then once an hour (`refresh.OBOS_PROBES`), one league page each, however many matches share the kick-off and
+  however often the Eliteserien polling runs: at most four pages in a kick-off's full-time window.
 - Never re-scrape past seasons in bulk from tests, CI or model sweeps, and
   never loop over extra endpoints (no Sofascore for Eliteserien, no extra
   fotmob endpoints).

@@ -55,6 +55,7 @@ jobs:
         env:
           PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
           PAT: ${{ secrets.REFRESH_PAT }}
+          OBOS_PROBE_STATE: ${{ runner.temp }}/obos_probes.json   # the OBOS pages this run has asked for
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -77,8 +78,8 @@ jobs:
             done
             return 1
           }
-          # One full refresh, then, while a match is in its full-time window, a results-only poll (one
-          # PitchAPI request, plus fotmob for an OBOS match in its window) about every 30 seconds; a result
+          # One full refresh, then, while an Eliteserien match is in its full-time window, a results-only poll
+          # (one PitchAPI request; fotmob for OBOS only at its four fixed minutes) about every 30 seconds; a result
           # that lands gets the full refresh (its xG, lineups, extras) and is pushed at once (each push
           # deploys). The loop ends when nothing is left to wait for, or after 13 minutes; the booking
           # below then starts the next run at once.

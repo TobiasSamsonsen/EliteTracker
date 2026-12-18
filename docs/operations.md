@@ -133,6 +133,8 @@ snapshots, deletions and new mini-league boards on time when nothing did. (Witho
 kick-off +100 (that run polls about every 30 seconds, results only, until the results are in, to +150), the first
 xG revision 5 hours after kick-off, 06:02 and 18:02 UTC (every league's fixtures fetched, so a moved or added
 match is seen), and otherwise 6 hours on. A match PitchAPI marks postponed or the like is not polled for.
+Only Eliteserien is polled: OBOS-ligaen, whose results come from fotmob alone, is asked at +114, +117, +120 and
++130, then hourly (one league page each, `refresh.OBOS_PROBES`), and those minutes are booked too.
 Off-season that is four runs a day instead of 96. Every run also reads Eliteserien's fixtures from PitchAPI (one
 request), so a moved kick-off is applied at once and a confirmed XI for the old time is dropped. It needs:
 

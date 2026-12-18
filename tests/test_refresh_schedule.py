@@ -92,3 +92,11 @@ def test_a_crash_working_out_the_next_run_still_books_one(monkeypatch):
     monkeypatch.setattr(rs, "book", lambda moment, job, key: booked.append(moment))
     assert rs.main(["book", "--now", "2026-12-20T09:00:30+00:00"]) == 0
     assert booked == [datetime(2026, 12, 20, 10, 0, tzinfo=timezone.utc)]
+
+
+def test_obos_is_booked_at_its_probe_minutes_and_not_polled():
+    kickoff = datetime(2027, 4, 4, 13, 0, tzinfo=timezone.utc)
+    now = kickoff + timedelta(minutes=101)
+    assert rs.next_run([], now, obos=[match(kickoff)]) == kickoff + timedelta(minutes=114)
+    assert rs.next_run([], kickoff + timedelta(minutes=121), obos=[match(kickoff)]) == kickoff + timedelta(minutes=130)
+    assert rs.next_run([], kickoff - timedelta(hours=3), obos=[match(kickoff)]) == kickoff + timedelta(minutes=114)

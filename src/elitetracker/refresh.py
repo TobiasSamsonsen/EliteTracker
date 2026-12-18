@@ -72,6 +72,49 @@ PITCH_FALLBACK_AFTER = timedelta(minutes=130)
 FOTMOB_XI_BEFORE = timedelta(minutes=12)
 
 
+# OBOS-ligaen's results come from fotmob alone, so a match in its full-time window is not asked about on every
+# poll: one league page at each of these minutes after kick-off, then once an hour until STALE_AFTER. Round 30
+# of 2026 ended at +111 to +117, so +114, +117 and +120 catch nearly every match within about three minutes of
+# the whistle, and +130 a long stoppage. A match never costs more than these four pages in its window, however
+# many matches share the kick-off (one page covers the league).
+OBOS_PROBES = (114, 117, 120, 130)
+OBOS_LATE_EVERY = 60                 # minutes, after the last probe
+PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this long, and is taken once
+FOTMOB_ONLY = ("obosligaen",)
+
+
+def _probe_minutes(stale_after: timedelta = STALE_AFTER) -> list[int]:
+    late = range(OBOS_PROBES[-1] + OBOS_LATE_EVERY, int(stale_after.total_seconds() // 60), OBOS_LATE_EVERY)
+    return [*OBOS_PROBES, *late]
+
+
+def _due_probes(matches: Iterable[Match], now: datetime) -> set[str]:
+    """The probes due now ("<match id>@<minute>") of the unplayed matches."""
+    due = set()
+    for m in matches:
+        if m.played or not m.kickoff_utc:
+            continue
+        kickoff = datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00"))
+        for minute in _probe_minutes():
+            at = kickoff + timedelta(minutes=minute)
+            if at <= now < at + PROBE_WINDOW:
+                due.add(f"{m.match_id}@{minute}")
+    return due
+
+
+def _probe_state() -> tuple[Path | None, set[str]]:
+    """The probes already taken in this run (refresh.yml points OBOS_PROBE_STATE at a file in the runner's
+    temp folder, so the polls of one run share it); without it each call stands alone."""
+    name = os.environ.get("OBOS_PROBE_STATE")
+    if not name:
+        return None, set()
+    path = Path(name)
+    try:
+        return path, set(json.loads(path.read_text(encoding="utf-8")))
+    except (FileNotFoundError, json.JSONDecodeError, ValueError, TypeError):
+        return path, set()
+
+
 def _fixture_check_due(now: datetime) -> bool:
     """Twice a day every league's file is fetched whatever the guard says, so a fixture moved or added
     without a result due reaches the data (the schedule books a run at these times)."""
@@ -99,7 +142,18 @@ def _needs_refresh(slug: str, season: int, root: Path, now: datetime | None = No
     except (json.JSONDecodeError, ValueError, TypeError):
         return True  # corrupted or unreadable -- refetch
     now = now or datetime.now(timezone.utc)
-    return (fixture_check and _fixture_check_due(now)) or any(
+    if fixture_check and _fixture_check_due(now):
+        return True
+    if slug in FOTMOB_ONLY:
+        # fotmob alone: only at a probe not yet taken, and a match long overdue at the 06/18 UTC checks
+        _, taken = _probe_state()
+        if _due_probes(matches, now) - taken:
+            return True
+        return any(not m.played and m.kickoff_utc is not None
+                   and now - datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")) >= STALE_AFTER
+                   and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
+                   for m in matches)
+    return any(
         not m.played and m.kickoff_utc is not None
         and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
         for m in matches)
@@ -180,7 +234,7 @@ def refresh_matches(
         )
         due = not refresh_guard or _needs_refresh(slug, season, root, fixture_check=fixture_check)
         pitch_answered = False
-        if not due and not try_pitch:
+        if not due and (not try_pitch or not fixture_check):     # a results-only poll asks no one needlessly
             print(f"{lg.name} {season}: no finished matches to pick up, skipping")
             continue
         before = _kickoffs(path)
@@ -236,7 +290,12 @@ def refresh_matches(
             print(f"{lg.name} {season}: fotmob not asked (no result due, or waiting for PitchAPI)")
             continue
 
+        before_fetch = load_matches(path) if slug in FOTMOB_ONLY and path.exists() else []
         matches = normalize_matches(fetch(slug, season))
+        if slug in FOTMOB_ONLY:
+            state, taken = _probe_state()
+            if state is not None:
+                state.write_text(json.dumps(sorted(taken | _due_probes(before_fetch, now))), encoding="utf-8")
         report = validate(matches, expected_teams=lg.team_count, today=today)
         if not report.ok:
             raise SystemExit(
@@ -598,8 +657,8 @@ def _results_only(root: Path, season: int | None) -> int:
     if added:
         return 0
     season = season or current_season(root)
-    matches = [m for slug in sorted(LEAGUES) if (root / f"{slug}_{season}_matches.json").exists()
-               for m in load_matches(root / f"{slug}_{season}_matches.json")]
+    path = root / f"eliteserien_{season}_matches.json"
+    matches = load_matches(path) if path.exists() else []
     return 1 if refresh_schedule.polling_due(matches, datetime.now(timezone.utc), off=off) else 2
 
 

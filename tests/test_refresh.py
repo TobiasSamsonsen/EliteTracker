@@ -553,3 +553,40 @@ def test_fotmob_names_the_xi_pitchapi_has_not_confirmed(tmp_path):
     predicted = {"content": {"lineup": {**page["content"]["lineup"], "lineupType": "predicted"}}}
     assert refresh.update_fotmob_xis([upcoming], tmp_path / "other.json", tmp_path / "lineups.json", now=now,
                                      fetch=lambda mid: predicted) == 0
+
+
+def _obos_file(tmp_path, kickoff):
+    record = {"match_id": "7", "date": kickoff.date().isoformat(), "time": "12:00", "home": "A", "away": "B",
+              "home_goals": None, "away_goals": None, "played": False,
+              "kickoff_utc": kickoff.isoformat().replace("+00:00", "Z"), "round": 1, "home_id": "a", "away_id": "b"}
+    (tmp_path / "obosligaen_2026_matches.json").write_text(json.dumps([record]), encoding="utf-8")
+
+
+def test_obos_is_asked_at_four_minutes_in_its_full_time_window(tmp_path, monkeypatch):
+    """Polls every 35 seconds from +100 to +150 ask fotmob for OBOS four times: +114, +117, +120, +130."""
+    kickoff = datetime(2027, 4, 4, 13, 0, tzinfo=timezone.utc)
+    _obos_file(tmp_path, kickoff)
+    state = tmp_path / "probes.json"
+    monkeypatch.setenv("OBOS_PROBE_STATE", str(state))
+    asked = []
+    now = kickoff + timedelta(minutes=100)
+    while now < kickoff + timedelta(minutes=150):
+        if refresh._needs_refresh("obosligaen", 2026, tmp_path, now, fixture_check=False):
+            asked.append(round((now - kickoff).total_seconds() / 60, 1))
+            _, taken = refresh._probe_state()
+            matches = refresh.load_matches(tmp_path / "obosligaen_2026_matches.json")
+            state.write_text(json.dumps(sorted(taken | refresh._due_probes(matches, now))))
+        now += timedelta(seconds=35)
+    assert [int(m) for m in asked] == [114, 117, 120, 130]
+    assert all(m - int(m) < 0.6 for m in asked)                       # within 35 seconds of each minute
+
+
+def test_obos_late_and_long_overdue(tmp_path, monkeypatch):
+    monkeypatch.delenv("OBOS_PROBE_STATE", raising=False)
+    kickoff = datetime(2027, 4, 4, 13, 0, tzinfo=timezone.utc)
+    _obos_file(tmp_path, kickoff)
+    asked = lambda minutes: refresh._needs_refresh("obosligaen", 2026, tmp_path, kickoff + timedelta(minutes=minutes),  # noqa: E731
+                                                   fixture_check=False)
+    assert not asked(100) and not asked(140) and asked(190) and not asked(200) and asked(250)
+    assert refresh._needs_refresh("obosligaen", 2026, tmp_path, datetime(2027, 4, 5, 6, 5, tzinfo=timezone.utc),
+                                  fixture_check=False)                 # 17 hours on, at the 06 UTC check
