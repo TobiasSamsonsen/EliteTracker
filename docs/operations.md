@@ -35,7 +35,7 @@ before pushing.
 
 ## CI (`.github/workflows/`)
 
-- **`refresh.yml`**, by the outside scheduler below every 15 minutes, and by its own (unreliable) cron once a day as the net: `elitetracker.refresh`, then a commit of
+- **`refresh.yml`**, by the outside scheduler below at the time the run before booked (`elitetracker.refresh_schedule`: around each match, every few hours otherwise), and by its own (unreliable) cron once a day as the net: `elitetracker.refresh`, repeated about once a minute while a match is in its full-time window (kick-off +100 to +150 minutes), each time followed by a commit of
   `data/normalized` and `data/xg.json` if anything changed (and
   `data/match_extras.json`: PitchAPI's xT for each newly played Eliteserien
   match, which the goals model reads from elo-v20.0; it needs the
@@ -112,7 +112,7 @@ that cannot see it, `422` a workflow without `workflow_dispatch` or a `ref` that
 |---|---|
 | Title | `EliteTracker refresh` |
 | URL | `https://api.github.com/repos/TobiasSamsonsen/EliteTracker/actions/workflows/refresh.yml/dispatches` |
-| Execution schedule | every 15 minutes |
+| Execution schedule | every 15 minutes (until step 5 hands it to the refresh) |
 | Advanced, Request method | `POST` |
 | Advanced, Request body | `{"ref":"main"}` |
 | Advanced, Headers | `Authorization: Bearer <the token>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`, `User-Agent: cron-job.org` (GitHub refuses a request without one) |
@@ -126,6 +126,22 @@ at cron-job.org, so use a password of its own there and turn on two-factor sign-
 with the URL ending `.../workflows/predict.yml/dispatches` and the body `{"ref":"main","inputs":{"live":"true"}}`, every 30 minutes.
 A deploy starts the Predict job only when new results changed the data; this one keeps the reveal after kick-off, the odds
 snapshots, deletions and new mini-league boards on time when nothing did. (Without `live` the run is a dry run that writes nothing.)
+
+**5. Let the refresh book its own runs.** Each run sets the job's schedule to the next moment it is needed
+(`refresh_schedule.py`): 2 hours before a kick-off, every 15 minutes up to it, kick-off +100 (that run polls
+about once a minute until the results are in), the xG revisions 5 and 26 hours after kick-off, and otherwise
+6 hours on. Off-season that is four runs a day instead of 96. It needs:
+
+- An API key: cron-job.org Console, Settings, API, create a key (no IP restriction: GitHub's runners have no fixed address).
+- The job's id: the number in the job's address in the Console (`.../jobs/<id>`).
+- Both as repository secrets, `CRONJOB_API_KEY` and `CRONJOB_JOB_ID` (Settings, Secrets and variables, Actions).
+
+Without them the run prints the time it wanted and books nothing, and the job keeps its fixed schedule. The API allows
+100 requests a day on a default account; a run makes one (about 35 on a busy matchday). A booked time fires once (the
+schedule names month, day, hour and minute). A booking that fails is retried twice and then turns the run red, and
+the chain would then wait for the next start from elsewhere; so keep **a second job** (a clone of the first, titled
+`EliteTracker refresh net`) on a fixed schedule every 3 hours. It costs no API requests and bounds a lost chain to
+3 hours; GitHub's daily cron at 06:07 UTC is the last net.
 
 **Upkeep.**
 

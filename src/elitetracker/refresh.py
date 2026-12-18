@@ -65,6 +65,9 @@ from elitetracker.validation.matches import validate
 KICKOFF_GRACE = timedelta(minutes=100)
 STALE_AFTER = timedelta(hours=12)
 STALE_CHECK_HOURS = (6, 18)          # UTC, in the first quarter of the hour
+# A result PitchAPI has not marked finished this soon after kick-off is most likely still being played: the
+# run polls PitchAPI about once a minute then (refresh_schedule.py), and must not ask fotmob every time.
+PITCH_FALLBACK_AFTER = timedelta(minutes=130)
 
 
 def _result_due(kickoff: datetime, now: datetime) -> bool:
@@ -143,6 +146,8 @@ def refresh_matches(
                     and _result_due(datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")), now)
                 )
                 updated, newly_finished, missing_overdue = pitchapi.apply_results(existing, raw_pitch, is_overdue=overdue_fn)
+                missing_overdue = [m for m in missing_overdue
+                                   if now - datetime.fromisoformat(m.kickoff_utc.replace("Z", "+00:00")) >= PITCH_FALLBACK_AFTER]
                 if missing_overdue:
                     print(f"{lg.name} {season}: PitchAPI missing {len(missing_overdue)} overdue result(s), falling back to fotmob")
                 else:

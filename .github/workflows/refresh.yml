@@ -1,7 +1,8 @@
 # Scheduled refresh of the current-season match data, off the developer's machine.
 #
-# Started every 15 minutes from cron-job.org (docs/operations.md, "Starting the refresh on time"); this
-# schedule is only the net under that, once a day (06:07 UTC, which is also inside the hour in which the
+# Started from cron-job.org (docs/operations.md, "Starting the refresh on time"), at the time the run before
+# booked (elitetracker.refresh_schedule: around each match, a few times a day otherwise); this schedule is
+# only the net under that, and restarts the chain if a booking was lost, once a day (06:07 UTC, which is also inside the hour in which the
 # guard asks about a match that is long overdue). GitHub's own "hourly" cron ran about 4 times a day in
 # November 2026, so it is no longer relied on; the refresh guard in elitetracker.refresh skips leagues
 # whose normalized file already has no unplayed match whose result is due (100 minutes after kick-off;
@@ -50,13 +51,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install .
 
-      - name: Refresh current-season results (PitchAPI / FotMob, and OBOS match events)
+      - name: Refresh, polling about once a minute while a match is in its full-time window
         env:
           PITCH_API_KEY: ${{ secrets.PITCH_API_KEY }}
-        run: python -m elitetracker.refresh
-
-      - name: Commit and push if data changed
-        env:
           PAT: ${{ secrets.REFRESH_PAT }}
         run: |
           git config user.name "github-actions[bot]"
@@ -65,15 +62,35 @@ jobs:
           # changes nothing else, and their "checked" stamps must land or every run asks FotMob again.
           # lineups_confirmed.json: the XIs named before kick-off, which reprice those fixtures (v9.0).
           # raw/nifs_crowds.json: the current season's attendance for the excitement crowd part.
-          if git diff --quiet -- data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/raw/nifs_crowds.json; then
-            echo "No match-data changes; nothing to commit."
-            exit 0
-          fi
-          git add data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/raw/nifs_crowds.json
-          git commit -m "Scheduled refresh: update $(date -u +%Y-%m-%d) match results"
-          for i in 1 2 3; do
-            git pull --rebase --autostash origin main && git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main && exit 0
-            echo "Push attempt $i failed; retrying..."
-            sleep 2
+          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/raw/nifs_crowds.json"
+          push() {
+            if git diff --quiet -- $FILES; then
+              echo "No match-data changes; nothing to commit."
+              return 0
+            fi
+            git add $FILES
+            git commit -m "Scheduled refresh: update $(date -u +%Y-%m-%d) match results"
+            for i in 1 2 3; do
+              git pull --rebase --autostash origin main && git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main && return 0
+              echo "Push attempt $i failed; retrying..."
+              sleep 2
+            done
+            return 1
+          }
+          # Each result is pushed as it lands (each push deploys). The loop ends when no match is left in
+          # its full-time window, or after 13 minutes; the booking below then starts the next run at once.
+          deadline=$(( $(date +%s) + 780 ))
+          while :; do
+            python -m elitetracker.refresh
+            push
+            python -m elitetracker.refresh_schedule poll || break
+            [ "$(date +%s)" -ge "$deadline" ] && break
+            sleep 30
           done
-          exit 1
+
+      - name: Book the next run on cron-job.org
+        if: always()          # a failed refresh must not break the chain
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+          CRONJOB_JOB_ID: ${{ secrets.CRONJOB_JOB_ID }}
+        run: python -m elitetracker.refresh_schedule book
