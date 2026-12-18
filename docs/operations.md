@@ -138,7 +138,10 @@ about once a minute until the results are in), the xG revisions 5 and 26 hours a
 
 Without them the run prints the time it wanted and books nothing, and the job keeps its fixed schedule. The API allows
 100 requests a day on a default account; a run makes one (about 35 on a busy matchday). A booked time fires once (the
-schedule names month, day, hour and minute); if a booking is lost, GitHub's daily cron at 06:07 UTC books again.
+schedule names month, day, hour and minute). A booking that fails is retried twice and then turns the run red, and
+the chain would then wait for the next start from elsewhere; so keep **a second job** (a clone of the first, titled
+`EliteTracker refresh net`) on a fixed schedule every 3 hours. It costs no API requests and bounds a lost chain to
+3 hours; GitHub's daily cron at 06:07 UTC is the last net.
 
 **Upkeep.**
 

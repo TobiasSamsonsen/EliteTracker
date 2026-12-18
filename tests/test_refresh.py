@@ -403,3 +403,21 @@ class TestPitchApiPrimaryAndFallback:
         )
         assert fotmob_calls == ["fotmob"]
 
+        # Still being played (kick-off +110 min, not finished at PitchAPI): the polling run waits for
+        # PitchAPI instead of asking fotmob every minute
+        records = json.loads((tmp_path / "eliteserien_2026_matches.json").read_text(encoding="utf-8"))
+        records[2].update(played=False, home_goals=None, away_goals=None,
+                          kickoff_utc=(datetime.now(timezone.utc) - timedelta(minutes=110)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        (tmp_path / "eliteserien_2026_matches.json").write_text(json.dumps(records), encoding="utf-8")
+        fotmob_calls.clear()
+        refresh_matches(
+            tmp_path,
+            season=2026,
+            leagues=["eliteserien"],
+            refresh_guard=False,
+            fetch=lambda *a, **k: fotmob_calls.append("fotmob") or raw_payload({"0001", "0002", "0003"}),
+            pitch_fetch=lambda season: [],
+            today=TODAY,
+        )
+        assert fotmob_calls == []
+

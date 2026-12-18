@@ -13,7 +13,8 @@ match is in its full-time window, pushing each result as it lands.
 
 `book` needs CRONJOB_API_KEY and CRONJOB_JOB_ID (repository secrets); without them it says so and does
 nothing. The API allows 100 requests a day on a default account; a run makes one. GitHub's own daily cron
-in refresh.yml restarts the chain if a booking is ever lost.
+in refresh.yml, and a second cron-job.org job on a fixed three-hour schedule (docs/operations.md),
+restart the chain if a booking is ever lost.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import argparse
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
@@ -132,11 +134,15 @@ def main(argv: list[str] | None = None) -> int:
     if not key or not job_id:
         print(f"next refresh wanted at {moment:%Y-%m-%d %H:%M} UTC; not booked (CRONJOB_API_KEY/CRONJOB_JOB_ID unset)")
         return 0
-    try:
-        book(moment, job_id, key)
-    except OSError as error:                        # URLError, HTTPError (429: the daily quota)
-        print(f"booking the next refresh at {moment:%Y-%m-%d %H:%M} UTC failed: {error}", file=sys.stderr)
-        return 1
+    for attempt in range(3):
+        try:
+            book(moment, job_id, key)
+            break
+        except OSError as error:                    # URLError, HTTPError (429: the daily quota)
+            print(f"booking the next refresh at {moment:%Y-%m-%d %H:%M} UTC failed: {error}", file=sys.stderr)
+            if attempt == 2:
+                return 1
+            time.sleep(5)
     print(f"next refresh booked at {moment:%Y-%m-%d %H:%M} UTC")
     return 0
 
