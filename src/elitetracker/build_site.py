@@ -49,7 +49,7 @@ from elitetracker.bundles import write_reviews, write_summary, write_timelines
 from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
-from elitetracker.public_ids import legacy_payload, publish
+from elitetracker.public_ids import publish
 from elitetracker.pages import build_pages
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
@@ -102,9 +102,6 @@ def matchday_dates(root: Path, season: int) -> list[str]:
         matches = load_matches(root / f"{slug}_{season}_matches.json")
         dates.update(match.date for match in matches if match.played)
     return sorted(dates)
-
-
-LEGACY_IDS_NAME = "legacy-ids.json"
 
 
 def write_payload(path: Path, payload: Any, root: Path = NORMALIZED_DIR) -> int:
@@ -480,10 +477,6 @@ def build_site(
     # The Explore view's match-odds calibration: one walk-forward over every
     # season (about a second), so it is simply rewritten each build.
     write_payload(out_dir / "calibration.json", calibration_payload(root=root), root)
-
-    # Old (fotmob) id -> new, for links shared before the switch and Predict's
-    # rounds; removed by hand (public_ids.LEGACY_IDS_UNTIL says when and how).
-    (out_dir / LEGACY_IDS_NAME).write_text(json.dumps(legacy_payload(root), separators=(",", ":")), encoding="utf-8")
 
     # Only written once the build succeeded: a manifest that claimed a view was
     # written when it was not would let the next run skip a missing file.

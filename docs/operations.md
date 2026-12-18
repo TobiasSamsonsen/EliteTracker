@@ -48,11 +48,8 @@ before pushing.
   cost fotmob nothing, and from then on at every run until the result is in. A
   match still without one 12 hours later was most likely put off and is asked
   about only at 06 and 18 UTC. Quiet hours cost nothing.
-  PitchAPI's speed is in the run logs as `[latency]` lines (`gh run view <id> --log | grep latency`):
-  each new result with minutes after kick-off and its source (PitchAPI or the FotMob fallback), the
-  match-end stats (`via PitchAPI: xg=... ready=[...] missing=[...]`, or "not ready" / "no shots yet"),
-  each played lineup ("via PitchAPI", or "no player ratings yet"), and each confirmed XI with minutes
-  before kick-off (`-62m via PitchAPI`, or "not yet (predicted/predicted)").
+  PitchAPI's speed was measured on round 30 of 2026 with temporary `[latency]` log lines, since removed
+  (results and match-end stats in the first run after full time; `PROJECT_STATUS.md`, Open items).
   `data/raw/nifs_crowds.json` is committed too: the current season's attendance from NIFS.
 - **`deploy.yml`**, on every push to `main` (the refresh's commits too) and
   on pull requests (a preview channel): unpacks the `past-seasons` and

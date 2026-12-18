@@ -1131,19 +1131,26 @@ fotmob's stay inside. No model number moved (all 117 current-season files identi
 mapped), so no version bump.
 - [ ] Before the deploy that ships it: run `past-seasons.yml` so the archive carries the new ids (the old
       archive's past seasons would show fotmob ids and miss their crests).
-- [ ] Predict still writes fotmob ids to Firestore (round slots, reveals, table games); the site maps them
-      through `/data/legacy-ids.json`. Switch `predict/sync.py` to public ids after the 2026 season's last
-      match (2026-12-13), rewriting the stored 2026 `fixtures/`/`reveal/` docs and static reveal files, and
-      keeping the 2026 table game's picks scorable.
-- [ ] Around 2026-12-27, and only after the Predict switch above (Predict's crests and the match view's
-      crowd line read the map until then): stop writing `legacy-ids.json` (`LEGACY_IDS_UNTIL`) and remove
-      `migrateLegacyParams` (app.js), `legacyIds`/`publicTeamId` (share.js) and their callers (match.js,
-      predict.js), and the file's handling in build_site and the server.
-- [ ] After Eliteserien 2026 round 30 (2026-12-13): review the `[latency]` lines in `refresh.yml`'s Actions
-      logs (PitchAPI vs FotMob result timing, `/shots`/`/momentum`/`/advanced`/`/lineups` availability, and
-      +3h/+24h xG revisions), then turn off / remove the temporary `[latency]` prints in
-      `src/elitetracker/sources/pitchapi.py` and `src/elitetracker/refresh.py` (plus their stdout assertions
-      in `tests/test_pitchapi.py` and `tests/test_refresh.py`).
+- [x] Predict writes the site's ids (2026-12-17): `predict/sync.py` swaps them in at the write (fixtures,
+      reveals, table games, `meta/standings`) and keys by fotmob's inside; its first run rewrites the stored
+      `fixtures/` (their digests change) and every season's `reveal/` docs once, static files included. Table
+      picks are read back to fotmob's ids, old ones too (no 2026 table game was ever opened: Predict launched
+      mid-season, so `locked_tables.json` does not exist). The git files stay keyed by fotmob's. No model number moves.
+- [x] The legacy id map removed (2026-12-17, ahead of the planned 2026-12-27): `legacy-ids.json` is no longer
+      written or served, and `migrateLegacyParams`, `legacyIds`/`publicTeamId` and their callers are gone. A link
+      shared before the switch with a numeric `?match=` or `?lock=` id no longer resolves. Ship it only after the
+      Predict switch above has run once in production (its reveal and fixture files must carry the new ids first).
+- [x] The `[latency]` lines of round 30 (2026-12-13, eight matches at 16:00 UTC; 238 `refresh.yml` runs from
+      12:00 that day to 2026-12-15 read), then the prints removed (2026-12-17):
+      - Results: all eight via PitchAPI in the first run after full time (18:00, +121 min; the 17:45 run, before
+        full time, found none at either source). No FotMob fallback. The 15-minute schedule is the limit, not PitchAPI.
+      - Extras: `/shots`, `/momentum`, `/advanced` and `/lineups` were all ready in that first run, for all eight.
+      - xG revisions: four of eight moved between +2 h and +5 h (largest +0.17, Lillestrøm-Tromsø 0.36-2.13 to
+        0.47-2.30); none moved between +5 h and +26 h. The +3 h refetch earns its place; the +24 h one found nothing.
+      - Confirmed lineups: none at -88, -74 or -58 min; four at -44 min; the other four still `predicted` at -14 min
+        (PitchAPI's last check before kick-off). Only half the round had a confirmed XI before kick-off from PitchAPI.
+      - Upcoming referees: all eight from PitchAPI from 13:30 (2.5 h ahead), no FotMob fallback.
+      The two referee fallback messages stay as plain log lines.
 - [x] Enrich `data/lineups.json` (format 2, 2026-12-10): captain, pitch position, goal/card minutes, exact
       substitutions with pairings, and per-player match stats (passing, duels, defending, keeping) from
       `/lineups`, `/events` and `/players`; shown on the match pitch, subs list, player modal and the Players

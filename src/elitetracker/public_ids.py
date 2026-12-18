@@ -83,16 +83,6 @@ TEAM_SLUGS: dict[str, str] = {
 # being a bare hash of fotmob's that anyone could recompute without reading this.
 _MATCH_SALT = b"elitetracker/match/"
 
-# Old (fotmob) ids keep resolving through /data/legacy-ids.json: links shared before
-# the switch, and the Predict rounds Firestore still holds with them. Planned end:
-# this date (two weeks after the 2026 season's last match), but by hand, and only
-# once Predict writes and holds the new ids -- the file is what its crests and the
-# match view's crowd line read until then. Removing it: build_site's LEGACY_IDS_NAME
-# block, the server's route, app.js migrateLegacyParams and teamLogo's branch,
-# share.js legacyIds/publicTeamId, match.js, predict.js.
-LEGACY_IDS_UNTIL = "2026-12-27"
-
-
 def team_public_id(team_id: str) -> str:
     try:
         return TEAM_SLUGS[str(team_id)]
@@ -150,11 +140,3 @@ def publish(payload: Any, root: Path) -> Any:
 
     return walk(payload)
 
-
-def legacy_payload(root: Path) -> dict[str, dict[str, str]]:
-    """Old id -> new id, for the links and the game's records written before the switch."""
-    mapping = id_map(Path(root))
-    return {
-        "matches": {old: new for old, new in mapping.items() if old not in TEAM_SLUGS},
-        "teams": {old: new for old, new in mapping.items() if old in TEAM_SLUGS},
-    }

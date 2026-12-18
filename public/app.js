@@ -172,9 +172,7 @@ const el = (tag, className, text) => {
 const teamLogo = (teamId, name, decorative = false) => {
   if (!teamId) return null;
   const img = el('img', 'team-logo');
-  // A Predict round written before the site's own ids names the club by its old number (until 2026-12-27).
-  if (/^\d+$/.test(String(teamId)) && typeof publicTeamId === 'function') publicTeamId(teamId).then((key) => { img.src = `/logos/${key}.webp`; });
-  else img.src = `/logos/${teamId}.webp`;
+  img.src = `/logos/${teamId}.webp`;
   img.alt = decorative ? '' : name;
   img.loading = 'lazy';
   img.title = name;
@@ -1995,21 +1993,6 @@ function closeSheet({ instant = false } = {}) {
   sheetCloseTimer = setTimeout(finish, 170);
 }
 
-/* A link shared before the site had ids of its own names a match by its old numeric id
-   (?match=, ?lock=): rewritten to ours through /data/legacy-ids.json while it is
-   written (public_ids.LEGACY_IDS_UNTIL); remove with that file. */
-async function migrateLegacyParams() {
-  const params = new URLSearchParams(window.location.search);
-  const match = params.get('match');
-  const lock = params.get('lock');
-  if (!/^\d+$/.test(match || '') && !/(^|,)\d+:/.test(lock || '')) return;
-  const map = typeof legacyIds === 'function' ? await legacyIds() : null;
-  if (!map) return;
-  if (match && map.matches[match]) params.set('match', map.matches[match]);
-  if (lock) params.set('lock', lock.split(',').map((part) => part.replace(/^\d+(?=:)/, (id) => map.matches[id] || id)).join(','));
-  window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}${window.location.hash}`);
-}
-
 /* ?view=grid makes any view linkable. Applied early so the first render
    shows the requested view instead of the default table. */
 function applyViewParameter() {
@@ -2126,8 +2109,6 @@ async function boot() {
     $('#status').hidden = true;
     $('#content').hidden = false;
 
-    // Read before the first render, which rewrites the query string.
-    await migrateLegacyParams();
     const params = pageParams();
     for (const r of Object.values(state.reports)) for (const row of r.table) routeClubs.add(clubSlug(row.team));
     applyLeagueParameter();

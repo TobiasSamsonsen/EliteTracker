@@ -43,7 +43,7 @@ from elitetracker.pipeline import (
     reload_inputs,
     rewound_configs,
 )
-from elitetracker.public_ids import id_map, legacy_payload, publish
+from elitetracker.public_ids import id_map, publish
 from elitetracker.research import calibration_payload
 from elitetracker.review import REVIEW_MIN_SEASON, review_payload
 
@@ -119,8 +119,6 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return exciting_matches(root), 200
     if name == "calibration.json":
         return calibration(root), 200
-    if name == "legacy-ids.json":
-        return legacy_payload(root), 200
     if name.startswith("review-") and name.endswith(".json"):
         season_str = name[len("review-"):-5]
         if season_str.isdigit():
@@ -187,8 +185,7 @@ class Handler(SimpleHTTPRequestHandler):
             id_map.cache_clear()
         try:
             payload, status = data_payload(self.root, path.removeprefix("/data/"))
-            # The legacy map is old -> new by design; everything else goes out with the new ids.
-            self._json(payload if path.endswith("/legacy-ids.json") else publish(payload, self.root), status)
+            self._json(publish(payload, self.root), status)
         except BrokenPipeError:
             pass  # the browser navigated away mid-response
         except Exception as exc:  # keep one bad request from killing the server

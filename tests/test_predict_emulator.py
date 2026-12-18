@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from elitetracker.normalize.matches import Match
+from elitetracker.public_ids import match_public_id
 from elitetracker.predict import boards, sync
 from elitetracker.sources.firestore import SERVER_TIME, Firestore, Write
 from tests.test_firestore_rules import PROJECT, denied, player, token
@@ -63,7 +64,7 @@ def test_picks_written_through_the_rules_are_scored_and_published_and_a_deletion
     # the job opens the round (fixtures, index, table game), nothing more
     first = run(store, real_now, kickoff, False, tmp_path, report)
     assert first["fixtures"] == 2 and store.get("meta/rounds")["season"] == SEASON
-    assert store.get(f"fixtures/{KEY}")["slots"]["s1"]["id"] == "101"
+    assert store.get(f"fixtures/{KEY}")["slots"]["s1"]["id"] == match_public_id("101")
 
     # six players pick match 101 under the rules; the server stamps each pick
     for i in range(6):
