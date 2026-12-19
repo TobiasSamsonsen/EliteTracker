@@ -80,7 +80,10 @@ class Playoffs:
     as in the division below's own `final`). `decided` holds the bracket's
     matches already played, as (match index in bracket order, winner's id):
     every run that pairs that winner there sends it through; `tie_through`, the
-    winner of the two-legged tie between the divisions once it is played."""
+    winner of the two-legged tie between the divisions once it is played;
+    `first_leg`, that tie's first leg once only it is played, as (host's id,
+    visitor's id, host's goals, visitor's goals): every run that pairs the two
+    that way plays the second leg on that score."""
 
     bracket: tuple[int, ...] = ()
     ladder: bool = True
@@ -90,6 +93,7 @@ class Playoffs:
     survival_from_below: bool = False
     decided: tuple[tuple[int, str], ...] = ()
     tie_through: str | None = None
+    first_leg: tuple[str, str, int, int] | None = None
 
 
 @dataclass
@@ -156,6 +160,9 @@ class Knockout:
         self.index_of = {team: index for index, team in enumerate(self.ids)}
         self.decided = {match: self.index_of[winner] for match, winner in playoffs.decided if winner in self.index_of}
         self.tie_through = self.index_of.get(playoffs.tie_through) if playoffs.tie_through else None
+        leg = playoffs.first_leg
+        self.first_leg = ((self.index_of[leg[0]], self.index_of[leg[1]], leg[2], leg[3])
+                          if leg and leg[0] in self.index_of and leg[1] in self.index_of else None)
         # The other division's clubs map into this simulation's club axis.
         self.final_index = self._mapped(playoffs.final)
         self.survival_index = self._mapped(playoffs.survival)
@@ -223,6 +230,13 @@ class Knockout:
         """Whether `side` (at home in the first leg) wins a home-and-away tie against
         `other` on aggregate, extra time and penalties after the second leg if level."""
         first_home, first_away, odds_home = self._leg(side, other, shock, rng)
+        if self.first_leg is not None:
+            # Drawn either way, so the random stream stays; a played first leg
+            # then stands in every run that pairs its two sides that way round.
+            host, visitor, host_goals, visitor_goals = self.first_leg
+            played = (side == host) & (other == visitor)
+            first_home = np.where(played, host_goals, first_home)
+            first_away = np.where(played, visitor_goals, first_away)
         second_home, second_away, odds_away = self._leg(other, side, shock, rng)
         margin = (first_home - first_away) - (second_home - second_away)
         win = (odds_home[:, 0] + odds_away[:, 2]) / 2.0

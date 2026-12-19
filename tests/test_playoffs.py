@@ -260,6 +260,21 @@ def test_a_played_tie_settles_promotion_and_relegation():
     assert sum(kept.values()) == 0.0
 
 
+def test_a_played_first_leg_carries_into_the_second():
+    """C, the bracket winner in every run, hosts X first: a 4-0 first leg makes
+    C's promotion near certain, a 0-4 one near impossible, and a leg between
+    other sides changes nothing."""
+    runs = 20_000
+    other = Opponent(("X",), np.zeros(runs, dtype=np.intp), np.zeros(runs))
+    ladder = dict(bracket=(3, 4, 5, 6), ladder=True, decided=((0, "E"), (1, "D"), (2, "C")))
+    base = by_team(run(Playoffs(final=other, **ladder)), "promoted_via_playoff")["C"]
+    ahead = by_team(run(Playoffs(final=other, first_leg=("C", "X", 4, 0), **ladder)), "promoted_via_playoff")["C"]
+    behind = by_team(run(Playoffs(final=other, first_leg=("C", "X", 0, 4), **ladder)), "promoted_via_playoff")["C"]
+    elsewhere = by_team(run(Playoffs(final=other, first_leg=("D", "X", 4, 0), **ladder)), "promoted_via_playoff")["C"]
+    assert behind < 0.05 < base < 0.95 < ahead
+    assert elsewhere == base
+
+
 def test_the_stored_play_off_matches_say_who_went_through():
     from elitetracker.pipeline import _bracket_decided, _went_through, playoff_tie
 
@@ -276,6 +291,9 @@ def test_the_stored_play_off_matches_say_who_went_through():
     assert playoff_tie([legs[0], game("X", "C", (0, 0))])[1] == "C"
     assert playoff_tie([legs[0], game("X", "C", (1, 0), eliminated="C")])[1] == "X"
     assert playoff_tie([legs[0], game("X", "C")])[1] is None
+    from elitetracker.pipeline import playoff_first_leg
+    assert playoff_first_leg([legs[0], game("X", "C")]) == ("C", "X", 2, 1)
+    assert playoff_first_leg(legs) is None and playoff_first_leg([game("C", "X"), game("X", "C")]) is None
 
     # A finished table (C 3rd ... F 6th in every run): each match is known by its host.
     class Runs:
