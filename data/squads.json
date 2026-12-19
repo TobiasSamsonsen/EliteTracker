@@ -1,7 +1,7 @@
 {
  "teams": {
   "2305": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Emil Ødegaard",
@@ -276,7 +276,7 @@
    ]
   },
   "8007": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Oscar Hedvall",
@@ -524,7 +524,7 @@
    ]
   },
   "8402": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Julian Faye Lund",
@@ -596,7 +596,7 @@
      null,
      "34",
      3990180,
-     27
+     28
     ],
     [
      "Haitam Aleesami",
@@ -781,7 +781,7 @@
    ]
   },
   "8404": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Luca Podlech",
@@ -890,6 +890,15 @@
      "35",
      329607,
      27
+    ],
+    [
+     "Håkon Butli Hammer",
+     6,
+     "mid",
+     null,
+     "75",
+     257817,
+     26
     ],
     [
      "Kristoffer Nessø",
@@ -1047,7 +1056,7 @@
    ]
   },
   "8417": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Øystein Øvretveit",
@@ -1304,7 +1313,7 @@
    ]
   },
   "8422": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Leopold Wahlstedt",
@@ -1570,7 +1579,7 @@
    ]
   },
   "8448": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Marcus Sandberg",
@@ -1809,7 +1818,7 @@
    ]
   },
   "8468": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Tom Bramel",
@@ -1837,15 +1846,6 @@
      "11",
      496042,
      26
-    ],
-    [
-     "Håkon Melås Hellesøy",
-     36,
-     "gk",
-     null,
-     null,
-     null,
-     17
     ],
     [
      "Leo Cornic",
@@ -1897,7 +1897,7 @@
      20,
      "def",
      null,
-     "36,38,32",
+     "38,36,32",
      231500,
      32
     ],
@@ -1918,15 +1918,6 @@
      "36,73,32",
      415718,
      30
-    ],
-    [
-     "Torjus Oestervold Mellingen",
-     48,
-     "def",
-     null,
-     null,
-     null,
-     16
     ],
     [
      "Sondre Tronstad",
@@ -2001,24 +1992,6 @@
      22
     ],
     [
-     "Sondre Vindenes",
-     37,
-     "mid",
-     null,
-     "75",
-     null,
-     19
-    ],
-    [
-     "Brage Haugen",
-     43,
-     "mid",
-     null,
-     "77",
-     null,
-     16
-    ],
-    [
      "Chinedu Ononogbo",
      null,
      "fwd",
@@ -2084,7 +2057,7 @@
    ]
   },
   "8476": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Stefan Hagerup",
@@ -2341,7 +2314,7 @@
    ]
   },
   "8478": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Arild Østbø",
@@ -2616,7 +2589,7 @@
    ]
   },
   "8509": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Tord Flolid",
@@ -2873,7 +2846,7 @@
    ]
   },
   "8605": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Michael Lansing",
@@ -3094,7 +3067,7 @@
    ]
   },
   "8608": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Oeystein Norheim",
@@ -3333,7 +3306,7 @@
    ]
   },
   "8609": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Alf Lukas Grønneberg",
@@ -3599,7 +3572,7 @@
    ]
   },
   "9917": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Mads Kikkenborg",
@@ -3856,7 +3829,7 @@
    ]
   },
   "9919": {
-   "checked": "2026-12-18T18:02:42Z",
+   "checked": "2026-12-19T17:53:35Z",
    "players": [
     [
      "Magnus Smelhus Sjøeng",
