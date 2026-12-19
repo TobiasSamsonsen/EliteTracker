@@ -1054,6 +1054,16 @@ def playoff_tie(matches: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], st
     return legs, None if goals[first] == goals[second] else max(sides, key=goals.get)
 
 
+def playoff_first_leg(matches: list[dict[str, Any]]) -> tuple[str, str, int, int] | None:
+    """The two-legged tie's first leg while only it is played, as
+    `Playoffs.first_leg` (host, visitor, host's goals, visitor's goals)."""
+    played = [leg for leg in playoff_tie(matches)[0] if leg["played"]]
+    if len(played) != 1:
+        return None
+    home, away = _sides(played[0])
+    return home, away, int(played[0]["home_goals"]), int(played[0]["away_goals"])
+
+
 def _bracket_decided(matches: list[dict[str, Any]], runs: SeasonProjection, bracket: tuple[int, ...],
                      ladder: bool) -> tuple[tuple[int, str], ...]:
     """The ladder's matches already played, as `Playoffs.decided`: a match is
@@ -1190,6 +1200,7 @@ def _postseason(
         bracket=places(bracket), ladder=ladder, final=final,
         survival_position=survival.first if survival else None, survival=survival_opponent,
         survival_from_below=from_below, decided=decided, tie_through=playoff_tie(played)[1],
+        first_leg=playoff_first_leg(played),
     )
     play_postseason(projection, playoffs, sim_ratings, sim_ad, elo_config, on)
     _apply_survival_results(projection, slug, season, root, by_league)

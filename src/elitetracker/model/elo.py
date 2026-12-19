@@ -251,7 +251,7 @@ from dataclasses import dataclass, replace
 # before kick-off), missing regulars and the rating gap to their stand-ins move the prediction through the
 # stakes term (`model.lineup`, `pipeline.fixture_lineups`; the backtest `pipeline.lineup_table`). Ratings
 # untouched. See PROJECT_STATUS.md, "v9.0: the starting XIs on the odds".
-MODEL_VERSION = "v9.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+MODEL_VERSION = "v9.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.
