@@ -176,7 +176,12 @@ function refPageHeader(box, ctx) {
   }
 
   if (typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches) {
-    setMobileDrillBar({ back: goBack, mid: el('span', 'masthead__title', name), actions: [], keepPickers: false });
+    setMobileDrillBar({
+      back: goBack,
+      mid: el('span', 'masthead__title', name),
+      actions: [shareButton({ title: t('meta.referee.title', { name }) })],
+      keepPickers: false,
+    });
   }
 }
 
@@ -211,6 +216,8 @@ function refVerdict(head, { name, strictness, league }) {
   const meStrict = strictness.find((s) => s.referee === name);
   const verdict = strictnessVerdict(meStrict);
   if (!verdict) return;
+  const lo = meStrict.diff - 1.96 * meStrict.se;
+  const hi = meStrict.diff + 1.96 * meStrict.se;
   const wrap = el('div', `ref-verdict ref-verdict--${verdict}`);
   wrap.appendChild(el('p', 'ref-verdict__chip', t(`referee.verdict.${verdict}`)));
   const fig = el('p', 'ref-verdict__figure');

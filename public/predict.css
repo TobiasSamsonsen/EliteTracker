@@ -27,7 +27,7 @@
 .predict .switch button:disabled { opacity: 0.4; cursor: default; }
 .predict .switch button:disabled:hover { color: var(--ink-muted); }
 
-.playout { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); }
+.playout { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); min-width: 0; }
 .playout[data-side="true"] .pside { order: -1; }
 @media (min-width: 1000px) {
   .playout[data-side="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: var(--space-6); }
@@ -40,6 +40,7 @@
 .pfine { margin: 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--rule); font-size: 0.8125rem; color: var(--ink-muted); }
 .pfine a { color: var(--ink-muted); }
 
+#predict-view { min-width: 0; }
 #predict-view h2 { font-size: 1.125rem; margin: 0 0 0.75rem; }
 #predict-view h3 { font-size: 0.9375rem; margin: 1.25rem 0 0.5rem; }
 
@@ -54,8 +55,16 @@
 .ptoolbar--boards { justify-content: flex-start; }
 .ptoolbar__picks { display: flex; gap: 0.5rem; }
 @media (max-width: 640px) {
-  .ptoolbar--boards > .switch { flex: 1 1 100%; }
-  .ptoolbar--boards > .switch button { flex: 1; }
+  .ptoolbar--boards {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+  .ptoolbar--boards > .switch { width: 100%; display: flex; }
+  .ptoolbar--boards > .switch button { flex: 1 1 0; min-width: 0; padding-inline: 0.4rem; }
+  .ptoolbar--boards > .ptoolbar__picks { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
+  .pboard__note { max-width: 100%; overflow-wrap: break-word; }
 }
 #predict-view > .switch { display: flex; width: fit-content; max-width: 100%; margin: 0 auto 1rem; }
 
@@ -264,18 +273,6 @@
 
 /* On a phone the card stays one line of clubs with the time (or score) between them: a little
    tighter, so the longest names (Strømsgodset, Kristiansund) still fit at 360 px. */
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) {
   .pcard { padding-inline: 0.85rem; }
   .pmatch { column-gap: 0.4rem; }
@@ -286,18 +283,6 @@
    actions (Finjuster rightmost) never move under a thumb. The pick in words gives way (the bar shows
    the numbers), the save word is the dot's colour (still read out; an error shows in full), and
    "Fjern tips" is a 44 px cross. */
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) {
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) { flex-wrap: nowrap; }
   .pcard__foot:not(:has(.pcard__status[data-state="error"])) .pcard__status { flex: 1 1 auto; flex-wrap: nowrap; overflow: hidden; }
@@ -360,33 +345,9 @@
 .pslider:focus-within .pcard__bar { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
 .pcard__readshort { display: none; }
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) { .pcard__readshort { display: inline; } }
 /* "Fjern tips" and "Modellens uavgjort" are words on a wide screen and icons on a phone (below). */
 .pcard__iconbtn svg { display: none; }
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) { .pcard__iconbtn svg { display: block; } }
 /* Under the bar, one line: the save dot and your pick in words on the left, the actions on the right. */
 .pcard__foot { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; flex-wrap: wrap; min-height: 2.5rem; padding-top: 0.15rem; }
@@ -720,18 +681,6 @@
   .pleagues__tabs { flex: 1; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
   .pleague__head { padding: 0.8rem; }
 }
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) {
   .pleagues__add { width: 2.5rem; padding: 0; justify-content: center; }
   .pleagues__add::before { margin: 0; font-size: 1.35rem; }
@@ -1053,12 +1002,12 @@ iframe[src^="https://accounts.google.com"] {
 .pboard__tools:empty { display: none; }
 @media (max-width: 640px) {
   .pboard .pboard__n { display: none; }
-  .pboard table { min-width: 0; }
-  .pboard th, .pboard td { padding: 0 0.4rem; }
+  .pboard table { min-width: 0; font-size: 0.875rem; }
+  .pboard th, .pboard td { padding: 0 0.3rem; }
   .pboard .pboard__name { min-width: 0; }
   /* What the rank, points and accuracy columns, the report flag and the gutters leave: 84px on a
      360px phone (the old fixed 5.5rem ran the table 3px wide there), more on a wider one. */
-  .pboard .pboard__nick { display: inline-block; max-width: max(5rem, calc(100vw - 17.25rem)); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+  .pboard .pboard__nick { display: inline-block; max-width: max(4.2rem, calc(100vw - 18.25rem)); overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 }
 
 /* ---- your season: the accuracy chart ---------------------------------------------------------------- */
@@ -1201,6 +1150,7 @@ section[data-section="predict"] > .panel.predict {
   box-shadow: none;
   overflow: visible;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
 section[data-section="predict"] > .panel.predict > .panel__head {
@@ -1428,18 +1378,6 @@ section[data-section="predict"] > .panel.predict .ptut {
   section[data-section="predict"] > .panel.predict .pnav__title,
   section[data-section="predict"] > .panel.predict .pnav__status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
-@media (max-width: 760px) {
-  .ptoolbar--boards {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.45rem;
-    align-items: center;
-  }
-  .ptoolbar--boards > .switch:first-child { grid-column: 1 / -1; }
-  .ptoolbar--boards > .ptoolbar__picks { display: flex; gap: 0.4rem; }
-  .ptoolbar--boards > .ptoolbar__picks:has(> :nth-child(2)) { grid-column: 1 / -1; }
-  .ptoolbar--boards .ptoolbar__picks .pickbtn { border-radius: var(--radius-sm); }
-}
 @media (max-width: 480px) {
   section[data-section="predict"] .pcard__foot { flex-wrap: wrap; gap: 0.5rem; }
   section[data-section="predict"] .pcard__acts { gap: 0.5rem; }
@@ -1517,6 +1455,15 @@ section[data-section="predict"] > .panel.predict .ptut {
   cursor: pointer;
 }
 .pintro__close:hover { background: var(--rule); color: var(--ink); }
-@media (max-width: 600px) {
-  .pintro { flex-wrap: wrap; padding: 0.5rem 0.65rem; font-size: 0.8rem; }
+@media (max-width: 640px) {
+  .pintro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.65rem;
+    font-size: 0.8125rem;
+    text-align: left;
+  }
+  .pintro__guide { display: none; }
 }

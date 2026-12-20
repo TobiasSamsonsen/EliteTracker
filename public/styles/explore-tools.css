@@ -270,6 +270,9 @@
   }
   .whatif-mobile-tabs .switch { width: 100%; }
   .whatif-mobile-tabs .switch button { flex: 1; min-height: 44px; }
+  .whatif-views-row { padding: 0.5rem 0.75rem 0.25rem; }
+  .whatif-views { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .whatif-views button { min-width: 0; }
   .whatif[data-mobile-tab="matches"] .whatif__impact { display: none; }
   .whatif[data-mobile-tab="table"] .whatif__matches,
   .whatif[data-mobile-tab="table"] .whatif__bar { display: none; }
@@ -1357,10 +1360,19 @@ body.has-scenario { overflow: hidden; }
 
 @media (max-width: 760px) {
   .best { padding: 0.25rem 0.75rem 1rem; gap: 1rem; }
-  .best__bar { flex-wrap: nowrap; overflow-x: auto; margin-inline: -0.75rem; padding: 0 0.75rem 0.875rem; scrollbar-width: none; }
+  .best__bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin-inline: -0.75rem;
+    padding: 0 1.5rem 0.875rem 0.75rem;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
   .best__bar > * { flex: none; }
   .best__chips { flex-wrap: nowrap; margin-left: 0; }
-  .best__pick, .best__chip { min-height: 40px; }
+  .best__pick, .best__chip, .best-more { min-height: 44px; }
   .best-hero__teams { gap: 0.75rem; align-items: start; }
   .best-hero__side { flex-direction: column; gap: 0.5rem; font-size: 1rem; text-align: center; }
   .best-hero__side--home { flex-direction: column-reverse; justify-content: flex-start; text-align: center; }

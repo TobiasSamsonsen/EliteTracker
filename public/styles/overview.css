@@ -40,7 +40,7 @@
 }
 
 .overview-review-banner__btn {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 16px;
   border-radius: 999px;
   border: 0;
@@ -999,7 +999,11 @@ section[data-section="overview"] > .panel {
 }
 
 @media (max-width: 760px) {
-  .overview { padding: 0; gap: var(--space-4); }
+  .overview { padding: 0; gap: var(--space-3); }
+  .overview__intro { gap: var(--space-2); }
+  .overview-review-banner { padding: 14px 16px; gap: 10px; margin-bottom: 0; border-radius: 14px; }
+  .overview-review-banner__title { font-size: 1.02rem; }
+  .overview-review-banner__sub { font-size: 0.8125rem; }
   .overview__bar { gap: var(--space-2); }
   .overview__bar, .overview-div-switch { width: 100%; }
   /* On a phone it is the site's standard switch (as Tabell / Styrke / Prognose):

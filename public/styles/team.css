@@ -663,7 +663,7 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 .team-mini__full:hover { text-decoration: underline; text-underline-offset: 3px; }
 .team-mini__full:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
 @media (pointer: coarse), (max-width: 760px) {
-  .team-mini__full { min-height: 44px; margin-block: -10px; }
+  .team-mini__full { min-height: 44px; min-width: 44px; justify-content: flex-end; margin-block: -10px; }
 }
 
 .whatif-reset,
@@ -850,7 +850,7 @@ button.team-match__name:hover { text-decoration: underline; }
   white-space: nowrap;
 }
 @media (pointer: coarse), (max-width: 760px) {
-  .switch--compact button { min-height: 36px; }
+  .switch--compact button { min-height: 44px; }
 }
 .team-match__exc-pill {
   display: inline-flex;

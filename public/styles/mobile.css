@@ -576,4 +576,25 @@ body.has-sheet { overflow: hidden; }
 @media (max-width: 760px) {
   .played-nav__label, .played-nav__btn { white-space: nowrap; }
   .played-nav__btn { padding-inline: 0.6rem; font-size: 0.8125rem; }
+
+  /* Standings sort carets stay in-flow only on the active column so sticky
+     headers never clip them or overlap adjacent labels. */
+  #standings .sort-btn__caret {
+    display: none;
+    width: auto;
+    margin-left: 0.15em;
+    text-indent: 0;
+    flex: none;
+  }
+  #standings th.is-sorted .sort-btn__caret { display: inline; }
+  #standings th.pos { width: 2.3rem; }
+
+  /* Compact Table header on phones so more rows sit above the fold. */
+  #table .panel__head { padding: 0.5rem 0.75rem; gap: 0.4rem; }
+  #table .table-controls { height: 44px; }
+  #table .table-control-btn { min-height: 0; height: 100%; }
+
+  /* Compare club names keep their dropdown chevron inline on one line. */
+  .compare-head__name { font-size: 0.875rem; }
+  .compare-head__name.is-long { font-size: 0.78rem; }
 }

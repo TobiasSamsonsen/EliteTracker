@@ -689,6 +689,7 @@ function renderWhatIf(report, body) {
     if (names.includes('all')) button('all', t('whatif.fillAll'), () => fill('all'), !open, t('whatif.fillHint'));
     if (names.includes('clear') && [...state.whatIfAuto].some((id) => state.whatIfLocks.has(id))) button('clear', t('whatif.clearFill'), clearFill, false);
     if (names.includes('reset')) button('reset', t('whatif.resetAll'), resetAll, false);
+    if (!row.querySelector('button:not(:disabled)')) return null;
     return row;
   };
 
@@ -773,7 +774,8 @@ function renderWhatIf(report, body) {
       index < weeks.length - 1 ? go(index + 1) : null,
     ));
     const items = byWeek.get(weeks[index]) || [];
-    list.appendChild(tools(['week', 'all', 'clear'], items.some((item) => !item.played && prepared.fixtureAt.has(String(item.match.match_id)))));
+    const toolRow = tools(['week', 'all', 'clear'], items.some((item) => !item.played && prepared.fixtureAt.has(String(item.match.match_id))));
+    if (toolRow) list.appendChild(toolRow);
     const both = items.some((item) => item.played) && items.some((item) => !item.played);
     for (const played of [true, false]) {
       const group = items.filter((item) => item.played === played);
@@ -791,7 +793,8 @@ function renderWhatIf(report, body) {
       .sort((a, b) => `${a.match.date} ${a.match.time || ''} ${a.match.match_id}`.localeCompare(`${b.match.date} ${b.match.time || ''} ${b.match.match_id}`));
     const filled = items.filter((item) => state.whatIfAuto.has(String(item.match.match_id)));
     const own = items.filter((item) => !state.whatIfAuto.has(String(item.match.match_id)));
-    list.appendChild(tools(filled.length ? ['clear', 'reset'] : ['reset']));
+    const toolRow = tools(filled.length ? ['clear', 'reset'] : ['reset']);
+    if (toolRow) list.appendChild(toolRow);
     addCards(list, own);
     if (!filled.length) return;
     const group = el('details', 'whatif-auto');

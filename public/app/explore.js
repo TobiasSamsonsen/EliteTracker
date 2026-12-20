@@ -293,7 +293,7 @@ function renderExplore(report) {
       back: () => goBackOr(() => openExplore(null)),
       mid: el('span', 'masthead__title', t(`explore.${item}.title`)),
       actions: [],
-      keepPickers: true,
+      keepPickers: item !== 'review',
     });
   }
   const panel = body.closest('.panel');
@@ -302,7 +302,7 @@ function renderExplore(report) {
     if (!switcher) {
       switcher = el('nav', 'explore-switcher');
       switcher.setAttribute('aria-label', t('explore.title'));
-      body.before(switcher);
+      panel.prepend(switcher);
     }
     const existing = switcher.querySelectorAll('.explore-switcher__btn');
     if (existing.length !== EXPLORE_ITEMS.length) {

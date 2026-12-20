@@ -42,12 +42,12 @@ VIEWPORTS = [
     ("430x932", 430, 932, True),
     ("1280x800", 1280, 800, False),
 ]
-EXPLORE = ["mountain", "attack", "luck", "referees", "races", "whatif", "runin", "playoff", "players"]
+EXPLORE = ["mountain", "attack", "luck", "referees", "races", "whatif", "runin", "playoff", "best", "review"]
 # The Predict view, its five tabs and the guide, with Firestore answered from a small fixture (see predict_fixture).
 # "predict:tutorial" is the first visit (the guide stands in front of the round); the others are a returning visitor's.
 PREDICT = ["predict:tutorial", "predict", "predict:table", "predict:boards", "predict:leagues", "predict:me", "predict:how"]
 VIEWS = (["overview", "grid", "table", "matches", "ladder", "compare", "explore"]
-         + [f"explore:{item}" for item in EXPLORE] + ["model", "team"] + PREDICT)
+         + [f"explore:{item}" for item in EXPLORE] + ["model", "team", "match", "referee"] + PREDICT)
 
 READY_PREDICT_JS = """() => {
   const view = document.getElementById('predict-view');
@@ -61,7 +61,7 @@ READY_JS = """() => {
 
 # The four checks, in the page. Returns plain data.
 CHECK_JS = r"""(phone) => {
-  const out = { overflow: null, overlaps: [], offscreen: [], small: [] };
+  const out = { overflow: null, overlaps: [], offscreen: [], small: [], clipped: [] };
   const doc = document.documentElement;
   if (doc.scrollWidth > innerWidth + 1) {
     const wide = [];
@@ -114,7 +114,7 @@ CHECK_JS = r"""(phone) => {
   }
   // 3. Touch targets, on a phone only.
   if (phone) {
-    const dense = 'table, svg, .grid, .ladder__track, .mountain, .scenario__table, .whatif-impact, .team-grid, .calibration, .luck, .runin, .ptable, .pcal';
+    const dense = 'table, svg, .grid, .ladder__track, .mountain, .scenario__table, .whatif-impact, .team-grid, .calibration, .luck, .runin, .ptable, .pcal, .best-seasons, .squad-pitch';
     const seen = new Set();
     for (const el of document.querySelectorAll('main button, main a[href], main [role="tab"], main input, main select, header button, header a[href], #mobilebar button, aside button, .doc__top button, .doc__top a[href], .ptabs button')) {
       if (!shown(el) || el.disabled || el.closest('[hidden], [inert], .visually-hidden')) continue;
@@ -153,6 +153,23 @@ CHECK_JS = r"""(phone) => {
       if (shown(act)) {
         const sr = sw.getBoundingClientRect(), ar = act.getBoundingClientRect();
         if (ar.right < sr.left + 4 || ar.left > sr.right - 4) out.offscreen.push('explore-switcher active pill offscreen');
+      }
+    }
+    // 5. Hidden horizontal clipping inside overflow: clip panels (no scrollable ancestor).
+    for (const el of document.querySelectorAll('main *')) {
+      if (!shown(el) || el.closest('.scroller, .overview-clubs, .overview__tools, .overview__races-track, .explore-switcher, .team-tabs, .ptabs, .ref-jump, .eq, .best__bar, .races__bar, .race--summary, .review-gate__watermark, [hidden]')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10 && r.right > innerWidth + 2 && getComputedStyle(el).position !== 'fixed') {
+        let p = el.parentElement, scrollable = false;
+        while (p && p !== document.body) {
+          const pcs = getComputedStyle(p);
+          if ((pcs.overflowX === 'auto' || pcs.overflowX === 'scroll') && p.scrollWidth > p.clientWidth + 2) { scrollable = true; break; }
+          p = p.parentElement;
+        }
+        if (!scrollable) {
+          out.clipped.push(describe(el) + ' right=' + Math.round(r.right) + ' (vw=' + innerWidth + ')');
+          if (out.clipped.length >= 8) break;
+        }
       }
     }
   }
@@ -240,13 +257,17 @@ def route_firestore(context, docs: dict[str, dict]) -> None:
                                               body=json.dumps({"error": {"message": "OPERATION_NOT_ALLOWED"}})))
 
 
-def url_for(base: str, view: str, team: str | None) -> str:
+def url_for(base: str, view: str, team: str | None, match_id: str | None = None, ref_slug: str | None = None) -> str:
     if view.startswith("predict"):
         tab = view.split(":", 1)[1] if ":" in view else ""
         tab = "" if tab == "tutorial" else tab
         return f"{base}/?view=predict" + (f"#{tab}" if tab else "")
     if view == "team":
         return f"{base}/?team={team}"
+    if view == "match":
+        return f"{base}/?view=match&match={match_id}"
+    if view == "referee":
+        return f"{base}/dommer/{ref_slug}/"
     if view.startswith("explore:"):
         return f"{base}/?view=explore&viz={view.split(':', 1)[1]}"
     return f"{base}/?view={view}"
@@ -274,18 +295,24 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                 page.on("console", lambda m, e=errors: m.type == "error" and e.append(m.text[:200]))
                 page.on("pageerror", lambda x, e=errors: e.append(f"pageerror: {str(x)[:200]}"))
                 team = None
+                match_id = None
+                ref_slug = "espen-eskas"
                 for view in views:
                     del errors[:]
                     if view == "team" and team is None:
                         page.goto(f"{base}/?view=table", wait_until="load")
                         page.wait_for_function(READY_JS, timeout=20000)
                         team = page.evaluate("() => state.reports[state.league]?.table?.[0]?.team")
+                    if view == "match" and match_id is None:
+                        page.goto(f"{base}/?view=matches", wait_until="load")
+                        page.wait_for_function(READY_JS, timeout=20000)
+                        match_id = page.evaluate("() => (state.reports[state.league]?.results || state.reports[state.league]?.fixtures || [])[0]?.match_id")
                     if view.startswith("predict"):
                         # the tutorial would otherwise stand in front of the cards, the nav, the table game and the guide
                         page.goto(f"{base}/robots.txt", wait_until="load")
                         page.evaluate("(seen) => { try { seen ? localStorage.setItem('predict.intro', 'seen') : localStorage.removeItem('predict.intro'); } catch (e) {} }",
                                       view != "predict:tutorial")
-                    page.goto(url_for(base, view, team), wait_until="load")
+                    page.goto(url_for(base, view, team, match_id, ref_slug), wait_until="load")
                     try:
                         page.wait_for_function(READY_PREDICT_JS if view.startswith("predict") else READY_JS, timeout=20000)
                     except Exception as exc:  # noqa: BLE001
@@ -297,8 +324,8 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                         (shots / name).mkdir(parents=True, exist_ok=True)
                         page.screenshot(path=str(shots / name / f"{view.replace(':', '-')}.png"))
                     for check, detail in (("overflow", result["overflow"]), ("overlap", result["overlaps"]),
-                                          ("offscreen", result["offscreen"]), ("tap-target", result["small"]),
-                                          ("console", list(errors))):
+                                          ("offscreen", result["offscreen"]), ("clipped", result["clipped"]),
+                                          ("tap-target", result["small"]), ("console", list(errors))):
                         if detail:
                             findings.append({"viewport": name, "view": view, "check": check, "detail": detail})
                 ctx.close()

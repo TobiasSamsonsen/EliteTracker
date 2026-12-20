@@ -72,14 +72,25 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 }
 @media (pointer: coarse), (max-width: 760px) {
   .explore-switcher {
-    padding-inline: var(--space-3);
+    padding: 0.4rem var(--space-3);
     scroll-padding-inline: var(--space-3);
+    padding-right: 1.5rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
   }
   .explore-switcher__btn { min-height: 44px; }
 }
 @media (max-width: 760px) {
   body[data-view="explore"]:not([data-viz=""]) .explore-back,
   body[data-view="explore"]:not([data-viz=""]) #explore-title { display: none; }
+  body[data-view="explore"]:not([data-viz=""]) section[data-section="explore"] > .panel > .panel__head {
+    padding: 0.55rem 0.9rem;
+    gap: 0.45rem 0.75rem;
+    align-items: center;
+  }
+  body[data-view="explore"][data-viz="review"] section[data-section="explore"] > .panel > .panel__head {
+    display: none;
+  }
 }
 
 .explore-card {
@@ -255,6 +266,8 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   /* Scoped to the gallery's cards: the thumbnail class is shared with the
      overview's Explore button and the Explore further cards. */
   .explore-card > .explore-card__thumb { grid-row: 1 / span 2; align-self: center; margin: 0; border-radius: 8px; }
+  .explore-card__title-row { flex-wrap: wrap; justify-content: flex-start; gap: 0.25rem 0.45rem; min-width: 0; }
+  .explore-card__title { min-width: 0; overflow-wrap: break-word; }
   .explore-card > .explore-card__title { align-self: end; font-size: 0.9375rem; }
   .explore-card > .explore-card__desc { align-self: start; font-size: 0.8125rem; }
   .explore-card:hover > .explore-card__thumb { transform: none; box-shadow: none; }
@@ -696,7 +709,8 @@ body[data-viz="mountain"] > footer { display: none; }
   .luck-hero-card__club { font-size: 0.82rem; }
   .luck-hero-card__detail { font-size: 0.74rem; }
   .luck-drawer__grid, .luck-moments__grid { grid-template-columns: minmax(0, 1fr); }
-  .luck-sort__btn { min-height: 36px; padding: 0.3rem 0.55rem; }
+  .luck-sort { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .luck-sort__btn { min-height: 44px; padding: 0.3rem 0.55rem; text-align: center; }
 }
 @media (max-width: 640px) {
   .luck-col--m { display: none; }
@@ -869,6 +883,7 @@ body[data-viz="mountain"] > footer { display: none; }
 .ref-drawer__title h4 { margin: 0; font-size: 0.98rem; }
 .ref-drawer__actions { display: flex; align-items: center; gap: 0.45rem; }
 .ref-drawer__close { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); color: var(--ink); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+@media (pointer: coarse), (max-width: 760px) { .ref-drawer__close { width: 44px; height: 44px; } }
 .ref-drawer__close:hover, .ref-drawer__close:focus-visible { border-color: var(--rule-strong); outline: none; }
 .ref-drawer__summary { margin-bottom: 0.7rem; }
 .ref-drawer__summary .ref-badge { background: var(--panel); }
@@ -1273,6 +1288,28 @@ body[data-viz="mountain"] > footer { display: none; }
 .races__tip-delta { font-size: 0.75rem; min-width: 3.6rem; text-align: right; }
 .races__tip-match { margin-top: 0.35rem; padding-top: 0.3rem; border-top: 1px solid var(--rule); font-size: 0.75rem; color: var(--ink-muted); }
 
+@media (max-width: 760px) {
+  .races__bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    gap: 0.4rem;
+    margin-inline: -0.75rem;
+    padding: 0.15rem 1.5rem 0.15rem 0.75rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
+  .races__bar::-webkit-scrollbar { display: none; }
+  .races__picker { flex-wrap: nowrap; flex: none; }
+  .races__race, .races__toggle { flex: none; white-space: nowrap; min-height: 44px; }
+  .ref-jump {
+    overscroll-behavior-x: contain;
+    padding-right: 1.5rem;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
+}
 @media (max-width: 600px) {
   .races { padding: 0.5rem 0.75rem 1rem; gap: 0.85rem; }
   .races__range { display: none; }
@@ -1700,7 +1737,8 @@ a.match-ref__name:hover, a.match-ref__name:focus-visible { text-decoration: unde
 .referee-page > :is(header, section) { margin: 0; }
 /* The league hero is not this page's story; on a phone the top bar carries Back. */
 body[data-view="referee"] .hero { display: none; }
-body.has-drill-bar .ref-page__top > .team-back { display: none; }
+body.has-drill-bar .ref-page__top > .team-back,
+body.has-drill-bar .ref-page__top > .share-btn { display: none; }
 .ref-page__head { display: grid; gap: 0.75rem; padding: 1rem 1.1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
 .ref-page__top { display: flex; align-items: center; gap: 0.75rem; }
 .ref-page__titles { flex: 1 1 auto; min-width: 0; }

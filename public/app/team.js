@@ -122,7 +122,7 @@ function renderTeamView(report) {
       revBtn.type = 'button';
       revBtn.title = t('explore.review.title');
       revBtn.setAttribute('aria-label', t('explore.review.title'));
-      revBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 1.5l1.9 4 4.4.6-3.2 3.1.8 4.4L8 11.5l-3.9 2.1.8-4.4-3.2-3.1 4.4-.6L8 1.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+      revBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6v4a3 3 0 0 1-6 0v-4Z"/><path d="M5 4H2.8a1 1 0 0 0-1 1v.5a2.2 2.2 0 0 0 2.2 2.2H5M11 4h2.2a1 1 0 0 1 1 1v.5a2.2 2.2 0 0 1-2.2 2.2H11"/><path d="M8 9.5V13M5.5 13.5h5"/></svg>';
       revBtn.appendChild(el('span', 'team-summary__compare-words', t('review.teamBtn')));
       revBtn.addEventListener('click', () => {
         state.reviewTeam = String(teamId);

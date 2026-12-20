@@ -1729,6 +1729,9 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
 .match-ref-mini__more:hover {
   text-decoration: underline;
 }
+@media (pointer: coarse), (max-width: 760px) {
+  .match-ref-mini__more { min-height: 44px; display: inline-flex; align-items: center; margin-block: 0 -0.5rem; }
+}
 
 @media (max-width: 720px) {
   .lineup-row__xg {

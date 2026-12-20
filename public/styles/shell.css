@@ -382,7 +382,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
    whatever its width -- and to narrow screens as well, since a viewport this
    small is a phone in all but the rarest case. */
 @media (pointer: coarse), (max-width: 760px) {
-  .switch button { min-height: 44px; padding-inline: 1rem; }
+  .switch button { min-height: 44px; min-width: 44px; justify-content: center; padding-inline: 1rem; }
   .season-select { min-height: 44px; }
   .standings .sort-btn { min-height: 44px; }
   .timeline__now { min-height: 44px; }

@@ -2633,6 +2633,7 @@ html.review-fullscreen-open body {
   .review-gate {
     padding: 18px 14px;
     gap: 18px;
+    overflow: hidden;
   }
 
   .review-gate__stats {
@@ -2645,7 +2646,7 @@ html.review-fullscreen-open body {
   }
 
   .review-gate__controls .review-pill {
-    min-height: 36px;
+    min-height: 44px;
     padding: 0 11px;
     font-size: 0.78rem;
   }

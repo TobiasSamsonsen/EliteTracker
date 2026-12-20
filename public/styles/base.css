@@ -1243,43 +1243,34 @@ section { margin-block: clamp(1.5rem, 3vw, 2.25rem); }
 
 @media (max-width: 760px) {
   .race.race--summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
     gap: 0.5rem;
-    padding: 0;
+    padding: 0 1.25rem 0 0;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.25rem), transparent);
   }
-  .race.race--summary .summary-card--leader,
-  .race.race--summary[data-count="2"] .summary-card { grid-column: 1 / -1; }
-
-  .summary-card {
-    padding: 0.65rem 0.75rem;
-    gap: 0.4rem;
+  .race.race--summary::-webkit-scrollbar { display: none; }
+  .race.race--summary .summary-card {
+    flex: 0 0 74%;
+    max-width: 260px;
+    scroll-snap-align: start;
+    padding: 0.6rem 0.75rem;
+    gap: 0.35rem;
     border-radius: 12px;
     min-height: 44px;
   }
-  .summary-card--leader .summary-card__club .team-logo { width: 24px; height: 24px; }
-  .summary-card--leader .summary-card__name { font-size: 0.875rem; }
-  .summary-card--leader .summary-card__num { font-size: 1.25rem; }
-
-  /* Half-width mover cards: eyebrow + delta on row 1, full-width club + range on row 2. */
-  .summary-card--mover {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "head value"
-      "club club";
-    align-items: center;
-    row-gap: 0.45rem;
-    column-gap: 0.35rem;
-  }
-  .summary-card--mover .summary-card__head { grid-area: head; }
+  .race.race--summary[data-count="1"] .summary-card { flex: 1 0 100%; max-width: none; }
+  .summary-card__club .team-logo { width: 22px; height: 22px; }
+  .summary-card__name { font-size: 0.8125rem; }
+  .summary-card__sub { font-size: 0.6875rem; }
+  .summary-card__num { font-size: 1.125rem; }
+  .summary-card__arrow { font-size: 0.875rem; }
   .summary-card--mover .summary-card__meta { display: none; }
-  .summary-card--mover .summary-card__body { display: contents; }
-  .summary-card--mover .summary-card__value { grid-area: value; justify-self: end; }
-  .summary-card--mover .summary-card__club { grid-area: club; gap: 0.45rem; }
-  .summary-card--mover .summary-card__club .team-logo { width: 20px; height: 20px; }
-  .summary-card--mover .summary-card__name { font-size: 0.8125rem; }
-  .summary-card--mover .summary-card__sub { font-size: 0.6875rem; }
-  .summary-card--mover .summary-card__num { font-size: 1.0625rem; }
-  .summary-card--mover .summary-card__arrow { font-size: 0.875rem; }
 }
 @media (max-width: 480px) {
   body[data-view="table"] .hero { margin-bottom: var(--space-3); }
