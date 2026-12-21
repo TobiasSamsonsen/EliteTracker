@@ -247,7 +247,6 @@ function renderTeamView(report) {
 
     reviewCard.append(lead, cta);
     reviewCard.addEventListener('click', () => {
-      if (typeof track === 'function') track('review_open', { from: 'team_card', league: report.league?.slug, club: teamName });
       state.reviewTeam = String(teamId);
       if (typeof openTool === 'function') openTool('review');
       else if (typeof openExplore === 'function') openExplore('review');

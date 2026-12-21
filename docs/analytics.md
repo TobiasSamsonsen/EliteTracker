@@ -2,20 +2,32 @@
 
 Code: `public/app/gestures-analytics.js` (`pageView()`, `track()`).
 
-## Umami Cloud (cookieless, no consent)
+## Umami Cloud (cookie-free, Art. 21 opt-out)
+
+> **Pending review (2026-12-21):** Whether client-side Umami Cloud requires a prior consent banner under ekomloven § 3-15 (effective 2025-01-01) and EDPB Guidelines 2/2023 is temporarily paused while the owner evaluates options. See [privacy-lia.md](privacy-lia.md) for the Art. 6(1)(f) assessment and action items.
 
 - Website `EliteTracker` in Umami Cloud, EU region, Hobby plan (free: 100K events a
   month, 6 months' retention). Website ID in `UMAMI_ID`.
-- Loaded on `elitetracker.no` only, for every reader: it sets no cookie and stores
-  nothing in the browser, so ekomloven § 3-15 does not ask for consent.
+- Loaded on `elitetracker.no` only, unless `umami.disabled` is `'1'` in `localStorage`.
+  It sets no cookies. Raw IP addresses are not stored; Umami separates visits and
+  sessions with rotating hashes (hourly visit hash, monthly session hash).
 - `data-auto-track="false"`: page views come from `pageView()`, once per page, with
-  the query kept and `?asof=` dropped. A route page is its path (`/klubb/viking/`,
+  the query kept and `?asof=` and `?intern=` dropped. A route page is its path (`/klubb/viking/`,
   `/utforsk/hva-om/`, `/predict/`, `/obos-ligaen/`): the query holds only what the path
   cannot (season, lock, compare, ...). Before the December 2026 deploy the same pages
   also carried `?view=team&team=Viking` and the like; add both forms when comparing
   across it. Match pages changed id in the same deploy (fotmob's number to our hash).
-- Events: every `track(name, params)` call, with `view` added.
-- The owner's visits: `?intern=1` sets `umami.disabled`, Umami's own off switch; `?intern=` itself is left out of the tracked address.
+- Events: kept `track(name, params)` calls (`load_error`, `match_open`, `referee_open`,
+  `predict_open`, `select_team_tab`, `share`, `compare_clubs`, `rewind`, `play_animation`,
+  `grid_mode`, `set_table_view`, and Predict events `sign_up`, `predict_pick`, `predict_table`,
+  `league_create`, `league_join`, `link_google`), each with `view` added.
+- Rewind deduplication uses an in-memory boolean (`rewindTrackedOnce` in
+  `public/app/rewind-backdrop.js`), not `sessionStorage`.
+- Opt-out and owner's visits: `/personvern.html` includes a GDPR Art. 21 toggle that
+  sets/clears `umami.disabled` in `localStorage`. Visiting any page with `?intern=1`
+  sets `umami.disabled = '1'` (`?intern=0` clears it). Normal visits never write to
+  `localStorage` for analytics. When `umami.disabled === '1'`, `loadUmami()`, `pageView()`,
+  and `track()` return early so `script.js` is not loaded at all.
 
 **Why a hosted third-party script** (AGENTS.md, "Dependencies Need a Case"): GA needs
 consent, so it only saw readers who said yes, a small share of a small audience.
@@ -47,9 +59,9 @@ database to run; Umami Cloud is free at this size. Cost: one deferred script
 ## Google Analytics (removed 2026-11-29)
 
 GA4 stream `G-RCMKSGYDSJ` ran behind a consent bar from 2026-10 to 2026-11-29. The
-code, the consent bar and its texts are gone; `forgetGoogleAnalytics()` deletes the
-`_ga` cookies and the stored consent answer in returning readers' browsers. The GA
-property itself is kept as an archive until the owner deletes it.
+code, the consent bar, its texts, and `forgetGoogleAnalytics()` (removed 2026-12-21)
+are gone. Delete the archived GA property itself in Google Analytics to satisfy
+storage limitation (GDPR Art. 5(1)(e)).
 
 ## SEO baseline, 2026-12-04 deploy
 
@@ -92,14 +104,8 @@ block shows the last round of 2026, and nothing once 2027 has started but has no
 - **Search Console (through 2026-12-04):** 90d: 23 clicks, 738 impressions, 3.1 % CTR, pos 18.4 (up from 17 clicks / 647 imp / pos 19.5). 28d: 16 clicks, 522 impressions, pos 17.1. Indexing (30 Nov): 44 indexed, 3 benign not-indexed.
 - **Tracked events & routes added (2026-12-06):**
   - Clean static routes `/tabell/`, `/kamper/`, `/sammenlign/` (`pages.py` `VIEWS`, `app.js` `VIEW_SLUGS`) so Table, Matches, and Compare split out of `/` in Umami and have dedicated search entry pages.
-  - `match_open` (`{ from }`) in `public/app/match.js`, `compare_clubs` swap/venue tracking in `compare.js` & `app.js`, and `set_favorite_club` (`{ club }`) in `helpers.js`.
+  - `match_open` (`{ from }`) in `public/app/match.js`, `compare_clubs` swap/venue tracking in `compare.js` & `app.js`, and `set_favorite_club` (`{ club }`) in `helpers.js` (`set_favorite_club`, `set_theme`, and `set_language` were removed on 2026-12-21 for data minimisation).
 
 ## Sesongoppsummering (Season Review)
 
-- `review_open` (`public/app/overview.js`): `{ from, league, club? }` from the Overview banner (`overview_banner` or `overview_club`).
-- `review_start` (`public/app/review.js`): `{ mode, league, season, club? }` when a league or club story starts.
-- `review_complete`: `{ mode, league, season, total_slides, club? }` once when reaching the finale slide.
-- `review_exit`: `{ mode, league, season, slide, slide_index, total_slides, pct, club? }` when exiting before reaching the finale.
-- `review_audio`: `{ on, mode, league, slide }` when toggling background music.
-- `review_interact`: `{ widget, league, value?, mode? }` for `league_switch`, `scratch_reveal`, `player_tab`, and `mountain_tab`.
-- `review_share`: `{ action, mode, league, variant?, format?, club? }` for finale `share`, `download`, and `copy_link`.
+Removed on 2026-12-21 for data minimisation (GDPR Art. 5(1)(c)): `review_open`, `review_start`, `review_complete`, `review_exit`, `review_audio`, `review_interact`, and `review_share`.

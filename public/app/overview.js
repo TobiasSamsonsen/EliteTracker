@@ -1163,7 +1163,6 @@ function renderOverview() {
       const openBtn = el('button', 'overview-review-banner__btn', t('review.banner.cta'));
       openBtn.type = 'button';
       openBtn.addEventListener('click', () => {
-        if (typeof track === 'function') track('review_open', { from: 'overview_banner', league: activeReport.league.slug });
         state.reviewTeam = null;
         openTool('review');
       });
@@ -1174,7 +1173,6 @@ function renderOverview() {
         const favBtn = el('button', 'overview-review-banner__btn overview-review-banner__btn--club', t('review.banner.favCta', { team: favRow.team }));
         favBtn.type = 'button';
         favBtn.addEventListener('click', () => {
-          if (typeof track === 'function') track('review_open', { from: 'overview_club', league: activeReport.league.slug, club: favRow.team });
           state.reviewTeam = String(favId);
           openTool('review');
         });

@@ -459,10 +459,6 @@ function setFavoriteClub(teamId) {
     state.favoriteClub = next;
     if (!next) state.matchesFavOnly = false;
   }
-  if (typeof track === 'function') {
-    const club = next && typeof teamNameById === 'function' ? teamNameById(next) : (next || 'none');
-    track('set_favorite_club', { club });
-  }
   if (typeof syncFavoriteClubUi === 'function') syncFavoriteClubUi();
   if (typeof render === 'function' && typeof state !== 'undefined' && state.reports?.[state.league]) render();
   return next;

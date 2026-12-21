@@ -249,7 +249,7 @@
     return accountStart;
   }
 
-  /* Game events for GA (track() lives in app/gestures-analytics.js; a no-op without consent). */
+  /* Game events for Umami (track() lives in app/gestures-analytics.js; skipped when opted out). */
   function ptrack(name, params) {
     if (typeof track === 'function') track(name, params);
   }

@@ -172,11 +172,10 @@ let latestLoad = 0;
 let requestedAsof = null;
 let seasonLoading = false;
 
+let rewindTrackedOnce = false;
 function rewindTracked() {
-  try {
-    if (sessionStorage.getItem('elitetracker-rewind-tracked')) return true;
-    sessionStorage.setItem('elitetracker-rewind-tracked', '1');
-  } catch { /* storage blocked: count every rewind rather than none */ }
+  if (rewindTrackedOnce) return true;
+  rewindTrackedOnce = true;
   return false;
 }
 

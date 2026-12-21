@@ -33,6 +33,7 @@ globalThis.excitingScoreLookup = excitingScoreLookup;
 globalThis.excitingScoreFor = excitingScoreFor;
 const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
+const { isUmamiDisabled, handleInternalFlag } = require('../public/app/gestures-analytics.js');
 const { expectedFinish, timelineReports } = gridMod;
 const {
   trendDegree, rivalCopy, rivalResults, sortTeamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
@@ -3117,4 +3118,53 @@ test('Best matches: filters, the club view, marks and the summaries', () => {
   ]);
   delete globalThis.excitementRating;
   delete globalThis.excitementTier;
+});
+
+test('analytics opt-out: normal visits never write storage, ?intern= toggles umami.disabled', () => {
+  const makeStore = (initial = {}) => {
+    const map = new Map(Object.entries(initial));
+    const writes = [];
+    const removes = [];
+    return {
+      writes,
+      removes,
+      getItem: (k) => (map.has(k) ? map.get(k) : null),
+      setItem: (k, v) => { writes.push([k, v]); map.set(k, String(v)); },
+      removeItem: (k) => { removes.push(k); map.delete(k); },
+    };
+  };
+
+  // Normal visit on clean browser: no writes, not disabled.
+  const clean = makeStore();
+  assert.equal(handleInternalFlag('', clean), false);
+  assert.equal(isUmamiDisabled(clean), false);
+  assert.deepEqual(clean.writes, []);
+  assert.deepEqual(clean.removes, []);
+
+  // Normal visit preserving an existing opt-out: no writes or removes.
+  const optedOut = makeStore({ 'umami.disabled': '1' });
+  assert.equal(handleInternalFlag('?season=2026', optedOut), true);
+  assert.equal(isUmamiDisabled(optedOut), true);
+  assert.deepEqual(optedOut.writes, []);
+  assert.deepEqual(optedOut.removes, []);
+
+  // ?intern=1 sets umami.disabled; ?intern=0 clears it (and legacy key).
+  const owner = makeStore({ 'elitetracker-internal': '1' });
+  assert.equal(handleInternalFlag('?intern=1', owner), true);
+  assert.equal(isUmamiDisabled(owner), true);
+  assert.equal(handleInternalFlag('?intern=0', owner), false);
+  assert.equal(isUmamiDisabled(owner), false);
+  assert.ok(owner.removes.includes('umami.disabled'));
+  assert.ok(owner.removes.includes('elitetracker-internal'));
+});
+
+test('personvern.html includes opt-out toggle, Umami processor disclosure, and plain-text contact fallback', () => {
+  const html = fs.readFileSync(path.join(PUBLIC_DIR, 'personvern.html'), 'utf8');
+  assert.ok(html.includes('data-umami-toggle="no"'));
+  assert.ok(html.includes('data-umami-toggle="en"'));
+  assert.ok(html.includes('Umami Software, Inc.'));
+  assert.ok(html.includes('tobias.samsonsen [at] gmail.com'));
+  assert.ok(html.includes('umami.disabled'));
+  assert.ok(!html.includes('byttes hver dag'));
+  assert.ok(!html.includes('changes every day'));
 });

@@ -1,7 +1,7 @@
 /* ---------- analytics ----------------------------------------------- */
 
-/* Umami Cloud (EU region): cookieless statistics. It sets no cookie and stores
-   nothing in the browser, so it runs for every reader without a consent bar.
+/* Umami Cloud (EU region): cookie-free statistics under legitimate interest
+   (GDPR Art. 6(1)(f)) with a GDPR Art. 21 opt-out on /personvern.html.
    A hosted script, not a bundled dependency: the case for it is in
    docs/analytics.md. Production only, so local runs and PR previews don't
    count. Google Analytics ran here until 2026-11-29. */
@@ -9,13 +9,41 @@ const UMAMI_ID = '6444df2e-3a2c-48db-a0aa-b9ba45de6370';
 const umamiQueue = []; // calls made before the deferred script has loaded
 let booted = false; // boot has rewritten the URL (first render, ?season=, ?asof=)
 
+function isUmamiDisabled(storage) {
+  try {
+    const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    return store ? store.getItem('umami.disabled') === '1' : false;
+  } catch { return false; }
+}
+
+/* Only write or remove localStorage when ?intern=1 or ?intern=0 is explicitly
+   present in the query string, so normal visits never touch storage. */
+function handleInternalFlag(search, storage) {
+  try {
+    const store = storage || (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!store) return false;
+    const flag = new URLSearchParams(search).get('intern');
+    if (flag === '1') {
+      store.setItem('umami.disabled', '1');
+      return true;
+    }
+    if (flag === '0') {
+      store.removeItem('umami.disabled');
+      store.removeItem('elitetracker-internal');
+      return false;
+    }
+    return store.getItem('umami.disabled') === '1';
+  } catch { return false; }
+}
+
 function umamiSend(...args) {
+  if (isUmamiDisabled()) return;
   if (window.umami) window.umami.track(...args);
   else umamiQueue.push(args);
 }
 
 function loadUmami() {
-  if (location.hostname !== 'elitetracker.no' || document.querySelector('script[data-website-id]')) return;
+  if (location.hostname !== 'elitetracker.no' || isUmamiDisabled() || document.querySelector('script[data-website-id]')) return;
   const script = document.createElement('script');
   script.defer = true;
   script.src = 'https://cloud.umami.is/script.js';
@@ -28,34 +56,8 @@ function loadUmami() {
   document.head.append(script);
 }
 
-/* The owner's own visits: open any page once with ?intern=1 (?intern=0 undoes
-   it) and Umami's own switch (umami.disabled) stops this browser sending
-   anything. */
-function internalVisitor() {
-  try {
-    const flag = new URLSearchParams(location.search).get('intern');
-    if (flag === '1') localStorage.setItem('elitetracker-internal', '1');
-    if (flag === '0') localStorage.removeItem('elitetracker-internal');
-    const internal = localStorage.getItem('elitetracker-internal') === '1';
-    if (internal) localStorage.setItem('umami.disabled', '1');
-    else localStorage.removeItem('umami.disabled');
-    return internal;
-  } catch { return false; }
-}
-
-/* Google Analytics is gone: drop the cookies a yes to it left behind, and the
-   stored answer, so nothing of it lingers in a returning reader's browser. */
-function forgetGoogleAnalytics() {
-  try { localStorage.removeItem('elitetracker-analytics'); } catch { /* storage blocked */ }
-  for (const name of document.cookie.split('; ').map((c) => c.split('=')[0]).filter((n) => n.startsWith('_ga'))) {
-    document.cookie = `${name}=; Max-Age=0; path=/; domain=.${location.hostname}`;
-    document.cookie = `${name}=; Max-Age=0; path=/`;
-  }
-}
-
 if (typeof location !== 'undefined') {
-  internalVisitor(); // read ?intern= before boot rewrites the address
-  forgetGoogleAnalytics();
+  handleInternalFlag(location.search); // read ?intern= before boot rewrites the address
   loadUmami();
 }
 
@@ -66,7 +68,7 @@ if (typeof location !== 'undefined') {
    is ?intern=. */
 let lastPage = null;
 function pageView() {
-  if (!booted) return;
+  if (!booted || isUmamiDisabled()) return;
   const url = new URL(location.href);
   url.searchParams.delete('asof');
   url.searchParams.delete('intern');
@@ -80,7 +82,7 @@ function pageView() {
 
 /* What a page view can't show: which in-page tools get used. */
 function track(name, params) {
-  if (location.hostname !== 'elitetracker.no') return;
+  if (location.hostname !== 'elitetracker.no' || isUmamiDisabled()) return;
   umamiSend(name, { view: state.activeView, ...params });
 }
 
@@ -211,5 +213,9 @@ function handleOrientationChange() {
     || !!document.querySelector('.menu-scrim:not([hidden]), .popover-menu.is-sheet:not([hidden])');
   if (hasOpenOverlay && typeof dismissOverlay === 'function') dismissOverlay(() => closeAllMenus());
   else closeAllMenus();
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { isUmamiDisabled, handleInternalFlag };
 }
 

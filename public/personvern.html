@@ -47,6 +47,20 @@
   .privacy h2 { font-size: 1.125rem; margin: 1.75rem 0 0.25rem; }
   .privacy p, .privacy li { color: var(--ink-muted); }
   .privacy a { color: var(--ink); }
+  .privacy__optout {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem;
+    margin: 0.9rem 0 0.4rem; padding: 0.75rem 0.95rem;
+    background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius-sm);
+  }
+  .privacy__optout-status { color: var(--ink); font-weight: 600; font-size: 0.9375rem; flex: 1 1 14rem; }
+  .privacy__optout-btn {
+    appearance: none; min-height: 44px; padding: 0.45rem 0.95rem;
+    border: 1px solid var(--rule); border-radius: var(--radius-sm);
+    background: var(--panel-sunk); color: var(--ink);
+    font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+  }
+  .privacy__optout-btn:hover { border-color: var(--ink-muted); }
+  .privacy__optout-note { font-size: 0.875rem; margin: 0.25rem 0 0; }
 </style>
 </head>
 <body>
@@ -61,20 +75,25 @@
 
   <section lang="nb">
     <h1>Personvern</h1>
-    <p>Sist oppdatert 29. november 2026. <a href="#en" lang="en">English below.</a></p>
+    <p>Sist oppdatert 21. desember 2026. <a href="#en" lang="en">English below.</a></p>
 
     <h2>Hvem er ansvarlig</h2>
-    <p>Tobias Samsonsen driver EliteTracker og er behandlingsansvarlig. Kontakt: <a class="contact">slå på JavaScript for å se adressen</a>.</p>
+    <p>Tobias Samsonsen driver EliteTracker og er behandlingsansvarlig. Kontakt: <a class="contact">tobias.samsonsen [at] gmail.com</a>.</p>
 
     <h2>Statistikk uten informasjonskapsler</h2>
     <p>For å forstå hvordan siden brukes, så den kan bli bedre, registreres:</p>
     <ul>
       <li>hvilke sider og visninger du åpner, og hvor du kom fra</li>
-      <li>hvilke verktøy du bruker: lagfaner, tabellvisning, tilbakespoling av sesongen, sammenlign klubber, avspilling, sveip mellom visninger, språk og tema, og om data ikke lastet</li>
-      <li>omtrentlig sted (land og by), enhetstype, nettleser og språk</li>
+      <li>bruk av funksjoner og spillet: kamp- og dommersider, lagfaner, tabellvisning, tabellrutenett-visning på mobil, tilbakespoling av sesongen, avspilling, sammenlign klubber, deling, Predict-hendelser (åpning, opprettelse av anonym konto, tips, tabelltips, miniligaer og Google-kobling), og om data ikke lastet</li>
+      <li>omtrentlig sted (land og by), enhetstype, skjermstørrelse, nettleser og språk</li>
     </ul>
-    <p>Vi teller dette med Umami (Umami Software, Inc., lagret i EU). Umami setter ingen informasjonskapsler og lagrer ingenting i nettleseren din, så det trenger ikke samtykke. IP-adressen din lagres ikke: besøk skilles fra hverandre med en kode som byttes hver dag og ikke kan føres tilbake til deg. Grunnlaget er berettiget interesse i å vite hvilke deler av siden som brukes (personvernforordningen art. 6 nr. 1 f). Data slettes etter 6 måneder.</p>
-    <p>Fram til 29. november 2026 brukte siden også Google Analytics, bare med samtykke. Det er fjernet; informasjonskapsler den satte, slettes neste gang du åpner siden.</p>
+    <p>Vi teller dette med Umami (Umami Software, Inc., lagret i EU). Umami setter ingen informasjonskapsler. Rå IP-adresse lagres ikke: besøk og økter skilles fra hverandre med koder (hash) laget av IP-adresse og nettleserinfo som roteres hver time (besøk) og hver måned (økt). Grunnlaget er berettiget interesse i å vite hvilke deler av siden som brukes (personvernforordningen art. 6 nr. 1 f). Data slettes etter 6 måneder.</p>
+    <p>Fram til 29. november 2026 brukte siden Google Analytics (med samtykke). Det er fjernet.</p>
+    <div class="privacy__optout">
+      <span class="privacy__optout-status" data-umami-status="no">Statistikk er på i denne nettleseren.</span>
+      <button type="button" class="privacy__optout-btn" data-umami-toggle="no" aria-pressed="false">Slå av statistikk</button>
+    </div>
+    <p class="privacy__optout-note">Slår du av statistikk (protestrett, art. 21), lagres valget <code>umami.disabled</code> lokalt i nettleseren din slik at EliteTracker ikke laster Umami-skriptet i det hele tatt på denne enheten.</p>
 
     <h2>Predict: spillet</h2>
     <p>Predict er en gratis prediksjonskonkurranse. Du tipper sannsynligheter for kamper og for sluttabellen, og vi regner ut hvor treffsikker du er og lager ledertavler.</p>
@@ -87,34 +106,40 @@
     <!-- Checked 2026-11-24: 13 is Norway's age for a child to consent to an information society service (personopplysningsloven § 5, GDPR art. 8), and the game stores nothing that depends on a higher age. Not legal advice: the owner may still change it. -->
 
     <h2>Lagret bare i nettleseren din</h2>
-    <p>Valg av tema, språk og tabellvisning lagres i nettleseren din. Det sendes ikke til noen og trenger ikke samtykke, fordi siden trenger det for å huske valgene dine. Bruker du Predict, lagres også innloggingen til den anonyme kontoen din og tips du ikke har sluppet ennå her, av samme grunn.</p>
+    <p>Følgende lagres lokalt i nettleseren din og sendes ikke til noen statistikkserver: tema, språk, favorittklubb, tabellvisning, tabellrutenett-visning på mobil, fargemodus på kamprutenett, innstillinger for delekort og valg i sesongoppsummeringens avstemning. Bruker du Predict, lagres også innloggingen til den anonyme kontoen din, tips du ikke har sluppet ennå, valgt divisjon, kortmellomlager og om du har lukket invitasjonen. Velger du å slå av statistikk ovenfor, lagres også <code>umami.disabled</code> her.</p>
 
     <h2>Drift</h2>
     <p>Siden ligger på Firebase Hosting fra Google. Som alle nettjenere logger den forespørsler, med IP-adresse, for å levere siden og stoppe misbruk. Grunnlaget er berettiget interesse (art. 6 nr. 1 f). Google lagrer loggene i en begrenset periode.</p>
 
     <h2>Hvem får data</h2>
-    <p>Google Ireland Limited behandler dataene på våre vegne, også spilledataene i Predict (Firebase: lagring og innlogging, lagret i Finland). Ingenting selges eller deles for reklame, og vi lager ingen profil av deg som enkeltperson. Data kan overføres til Google LLC i USA, som er sertifisert under EU–US Data Privacy Framework.</p>
+    <p><strong>Umami Software, Inc.</strong> (San Francisco, USA) behandler besøksstatistikken på våre vegne med lagring i EU. Behandlingen reguleres av Umamis databehandleravtale (personvernforordningen art. 28) med EUs standardkontraktsvilkår (SCC) for eventuell tilgang fra USA og underdatabehandlere (som Cloudflare, AWS, Vercel og ClickHouse).</p>
+    <p><strong>Google Ireland Limited</strong> behandler drift og spilledataene i Predict på våre vegne (Firebase: lagring og innlogging, lagret i Finland). Ingenting selges eller deles for reklame, og vi lager ingen profil av deg som enkeltperson. Data kan overføres til Google LLC i USA, som er sertifisert under EU–US Data Privacy Framework.</p>
 
     <h2>Dine rettigheter</h2>
-    <p>Du kan be om innsyn, retting, sletting eller begrensning, protestere mot behandlingen og trekke samtykket når som helst. Statistikken i Umami er ikke knyttet til deg, så den kan vi ikke finne igjen. Spilledataene i Predict finner og sletter du selv under «Meg» i spillet, eller du ber oss om det. Du kan klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a>.</p>
+    <p>Du kan be om innsyn, retting, sletting eller begrensning, protestere mot behandlingen og trekke samtykket når som helst. Du kan slå av Umami-statistikk direkte på denne siden (art. 21). Tidligere aggregert statistikk i Umami kan vi ikke knytte tilbake til deg. Spilledataene i Predict finner og sletter du selv under «Meg» i spillet, eller du ber oss om det. Du kan klage til <a href="https://www.datatilsynet.no/">Datatilsynet</a>.</p>
   </section>
 
   <section lang="en" id="en">
     <h1>Privacy</h1>
-    <p>Last updated 29 November 2026.</p>
+    <p>Last updated 21 December 2026.</p>
 
     <h2>Who is responsible</h2>
-    <p>Tobias Samsonsen runs EliteTracker and is the data controller. Contact: <a class="contact">turn on JavaScript to see the address</a>.</p>
+    <p>Tobias Samsonsen runs EliteTracker and is the data controller. Contact: <a class="contact">tobias.samsonsen [at] gmail.com</a>.</p>
 
     <h2>Statistics without cookies</h2>
     <p>To learn how the site is used and make it better, we record:</p>
     <ul>
       <li>which pages and views you open, and where you came from</li>
-      <li>which tools you use: team tabs, table view, rewinding the season, compare clubs, playback, swiping between views, language and theme, and whether data failed to load</li>
-      <li>approximate location (country and city), device type, browser and language</li>
+      <li>feature and game usage: match and referee pages, club tabs, table view, mobile finish-grid mode, rewinding the season, playback, club comparison, sharing, Predict events (opening the game, anonymous sign-up, picks, table picks, mini-leagues and Google linking), and whether data failed to load</li>
+      <li>approximate location (country and city), device type, screen size, browser and language</li>
     </ul>
-    <p>We count this with Umami (Umami Software, Inc., stored in the EU). Umami sets no cookies and stores nothing in your browser, so it needs no consent. Your IP address is not stored: visits are told apart by a code that changes every day and cannot be traced back to you. The basis is our legitimate interest in knowing which parts of the site are used (GDPR art. 6(1)(f)). Data is deleted after 6 months.</p>
-    <p>Until 29 November 2026 the site also used Google Analytics, only with consent. It has been removed; any cookies it set are deleted the next time you open the site.</p>
+    <p>We count this with Umami (Umami Software, Inc., stored in the EU). Umami sets no cookies. Raw IP addresses are not stored: visits and sessions are told apart with hashes derived from IP address and browser metadata that rotate hourly (visit) and monthly (session). The basis is our legitimate interest in knowing which parts of the site are used (GDPR art. 6(1)(f)). Data is deleted after 6 months.</p>
+    <p>Until 29 November 2026 the site also used Google Analytics (with consent). It has been removed.</p>
+    <div class="privacy__optout">
+      <span class="privacy__optout-status" data-umami-status="en">Statistics are on in this browser.</span>
+      <button type="button" class="privacy__optout-btn" data-umami-toggle="en" aria-pressed="false">Turn off statistics</button>
+    </div>
+    <p class="privacy__optout-note">If you turn off statistics (right to object, art. 21), the choice <code>umami.disabled</code> is stored locally in your browser so EliteTracker does not load the Umami script at all on this device.</p>
 
     <h2>Predict: the game</h2>
     <p>Predict is a free prediction game. You give probabilities for matches and for the final table; we work out how accurate you are and build leaderboards.</p>
@@ -127,16 +152,17 @@
     <!-- Checked 2026-11-24: 13 is Norway's age for a child to consent to an information society service (personopplysningsloven § 5, GDPR art. 8), and the game stores nothing that depends on a higher age. Not legal advice: the owner may still change it. -->
 
     <h2>Stored only in your browser</h2>
-    <p>Your theme, language and table view are stored in your browser. They are sent nowhere and need no consent, because the site needs them to remember your choices. If you use Predict, the sign-in of your anonymous account and predictions you have not saved yet are kept here too, for the same reason.</p>
+    <p>The following are stored locally in your browser and not sent to any analytics server: theme, language, favorite club, table view, mobile finish-grid mode, match-grid colour mode, share-card preferences and your Season Review poll pick. If you use Predict, the sign-in of your anonymous account, unsaved draft predictions, chosen division, card cache and invite dismissal are kept here too. If you opt out of statistics above, <code>umami.disabled</code> is also stored here.</p>
 
     <h2>Hosting</h2>
     <p>The site runs on Firebase Hosting from Google. Like any web server it logs requests, with IP address, to deliver the site and stop abuse. The basis is legitimate interest (art. 6(1)(f)). Google keeps the logs for a limited period.</p>
 
     <h2>Who receives data</h2>
-    <p>Google Ireland Limited processes the data on our behalf, including the game data in Predict (Firebase: storage and sign-in, stored in Finland). Nothing is sold or shared for advertising, and we do not profile you as an individual. Data may be transferred to Google LLC in the United States, which is certified under the EU–US Data Privacy Framework.</p>
+    <p><strong>Umami Software, Inc.</strong> (San Francisco, USA) processes visit statistics on our behalf with storage in the EU. Processing is governed by Umami’s Data Processing Agreement (GDPR art. 28) with EU Standard Contractual Clauses (SCCs) for any US access and subprocessors (such as Cloudflare, AWS, Vercel and ClickHouse).</p>
+    <p><strong>Google Ireland Limited</strong> processes hosting and the game data in Predict on our behalf (Firebase: storage and sign-in, stored in Finland). Nothing is sold or shared for advertising, and we do not profile you as an individual. Data may be transferred to Google LLC in the United States, which is certified under the EU–US Data Privacy Framework.</p>
 
     <h2>Your rights</h2>
-    <p>You can ask for access, correction, deletion or restriction, object to the processing, and withdraw consent at any time. The statistics in Umami are not tied to you, so we cannot find them again. You can find and delete your Predict data yourself under “Me” in the game, or ask us to. You can complain to <a href="https://www.datatilsynet.no/en/">Datatilsynet</a>, the Norwegian data protection authority.</p>
+    <p>You can ask for access, correction, deletion or restriction, object to the processing, and withdraw consent at any time. You can turn off Umami statistics directly on this page (art. 21). Earlier aggregate statistics in Umami cannot be traced back to you. You can find and delete your Predict data yourself under “Me” in the game, or ask us to. You can complain to <a href="https://www.datatilsynet.no/en/">Datatilsynet</a>, the Norwegian data protection authority.</p>
   </section>
 </main>
 <script>
@@ -163,6 +189,43 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
   }
+  function isOptedOut() {
+    try { return localStorage.getItem('umami.disabled') === '1'; } catch (e) { return false; }
+  }
+  function syncOptOutUi() {
+    var off = isOptedOut();
+    var copy = {
+      no: {
+        status: off ? 'Statistikk er slått av i denne nettleseren.' : 'Statistikk er på i denne nettleseren.',
+        btn: off ? 'Slå på statistikk' : 'Slå av statistikk',
+      },
+      en: {
+        status: off ? 'Statistics are turned off in this browser.' : 'Statistics are on in this browser.',
+        btn: off ? 'Turn on statistics' : 'Turn off statistics',
+      },
+    };
+    document.querySelectorAll('[data-umami-status]').forEach(function (el) {
+      el.textContent = copy[el.dataset.umamiStatus].status;
+    });
+    document.querySelectorAll('[data-umami-toggle]').forEach(function (btn) {
+      btn.textContent = copy[btn.dataset.umamiToggle].btn;
+      btn.setAttribute('aria-pressed', String(off));
+    });
+  }
+  syncOptOutUi();
+  document.querySelectorAll('[data-umami-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      try {
+        if (isOptedOut()) {
+          localStorage.removeItem('umami.disabled');
+          localStorage.removeItem('elitetracker-internal');
+        } else {
+          localStorage.setItem('umami.disabled', '1');
+        }
+      } catch (e) {}
+      syncOptOutUi();
+    });
+  });
 </script>
 </body>
 </html>

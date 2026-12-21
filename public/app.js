@@ -1415,7 +1415,6 @@ function wire() {
       else localStorage.setItem('elitetracker-theme', choice);
       resolveTheme();
       render();
-      track('set_theme', { theme: localStorage.getItem('elitetracker-theme') || 'system' });
     });
   }
 
@@ -1429,7 +1428,6 @@ function wire() {
         return;
       }
       setLang(lang);
-      track('set_language', { language: lang });
       for (const other of document.querySelectorAll('[data-lang]')) {
         other.setAttribute('aria-pressed', String(other === button));
       }
