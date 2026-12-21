@@ -167,6 +167,107 @@ section[data-section="team"] > .panel {
   border-radius: 2px 2px 0 0;
   background: var(--accent);
 }
+/* Short club Season Review card right below the team tab navigation bar. */
+.team-review-card {
+  appearance: none;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: radial-gradient(circle at 12% 20%, color-mix(in srgb, var(--club-tint, #1f5eff) 24%, transparent), transparent 52%),
+              radial-gradient(circle at 55% 0%, rgb(31 94 255 / 0.24), transparent 60%),
+              radial-gradient(circle at 92% 85%, rgb(245 197 24 / 0.18), transparent 50%),
+              #081124;
+  color: #f4f7fc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+.team-review-card:hover {
+  transform: translateY(-1px);
+  border-color: rgb(255 255 255 / 0.3);
+}
+.team-review-card:active { transform: scale(0.99); }
+.team-review-card:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.team-review-card__lead {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  flex: 1;
+}
+.team-review-card__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(255 255 255 / 0.14);
+  color: #f5c518;
+}
+.team-review-card__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.team-review-card__title {
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-review-card__sub {
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: #b4c0d6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.team-review-card__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  padding: 0.42rem 0.75rem;
+  border-radius: 999px;
+  background: #1f5eff;
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background 0.15s var(--ease);
+}
+.team-review-card:hover .team-review-card__cta { background: #3370ff; }
+@media (max-width: 760px) {
+  .team-review-card { padding: 0.55rem 0.7rem; gap: 0.5rem; }
+  .team-review-card__lead { gap: 0.5rem; }
+  .team-review-card__icon { width: 30px; height: 30px; border-radius: 8px; }
+  .team-review-card__title { font-size: 0.84rem; letter-spacing: -0.015em; }
+  .team-review-card__sub { font-size: 0.74rem; }
+  .team-review-card__cta { padding: 0.36rem 0.6rem; font-size: 0.76rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .team-review-card { transition: none; }
+  .team-review-card:hover,
+  .team-review-card:active { transform: none; }
+}
 .team-outlook .team-stats { border: 0; border-radius: var(--radius-sm); }
 .team-stakes > .label {
   font-size: 0.875rem;

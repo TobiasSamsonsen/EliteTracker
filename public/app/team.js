@@ -117,20 +117,6 @@ function renderTeamView(report) {
       openCompareWith(teamId, nextOppId);
     });
     clubActions.appendChild(compareBtn);
-    if (row && Number(report.league?.season) === 2026) {
-      const revBtn = el('button', 'team-summary__compare');
-      revBtn.type = 'button';
-      revBtn.title = t('explore.review.title');
-      revBtn.setAttribute('aria-label', t('explore.review.title'));
-      revBtn.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6v4a3 3 0 0 1-6 0v-4Z"/><path d="M5 4H2.8a1 1 0 0 0-1 1v.5a2.2 2.2 0 0 0 2.2 2.2H5M11 4h2.2a1 1 0 0 1 1 1v.5a2.2 2.2 0 0 1-2.2 2.2H11"/><path d="M8 9.5V13M5.5 13.5h5"/></svg>';
-      revBtn.appendChild(el('span', 'team-summary__compare-words', t('review.teamBtn')));
-      revBtn.addEventListener('click', () => {
-        state.reviewTeam = String(teamId);
-        if (typeof openTool === 'function') openTool('review');
-        else if (typeof openExplore === 'function') openExplore('review');
-      });
-      clubActions.appendChild(revBtn);
-    }
     clubActions.appendChild(shareButton({ title: teamName, image: row ? () => shareClub(report, teamId) : null }));
   }
 
@@ -228,6 +214,46 @@ function renderTeamView(report) {
   }
   // The tabs are the header card's foot, as on the match page.
   headerCard.append(sentinel, bar);
+  if (row && Number(report.league?.season) === 2026) {
+    const reviewCard = el('button', 'team-review-card');
+    reviewCard.type = 'button';
+    if (tint) reviewCard.style.setProperty('--club-tint', tint);
+
+    const lead = el('span', 'team-review-card__lead');
+    const icon = el('span', 'team-review-card__icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6v4a3 3 0 0 1-6 0v-4Z"/><path d="M5 4H2.8a1 1 0 0 0-1 1v.5a2.2 2.2 0 0 0 2.2 2.2H5M11 4h2.2a1 1 0 0 1 1 1v.5a2.2 2.2 0 0 1-2.2 2.2H11"/><path d="M8 9.5V13M5.5 13.5h5"/></svg>';
+    const copy = el('span', 'team-review-card__copy');
+    copy.append(
+      el('span', 'team-review-card__title', t('review.teamCard.title', { season: report.league.season })),
+      el('span', 'team-review-card__sub', t('review.teamCard.sub')),
+    );
+    lead.append(icon, copy);
+
+    const cta = el('span', 'team-review-card__cta');
+    cta.append(
+      el('span', '', t('review.teamCard.cta')),
+      (() => {
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 12 12');
+        svg.setAttribute('width', '11');
+        svg.setAttribute('height', '11');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        svg.innerHTML = '<path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
+        return svg;
+      })(),
+    );
+
+    reviewCard.append(lead, cta);
+    reviewCard.addEventListener('click', () => {
+      if (typeof track === 'function') track('review_open', { from: 'team_card', league: report.league?.slug, club: teamName });
+      state.reviewTeam = String(teamId);
+      if (typeof openTool === 'function') openTool('review');
+      else if (typeof openExplore === 'function') openExplore('review');
+    });
+    content.appendChild(reviewCard);
+  }
   content.appendChild(tabBody);
   drawTab();
 }
