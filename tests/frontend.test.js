@@ -61,6 +61,7 @@ const { parseLocks, lockParam, whatIfRows, whatIfSwing, whatIfShown } = require(
 const {
   PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
   playoffFixtures, playoffNextMatch, playoffLeg2State, playoffBracketWinner, playoffSpotOdds,
+  playoffIsFinished, playoffAggregate,
 } = require('../public/app/explore-playoff.js');
 const {
   refereeMinFilter, expandReferees, refereeFilter, refereeOverview, refereePairings,
@@ -1770,6 +1771,8 @@ test('every relegation play-off string exists in both languages', () => {
     'playoff.next.leg1Note', 'playoff.locked.title', 'playoff.locked.sub',
     'playoff.next.homeTag', 'playoff.next.awayTag', 'playoff.next.verdict',
     'playoff.next.topScores', 'playoff.spot.title', 'playoff.spot.intro', 'playoff.spot.lead',
+    'playoff.settled.badge', 'playoff.settled.headlineStayed', 'playoff.settled.headlineDown',
+    'playoff.settled.agg', 'playoff.settled.penalties', 'playoff.settled.path',
   ]);
 });
 
@@ -1893,6 +1896,29 @@ test('playoffLeg2State and playoffBracketWinner resolve aggregate and penalty wi
   assert.equal(spot[2].id, 'ob1');
   assert.ok(Math.abs(spot[2].chance - 0.19) < 1e-12);
   assert.ok(Math.abs(spot.reduce((s, e) => s + e.chance, 0) - 1) < 1e-12);
+
+  // Finished play-off detection (both settled=true and live-finished after Leg 2) and aggregate.
+  const finished = {
+    settled: false,
+    teams: { hamkam: 'HamKam', kil: 'Kongsvinger', odd: 'Odd', bryne: 'Bryne', stabaek: 'Stabæk' },
+    pairs: [{ top: 'hamkam', bottom: 'kil', p: 1, stay: 1 }],
+    matches: [
+      { home: 'odd', away: 'bryne', date: '2026-11-22', time: '13:30', home_goals: 1, away_goals: 0 },
+      { home: 'stabaek', away: 'odd', date: '2026-11-29', time: '14:30', home_goals: 2, away_goals: 1 },
+      { home: 'kil', away: 'stabaek', date: '2026-12-06', time: '17:00', home_goals: 2, away_goals: 1 },
+      { home: 'kil', away: 'hamkam', date: '2026-12-17', time: '18:00', home_goals: 1, away_goals: 1 },
+      { home: 'hamkam', away: 'kil', date: '2026-12-21', time: '18:00', home_goals: 1, away_goals: 0 },
+    ],
+  };
+  assert.equal(playoffIsFinished(finished), true);
+  assert.equal(playoffIsFinished({ ...finished, settled: true, matches: [] }), true);
+  assert.equal(playoffIsFinished({ ...finished, pairs: [{ top: 'hamkam', bottom: 'kil', p: 1, stay: 0.81 }] }), false);
+  const fxSettled = playoffFixtures(finished);
+  assert.equal(fxSettled.bracketByRound.length, 3);
+  assert.equal(fxSettled.legs.length, 2);
+  const agg = playoffAggregate(finished.pairs[0], fxSettled.legs);
+  assert.deepEqual(agg, { topGoals: 2, bottomGoals: 1, decidedOnPens: false });
+  assert.equal(playoffBracketWinner({ home: 'a', away: 'b', home_goals: 1, away_goals: 1, eliminated: 'a' }, []), 'b');
 });
 
 /* The Overview's Predict invite: the round a newcomer would tip next, from the report alone. */

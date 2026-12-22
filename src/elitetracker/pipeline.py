@@ -1293,7 +1293,7 @@ def _relegation_playoff_payload(
             names[match.home_id or match.home] = match.home
             names[match.away_id or match.away] = match.away
     matches = [[pair for pair in match if pair[2] >= MIN_TIE_PAIR] for match in bracket or []]
-    fixtures = [] if settled else (fixtures or [])
+    fixtures = fixtures or []
     used = ({team for top, bottom, _, _ in pairs for team in (top, bottom)} | set(survival)
             | {team for match in matches for home, away, _, _ in match for team in (home, away)}
             | {team for fixture in fixtures for team in _sides(fixture)})
@@ -1318,7 +1318,8 @@ def _relegation_playoff_payload(
         ]} if survival else {}),
         **({"matches": [
             {"home": _sides(fixture)[0], "away": _sides(fixture)[1], "date": fixture["date"], "time": fixture["time"],
-             "home_goals": fixture["home_goals"], "away_goals": fixture["away_goals"]}
+             "home_goals": fixture["home_goals"], "away_goals": fixture["away_goals"],
+             **({"eliminated": fixture["eliminated"]} if fixture.get("eliminated") else {})}
             for fixture in fixtures
         ]} if fixtures else {}),
     }

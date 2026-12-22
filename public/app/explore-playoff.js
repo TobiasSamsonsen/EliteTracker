@@ -40,7 +40,7 @@ function renderPlayoff(report, body) {
     return;
   }
   const wrap = el('div', 'playoff');
-  if (tie.pairs.length) wrap.appendChild(tie.settled ? playoffSettled(tie) : playoffMatrix(report, tie));
+  if (tie.pairs.length) wrap.appendChild(playoffIsFinished(tie) ? playoffSettled(report, tie) : playoffMatrix(report, tie));
   if (tie.survival?.length) wrap.appendChild(playoffSurvival(tie));
   body.replaceChildren(wrap);
 }
@@ -56,16 +56,110 @@ function playoffClub(id, name, className) {
   return club;
 }
 
-/* A played play-off: the two clubs and what came of it. */
-function playoffSettled(tie) {
+/* Whether the play-off tie is finished: either explicitly marked settled on
+   file, or both legs of the locked tie have been played with a decided winner. */
+function playoffIsFinished(tie) {
+  if (!tie?.pairs?.length) return false;
+  if (tie.settled) return true;
+  if (tie.pairs.length !== 1) return false;
   const [pair] = tie.pairs;
-  const top = tie.teams[pair.top];
-  const bottom = tie.teams[pair.bottom];
-  const box = el('section', 'playoff__settled');
-  const clubs = el('div', 'playoff__versus');
-  clubs.append(playoffClub(pair.top, top, 'playoff__club'), el('span', 'playoff__v', t('playoff.v')), playoffClub(pair.bottom, bottom, 'playoff__club'));
-  box.append(clubs, el('p', 'explore-note', t(pair.stay ? 'playoff.settled.stayed' : 'playoff.settled.down', { top, bottom })));
-  return box;
+  if (pair.p < 0.995 || (pair.stay !== 0 && pair.stay !== 1)) return false;
+  const { legs } = playoffFixtures(tie);
+  return legs.length === 2 && legs.every((leg) => leg.home_goals != null && leg.away_goals != null);
+}
+
+/* Aggregate goals over the two-legged tie, from the Eliteserien club (`pair.top`)
+   and OBOS-ligaen club (`pair.bottom`) perspectives. */
+function playoffAggregate(pair, legs) {
+  if (!pair || !legs || legs.length < 2 || legs.some((l) => l.home_goals == null || l.away_goals == null)) return null;
+  let topGoals = 0;
+  let bottomGoals = 0;
+  for (const leg of legs) {
+    if (leg.home === pair.top) {
+      topGoals += leg.home_goals;
+      bottomGoals += leg.away_goals;
+    } else if (leg.away === pair.top) {
+      topGoals += leg.away_goals;
+      bottomGoals += leg.home_goals;
+    }
+  }
+  return { topGoals, bottomGoals, decidedOnPens: topGoals === bottomGoals };
+}
+
+/* A played play-off: summary card (winner, aggregate, leg scores) and the full
+   completed bracket underneath when match results are on file. */
+function playoffSettled(report, tie) {
+  const [pair] = tie.pairs;
+  const top = tie.teams[pair.top] || pair.top;
+  const bottom = tie.teams[pair.bottom] || pair.bottom;
+  const stayed = pair.stay >= 0.5;
+  const fx = playoffFixtures(tie);
+  const agg = playoffAggregate(pair, fx.legs);
+
+  const wrap = el('div', 'playoff__view');
+  const card = el('section', 'playoff__next playoff__summary');
+
+  const head = el('div', 'playoff__next-head');
+  const meta = el('div', 'playoff__next-meta');
+  meta.append(el('span', 'playoff__next-badge', t('playoff.settled.badge')), el('span', 'playoff__next-round', t('playoff.tie')));
+  head.append(meta, el('span', 'playoff__next-when', String(report.league.season)));
+  card.appendChild(head);
+
+  const matchup = el('div', 'playoff__next-matchup playoff__summary-matchup');
+  const topWrap = el('div', `playoff__next-side playoff__next-side--es${stayed ? '' : ' playoff__next-side--lost'}`);
+  topWrap.append(
+    el('span', 'playoff__next-venue', t('playoff.eliteserien14th')),
+    playoffClub(pair.top, top, 'playoff__club playoff__club--hero'),
+  );
+  const bottomWrap = el('div', `playoff__next-side playoff__next-side--obos playoff__next-side--away${stayed ? ' playoff__next-side--lost' : ''}`);
+  bottomWrap.append(
+    el('span', 'playoff__next-venue', t('playoff.bracketWinner')),
+    playoffClub(pair.bottom, bottom, 'playoff__club playoff__club--hero'),
+  );
+  const mid = agg
+    ? el('div', 'playoff__agg-box')
+    : el('span', 'playoff__next-v', t('playoff.v'));
+  if (agg) {
+    mid.append(
+      el('b', 'playoff__agg-score', `${agg.topGoals}–${agg.bottomGoals}`),
+      el('span', 'playoff__agg-label', t('playoff.settled.agg')),
+    );
+  }
+  matchup.append(topWrap, mid, bottomWrap);
+  card.appendChild(matchup);
+
+  card.appendChild(el(
+    'p',
+    `playoff__next-verdict playoff__next-verdict--${stayed ? 'es' : 'obos'}`,
+    t(stayed ? 'playoff.settled.headlineStayed' : 'playoff.settled.headlineDown', { top, bottom }),
+  ));
+  card.appendChild(el('p', 'playoff__next-note', t(stayed ? 'playoff.settled.stayed' : 'playoff.settled.down', { top, bottom })));
+
+  if (agg) {
+    const legList = el('div', 'playoff__legs-summary');
+    fx.legs.forEach((leg, i) => {
+      const row = el('div', 'playoff__leg-row');
+      const label = `${t(i === 0 ? 'playoff.leg1Title' : 'playoff.leg2Title')}${leg.date ? ` · ${formatDate(leg.date)}` : ''}`;
+      const home = tie.teams[leg.home] || leg.home;
+      const away = tie.teams[leg.away] || leg.away;
+      row.append(
+        el('span', 'playoff__leg-meta', label),
+        el('b', 'playoff__leg-score', `${home} ${leg.home_goals}–${leg.away_goals} ${away}`),
+      );
+      legList.appendChild(row);
+    });
+    if (agg.decidedOnPens) {
+      legList.appendChild(el('p', 'playoff__next-note', t('playoff.settled.penalties')));
+    }
+    card.appendChild(legList);
+  }
+
+  wrap.appendChild(card);
+
+  if ((tie.matches || []).length) {
+    wrap.appendChild(playoffBracket(report, playoffGrid(tie), tie, fx, null, true));
+  }
+  return wrap;
 }
 
 /* "N of 100 seasons": how often something happens, as a whole number out of a
@@ -126,10 +220,12 @@ function playoffFixtures(tie) {
   };
   const byTime = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '');
   const legs = fixtures.filter(isLeg).sort(byTime);
-  const nonLegs = fixtures.filter((fixture) => !isLeg(fixture));
-  const bracketByRound = (tie.bracket || []).map((roundPairs) =>
-    nonLegs.find((fixture) => roundPairs.some((pair) => pairing(pair) === pairing(fixture))) || null
-  );
+  const nonLegs = fixtures.filter((fixture) => !isLeg(fixture)).sort(byTime);
+  const bracketByRound = (tie.bracket && tie.bracket.length)
+    ? tie.bracket.map((roundPairs) =>
+      nonLegs.find((fixture) => roundPairs.some((pair) => pairing(pair) === pairing(fixture))) || null
+    )
+    : nonLegs.slice(0, 3);
   return { bracketByRound, legs };
 }
 
@@ -467,9 +563,11 @@ function playoffHeadline(report, grid) {
 }
 
 /* Determine who won a played single-leg bracket match (handles ET/penalties via
-   `tie.bracket[index]` when goals are level). */
+   `fixture.eliminated` or `tie.bracket[index]` when goals are level). */
 function playoffBracketWinner(fixture, roundPairs) {
   if (!fixture || fixture.home_goals == null) return null;
+  if (fixture.eliminated === fixture.home) return fixture.away;
+  if (fixture.eliminated === fixture.away) return fixture.home;
   if (fixture.home_goals > fixture.away_goals) return fixture.home;
   if (fixture.away_goals > fixture.home_goals) return fixture.away;
   const pair = (roundPairs || []).find((p) => p.home === fixture.home && p.away === fixture.away);
@@ -483,7 +581,7 @@ function playoffBracketWinner(fixture, roundPairs) {
    and a final), then the two-legged tie with Eliteserien's 14th. A seed slot names
    the clubs likely to finish there, the 14th's slot those likely to finish 14th;
    each slot is edged in its division's colour. */
-function playoffBracket(report, grid, tie, fx, next) {
+function playoffBracket(report, grid, tie, fx, next, finished = false) {
   const season = report.league.season;
   const ladder = season >= PLAYOFF_LADDER_FROM;
   const calendar = PLAYOFF_CALENDAR[season];
@@ -548,8 +646,8 @@ function playoffBracket(report, grid, tie, fx, next) {
 
   let played = 0; // the bracket's matches in order, as `tie.bracket` lists them
   const wrap = el('section', 'playoff__section');
-  wrap.appendChild(el('h3', 'playoff__heading', t('playoff.how.title')));
-  wrap.appendChild(el('p', 'playoff__intro', t(ladder ? 'playoff.bracket.note' : 'playoff.bracket.noteOld')));
+  wrap.appendChild(el('h3', 'playoff__heading', t(finished ? 'playoff.settled.path' : 'playoff.how.title')));
+  if (!finished) wrap.appendChild(el('p', 'playoff__intro', t(ladder ? 'playoff.bracket.note' : 'playoff.bracket.noteOld')));
   const scroller = el('div', 'playoff__scroll');
   const columns = el('ol', `playoff__rounds${ladder ? ' playoff__rounds--ladder' : ''}`);
   rounds.forEach((round, index) => {
@@ -599,11 +697,21 @@ function playoffBracket(report, grid, tie, fx, next) {
         column.appendChild(match);
       } else {
         const isNextTie = next && (next.kind === 'leg1' || next.kind === 'leg2');
-        const match = el('div', `playoff__match${isNextTie ? ' playoff__match--next' : ''}`);
-        match.append(
-          slot(a, tieLocked ? 1 - grid.stay : null),
-          slot(b, tieLocked ? grid.stay : null),
-        );
+        const match = el('div', `playoff__match${isNextTie ? ' playoff__match--next' : ''}${finished ? ' playoff__match--played' : ''}`);
+        const [pair] = tie.pairs || [];
+        const agg = finished && pair ? playoffAggregate(pair, legs) : null;
+        if (finished && pair && agg) {
+          const stayed = pair.stay >= 0.5;
+          match.append(
+            playedSlot(a, pair.bottom, agg.bottomGoals, !stayed),
+            playedSlot(b, pair.top, agg.topGoals, stayed),
+          );
+        } else {
+          match.append(
+            slot(a, tieLocked ? 1 - grid.stay : null),
+            slot(b, tieLocked ? grid.stay : null),
+          );
+        }
         legs.forEach((leg, i) => {
           const isNextLeg = next && ((i === 0 && next.kind === 'leg1') || (i === 1 && next.kind === 'leg2'));
           match.appendChild(playoffFixture(tie, leg, null, isNextLeg, i + 1));
@@ -927,6 +1035,7 @@ function playoffSurvival(tie) {
 if (typeof module !== 'undefined') {
   module.exports = {
     PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
-    playoffFixtures, playoffNextMatch, playoffLeg2State, playoffMatchOdds, playoffBracketWinner, playoffSpotOdds,
+    playoffFixtures, playoffNextMatch, playoffLeg2State, playoffMatchOdds, playoffBracketWinner,
+    playoffSpotOdds, playoffIsFinished, playoffAggregate,
   };
 }
