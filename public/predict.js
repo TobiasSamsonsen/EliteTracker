@@ -1238,25 +1238,38 @@
     // The game and your pick, once read, stay for the visit (your pick is kept up to date when you
     // save): a switch of tab or division draws at once instead of emptying to "loading".
     const known = S.tables[key];
-    const body = h('div', {}, known ? tableBody(key, known.game, known.mine, known.extras, season) : h('p', { class: 'pload' }, t('predict.loading')));
+    const body = h('div', {}, known ? tableBody(known.key || key, known.game, known.mine, known.extras, known.season || season) : h('p', { class: 'pload' }, t('predict.loading')));
     root.append(body);
     if (!season) { body.replaceChildren(emptyState(S.indexError, loadAndRender, 'predict.empty.rounds')); return; }
     if (known) return;
     try {
-      const game = await client.get(`tablegames/${key}`);
-      const mine = client.uid ? await client.get(`tables/${client.uid}/picks/${key}`) : null;
+      let activeKey = key;
+      let activeSeason = season;
+      let game = await client.get(`tablegames/${key}`);
+      // While the finished season is still fronted in December, next season's table game
+      // may already be open (e.g. 2027_eliteserien): prefer it when this season's is not open.
+      if (!game || now() >= game.closes.getTime()) {
+        const nextKey = `${season + 1}_${S.league}`;
+        const nextGame = await client.get(`tablegames/${nextKey}`).catch(() => null);
+        if (nextGame && now() < nextGame.closes.getTime()) {
+          game = nextGame;
+          activeKey = nextKey;
+          activeSeason = season + 1;
+        }
+      }
+      const mine = client.uid ? await client.get(`tables/${client.uid}/picks/${activeKey}`) : null;
       const extras = {};
       if (!game) { try { extras.standings = await client.get('meta/standings'); } catch (error) { extras.standings = null; } }
       if (game && now() >= game.closes.getTime()) {
         // Once it has closed: the final result if the season is over, otherwise the table as it stands.
         // (each read on its own: if one fails the panel it feeds is left out, not the whole tab)
-        try { extras.board = await client.get(`boards/tables_${key}`); } catch (error) { extras.board = null; }
+        try { extras.board = await client.get(`boards/tables_${activeKey}`); } catch (error) { extras.board = null; }
         if (!extras.board) { try { extras.standings = await client.get('meta/standings'); } catch (error) { extras.standings = null; } }
         if (client.uid && S.stats === undefined) { try { S.stats = await client.get(`stats/${client.uid}`); } catch (error) { S.stats = null; } }
       }
-      S.tables[key] = { game, mine, extras };
+      S.tables[key] = { key: activeKey, season: activeSeason, game, mine, extras };
       if (S.tab !== 'table' || !body.isConnected) return;
-      body.replaceChildren(tableBody(key, game, mine, extras, season));
+      body.replaceChildren(tableBody(activeKey, game, mine, extras, activeSeason));
     } catch (error) { body.replaceChildren(emptyState(error, render)); }
   }
 
@@ -2999,6 +3012,14 @@
     const f = S.pendingFocus;
     if (!f || !S.index) return;
     S.pendingFocus = null;
+    if (f.tab === 'table') {
+      if (f.league) {
+        S.league = f.league;
+        store.set('predict.league', f.league);
+      }
+      S.tab = 'table';
+      return;
+    }
     const rounds = leagueRounds(f.league);
     const at = rounds.findIndex((r) => r.round === f.round);
     if (at < 0) return;

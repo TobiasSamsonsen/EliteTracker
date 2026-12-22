@@ -99,7 +99,10 @@ def matchday_dates(root: Path, season: int) -> list[str]:
     """
     dates: set[str] = set()
     for slug in LEAGUE_SPECS:
-        matches = load_matches(root / f"{slug}_{season}_matches.json")
+        path = root / f"{slug}_{season}_matches.json"
+        if not path.exists():
+            continue
+        matches = load_matches(path)
         dates.update(match.date for match in matches if match.played)
     return sorted(dates)
 
@@ -253,7 +256,10 @@ def _history_snapshot_specs(
     needed: set[tuple[int, str, str, int, int]] = set()
     for season, asofs in by_season.items():
         for slug in LEAGUE_SPECS:
-            full = load_matches(root / f"{slug}_{season}_matches.json")
+            path = root / f"{slug}_{season}_matches.json"
+            if not path.exists():
+                continue
+            full = load_matches(path)
             for asof in asofs:
                 _, hist_cfg = rewound_configs(asof)
                 matches = as_of_date(full, asof) if asof else full
@@ -296,6 +302,7 @@ def _build_view(spec: tuple[int, str | None, bool]) -> str:
             history_cache=_HISTORY.get((season, slug)),
         )
         for slug in LEAGUE_SPECS
+        if (_ROOT / f"{slug}_{season}_matches.json").exists()
     }
     name = f"report-{season}-{asof}.json" if asof else f"report-{season}.json"
     write_payload(_OUT / name, report, _ROOT)
@@ -328,13 +335,16 @@ def build_site(
     all_seasons = available_seasons(root)
     if not all_seasons:
         raise FileNotFoundError(f"no normalized match data in {root}")
+    current = current_season(root)
     if only_season is not None:
         if only_season not in all_seasons:
             raise ValueError(f"no normalized match data for season {only_season}")
-        seasons = [only_season]
+        # When building the fronted season (e.g. 2026 in December), also build
+        # any upcoming season whose fixtures are already on disk (e.g. 2027) so
+        # visitors can preview next season's predictions on the live site.
+        seasons = [only_season] + ([s for s in all_seasons if s > current] if only_season == current else [])
     else:
         seasons = all_seasons
-    current = current_season(root)
 
     # Live views first: at 50,000 simulations each is worth about five rewinds,
     # and the pool finishes when its longest straggler does.
@@ -442,7 +452,7 @@ def build_site(
 
     # Per-season PitchAPI lazy payloads (Eliteserien 2025+): match extras + play styles,
     # lineups, and player impact leaderboards.
-    target_seasons = [only_season] if only_season is not None else available_seasons(root)
+    target_seasons = seasons if only_season is not None else available_seasons(root)
     for season in target_seasons:
         for prefix, builder in (
             ("match-extras", match_extras_payload),

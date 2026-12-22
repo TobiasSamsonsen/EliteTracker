@@ -210,6 +210,11 @@ def load_matches(path: Path) -> list[Match]:
         return [Match(**record) for record in json.load(handle)]
 
 
+def season_leagues(season: int, root: Path = NORMALIZED_DIR) -> list[str]:
+    """Leagues that have normalized match data for `season`, in LEAGUE_SPECS order."""
+    return [slug for slug in LEAGUE_SPECS if _matches_path(slug, season, root).exists()]
+
+
 def preseason_date(season: int, root: Path = NORMALIZED_DIR) -> str | None:
     """The day before either division's first played match: the date of the
     season's pre-season view, the prediction before a ball was kicked in
@@ -217,7 +222,7 @@ def preseason_date(season: int, root: Path = NORMALIZED_DIR) -> str | None:
     while nothing has been played, when the live view is the pre-season."""
     played = [
         match.date
-        for slug in LEAGUE_SPECS
+        for slug in season_leagues(season, root)
         for match in load_matches(_matches_path(slug, season, root))
         if match.played
     ]
@@ -227,21 +232,28 @@ def preseason_date(season: int, root: Path = NORMALIZED_DIR) -> str | None:
 
 
 def available_seasons(root: Path = NORMALIZED_DIR) -> list[int]:
-    """Seasons with match data for every league, oldest first."""
-    per_league: dict[str, set[int]] = {slug: set() for slug in LEAGUE_SPECS}
+    """Seasons with normalized match data for at least one league, oldest first."""
+    found_seasons: set[int] = set()
     for path in root.glob("*_matches.json"):
         found = _MATCH_FILE.match(path.name)
-        if found and found["league"] in per_league:
-            per_league[found["league"]].add(int(found["season"]))
-    complete = set.intersection(*per_league.values()) if per_league else set()
-    return sorted(season for season in complete if season > SEED_SEASON)
+        if found and found["league"] in LEAGUE_SPECS:
+            found_seasons.add(int(found["season"]))
+    return sorted(season for season in found_seasons if season > SEED_SEASON)
 
 
-def current_season(root: Path = NORMALIZED_DIR) -> int:
+def current_season(root: Path = NORMALIZED_DIR, *, today: date | None = None) -> int:
+    """The fronted season: the latest available season whose year is not in the future.
+
+    When next season's fixture list arrives in December, the just-finished season
+    remains fronted until January 1, while the upcoming season stays browsable
+    and open for table tips.
+    """
     seasons = available_seasons(root)
     if not seasons:
         raise FileNotFoundError(f"no normalized match data in {root}")
-    return seasons[-1]
+    year = (today or date.today()).year
+    past_or_now = [season for season in seasons if season <= year]
+    return past_or_now[-1] if past_or_now else seasons[-1]
 
 
 def seed_ratings(root: Path = NORMALIZED_DIR, *, seeding: SeedingConfig | None = None):
@@ -277,12 +289,12 @@ def load_slices(root: Path = NORMALIZED_DIR) -> list[SeasonSlice]:
     return [
         SeasonSlice(
             league=slug,
-            league_name=spec.name,
+            league_name=LEAGUE_SPECS[slug].name,
             season=season,
             matches=load_matches(_matches_path(slug, season, root)),
         )
         for season in available_seasons(root)
-        for slug, spec in LEAGUE_SPECS.items()
+        for slug in season_leagues(season, root)
     ]
 
 
@@ -645,7 +657,9 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         for match_id, values in sorted(threat_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
-    extras.append(repr(available_seasons(root)))
+    seasons = available_seasons(root)
+    extras.append(repr(seasons))
+    extras.append(repr(current_season(root) if seasons else None))
 
     # The lineup term (v9.0): a live view prices its coming fixtures with their confirmed XIs, measured against
     # every lineup played so far; careers.json's performance tables come from the backtest, which reads every
@@ -705,7 +719,7 @@ def build_history_snapshot(
     elo_config = elo_config or EloConfig()
     careers = careers if careers is not None else build_all_careers(root, elo_config=elo_config, seeding=seeding)
     seeds = _season_seeds(careers, season)
-    by_league = {other: load_matches(_matches_path(other, season, root)) for other in LEAGUE_SPECS}
+    by_league = {other: load_matches(_matches_path(other, season, root)) for other in season_leagues(season, root)}
     all_matches = [match for league_matches in by_league.values() for match in league_matches]
     matches = by_league[slug]
     return build_snapshot(
@@ -754,7 +768,7 @@ def build_report(
     # Both divisions feed the rating replay so promoted and relegated sides
     # stay on one scale; only this league is tabled and simulated (the other
     # one only as far as its side of the play-off).
-    by_league = {other: load_matches(_matches_path(other, season, root)) for other in LEAGUE_SPECS}
+    by_league = {other: load_matches(_matches_path(other, season, root)) for other in season_leagues(season, root)}
 
     # The slider spans every day this league actually played, taken from the
     # full fixture list so the range does not shrink as you rewind.

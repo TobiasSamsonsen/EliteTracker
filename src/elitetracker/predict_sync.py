@@ -109,10 +109,21 @@ def main(argv: list[str] | None = None) -> int:
                                       data_dir=args.data_dir, purge=False, dry_run=args.dry_run, publish=False,
                                       meta=meta, static_dir=args.static_dir)
             ran_earlier = True
-    matches = {slug: load_matches(NORMALIZED_DIR / f"{slug}_{season}_matches.json") for slug in LEAGUES}
+    matches = {slug: load_matches(NORMALIZED_DIR / f"{slug}_{season}_matches.json") for slug in LEAGUES
+               if (NORMALIZED_DIR / f"{slug}_{season}_matches.json").exists()}
     results[season] = run(store, now=now, matches_by_slug=matches, season=season, report=report,
                           data_dir=args.data_dir, purge=not args.no_purge, dry_run=args.dry_run,
                           meta=None if ran_earlier else meta, static_dir=args.static_dir)
+    # When next season's fixtures are already on disk while the finished season is still fronted
+    # (e.g. 2027 in late December 2026), also open next season's table game without replacing
+    # meta/rounds or meta/standings yet.
+    if season + 1 in available_seasons(NORMALIZED_DIR):
+        upcoming = {slug: load_matches(NORMALIZED_DIR / f"{slug}_{season + 1}_matches.json") for slug in LEAGUES
+                    if (NORMALIZED_DIR / f"{slug}_{season + 1}_matches.json").exists()}
+        if upcoming:
+            results[season + 1] = run(store, now=now, matches_by_slug=upcoming, season=season + 1, report=report,
+                                      data_dir=args.data_dir, purge=False, dry_run=args.dry_run, publish=False,
+                                      meta=None, static_dir=args.static_dir)
     if len(results) == 1:
         results[season]["reads"] = store.reads
     if warning:

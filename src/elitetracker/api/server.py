@@ -146,7 +146,11 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
     season = int(match.group(1)) if match.group(1) else current_season(root)
     if season not in available_seasons(root):
         return {"error": f"no data for season {season}"}, 404
-    return {slug: report(root, slug, season, match.group(2)) for slug in LEAGUE_SPECS}, 200
+    return {
+        slug: report(root, slug, season, match.group(2))
+        for slug in LEAGUE_SPECS
+        if (root / f"{slug}_{season}_matches.json").exists()
+    }, 200
 
 
 class Handler(SimpleHTTPRequestHandler):

@@ -1096,7 +1096,10 @@ function overviewPredict() {
       stat(percentText(season.acc, currentLang, 1), t('predict.recap.acc'));
       body.appendChild(strip);
       // What comes next between seasons: the table game, with next season's fixtures.
-      body.appendChild(el('p', 'overview-predict__sub overview-predict__next', t('overview.predict.offNext', { season: season.season + 1 })));
+      const nextSeason = season.season + 1;
+      const hasNext = Boolean(state.reports?.[season.league]?.league?.seasons?.includes(nextSeason));
+      body.appendChild(el('p', 'overview-predict__sub overview-predict__next',
+        t(hasNext ? 'overview.predict.offNextOpen' : 'overview.predict.offNext', { season: nextSeason })));
       card.appendChild(body);
       revealPredictCard(card);
       return;
@@ -1132,6 +1135,40 @@ function overviewPredict() {
     if (side.children.length) card.appendChild(side);
     revealPredictCard(card);
   }).catch(() => { /* the card is a convenience: no card */ });
+  return card;
+}
+
+function overviewNextSeason(report) {
+  if (!report?.league) return null;
+  const season = Number(report.league.season);
+  const seasons = (report.league.seasons || []).map(Number);
+  const nextSeason = seasons.find((s) => s > season);
+  if (!nextSeason) return null;
+  const card = el('div', 'overview-card overview-race overview-next-season');
+  const head = overviewCardHead(t('overview.nextSeason.kicker'), String(nextSeason), () => loadSeason(nextSeason));
+  const body = el('div', 'overview-next-season__body');
+  body.append(
+    el('p', 'overview-next-season__title', t('overview.nextSeason.title', { league: report.league.name, season: nextSeason })),
+    el('p', 'overview-next-season__sub', t('overview.nextSeason.sub', { season: nextSeason })),
+  );
+  const actions = el('div', 'overview-next-season__actions');
+  const viewBtn = el('button', 'overview-predict__cta overview-next-season__cta');
+  viewBtn.type = 'button';
+  viewBtn.append(document.createTextNode(t('overview.nextSeason.cta', { season: nextSeason })), arrowIcon(15));
+  viewBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    loadSeason(nextSeason);
+  });
+  const tipBtn = el('button', 'overview-next-season__secondary');
+  tipBtn.type = 'button';
+  tipBtn.textContent = t('overview.nextSeason.tableTip', { season: nextSeason });
+  tipBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    openPredict('overview_next', { tab: 'table', league: report.league.slug });
+  });
+  actions.append(viewBtn, tipBtn);
+  body.appendChild(actions);
+  card.append(head, body);
   return card;
 }
 
@@ -1183,8 +1220,19 @@ function renderOverview() {
     }
   }
   const predict = overviewPredict();
+  const nextCard = activeReport ? overviewNextSeason(activeReport) : null;
   const returningPlayer = hasPredictSession();
-  if (predict && returningPlayer) blocks.push(predict);
+  if (returningPlayer && (predict || nextCard)) {
+    if (predict && nextCard) {
+      const row = el('div', 'overview-top-row');
+      row.append(predict, nextCard);
+      blocks.push(row);
+    } else {
+      blocks.push(predict || nextCard);
+    }
+  } else if (!returningPlayer && nextCard) {
+    blocks.push(nextCard);
+  }
   let divisionNode = null;
   if (activeReport) {
     divisionNode = overviewDivision(activeReport);

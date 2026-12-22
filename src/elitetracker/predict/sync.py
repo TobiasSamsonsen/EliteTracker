@@ -601,16 +601,16 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
                     written_static_paths.add(w.path)
                     if _write_static(static_dir, w.path, decode_document(w.body["update"])):
                         static_written += 1
+            for key, doc in tablegames.items():
+                p = f"tablegames/{key}"
+                if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
+                    if _write_static(static_dir, p, doc):
+                        static_written += 1
             if publish:
                 for key, doc in docs.items():
                     p = f"fixtures/{key}"
                     if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
                         if _write_static(static_dir, p, published_fixture(doc)):
-                            static_written += 1
-                for key, doc in tablegames.items():
-                    p = f"tablegames/{key}"
-                    if p not in written_static_paths and not (static_dir / f"{p}.json").exists():
-                        if _write_static(static_dir, p, doc):
                             static_written += 1
                 if "meta/rounds" not in written_static_paths and not (static_dir / "meta" / "rounds.json").exists():
                     settled_now = {k: scored[k] for k in docs if scored.get(k)}
