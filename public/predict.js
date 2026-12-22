@@ -1267,7 +1267,9 @@
         if (!extras.board) { try { extras.standings = await client.get('meta/standings'); } catch (error) { extras.standings = null; } }
         if (client.uid && S.stats === undefined) { try { S.stats = await client.get(`stats/${client.uid}`); } catch (error) { S.stats = null; } }
       }
-      S.tables[key] = { key: activeKey, season: activeSeason, game, mine, extras };
+      const entry = { key: activeKey, season: activeSeason, game, mine, extras };
+      S.tables[key] = entry;
+      S.tables[activeKey] = entry;
       if (S.tab !== 'table' || !body.isConnected) return;
       body.replaceChildren(tableBody(activeKey, game, mine, extras, activeSeason));
     } catch (error) { body.replaceChildren(emptyState(error, render)); }

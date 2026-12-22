@@ -319,7 +319,7 @@ def _utc(value: Any) -> datetime | None:
 
 def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Match]], season: int,
         report: Mapping, data_dir: Path, purge: bool = True,
-        dry_run: bool = False, publish: bool = True,
+        dry_run: bool = False, publish: bool = True, open_tables: bool | None = None,
         meta: Mapping[str, Any] | None = None, static_dir: Path | None = None) -> dict:
     """One pass. ``publish`` False is for a season that has just ended while the next one's fixtures are
     already in: it finishes scoring that season (rounds, boards, the table game) and leaves what belongs
@@ -347,7 +347,8 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
             writes.append(Write.set(f"fixtures/{key}", shown))
             meta_updates.setdefault("fixtures", {})[key] = digest
             summary["fixtures"] += 1
-    tablegames = build_tablegames(matches_by_slug, season, now, meta.get("tablegames", {})) if publish else {}
+    allow_tables = publish if open_tables is None else open_tables
+    tablegames = build_tablegames(matches_by_slug, season, now, meta.get("tablegames", {})) if allow_tables else {}
     for key, doc in tablegames.items():
         digest = _digest(doc)
         if known.get(f"table_{key}") != digest:

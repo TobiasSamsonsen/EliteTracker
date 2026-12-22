@@ -123,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
         if upcoming:
             results[season + 1] = run(store, now=now, matches_by_slug=upcoming, season=season + 1, report=report,
                                       data_dir=args.data_dir, purge=False, dry_run=args.dry_run, publish=False,
-                                      meta=None, static_dir=args.static_dir)
+                                      open_tables=True, meta=None, static_dir=args.static_dir)
     if len(results) == 1:
         results[season]["reads"] = store.reads
     if warning:
