@@ -148,7 +148,7 @@ function renderTeamView(report) {
       const colSide = el('div', 'team-col-side');
       overview.append(colMain, colSide);
       tabBody.appendChild(overview);
-      safeRender(() => renderTeamTableStats(row, career, colMain), 'stats');
+      safeRender(() => renderTeamTableStats(row, career, colMain, report), 'stats');
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
       safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
@@ -1504,7 +1504,10 @@ function renderTeamGlance(teamId, report, container) {
    whole. Short columns -- played, goal difference, points -- so it fits. */
 function renderTeamMiniTable(row, report, container) {
   if (!row) return;
-  const table = [...report.table].sort((a, b) => a.position - b.position);
+  const preseason = report.table.length > 0 && report.table.every((r) => r.played === 0);
+  const table = preseason
+    ? [...report.table].sort((a, b) => (b.expected_points ?? 0) - (a.expected_points ?? 0) || b.rating - a.rating)
+    : [...report.table].sort((a, b) => a.position - b.position);
   const at = table.findIndex((r) => r.team_id === row.team_id);
   if (at < 0 || table.length < 3) return;
   // Five rows with the club in the middle, of which a phone keeps three.
@@ -1513,10 +1516,13 @@ function renderTeamMiniTable(row, report, container) {
   const near = Math.max(0, Math.min(at - 1, table.length - 3));
   const section = el('div', 'team-section team-mini-card');
   const head = el('div', 'team-section__header');
-  head.appendChild(el('div', 'label', report.league.name));
+  head.appendChild(el('div', 'label', preseason ? `${report.league.name} · ${t('overview.standingsPreseason')}` : report.league.name));
   const full = setArrowLabel(el('button', 'team-mini__full'), t('team.fullTable'), 14);
   full.type = 'button';
-  full.addEventListener('click', () => switchView('table'));
+  full.addEventListener('click', () => {
+    if (preseason && typeof toggleTableView === 'function') toggleTableView('prediction');
+    else switchView('table');
+  });
   head.appendChild(full);
   section.appendChild(head);
   const grid = el('div', 'team-mini');
@@ -1526,26 +1532,43 @@ function renderTeamMiniTable(row, report, container) {
     cells.forEach((cell, i) => r.appendChild(typeof cell === 'string' ? el('span', i === 1 ? 'team-mini__club' : 'team-mini__num', cell) : cell));
     return r;
   };
-  // Wins, draws and losses are for a wide screen: the phone keeps P, GD, Pts.
-  const record = (cells) => [
-    cells[0], cells[1], cells[2],
-    ...cells.slice(3, 6).map((v) => el('span', 'team-mini__num team-mini__extra', v)),
-    cells[6], cells[7],
-  ];
-  grid.appendChild(line('team-mini__head', record(['#', t('table.col.club'), t('team.mini.played'), t('form.W'), t('form.D'), t('form.L'), t('team.gd'), t('team.mini.pts')])));
-  table.slice(from, from + wide).forEach((r, k) => {
-    const club = el('span', 'team-mini__club');
-    const crest = teamLogo(r.team_id, r.team, true);
-    if (crest) club.appendChild(crest);
-    club.appendChild(el('span', '', r.team));
-    const far = from + k < near || from + k >= near + 3;
-    const entry = line(`${r.team_id === row.team_id ? 'is-own' : ''}${far ? ' team-mini__row--far' : ''}`,
-      record([String(r.position), club, String(r.played), String(r.wins ?? ''), String(r.draws ?? ''), String(r.losses ?? ''),
-        signed(r.goal_difference), String(r.points)]));
-    if (r.team_id !== row.team_id) entry.addEventListener('click', () => openTeamView(r.team_id, r.team));
-    else entry.disabled = true;
-    grid.appendChild(entry);
-  });
+  if (preseason) {
+    grid.classList.add('team-mini--preseason');
+    grid.appendChild(line('team-mini__head', ['#', t('table.col.club'), t('table.col.ratingShort'), t('th.expected_pointsShort')]));
+    table.slice(from, from + wide).forEach((r, k) => {
+      const club = el('span', 'team-mini__club');
+      const crest = teamLogo(r.team_id, r.team, true);
+      if (crest) club.appendChild(crest);
+      club.appendChild(el('span', '', r.team));
+      const far = from + k < near || from + k >= near + 3;
+      const entry = line(`${r.team_id === row.team_id ? 'is-own' : ''}${far ? ' team-mini__row--far' : ''}`,
+        [String(from + k + 1), club, num(Math.round(r.rating)), num(r.expected_points, 0)]);
+      if (r.team_id !== row.team_id) entry.addEventListener('click', () => openTeamView(r.team_id, r.team));
+      else entry.disabled = true;
+      grid.appendChild(entry);
+    });
+  } else {
+    // Wins, draws and losses are for a wide screen: the phone keeps P, GD, Pts.
+    const record = (cells) => [
+      cells[0], cells[1], cells[2],
+      ...cells.slice(3, 6).map((v) => el('span', 'team-mini__num team-mini__extra', v)),
+      cells[6], cells[7],
+    ];
+    grid.appendChild(line('team-mini__head', record(['#', t('table.col.club'), t('team.mini.played'), t('form.W'), t('form.D'), t('form.L'), t('team.gd'), t('team.mini.pts')])));
+    table.slice(from, from + wide).forEach((r, k) => {
+      const club = el('span', 'team-mini__club');
+      const crest = teamLogo(r.team_id, r.team, true);
+      if (crest) club.appendChild(crest);
+      club.appendChild(el('span', '', r.team));
+      const far = from + k < near || from + k >= near + 3;
+      const entry = line(`${r.team_id === row.team_id ? 'is-own' : ''}${far ? ' team-mini__row--far' : ''}`,
+        record([String(r.position), club, String(r.played), String(r.wins ?? ''), String(r.draws ?? ''), String(r.losses ?? ''),
+          signed(r.goal_difference), String(r.points)]));
+      if (r.team_id !== row.team_id) entry.addEventListener('click', () => openTeamView(r.team_id, r.team));
+      else entry.disabled = true;
+      grid.appendChild(entry);
+    });
+  }
   section.appendChild(grid);
   container.appendChild(section);
 }
@@ -1652,13 +1675,28 @@ function renderTeamSplit(teamId, report, container) {
 }
 
 /* Left-column top strip: 4 compact table stats (Position, Points, GD, Played). */
-function renderTeamTableStats(row, career, container) {
+function renderTeamTableStats(row, career, container, report = null) {
   if (row) {
     const table = el('dl', 'team-stats');
-    table.appendChild(summaryStat(t('team.position'), rankText(row.position)));
-    table.appendChild(summaryStat(t('team.points'), String(row.points)));
-    table.appendChild(summaryStat(t('team.gd'), signed(row.goal_difference)));
-    table.appendChild(summaryStat(t('team.played'), String(row.played)));
+    const preseason = row.played === 0 && (!report || report.table.every((r) => r.played === 0));
+    if (preseason && report) {
+      const projected = [...report.table].sort((a, b) => (b.expected_points ?? 0) - (a.expected_points ?? 0) || b.rating - a.rating);
+      const projRank = projected.findIndex((r) => r.team_id === row.team_id) + 1;
+      const slug = report.league.slug;
+      const topBand = report.league.bands.find((b) => b.tone === 'top');
+      const relBand = report.league.bands.find((b) => b.tone === 'relegation');
+      const upChance = slug === 'obosligaen' && topBand ? bandChance(row, topBand, slug) : (row.position_probabilities?.[0] ?? 0);
+      const downChance = relBand ? bandChance(row, relBand, slug) : 0;
+      table.appendChild(summaryStat(t('team.projectedPos'), rankText(projRank || row.position)));
+      table.appendChild(summaryStat(t('th.expected_pointsShort'), num(row.expected_points, 1)));
+      table.appendChild(summaryStat(t(slug === 'obosligaen' ? 'th.up.obos' : 'th.up.es'), pct(upChance, upChance < 0.1 ? 1 : 0)));
+      table.appendChild(summaryStat(t('th.down'), pct(downChance, downChance < 0.1 ? 1 : 0)));
+    } else {
+      table.appendChild(summaryStat(t('team.position'), rankText(row.position)));
+      table.appendChild(summaryStat(t('team.points'), String(row.points)));
+      table.appendChild(summaryStat(t('team.gd'), signed(row.goal_difference)));
+      table.appendChild(summaryStat(t('team.played'), String(row.played)));
+    }
     container.appendChild(table);
   } else if (career) {
     const table = el('dl', 'team-stats');

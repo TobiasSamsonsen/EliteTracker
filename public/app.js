@@ -963,6 +963,10 @@ function render() {
   }
 
   // Always render these (they're either always visible or quick)
+  for (const button of document.querySelectorAll('[data-league]')) {
+    button.hidden = !state.reports[button.dataset.league];
+    button.setAttribute('aria-pressed', String(button.dataset.league === state.league));
+  }
   renderSeasonOptions(report);
   renderTimeline(report);
   renderHero(report);
@@ -2035,6 +2039,18 @@ async function loadSeason(season) {
     state.reports = reports;
     rememberLiveMatchdays(reports);
     state.season = season;
+    state.matchesWeek = null;
+    state.whatIfWeek = null;
+    if (!reports[state.league]) {
+      const fallback = Object.keys(reports)[0];
+      if (fallback) state.league = fallback;
+    }
+    // Pre-season (0 matches played): open Table on Prognose (expected points) rather than alphabetical zeros.
+    const activeRep = reports[state.league];
+    if (activeRep?.table?.length && activeRep.table.every((r) => r.played === 0) && state.tableView === 'current') {
+      state.tableView = 'prediction';
+      state.sort = DEFAULT_SORT.prediction;
+    }
     // Only now: a failed load leaves the old (possibly rewound) page up, and
     // state.asof must keep describing it.
     state.asof = requestedAsof = null;

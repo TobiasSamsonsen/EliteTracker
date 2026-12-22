@@ -675,31 +675,52 @@ function renderRace(report) {
     };
 
     if (first) {
-      // The leader's own matches left, not the league's.
-      const own = Math.max(0, (table.length - 1) * 2 - first.played);
-      let sub = '';
-      if (first.played > 0 && second) {
-        const gap = first.points - second.points;
-        sub = gap > 0
-          ? t('hero.summary.aheadOf', { n: gap, team: second.team })
-          : t('hero.summary.levelWith', { team: second.team });
-      } else if (first.rating != null) {
-        sub = `${t('table.col.ratingShort')} ${num(Math.round(first.rating))}`;
+      const preseason = table.every((r) => r.played === 0);
+      if (preseason) {
+        const fav = [...table].sort((a, b) => (b.position_probabilities?.[0] ?? 0) - (a.position_probabilities?.[0] ?? 0) || b.rating - a.rating)[0];
+        const titleChance = fav.position_probabilities?.[0] ?? 0;
+        const own = Math.max(0, (table.length - 1) * 2);
+        const subParts = [];
+        if (fav.rating != null) subParts.push(`${t('table.col.ratingShort')} ${num(Math.round(fav.rating))}`);
+        if (fav.expected_points != null) subParts.push(`${num(fav.expected_points, 0)} ${t('th.expected_pointsShort')}`);
+        const val = el('div', 'summary-card__value');
+        val.append(el('b', 'summary-card__num', pct(titleChance, 1)));
+        cards.push(makeCard({
+          cls: 'summary-card--leader',
+          eyebrow: t('hero.summary.favourite'),
+          dot: true,
+          meta: own > 0 ? t('share.matchesLeft', { n: own }) : '',
+          row: fav,
+          sub: subParts.join(' · '),
+          valueEl: val,
+        }));
+      } else {
+        // The leader's own matches left, not the league's.
+        const own = Math.max(0, (table.length - 1) * 2 - first.played);
+        let sub = '';
+        if (first.played > 0 && second) {
+          const gap = first.points - second.points;
+          sub = gap > 0
+            ? t('hero.summary.aheadOf', { n: gap, team: second.team })
+            : t('hero.summary.levelWith', { team: second.team });
+        } else if (first.rating != null) {
+          sub = `${t('table.col.ratingShort')} ${num(Math.round(first.rating))}`;
+        }
+        const val = el('div', 'summary-card__value');
+        val.append(
+          el('b', 'summary-card__num', num(first.points)),
+          el('span', 'summary-card__unit', t('th.points')),
+        );
+        cards.push(makeCard({
+          cls: 'summary-card--leader',
+          eyebrow: t(left ? 'hero.summary.leader' : 'hero.summary.champion'),
+          dot: true,
+          meta: left > 0 && own > 0 ? t(own === 1 ? 'share.matchLeft' : 'share.matchesLeft', { n: own }) : '',
+          row: first,
+          sub,
+          valueEl: val,
+        }));
       }
-      const val = el('div', 'summary-card__value');
-      val.append(
-        el('b', 'summary-card__num', num(first.points)),
-        el('span', 'summary-card__unit', t('th.points')),
-      );
-      cards.push(makeCard({
-        cls: 'summary-card--leader',
-        eyebrow: t(left ? 'hero.summary.leader' : 'hero.summary.champion'),
-        dot: true,
-        meta: left > 0 && own > 0 ? t(own === 1 ? 'share.matchLeft' : 'share.matchesLeft', { n: own }) : '',
-        row: first,
-        sub,
-        valueEl: val,
-      }));
     }
 
     for (const m of movers?.items || []) {

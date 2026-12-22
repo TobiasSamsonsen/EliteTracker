@@ -121,12 +121,15 @@ function buildGrid(report, tableData, record = null) {
   bandRow.setAttribute('aria-hidden', 'true'); // colour strip only, the th row below carries the numbers
   bandRow.appendChild(el('td', '', ''));
   const headRow = el('tr');
+  const preseason = rows.length > 0 && rows.every((r) => r.played === 0);
   // The corner names the small number before each club: where it stands now.
   const corner = el('th', 'grid__corner');
   corner.scope = 'col';
-  const now = el('abbr', 'pos', t('grid.nowPos'));
-  now.title = t('grid.nowPos.desc');
-  corner.appendChild(now);
+  if (!preseason) {
+    const now = el('abbr', 'pos', t('grid.nowPos'));
+    now.title = t('grid.nowPos.desc');
+    corner.appendChild(now);
+  }
   headRow.appendChild(corner);
   for (let position = 1; position <= count; position += 1) {
     const band = bandFor(bands, position);
@@ -158,7 +161,7 @@ function buildGrid(report, tableData, record = null) {
     bodyRows.push(tr);
     const label = el('th', 'grid__team');
     label.scope = 'row';
-    label.appendChild(el('span', 'pos', String(row.position)));
+    label.appendChild(el('span', 'pos', preseason ? '' : String(row.position)));
     label.appendChild(sideBlock(row.team, row.team_id, true, 'grid__team-name'));
     // The phone's full grid names the club in three letters (clubCode).
     const code = el('span', 'grid__code', clubCode(row.team));

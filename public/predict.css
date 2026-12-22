@@ -1395,6 +1395,10 @@ section[data-section="predict"] > .panel.predict .ptut {
 
 /* The last round's recap ends the season: one row, the line on the left, the share on the right. */
 .pseasonend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 0.75rem; padding: 0.9rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.pseasonend--next { margin-top: 0; margin-bottom: 0.9rem; border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.pseasonend__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
+.ptable__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
+.ptable__bar .switch { margin-bottom: 0; }
 .pseasonend__text { display: grid; gap: 0.15rem; min-width: 0; }
 .pseasonend__text strong { font-size: 0.9375rem; }
 .pseasonend__text span { font-size: 0.8125rem; color: var(--ink-muted); }

@@ -728,6 +728,9 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
 @media (max-width: 760px) {
   .team-mini__row { grid-template-columns: 1.5rem minmax(0, 1fr) 2rem 2.5rem 2.75rem; }
 }
+.team-mini--preseason .team-mini__row {
+  grid-template-columns: 1.5rem minmax(0, 1fr) 3.25rem 2.75rem;
+}
 .team-mini__head {
   border-top: 0;
   padding-block: 0.25rem;

@@ -332,12 +332,14 @@ function dividerRow(boundary) {
    }
 
   const sorted = sortedStandings(rows);
+  const preseason = sorted.length > 0 && sorted.every((r) => r.played === 0);
   for (let visualIndex = 0; visualIndex < sorted.length; visualIndex++) {
     const row = sorted[visualIndex];
-    const zone = zoneFor(bands, row.position);
+    const displayPos = preseason ? visualIndex + 1 : row.position;
+    const zone = zoneFor(bands, displayPos);
     const tr = el('tr');
     if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
-    const band = bandFor(bands, row.position);
+    const band = bandFor(bands, displayPos);
 
     const position = el('td', 'pos');
     position.dataset.tableView = 'current prediction strength';
@@ -347,7 +349,7 @@ function dividerRow(boundary) {
       mark.title = bandName(band);
     }
     position.appendChild(mark);
-    position.appendChild(document.createTextNode(String(row.position)));
+    position.appendChild(document.createTextNode(String(displayPos)));
     tr.appendChild(position);
 
     // The club name is the control. Marking the whole <tr> role="button" made

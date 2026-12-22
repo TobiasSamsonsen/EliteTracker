@@ -589,7 +589,7 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
     if (meta?.row) {
       const divShort = meta.slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
       // No leading dot: on a phone this part wraps under the rating.
-      info.appendChild(el('span', '', `${divShort} · ${meta.row.position}.`));
+      info.appendChild(el('span', '', meta.row.played > 0 ? `${divShort} · ${meta.row.position}.` : divShort));
     }
     btn.appendChild(info);
     btn.addEventListener('click', () => {

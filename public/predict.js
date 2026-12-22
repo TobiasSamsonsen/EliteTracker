@@ -23,6 +23,7 @@
 
   const S = {
     tab: 'tip', league: 'eliteserien', scope: 'season', index: null, indexError: null,
+    nextSeason: null, tipSeason: null, tableSeason: null, nextFixtures: {},
     alwaysFine: store.get('predict.fine.always') === 'on',
     roundAt: {}, data: {}, loading: {}, drafts: {}, status: {}, timers: {}, flights: {}, focus: null, pendingFocus: null,
     profile: undefined, stats: undefined, boards: {}, tables: {}, myLeagues: [], note: null, ownHash: null, calibration: null,
@@ -146,7 +147,14 @@
     try {
       S.index = await client.get('meta/rounds');
       if (!S.index) S.indexError = { code: 'empty' };
-      else (S.index.rounds || []).forEach((r) => { r.kicks = r.ks; });          // the page's name for every kick-off of the round
+      else {
+        (S.index.rounds || []).forEach((r) => { r.kicks = r.ks; });          // the page's name for every kick-off of the round
+        const next = S.index.season ? S.index.season + 1 : null;
+        if (next) {
+          const nextTg = await client.get(`tablegames/${next}_eliteserien`).catch(() => null);
+          S.nextSeason = nextTg && now() < nextTg.closes.getTime() ? next : null;
+        }
+      }
     } catch (error) { S.indexError = error; }
   }
 
@@ -892,6 +900,15 @@
         on: { click: () => { S.league = league; store.set('predict.league', league); onPick(); } } }, LEAGUE_NAME[league])));
   }
 
+  function seasonSwitch(selected, onPick) {
+    const base = S.index && S.index.season;
+    if (!base || !S.nextSeason) return null;
+    const years = [S.nextSeason, base];
+    return h('div', { class: 'switch pseason-switch', attrs: { role: 'group', 'aria-label': t('predict.season.pick') } },
+      years.map((yr) => h('button', { type: 'button', attrs: { 'aria-pressed': String(selected === yr) },
+        on: { click: () => { if (selected !== yr) onPick(yr); } } }, String(yr))));
+  }
+
   function ringNode(done, total) {
     const state = ringState(done, total);
     const circumference = 2 * Math.PI * 15;
@@ -964,7 +981,55 @@
     if (gap < 0) window.scrollBy({ top: gap - 12, behavior: 'instant' });
   }
 
+  function renderUpcomingTip(root, nextSeason) {
+    const bar = h('div', { class: 'ptable__bar' },
+      leagueSwitch(() => render()),
+      seasonSwitch(nextSeason, (yr) => { S.tipSeason = yr; render(); }));
+    root.append(bar);
+    const banner = h('section', { class: 'pseasonend pseasonend--next' },
+      h('div', { class: 'pseasonend__text' },
+        h('strong', {}, t('predict.nextSeason.bannerTitle', { season: nextSeason })),
+        h('span', {}, t('predict.nextSeason.bannerText', { season: nextSeason }))),
+      h('button', { type: 'button', class: 'pbtn pbtn--primary', on: { click: () => { S.tableSeason = nextSeason; openTab('table'); } } },
+        t('predict.nextSeason.tableCta', { season: nextSeason })));
+    root.append(banner);
+    const key = `${nextSeason}_${S.league}_1`;
+    const slot = h('div', {}, h('p', { class: 'pload' }, t('predict.loading')));
+    root.append(slot);
+    const drawFixture = (fx) => {
+      if (!fx || !fx.slots) {
+        slot.replaceChildren(h('p', { class: 'pempty' }, t('predict.nextSeason.noFixtures', { league: LEAGUE_NAME[S.league], season: nextSeason })));
+        return;
+      }
+      const keys = Object.keys(fx.slots).sort((a, b) => fx.slots[a].kickoff - fx.slots[b].kickoff || Number(a.slice(1)) - Number(b.slice(1)));
+      const days = [];
+      for (const k of keys) {
+        const day = dayKey(fx.slots[k].kickoff);
+        if (!days.length || days[days.length - 1].day !== day) days.push({ day, date: fx.slots[k].kickoff, keys: [] });
+        days[days.length - 1].keys.push(k);
+      }
+      const preview = h('div', { class: 'pround' },
+        h('p', { class: 'popens' }, `${t('predict.round', { n: 1 })} · ${t('predict.opens', { when: when(fx.opens) })}`),
+        h('div', { class: 'pdays' }, ...days.map((d) => h('section', { class: 'pday' },
+          h('h4', { class: 'pday__title' }, dayTitle(d.date)),
+          h('ol', { class: 'plist' }, d.keys.map((k) => h('li', { class: 'pcard pcard--preview' },
+            matchHead(fx.slots[k], clock(fx.slots[k].kickoff)),
+            h('div', { class: 'pghost', attrs: { 'aria-hidden': 'true' } }, h('span'), h('span'), h('span')))))))));
+      slot.replaceChildren(preview);
+    };
+    if (key in S.nextFixtures) { drawFixture(S.nextFixtures[key]); return; }
+    client.get(`fixtures/${key}`).catch(() => null).then((fx) => {
+      S.nextFixtures[key] = fx || null;
+      if (S.tab !== 'tip' || S.tipSeason !== nextSeason || !slot.isConnected) return;
+      drawFixture(fx);
+    });
+  }
+
   function renderTip(root) {
+    if (S.nextSeason && S.tipSeason === S.nextSeason) {
+      renderUpcomingTip(root, S.nextSeason);
+      return;
+    }
     const rounds = leagueRounds(S.league);
     if (S.indexError || !rounds.length) { root.style.minHeight = ''; root.append(leagueSwitch(render), emptyState(S.indexError, loadAndRender, 'predict.empty.rounds')); return; }
     const round = currentRound(S.league);
@@ -986,6 +1051,17 @@
         h('button', { type: 'button', class: 'pbtn pbtn--icon', disabled: at >= rounds.length - 1, attrs: { 'aria-label': t('predict.round.next') }, on: { click: () => go(at + 1) } }, typeof uiIcon === 'function' ? uiIcon('chevron-right', 16) : '›')),
       h('div', { class: 'pnav__side' }, Object.assign(statusBadge(round), { id: 'predict-badge' }),
         status === 'open' || status === 'live' || status === 'partial' ? h('div', { id: 'predict-ring', class: 'pnav__ring' }) : null));
+    if (S.nextSeason) {
+      const nextStrip = h('section', { class: 'pseasonend pseasonend--next' },
+        h('div', { class: 'pseasonend__text' },
+          h('strong', {}, t('predict.nextSeason.bannerTitle', { season: S.nextSeason })),
+          h('span', {}, t('predict.nextSeason.bannerText', { season: S.nextSeason }))),
+        h('div', { class: 'pseasonend__actions' },
+          seasonSwitch(S.index.season, (yr) => { S.tipSeason = yr; render(); }),
+          h('button', { type: 'button', class: 'pbtn pbtn--primary', on: { click: () => { S.tableSeason = S.nextSeason; openTab('table'); } } },
+            t('predict.nextSeason.tableCta', { season: S.nextSeason }))));
+      root.append(nextStrip);
+    }
     if (tutorialDue()) {
       const intro = h('div', { class: 'pintro' },
         h('span', { class: 'pintro__text' }, t('predict.intro.hint')),
@@ -1067,7 +1143,7 @@
           out.append(h('section', { class: 'pseasonend' },
             h('div', { class: 'pseasonend__text' }, h('strong', {}, t('predict.seasonEnd.title', { season })),
               h('span', {}, t('predict.seasonEnd.text')),
-              h('span', {}, t('predict.seasonEnd.next', { next: season + 1 }))),
+              h('span', {}, t(S.nextSeason === season + 1 ? 'predict.seasonEnd.nextOpen' : 'predict.seasonEnd.next', { next: season + 1 }))),
             (() => {
               const button = shareButton({ title: () => `${t('predict.title')} · ${t('predict.season.shareTitle', { season })}`, className: 'pseasonend__share',
                 label: t('predict.seasonEnd.share'), image: () => sharePredictSeason(season, totals, series) });
@@ -1231,9 +1307,11 @@
   /* ---- the table game --------------------------------------------------------------------------------- */
 
   async function renderTable(root) {
+    const baseSeason = S.index && S.index.season;
+    const season = S.tableSeason || S.nextSeason || baseSeason;
     root.append(h('p', { class: 'pintro' }, t('predict.table.intro')));
-    root.append(leagueSwitch(render));
-    const season = S.index && S.index.season;
+    const sw = seasonSwitch(season, (yr) => { S.tableSeason = yr; render(); });
+    root.append(sw ? h('div', { class: 'ptable__bar' }, leagueSwitch(render), sw) : leagueSwitch(render));
     const key = `${season}_${S.league}`;
     // The game and your pick, once read, stay for the visit (your pick is kept up to date when you
     // save): a switch of tab or division draws at once instead of emptying to "loading".
@@ -1246,9 +1324,9 @@
       let activeKey = key;
       let activeSeason = season;
       let game = await client.get(`tablegames/${key}`);
-      // While the finished season is still fronted in December, next season's table game
-      // may already be open (e.g. 2027_eliteserien): prefer it when this season's is not open.
-      if (!game || now() >= game.closes.getTime()) {
+      // When no explicit season was picked and the current season's table game is closed,
+      // fall back to next season's open table game if it exists.
+      if (!S.tableSeason && (!game || now() >= game.closes.getTime())) {
         const nextKey = `${season + 1}_${S.league}`;
         const nextGame = await client.get(`tablegames/${nextKey}`).catch(() => null);
         if (nextGame && now() < nextGame.closes.getTime()) {
@@ -1299,9 +1377,16 @@
 
   /* The table game is not open (the season is under way, or the next one is not set yet): when it opens,
      and the table as it stands with the places that count for the bonuses marked, so the game is no mystery. */
-  function tableClosedBody(standings, rules, zoneOf) {
-    const parts = [h('p', { class: 'pempty' }, t('predict.table.none.text'))];
-    const league = standings && standings.leagues && standings.leagues[S.league];
+  function tableClosedBody(standings, rules, zoneOf, season) {
+    const isFuture = S.index && season && season > S.index.season;
+    const isPastWithNext = !isFuture && S.nextSeason && season && season < S.nextSeason;
+    const msg = isFuture
+      ? t('predict.table.none.upcoming', { league: LEAGUE_NAME[S.league], season })
+      : isPastWithNext
+        ? t('predict.table.none.past', { season, next: S.nextSeason })
+        : t('predict.table.none.text');
+    const parts = [h('p', { class: 'pempty' }, msg)];
+    const league = !isFuture && standings && standings.leagues && standings.leagues[S.league];
     if (league && league.order && league.order.length) {
       const names = league.names || {};
       const known = knownClubNames();
@@ -1337,7 +1422,7 @@
     const rules = h('p', { class: 'ptable__rules' }, t(S.league === 'eliteserien' ? 'predict.table.rules.es' : 'predict.table.rules.obos', { champion: bonus.champion, promotion: bonus.promotion, relegation: bonus.relegation }));
     const zoneOf = (i, n) => (S.league === 'eliteserien' ? (i === 0 ? 'champion' : i >= n - 2 ? 'relegation' : '')
       : (i < 2 ? 'promotion' : i >= n - 2 ? 'relegation' : ''));
-    if (!game) return tableClosedBody(extras.standings, rules, zoneOf);
+    if (!game) return tableClosedBody(extras.standings, rules, zoneOf, season);
     const nowMs = now();
     const state = nowMs < game.opens.getTime() ? 'soon' : nowMs >= game.closes.getTime() ? 'closed' : 'open';
     const validOrder = (list) => Array.isArray(list) && list.length === game.clubs.length && game.clubs.every((id) => list.includes(id));
@@ -3019,6 +3104,7 @@
         S.league = f.league;
         store.set('predict.league', f.league);
       }
+      if (f.season) S.tableSeason = Number(f.season);
       S.tab = 'table';
       return;
     }

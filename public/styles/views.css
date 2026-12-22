@@ -290,6 +290,7 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
 
 /* Play / Stop: an icon and a word, since a lone triangle says nothing to a
    screen reader and not much more to anyone else. Pressed while playing. */
+.grid-anim-btn[hidden], .switch[hidden], .table-controls[hidden], [data-league][hidden] { display: none !important; }
 .grid-anim-btn {
   display: inline-flex;
   align-items: center;
