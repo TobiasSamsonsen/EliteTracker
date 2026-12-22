@@ -144,7 +144,7 @@ def test_the_two_divisions_play_one_tie_and_agree_on_it():
     number, whether the two reports share their simulations or not."""
     from elitetracker.pipeline import build_report
 
-    config = small()
+    config = {**small(), "asof": "2026-09-01"}
     shared: dict = {}
     both = {slug: build_report(slug, 2026, share=shared, **config)["table"] for slug in ("eliteserien", "obosligaen")}
     alone = {slug: build_report(slug, 2026, **config)["table"] for slug in ("eliteserien", "obosligaen")}
