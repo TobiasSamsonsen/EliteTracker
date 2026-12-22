@@ -60,6 +60,7 @@ const {
 const { parseLocks, lockParam, whatIfRows, whatIfSwing, whatIfShown } = require('../public/app/explore-whatif.js');
 const {
   PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
+  playoffFixtures, playoffNextMatch, playoffLeg2State, playoffBracketWinner, playoffSpotOdds,
 } = require('../public/app/explore-playoff.js');
 const {
   refereeMinFilter, expandReferees, refereeFilter, refereeOverview, refereePairings,
@@ -1761,6 +1762,14 @@ test('every relegation play-off string exists in both languages', () => {
     'playoff.card.freq', 'playoff.all', 'playoff.allNote',
     'playoff.survival.title', 'playoff.survival.text', 'playoff.survival.row', 'playoff.survival.stays',
     'playoff.likely', 'playoff.pairingTip',
+    'playoff.next.badge', 'playoff.next.short', 'playoff.leg1Title', 'playoff.leg2Title',
+    'playoff.next.odds90', 'playoff.next.home', 'playoff.next.draw', 'playoff.next.away',
+    'playoff.next.xg', 'playoff.next.advance', 'playoff.next.spot', 'playoff.next.firstLeg',
+    'playoff.next.aggLevel', 'playoff.next.aggLeads', 'playoff.next.ruleLevel',
+    'playoff.next.ruleLead1', 'playoff.next.ruleLeadMany', 'playoff.next.etNote',
+    'playoff.next.leg1Note', 'playoff.locked.title', 'playoff.locked.sub',
+    'playoff.next.homeTag', 'playoff.next.awayTag', 'playoff.next.verdict',
+    'playoff.next.topScores', 'playoff.spot.title', 'playoff.spot.intro', 'playoff.spot.lead',
   ]);
 });
 
@@ -1798,6 +1807,92 @@ test('a bracket match\'s winners add each pairing\'s chance of each side going t
   assert.equal(winners[0].id, 'a');
   const share = Object.fromEntries(winners.map((w) => [w.id, w.chance]));
   assert.ok(Math.abs(share.a - 0.4) < 1e-12 && Math.abs(share.b - 0.3) < 1e-12 && Math.abs(share.c - 0.3) < 1e-12);
+});
+
+test('playoffFixtures and playoffNextMatch track bracket rounds and two-legged ties cleanly', () => {
+  const base = {
+    settled: false,
+    teams: { odd: 'Odd', bryne: 'Bryne', stabaek: 'Stabæk', kil: 'Kongsvinger', hamkam: 'HamKam' },
+    pairs: [{ top: 'hamkam', bottom: 'kil', p: 1, stay: 0.81 }],
+    bracket: [
+      [{ home: 'odd', away: 'bryne', p: 1, home_win: 1 }],
+      [{ home: 'stabaek', away: 'odd', p: 1, home_win: 0.64 }],
+      [{ home: 'kil', away: 'stabaek', p: 1, home_win: 0.58 }],
+    ],
+    matches: [
+      { home: 'odd', away: 'bryne', date: '2026-11-22', time: '13:30', home_goals: 1, away_goals: 0 },
+      { home: 'stabaek', away: 'odd', date: '2026-11-29', time: '14:30', home_goals: null, away_goals: null },
+    ],
+  };
+  const midBracket = playoffNextMatch(base, 2026);
+  assert.equal(midBracket.kind, 'bracket');
+  assert.equal(midBracket.roundIndex, 1);
+  assert.equal(midBracket.roundTitle, 'playoff.round.2');
+  assert.equal(midBracket.fixture.home, 'stabaek');
+  assert.equal(midBracket.advanceHome, 0.64);
+  assert.equal(midBracket.homeSide, 'obos');
+  assert.equal(midBracket.awaySide, 'obos');
+
+  // Between Leg 1 (1-1) and Leg 2:
+  const betweenLegs = {
+    ...base,
+    bracket: [
+      [{ home: 'odd', away: 'bryne', p: 1, home_win: 1 }],
+      [{ home: 'stabaek', away: 'odd', p: 1, home_win: 1 }],
+      [{ home: 'kil', away: 'stabaek', p: 1, home_win: 1 }],
+    ],
+    matches: [
+      { home: 'odd', away: 'bryne', date: '2026-11-22', time: '13:30', home_goals: 1, away_goals: 0 },
+      { home: 'stabaek', away: 'odd', date: '2026-11-29', time: '14:30', home_goals: 2, away_goals: 1 },
+      { home: 'kil', away: 'stabaek', date: '2026-12-06', time: '17:00', home_goals: 2, away_goals: 1 },
+      { home: 'kil', away: 'hamkam', date: '2026-12-17', time: '18:00', home_goals: 1, away_goals: 1 },
+      { home: 'hamkam', away: 'kil', date: '2026-12-21', time: '18:00', home_goals: null, away_goals: null },
+    ],
+  };
+  const fx = playoffFixtures(betweenLegs);
+  assert.equal(fx.legs.length, 2);
+  assert.equal(fx.bracketByRound.filter(Boolean).length, 3);
+  const leg2 = playoffNextMatch(betweenLegs, 2026);
+  assert.equal(leg2.kind, 'leg2');
+  assert.equal(leg2.roundTitle, 'playoff.leg2Title');
+  assert.equal(leg2.fixture.home, 'hamkam');
+  assert.equal(leg2.advanceHome, 0.81);
+  assert.equal(leg2.homeSide, 'es');
+  assert.equal(leg2.awaySide, 'obos');
+  assert.equal(leg2.firstLeg.home_goals, 1);
+  assert.equal(playoffNextMatch({ ...betweenLegs, settled: true }, 2026), null);
+});
+
+test('playoffLeg2State and playoffBracketWinner resolve aggregate and penalty winners', () => {
+  const leg2 = { home: 'hamkam', away: 'kil' };
+  assert.equal(playoffLeg2State(leg2, { home: 'kil', away: 'hamkam', home_goals: 1, away_goals: 1 }).status, 'level');
+  const homeAhead = playoffLeg2State(leg2, { home: 'kil', away: 'hamkam', home_goals: 0, away_goals: 2 });
+  assert.equal(homeAhead.status, 'home_leads');
+  assert.equal(homeAhead.leader, 'hamkam');
+  assert.equal(homeAhead.margin, 2);
+  const awayAhead = playoffLeg2State(leg2, { home: 'kil', away: 'hamkam', home_goals: 2, away_goals: 1 });
+  assert.equal(awayAhead.status, 'away_leads');
+  assert.equal(awayAhead.leader, 'kil');
+  assert.equal(awayAhead.margin, 1);
+
+  assert.equal(playoffBracketWinner({ home: 'a', away: 'b', home_goals: 2, away_goals: 1 }, []), 'a');
+  assert.equal(playoffBracketWinner({ home: 'a', away: 'b', home_goals: 1, away_goals: 1 }, [{ home: 'a', away: 'b', home_win: 0 }]), 'b');
+
+  const spot = playoffSpotOdds({
+    teams: { es1: 'Kristiansund', es2: 'HamKam', ob1: 'Kongsvinger', ob2: 'Stabæk' },
+    pairs: [
+      { top: 'es1', bottom: 'ob1', p: 0.5, stay: 0.8 },
+      { top: 'es2', bottom: 'ob1', p: 0.3, stay: 0.7 },
+      { top: 'es2', bottom: 'ob2', p: 0.2, stay: 0.75 },
+    ],
+  });
+  assert.equal(spot[0].id, 'es1');
+  assert.ok(Math.abs(spot[0].chance - 0.4) < 1e-12);
+  assert.equal(spot[1].id, 'es2');
+  assert.ok(Math.abs(spot[1].chance - 0.36) < 1e-12);
+  assert.equal(spot[2].id, 'ob1');
+  assert.ok(Math.abs(spot[2].chance - 0.19) < 1e-12);
+  assert.ok(Math.abs(spot.reduce((s, e) => s + e.chance, 0) - 1) < 1e-12);
 });
 
 /* The Overview's Predict invite: the round a newcomer would tip next, from the report alone. */

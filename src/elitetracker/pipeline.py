@@ -895,8 +895,8 @@ def build_report(
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
             projection, by_league, _settled_outcome(season, root, by_league) is not None,
-            next((run.bracket_matches for run in (projection, *share.values()) if run.bracket_matches), None),
-            playoff_matches(root).get(season, []),
+            bracket_matches := next((run.bracket_matches for run in (projection, *share.values()) if run.bracket_matches), None),
+            _playoff_matches_asof(playoff_matches(root).get(season, []), asof, projection.tie_pairs, bracket_matches),
         )) else {}),
         "next_stakes": _next_stakes(*stakes_inputs),
         **({"medal_stakes": _next_stakes(*stakes_inputs[:4], medal_bands(slug), simulation)}
@@ -995,6 +995,42 @@ def save_playoff_matches(stored: dict[str, list[dict[str, Any]]], root: Path = N
     """Write `playoff_fixtures.json` (season -> matches), LF line endings on every platform."""
     text = json.dumps(dict(sorted(stored.items())), indent=1, ensure_ascii=False) + "\n"
     (Path(root) / PLAYOFF_FIXTURES_FILE).write_bytes(text.encode("utf-8"))
+
+
+def _playoff_matches_asof(
+    fixtures: list[dict[str, Any]], asof: str | None,
+    tie_pairs: list[tuple[str, str, float, float]] | None = None,
+    bracket: list[list[tuple[str, str, float, float]]] | None = None,
+) -> list[dict[str, Any]]:
+    """The play-off matches visible as of `asof`: every match already played by
+    `asof`, plus any upcoming match whose pairing is already 100 % decided in
+    the simulation (stripped of its future scoreline)."""
+    if asof is None:
+        return fixtures
+    known_bracket = {
+        (home, away)
+        for round_pairs in (bracket or [])
+        for home, away, share, _ in round_pairs if share >= 0.999
+    }
+    known_tie = {
+        frozenset((top, bottom))
+        for top, bottom, share, _ in (tie_pairs or []) if share >= 0.999
+    }
+    visible: list[dict[str, Any]] = []
+    for fixture in fixtures:
+        if fixture["date"] <= asof:
+            visible.append(fixture)
+        else:
+            sides = _sides(fixture)
+            if sides in known_bracket or frozenset(sides) in known_tie:
+                visible.append({
+                    **fixture,
+                    "played": False,
+                    "home_goals": None,
+                    "away_goals": None,
+                    "eliminated": None,
+                })
+    return visible
 
 
 def playoff_played(root: Path = NORMALIZED_DIR, asof: str | None = None) -> dict[int, list[Match]]:
@@ -1163,8 +1199,11 @@ def _postseason(
     on = max(match.date for league_matches in by_league.values() for match in league_matches)
     final = survival_opponent = None
     from_below = False
-    # The play-off matches played so far go as they went in every run.
-    played = playoff_matches(root).get(season, [])
+    # The play-off matches played so far (by `asof`, where rewound) go as they went in every run.
+    played = [
+        fixture for fixture in playoff_matches(root).get(season, [])
+        if asof is None or fixture["date"] <= asof
+    ]
     decided = _bracket_decided(played, projection, places(bracket), ladder) if bracket else ()
     for other in LEAGUE_SPECS:
         if other == slug or not by_league.get(other):

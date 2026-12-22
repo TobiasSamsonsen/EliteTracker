@@ -429,28 +429,108 @@
 .playoff__key-item--es i { background: var(--es); }
 .playoff__key-item--obos i { background: var(--obos); }
 
+/* Next match spotlight when the play-off is underway. */
+.playoff__next { display: grid; gap: 1rem; padding: 1.15rem 1.25rem; border-radius: 10px; background: var(--panel-sunk); max-width: 44rem; }
+.playoff__next-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.35rem 1rem; }
+.playoff__next-meta { display: inline-flex; align-items: baseline; gap: 0.5rem; }
+.playoff__next-badge { color: var(--es); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.playoff__next-round { font-size: 0.875rem; font-weight: 700; color: var(--ink); }
+.playoff__next-when { color: var(--ink-muted); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.playoff__next-agg { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.75rem; padding: 0.5rem 0.75rem; border-radius: 6px; background: var(--panel); font-size: 0.8125rem; }
+.playoff__next-agg-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.playoff__next-agg-status { color: var(--ink-muted); font-weight: 600; }
+.playoff__next-matchup { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0.25rem 0; }
+.playoff__next-side { display: grid; gap: 0.1rem; min-width: 0; justify-items: start; }
+.playoff__next-side--away { justify-items: end; }
+.playoff__next-side--away .playoff__club--hero { flex-direction: row-reverse; text-align: right; }
+.playoff__next-venue { color: var(--ink-muted); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.playoff__club--hero { font-family: var(--display); font-size: clamp(1.05rem, 2.4vw, 1.35rem); font-weight: 800; gap: 0.55rem; min-height: 36px; }
+.playoff__club--hero .team-logo { width: 26px; height: 26px; }
+.playoff__next-v { color: var(--ink-muted); font-family: var(--display); font-size: 1.125rem; font-weight: 700; align-self: end; padding-bottom: 0.35rem; }
+.playoff__next-verdict { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--ink); }
+.playoff__next-verdict::before { content: ""; flex: none; width: 0.65rem; height: 0.65rem; border-radius: 2px; background: var(--es); }
+.playoff__next-verdict--obos::before { background: var(--obos); }
+.playoff__next-block { display: grid; gap: 0.45rem; }
+.playoff__next-block--advance { padding-top: 0.75rem; border-top: 1px solid var(--rule); }
+.playoff__next-label-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 0.75rem; }
+.playoff__next-label { color: var(--ink-muted); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+.playoff__next-xg { color: var(--ink-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.playoff__odds-bar { display: flex; height: 0.65rem; gap: 2px; border-radius: 99px; overflow: hidden; }
+.playoff__odds-seg { display: block; height: 100%; }
+.playoff__odds-seg--es { background: var(--es); }
+.playoff__odds-seg--obos { background: var(--obos); }
+.playoff__odds-seg--alt { opacity: 0.62; }
+.playoff__odds-seg--draw { background: var(--rule); }
+.playoff__odds-nums { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; align-items: baseline; }
+.playoff__odds-item { display: grid; gap: 0.1rem; min-width: 0; }
+.playoff__odds-item--draw { text-align: center; }
+.playoff__odds-item--right { text-align: right; }
+.playoff__odds-key { color: var(--ink-muted); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playoff__odds-val { font-family: var(--display); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.playoff__odds-item--es .playoff__odds-val { color: var(--es); }
+.playoff__odds-item--obos .playoff__odds-val { color: var(--obos); }
+.playoff__odds-item--draw .playoff__odds-val { color: var(--ink-muted); }
+.playoff__next-adv-row { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.playoff__next-adv-side { display: inline-flex; align-items: baseline; gap: 0.45rem; min-width: 0; }
+.playoff__next-adv-side--right { justify-content: flex-end; }
+.playoff__next-adv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
+.playoff__next-adv-val { flex: none; font-family: var(--display); font-size: 1.05rem; font-weight: 800; }
+.playoff__next-adv-side--es .playoff__next-adv-val { color: var(--es); }
+.playoff__next-adv-side--obos .playoff__next-adv-val { color: var(--obos); }
+.playoff__split--tall { height: 0.55rem; margin-top: 0; }
+.playoff__split--alt { opacity: 0.62; }
+.playoff__next-note { margin: 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.5; }
+.playoff__scores { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 0.75rem; margin-top: 0.2rem; }
+.playoff__scores-label { color: var(--ink-muted); font-size: 0.75rem; }
+.playoff__scores-list { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.playoff__score-pill { display: inline-flex; align-items: baseline; gap: 0.35rem; padding: 0.18rem 0.5rem; border-radius: 6px; background: var(--panel); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.playoff__score-pill b { font-weight: 800; color: var(--ink); }
+.playoff__score-pill span { color: var(--ink-muted); }
+
+/* Club-by-club chance of winning the play-off and taking the Eliteserien spot. */
+.playoff__spot { max-width: 40rem; }
+.playoff__spot-lead { margin: -0.2rem 0 0; font-family: var(--display); font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+.playoff__spot-list { display: grid; gap: 0.6rem; }
+.playoff__spot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.875rem; }
+.playoff__spot-pct { font-family: var(--display); font-size: 0.9375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.playoff__spot-row--es .playoff__bar-fill { background: var(--es); }
+.playoff__spot-row--es .playoff__spot-pct { color: var(--es); }
+.playoff__spot-row--obos .playoff__bar-fill { background: var(--obos); }
+.playoff__spot-row--obos .playoff__spot-pct { color: var(--obos); }
+.playoff__spot-row--rest .playoff__bar-fill { background: var(--rule); }
+.playoff__spot-row--rest .playoff__spot-pct { color: var(--ink-muted); }
+
 /* The knockout table: a column per round, a card per match. The ladder climbs:
    each round sits a step above the one before, the tie at the top. */
-.playoff__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.playoff__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .playoff__rounds { display: flex; align-items: flex-start; gap: 1.75rem; min-width: max-content; margin: 0; padding: 0.25rem 0 0.5rem; list-style: none; }
 .playoff__rounds--ladder .playoff__round { margin-top: calc(var(--step) * 1.6rem); }
 .playoff__round { position: relative; display: grid; gap: 0.2rem; width: 14rem; }
+.playoff__round-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.4rem; }
 .playoff__round-title { font-size: 0.875rem; font-weight: 700; }
+.playoff__round-pill { color: var(--es); font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .playoff__round-date { color: var(--ink-muted); font-size: 0.75rem; }
 .playoff__match { position: relative; display: grid; gap: 0.35rem; margin-top: 0.4rem; padding: 0.45rem; border-radius: 8px; background: var(--panel-sunk); }
 /* The line on to the next round leaves from the middle of a match. */
 .playoff__rounds--ladder .playoff__round:not(:last-child) .playoff__match::after { content: ""; position: absolute; left: 100%; top: 50%; width: 1.75rem; border-top: 2px solid var(--rule); }
-.playoff__round--tie .playoff__match { outline: 2px solid var(--es); outline-offset: -2px; }
+.playoff__round--tie .playoff__match { outline: 1px solid color-mix(in oklab, var(--es) 45%, var(--rule)); outline-offset: -1px; }
+.playoff__match--next, .playoff__round--tie .playoff__match--next { outline: 2px solid var(--es); outline-offset: -2px; }
+.playoff__match--played { opacity: 0.92; }
 .playoff__slot { display: grid; gap: 0.15rem; padding: 0.3rem 0.5rem; border-left: 3px solid; border-radius: 3px; background: var(--panel); }
 .playoff__slot--es { border-color: var(--es); }
 .playoff__slot--obos { border-color: var(--obos); }
+.playoff__slot--won .playoff__club { font-weight: 700; }
+.playoff__slot--lost { opacity: 0.58; }
 .playoff__slot--winner { border-left: 3px dashed var(--rule); background: transparent; color: var(--ink-muted); font-size: 0.8125rem; }
 .playoff__slot-label { color: var(--ink-muted); font-size: 0.6875rem; font-weight: 600; }
 .playoff__slot-club { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; }
 .playoff__slot-chance { color: var(--ink-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.playoff__slot-chance--win { color: var(--ink); font-weight: 700; }
+.playoff__slot-score { font-family: var(--display); font-size: 0.9375rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 /* The match as listed: its kickoff, or the score once played. */
 .playoff__fixture { margin: 0; padding: 0 0.5rem; color: var(--ink-muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 .playoff__fixture--played { color: var(--ink); font-weight: 700; }
+.playoff__fixture--next { color: var(--es); font-weight: 700; }
 /* Under a match whose clubs are not settled yet: the pairings it most likely comes to. */
 .playoff__pairings { display: grid; gap: 0.2rem; margin-top: 0.15rem; padding: 0.4rem 0.5rem 0.1rem; border-top: 1px solid var(--rule); }
 .playoff__pairing { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.75rem; border-radius: 3px; }
@@ -461,6 +541,7 @@
 
 /* Who ends up in it: the two sides of the tie next to each other. */
 .playoff__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2.5rem; }
+.playoff__sides--single { grid-template-columns: minmax(0, 26rem); }
 .playoff__side { display: grid; gap: 0.7rem; align-content: start; }
 .playoff__side-title { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.15rem; font-size: 0.9375rem; font-weight: 700; }
 .playoff__side-title::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 2px; background: currentColor; }
@@ -522,14 +603,32 @@
 .playoff__survival-stay { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 760px) {
-  .playoff { padding: 0.75rem 1rem 1rem; }
+  .playoff { padding: 0.75rem 1rem 1rem; gap: 1.5rem; }
+  .playoff__view { gap: 1.6rem; }
+  .playoff__next { padding: 0.9rem 0.95rem; gap: 0.75rem; border-radius: 10px; }
+  .playoff__next-agg { padding: 0.45rem 0.65rem; gap: 0.15rem 0.6rem; font-size: 0.75rem; }
+  .playoff__next-matchup { gap: 0.45rem; padding: 0.1rem 0; }
+  .playoff__club--hero { font-size: 0.96rem; gap: 0.4rem; min-height: 36px; }
+  .playoff__club--hero .team-logo { width: 22px; height: 22px; }
+  .playoff__next-v { font-size: 0.95rem; }
+  .playoff__odds-bar { height: 0.55rem; }
+  .playoff__odds-nums { gap: 0.35rem; }
+  .playoff__odds-item--draw { min-width: 3.25rem; }
+  .playoff__odds-key { font-size: 0.6875rem; }
+  .playoff__odds-val { font-size: 1.05rem; }
+  .playoff__next-adv-row { font-size: 0.8125rem; }
+  .playoff__next-adv-val { font-size: 0.95rem; }
+  .playoff__next-note { font-size: 0.75rem; }
   .playoff__view > .playoff__headline { margin-top: 0; }
   .playoff__lead { display: none; }
   .playoff__waffle { grid-template-columns: repeat(10, minmax(0, 1fr)); width: 100%; max-width: 17rem; margin-inline: auto; }
-  .playoff__rounds { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.85rem; min-width: 0; }
-  .playoff__rounds--ladder .playoff__round { margin-top: 0; }
-  .playoff__round { width: 100%; }
-  .playoff__rounds--ladder .playoff__round:not(:last-child) .playoff__match::after { display: none; }
+  /* Keep the actual climbing bracket horizontally scrollable on mobile, edge-to-edge. */
+  .playoff__scroll { margin-inline: -1rem; padding-inline: 1rem; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; }
+  .playoff__rounds { gap: 1.25rem; padding: 0.25rem 0 0.65rem; }
+  .playoff__rounds--ladder .playoff__round { margin-top: calc(var(--step) * 1.15rem); }
+  .playoff__round { width: 13.25rem; scroll-snap-align: start; }
+  .playoff__rounds--ladder .playoff__round:not(:last-child) .playoff__match::after { width: 1.25rem; }
+  .playoff__slot-club { min-height: 28px; }
   .playoff__all > summary, .playoff__how > summary { min-height: 44px; display: flex; align-items: center; }
   .playoff__cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
   .playoff__cards > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -995,10 +1094,6 @@ body.has-scenario { overflow: hidden; }
 
 /* "Explore further" under a view: the heading on the left with the cards,
    not a centred label over one centred card (Stigen has a single tool). */
-@media (max-width: 760px) {
-  .playoff__rounds { display: flex; flex-direction: column-reverse; }
-  .playoff__round { margin-top: 0; }
-}
 .tool-links { justify-items: stretch; }
 .tool-links > .label { justify-self: start; }
 .tool-links:not(.tool-links--rail) .tool-links__list { justify-content: start; }

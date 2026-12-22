@@ -107,6 +107,341 @@ function playoffSentence(key, figure, className) {
   return line;
 }
 
+/* Classify `tie.matches` into OBOS bracket rounds (indexed 0..2) and the
+   two-legged Eliteserien v OBOS tie legs (sorted chronologically). */
+function playoffFixtures(tie) {
+  const fixtures = tie.matches || [];
+  const pairing = (fixture) => `${fixture.home}|${fixture.away}`;
+  const sidesKey = (a, b) => [a, b].sort().join('|');
+  const sideCounts = new Map();
+  for (const fixture of fixtures) {
+    const k = sidesKey(fixture.home, fixture.away);
+    sideCounts.set(k, (sideCounts.get(k) || 0) + 1);
+  }
+  const tiePairKeys = new Set((tie.pairs || []).map((pair) => sidesKey(pair.top, pair.bottom)));
+  const bracketPairings = new Set((tie.bracket || []).flat().map(pairing));
+  const isLeg = (fixture) => {
+    const k = sidesKey(fixture.home, fixture.away);
+    return sideCounts.get(k) === 2 || (tiePairKeys.has(k) && !bracketPairings.has(pairing(fixture)));
+  };
+  const byTime = (a, b) => (a.date || '').localeCompare(b.date || '') || (a.time || '').localeCompare(b.time || '');
+  const legs = fixtures.filter(isLeg).sort(byTime);
+  const nonLegs = fixtures.filter((fixture) => !isLeg(fixture));
+  const bracketByRound = (tie.bracket || []).map((roundPairs) =>
+    nonLegs.find((fixture) => roundPairs.some((pair) => pairing(pair) === pairing(fixture))) || null
+  );
+  return { bracketByRound, legs };
+}
+
+/* The next unplayed play-off match, with its round context, Leg 1 state (if
+   this is Leg 2), division colours, and advancement probability. */
+function playoffNextMatch(tie, season) {
+  if (tie.settled || !(tie.matches || []).length) return null;
+  const ladder = season >= PLAYOFF_LADDER_FROM;
+  const { bracketByRound, legs } = playoffFixtures(tie);
+  const candidates = [];
+  const roundTitles = ladder
+    ? ['playoff.round.1', 'playoff.round.2', 'playoff.round.3']
+    : ['playoff.semi', 'playoff.semi', 'playoff.round.final'];
+
+  bracketByRound.forEach((fixture, index) => {
+    if (!fixture || fixture.home_goals != null) return;
+    const matchPair = (tie.bracket?.[index] || []).find((p) => p.home === fixture.home && p.away === fixture.away);
+    candidates.push({
+      kind: 'bracket',
+      roundIndex: index,
+      roundTitle: roundTitles[index] || 'playoff.round.1',
+      fixture,
+      firstLeg: null,
+      advanceHome: matchPair ? matchPair.home_win : null,
+      homeSide: 'obos',
+      awaySide: 'obos',
+    });
+  });
+
+  legs.forEach((fixture, index) => {
+    if (fixture.home_goals != null) return;
+    const sidesKey = [fixture.home, fixture.away].sort().join('|');
+    const tiePair = (tie.pairs || []).find((p) => [p.top, p.bottom].sort().join('|') === sidesKey);
+    const homeIsEs = tiePair ? fixture.home === tiePair.top : index === 1;
+    const advanceHome = tiePair ? (homeIsEs ? tiePair.stay : 1 - tiePair.stay) : null;
+    const firstLeg = index === 1 && legs[0]?.home_goals != null ? legs[0] : null;
+    candidates.push({
+      kind: index === 0 ? 'leg1' : 'leg2',
+      roundIndex: ladder ? 3 : 2,
+      roundTitle: index === 0 ? 'playoff.leg1Title' : 'playoff.leg2Title',
+      fixture,
+      firstLeg,
+      advanceHome,
+      homeSide: homeIsEs ? 'es' : 'obos',
+      awaySide: homeIsEs ? 'obos' : 'es',
+    });
+  });
+
+  if (!candidates.length) return null;
+  candidates.sort((a, b) =>
+    (a.fixture.date || '').localeCompare(b.fixture.date || '')
+    || (a.fixture.time || '').localeCompare(b.fixture.time || '')
+    || a.roundIndex - b.roundIndex
+  );
+  return candidates[0];
+}
+
+/* Aggregate state heading into Leg 2, from the Leg 2 host's perspective. */
+function playoffLeg2State(fixture, firstLeg) {
+  if (!fixture || !firstLeg || firstLeg.home_goals == null || firstLeg.away_goals == null) return null;
+  const homeAgg = firstLeg.home === fixture.home ? firstLeg.home_goals : firstLeg.away_goals;
+  const awayAgg = firstLeg.home === fixture.away ? firstLeg.home_goals : firstLeg.away_goals;
+  const diff = homeAgg - awayAgg;
+  if (diff === 0) return { homeAgg, awayAgg, diff: 0, status: 'level', leader: null, trailer: null, margin: 0 };
+  return diff > 0
+    ? { homeAgg, awayAgg, diff, status: 'home_leads', leader: fixture.home, trailer: fixture.away, margin: diff }
+    : { homeAgg, awayAgg, diff, status: 'away_leads', leader: fixture.away, trailer: fixture.home, margin: -diff };
+}
+
+/* 90-minute match odds, expected goals & top 3 scorelines for a play-off
+   fixture, using the browser's port of the pricing model (`priceCompare`). */
+function playoffMatchOdds(report, homeId, awayId) {
+  if (typeof priceCompare !== 'function' || typeof ratingById !== 'function') return null;
+  if (!report?.model?.attack_defence) return null;
+  const homeRating = ratingById(homeId);
+  const awayRating = ratingById(awayId);
+  if (!homeRating || !awayRating) return null;
+  const priced = priceCompare(report.model, String(homeId), String(awayId), homeRating, awayRating, 'home');
+  const scores = [];
+  if (priced.grid) {
+    priced.grid.forEach((row, i) => row.forEach((p, j) => scores.push({ home: i, away: j, p })));
+    scores.sort((a, b) => b.p - a.p);
+  }
+  return {
+    home_win: priced.odds.home_win,
+    draw: priced.odds.draw,
+    away_win: priced.odds.away_win,
+    expected: priced.expected,
+    topScores: scores.slice(0, 3),
+  };
+}
+
+/* Each club's overall chance of winning the play-off and taking the final
+   Eliteserien spot (sums to 1 across all clubs in `tie.pairs`). */
+function playoffSpotOdds(tie, minShare = 0.01) {
+  const map = new Map();
+  const add = (id, side, share) => {
+    const cur = map.get(id) || { id, name: tie.teams[id] || id, side, chance: 0 };
+    cur.chance += share;
+    map.set(id, cur);
+  };
+  for (const pair of tie.pairs || []) {
+    add(pair.top, 'es', pair.p * pair.stay);
+    add(pair.bottom, 'obos', pair.p * (1 - pair.stay));
+  }
+  return [...map.values()]
+    .filter((entry) => entry.chance >= minShare)
+    .sort((a, b) => b.chance - a.chance || a.name.localeCompare(b.name));
+}
+
+/* Spotlight for the next play-off match: matchup, kickoff, Leg 1 aggregate
+   context, 90-minute H/D/A likelihood, and advancement/tie odds. */
+function playoffNextMatchCard(report, tie, next) {
+  const { fixture, firstLeg, advanceHome, homeSide, awaySide, kind, roundTitle } = next;
+  const homeName = tie.teams[fixture.home] || fixture.home;
+  const awayName = tie.teams[fixture.away] || fixture.away;
+  const card = el('section', 'playoff__next');
+
+  // Header: eyebrow badge + round + kickoff date/time.
+  const head = el('div', 'playoff__next-head');
+  const meta = el('div', 'playoff__next-meta');
+  meta.append(el('span', 'playoff__next-badge', t('playoff.next.badge')), el('span', 'playoff__next-round', t(roundTitle)));
+  const when = [fixture.date ? formatDate(fixture.date) : '', fixture.time || ''].filter(Boolean).join(' · ');
+  head.append(meta, when ? el('span', 'playoff__next-when', when) : '');
+  card.appendChild(head);
+
+  // Leg 1 aggregate banner when heading into Leg 2.
+  const agg = firstLeg ? playoffLeg2State(fixture, firstLeg) : null;
+  if (agg) {
+    const leg1Home = tie.teams[firstLeg.home] || firstLeg.home;
+    const leg1Away = tie.teams[firstLeg.away] || firstLeg.away;
+    const strip = el('div', 'playoff__next-agg');
+    const score = el('span', 'playoff__next-agg-score', t('playoff.next.firstLeg', {
+      home: leg1Home, away: leg1Away, hg: firstLeg.home_goals, ag: firstLeg.away_goals,
+    }));
+    const statusText = agg.status === 'level'
+      ? t('playoff.next.aggLevel')
+      : t('playoff.next.aggLeads', {
+        leader: tie.teams[agg.leader] || agg.leader,
+        a: Math.max(agg.homeAgg, agg.awayAgg),
+        b: Math.min(agg.homeAgg, agg.awayAgg),
+      });
+    strip.append(score, el('span', 'playoff__next-agg-status', statusText));
+    card.appendChild(strip);
+  }
+
+  // Matchup row: home club vs away club, with subtle Home / Away tags.
+  const matchup = el('div', 'playoff__next-matchup');
+  const homeWrap = el('div', `playoff__next-side playoff__next-side--${homeSide}`);
+  homeWrap.append(
+    el('span', 'playoff__next-venue', t('playoff.next.homeTag')),
+    playoffClub(fixture.home, homeName, 'playoff__club playoff__club--hero'),
+  );
+  const awayWrap = el('div', `playoff__next-side playoff__next-side--${awaySide} playoff__next-side--away`);
+  awayWrap.append(
+    el('span', 'playoff__next-venue', t('playoff.next.awayTag')),
+    playoffClub(fixture.away, awayName, 'playoff__club playoff__club--hero'),
+  );
+  matchup.append(homeWrap, el('span', 'playoff__next-v', '–'), awayWrap);
+  card.appendChild(matchup);
+
+  // Clear verdict naming who is favourite for the Eliteserien spot when in the tie.
+  if (kind !== 'bracket' && advanceHome != null) {
+    const homeFav = advanceHome >= 0.5;
+    const favName = homeFav ? homeName : awayName;
+    const favSide = homeFav ? homeSide : awaySide;
+    const favP = homeFav ? advanceHome : 1 - advanceHome;
+    card.appendChild(el('p', `playoff__next-verdict playoff__next-verdict--${favSide}`, t('playoff.next.verdict', { club: favName, p: pct(favP, 0) })));
+  }
+
+  // 90-minute match result likelihood (H / D / A).
+  const odds = playoffMatchOdds(report, fixture.home, fixture.away);
+  if (odds) {
+    const block = el('div', 'playoff__next-block');
+    const blockHead = el('div', 'playoff__next-label-row');
+    blockHead.appendChild(el('span', 'playoff__next-label', t('playoff.next.odds90')));
+    if (odds.expected) {
+      blockHead.appendChild(el('span', 'playoff__next-xg', t('playoff.next.xg', {
+        home: odds.expected[0].toFixed(2),
+        away: odds.expected[1].toFixed(2),
+      })));
+    }
+    block.appendChild(blockHead);
+
+    const bar = el('div', 'playoff__odds-bar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', `${homeName} ${pct(odds.home_win, 0)}, ${t('playoff.next.draw')} ${pct(odds.draw, 0)}, ${awayName} ${pct(odds.away_win, 0)}`);
+    const segH = el('span', `playoff__odds-seg playoff__odds-seg--${homeSide}`);
+    segH.style.width = `${(odds.home_win * 100).toFixed(2)}%`;
+    const segD = el('span', 'playoff__odds-seg playoff__odds-seg--draw');
+    segD.style.width = `${(odds.draw * 100).toFixed(2)}%`;
+    const segA = el('span', `playoff__odds-seg playoff__odds-seg--${awaySide}${homeSide === awaySide ? ' playoff__odds-seg--alt' : ''}`);
+    segA.style.width = `${(odds.away_win * 100).toFixed(2)}%`;
+    bar.append(segH, segD, segA);
+    block.appendChild(bar);
+
+    const nums = el('div', 'playoff__odds-nums');
+    const item = (cls, label, val) => {
+      const box = el('div', `playoff__odds-item ${cls}`);
+      box.append(el('span', 'playoff__odds-key', label), el('b', 'playoff__odds-val', val));
+      return box;
+    };
+    nums.append(
+      item(`playoff__odds-item--${homeSide}`, `${t('playoff.next.home')} · ${homeName}`, pct(odds.home_win, 0)),
+      item('playoff__odds-item--draw', t('playoff.next.draw'), pct(odds.draw, 0)),
+      item(`playoff__odds-item--${awaySide} playoff__odds-item--right`, `${awayName} · ${t('playoff.next.away')}`, pct(odds.away_win, 0)),
+    );
+    block.appendChild(nums);
+
+    if (odds.topScores?.length) {
+      const scoresRow = el('div', 'playoff__scores');
+      scoresRow.appendChild(el('span', 'playoff__scores-label', t('playoff.next.topScores')));
+      const pills = el('div', 'playoff__scores-list');
+      for (const s of odds.topScores) {
+        const pill = el('span', 'playoff__score-pill');
+        pill.append(el('b', '', `${s.home}–${s.away}`), el('span', '', pct(s.p, 0)));
+        pills.appendChild(pill);
+      }
+      scoresRow.appendChild(pills);
+      block.appendChild(scoresRow);
+    }
+    card.appendChild(block);
+  }
+
+  // Advancement / Eliteserien spot split bar.
+  if (advanceHome != null) {
+    const adv = el('div', 'playoff__next-block playoff__next-block--advance');
+    adv.appendChild(el('span', 'playoff__next-label', t(kind === 'bracket' ? 'playoff.next.advance' : 'playoff.next.spot')));
+    const row = el('div', 'playoff__next-adv-row');
+    const advSide = (side, name, share, right) => {
+      const box = el('span', `playoff__next-adv-side playoff__next-adv-side--${side}${right ? ' playoff__next-adv-side--right' : ''}`);
+      const label = el('span', 'playoff__next-adv-name', name);
+      const val = el('b', 'playoff__next-adv-val', pct(share, 0));
+      if (right) box.append(val, label);
+      else box.append(label, val);
+      return box;
+    };
+    row.append(advSide(homeSide, homeName, advanceHome, false), advSide(awaySide, awayName, 1 - advanceHome, true));
+    const split = el('div', 'playoff__split playoff__split--tall');
+    split.setAttribute('role', 'img');
+    split.setAttribute('aria-label', `${homeName} ${pct(advanceHome, 0)}, ${awayName} ${pct(1 - advanceHome, 0)}`);
+    const left = el('span', `playoff__split-${homeSide}`);
+    left.style.width = `${(advanceHome * 100).toFixed(2)}%`;
+    const right = el('span', `playoff__split-${awaySide}${homeSide === awaySide ? ' playoff__split--alt' : ''}`);
+    split.append(left, right);
+    adv.append(row, split);
+    card.appendChild(adv);
+  }
+
+  // Concise rule / scenario note.
+  let noteText = '';
+  if (agg) {
+    if (agg.status === 'level') {
+      noteText = t('playoff.next.ruleLevel');
+    } else {
+      const leader = tie.teams[agg.leader] || agg.leader;
+      const trailer = tie.teams[agg.trailer] || agg.trailer;
+      noteText = agg.margin === 1
+        ? t('playoff.next.ruleLead1', { leader, trailer })
+        : t('playoff.next.ruleLeadMany', { leader, trailer, margin: agg.margin, tol: agg.margin - 1 });
+    }
+  } else if (kind === 'bracket') {
+    noteText = t('playoff.next.etNote');
+  } else if (kind === 'leg1') {
+    noteText = t('playoff.next.leg1Note', { away: awayName });
+  }
+  if (noteText) card.appendChild(el('p', 'playoff__next-note', noteText));
+
+  return card;
+}
+
+/* Locked-tie hero when both clubs are decided but fixture dates aren't listed yet. */
+function playoffLockedHero(tie, grid) {
+  const [pair] = tie.pairs;
+  const top = tie.teams[pair.top] || pair.top;
+  const bottom = tie.teams[pair.bottom] || pair.bottom;
+  const card = el('section', 'playoff__next');
+  const head = el('div', 'playoff__next-head');
+  head.append(el('span', 'playoff__next-badge', t('playoff.locked.title')), el('span', 'playoff__next-when', t('playoff.locked.sub')));
+  card.appendChild(head);
+  const matchup = el('div', 'playoff__next-matchup');
+  const homeWrap = el('div', 'playoff__next-side playoff__next-side--es');
+  homeWrap.appendChild(playoffClub(pair.top, top, 'playoff__club playoff__club--hero'));
+  const awayWrap = el('div', 'playoff__next-side playoff__next-side--obos playoff__next-side--away');
+  awayWrap.appendChild(playoffClub(pair.bottom, bottom, 'playoff__club playoff__club--hero'));
+  matchup.append(homeWrap, el('span', 'playoff__next-v', t('playoff.v')), awayWrap);
+  card.appendChild(matchup);
+
+  const esFav = grid.stay >= 0.5;
+  card.appendChild(el(
+    'p',
+    `playoff__next-verdict playoff__next-verdict--${esFav ? 'es' : 'obos'}`,
+    t('playoff.next.verdict', { club: esFav ? top : bottom, p: pct(esFav ? grid.stay : 1 - grid.stay, 0) }),
+  ));
+
+  const adv = el('div', 'playoff__next-block playoff__next-block--advance');
+  adv.appendChild(el('span', 'playoff__next-label', t('playoff.next.spot')));
+  const row = el('div', 'playoff__next-adv-row');
+  const leftSide = el('span', 'playoff__next-adv-side playoff__next-adv-side--es');
+  leftSide.append(el('span', 'playoff__next-adv-name', top), el('b', 'playoff__next-adv-val', pct(grid.stay, 0)));
+  const rightSide = el('span', 'playoff__next-adv-side playoff__next-adv-side--obos playoff__next-adv-side--right');
+  rightSide.append(el('b', 'playoff__next-adv-val', pct(1 - grid.stay, 0)), el('span', 'playoff__next-adv-name', bottom));
+  row.append(leftSide, rightSide);
+  const split = el('div', 'playoff__split playoff__split--tall');
+  const left = el('span', 'playoff__split-es');
+  left.style.width = `${(grid.stay * 100).toFixed(2)}%`;
+  split.append(left, el('span', 'playoff__split-obos'));
+  adv.append(row, split);
+  card.appendChild(adv);
+  return card;
+}
+
 /* The answer first: a hundred seasons as a hundred squares, in the colours of the
    two divisions, the division the page is read from first. */
 function playoffHeadline(report, grid) {
@@ -131,12 +466,24 @@ function playoffHeadline(report, grid) {
   return box;
 }
 
+/* Determine who won a played single-leg bracket match (handles ET/penalties via
+   `tie.bracket[index]` when goals are level). */
+function playoffBracketWinner(fixture, roundPairs) {
+  if (!fixture || fixture.home_goals == null) return null;
+  if (fixture.home_goals > fixture.away_goals) return fixture.home;
+  if (fixture.away_goals > fixture.home_goals) return fixture.away;
+  const pair = (roundPairs || []).find((p) => p.home === fixture.home && p.away === fixture.away);
+  if (pair?.home_win === 1) return fixture.home;
+  if (pair?.home_win === 0) return fixture.away;
+  return null;
+}
+
 /* The knockout table: OBOS-ligaen's places 3-6 as the season's format has them
    (from 2019 a ladder, drawn rising round by round; before that two semi-finals
    and a final), then the two-legged tie with Eliteserien's 14th. A seed slot names
    the clubs likely to finish there, the 14th's slot those likely to finish 14th;
    each slot is edged in its division's colour. */
-function playoffBracket(report, grid, tie) {
+function playoffBracket(report, grid, tie, fx, next) {
   const season = report.league.season;
   const ladder = season >= PLAYOFF_LADDER_FROM;
   const calendar = PLAYOFF_CALENDAR[season];
@@ -156,7 +503,10 @@ function playoffBracket(report, grid, tie) {
     ];
   rounds.push({ title: 'playoff.tie', legs: true, matches: [[winner('playoff.bracketWinner', 2), { fourteenth: true }]] });
 
-  const slot = (side) => {
+  const slotLabel = (side) => (side.winner ? t(side.winner)
+    : side.fourteenth ? t('playoff.eliteserien14th') : t('playoff.obosPlace', { place: playoffPlace(side.seed) }));
+
+  const slot = (side, winChance = null) => {
     const clubs = side.winner
       ? (tie.bracket?.[side.from] ? playoffWinners(tie.bracket[side.from]) : side.from === 2 ? grid.cols.map((col) => ({ id: col.id, chance: col.total })) : [])
         .map((club) => ({ ...club, name: tie.teams[club.id] || club.id }))
@@ -165,25 +515,36 @@ function playoffBracket(report, grid, tie) {
         : obosTable.map((row) => ({ id: row.team_id, name: row.team, chance: row.position_probabilities[side.seed - 1] || 0 }));
     if (side.winner && !clubs.length) return el('div', 'playoff__slot playoff__slot--winner', t(side.winner));
     const box = el('div', `playoff__slot playoff__slot--${side.fourteenth ? 'es' : 'obos'}`);
-    box.appendChild(el('span', 'playoff__slot-label', side.winner ? t(side.winner)
-      : side.fourteenth ? t('playoff.eliteserien14th') : t('playoff.obosPlace', { place: playoffPlace(side.seed) })));
+    box.appendChild(el('span', 'playoff__slot-label', slotLabel(side)));
     const likely = clubs.filter((club) => club.chance >= 0.05).sort((a, b) => b.chance - a.chance).slice(0, 3);
     for (const club of likely) {
       const line = el('div', 'playoff__slot-club');
-      line.append(playoffClub(club.id, club.name, 'playoff__club'), el('span', 'playoff__slot-chance', club.chance >= 0.995 ? '' : pct(club.chance, 0)));
+      const settledClub = club.chance >= 0.995;
+      const rightText = settledClub ? (winChance != null ? pct(winChance, 0) : '') : pct(club.chance, 0);
+      line.append(
+        playoffClub(club.id, club.name, 'playoff__club'),
+        el('span', `playoff__slot-chance${settledClub && winChance != null ? ' playoff__slot-chance--win' : ''}`, rightText),
+      );
       box.appendChild(line);
     }
     return box;
   };
 
-  // The play-off's matches as listed (`tie.matches`): a bracket match takes the
-  // one among its pairings, the tie its two legs (the pairing that meets twice).
-  const fixtures = tie.matches || [];
-  const pairing = (fixture) => `${fixture.home}|${fixture.away}`;
-  const bracketFixture = (index) => fixtures.find((fixture) => (tie.bracket?.[index] || [])
-    .some((pair) => pairing(pair) === pairing(fixture)));
-  const sides = (fixture) => [fixture.home, fixture.away].sort().join('|');
-  const legs = fixtures.filter((fixture) => fixtures.filter((other) => sides(other) === sides(fixture)).length === 2);
+  /* A played single-leg bracket match: two compact score rows, winner highlighted,
+     eliminated club dimmed — no redundant text line repeating the names below. */
+  const playedSlot = (side, teamId, goals, won) => {
+    const name = tie.teams[teamId] || teamId;
+    const cls = `playoff__slot playoff__slot--${side.fourteenth ? 'es' : 'obos'} playoff__slot--${won ? 'won' : 'lost'}`;
+    const box = el('div', cls);
+    box.appendChild(el('span', 'playoff__slot-label', slotLabel(side)));
+    const line = el('div', 'playoff__slot-club');
+    line.append(playoffClub(teamId, name, 'playoff__club'), el('b', 'playoff__slot-score', String(goals)));
+    box.appendChild(line);
+    return box;
+  };
+
+  const { bracketByRound, legs } = fx || playoffFixtures(tie);
+  const tieLocked = grid.rows.length === 1 && grid.cols.length === 1;
 
   let played = 0; // the bracket's matches in order, as `tie.bracket` lists them
   const wrap = el('section', 'playoff__section');
@@ -192,49 +553,92 @@ function playoffBracket(report, grid, tie) {
   const scroller = el('div', 'playoff__scroll');
   const columns = el('ol', `playoff__rounds${ladder ? ' playoff__rounds--ladder' : ''}`);
   rounds.forEach((round, index) => {
-    const column = el('li', `playoff__round${round.legs ? ' playoff__round--tie' : ''}`);
+    const isNextRound = next && (round.legs ? (next.kind === 'leg1' || next.kind === 'leg2') : (next.kind === 'bracket' && next.roundIndex === played));
+    const column = el('li', `playoff__round${round.legs ? ' playoff__round--tie' : ''}${isNextRound ? ' playoff__round--next' : ''}`);
     column.style.setProperty('--step', String(rounds.length - 1 - index));
-    column.appendChild(el('span', 'playoff__round-title', t(round.title)));
-    if (calendar) {
+    const titleRow = el('div', 'playoff__round-head');
+    titleRow.appendChild(el('span', 'playoff__round-title', t(round.title)));
+    if (isNextRound) titleRow.appendChild(el('span', 'playoff__round-pill', t('playoff.next.short')));
+    column.appendChild(titleRow);
+    if (calendar && !(round.legs && legs.length)) {
       const dates = round.legs
         ? [t('playoff.leg1', { date: formatDate(calendar.legs[0]) }), t('playoff.leg2', { date: formatDate(calendar.legs[1]) })]
         : calendar.rounds[index] ? [formatDate(calendar.rounds[index])] : [];
       for (const date of dates) column.appendChild(el('span', 'playoff__round-date', date));
     }
     for (const [a, b] of round.matches) {
-      const match = el('div', 'playoff__match');
-      match.append(slot(a), slot(b));
-      // The tie's pairings have a section of their own below, so only the
-      // bracket's matches list theirs.
       if (!round.legs) {
-        const fixture = bracketFixture(played);
-        if (fixture) match.appendChild(playoffFixture(tie, fixture, calendar?.rounds[index]));
-        const pairings = (tie.bracket?.[played] || []).map((pair) => ({ ...pair, tip: t('playoff.pairingTip', { home: tie.teams[pair.home], away: tie.teams[pair.away], p: pct(pair.p, 1), win: pct(pair.home_win, 0) }) }));
+        const roundIdx = played;
         played += 1;
-        const list = playoffPairings(tie, pairings);
-        if (list) match.appendChild(list);
+        const fixture = bracketByRound[roundIdx];
+        const roundPairs = tie.bracket?.[roundIdx] || [];
+        const done = fixture && fixture.home_goals != null;
+        const isNextMatch = next && next.kind === 'bracket' && next.roundIndex === roundIdx;
+        const match = el('div', `playoff__match${done ? ' playoff__match--played' : ''}${isNextMatch ? ' playoff__match--next' : ''}`);
+        if (done) {
+          const winnerId = playoffBracketWinner(fixture, roundPairs);
+          match.append(
+            playedSlot(a, fixture.home, fixture.home_goals, winnerId === fixture.home),
+            playedSlot(b, fixture.away, fixture.away_goals, winnerId === fixture.away),
+          );
+        } else {
+          // If both sides are settled (one pairing with p >= 0.995), show their advancement odds.
+          const settledPair = roundPairs.length === 1 && roundPairs[0].p >= 0.995 ? roundPairs[0] : null;
+          match.append(
+            slot(a, settledPair ? settledPair.home_win : null),
+            slot(b, settledPair ? 1 - settledPair.home_win : null),
+          );
+          if (fixture) match.appendChild(playoffFixture(tie, fixture, calendar?.rounds[index], isNextMatch));
+          const pairings = roundPairs.map((pair) => ({
+            ...pair,
+            tip: t('playoff.pairingTip', { home: tie.teams[pair.home], away: tie.teams[pair.away], p: pct(pair.p, 1), win: pct(pair.home_win, 0) }),
+          }));
+          const list = playoffPairings(tie, pairings);
+          if (list) match.appendChild(list);
+        }
+        column.appendChild(match);
       } else {
-        legs.forEach((leg, i) => match.appendChild(playoffFixture(tie, leg, calendar?.legs[i])));
+        const isNextTie = next && (next.kind === 'leg1' || next.kind === 'leg2');
+        const match = el('div', `playoff__match${isNextTie ? ' playoff__match--next' : ''}`);
+        match.append(
+          slot(a, tieLocked ? 1 - grid.stay : null),
+          slot(b, tieLocked ? grid.stay : null),
+        );
+        legs.forEach((leg, i) => {
+          const isNextLeg = next && ((i === 0 && next.kind === 'leg1') || (i === 1 && next.kind === 'leg2'));
+          match.appendChild(playoffFixture(tie, leg, null, isNextLeg, i + 1));
+        });
+        column.appendChild(match);
       }
-      column.appendChild(match);
     }
     columns.appendChild(column);
   });
   scroller.appendChild(columns);
   wrap.appendChild(scroller);
+  // On narrow viewports, scroll the bracket straight to the active round (or the
+  // final tie once locked) so the user doesn't start on already-played Round 1.
+  const focusRound = columns.querySelector('.playoff__round--next') || (tieLocked ? columns.lastElementChild : null);
+  if (focusRound && typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => {
+      const left = focusRound.offsetLeft - Math.max(0, (scroller.clientWidth - focusRound.offsetWidth) / 2);
+      if (left > 0) scroller.scrollLeft = left;
+    });
+  }
   return wrap;
 }
 
 /* One play-off match as listed: the score once played, else its kickoff
    (the date only where it is not the one the round's heading already gives). */
-function playoffFixture(tie, fixture, roundDate) {
+function playoffFixture(tie, fixture, roundDate, isNext = false, legNum = null) {
   const home = tie.teams[fixture.home] || fixture.home;
   const away = tie.teams[fixture.away] || fixture.away;
   const done = fixture.home_goals != null;
   const when = [fixture.date !== roundDate ? formatDate(fixture.date) : '', fixture.time || ''].filter(Boolean).join(' ');
-  return el('p', `playoff__fixture${done ? ' playoff__fixture--played' : ''}`, done
-    ? `${home} ${fixture.home_goals}–${fixture.away_goals} ${away}`
-    : t('playoff.fixture.kickoff', { when }));
+  const prefix = legNum ? `${t(legNum === 1 ? 'playoff.leg1Title' : 'playoff.leg2Title')}: ` : '';
+  const text = done
+    ? `${prefix}${home} ${fixture.home_goals}–${fixture.away_goals} ${away}`
+    : `${prefix}${t('playoff.fixture.kickoff', { when })}`;
+  return el('p', `playoff__fixture${done ? ' playoff__fixture--played' : ''}${isNext ? ' playoff__fixture--next' : ''}`, text);
 }
 
 /* Who wins one of the bracket's matches (its pairings from `tie.bracket`): each
@@ -327,14 +731,114 @@ function playoffCard(tie, pair) {
   return card;
 }
 
+/* Methodology disclosure, shared between the full matrix view and the locked-tie view. */
+function playoffHow(report) {
+  const how = el('details', 'playoff__how');
+  how.append(el('summary', '', t('playoff.how')), el('p', 'playoff__intro', t('playoff.note', { n: num(report.model.simulations) })));
+  return how;
+}
+
+function playoffWhoSection(grid) {
+  const openEs = grid.rows.length > 1;
+  const openObos = grid.cols.length > 1;
+  if (!openEs && !openObos) return null;
+  const who = el('section', 'playoff__section');
+  who.appendChild(el('h3', 'playoff__heading', t('playoff.who')));
+  const sides = el('div', `playoff__sides${openEs !== openObos ? ' playoff__sides--single' : ''}`);
+  if (openEs) {
+    sides.appendChild(playoffSide('es', t('playoff.who.es'), grid.rows.map((row) => ({ ...row, tail: t('playoff.rowTail', { p: pct(row.stay, 0) }) }))));
+  }
+  if (openObos) {
+    sides.appendChild(playoffSide('obos', t('playoff.who.obos'), grid.cols.map((col) => ({ ...col, tail: t('playoff.colTail', { p: pct(1 - col.stay, 0) }) }))));
+  }
+  who.appendChild(sides);
+  return who;
+}
+
+/* Club-by-club ranking of who is most likely to win the play-off and take the
+   final Eliteserien spot, across both divisions. */
+function playoffSpotSection(tie) {
+  const entries = playoffSpotOdds(tie, 0.01);
+  if (!entries.length) return null;
+  const top = entries[0];
+  const box = el('section', 'playoff__section playoff__spot');
+  box.appendChild(el('h3', 'playoff__heading', t('playoff.spot.title')));
+  box.appendChild(el('p', 'playoff__spot-lead', t('playoff.spot.lead', { club: top.name, p: pct(top.chance, 0) })));
+  box.appendChild(el('p', 'playoff__intro', t('playoff.spot.intro')));
+  const list = el('div', 'playoff__spot-list');
+  const largest = top.chance;
+  const shown = entries.slice(0, 6);
+  for (const entry of shown) {
+    const row = el('div', `playoff__spot-row playoff__spot-row--${entry.side}`);
+    const bar = el('div', 'playoff__bar');
+    const fill = el('span', 'playoff__bar-fill');
+    fill.style.width = `${(entry.chance / largest * 100).toFixed(1)}%`;
+    bar.appendChild(fill);
+    row.append(
+      playoffClub(entry.id, entry.name, 'playoff__club'),
+      el('b', 'playoff__spot-pct', pct(entry.chance, 0)),
+      bar,
+    );
+    list.appendChild(row);
+  }
+  const rest = Math.max(0, 1 - shown.reduce((sum, entry) => sum + entry.chance, 0));
+  if (rest >= 0.01) {
+    const row = el('div', 'playoff__spot-row playoff__spot-row--rest');
+    const bar = el('div', 'playoff__bar');
+    const fill = el('span', 'playoff__bar-fill');
+    fill.style.width = `${Math.min(100, (rest / largest * 100)).toFixed(1)}%`;
+    bar.appendChild(fill);
+    row.append(el('span', 'playoff__club playoff__club--rest', t('playoff.others')), el('b', 'playoff__spot-pct', pct(rest, 0)), bar);
+    list.appendChild(row);
+  }
+  box.appendChild(list);
+  return box;
+}
+
 function playoffMatrix(report, tie) {
   const grid = playoffGrid(tie);
+  const fx = playoffFixtures(tie);
+  const next = playoffNextMatch(tie, report.league.season);
+  const tieLocked = grid.rows.length === 1 && grid.cols.length === 1;
   const box = el('div', 'playoff__view');
+
+  if (next) {
+    // Live play-off mode: lead with the next match spotlight, then the bracket.
+    box.appendChild(playoffNextMatchCard(report, tie, next));
+    box.appendChild(playoffBracket(report, grid, tie, fx, next));
+    if (tieLocked) {
+      box.appendChild(playoffHow(report));
+      return box;
+    }
+    const spot = playoffSpotSection(tie);
+    if (spot) box.appendChild(spot);
+    box.appendChild(playoffHeadline(report, grid));
+    const ties = el('section', 'playoff__section');
+    ties.append(el('h3', 'playoff__heading', t('playoff.ties')), el('p', 'playoff__intro', t('playoff.ties.note')));
+    const cards = el('div', 'playoff__cards');
+    for (const pair of playoffCards(tie)) cards.appendChild(playoffCard(tie, pair));
+    ties.appendChild(cards);
+    box.appendChild(ties);
+    const who = playoffWhoSection(grid);
+    if (who) box.appendChild(who);
+    box.appendChild(playoffAll(grid, report));
+    return box;
+  }
+
+  if (tieLocked) {
+    // Both clubs decided, fixture dates not published yet.
+    box.appendChild(playoffLockedHero(tie, grid));
+    box.appendChild(playoffBracket(report, grid, tie, fx, null));
+    box.appendChild(playoffHow(report));
+    return box;
+  }
+
+  // Regular-season mode: division headline, most likely play-off winner, likeliest ties, bracket, contenders, full matrix.
   box.appendChild(el('p', 'playoff__lead', t('playoff.lead')));
   box.appendChild(playoffHeadline(report, grid));
+  const spot = playoffSpotSection(tie);
+  if (spot) box.appendChild(spot);
 
-  // Most likely final ties first, then the bracket (Final at top -> Round 1 at bottom on mobile),
-  // then division contenders and the full matrix.
   const ties = el('section', 'playoff__section');
   ties.append(el('h3', 'playoff__heading', t('playoff.ties')), el('p', 'playoff__intro', t('playoff.ties.note')));
   const cards = el('div', 'playoff__cards');
@@ -342,17 +846,10 @@ function playoffMatrix(report, tie) {
   ties.appendChild(cards);
   box.appendChild(ties);
 
-  box.appendChild(playoffBracket(report, grid, tie));
+  box.appendChild(playoffBracket(report, grid, tie, fx, null));
 
-  const who = el('section', 'playoff__section');
-  who.appendChild(el('h3', 'playoff__heading', t('playoff.who')));
-  const sides = el('div', 'playoff__sides');
-  sides.append(
-    playoffSide('es', t('playoff.who.es'), grid.rows.map((row) => ({ ...row, tail: t('playoff.rowTail', { p: pct(row.stay, 0) }) }))),
-    playoffSide('obos', t('playoff.who.obos'), grid.cols.map((col) => ({ ...col, tail: t('playoff.colTail', { p: pct(1 - col.stay, 0) }) }))),
-  );
-  who.appendChild(sides);
-  box.appendChild(who);
+  const who = playoffWhoSection(grid);
+  if (who) box.appendChild(who);
 
   box.appendChild(playoffAll(grid, report));
   return box;
@@ -399,9 +896,7 @@ function playoffAll(grid, report) {
   }
   scroller.appendChild(table);
   details.appendChild(scroller);
-  const how = el('details', 'playoff__how');
-  how.append(el('summary', '', t('playoff.how')), el('p', 'playoff__intro', t('playoff.note', { n: num(report.model.simulations) })));
-  details.appendChild(how);
+  details.appendChild(playoffHow(report));
   return details;
 }
 
@@ -430,5 +925,8 @@ function playoffSurvival(tie) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely };
+  module.exports = {
+    PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
+    playoffFixtures, playoffNextMatch, playoffLeg2State, playoffMatchOdds, playoffBracketWinner, playoffSpotOdds,
+  };
 }
