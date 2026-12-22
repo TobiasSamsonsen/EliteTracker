@@ -187,7 +187,11 @@ def test_the_page_against_the_emulators(site, tmp_path):
         page.wait_for_selector(".pnav__pick", timeout=15000)
         page.click(".pnav__pick")
         assert page.locator(".popover-menu--pick .popover-menu__btn").count() >= 1
-        # 404s are the missing crests and boards of a fixture season, and the season report the fixture
-        # site does not have ([Boot]); anything else is a bug
-        assert not [e for e in errors if "Failed to load resource" not in e and "[Boot]" not in e], errors
+        # 404s are the missing crests and boards of a fixture season, [Boot] is the season report the
+        # fixture site does not have, and [GSI_LOGGER] is Google Sign-In rejecting the test's random
+        # 127.0.0.1 port; anything else is a bug.
+        assert not [
+            e for e in errors
+            if "Failed to load resource" not in e and "[Boot]" not in e and "[GSI_LOGGER]" not in e
+        ], errors
         browser.close()
