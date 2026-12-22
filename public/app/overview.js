@@ -1141,8 +1141,10 @@ function overviewPredict() {
 function overviewNextSeason(report) {
   if (!report?.league) return null;
   const season = Number(report.league.season);
+  const current = Number(report.league.current_season);
+  if (season !== current) return null;
   const seasons = (report.league.seasons || []).map(Number);
-  const nextSeason = seasons.find((s) => s > season);
+  const nextSeason = seasons.find((s) => s > current);
   if (!nextSeason) return null;
   const card = el('div', 'overview-card overview-race overview-next-season');
   const head = overviewCardHead(t('overview.nextSeason.kicker'), String(nextSeason), () => loadSeason(nextSeason));
@@ -1154,7 +1156,9 @@ function overviewNextSeason(report) {
   const actions = el('div', 'overview-next-season__actions');
   const viewBtn = el('button', 'overview-predict__cta overview-next-season__cta');
   viewBtn.type = 'button';
-  viewBtn.append(document.createTextNode(t('overview.nextSeason.cta', { season: nextSeason })), arrowIcon(15));
+  const arrow = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  arrow.append(svgEl('path', { d: 'M3 8h10M9 4l4 4-4 4' }));
+  viewBtn.append(el('span', '', t('overview.nextSeason.cta', { season: nextSeason })), arrow);
   viewBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     loadSeason(nextSeason);
