@@ -12,8 +12,12 @@ only the head and the `<noscript>` text differ.
     /utforsk/<slug>/       one of the Explore tools
     /dommer/<slug>/        one referee, for every referee with REF_PAGE_FROM Eliteserien matches
     /predict/              the prediction game
+    /kamp/<season>/<id>/   one match, for every match of the current season and the next
 
-`sitemap.xml` is written from the same list, with each page's `lastmod` the
+Each page has a picture of its own for a chat or a feed (share_cards.py, `og/`).
+
+`sitemap.xml` is written from the same list without the matches (hundreds of
+pages that say what the club pages do), with each page's `lastmod` the
 newest matchday, and every page (`index.html` too) gets a grouped directory
 of links to all of them between the `route-links` markers inside the footer's
 collapsed `<details>` nav: the app's own controls are buttons, which a crawler
@@ -31,6 +35,8 @@ import re
 import unicodedata
 from pathlib import Path
 from typing import Any
+
+from elitetracker.share_cards import ShareCards
 
 SITE = "https://elitetracker.no"
 
@@ -154,8 +160,9 @@ def breadcrumbs(trail: list[tuple[str, str]]) -> dict[str, Any]:
 
 
 def render_page(template: str, *, path: str, title: str, description: str, route: dict[str, str],
-                heading: str, items: list[str] | None = None, jsonld: list[dict[str, Any]] | None = None) -> str:
-    """`template` (index.html) with one route's head and noscript text."""
+                heading: str, items: list[str] | None = None, jsonld: list[dict[str, Any]] | None = None,
+                image: str | None = None) -> str:
+    """`template` (index.html) with one route's head and noscript text; `image` is its picture's address on the site."""
     esc = html.escape
     page = _replace_once(template, r"<title>.*?</title>", f"<title>{esc(title)}</title>", "<title>")
     page = _replace_once(
@@ -167,6 +174,10 @@ def render_page(template: str, *, path: str, title: str, description: str, route
     page = _replace_once(
         page, r'<meta property="og:description" content="[^"]*">',
         f'<meta property="og:description" content="{esc(description, quote=True)}">', "og:description")
+    if image:
+        page = _replace_once(
+            page, r'<meta property="og:image" content="[^"]*">',
+            f'<meta property="og:image" content="{SITE}{esc(image, quote=True)}">', "og:image")
     list_html = "<ol>" + "".join(f"<li>{esc(item)}</li>" for item in items) + "</ol>" if items else ""
     page = _replace_once(
         page, r"<noscript>.*?</noscript>",
@@ -407,7 +418,89 @@ def _referee_pages(data_dir: Path, body: dict[str, Any]) -> list[dict[str, Any]]
             items.append(f"{day}. {_MONTHS[month - 1]} {year}: {team(row[5])} {row[7]}–{row[8]} {team(row[6])}, "
                          f"{sum(row[11:13])} gule og {sum(row[13:15])} røde kort")
         pages.append({"path": f"/dommer/{club_slug(name)}/", "name": name,
-                      "title": f"Dommer {name}: kort og statistikk i Eliteserien", "description": description, "items": items})
+                      "title": f"Dommer {name}: kort og statistikk i Eliteserien", "description": description, "items": items,
+                      "card": {"kind": "page", "title": name, "line": "Dommer i Eliteserien", "tiles": [
+                          (str(len(rows)), f"kamper siden {first}"), (_number(cards, 1), "kort per kamp"),
+                          (_number(league_cards, 1), "snittet i ligaen")]}})
+    return pages
+
+
+def _day(date: str) -> str:
+    year, month, day = (int(part) for part in date.split("-"))
+    return f"{day}. {_MONTHS[month - 1]} {year}"
+
+
+def _club_card(row: dict[str, Any], body: dict[str, Any], league_name: str) -> dict[str, Any]:
+    season, slug = body["league"]["season"], body["league"]["slug"]
+    remaining = (body.get("model") or {}).get("matches_remaining") or 0
+    tiles = [(_number(row["rating"]), "Elo-rating")]
+    if remaining:
+        up = row.get("promotion_probability") if slug == "obosligaen" else None
+        chance = up if up is not None else row["position_probabilities"][0]
+        tiles.append((f"{_number(100 * chance)} %", "sjanse for opprykk" if up is not None else "gullsjanse" if slug == "eliteserien" else "sjanse for førsteplass"))
+        if row.get("relegation_probability") is not None:
+            tiles.append((f"{_number(100 * row['relegation_probability'])} %", "sjanse for nedrykk"))
+    elif row.get("points") is not None:
+        tiles.append((str(row["points"]), "poeng"))
+        if row.get("goal_difference") is not None:
+            tiles.append((f"{row['goal_difference']:+d}".replace("-", "−"), "målforskjell"))
+    line = f"{league_name} {season}"
+    if row.get("played"):
+        line = f"{row['position']}. plass i {line}" + (f" · {row['points']} poeng" if remaining else "")
+    return {"kind": "club", "team": (row.get("team_id"), short_name(row["team"])), "line": line, "tiles": tiles}
+
+
+def _league_card(body: dict[str, Any], league_name: str) -> dict[str, Any]:
+    """The race at the top while matches remain, the final table's top once none do."""
+    season, slug = body["league"]["season"], body["league"]["slug"]
+    if (body.get("model") or {}).get("matches_remaining"):
+        up = slug == "obosligaen" and all(row.get("promotion_probability") is not None for row in body["table"])
+        chance = (lambda row: row["promotion_probability"]) if up else (lambda row: row["position_probabilities"][0])
+        rows = [(row.get("team_id"), short_name(row["team"]), f"{_number(100 * chance(row))} %", chance(row), "accent" if up else "gold")
+                for row in sorted(body["table"], key=chance, reverse=True)[:5]]
+        return {"kind": "table", "title": f"Hvem {'rykker opp fra' if up else 'vinner'} {league_name} {season}?",
+                "line": "Sjansen, regnet ut etter hver runde", "rows": rows}
+    rows = sorted(body["table"], key=lambda row: row["position"])[:5]
+    most = max(1, rows[0].get("points") or 0) if rows else 1
+    return {"kind": "table", "title": f"{league_name} {season}", "line": "Sluttabellen", "rows": [
+        (row.get("team_id"), short_name(row["team"]), f"{row.get('points') or 0} p", (row.get("points") or 0) / most, "gold" if i == 0 else "accent")
+        for i, row in enumerate(rows)]}
+
+
+def _match_pages(report: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """A page per match in a season's report: the odds before it, the score after."""
+    pages = []
+    for slug, body in report.items():
+        league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
+        season = body["league"]["season"]
+        for match in [*(body.get("fixtures") or []), *(body.get("results") or [])]:
+            if not match.get("match_id") or not match.get("date"):
+                continue
+            home, away = short_name(match["home"]), short_name(match["away"])
+            day = _day(match["date"])
+            where = f"{league_name}, runde {match['round']}" if match.get("round") else league_name
+            card = {"kind": "match", "home": (match.get("home_id"), home), "away": (match.get("away_id"), away), "line": where}
+            if match.get("home_goals") is not None:
+                score = f"{match['home_goals']}–{match['away_goals']}"
+                xg = f"xG {_number(match['xg'][0], 1)}–{_number(match['xg'][1], 1)}" if match.get("xg") else ""
+                title = f"{home}–{away} {score}, {day} — EliteTracker"
+                description = f"{home}–{away} endte {score} i {where} ({day}){f', med {xg}' if xg else ''}. Kampen i tall."
+                card |= {"middle": score, "line": f"{where} · {day}", "under": xg}
+                items = [_result_line(match)]
+            else:
+                title = f"{home}–{away}, {day} — EliteTracker"
+                items = [_fixture_line(match)]
+                description = f"{home}–{away} i {where}, {day}."
+                card |= {"middle": match.get("time") or "–", "under": day}
+                if match.get("home_win") is not None:
+                    odds = [match["home_win"], match["draw"], match["away_win"]]
+                    h, d, a = (_number(100 * p) for p in odds)
+                    description += f" Modellens odds: {home} {h} %, uavgjort {d} %, {away} {a} %."
+                    card["odds"] = odds
+            path = f"/kamp/{season}/{match['match_id']}/"
+            pages.append((path, {
+                "title": title, "description": description, "heading": f"{home}–{away}", "items": items, "card": card,
+                "route": {"view": "match", "match": str(match["match_id"]), "season": str(season), "league": slug}}))
     return pages
 
 
@@ -447,7 +540,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             items = [_table_row_line(row, slug, remaining) for row in ordered]
             for f in sorted(body.get("fixtures") or [], key=lambda x: x.get("date", ""))[:5]:
                 items.append(_fixture_line(f, "Kommende kamp "))
-            put(league_path, title=title, description=description,
+            put(league_path, card=_league_card(body, league_name), title=title, description=description,
                 route={"league": slug}, heading=f"{league_name} {season}", items=items,
                 jsonld=[breadcrumbs([home, (league_path, league_name)])])
         division_clubs: list[tuple[str, str]] = []
@@ -460,7 +553,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
                        "memberOf": {"@type": "SportsOrganization", "name": league_name}}
             if team != row["team"]:
                 team_ld["alternateName"] = row["team"]
-            put(path, title=title, description=description,
+            put(path, card=_club_card(row, body, league_name), title=title, description=description,
                 route={"league": slug, "view": "team", "team": team}, heading=f"{team} {season}",
                 items=_club_items(row, body, league_name),
                 jsonld=[team_ld, breadcrumbs([home, (league_path, league_name), (path, team)])])
@@ -480,7 +573,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             tool_title = norwegian_copy(i18n_source, f"explore.{item}.seo").replace("{season}", str(season))
         except KeyError:
             tool_title = f"{name} — {first['league']['name']} {season} — EliteTracker"
-        put(f"/utforsk/{slug}/", title=tool_title,
+        put(f"/utforsk/{slug}/", card={"kind": "page", "title": name, "line": description}, title=tool_title,
             description=description, route={"view": "explore", "viz": item}, heading=name,
             items=_referee_items(data_dir, first) if item == "referees"
             else _playoff_items(first) if item == "playoff" else None,
@@ -490,7 +583,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     first_remaining = (first.get("model") or {}).get("matches_remaining") or 0
     first_ordered = sorted(first["table"], key=lambda r: r["position"])
     table_items = [_table_row_line(r, "eliteserien", first_remaining) for r in first_ordered]
-    put(f"/{VIEWS['table']}/",
+    put(f"/{VIEWS['table']}/", card=_league_card(first, first["league"]["name"]),
         title=f"Tabell {first['league']['name']} {season}: poeng, rating og prognose — EliteTracker",
         description=(f"Live tabell, forventede poeng (xPts), Elo-rating og plasseringssjanser for alle lag i "
                      f"{first['league']['name']} {season}."),
@@ -506,14 +599,16 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             key=lambda x: x.get("date", ""), reverse=True,
         )
         match_items = [_result_line(m) for m in first_results[:10]]
-    put(f"/{VIEWS['matches']}/",
+    put(f"/{VIEWS['matches']}/", card={"kind": "page", "title": "Kamper og odds",
+                                         "line": f"Modellens odds for hver kamp i {first['league']['name']} {season}, og alle resultatene"},
         title=f"Kamper og odds i {first['league']['name']} {season} — EliteTracker",
         description=(f"Kommende kamper, modellens kampodds, forventede mål (xG) og spilte resultater i "
                      f"{first['league']['name']} {season}."),
         route={"view": "matches"}, heading=f"Kamper i {first['league']['name']} {season}",
         items=match_items or None, jsonld=[breadcrumbs([home, (f"/{VIEWS['matches']}/", "Kamper")])])
 
-    put(f"/{VIEWS['compare']}/",
+    put(f"/{VIEWS['compare']}/", card={"kind": "page", "title": "Sammenlign klubber",
+                                         "line": "To klubber side om side: odds, rating og innbyrdes oppgjør"},
         title=f"Sammenlign klubber i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=(f"Sammenlign to klubber i Eliteserien og OBOS-ligaen {season}: kampodds, 6x6 resultatmatrise, "
                      f"forventede mål (xG), Elo-historikk og innbyrdes oppgjør."),
@@ -526,12 +621,12 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     for page in _referee_pages(data_dir, first):
         referee_links.append((page["path"], page["name"]))
         person = {"@type": "Person", "name": page["name"], "jobTitle": "Fotballdommer", "url": f"{SITE}{page['path']}"}
-        put(page["path"], title=page["title"], description=page["description"],
+        put(page["path"], card=page["card"], title=page["title"], description=page["description"],
             route={"view": "referee", "ref": page["name"]}, heading=page["name"], items=page["items"],
             jsonld=[person, breadcrumbs([home, hub, (page["path"], page["name"])])])
 
     # The prediction game is a view of the app like the rest (app.js loads its code when it opens).
-    put("/predict/", title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
+    put("/predict/", card={"kind": "page", "title": "Predict", "line": norwegian_copy(i18n_source, "predict.tagline")}, title=f"Predict: tipp kampene i Eliteserien og OBOS-ligaen {season} — EliteTracker",
         description=norwegian_copy(i18n_source, "predict.tagline"), route={"view": "predict"}, heading="Predict")
 
     view_links = [
@@ -549,7 +644,19 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     template = with_links(template, links_html)
     if template != template_path.read_text(encoding="utf-8"):
         template_path.write_text(template, encoding="utf-8")  # the front page gets the same links
+    # The matches of this season and the next, for a link to one: not in the sitemap or the link block.
+    for path, page in _match_pages(report):
+        pending.append((path, page))
+    following = data_dir / f"report-{season + 1}.json"
+    if following.exists():
+        pending += _match_pages(json.loads(following.read_text(encoding="utf-8")))
+    cards = ShareCards(site_dir)
+    if cards.ready:  # index.html names this one without a version, so the build leaves it as it is
+        cards.write("forside", _league_card(first, first["league"]["name"]))
     for path, page in pending:
+        card = page.pop("card")
+        if cards.ready:
+            page["image"] = cards.write(path.strip("/"), card)
         target = site_dir / path.strip("/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_page(template, path=path, **page), encoding="utf-8")

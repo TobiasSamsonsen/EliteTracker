@@ -14,10 +14,16 @@ requires-python = ">=3.11"
 # rewound view 6.6 s; vectorised it is 1.7 s, and a past season builds in
 # 40-45 s instead of 91 s here. Standard-library Python cannot vectorise; numpy
 # is one widely used package with wheels for every platform CI runs on.
+# pillow draws the picture a chat or feed shows for each route page
+# (share_cards.py: crests, odds, a variable web font). The standard library
+# draws no images, and a headless browser would cost CI an install and several
+# seconds per hundred pictures. Pillow is one wheel (about 7 MB) without
+# dependencies of its own; build-time only, nothing of it reaches the site.
 dependencies = [
     "tzdata; sys_platform == 'win32'",
     "curl-cffi>=0.7",
     "numpy>=2.0",
+    "pillow>=11.0",
 ]
 
 [project.optional-dependencies]

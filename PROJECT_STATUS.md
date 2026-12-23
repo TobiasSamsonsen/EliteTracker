@@ -1383,6 +1383,15 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
   (`pipeline.py`), byte-identical reports. The model-accuracy view's Kelly
   drawdown no longer depends on hash order (0.9051, it moved between 0.903 and
   0.906 from run to run); the local server serves `calibration.json`.
+- No version (2026-12-23), display only: each main view opens on its answer in
+  a sentence with the last round's move; the Overview leads with the followed
+  club and the results that would help it (`round_watch`: the coming round's
+  matches that move one of its races by 2 points or more, three at most); the
+  Explore tool *Points needed* (`model.place_points`, the simulated runs by
+  finishing place and points total); the second half of the club, match and
+  referee pages behind one fold; a picture per page for chats and feeds, and
+  an address per match (`/kamp/<season>/<id>/`). Simulating a season on the
+  page was proposed and turned down: *What if* covers it.
 
 ## 🧪 elo-v12 candidates: gap-dependent home advantage and favourite sharpening — measured, rejected
 

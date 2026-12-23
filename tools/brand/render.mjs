@@ -3,7 +3,8 @@
 //
 //   node tools/brand/render.mjs
 //
-// Writes public/icons/icon-192.png, icon-512.png, maskable-512.png and
+// Writes public/icons/icon-192.png, icon-512.png, maskable-512.png,
+// share-base.png (what share_cards.py draws the links' pictures on) and
 // public/og.png. Set CHROME to the browser's path if it is not the Windows
 // default. Dev only: nothing here runs on the site or in CI.
 import { spawn } from 'node:child_process';
@@ -50,11 +51,25 @@ const og = page(1200, 630, `
   <div style="position:absolute;left:96px;bottom:72px;font-size:26px;font-weight:600;color:#98a3b7">elitetracker.no</div>
 </div>`);
 
+// The backdrop of a link's picture: the share image's, with the wordmark small in the corner.
+const shareBase = page(1200, 630, `
+<div style="position:relative;width:1200px;height:630px;overflow:hidden;color:#e8edf5;font-family:Archivo;
+  background:radial-gradient(1100px 520px at 50% -200px, rgb(31 94 255 / .3), transparent 70%), #080f1c">
+  <img src="${contours}" style="position:absolute;inset:0;width:1200px;height:630px;object-fit:cover;filter:invert(1);opacity:.07;
+    -webkit-mask:linear-gradient(to right, transparent 10%, #000 70%)">
+  <div style="position:absolute;left:62px;top:48px;display:flex;align-items:center;gap:12px">
+    <div style="width:56px;height:56px">${mark.replace('<svg ', '<svg width="56" height="56" ')}</div>
+    <div style="font-weight:800;font-stretch:125%;font-size:32px;letter-spacing:.01em">ELITETRACKER</div>
+  </div>
+  <div style="position:absolute;right:72px;top:62px;font-size:24px;font-weight:600;color:#98a3b7">elitetracker.no</div>
+</div>`);
+
 const shots = [
   { file: pub('icons', 'icon-192.png'), html: icon(192, false), w: 192, h: 192 },
   { file: pub('icons', 'icon-512.png'), html: icon(512, false), w: 512, h: 512 },
   { file: pub('icons', 'maskable-512.png'), html: icon(512, true), w: 512, h: 512 },
   { file: pub('og.png'), html: og, w: 1200, h: 630 },
+  { file: pub('icons', 'share-base.png'), html: shareBase, w: 1200, h: 630 },
 ];
 
 const port = 9400 + Math.floor(Math.random() * 400);

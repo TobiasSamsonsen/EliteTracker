@@ -413,6 +413,8 @@ function routeOfPath(pathname) {
   if (club) return { view: 'team', team: club[1] };
   const referee = /^\/dommer\/([a-z0-9-]+)\/?$/.exec(pathname);
   if (referee) return { view: 'referee', ref: referee[1] };
+  const match = /^\/kamp\/(\d{4})\/([a-z0-9]+)\/?$/.exec(pathname);
+  if (match) return { view: 'match', match: match[2], season: match[1] };
   const tool = /^\/utforsk\/([a-z0-9-]+)\/?$/.exec(pathname);
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
@@ -439,6 +441,9 @@ function routePath() {
   } else if (state.activeView === 'referee' && state.refereeFocus) {
     const slug = clubSlug(state.refereeFocus);
     if (routeReferees.has(slug) || (!routeReferees.size && window.location.pathname === `/dommer/${slug}/`)) return `/dommer/${slug}/`;
+  } else if (state.activeView === 'match' && state.matchId && /^[a-z0-9]+$/.test(state.matchId)) {
+    // Its season is in the address: a page is written for this season's and the next's, and an older one gets the app.
+    return `/kamp/${state.season}/${state.matchId}/`;
   } else if (state.activeView === 'explore' && EXPLORE_SLUGS[state.exploreItem]) {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {

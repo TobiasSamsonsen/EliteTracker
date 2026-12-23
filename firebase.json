@@ -2,6 +2,7 @@
   "hosting": {
     "public": "public",
     "ignore": ["firebase.json", "**/.*"],
+    "rewrites": [{ "source": "/kamp/**", "destination": "/index.html" }],
     "headers": [
       {
         "source": "/",

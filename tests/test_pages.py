@@ -195,3 +195,53 @@ def test_referee_pages_for_ten_eliteserien_matches_with_their_seasons_and_matche
 def test_ref_page_rule_matches_the_browsers():
     source = (ROOT / "public" / "app" / "explore-referees-data.js").read_text(encoding="utf-8")
     assert int(re.search(r"const REF_PAGE_FROM = (\d+);", source)[1]) == pages.REF_PAGE_FROM
+
+
+def _site(tmp_path):
+    """A site directory with what the pictures are drawn from, and a template that names one."""
+    site = tmp_path / "public"
+    (site / "data").mkdir(parents=True)
+    template = TEMPLATE.replace("</head>", '<meta property="og:image" content="https://elitetracker.no/og/forside.jpg">\n</head>')
+    (site / "index.html").write_text(template, encoding="utf-8")
+    for name in ("i18n/no.js", "icons/share-base.png", "fonts/archivo-latin.woff2", "logos/share/viking.png"):
+        (site / name).parent.mkdir(parents=True, exist_ok=True)
+        (site / name).write_bytes((ROOT / "public" / name).read_bytes())
+    return site
+
+
+def test_a_match_has_a_page_with_its_own_picture_outside_the_sitemap(tmp_path):
+    from PIL import Image
+    site = _site(tmp_path)
+    body = _table([{"team": "Viking", "team_id": "viking", "position": 1, "rating": 1700.0, "position_probabilities": [0.6, 0.4]},
+                   {"team": "Hamarkameratene", "team_id": "hamkam", "position": 2, "rating": 1600.0, "position_probabilities": [0.4, 0.6]}],
+                  "eliteserien", "Eliteserien")
+    match = {"date": "2026-10-09", "time": "19:00", "round": 23, "home": "Viking", "away": "Hamarkameratene", "home_id": "viking", "away_id": "hamkam"}
+    body["fixtures"] = [match | {"match_id": "abc", "home_win": 0.542, "draw": 0.224, "away_win": 0.234}]
+    body["results"] = [match | {"match_id": "def", "date": "2026-05-09", "home_goals": 2, "away_goals": 1, "xg": [1.5, 0.8]}]
+    (site / "data" / "report.json").write_text(json.dumps({"eliteserien": body}), encoding="utf-8")
+
+    written = pages.build_pages(site, site / "data")
+
+    ahead = (site / "kamp" / "2026" / "abc" / "index.html").read_text(encoding="utf-8")
+    assert "<title>Viking–HamKam, 9. oktober 2026 — EliteTracker</title>" in ahead
+    assert "Viking 54 %, uavgjort 22 %, HamKam 23 %" in ahead
+    played = (site / "kamp" / "2026" / "def" / "index.html").read_text(encoding="utf-8")
+    assert "Viking–HamKam 2–1" in played and "xG 1.5–0.8" in played
+    route = json.loads(re.search(r"name=\"et-route\" content='([^']*)'", ahead)[1].replace("&quot;", '"'))
+    assert route == {"view": "match", "match": "abc", "season": "2026", "league": "eliteserien"}
+    image = re.search(r'property="og:image" content="https://elitetracker.no(/og/kamp/2026/abc\.jpg)\?v=[0-9a-f]{8}"', ahead)[1]
+    with Image.open(site / image.strip("/")) as picture:
+        assert picture.size == (1200, 630)
+    assert (site / "og" / "forside.jpg").exists()   # index.html's own, by a fixed name
+    assert not any(path.startswith("/kamp/") for path in written)
+    assert "/kamp/" not in (site / "sitemap.xml").read_text(encoding="utf-8")
+
+    pages.build_pages(site, site / "data")          # the same numbers: the same address, so nothing is fetched again
+    assert (site / "kamp" / "2026" / "abc" / "index.html").read_text(encoding="utf-8") == ahead
+
+
+def test_the_front_page_names_the_picture_the_build_writes_and_hosting_answers_old_matches():
+    index = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
+    assert '<meta property="og:image" content="https://elitetracker.no/og/forside.jpg">' in index
+    hosting = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))["hosting"]
+    assert {"source": "/kamp/**", "destination": "/index.html"} in hosting["rewrites"]

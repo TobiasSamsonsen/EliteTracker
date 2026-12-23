@@ -204,7 +204,13 @@ written by the `build_site` run:
   `/obos-ligaen/`, `/klubb/<slug>/` for every club in the current season and
   `/utforsk/<slug>/` for each Explore tool, each a copy of `index.html` with its
   own title, description, canonical address and social card. All git-ignored;
-  CI writes them.
+  CI writes them. Every match of the current season and the next has one too,
+  `/kamp/<season>/<id>/`, left out of the sitemap; an older match has no file,
+  and the `/kamp/**` rewrite in `firebase.json` gives it the app.
+- the pictures in `public/og/` (`share_cards.py`), one per route page, about
+  50 KB each: 800 pictures and 720 match pages take some five seconds. A
+  picture's address carries its content's hash, so a chat fetches a changed
+  one; the front page's, `/og/forside.jpg`, does not, as `index.html` names it.
 
 The frontend falls back to the per-date and per-season reports wherever a
 bundle is missing (an older archive, the local server, which does not serve
