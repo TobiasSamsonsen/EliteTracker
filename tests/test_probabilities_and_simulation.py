@@ -190,6 +190,21 @@ class TestSimulation:
             total = sum(team.position_probabilities[position] for team in projection.teams)
             assert total == pytest.approx(1.0)
 
+    def test_place_points_and_ranges_come_from_the_same_runs(self):
+        matches, ratings = two_team_season(remaining=6), {"A": 1550, "B": 1500}
+        projection = simulate_season(matches, ratings, config=SimulationConfig(simulations=2000, seed=5))
+        for place, shares in enumerate(projection.place_points):
+            assert sum(shares) == pytest.approx(1.0)
+            reached = 0.0
+            for column, share in enumerate(shares):
+                reached += share
+                if reached >= 0.5:
+                    break
+            assert projection.place_points_from + column == projection.position_points[place]
+        for team in projection.teams:
+            low, high = team.points_range
+            assert low <= team.expected_points <= high
+
     def test_position_points_are_median_and_monotone(self):
         projection = simulate_season(
             two_team_season(remaining=4), {"A": 1500, "B": 1500}, config=SimulationConfig(simulations=300)

@@ -866,6 +866,11 @@ def build_report(
             # Median points per finishing position: the expected points threshold
             # most clubs need to reach a band, shown on the table's separators.
             "position_points": projection.position_points,
+            # The share of runs each finishing position (row) ended on each points total, the first
+            # column `from` points: what a place takes. Only while there are matches left.
+            **({"place_points": {"from": projection.place_points_from,
+                                 "rows": [[round(share, 4) for share in row] for row in projection.place_points]}}
+               if projection.matches_remaining and projection.place_points else {}),
             # The compare tool works out a fictional match in the browser, so it
             # needs the same ingredients the server uses: the draw model's
             # parameters above and both divisions' attack/defence/finishing/keeping ratings.
@@ -918,6 +923,11 @@ def build_report(
         "rival_watch": _rival_watch(
             projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
             bands, simulation,
+        ),
+        # The coming round's matches between other clubs that matter most to each club.
+        "round_watch": _rival_watch(
+            projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
+            bands, simulation, only=_coming_round(stakes_inputs[2]), min_swing=MIN_ROUND_SWING,
         ),
         "history": _history_payload(
             build_history(matches, all_matches, seeds, prior=prior, elo_config=elo_config,
@@ -1364,6 +1374,9 @@ MIN_BRANCH = 500
 # club's rivals' match, so there is no decisiveness to claim, only a rooting interest.
 MIN_RIVAL_SWING = 0.03
 RIVAL_WATCH_SHOWN = 3
+# The same for a club's coming round alone (`round_watch`): a single round moves less than the
+# season's biggest matches, and a move under two points is within the branches' sampling noise.
+MIN_ROUND_SWING = 0.02
 
 
 def _contender_legs(
@@ -1520,13 +1533,16 @@ def _rival_watch(
     unconditional: dict[str, list[float]],
     bands: tuple[Band, ...],
     config: SimulationConfig | None = None,
+    only: dict[str, set[str]] | None = None,
+    min_swing: float = MIN_RIVAL_SWING,
 ) -> list[dict[str, Any]]:
     """Per club, the matches between *other* clubs that move a band it has a
     chance of most: the result that helps it, the one that hurts it, and its
     chance of the band after each (`SeasonProjection.rivals`).
 
     One entry per club and match, on the band the match moves most for it, the
-    RIVAL_WATCH_SHOWN biggest swings per club, at least MIN_RIVAL_SWING. A
+    RIVAL_WATCH_SHOWN biggest swings per club, at least `min_swing`. With
+    `only` a club looks at the matches named for it there (its coming round). A
     match whose home-win or away-win branch is thinner than the high-stakes
     floor is left off; a thin draw only leaves the draw figure out. Relegation
     is the one band a result helps by lowering it."""
@@ -1551,6 +1567,8 @@ def _rival_watch(
                 home_id, away_id = game.home_id or game.home, game.away_id or game.away
                 if team_id in (home_id, away_id):
                     continue  # its own matches are the stakes above
+                if only is not None and game.match_id not in only.get(team_id, ()):
+                    continue
                 runs = rival_runs[fixture_index]
                 if runs[0] < min_branch or runs[2] < min_branch:
                     continue
@@ -1559,7 +1577,7 @@ def _rival_watch(
                 known = [(value, k) for k, value in enumerate(p) if value is not None]
                 high, low = max(known), min(known)
                 swing = high[0] - low[0]
-                if swing < MIN_RIVAL_SWING or swing <= best.get(fixture_index, {}).get("swing", 0.0):
+                if swing < min_swing or swing <= best.get(fixture_index, {}).get("swing", 0.0):
                     continue
                 helps, hurts = (low, high) if relegation else (high, low)
                 best[fixture_index] = {
@@ -1589,6 +1607,18 @@ def _rival_watch(
         entries.extend(sorted(best.values(), key=lambda entry: -entry["swing"])[:RIVAL_WATCH_SHOWN])
     return entries
 
+
+
+def _coming_round(fixtures: list[Match]) -> dict[str, set[str]]:
+    """Per club, the unplayed matches of the round its next fixture belongs to, a week either side of
+    that fixture (a match put off for months is not part of the weekend)."""
+    first: dict[str, Match] = {}
+    for game in sorted(fixtures, key=Match.sort_key):
+        first.setdefault(game.home_id or game.home, game)
+        first.setdefault(game.away_id or game.away, game)
+    near = lambda a, b: abs((date.fromisoformat(a.date) - date.fromisoformat(b.date)).days) <= 7  # noqa: E731
+    return {team_id: {game.match_id for game in fixtures if game.round == mine.round and near(game, mine)}
+            for team_id, mine in first.items()}
 
 
 def _next_stakes(
@@ -1756,6 +1786,8 @@ def _table_payload(
                 "expected_points": round(team.expected_points, 1),
                 # The mean beside the median: the what-if page adds its delta to it.
                 "mean_points": round(team.mean_points, 1),
+                # Eight simulated seasons in ten end between these.
+                "points_range": list(team.points_range),
                 "expected_goals_for": round(team.expected_goals_for, 1),
                 "expected_goals_against": round(team.expected_goals_against, 1),
                 "fixture_difficulty": round(expected_points, 2),  # Lower = harder fixtures

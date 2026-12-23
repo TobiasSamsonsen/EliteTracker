@@ -131,6 +131,8 @@ class TeamProjection:
     # The mean of the runs' final points, beside the median: what a difference of
     # means (the what-if page) is added to, and what orders clubs on one median.
     mean_points: float = 0.0
+    # Eight runs in ten end on this many points or between: the 10th and 90th percentiles.
+    points_range: tuple[int, int] = (0, 0)
     # With play-offs (`simulation.playoffs`): the chance of winning the
     # promotion bracket, of going up through its final, and of going down
     # through the survival tie.
@@ -148,6 +150,10 @@ class SeasonProjection:
     matches_played: int
     # position_points[0] is the median points of the team finishing 1st.
     position_points: list[int] | None = None
+    # place_points[p][n] is the share of runs in which the club finishing p + 1 had `place_points_from` + n
+    # points; the points outside every run are cut from both ends.
+    place_points: list[list[float]] | None = None
+    place_points_from: int = 0
     strength_sd: float = 0.0
     # conditionals[fixture][outcome][side][position] counts the runs in which that
     # fixture's home (side 0) or away (side 1) club finished in that position
@@ -650,6 +656,13 @@ def simulate_season(
         int(np.searchsorted(np.cumsum(hist), halfway))
         for hist in points_hist.reshape(count, max_points + 1)
     ]
+    points_ranges = [
+        tuple(int(np.searchsorted(np.cumsum(hist), config.simulations * share)) for share in (0.1, 0.9))
+        for hist in points_hist.reshape(count, max_points + 1)
+    ]
+    by_place = position_hist.reshape(count, max_points + 1)
+    seen = np.flatnonzero(by_place.sum(axis=0))
+    lowest, highest = (int(seen[0]), int(seen[-1])) if seen.size else (0, 0)
     mean_points = {team_id: float(points_total[index]) / config.simulations for index, team_id in enumerate(team_ids)}
 
     simulations = config.simulations
@@ -667,6 +680,7 @@ def simulate_season(
             expected_goals_for=float(goals_for_total[index] / simulations),
             expected_goals_against=float(goals_against_total[index] / simulations),
             mean_points=mean_points[team_id],
+            points_range=points_ranges[index],
             **({} if tally is None else {
                 "playoff_win": float(tally.bracket_wins[index] / simulations),
                 "promoted_via_playoff": float(tally.promoted[index] / simulations),
@@ -684,6 +698,8 @@ def simulate_season(
         matches_remaining=len(fixtures),
         matches_played=sum(1 for match in matches if match.played),
         position_points=position_points,
+        place_points=(by_place[:, lowest:highest + 1] / simulations).tolist(),
+        place_points_from=lowest,
         strength_sd=strength_sd,
         conditionals=conditionals.tolist() if tally_conditionals else None,
         rivals=np.rint(rival_tally).astype(np.int64).reshape(fixture_count, 3, count, band_count) if rival_bands else None,

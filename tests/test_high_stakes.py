@@ -17,7 +17,7 @@ from elitetracker.normalize.matches import Match
 import numpy as np
 
 from elitetracker.pipeline import (
-    RUN_IN_ROUNDS, Band, _compute_high_stakes, _next_stakes, _rival_watch, build_all_careers, build_report,
+    RUN_IN_ROUNDS, Band, _compute_high_stakes, _coming_round, _next_stakes, _rival_watch, build_all_careers, build_report,
 )
 from elitetracker.simulation.history import HistoryConfig
 from elitetracker.simulation.season import SimulationConfig, simulate_season
@@ -325,6 +325,26 @@ class TestRivalWatch:
 
     def test_nothing_without_the_tallies(self):
         assert _rival_watch(None, None, ["A"], [match("f0", "B", "C")], {}, BANDS) == []
+
+    def test_only_keeps_to_the_matches_named_for_the_club(self):
+        rivals = np.zeros((1, 3, 3, 2), dtype=np.int64)
+        rivals[0, :, 0, 0] = (800, 500, 200)
+        runs = np.full((1, 3), 1000)
+        ask = lambda only: _rival_watch(rivals, runs, ["A", "B", "C"], [match("f0", "B", "C")],  # noqa: E731
+                                        {"A": [0.5, 0.3, 0.2]}, BANDS, SimulationConfig(simulations=3000), only=only)
+        assert [entry["match_id"] for entry in ask({"A": {"f0"}})] == ["f0"]
+        assert ask({"A": {"other"}}) == [] and ask({}) == []
+
+
+def test_coming_round_is_the_round_of_the_next_fixture_and_drops_a_postponed_match():
+    from dataclasses import replace
+
+    games = [replace(match("f0", "A", "B"), round=5, date="2026-05-10"),
+             replace(match("f1", "C", "D"), round=5, date="2026-05-11"),
+             replace(match("f2", "E", "F"), round=5, date="2026-08-01"),
+             replace(match("f3", "A", "C"), round=6, date="2026-05-17")]
+    coming = _coming_round(games)
+    assert coming["A"] == {"f0", "f1"} and coming["E"] == {"f2"}
 
     def test_the_tally_matches_the_conditionals_for_the_clubs_playing(self):
         """For the two clubs in a fixture the band tally is the position tally
