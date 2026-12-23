@@ -2331,6 +2331,30 @@ test('all stylesheets linked from HTML pages exist and have balanced braces', ()
   }
 });
 
+/* The design system's scale (docs/frontend.md, "Design system"): a font size, a gap, a padding or a
+   margin written in rem is a step of it. review.css is the season story, a design of its own. */
+test('type and spacing in the stylesheets stay on the scale', () => {
+  const TYPE_PX = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48];
+  const SPACE_PX = [0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 72, 80, 96];
+  const stylesDir = path.join(PUBLIC_DIR, 'styles');
+  const files = [...fs.readdirSync(stylesDir).filter((f) => f.endsWith('.css') && f !== 'review.css').map((f) => path.join(stylesDir, f)),
+    path.join(PUBLIC_DIR, 'predict.css')];
+  const off = [];
+  for (const file of files) {
+    const css = fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, prop, value] of css.matchAll(/(?<![\w-])(font-size|(?:row-|column-)?gap|(?:padding|margin)(?:-[a-z-]+)?)\s*:\s*([^;}]+)/g)) {
+      // clamp(), calc() and max() mix units: only the plain values are steps.
+      let plain = value;
+      while (/\([^()]*\)/.test(plain)) plain = plain.replace(/[\w-]*\([^()]*\)/g, '');
+      const scale = prop === 'font-size' ? TYPE_PX : SPACE_PX;
+      for (const [, rem] of plain.matchAll(/(?<![\w.])-?(\d*\.?\d+)rem\b/g)) {
+        if (!scale.includes(Number(rem) * 16)) off.push(`${path.basename(file)}: ${prop}: ${value.trim()}`);
+      }
+    }
+  }
+  assert.deepEqual(off, []);
+});
+
 const {
   ladderTeams, ladderStats, ladderTicks, packLadderLanes, layoutLadder,
 } = require('../public/app/ladder.js');

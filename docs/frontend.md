@@ -81,17 +81,15 @@ same query):
 - *Club page.* The head is one row: back, the crest (44px), the name (two
   lines at most) and the compare and share buttons at the right; the rating
   and its rank under it.
-- *Explore.* A view's *Explore further* cards (`.tool-links`,
-  `renderToolLinks`) stand under the panel's head on a desktop or a tablet
-  (What if in Matches' head corner; the ladder's under the ladder,
-  `data-place-wide="foot"`). On a phone the table's and the finish
-  grid's move to the panel's foot under its legend (`placeToolLinks`, which
-  moves them when the window crosses 760px), one row of cards that scrolls
-  sideways, each its thumbnail over its name; the ladder's and Matches' stay
-  at the top (`data-place="top"`) as pills the panel's width, a larger
-  thumbnail beside the name and a short line under it (`explore.<id>.short`,
-  `ladder.short`), so they lead on without drawing the eye from the view. The gallery is a list, a tool page's back button sits beside its
-  name, and the luck table's "how it is measured" starts closed.
+- *Explore.* A view's *Explore further* card (`.tool-links`,
+  `renderToolLinks`) is one card of flat rows, each a thumbnail beside the
+  tool's name and a short line (`explore.<id>.short`, `ladder.short`). It
+  stands in the rail beside the table and the finish grid on a desktop, as
+  three columns under them on a tablet, and at the panel's foot on a phone
+  (`placeToolLinks`, which moves it when the window crosses 760px); the
+  ladder's is always at the foot (`data-place-wide="foot"`). The gallery is
+  a list, a tool page's back button sits beside its name, and the luck
+  table's "how it is measured" starts closed.
 - *Touch.* Every control is at least 44px on its short side (24px inside
   dense tables and charts), through padding given back by a negative margin
   or an invisible `::before` hit area; chart labels render at 10px or more;
@@ -105,6 +103,35 @@ same query):
 430px and on a desktop: no sideways overflow, no overlapping masthead parts
 or bottom bars, the touch targets above, no console errors
 ([operations.md](operations.md), "Tests").
+
+## Design system
+
+The tokens and the shared rules are in `styles/base.css` (the secondary
+button in `styles/mobile.css`). A new view uses them rather than values of
+its own.
+
+- *Scale.* Spacing in rem is one of 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 28,
+  32, 40, 48, 56, 64, 72, 80 or 96px (`--space-*` for the common ones); type
+  one of 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 44 or 48px
+  (8 and 9px only in the small finish-grid cells). `tests/frontend.test.js`
+  fails on a value between the steps. `review.css`, the season story, has a
+  design of its own and is exempt.
+- *Radius.* `--radius` for a card, `--radius-sm` for what sits in one
+  (buttons, tiles, fields), `--radius-xs` for chips; fully round only for
+  filters, tags and round icon buttons.
+- *Layout.* `--page-top` from the masthead to the view, `--stack` between
+  cards, `--card-y` and `--card-x` inside a card, `--rail` for a side column.
+  The first four have a phone value (12, 12, 12 and 16px). On a phone a view whose panel
+  runs edge to edge starts flush under the masthead instead.
+- *Alignment.* Everything in a card starts and ends on `--card-x`: the
+  title, the rows' text, the lines between rows, the pager. A row that is a
+  link keeps to it and lets its hover fill reach 8px past, by box shadow. A
+  coloured stripe (a table's zone) is the one thing on the card's edge.
+- *One card title, one fold, one secondary button.* Each is a single grouped
+  rule: add the new class to its selector list. A fold is a summary in
+  accent ink with a turning chevron. The secondary button is 36px tall, 44px
+  on touch.
+- *Colour.* Saturated colour is data; the accent is for the interface only.
 
 ## `app.js` and `public/app/*.js`
 
@@ -286,10 +313,10 @@ opens the native list of rounds, laid invisibly over it), the deadline and your 
 right; on a phone the division and the ring make the first row and the round and the deadline the
 second; the ring holds its own count (`3/8`) and is the height of the bar's other controls. Under each card's bar is one line: a dot for the save state (grey untipped, amber pending,
 green saved, red failed), the pick in words (`pickReading`, with the three numbers added only when a
-segment is too narrow to show its own), a short save word, and Clear and Fine-tune as small pills at the end (the
-full "saved 2 min ago" is its tooltip). Every button is the site's secondary pill (`.pbtn`, as
-`.whatif-reset`) or its accent pill, never bare text; controls are 2.5rem tall (switches 2rem
-inside their rim), small pills 2rem, and all 44px on touch. Sharing is the site's: the round recap
+segment is too narrow to show its own), a short save word, and Clear and Fine-tune as small buttons at the end (the
+full "saved 2 min ago" is its tooltip). Every button is the site's secondary button (`.pbtn`, as
+`.whatif-reset`) or its accent one, never bare text; controls are 2.5rem tall (switches 2rem
+inside their rim), small buttons 2.25rem, and all 44px on touch. Sharing is the site's: the round recap
 has the share icon (`shareButton`), whose sheet draws the recap as a picture in share.js's frame
 (`sharePredictRound`), and a mini-league's invite is shared the same way (`shareButton`'s `url`).
 
