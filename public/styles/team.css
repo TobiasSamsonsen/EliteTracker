@@ -558,15 +558,17 @@ section[data-section="team"] > .panel {
 .team-forecast { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack); }
 .team-col-main,
 .team-col-side { display: grid; gap: var(--stack); align-content: start; min-width: 0; }
-/* Below two columns the cards run in one list, in the order a phone reader wants: what is next and
-   what has been, the table, then how strong the club is and how it plays, the earlier places last. */
+/* Below two columns the cards run in one list, in the order a phone reader wants: how strong the
+   club is, right under its rating, what is next and what has been, the table, how it plays, the
+   earlier places last. */
 @media (max-width: 959px) {
   .team-overview > .team-col-main,
   .team-overview > .team-col-side { display: contents; }
-  .team-overview .team-next { order: 1; }
-  .team-overview .team-results-card { order: 2; }
-  .team-overview .team-mini-card { order: 3; }
-  .team-overview .team-strength { order: 4; }
+  .team-overview .team-strength { order: 1; }
+  .team-overview .team-review-card { order: 2; }
+  .team-overview .team-next { order: 3; }
+  .team-overview .team-results-card { order: 3; }
+  .team-overview .team-mini-card { order: 4; }
   .team-overview .team-style-slot { order: 5; }
   .team-overview .team-split { order: 6; }
   .team-overview .team-positions-card { order: 7; }

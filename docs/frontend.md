@@ -83,8 +83,8 @@ same query):
   rank, and the follow, compare and share buttons.
 - *Club tabs.* In the order a reader asks: now (Overview), what comes
   (Forecast), who plays (Squad), what has been (History), then Discipline.
-  A fact stands in one place: the next match and the last ones, the table,
-  the strength, the playing style and the places year by year on the
+  A fact stands in one place: the strength (first, under the rating it is
+  part of), the next match and the last ones, the table, the playing style and the places year by year on the
   Overview; every remaining match on the Forecast; players only on the
   Squad. The last matches are chips on a phone and a list on a wider screen,
   never both. The likeliest scores and a match's value are on the match page.

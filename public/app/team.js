@@ -147,19 +147,20 @@ function renderTeamView(report) {
     tabBody.replaceChildren();
     if (state.teamTab === 'overview') {
       // Two independent columns from 960px: the matches and how the club plays, beside where it
-      // stands. In one column (team.css): matches, table, strength, style, earlier places.
-      if (row && !(report.model?.matches_remaining > 0)) safeRender(() => renderTeamReviewCard(teamId, report, tint, tabBody), 'review');
+      // stands. Attack and defence come first, under the rating they are part of. In one column
+      // (team.css): strength, matches, table, style, earlier places.
       const overview = el('div', 'team-overview');
       const colMain = el('div', 'team-col-main');
       const colSide = el('div', 'team-col-side');
       overview.append(colMain, colSide);
       tabBody.appendChild(overview);
       const hasForecast = tabs.some(([key]) => key === 'forecast');
+      if (row && !(report.model?.matches_remaining > 0)) safeRender(() => renderTeamReviewCard(teamId, report, tint, colMain), 'review');
       safeRender(() => renderTeamNext(teamId, report, colMain, hasForecast ? () => toTab('forecast') : null), 'next');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
       safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
-      safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
+      safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
       safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
       // Before the first match the main column has no results: the earlier places fill it.
       safeRender(() => renderTeamPositions(career, isPreseason(report) ? colMain : colSide), 'positions');
