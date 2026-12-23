@@ -1444,8 +1444,11 @@ body.has-scenario { overflow: hidden; }
 /* ---------- explore: points needed (viz=points) ------------------------ */
 .points { display: grid; gap: var(--space-4); padding: var(--card-y) var(--card-x); }
 .points > * { margin: 0; min-width: 0; }
-.points__pick { display: flex; align-items: center; gap: var(--space-2); font-size: 0.875rem; color: var(--ink-muted); }
-.points__pick select {
+.points__club { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.points__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 36px;
   padding: 0 0.75rem;
   border: 1px solid var(--rule-strong);
@@ -1453,17 +1456,25 @@ body.has-scenario { overflow: hidden; }
   background: var(--panel-sunk);
   color: var(--ink);
   font: inherit;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  cursor: pointer;
 }
-.points__club { font-size: 0.875rem; color: var(--ink-muted); }
-.points__goals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--stack); }
+.points__pick:hover, .points__pick:focus-visible { border-color: var(--accent); }
+.points__pick .team-logo { width: 22px; height: 22px; object-fit: contain; }
+.points__pick svg { color: var(--ink-faint); }
+.points__standing { font-size: 0.875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.points__goals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--stack); }
+.points__goals[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1100px) { .points__goals[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .points__goals[data-count] { grid-template-columns: minmax(0, 1fr); } }
 .points__goal {
   padding: var(--card-y) var(--card-x);
   border: 1px solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--panel-sunk);
 }
-.points__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.points__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .points__name { margin: 0; font-size: 1rem; font-weight: 700; }
 .points__goal .points__name::before {
   content: "";
@@ -1475,20 +1486,21 @@ body.has-scenario { overflow: hidden; }
   background: var(--goal);
 }
 .points__figure { font-family: var(--display); font-size: 2rem; font-weight: 800; font-stretch: 125%; line-height: 1; font-variant-numeric: tabular-nums; }
-.points__need { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--ink-muted); }
+.points__need { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.points__need.is-there { color: var(--outcome-good-ink); font-weight: 600; }
+.points__past { margin: var(--space-3) 0 0; font-size: 0.75rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .points__strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
 .points__cell { display: grid; justify-items: center; gap: 2px; font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
-.points__chance { color: var(--ink-muted); }
+.points__chance, .points__total { color: var(--ink-muted); }
+.points__cell.is-enough :is(.points__chance, .points__total) { color: var(--ink); font-weight: 700; }
 .points__bar { position: relative; width: 100%; height: 48px; border-radius: 3px; background: var(--rule); overflow: hidden; }
-.points__bar::after { content: ""; position: absolute; inset: auto 0 0; height: var(--p); background: var(--goal); }
-.points__total { width: 100%; padding-bottom: 2px; border-bottom: 2px solid transparent; text-align: center; font-weight: 600; }
-.points__cell.is-club .points__total { border-bottom-color: var(--accent); }
-.points__table { width: 100%; margin-top: var(--space-2); border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.points__bar::after { content: ""; position: absolute; inset: auto 0 0; height: var(--p); background: color-mix(in oklab, var(--goal) 38%, transparent); }
+.points__cell.is-enough .points__bar::after { background: var(--goal); }
+.points__table { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .points__table :is(th, td) { padding: 0.5rem 0.25rem; border-top: 1px solid var(--rule); text-align: right; font-weight: 400; }
 .points__table thead th { border-top: 0; font-size: 0.75rem; font-weight: 600; color: var(--ink-muted); }
 .points__table :is(th:first-child) { padding-left: 0; text-align: left; }
 .points__table :is(th, td):last-child { padding-right: 0; }
-.points__mean :is(th, td) { font-weight: 700; }
 @media (pointer: coarse), (max-width: 760px) {
-  .points__pick select { min-height: 44px; font-size: 1rem; }
+  .points__pick { min-height: 44px; }
 }

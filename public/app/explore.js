@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['review', 'whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'points', 'runin', 'referees', 'playoff'];
+const EXPLORE_ITEMS = ['review', 'whatif', 'points', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */

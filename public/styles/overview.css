@@ -77,21 +77,14 @@ section[data-section="overview"] > .panel {
 
 /* Intro stack: division switch, data-written editorial lead, and alphabetical
    club crest strip for 1-click club access. */
-.overview__intro { display: grid; gap: var(--space-3); }
+.overview__intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .overview__top-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-}
-.overview__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
-.overview__lead { flex: 1 1 100%; }
+.overview__top-head > .overview-clubs { flex: 1 1 38rem; min-width: 0; }
 .overview__lead.answer { font-size: 1.125rem; }
 
 /* The club the reader follows: its name, its sentence, then its next match beside the results that help it. */
@@ -99,13 +92,16 @@ section[data-section="overview"] > .panel {
   display: grid;
   gap: var(--space-3);
   padding: var(--card-y) var(--card-x);
-  background-image: linear-gradient(100deg, color-mix(in oklab, var(--club-tint, transparent) 16%, transparent), transparent 45%);
+  border: 1px solid var(--rule);
+  background: linear-gradient(100deg, color-mix(in oklab, var(--club-tint, transparent) var(--mine-tint, 9%), transparent), transparent 45%), var(--panel);
 }
+:root[data-resolved-theme="dark"] .overview-mine { --mine-tint: 16%; }
 .overview-mine > * { margin: 0; min-width: 0; }
 .overview-mine__club {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
   min-height: 44px;
   padding: 0;
   border: 0;
@@ -116,15 +112,31 @@ section[data-section="overview"] > .panel {
   cursor: pointer;
 }
 .overview-mine__club .team-logo { width: 40px; height: 40px; }
-.overview-mine__club svg { color: var(--ink-faint); }
+.overview-mine__club svg { margin-left: auto; color: var(--ink-faint); }
 .overview-mine__names { display: grid; }
 .overview-mine__name { font-family: var(--display); font-size: 1.25rem; font-weight: 700; font-stretch: 125%; line-height: 1.2; }
 .overview-mine__club:hover .overview-mine__name { text-decoration: underline; }
 .overview-mine__place, .overview-mine__effect { font-size: 0.8125rem; color: var(--ink-muted); }
-.overview-mine__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4) 2rem; }
+.overview-mine__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4) 2rem; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
 .overview-mine__col { min-width: 0; }
 .overview-mine__label { margin: 0 0 var(--space-1); font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
-.overview-mine__note { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--ink-muted); }
+.overview-mine .overview-mine__points { display: inline; padding: 0; font-size: 0.9375rem; }
+.overview-mine__points svg { margin-left: 0.25rem; vertical-align: -0.125em; }
+/* Its next match: who, where and when on one line, the odds the column's width under it. */
+.overview-mine .team-match {
+  grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
+  grid-template-areas: "venue crest opp" "venue crest date" "result result result";
+  gap: 0.125rem 0.625rem;
+  padding: var(--space-1) 0 0;
+  border: 0;
+}
+.overview-mine .team-match__venue { grid-area: venue; }
+.overview-mine .team-match .team-match__opponent { display: contents; }
+.overview-mine .team-match .team-match__opponent .team-logo { grid-area: crest; width: 2.25rem; height: 2.25rem; }
+.overview-mine .team-match__label { grid-area: opp; align-self: end; }
+.overview-mine .team-match__date { grid-area: date; font-size: 0.75rem; }
+.overview-mine .team-match__odds { grid-area: result; width: 100%; margin-top: var(--space-2); }
+.overview-mine__note { margin: var(--space-2) 0 0; font-size: 0.875rem; color: var(--ink-muted); }
 .overview-mine__cheer { margin: 0; padding: 0; list-style: none; }
 .overview-mine__cheer li + li { border-top: 1px solid var(--rule); }
 .overview-mine__result {
@@ -146,7 +158,7 @@ section[data-section="overview"] > .panel {
 }
 .overview-mine__result:hover .overview-mine__want { text-decoration: underline; }
 .overview-mine__want { font-weight: 600; }
-.overview-mine__effect { font-variant-numeric: tabular-nums; }
+.overview-mine__effect { display: inline-flex; align-items: center; gap: 0.5rem; }
 .overview-clubs {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
@@ -1102,6 +1114,8 @@ section[data-section="overview"] > .panel {
   .overview-div-switch__sub { display: none; }
   .overview-next-season__cta, .overview-next-season__secondary { min-height: 44px; }
   .overview__lead.answer { font-size: 1rem; }
+  .overview__top-head > .overview-div-switch { flex: 1 0 100%; }
+  .overview__top-head > .overview-clubs { flex: 1 1 0; }
   .overview-clubs {
     display: flex;
     overflow-x: auto;

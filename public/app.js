@@ -135,9 +135,11 @@ function applyShortNames(reports) {
         stake.opponent = shortName(stake.opponent);
       }
     }
-    for (const match of report.rival_watch || []) {
-      match.home = shortName(match.home);
-      match.away = shortName(match.away);
+    for (const list of [report.rival_watch, report.round_watch]) {
+      for (const match of list || []) {
+        match.home = shortName(match.home);
+        match.away = shortName(match.away);
+      }
     }
     for (const team of report.history?.teams || []) team.team = shortName(team.team);
     for (const [id, name] of Object.entries(report.relegation_playoff?.teams || {})) report.relegation_playoff.teams[id] = shortName(name);

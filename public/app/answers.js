@@ -73,7 +73,8 @@ function overviewAnswer(report, before = null) {
   const band = answerTopBand(report);
   const top = answerLeader(report, band, before);
   if (!top) return null;
-  const race = answerBandWord(band, slug);
+  const what = slug === 'obosligaen' ? 'up' : 'title';
+  const race = t(`answer.favourite.${what}`);
   const down = answerLeader(report, answerDownBand(report), before, ANSWER_SETTLED);
   if (isPreseason(report)) {
     return {
@@ -82,7 +83,7 @@ function overviewAnswer(report, before = null) {
     };
   }
   return {
-    main: top.chance > ANSWER_SETTLED ? t('answer.overview.won', { team: top.row.team, race })
+    main: top.chance > ANSWER_SETTLED ? t('answer.overview.won', { team: top.row.team, race: t(`answer.won.${what}`) })
       : t('answer.overview.top', { team: top.row.team, race, p: pct(top.chance, 0), move: answerMove(top.chance, top.was) }),
     more: down && down.chance > 0.05
       ? t('answer.overview.down', { team: down.row.team, p: pct(down.chance, 0), move: answerMove(down.chance, down.was, true) }) : '',
@@ -111,26 +112,34 @@ function tableAnswer(report) {
   };
 }
 
-/* The matches: when the next round starts, its closest call and its clearest favourite. */
-function matchesAnswer(report) {
-  if (!report?.table?.length) return null;
-  const upcoming = [...(report.fixtures || [])].sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
-  if (!upcoming.length) {
-    const played = (report.results || []).filter((match) => match.home_goals != null);
+/* One page of the matches (`items` from matchesTimeline): when its round starts, its closest call and its
+   clearest favourite; once played, its goals and the match with the most. */
+function matchesAnswer(items) {
+  const counts = new Map();
+  for (const { match } of items || []) if (match.round) counts.set(match.round, (counts.get(match.round) || 0) + 1);
+  const round = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  if (!round) return null;
+  const inRound = items.filter(({ match }) => match.round === round);
+  const played = inRound.filter((item) => item.played && item.match.home_goals != null).map(({ match }) => match);
+  const left = inRound.filter((item) => !item.played).map(({ match }) => match);
+  if (!left.length) {
     if (!played.length) return null;
-    const goals = played.reduce((sum, match) => sum + match.home_goals + match.away_goals, 0);
-    return { main: t('answer.matches.done', { n: num(played.length), goals: num(goals), avg: num(goals / played.length, 1) }), more: '' };
+    const goals = (match) => match.home_goals + match.away_goals;
+    const most = [...played].sort((a, b) => goals(b) - goals(a))[0];
+    const alone = played.filter((match) => goals(match) === goals(most)).length === 1;
+    return {
+      main: t('answer.matches.played', { n: num(played.length), round: num(round), goals: num(played.reduce((sum, match) => sum + goals(match), 0)) }),
+      more: alone && played.length > 1 ? t('answer.matches.wild', { home: most.home, away: most.away, score: `${most.home_goals}–${most.away_goals}` }) : '',
+    };
   }
-  const first = upcoming[0];
-  const week = isoWeek(first.date);
-  const round = upcoming.filter((match) => match.round === first.round && isoWeek(match.date) === week);
   const top = (match) => Math.max(match.home_win, match.draw, match.away_win);
   const side = (match) => Math.max(match.home_win, match.away_win);
-  const even = [...round].sort((a, b) => top(a) - top(b))[0];
-  const clear = [...round].sort((a, b) => side(b) - side(a))[0];
+  const even = [...left].sort((a, b) => top(a) - top(b))[0];
+  const clear = [...left].sort((a, b) => side(b) - side(a))[0];
   return {
-    main: t('answer.matches.next', { n: num(first.round), date: predictLongDate(first.date) }),
-    more: round.length < 2 ? '' : t('answer.matches.odds', {
+    main: played.length ? t(left.length === 1 ? 'answer.matches.leftOne' : 'answer.matches.left', { n: num(left.length), round: num(round) })
+      : t('answer.matches.next', { n: num(round), date: predictLongDate(left.map((match) => match.date).sort()[0]) }),
+    more: left.length < 2 ? '' : t('answer.matches.odds', {
       home: even.home, away: even.away, team: clear.home_win > clear.away_win ? clear.home : clear.away, p: pct(side(clear), 0),
     }),
   };
@@ -150,7 +159,7 @@ function answerPlaces(row) {
 
 function gridAnswer(report) {
   if (!report?.table?.length) return null;
-  if (report.model.matches_remaining === 0) return answerFinished(report);
+  if (report.model.matches_remaining === 0) return null;
   const spans = report.table.map((row) => ({ row, places: answerPlaces(row) }));
   const width = ({ places: [low, high] }) => high - low;
   const range = ({ places: [low, high] }) => (low === high ? t('answer.place', { n: low }) : t('answer.places', { low, high }));
@@ -171,7 +180,7 @@ function ladderAnswer(reports) {
   const above = lower ? all.filter((row) => row.slug === 'eliteserien' && row.rating > lower.rating).length : 0;
   return {
     main: t('answer.ladder.top', { team: all[0].team, rating: num(Math.round(all[0].rating)), n: num(Math.round(all[0].rating) - Math.round(all[1].rating)), second: all[1].team }),
-    more: lower && all.some((row) => row.slug === 'eliteserien') ? t('answer.ladder.lower', { team: lower.team, n: num(above) }) : '',
+    more: lower && all.some((row) => row.slug === 'eliteserien') ? t('answer.ladder.lower', { team: lower.team, n: num(above + 1) }) : '',
   };
 }
 
@@ -186,12 +195,24 @@ function clubRace(row, report) {
   return races.filter(({ chance }) => chance >= 0.02).sort((a, b) => Math.abs(a.chance - 0.5) - Math.abs(b.chance - 0.5))[0] || null;
 }
 
+/* What a club has settled, by the race's tone. */
+function clubSettled(band, slug) {
+  if (band.tone === 'relegation') return t('answer.club.relegated');
+  const won = band.tone === 'champion' ? 'title' : band.tone === 'top' && slug === 'obosligaen' ? 'up' : null;
+  return t('answer.club.settled', { race: won ? t(`answer.won.${won}`) : bandEdgeName(band) });
+}
+
+/* A club's own answer. It stands under the club's name, so it does not say it. */
 function clubAnswer(row, report, before = null) {
   if (!row?.position_probabilities) return null;
+  const slug = report.league.slug;
   if (report.model.matches_remaining === 0) {
     const change = Math.round(row.rating_change || 0);
+    const inBand = (band) => band && row.position >= band.first && row.position <= band.last;
+    const fate = inBand(answerDownBand(report)) ? t('answer.fate.down')
+      : slug === 'obosligaen' && inBand(answerTopBand(report)) ? t('answer.fate.up') : '';
     return {
-      main: t('answer.club.done', { team: row.team, pos: num(row.position), points: num(row.points), league: report.league.name }),
+      main: t(row.position === 1 ? 'answer.club.won' : 'answer.club.done', { pos: num(row.position), points: num(row.points), league: report.league.name, fate }),
       more: change ? t(change > 0 ? 'answer.club.rose' : 'answer.club.fell', { n: num(Math.abs(change)) }) : '',
     };
   }
@@ -202,13 +223,12 @@ function clubAnswer(row, report, before = null) {
     : t('answer.club.points', { points: num(row.expected_points) });
   if (!race) {
     const place = row.position_probabilities.indexOf(Math.max(...row.position_probabilities)) + 1;
-    return { main: t('answer.club.place', { team: row.team, pos: num(place) }), more: points };
+    return { main: t('answer.club.place', { pos: num(place) }), more: points };
   }
-  const slug = report.league.slug;
   return {
-    main: race.chance > ANSWER_SETTLED ? t('answer.club.settled', { team: row.team, race: answerBandWord(race.band, slug) })
-      : t('answer.club.race', {
-        team: row.team, p: pct(race.chance, 0), race: answerBandWord(race.band, slug),
+    main: race.chance > ANSWER_SETTLED ? clubSettled(race.band, slug)
+      : t(race.band.tone === 'relegation' ? 'answer.club.risk' : 'answer.club.race', {
+        p: pct(race.chance, 0), race: answerBandWord(race.band, slug),
         move: was ? answerMove(race.chance, bandChance(was, race.band, slug)) : '',
       }),
     more: points,
@@ -242,13 +262,16 @@ function answerNode(answer, className = '') {
 }
 
 /* The sentences whose place is in the page (`data-answer`), for the view on show; drawn again when the
-   report before the last round lands (divisionOnDay). */
+   report before the last round lands (divisionOnDay) and when the matches turn to another round. */
 function renderAnswers() {
   const report = state.reports?.[state.league];
   if (!report) return;
   const say = {
     table: () => tableAnswer(report),
-    matches: () => matchesAnswer(report),
+    matches: () => {
+      const { weeks, byWeek, index } = matchesTimeline(report);
+      return state.matchesFavOnly ? null : matchesAnswer(byWeek.get(weeks[index]));
+    },
     grid: () => gridAnswer(report),
     ladder: () => ladderAnswer(state.reports),
     team: () => clubAnswer(report.table.find((row) => String(row.team_id) === String(state.teamFocusId)), report, overviewBefore(report)),

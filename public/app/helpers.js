@@ -342,6 +342,7 @@ const UI_ICON_PATHS = {
   'arrow-up': '<path d="M8 13V3M4 7l4-4 4 4"/>',
   'arrow-down': '<path d="M8 3v10M4 9l4 4 4-4"/>',
   'chevron-right': '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  'chevron-down': '<path d="M3.5 6L8 10.5 12.5 6"/>',
   'chevron-left': '<path d="M10 3.5L5.5 8 10 12.5"/>',
   close: '<path d="M4 4l8 8M12 4l-8 8"/>',
   reset: '<path d="M3.2 8a4.8 4.8 0 1 0 1.4-3.4M3.2 2.6v2.9h2.9"/>',

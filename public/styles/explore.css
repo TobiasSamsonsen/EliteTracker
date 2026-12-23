@@ -16,7 +16,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 /* The gallery: ten tools, 5×2 on wide desktop, 2×5 on tablet, 1-column list on phone. */
 .explore-gallery {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
   padding: 0;
 }

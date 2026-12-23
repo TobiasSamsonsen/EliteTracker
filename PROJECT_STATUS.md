@@ -1391,7 +1391,8 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
   finishing place and points total); the second half of the club, match and
   referee pages behind one fold; a picture per page for chats and feeds, and
   an address per match (`/kamp/<season>/<id>/`). Simulating a season on the
-  page was proposed and turned down: *What if* covers it.
+  page was proposed and turned down: *What if* covers it. `round_watch` leaves
+  the relegation play-off out: more of that risk is not a result to cheer.
 
 ## 🧪 elo-v12 candidates: gap-dependent home advantage and favourite sharpening — measured, rejected
 

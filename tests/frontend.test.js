@@ -375,7 +375,7 @@ test('relegation copy is loss-oriented, never win-oriented', () => {
   assert.ok(no.main.endsWith('med tap mot Bryne'));
   assert.ok(no.sub.endsWith('med seier'));
   const noTitle = stakeCopy(titleStake, 'no');
-  assert.ok(noTitle.main.startsWith('Tittel'));
+  assert.ok(noTitle.main.startsWith('Gull'));
   assert.ok(noTitle.main.endsWith('med seier mot Brann'));
   setLang('en');
 });
@@ -388,7 +388,7 @@ test('the decisive-match tooltip is the race and the club W/D/L, relegation incl
   // Reports built before the draw was kept show the win and the loss.
   assert.equal(stakeTip(titleStake, 'en'), '<b>Title</b> W 92% · L 31%');
   setLang('no');
-  assert.equal(stakeTip({ ...titleStake, p_draw: 0.6 }, 'no'), `<b>Tittel</b> S 92${NBSP}% · U 60${NBSP}% · T 31${NBSP}%`);
+  assert.equal(stakeTip({ ...titleStake, p_draw: 0.6 }, 'no'), `<b>Gull</b> S 92${NBSP}% · U 60${NBSP}% · T 31${NBSP}%`);
   setLang('en');
 });
 
@@ -3395,14 +3395,32 @@ test('a finished season is answered by its winner', () => {
   const done = answerReport({ model: { matches_remaining: 0 } });
   assert.match(answersMod.overviewAnswer(done).main, /Alfa.*20.*3.*Beta/);
   assert.match(answersMod.overviewAnswer(done).more, /Delta/);
-  assert.match(answersMod.clubAnswer(done.table[1], done).main, /Beta.*2.*17/);
+  // A club's own answer stands under its name, and says when the place took it down.
+  assert.match(answersMod.clubAnswer(done.table[1], done).main, /2.*17/);
+  assert.doesNotMatch(answersMod.clubAnswer(done.table[1], done).main, /Beta|down/);
+  assert.match(answersMod.clubAnswer(done.table[3], done).main, /went down/);
 });
 
 test('a club is answered with its own race and the points it is likely to end on', () => {
   const report = answerReport();
   assert.equal(answersMod.clubRace(report.table[1], report).band.tone, 'champion');     // a real title chance leads
   assert.equal(answersMod.clubRace(report.table[3], report).band.tone, 'relegation');
-  assert.match(answersMod.clubAnswer(report.table[3], report).more, /9.15/);
+  assert.match(answersMod.clubAnswer(report.table[3], report).more, /9\W+15/);
+  assert.match(answersMod.clubAnswer(report.table[3], report).main, /risk of relegation/);
+  const gone = { ...report.table[3], position_probabilities: [0, 0, 0, 1], relegation_probability: 1 };
+  assert.equal(answersMod.clubAnswer(gone, report).main, 'Going down.');   // never "relegation secured"
+});
+
+test('the matches are answered by the round on show: its odds before, its goals after', () => {
+  const game = (home, away, over) => ({ match: { round: 3, date: '2026-04-19', home, away, home_win: 0.6, draw: 0.2, away_win: 0.2, ...over }, played: over?.home_goals != null });
+  global.predictLongDate = (date) => date;   // overview.js's, in the browser
+  const open = answersMod.matchesAnswer([game('A', 'B'), game('C', 'D', { home_win: 0.36, draw: 0.28, away_win: 0.36 })]);
+  assert.match(open.main, /3/);
+  assert.match(open.more, /C–D.*A.*60/);
+  const done = answersMod.matchesAnswer([game('A', 'B', { home_goals: 5, away_goals: 1 }), game('C', 'D', { home_goals: 0, away_goals: 0 })]);
+  assert.match(done.main, /6.*2.*3/);
+  assert.match(done.more, /A–B, 5–1/);
+  assert.equal(answersMod.matchesAnswer([]), null);
 });
 
 test('eight seasons of ten leaves a tenth off each end', () => {
@@ -3427,6 +3445,14 @@ test('points needed: the chance per total, and the lowest total that is usually 
   assert.equal(pointsMod.pointsEnough(curve), 12);
   assert.equal(pointsMod.pointsEnough(curve, 0.99), null);
   assert.deepEqual(pointsMod.pointsCurve(undefined, 1), []);
+});
+
+test('points needed: every goal shows the same number of totals, and a chance never falls', () => {
+  const curve = [{ points: 11, chance: 0.2 }, { points: 12, chance: 0.8 }, { points: 13, chance: 0.75 }];
+  const cells = pointsMod.pointsWindow(curve, 12);
+  assert.deepEqual(cells.map(({ points }) => points), [6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual(cells.map(({ chance }) => chance), [0, 0, 0, 0, 0, 0.2, 0.8, 0.8, 1]);
+  assert.deepEqual(pointsMod.pointsWindow([], null), []);
 });
 
 test('points needed: what is left to take, and when it is out of reach', () => {

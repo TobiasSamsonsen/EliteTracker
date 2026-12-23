@@ -428,6 +428,14 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
       go: (event) => openTool('whatif', event?.currentTarget),
     });
   }
+  if (live && report.model.place_points) {
+    links.push({
+      id: 'points',
+      label: t('team.hub.points', { team: teamName }),
+      short: t('explore.points.short'),
+      go: (event) => { state.pointsClub = String(teamId); openTool('points', event?.currentTarget); },
+    });
+  }
   if (hasUpcoming) {
     links.push({
       id: 'predict',

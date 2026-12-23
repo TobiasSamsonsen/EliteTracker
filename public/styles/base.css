@@ -394,6 +394,9 @@ h1, h2, h3 {
 /* What a page says, in a sentence (answers.js): the answer in full ink, the rest after it. */
 .answer { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
 .answer__main { font-weight: 600; color: var(--ink); }
+/* The table's sentence stands in for the leader, climber and faller cards on a phone; a wider screen has the cards. */
+@media (max-width: 760px) { body[data-view="table"] .hero { display: none; } }
+@media (min-width: 761px) { .panel__answer[data-answer="table"] { display: none; } }
 .panel__answer { padding: var(--card-y) var(--card-x); border-bottom: 1px solid var(--rule); }
 .team-answer, .match-answer { padding: 0 var(--card-x) var(--card-y); }
 .match-answer { padding-top: 0.5rem; text-align: center; }

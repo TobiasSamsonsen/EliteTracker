@@ -1542,7 +1542,8 @@ def _rival_watch(
 
     One entry per club and match, on the band the match moves most for it, the
     RIVAL_WATCH_SHOWN biggest swings per club, at least `min_swing`. With
-    `only` a club looks at the matches named for it there (its coming round). A
+    `only` a club looks at the matches named for it there (its coming round), and
+    the relegation play-off is left out: a better chance of that is no news to cheer. A
     match whose home-win or away-win branch is thinner than the high-stakes
     floor is left off; a thin draw only leaves the draw figure out. Relegation
     is the one band a result helps by lowering it."""
@@ -1563,6 +1564,8 @@ def _rival_watch(
             if baseline < MIN_BAND_P:
                 continue
             relegation = band.tone == "relegation"
+            if only is not None and band.tone == "playoff" and band.first > len(chances) / 2:
+                continue
             for fixture_index, game in enumerate(fixtures):
                 home_id, away_id = game.home_id or game.home, game.away_id or game.away
                 if team_id in (home_id, away_id):
