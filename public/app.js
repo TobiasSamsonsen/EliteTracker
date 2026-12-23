@@ -394,7 +394,7 @@ const SHIPPED_HEAD = {
    `EXPLORE_SLUGS` mirror pages.py (a test compares them). */
 const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
-  referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', playoff: 'nedrykkskvalik',
+  referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', points: 'poengkrav', playoff: 'nedrykkskvalik',
   best: 'beste-kamper', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
@@ -2165,7 +2165,7 @@ async function boot() {
     render();
     if (!state.careers) {
       attachCareers(careersLoad).then((loaded) => {
-        if (loaded && CAREER_VIEWS.has(state.activeView)) render();
+        if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
       });
     }
 

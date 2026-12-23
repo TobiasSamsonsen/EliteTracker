@@ -1,11 +1,11 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['review', 'whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const EXPLORE_ITEMS = ['review', 'whatif', 'luck', 'best', 'races', 'attack', 'mountain', 'points', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
-const EXPLORE_REWIND = new Set(['attack', 'luck', 'referees', 'whatif', 'playoff']);
+const EXPLORE_REWIND = new Set(['attack', 'luck', 'referees', 'whatif', 'playoff', 'points']);
 
 function exploreThumb(id) {
   const svg = svgEl('svg', { class: 'explore-card__thumb', viewBox: '0 0 160 90', 'aria-hidden': 'true', 'data-tool': id });
@@ -29,6 +29,12 @@ function exploreThumb(id) {
         }));
       }
     });
+  } else if (id === 'points') {
+    // The chance climbing with each point, past the line where it is usually enough.
+    [6, 10, 17, 27, 38, 48, 55, 59].forEach((height, i) => {
+      svg.appendChild(svgEl('rect', { x: 18 + i * 16, y: 76 - height, width: 12, height, rx: 2.5, style: `fill: ${i < 5 ? 'var(--ink-faint)' : 'var(--accent)'}; opacity: ${i < 5 ? 0.45 : 1}` }));
+    });
+    svg.appendChild(svgEl('line', { class: 'explore-thumb__avg', x1: 14, x2: 146, y1: 77, y2: 77 }));
   } else if (id === 'races') {
     // Subtle horizontal gridlines + translucent area fill under leader + 4 crisp curves with endpoints.
     for (const y of [22, 46, 70]) {
@@ -267,6 +273,7 @@ const EXPLORE_SCRIPTS = {
   luck: ['/app/explore-luck.js'],
   referees: ['/app/explore-referees-data.js', '/app/explore-referees.js'],
   races: ['/app/explore-mountain.js', '/app/explore-races.js'],
+  points: ['/app/explore-points.js'],
   runin: ['/app/explore-runin.js'],
   playoff: ['/app/explore-playoff.js'],
   best: ['/app/explore-best.js'],
@@ -341,6 +348,7 @@ function renderExplore(report) {
     if (which === 'luck') return renderLuck(report, body);
     if (which === 'referees') return renderReferees(report, body);
     if (which === 'races') return renderTimeAxis(which, report, body, renderRaces, false);
+    if (which === 'points') return renderPoints(report, body);
     if (which === 'runin') return renderTimeAxis(which, report, body, renderRunIn, true);
     if (which === 'playoff') return renderPlayoff(report, body);
     if (which === 'best') return renderBest(report, body);
@@ -351,6 +359,7 @@ function renderExplore(report) {
     luck: () => typeof renderLuck === 'function',
     referees: () => typeof renderReferees === 'function',
     races: () => typeof renderRaces === 'function',
+    points: () => typeof renderPoints === 'function',
     runin: () => typeof renderRunIn === 'function',
     playoff: () => typeof renderPlayoff === 'function',
     best: () => typeof renderBest === 'function',

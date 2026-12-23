@@ -54,6 +54,7 @@ EXPLORE = {
     "races": "kapplopene",
     "whatif": "hva-om",
     "runin": "restprogrammet",
+    "points": "poengkrav",
     "playoff": "nedrykkskvalik",
     "best": "beste-kamper",
     "review": "sesongoppsummering",

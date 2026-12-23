@@ -52,6 +52,7 @@ const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
 const { predictInviteRound, overviewOutcomes, rowIn } = require('../public/app/overview.js');
 Object.assign(globalThis, { bandChance, rowIn });
 const answersMod = require('../public/app/answers.js');
+const pointsMod = require('../public/app/explore-points.js');
 const {
   xgPoints, luckChances, luckRows, luckSeasons, luckSummary, seasonSpan, luckTrend, withTrend,
   sortLuckRows, clubMatchSwings, clubShotSwings, seasonTopSwings,
@@ -3415,4 +3416,34 @@ test('a result is an upset, as expected or in between by the odds before it', ()
   assert.equal(new Set([say(0.17), say(0.6), say(0.35)]).size, 3);
   assert.match(say(0.17), /Beta.*17/);
   assert.equal(answersMod.matchAnswer(match, true, null), null);
+});
+
+test('points needed: the chance per total, and the lowest total that is usually enough', () => {
+  // Two places, totals 10 to 13: the share of runs each place ended on each.
+  const placePoints = { from: 10, rows: [[0, 0.1, 0.32, 0.6], [0.4, 0.4, 0.08, 0.1]] };
+  const curve = pointsMod.pointsCurve(placePoints, 1);
+  assert.deepEqual(curve.map(({ points }) => points), [10, 11, 12, 13]);
+  assert.ok(Math.abs(curve[2].chance - 0.8) < 1e-9);
+  assert.equal(pointsMod.pointsEnough(curve), 12);
+  assert.equal(pointsMod.pointsEnough(curve, 0.99), null);
+  assert.deepEqual(pointsMod.pointsCurve(undefined, 1), []);
+});
+
+test('points needed: what is left to take, and when it is out of reach', () => {
+  assert.deepEqual(pointsMod.pointsLeft({ points: 50 }, 9, 72), { need: 22, matches: 9, pace: 22 / 9, over: false });
+  assert.equal(pointsMod.pointsLeft({ points: 50 }, 3, 72).over, true);
+  assert.equal(pointsMod.pointsLeft({ points: 50 }, 3, 40).need, 0);
+});
+
+test('points needed: the goals are the bands of the top half and staying clear of the play-off', () => {
+  assert.deepEqual(pointsMod.pointsGoals(answerReport()).map(({ last }) => last), [1, 2, 2]);
+});
+
+test('points needed: past seasons come from whole tables only, newest first', () => {
+  const season = (year, position, points) => ({ season: year, league: 'eliteserien', position, played: 30, points });
+  const teams = [{ seasons: [season(2024, 1, 60), season(2025, 1, 70)] }, { seasons: [season(2024, 2, 50)] }, { seasons: [season(2025, 2, 65)] },
+    { seasons: [season(2023, 1, 58)] }];
+  assert.deepEqual(pointsMod.pointsHistory(teams, 'eliteserien', [{ last: 1 }, { last: 2 }], 2), [
+    { season: 2025, points: [70, 65] }, { season: 2024, points: [60, 50] }]);
+  assert.equal(pointsMod.pointsHistory(teams, 'eliteserien', [{ last: 1 }], 2, 2025).length, 1);
 });

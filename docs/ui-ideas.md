@@ -81,13 +81,13 @@ Ordered by how much I would do them first. The top five are marked.
    and a "change this week" row. A band picker makes it the relegation story
    too. Data: `report.history` holds every club's place probabilities at each
    snapshot. Size S to M, a new Explore item.
-3. **TOP. A "points needed" view.** What it takes to win, to finish second and to
+3. **BUILT (2026-12-23), the Explore tool "Points needed" (`explore-points.js`).** **TOP. A "points needed" view.** What it takes to win, to finish second and to
    stay up, each with an eight-in-ten range, over histograms of final points
    per place. Fits our new median xPts: the simulation already holds
    `position_hist` (place by points) for the thresholds, and `points_hist` (club
    by points, added with the median change). Publishing the percentiles, or a
    compact histogram for chosen places, is a small backend addition. Size M.
-4. **TOP. Simulate a season.** A button that shows one random simulated season in
+4. **REJECTED (2026-12-23): What if already lets a reader play a season out.** **Simulate a season.** A button that shows one random simulated season in
    the prediction table: each club's final points and outcome label, a banner
    in words, simulate another, share. It makes the probabilities tangible.
    Needs a sample of whole simulated tables published with the report (a few
