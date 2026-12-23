@@ -30,7 +30,7 @@
   .privacy__top {
     position: sticky; top: 0; z-index: 20;
     display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    min-height: 48px; padding-block: max(0.35rem, env(safe-area-inset-top, 0px)) 0.35rem;
+    min-height: 48px; padding-block: max(0.375rem, env(safe-area-inset-top, 0px)) 0.375rem;
     background: color-mix(in srgb, var(--paper) 90%, transparent);
     -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--rule);
@@ -49,12 +49,12 @@
   .privacy a { color: var(--ink); }
   .privacy__optout {
     display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem;
-    margin: 0.9rem 0 0.4rem; padding: 0.75rem 0.95rem;
+    margin: 1rem 0 0.375rem; padding: 0.75rem 1rem;
     background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius-sm);
   }
   .privacy__optout-status { color: var(--ink); font-weight: 600; font-size: 0.9375rem; flex: 1 1 14rem; }
   .privacy__optout-btn {
-    appearance: none; min-height: 44px; padding: 0.45rem 0.95rem;
+    appearance: none; min-height: 44px; padding: 0.5rem 1rem;
     border: 1px solid var(--rule); border-radius: var(--radius-sm);
     background: var(--panel-sunk); color: var(--ink);
     font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer;
