@@ -49,7 +49,9 @@ const {
 } = heroModelMod;
 const { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings } = require('../public/app/standings.js');
 const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
-const { predictInviteRound, overviewOutcomes } = require('../public/app/overview.js');
+const { predictInviteRound, overviewOutcomes, rowIn } = require('../public/app/overview.js');
+Object.assign(globalThis, { bandChance, rowIn });
+const answersMod = require('../public/app/answers.js');
 const {
   xgPoints, luckChances, luckRows, luckSeasons, luckSummary, seasonSpan, luckTrend, withTrend,
   sortLuckRows, clubMatchSwings, clubShotSwings, seasonTopSwings,
@@ -3356,4 +3358,61 @@ test('a finished Eliteserien shows who comes up beside who goes down, once OBOS-
     assert.deepEqual(teams(division('obosligaen', 'top', 8)), [['relegation', 'eliteserien-a']]);
     assert.deepEqual(teams(undefined), [['relegation', 'eliteserien-a']]);
   } finally { Object.assign(globalThis, was); }
+});
+
+/* ---------- answers.js, explore-points.js ---------- */
+
+const answerReport = (over = {}) => ({
+  league: { slug: 'eliteserien', name: 'Eliteserien', season: 2026, current_season: 2026, bands: [
+    { label: 'Champion', first: 1, last: 1, tone: 'champion' },
+    { label: 'CL', first: 1, last: 2, tone: 'top' },
+    { label: 'Playoff', first: 3, last: 3, tone: 'playoff' },
+    { label: 'Relegation', first: 4, last: 4, tone: 'relegation' }] },
+  model: { matches_remaining: 6 },
+  fixtures: [], results: [{ date: '2026-05-01', home_goals: 1, away_goals: 0 }],
+  table: [
+    ['Alfa', 1, 20, [0.7, 0.2, 0.1, 0]], ['Beta', 2, 17, [0.3, 0.6, 0.1, 0]],
+    ['Gamma', 3, 9, [0, 0.2, 0.5, 0.3]], ['Delta', 4, 7, [0, 0, 0.3, 0.7]],
+  ].map(([team, position, points, probs]) => ({ team, team_id: team.toLowerCase(), position, points, played: 9, rating: 1700 - 50 * position,
+    rating_change: 12, expected_points: points + 5, points_range: [points + 2, points + 8], position_probabilities: probs,
+    title_probability: probs[0], relegation_probability: probs[3] })),
+  ...over,
+});
+
+test('the overview answer names the favourite, the club in most danger and what the last round did', () => {
+  const now = answerReport();
+  const before = answerReport();
+  before.table[0].position_probabilities = [0.5, 0.4, 0.1, 0];
+  before.table[0].title_probability = 0.5;
+  const { main, more } = answersMod.overviewAnswer(now, before);
+  assert.match(main, /Alfa.*70.*20/);
+  assert.match(more, /Delta.*70/);
+  assert.doesNotMatch(answersMod.overviewAnswer(now).main, /20/);   // the report before the round is still on its way
+});
+
+test('a finished season is answered by its winner', () => {
+  const done = answerReport({ model: { matches_remaining: 0 } });
+  assert.match(answersMod.overviewAnswer(done).main, /Alfa.*20.*3.*Beta/);
+  assert.match(answersMod.overviewAnswer(done).more, /Delta/);
+  assert.match(answersMod.clubAnswer(done.table[1], done).main, /Beta.*2.*17/);
+});
+
+test('a club is answered with its own race and the points it is likely to end on', () => {
+  const report = answerReport();
+  assert.equal(answersMod.clubRace(report.table[1], report).band.tone, 'champion');     // a real title chance leads
+  assert.equal(answersMod.clubRace(report.table[3], report).band.tone, 'relegation');
+  assert.match(answersMod.clubAnswer(report.table[3], report).more, /9.15/);
+});
+
+test('eight seasons of ten leaves a tenth off each end', () => {
+  assert.deepEqual(answersMod.answerPlaces({ position_probabilities: [0.05, 0.5, 0.4, 0.05] }), [2, 3]);
+  assert.deepEqual(answersMod.answerPlaces({ position_probabilities: [1, 0, 0] }), [1, 1]);
+});
+
+test('a result is an upset, as expected or in between by the odds before it', () => {
+  const match = { home: 'Alfa', away: 'Beta', home_goals: 0, away_goals: 1 };
+  const say = (away_win) => answersMod.matchAnswer(match, true, { home_win: 0.75 - away_win, draw: 0.25, away_win }).main;
+  assert.equal(new Set([say(0.17), say(0.6), say(0.35)]).size, 3);
+  assert.match(say(0.17), /Beta.*17/);
+  assert.equal(answersMod.matchAnswer(match, true, null), null);
 });

@@ -357,6 +357,12 @@ h1, h2, h3 {
   text-transform: none;
   color: var(--ink);
 }
+/* What a page says, in a sentence (answers.js): the answer in full ink, the rest after it. */
+.answer { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
+.answer__main { font-weight: 600; color: var(--ink); }
+.panel__answer { padding: var(--card-y) var(--card-x); border-bottom: 1px solid var(--rule); }
+.team-answer, .match-answer { padding: 0 var(--card-x) var(--card-y); }
+.match-answer { padding-top: 0.5rem; text-align: center; }
 
 /* A fold: its title in the accent's ink and a chevron that turns, the same
    mark as on a menu button, never the browser's triangle. */

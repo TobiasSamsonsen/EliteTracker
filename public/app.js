@@ -1074,6 +1074,7 @@ function render() {
       renderPredict();
       break;
   }
+  renderAnswers();
 
   // Persist active view to URL for linkability
   const params = new URLSearchParams(window.location.search);
@@ -1171,6 +1172,22 @@ function render() {
   syncFavoriteClubUi();
   pageView();
   state._prevActiveView = state.activeView;
+}
+
+/* The list of clubs to follow, opened from the settings, the More sheet and the Overview. */
+function openFavoritePicker(btn) {
+  const current = getFavoriteClub();
+  const options = [];
+  if (current) options.push({ value: '', text: t('fav.none') });
+  for (const slug of ['eliteserien', 'obosligaen']) {
+    const rep = state.reports?.[slug];
+    if (!rep?.table?.length) continue;
+    const div = slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
+    const sorted = [...rep.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
+    for (const row of sorted) options.push({ value: String(row.team_id), text: `${row.team} · ${div}` });
+  }
+  if (!options.length || typeof openPickMenu !== 'function') return;
+  openPickMenu(btn, { label: t('fav.pick'), value: current || '', options, onPick: (val) => setFavoriteClub(val || null) });
 }
 
 function syncFavoriteClubUi() {
@@ -1607,25 +1624,7 @@ function wire() {
 
   for (const btn of [$('#settings-fav-btn'), $('#sheet-fav-btn')]) {
     if (!btn) continue;
-    btn.addEventListener('click', () => {
-      const current = getFavoriteClub();
-      const options = [];
-      if (current) options.push({ value: '', text: t('fav.none') });
-      for (const slug of ['eliteserien', 'obosligaen']) {
-        const rep = state.reports?.[slug];
-        if (!rep?.table?.length) continue;
-        const div = slug === 'eliteserien' ? 'Eliteserien' : 'OBOS';
-        const sorted = [...rep.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
-        for (const row of sorted) options.push({ value: String(row.team_id), text: `${row.team} · ${div}` });
-      }
-      if (!options.length || typeof openPickMenu !== 'function') return;
-      openPickMenu(btn, {
-        label: t('fav.pick'),
-        value: current || '',
-        options,
-        onPick: (val) => setFavoriteClub(val || null),
-      });
-    });
+    btn.addEventListener('click', () => openFavoritePicker(btn));
   }
 
   document.addEventListener('keydown', (event) => {
@@ -2149,6 +2148,9 @@ async function boot() {
     const params = pageParams();
     for (const r of Object.values(state.reports)) for (const row of r.table) routeClubs.add(clubSlug(row.team));
     applyLeagueParameter();
+    // The bare front page opens on the division of the club the reader follows; any other address says its own.
+    const favourite = getFavoriteClub();
+    if (favourite && window.location.pathname === '/' && !window.location.search) followTeamLeague(favourite);
     openTableForSeason(state.reports[state.league]);
     applySortParameter();
     applyViewParameter();

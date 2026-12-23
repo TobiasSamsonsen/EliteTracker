@@ -275,6 +275,7 @@
               <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
             </div>
           </div>
+          <p class="answer panel__answer" data-answer="grid" hidden></p>
           <div class="grid-anim-bar" id="grid-anim-controls" hidden>
             <span class="grid-anim-bar__when" id="grid-anim-when"></span>
             <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="grid-anim-fill"></span></span>
@@ -316,6 +317,7 @@
               <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Finish grid</span><span class="table-grid-btn__arrow" aria-hidden="true"><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></button>
             </div>
           </div>
+          <p class="answer panel__answer" data-answer="table" hidden></p>
           <div class="scroller">
           <table class="standings" id="standings" aria-labelledby="table-title">
             <thead>
@@ -399,6 +401,7 @@
           </div>
         </div>
         <nav class="tool-links" data-tools="attack races luck" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
+        <p class="answer panel__answer" data-answer="ladder" hidden></p>
         <div class="grid-anim-bar" id="ladder-anim-controls" hidden>
           <span class="grid-anim-bar__when" id="ladder-anim-when"></span>
           <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="ladder-anim-fill"></span></span>
@@ -436,6 +439,7 @@
             </div>
             <div class="matches-bar__nav" id="matches-nav"></div>
           </div>
+          <p class="answer matches-answer" data-answer="matches" hidden></p>
           <div class="matches-featured" id="matches-featured" hidden></div>
           <div class="fixtures" id="fixtures"></div>
           <div class="legend" id="odds-legend"></div>
@@ -619,6 +623,7 @@
 <script src="/app/ladder.js" defer></script>
 <script src="/app/matches.js" defer></script>
 <script src="/app/hero-model.js" defer></script>
+<script src="/app/answers.js" defer></script>
 <script src="/app/overview.js" defer></script>
 <script src="/app/explore.js" defer></script>
 <script src="/app/explore-whatif.js" defer></script>

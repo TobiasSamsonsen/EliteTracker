@@ -83,6 +83,10 @@ function renderTeamView(report) {
   content.appendChild(headerCard);
 
   safeRender(() => renderTeamSummary(teamId, row, career, report, headerCard), 'summary');
+  const answer = el('p', 'answer team-answer');
+  answer.dataset.answer = 'team';
+  answer.hidden = true;
+  headerCard.appendChild(answer);
   // Back is an icon at the head of the summary, not a row of its own.
   const summaryHead = headerCard.querySelector('.team-summary__header');
   if (summaryHead) summaryHead.prepend(back);

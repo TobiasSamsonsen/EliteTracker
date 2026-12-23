@@ -352,6 +352,7 @@ function stakeSentences(report, fixture) {
     const relegation = stake.band_tone === 'relegation';
     return {
       band,
+      teamId: String(stake.team_id),
       text: t('overview.stake', {
         band: bandEdgeName(band),
         team: stake.team,
@@ -624,59 +625,99 @@ function overviewTopBar(activeReport) {
   }
   // One division (a season drawn up before the other's): nothing to switch between.
   if (nav.children.length > 1) bar.appendChild(nav);
-  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
-  if (favId) {
-    const favName = typeof teamNameById === 'function' ? teamNameById(favId) : null;
-    if (favName) {
-      const pill = el('button', 'overview-fav-pill');
-      pill.type = 'button';
-      pill.setAttribute('aria-label', t('fav.openAria', { team: favName }));
-      const crest = teamLogo(favId, favName, true);
-      if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); pill.appendChild(crest); }
-      pill.appendChild(el('span', 'overview-fav-pill__name', shortName(favName)));
-      pill.appendChild(el('span', 'overview-fav-pill__arrow', '→'));
-      pill.addEventListener('click', () => openTeamView(favId, favName));
-      bar.appendChild(pill);
-    }
+  // The club card below says the rest; without a club, the way to one.
+  if (typeof getFavoriteClub === 'function' && !getFavoriteClub()) {
+    const pick = el('button', 'overview-fav-pill');
+    pick.type = 'button';
+    pick.setAttribute('aria-haspopup', 'listbox');
+    pick.innerHTML = STAR_ICON;
+    pick.appendChild(el('span', '', t('fav.pick')));
+    pick.addEventListener('click', () => openFavoritePicker(pick));
+    bar.appendChild(pick);
   }
   return bar.children.length ? bar : null;
 }
 
-/* Compact data-written 1-line editorial lead answering both "what is this site?"
-   and "what is the headline story right now?" in one sentence. */
-function overviewEditorialLead(report) {
-  if (!report?.table?.length) return null;
-  const rows = [...report.table].sort((a, b) => a.position - b.position);
-  const leader = rows[0];
-  const remaining = report.model?.matches_remaining ?? 0;
-  const played = (report.results || []).filter((m) => m.home_goals != null).length;
-  const sims = num(report.model?.simulations || 50000);
-  let text;
-  if (remaining === 0) {
-    text = t('overview.lead.finished', {
-      leader: leader.team,
-      league: report.league.name,
-      season: report.league.season,
-      points: num(leader.points),
-      played: num(played),
-    });
-  } else if (played === 0) {
-    text = t('overview.lead.preseason', {
-      league: report.league.name,
-      season: report.league.season,
-      remaining: num(remaining),
-      sims,
-    });
-  } else {
-    text = t('overview.lead.live', {
-      leader: leader.team,
-      league: report.league.name,
-      points: num(leader.points),
-      remaining: num(remaining),
-      sims,
-    });
+/* The club the reader follows, first on the page: where it stands and what the last round did to its
+   season (clubAnswer), its next match, and the results elsewhere in the coming round that would help it
+   most (`round_watch`). A finished season gives way to what the model expects of the next one. Null
+   without a club, or in a season it does not play in these divisions. */
+function overviewMyClub() {
+  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+  if (!favId) return null;
+  const report = Object.values(state.reports || {}).find((one) => one.table.some((row) => String(row.team_id) === String(favId)));
+  if (!report) return null;
+  const row = report.table.find((one) => String(one.team_id) === String(favId));
+  const live = report.model.matches_remaining > 0;
+  const card = el('div', 'overview-card overview-mine');
+  card.setAttribute('role', 'group');
+  card.setAttribute('aria-label', t('fav.label'));
+  const tint = typeof clubAccent === 'function' ? clubAccent(favId) : null;
+  if (tint) card.style.setProperty('--club-tint', tint);
+
+  const head = el('div', 'overview-mine__head');
+  const club = el('button', 'overview-mine__club');
+  club.type = 'button';
+  const crest = teamLogo(row.team_id, row.team, true);
+  if (crest) club.appendChild(crest);
+  const names = el('span', 'overview-mine__names');
+  names.append(el('span', 'overview-mine__name', row.team), el('span', 'overview-mine__place', isPreseason(report)
+    ? report.league.name : t('mine.place', { pos: num(row.position), points: num(row.points), league: report.league.name })));
+  club.append(names, uiIcon('chevron-right', 15));
+  club.addEventListener('click', () => { showDivision(report.league.slug); openTeamView(row.team_id, row.team); });
+  head.appendChild(club);
+  card.appendChild(head);
+  const answer = answerNode(clubAnswer(row, report, live ? overviewBefore(report) : null));
+  if (answer) card.appendChild(answer);
+
+  const cols = el('div', 'overview-mine__cols');
+  const column = (title) => {
+    const box = el('div', 'overview-mine__col');
+    box.appendChild(el('h3', 'overview-mine__label', title));
+    cols.appendChild(box);
+    return box;
+  };
+  const mine = (match) => String(match.home_id) === String(favId) || String(match.away_id) === String(favId);
+  const next = [...(report.fixtures || [])].filter(mine).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
+  if (next) {
+    const box = column(t('team.nextMatch'));
+    box.appendChild(teamMatchRow(next, favId, report, buildRatingChanges(state.careers)));
+    const stake = stakeSentences(report, next).find(({ teamId }) => teamId === String(favId));
+    if (stake) box.appendChild(el('p', 'overview-mine__note', stake.text));
   }
-  return el('p', 'overview__lead', text);
+  const watch = (report.round_watch || []).filter((entry) => String(entry.team_id) === String(favId));
+  if (watch.length) {
+    const box = column(t('mine.cheer'));
+    const list = el('ul', 'overview-mine__cheer');
+    for (const entry of watch) {
+      const item = el('li');
+      const button = el('button', 'overview-mine__result');
+      button.type = 'button';
+      const band = { label: entry.band_label, first: entry.band_first, last: entry.band_last, tone: entry.band_tone };
+      const side = entry.helps === 'home' ? entry.home : entry.helps === 'away' ? entry.away : null;
+      button.append(
+        el('span', 'overview-mine__want', side ? t('mine.win', { team: side, other: entry.helps === 'home' ? entry.away : entry.home }) : t('mine.draw', { home: entry.home, away: entry.away })),
+        el('span', 'overview-mine__effect', t('mine.effect', { race: bandEdgeName(band), from: pct(entry.p_baseline, 0), to: pct(entry.p_helps, 0) })));
+      button.addEventListener('click', () => { showDivision(report.league.slug); openMatchView(entry.match_id, card); });
+      item.appendChild(button);
+      list.appendChild(item);
+    }
+    box.appendChild(list);
+  }
+  if (!live && !state.asof) fillMyClubNext(card, favId, report);
+  if (cols.childNodes.length) card.appendChild(cols);
+  return card;
+}
+
+/* After the season: the club's next one as the model sees it, once its report is in. */
+function fillMyClubNext(card, favId, report) {
+  const following = (report.league.seasons || []).map(Number).find((season) => season > Number(report.league.season));
+  if (!following || Number(report.league.season) !== Number(report.league.current_season)) return;
+  nextSeasonReport(following).then((next) => {
+    const row = next?.table.find((one) => String(one.team_id) === String(favId));
+    const answer = row ? clubAnswer(row, next) : null;
+    if (answer) card.appendChild(el('p', 'overview-mine__note', `${following}: ${answer.main} ${answer.more}`));
+  });
 }
 
 /* Quick-pick alphabetical club crest strip at the top of Overview for all
@@ -1279,12 +1320,14 @@ function renderOverview() {
     const topHead = el('div', 'overview__top-head');
     const topBar = overviewTopBar(activeReport);
     if (topBar) topHead.appendChild(topBar);
-    const lead = overviewEditorialLead(activeReport);
+    const lead = answerNode(overviewAnswer(activeReport, overviewBefore(activeReport)), 'overview__lead');
     if (lead) topHead.appendChild(lead);
     head.appendChild(topHead);
     const strip = overviewClubStrip(activeReport);
     if (strip) head.appendChild(strip);
     blocks.push(head);
+    const mine = overviewMyClub();
+    if (mine) blocks.push(mine);
     if (Number(activeReport.league?.season) === 2026 && (activeReport.model?.matches_remaining ?? 99) <= 16) {
       const banner = el('div', 'overview-review-banner');
       const copy = el('div');
@@ -1451,5 +1494,5 @@ function overviewExploreButton() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { predictInviteRound, overviewOutcomes };
+  module.exports = { predictInviteRound, overviewOutcomes, rowIn };
 }
