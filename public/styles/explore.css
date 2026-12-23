@@ -13,20 +13,21 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   border-bottom: 0;
 }
 
-/* The gallery: balanced 4×2 grid on wide desktop (zero empty orphan slot),
-   2×4 on tablet, 1-column list on phone. */
+/* The gallery: ten tools, 5×2 on wide desktop, 2×5 on tablet, 1-column list on phone. */
 .explore-gallery {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-4);
   padding: 0;
 }
 .explore-card__title-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0.4rem;
+  gap: 0.25rem 0.4rem;
 }
+@media (min-width: 761px) { .explore-gallery > .explore-card { min-width: 0; grid-template-columns: minmax(0, 1fr); } }
 .explore-card__badge {
   font-size: 0.625rem;
   font-weight: 700;
@@ -58,7 +59,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
-  padding: 0.35rem 0.7rem;
+  padding: 0.35rem 0.5rem;
   min-height: 36px;
   white-space: nowrap;
   cursor: pointer;
@@ -136,24 +137,35 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
 .explore-card__desc { color: var(--ink-muted); font-size: 0.875rem; line-height: 1.4; }
 .explore-thumb__avg { stroke: var(--rule-strong); stroke-width: 1; stroke-dasharray: 3 3; }
 
+@media (min-width: 761px) and (max-width: 1100px) { .explore-card__title { font-size: 0.875rem; } }
+
 /* Back to the gallery: the team view's back button (.team-back). */
-.explore-back { margin-bottom: 0.75rem; }
 .explore-back[hidden] { display: none; }
-/* On a phone the back button sits beside the tool's name, as an app's
-   navigation bar has it (and as the club page's does), not on a row of its
-   own above it; the description runs under both. */
-@media (max-width: 760px) {
-  [data-section="explore"] .panel__head > div:has(> .explore-back:not([hidden])) {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    column-gap: var(--space-3);
-  }
-  [data-section="explore"] .panel__head > div:has(> .explore-back:not([hidden])) > p { grid-column: 1 / -1; }
-  .explore-back { margin-bottom: 0; }
+/* The back button sits beside the tool's name, as an app's navigation bar
+   has it (and as the club page's does), not on a row of its own above it;
+   the description runs under both. */
+[data-section="explore"] .panel__head > div:has(> .explore-back:not([hidden])) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+}
+[data-section="explore"] .panel__head > div:has(> .explore-back:not([hidden])) > p { grid-column: 1 / -1; }
+.explore-back { margin-bottom: 0; }
+@media (min-width: 761px) {
+  [data-section="explore"] .panel__head { padding-block: var(--space-4); flex-wrap: nowrap; }
+  [data-section="explore"] .panel__head p { max-width: 46rem; }
 }
 
 .explore-empty { margin: 0; padding: 1.25rem; color: var(--ink-muted); }
+/* Before the season's first match (unplayedSeason). */
+.season-empty { display: grid; justify-items: center; gap: var(--space-2); padding: 3rem var(--space-4); text-align: center; }
+.season-empty__title { margin: 0; font-size: 1.125rem; font-weight: 800; }
+.season-empty__text { margin: 0; color: var(--ink-muted); }
+.season-empty__cta { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; margin-top: var(--space-2); padding: 0 1.1rem; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-size: 0.875rem; font-weight: 700; cursor: pointer; }
+.season-empty__cta:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.season-empty__cta:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* Key figures: a number, what it is, and a sentence on reading it. */
 .explore-facts { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--rule); container-type: inline-size; container-name: explore-facts; }
@@ -1275,7 +1287,7 @@ body[data-viz="mountain"] > footer { display: none; }
 .races__foot { display: grid; gap: 0.4rem; }
 .races__playoff-note { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
 .races__method { font-size: 0.8125rem; color: var(--ink-muted); }
-.races__method summary { cursor: pointer; font-weight: 600; color: var(--ink-muted); list-style-position: outside; }
+.races__method summary { cursor: pointer; font-weight: 600; color: var(--ink-muted); }
 .races__method summary:hover { color: var(--ink); }
 .races__method p { margin: 0.4rem 0 0; line-height: 1.45; }
 

@@ -293,7 +293,7 @@ async function renderLuck(report, body) {
       hasShots,
     });
   } else {
-    wrap.appendChild(el('p', 'explore-empty', t('luck.empty')));
+    wrap.appendChild(isPreseason(report) ? unplayedSeason(report) : el('p', 'explore-empty', t('luck.empty')));
   }
 
   const across = el('section', 'luck-all');

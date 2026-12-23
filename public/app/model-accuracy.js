@@ -657,7 +657,7 @@ function renderVersionHistory(report, body, data) {
   body.replaceChildren(wrap);
 
   const box = wrap.getBoundingClientRect().width || 720;
-  const width = Math.min(760, Math.round(box));
+  const width = Math.max(280, Math.min(760, Math.round(box)));
   const narrow = width < 520;
   const height = narrow ? 250 : 290;
   const pad = { top: 14, right: narrow ? 44 : 156, bottom: 40, left: 40 };

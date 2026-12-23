@@ -128,7 +128,9 @@ function sortedStandings(rows, sort = state.sort) {
     const second = SORT_THEN[key];
     if (second && a[second] !== b[second]) return (a[second] - b[second]) * -dir;
     // League position is the last tiebreak, so equal values keep table order
-    // and the sort stays stable and predictable.
+    // and the sort stays stable and predictable. Before the first match it is
+    // only the alphabet, so the better rating goes first, as on the overview.
+    if (key !== 'position' && a.played === 0 && b.played === 0 && a.rating !== b.rating) return b.rating - a.rating;
     return a.position - b.position;
   };
   return [...rows].sort(compare);
@@ -335,11 +337,13 @@ function dividerRow(boundary) {
   const preseason = sorted.length > 0 && sorted.every((r) => r.played === 0);
   for (let visualIndex = 0; visualIndex < sorted.length; visualIndex++) {
     const row = sorted[visualIndex];
-    const displayPos = preseason ? visualIndex + 1 : row.position;
-    const zone = zoneFor(bands, displayPos);
+    // Before the first match the plain table has no order yet: no places, no bands.
+    const unranked = preseason && state.sort.key === 'position';
+    const displayPos = unranked ? null : preseason ? visualIndex + 1 : row.position;
+    const zone = unranked ? null : zoneFor(bands, displayPos);
     const tr = el('tr');
     if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
-    const band = bandFor(bands, displayPos);
+    const band = unranked ? null : bandFor(bands, displayPos);
 
     const position = el('td', 'pos');
     position.dataset.tableView = 'current prediction strength';
@@ -349,7 +353,7 @@ function dividerRow(boundary) {
       mark.title = bandName(band);
     }
     position.appendChild(mark);
-    position.appendChild(document.createTextNode(String(displayPos)));
+    position.appendChild(document.createTextNode(unranked ? '–' : String(displayPos)));
     tr.appendChild(position);
 
     // The club name is the control. Marking the whole <tr> role="button" made
@@ -378,7 +382,7 @@ function dividerRow(boundary) {
       td.dataset.tableView = 'current';
       tr.appendChild(td);
     }
-    const gdTd = el('td', 'num', row.goal_difference > 0 ? `+${row.goal_difference}` : String(row.goal_difference));
+    const gdTd = el('td', 'num', signed(row.goal_difference).replace('-', '−'));
     gdTd.dataset.tableView = 'current';
     tr.appendChild(gdTd);
     const points = el('td', 'num pts', String(row.points));

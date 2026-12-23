@@ -377,7 +377,8 @@ function renderGridZones(report) {
   head.appendChild(headRow);
   table.appendChild(head);
   const body = el('tbody');
-  for (const row of rows) {
+  const preseason = isPreseason(report);
+  for (const [index, row] of rows.entries()) {
     const tr = el('tr');
     if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const th = el('th', 'grid-zones__club');
@@ -386,7 +387,7 @@ function renderGridZones(report) {
     open.type = 'button';
     const crest = teamLogo(row.team_id, row.team, true);
     if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); }
-    open.append(el('span', 'grid-zones__pos', String(row.position)));
+    open.append(el('span', 'grid-zones__pos', preseason ? String(index + 1) : String(row.position)));
     if (crest) open.appendChild(crest);
     open.append(el('span', 'grid-zones__name', row.team));
     open.setAttribute('aria-label', t('grid.zone.open', { team: row.team }));

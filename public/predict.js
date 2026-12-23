@@ -585,6 +585,11 @@
     if (Math.abs(home - away) < 6) return t('predict.read.even');
     return t('predict.read.short', { team: home > away ? info.home : info.away, p: Math.max(home, away) });
   }
+  /* A long club name gives way on a phone, never the percentage after it. */
+  function shortParts(text) {
+    const cut = /^(.*?)(\s*\d+\s?%)$/.exec(text);
+    return cut ? [h('span', { class: 'pcard__readname' }, cut[1]), h('span', { class: 'pcard__readpct' }, cut[2])] : [h('span', { class: 'pcard__readname' }, text)];
+  }
   const favouriteOf = (p) => (p[1] >= p[0] && p[1] >= p[2] ? 1 : p[0] >= p[2] ? 0 : 2);
 
   function buildCard(round, record, slot, info) {
@@ -725,7 +730,7 @@
       // numbers alone); the full sentence stays in the card for everyone else and for screen readers.
       const long = !tipped ? t('predict.untipped') : allShown ? pickReading(p, info) : `${pickReading(p, info)} · ${numbers}`;
       const short = !tipped ? long : allShown ? pickReadingShort(p, info) : numbers;
-      reading.replaceChildren(h('span', { class: 'pcard__readlong' }, long), h('span', { class: 'pcard__readshort', attrs: { 'aria-hidden': 'true' } }, short));
+      reading.replaceChildren(h('span', { class: 'pcard__readlong' }, long), h('span', { class: 'pcard__readshort', attrs: { 'aria-hidden': 'true' } }, shortParts(short)));
       clearButton.hidden = !tipped;
       // A tiny tap on a phone when the pick swings to the other side.
       const now_ = favouriteOf(p);
@@ -3219,8 +3224,9 @@
     const remembered = store.get('predict.league');
     if (LEAGUES.includes(remembered)) S.league = remembered;
     await loadIndex();
-    if (client.uid) loadProfile();
     render();
+    // The leagues and the profile page read the profile: drawn again when it lands.
+    if (client.uid) loadProfile().then(() => { if (S.profile && ['leagues', 'me'].includes(S.tab)) render(); });
   }
 
   /* The language is the site's (its settings); a signed-in player's follows them, on the profile too. */

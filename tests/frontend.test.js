@@ -28,6 +28,7 @@ Object.assign(globalThis, compareMod);
 const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
   formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup, excitingScoreFor,
+  timelineRoundLabel,
 } = require('../public/app/matches.js');
 globalThis.excitingScoreLookup = excitingScoreLookup;
 globalThis.excitingScoreFor = excitingScoreFor;
@@ -48,7 +49,7 @@ const {
 } = heroModelMod;
 const { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings } = require('../public/app/standings.js');
 const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
-const { predictInviteRound } = require('../public/app/overview.js');
+const { predictInviteRound, overviewOutcomes } = require('../public/app/overview.js');
 const {
   xgPoints, luckChances, luckRows, luckSeasons, luckSummary, seasonSpan, luckTrend, withTrend,
   sortLuckRows, clubMatchSwings, clubShotSwings, seasonTopSwings,
@@ -3288,4 +3289,47 @@ test('personvern.html includes opt-out toggle, Umami processor disclosure, and p
   assert.ok(html.includes('umami.disabled'));
   assert.ok(!html.includes('byttes hver dag'));
   assert.ok(!html.includes('changes every day'));
+});
+
+test('a page of the match timeline is named by the round its matches belong to', () => {
+  const page = (...rounds) => rounds.map((round) => ({ match: { round } }));
+  const was = globalThis.t;
+  globalThis.t = (key, { n }) => `${key} ${n}`;
+  try {
+    assert.equal(timelineRoundLabel(page(22, 22, 22, 22), 21), 'played.round 22');
+    assert.equal(timelineRoundLabel(page(22, 22, 22, 19), 21), 'matches.approxRound 22');
+    assert.equal(timelineRoundLabel(page(22, 22, 19, 18), 21), 'matches.approxRound 21');
+    assert.equal(timelineRoundLabel(page(undefined, undefined), 3), 'matches.approxRound 3');
+  } finally { globalThis.t = was; }
+});
+
+test('before the first match a table has no places: ties go to the better rating, not the alphabet', () => {
+  const row = (team, position, rating, played = 0) => ({ team, position, rating, played, expected_points: 30 });
+  const rows = [row('Haugesund', 6, 1517), row('Strømsgodset', 13, 1574)];
+  assert.equal(helpers.isPreseason({ table: rows }), true);
+  assert.equal(helpers.isPreseason({ table: [...rows, row('Viking', 15, 1839, 1)] }), false);
+  assert.equal(helpers.isPreseason({ table: [] }), false);
+  const names = (list, sort) => sortedStandings(list, sort).map((r) => r.team);
+  assert.deepEqual(names(rows, { key: 'expected_points', dir: -1 }), ['Strømsgodset', 'Haugesund']);
+  assert.deepEqual(names(rows.map((r) => ({ ...r, played: 3 })), { key: 'expected_points', dir: -1 }), ['Haugesund', 'Strømsgodset']);
+});
+
+test('a finished Eliteserien shows who comes up beside who goes down, once OBOS-ligaen is over too', () => {
+  const was = { state: globalThis.state, bandChance: globalThis.bandChance };
+  const division = (slug, tone, left) => ({
+    league: { slug, bands: [{ tone, first: 1, last: 1 }] },
+    model: { matches_remaining: left },
+    table: [{ team: `${slug}-a`, position_probabilities: [1, 0] }, { team: `${slug}-b`, position_probabilities: [0, 1] }],
+  });
+  const top = division('eliteserien', 'relegation', 0);
+  globalThis.bandChance = bandChance;
+  try {
+    const teams = (obos) => {
+      globalThis.state = { reports: { eliteserien: top, obosligaen: obos } };
+      return overviewOutcomes(top).map(({ band, ranked }) => [band.tone, ...ranked.map(({ row }) => row.team)]);
+    };
+    assert.deepEqual(teams(division('obosligaen', 'top', 0)), [['relegation', 'eliteserien-a'], ['top', 'obosligaen-a']]);
+    assert.deepEqual(teams(division('obosligaen', 'top', 8)), [['relegation', 'eliteserien-a']]);
+    assert.deepEqual(teams(undefined), [['relegation', 'eliteserien-a']]);
+  } finally { Object.assign(globalThis, was); }
 });

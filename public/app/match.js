@@ -182,7 +182,7 @@ function matchHeader(report, match, played, priced) {
       info.appendChild(el('b', `match-head__delta is-${change.change > 0 ? 'up' : 'down'}`, `${change.change > 0 ? '▲' : '▼'}${Math.abs(change.change)}`));
     }
     const r = row(id);
-    if (r) info.appendChild(el('span', '', `· ${r.position}.`));
+    if (r && !isPreseason(report)) info.appendChild(el('span', '', `· ${r.position}.`));
     side.appendChild(info);
     return side;
   };
@@ -678,13 +678,16 @@ function matchCompareCard(report, match, played) {
   list.append(
     line(t('match.elo'), home.rating, away.rating, eloShare, (v) => String(Math.round(v))),
     line(t('team.attack'), attack(home), attack(away), pctShare, pctText, { signed: true }),
-    line(t('team.defence'), defence(home), defence(away), pctShare, pctText, { signed: true }),
-    line(t('match.points'), home.points, away.points, ptsShare, (v) => String(v)));
+    line(t('team.defence'), defence(home), defence(away), pctShare, pctText, { signed: true }));
+  // Nothing to compare before either side has played.
+  if (home.played || away.played) list.append(line(t('match.points'), home.points, away.points, ptsShare, (v) => String(v)));
   const forms = formByTeam(played ? (report.results || []).filter((r) => r.date < match.date) : report.results);
-  const formRow = el('div', 'match-cmp__row match-cmp__row--form');
-  formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
-  formRow.append(formChipsEl(forms[match.home]), el('span', ''), formChipsEl(forms[match.away]));
-  list.appendChild(formRow);
+  if (forms[match.home]?.length || forms[match.away]?.length) {
+    const formRow = el('div', 'match-cmp__row match-cmp__row--form');
+    formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
+    formRow.append(formChipsEl(forms[match.home]), el('span', ''), formChipsEl(forms[match.away]));
+    list.appendChild(formRow);
+  }
   card.appendChild(list);
   return card;
 }
@@ -1415,7 +1418,8 @@ function matchExcitementCard(report, match, played, priced) {
 
   grid.append(
     tile(t('match.excitement.pre'), preVal, { primary: !played && preVal != null }),
-    tile(t('match.excitement.post'), postVal, { primary: played && postVal != null, record: isAllTimeRecord }),
+    // Before kick-off there is no second score to leave a gap for.
+    ...(played ? [tile(t('match.excitement.post'), postVal, { primary: postVal != null, record: isAllTimeRecord })] : []),
   );
   card.appendChild(grid);
   // Where the match stands among every scored match, as a link into Best matches with it marked.

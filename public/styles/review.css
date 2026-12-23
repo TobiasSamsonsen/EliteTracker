@@ -2655,6 +2655,8 @@ html.review-fullscreen-open body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
   }
+  /* One club left over stands in the middle, not alone at the left. */
+  .review-club-btn:last-child:nth-child(3n + 1) { grid-column: 2; }
 }
 
 @media (max-width: 520px) {

@@ -17,7 +17,7 @@
 (() => {
   const GROUPS = '.switch, .table-controls, .grid-anim-speed, .mobilebar, .team-tabs, .overview-div-switch, .overview-clubs';
   const UNDERLINE = '.masthead__views .switch, .team-tabs, #predict-tabs .switch';
-  const placed = new WeakMap(); // thumb -> { target, x, width, until }
+  const placed = new WeakMap(); // thumb -> { target, x, y, width, height, until }
   const lastByKey = new Map(); // group key -> { x, width }, for groups drawn anew
   const SLIDE_MS = 350; // the stylesheet's 0.3s slide, and a frame to spare
   const sizes = window.ResizeObserver ? new ResizeObserver(() => schedule()) : null;
@@ -72,15 +72,17 @@
       // The pill lives inside the group, so in a group that scrolls (the club strip on a
       // phone) its place is the button's place in the scrolled content, not on screen.
       const x = box.left - rect.left - group.clientLeft + group.scrollLeft + (box.width - width) / 2;
+      const y = box.top - rect.top - group.clientTop;
       const last = placed.get(thumb);
-      if (last && last.target === target && Math.abs(last.x - x) < 0.5 && Math.abs(last.width - width) < 0.5) continue;
+      if (last && last.target === target && Math.abs(last.x - x) < 0.5 && Math.abs(last.width - width) < 0.5
+        && Math.abs(last.y - y) < 0.5 && Math.abs(last.height - box.height) < 0.5) continue;
       const now = performance.now();
       const fitTo = () => {
         if (underline) {
           thumb.style.top = '';
           thumb.style.height = '';
         } else {
-          thumb.style.top = `${box.top - rect.top - group.clientTop}px`;
+          thumb.style.top = `${y}px`;
           thumb.style.height = `${box.height}px`;
         }
       };
@@ -90,7 +92,7 @@
           fitTo();
         }
         thumb.style.transform = `translateX(${x}px)`;
-        placed.set(thumb, { ...last, x, width });
+        placed.set(thumb, { ...last, x, y, width, height: box.height });
         lastByKey.set(key, { x, width });
         continue;
       }
@@ -109,7 +111,7 @@
         thumb.style.transform = `translateX(${x}px)`;
         if (fit) thumb.style.width = `${width}px`;
       }
-      placed.set(thumb, { target, x, width, until: moves ? now + SLIDE_MS : 0 });
+      placed.set(thumb, { target, x, y, width, height: box.height, until: moves ? now + SLIDE_MS : 0 });
       lastByKey.set(key, { x, width });
     }
   }

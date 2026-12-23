@@ -6,6 +6,7 @@
 section[data-section="match"] > .panel { background: none; border: 0; box-shadow: none; padding: 0; }
 .match-view { display: grid; gap: var(--space-4); }
 .match-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+.match-split > .match-card { grid-column: 1 / -1; min-width: 0; }
 .match-main, .match-side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 /* In one column the cards run as one list, keep going last. */
 @media (max-width: 959px) {
@@ -606,6 +607,7 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.2rem; text
   padding: 0 var(--space-3);
 }
 .match-exc__tile:first-child { padding-left: 0; }
+.match-exc__tile:only-child { grid-column: 1 / -1; padding-right: 0; }
 .match-exc__tile + .match-exc__tile { border-left: 1px solid var(--rule); }
 .match-exc__tile--elite { --exc-bg: var(--rating-elite); --exc-fg: var(--rating-elite-ink); }
 .match-exc__tile--great { --exc-bg: var(--rating-great); --exc-fg: var(--rating-great-ink); }

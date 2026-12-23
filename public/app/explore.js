@@ -288,7 +288,7 @@ function renderExplore(report) {
   if (item !== 'whatif') whatIfLeave();
 
   // Horizontal quick-switcher bar when an Explore tool is open (1-click hop between tools).
-  if (item && item !== 'mountain' && typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
+  if (item && (item !== 'mountain' || exploreUnplayed()) && typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
     setMobileDrillBar({
       back: () => goBackOr(() => openExplore(null)),
       mid: el('span', 'masthead__title', t(`explore.${item}.title`)),
@@ -327,6 +327,13 @@ function renderExplore(report) {
     if (activeBtn) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduceMotion ? 'instant' : 'smooth' }));
   } else if (switcher) {
     switcher.remove();
+  }
+
+  if (exploreUnplayed()) {
+    exploreLoadToken += 1; // a tool still loading must not draw over this
+    if (typeof mountainStop === 'function') mountainStop();
+    body.replaceChildren(unplayedSeason(report));
+    return;
   }
 
   const drawItem = (which) => {
@@ -385,6 +392,30 @@ function renderExplore(report) {
     gallery.appendChild(card);
   }
   body.replaceChildren(gallery);
+}
+
+/* Whether the open tool has nothing to stack, race or play off yet (a rewind
+   to before the season keeps the tool's own views). */
+function exploreUnplayed() {
+  const report = state.reports?.[state.league];
+  return ['mountain', 'races', 'playoff'].includes(state.exploreItem) && !state.asof && isPreseason(report)
+    && !(state.exploreItem === 'playoff' && report.relegation_playoff);
+}
+
+/* What a tool or tab built on played matches shows before the season's first
+   one: that it has not started, and the way to the last season that was played. */
+function unplayedSeason(report) {
+  const season = Number(report.league.season);
+  const box = el('div', 'season-empty');
+  box.append(el('p', 'season-empty__title', t('season.unplayed.title', { season })), el('p', 'season-empty__text', t('season.unplayed.text')));
+  const last = Math.max(...(report.league.seasons || []).map(Number).filter((other) => other < season));
+  if (Number.isFinite(last)) {
+    const go = setArrowLabel(el('button', 'season-empty__cta'), t('season.unplayed.cta', { season: last }), 14);
+    go.type = 'button';
+    go.addEventListener('click', () => loadSeason(last));
+    box.appendChild(go);
+  }
+  return box;
 }
 
 /* Key figures under a visualisation: each a number, what it is, and one

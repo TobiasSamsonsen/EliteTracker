@@ -244,6 +244,12 @@ function ladderAriaLabel(team) {
   return gap ? `${rank} ${team.team}, ${div}, ${rating}. ${gap}` : `${rank} ${team.team}, ${div}, ${rating}`;
 }
 
+/* The division on show: the picked one, or the only one a season has yet. */
+function ladderShown(filter) {
+  const slugs = Object.keys(state.reports || {});
+  return slugs.length === 1 ? slugs[0] : filter;
+}
+
 /* Render division filter buttons and bind clicks once. */
 function renderLadderFilter(reports) {
   const group = $('#ladder-filter');
@@ -271,6 +277,7 @@ function renderLadderFilter(reports) {
 function renderLadderSummary(stats, filter) {
   const box = $('#ladder-summary');
   if (!box) return;
+  filter = ladderShown(filter);
   box.replaceChildren();
   if (!stats.span && !stats.byTier[1] && !stats.byTier[2]) return;
 
@@ -772,6 +779,7 @@ function bindLadderInteractions(ladderEl) {
 function renderLadderLegend(stats, filter) {
   const legend = $('#ladder-legend');
   if (!legend) return;
+  filter = ladderShown(filter);
   legend.replaceChildren();
 
   const items = [];
@@ -807,6 +815,9 @@ function renderLadder(reports) {
   if (!track) return;
 
   renderLadderFilter(reports);
+  const leagues = Object.values(reports);
+  const lead = $('section[data-section="ladder"] .panel__head p');
+  if (lead) lead.textContent = leagues.length === 1 ? t('ladder.descOne', { league: leagues[0].league.name }) : t('ladder.desc');
   const teams = ladderTeams(reports, ladderFilter);
   const stats = ladderStats(teams);
   renderLadderSummary(stats, ladderFilter);

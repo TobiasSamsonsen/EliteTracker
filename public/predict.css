@@ -345,7 +345,11 @@
 .pslider:focus-within .pcard__bar { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
 
 .pcard__readshort { display: none; }
-@media (max-width: 480px) { .pcard__readshort { display: inline; } }
+@media (max-width: 480px) {
+  .pcard__readshort { display: flex; min-width: 0; white-space: pre; }
+  .pcard__readname { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .pcard__readpct { flex: none; }
+}
 /* "Fjern tips" and "Modellens uavgjort" are words on a wide screen and icons on a phone (below). */
 .pcard__iconbtn svg { display: none; }
 @media (max-width: 480px) { .pcard__iconbtn svg { display: block; } }
@@ -899,10 +903,10 @@ iframe[src^="https://accounts.google.com"] {
 
 /* ---- your playing style ------------------------------------------------------------------------- */
 
-.panalyse { display: grid; gap: 1rem; }
+.panalyse { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 #predict-view .panalyse > h2 { margin-bottom: 0; }
 .panalyse__intro { margin: -0.6rem 0 0; }
-.panalyse__body { display: grid; gap: 1.1rem; justify-items: stretch; }
+.panalyse__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; justify-items: stretch; }
 .panalyse__body > .pbtn { justify-self: start; }
 .panalyse__body > .ptoolbar { justify-content: flex-start; margin: 0; }
 .panalyse__n { margin: -0.5rem 0 0; color: var(--ink-muted); font-size: 0.8125rem; }
@@ -1017,7 +1021,7 @@ iframe[src^="https://accounts.google.com"] {
 .pseason { display: grid; gap: 0.6rem; margin: 1.1rem 0; }
 .pseason__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 #predict-view .pseason h3 { margin: 0; font-size: 0.8125rem; color: var(--ink-muted); }
-.pseason__fig { margin: 0; display: grid; gap: 0.4rem; max-width: 32rem; }
+.pseason__fig { margin: 0; display: grid; gap: 0.4rem; max-width: 40rem; margin-inline: auto; width: 100%; }
 .pseason__svg { width: 100%; height: auto; display: block; touch-action: pan-y; cursor: crosshair; }
 .pseason__svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .pseason__grid { stroke: var(--rule); }
@@ -1377,6 +1381,15 @@ section[data-section="predict"] > .panel.predict .ptut {
   section[data-section="predict"] > .panel.predict .pnav__league .switch button[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
   section[data-section="predict"] > .panel.predict .pnav__title,
   section[data-section="predict"] > .panel.predict .pnav__status { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+/* A name cut to its first letter says less than the bar above: the percentage alone. */
+@media (max-width: 350px) { .pcard__readname:has(+ .pcard__readpct) { display: none; } }
+/* The narrowest phones: the round takes a row of its own, clear of the division and the ring. */
+@media (max-width: 350px) {
+  section[data-section="predict"] > .panel.predict .pnav {
+    grid-template-columns: minmax(0, 1fr) 42px;
+    grid-template-areas: "league ring" "round round";
+  }
 }
 @media (max-width: 480px) {
   section[data-section="predict"] .pcard__foot { flex-wrap: wrap; gap: 0.5rem; }

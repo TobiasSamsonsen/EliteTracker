@@ -269,7 +269,7 @@ section[data-section="team"] > .panel {
   .team-review-card:active { transform: none; }
 }
 .team-outlook .team-stats { border: 0; border-radius: var(--radius-sm); }
-.team-stakes > .label {
+.team-stakes .label {
   font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -587,8 +587,8 @@ section[data-section="team"] > .panel {
   .team-last__item { transition: none; }
   .team-last__item:hover { transform: none; }
 }
-/* On a phone the last five sit above as chips: the full list waits behind its button. */
-.team-results.is-preview { display: none; }
+/* On a phone the last five sit above as chips: three rows here, the full list behind its button. */
+.team-results.is-preview .team-match:nth-child(n + 4), .team-results.is-preview > :not(.team-matches) { display: none; }
 .team-last__opp {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -852,6 +852,7 @@ button.team-match__name:hover { text-decoration: underline; }
 .team-match__score { font-family: var(--display); font-weight: 800; min-width: 2.2rem; }
 .team-match__xg { font-size: 0.75rem; color: var(--ink-muted); min-width: 4.5rem; }
 .team-match__delta { font-size: 0.8125rem; font-weight: 700; min-width: 2rem; text-align: right; color: var(--ink-faint); }
+@media (max-width: 360px) { .team-results .team-match__delta { display: none; } }
 .team-match__delta.up { color: var(--outcome-good-ink); }
 .team-match__delta.down { color: var(--outcome-bad-ink); }
 .team-match.is-match-link { cursor: pointer; border-radius: var(--radius-sm); transition: background 0.14s ease; }
@@ -1321,7 +1322,9 @@ button.team-match__name:hover { text-decoration: underline; }
 /* High-stakes lines in the team summary: one row per entry, the band carried
    by a dot in its palette colour and the consequence in words. Restrained by
    design — the numbers live in the sentence, not in a dashboard. */
-.team-stakes > .label { display: block; margin-bottom: 0.45rem; }
+.team-stakes :is(.label) { display: block; margin-bottom: 0.45rem; }
+.team-stakes__part + .team-stakes__part { margin-top: 0.85rem; }
+.team-rivals { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
 .team-stakes__more { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--ink-muted); }
 .team-stakes__list + .label { margin-top: 0.85rem; }
 .team-stakes__list {
@@ -1342,6 +1345,14 @@ button.team-match__name:hover { text-decoration: underline; }
   .team-stakes__list, .team-stakes .legend { max-width: none; }
   .team-stakes__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
   .team-stakes__list > .stake:nth-child(2) { border-top: 0; padding-top: 0.2rem; }
+  /* A lone match takes the row; two lone ones (the next and a decisive one) share it. */
+  .team-stakes__list:has(> .stake:only-child) { grid-template-columns: minmax(0, 1fr); }
+  .team-stakes[data-pair] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
+  .team-stakes[data-pair] > :not(.team-stakes__part) { grid-column: 1 / -1; }
+  .team-stakes[data-pair] > .team-stakes__part { margin-top: 0; }
+  .team-stakes[data-pair] > .legend { padding: 0.6rem 0 0; }
+  /* The results list beside it opens with the same five. */
+  .team-card--last { display: none; }
 }
 .stake { padding: 0.55rem 0 0.2rem; border-top: 1px solid var(--rule); }
 .stake:first-child { border-top: 0; padding-top: 0.2rem; }

@@ -388,6 +388,17 @@ function matchesTimeline(report, week = state.matchesWeek) {
   return { timeline, weeks, byWeek, firstUpcoming, current, index };
 }
 
+/* The name of one page of the timeline: the round its matches belong to
+   when they share one, "~ Runde n" of the most common otherwise (a match put
+   off sits where it is played). */
+function timelineRoundLabel(items, k) {
+  const counts = new Map();
+  for (const { match } of items || []) if (match.round) counts.set(match.round, (counts.get(match.round) || 0) + 1);
+  const [top] = [...counts].sort((a, b) => b[1] - a[1]);
+  if (!top || top[1] <= items.length / 2) return t('matches.approxRound', { n: k });
+  return t(top[1] === items.length ? 'played.round' : 'matches.approxRound', { n: top[0] });
+}
+
 function renderMatchesSidebar(report, hasUpcoming, week = state.matchesWeek) {
   const aside = $('#matches-aside');
   const featuredHost = $('#matches-featured');
@@ -604,7 +615,7 @@ function renderMatches(report) {
       navHost.appendChild(pager);
     } else {
       const pager = pageNav(
-        t('matches.approxRound', { n: weeks[state.matchesWeek] }) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
+        timelineRoundLabel(byWeek.get(weeks[state.matchesWeek]), weeks[state.matchesWeek]) + (state.matchesWeek === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
         state.matchesWeek > 0 ? go(state.matchesWeek - 1) : null,
         state.matchesWeek < weeks.length - 1 ? go(state.matchesWeek + 1) : null,
       );
@@ -621,7 +632,7 @@ function renderMatches(report) {
             value: String(state.matchesWeek),
             options: weeks.map((w, i) => ({
               value: String(i),
-              text: t('matches.approxRound', { n: w }) + (i === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
+              text: timelineRoundLabel(byWeek.get(w), w) + (i === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
             })),
             onPick: (val) => go(Number(val))(),
           });
@@ -893,5 +904,6 @@ if (typeof module !== 'undefined') {
   module.exports = {
     stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
     formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup, excitingScoreFor,
+    timelineRoundLabel,
   };
 }

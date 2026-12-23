@@ -232,6 +232,10 @@
 .whatif-how { margin: 0.75rem 0 0.5rem; }
 .whatif-how p { margin: 0.5rem 0 0; }
 .whatif-delta { display: block; min-height: 1.1em; font-size: 0.6875rem; font-weight: 600; color: var(--ink-muted); }
+/* Nothing changed yet: no line kept free under each chance, the row the same height. */
+.whatif-table tbody tr { height: 2.35rem; }
+.whatif-table:not(:has(.whatif-delta:not(:empty))) tbody :is(td, th) { vertical-align: middle; }
+.whatif-table:not(:has(.whatif-delta:not(:empty))) .whatif-delta { display: none; }
 .whatif-delta--good { color: var(--outcome-good-ink); }
 .whatif-delta--bad { color: var(--outcome-bad-ink); }
 
@@ -269,6 +273,7 @@
     margin-inline: 1rem;
   }
   .whatif-mobile-tabs .switch { width: 100%; }
+  .whatif .whatif-back { display: none; } /* the tabs lead back */
   .whatif-mobile-tabs .switch button { flex: 1; min-height: 44px; }
   .whatif-views-row { padding: 0.5rem 0.75rem 0.25rem; }
   .whatif-views { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -347,6 +352,7 @@
 .runin { padding: 0.75rem 1rem 1rem; }
 .runin__scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .runin__table { border-collapse: separate; border-spacing: 2px; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.runin__table--wide { width: 100%; }
 .runin__table th { padding: 0.2rem 0.35rem; color: var(--ink-muted); font-weight: 600; white-space: nowrap; }
 .runin__corner { position: sticky; left: 0; z-index: 3; background: var(--panel); text-align: left; }
 .runin__club { position: sticky; left: 0; z-index: 1; display: flex; align-items: center; gap: 0.35rem; min-width: 8.5rem; background: var(--panel); color: var(--ink); text-align: left; cursor: pointer; }
@@ -410,6 +416,13 @@
 /* The site spaces sections apart on its own; here the grid's gap does it. */
 .playoff > *, .playoff__view > * { margin-block: 0; }
 .playoff__view > .playoff__headline { margin-top: -1rem; }
+/* Before the play-offs: the answer and who is likeliest to win it, side by side. */
+@media (min-width: 961px) {
+  .playoff__view:has(> .playoff__lead) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2.5rem; }
+  .playoff__view:has(> .playoff__lead) > :not(.playoff__headline, .playoff__headline + .playoff__spot) { grid-column: 1 / -1; }
+  .playoff__view:has(> .playoff__lead) > .playoff__headline { align-content: start; }
+  .playoff__view > .playoff__headline + .playoff__spot { margin-top: -1rem; }
+}
 .playoff__lead { margin: 0; max-width: 38rem; color: var(--ink-muted); font-size: 0.9375rem; line-height: 1.5; }
 .playoff__section { display: grid; gap: 0.75rem; min-width: 0; }
 .playoff__heading { margin: 0; font-family: var(--display); font-size: 1.25rem; font-weight: 800; font-variation-settings: "wdth" 112; letter-spacing: -0.005em; }
@@ -650,6 +663,7 @@
   .playoff__survival-row { grid-template-columns: 1fr auto; row-gap: 0.35rem; }
   .playoff__survival-row .playoff__split { grid-column: 1 / -1; grid-row: 3; }
 }
+@media (max-width: 360px) { .playoff__cards { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- how a finish happens (a grid cell's popup) ------------- */
 
@@ -1063,8 +1077,11 @@ body.has-scenario { overflow: hidden; }
     text-align: center;
   }
   .tool-links:not(.tool-links--head) .overview-tool .explore-card__thumb { width: 100%; border-radius: 8px; }
-  .tool-links:not(.tool-links--head) .overview-tool__text { justify-items: center; }
-  .tool-links:not(.tool-links--head) .overview-tool__title { font-size: 0.8125rem; line-height: 1.25; }
+  .tool-links.tool-links--rail:not(.tool-links--head) .overview-tool { width: 100%; }
+  .tool-links--rail[data-count="4"] .tool-links__list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tool-links:not(.tool-links--head) .overview-tool__text { justify-items: center; width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+  .tool-links--rail:not([data-count="4"]) .overview-tool__title { font-size: 0.75rem; letter-spacing: -0.01em; }
+  .tool-links:not(.tool-links--head, .tool-links--rail) .overview-tool__title { font-size: 0.8125rem; line-height: 1.25; }
   .tool-links:not(.tool-links--head) .overview-tool__desc { display: none; }
   .panel__aside { flex: 1 1 100%; justify-items: stretch; }
   .tool-links--head { padding: 0; }

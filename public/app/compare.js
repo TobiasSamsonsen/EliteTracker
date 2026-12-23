@@ -855,17 +855,19 @@ function compareStatsCard(report, { aId, bId, aName, bName, aMeta, bMeta }) {
     line(t('team.attack'), atkA, atkB, (v) => 50 + (v / atkSpan) * 50, pctText),
     line(t('team.defence'), defA, defB, (v) => 50 + (v / defSpan) * 50, pctText),
   );
-  if (sameDiv) {
+  if (sameDiv && (aMeta.row.played || bMeta.row.played)) {
     const maxPts = Math.max(aMeta.row.points, bMeta.row.points, 1);
     list.appendChild(line(t('match.points'), aMeta.row.points, bMeta.row.points, (v) => (v / maxPts) * 100, (v) => String(v)));
   }
 
   const formsA = formByTeam(aMeta.report.results || []);
   const formsB = sameDiv ? formsA : formByTeam(bMeta.report.results || []);
-  const formRow = el('div', 'match-cmp__row match-cmp__row--form');
-  formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
-  formRow.append(formChipsEl(formsA[aName]), el('span', ''), formChipsEl(formsB[bName]));
-  list.appendChild(formRow);
+  if (formsA[aName]?.length || formsB[bName]?.length) {
+    const formRow = el('div', 'match-cmp__row match-cmp__row--form');
+    formRow.appendChild(el('span', 'match-cmp__label', t('match.form')));
+    formRow.append(formChipsEl(formsA[aName]), el('span', ''), formChipsEl(formsB[bName]));
+    list.appendChild(formRow);
+  }
   card.appendChild(list);
   return card;
 }
@@ -1048,7 +1050,7 @@ function compareH2hCard(aId, bId, aName, bName) {
   const totalPages = Math.ceil(h2h.length / PAGE_SIZE);
   const navSlot = el('div', 'compare-h2h__nav');
   const list = el('div', 'match-h2h');
-  card.append(navSlot, list);
+  card.append(list, navSlot);
   const renderH2hPage = (h2hPage) => {
     navSlot.replaceChildren();
     if (totalPages > 1) navSlot.appendChild(paginator(h2hPage, totalPages, renderH2hPage, true));
@@ -1169,6 +1171,7 @@ function renderCompare(report) {
   const careerA = careerById(aId);
   const careerB = careerById(bId);
   let historySvg = null;
+  let historyCard = null;
   if (careerA && careerB) {
     const histCard = matchCard(t('compare.ratingHistory'), '');
     const rangeSwitch = el('div', 'switch compare-history__range');
@@ -1195,7 +1198,7 @@ function renderCompare(report) {
     legend.appendChild(el('span', 'compare-legend__a', aName));
     legend.appendChild(el('span', 'compare-legend__b', bName));
     histCard.appendChild(legend);
-    main.appendChild(histCard);
+    historyCard = histCard;
   }
 
   const side = el('aside', 'match-side');
@@ -1208,6 +1211,8 @@ function renderCompare(report) {
 
   const split = el('div', 'match-split');
   split.append(main, side);
+  // The history runs the width of the page, under both columns.
+  if (historyCard) split.appendChild(historyCard);
   holder.append(hero, split);
 
   // Drawn once on the page, so the chart can take its own width.

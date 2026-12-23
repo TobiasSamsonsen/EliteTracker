@@ -213,7 +213,17 @@ function overviewOutcomes(report) {
         .sort((a, b) => b.chance - a.chance);
       return ranked.length ? { band, ranked } : null;
     })
+    .concat(slug === 'eliteserien' ? overviewComingUp() : [])
     .filter(Boolean);
+}
+
+/* Beside Eliteserien's relegated clubs, the ones that take their places: OBOS-ligaen's
+   promotion, once that season is over too. */
+function overviewComingUp() {
+  const obos = state.reports.obosligaen;
+  if (!obos || obos.model.matches_remaining > 0) return [];
+  return overviewOutcomes(obos).filter(({ band }) => band.tone === 'top')
+    .map((entry) => ({ ...entry, report: obos }));
 }
 
 /* A race at a glance: a card in the band's own colour, a row per club with
@@ -227,7 +237,8 @@ function overviewRaceCard(report, { band, ranked }, finished) {
   card.style.setProperty('--band-color', bandColor(band, report.table.length));
   const withPlayoff = ranked.some(({ row }) => bandWithPlayoff(row, band, slug));
   const pending = finished && ranked.some(({ chance }) => chance < 0.999);
-  const caption = pending ? t('overview.inPlayoff') : !finished && withPlayoff ? t('overview.playoffIncluded') : '';
+  // Another division's clubs on this page (overviewComingUp) are told apart by its name.
+  const caption = report.league.slug !== state.league ? report.league.name : pending ? t('overview.inPlayoff') : !finished && withPlayoff ? t('overview.playoffIncluded') : '';
   // The card is the Races tool's (data-tool): the tool opens out of it (openTool).
   card.dataset.tool = 'races';
   const head = overviewCardHead(bandName(band), caption, (event) => openRaceLines(slug, band, event.currentTarget));
@@ -249,6 +260,7 @@ function overviewRaceCard(report, { band, ranked }, finished) {
     value.append(el('b', done ? 'overview-race__figure is-done' : 'overview-race__figure',
       done ? t(band.tone === 'relegation' ? 'overview.relegated' : 'overview.promoted') : pct(chance, chance < 0.1 ? 1 : 0)));
     item.append(clubButton(row, 'overview-race__name'), value);
+    if (done) item.append(el('span', 'overview-race__final', `${ordinalShort(row.position)} · ${t('overview.pointsShort', { n: num(row.points) })}`));
     // A club already up or down needs no bar: the words say it.
     if (!done) {
       const bar = el('span', 'overview-race__bar');
@@ -509,7 +521,7 @@ function overviewStandingsCard(report, { full = false } = {}) {
   card.appendChild(head);
 
   const buildTable = (list) => {
-    const table = el('table', 'overview-standings__table');
+    const table = el('table', `overview-standings__table${preseason ? ' is-preseason' : ''}`);
     const thead = el('thead');
     const hr = el('tr');
     if (preseason) {
@@ -610,8 +622,8 @@ function overviewTopBar(activeReport) {
     });
     nav.appendChild(btn);
   }
-  if (nav.children.length <= 1) nav.dataset.single = 'true';
-  bar.appendChild(nav);
+  // One division (a season drawn up before the other's): nothing to switch between.
+  if (nav.children.length > 1) bar.appendChild(nav);
   const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
   if (favId) {
     const favName = typeof teamNameById === 'function' ? teamNameById(favId) : null;
@@ -627,7 +639,7 @@ function overviewTopBar(activeReport) {
       bar.appendChild(pill);
     }
   }
-  return bar;
+  return bar.children.length ? bar : null;
 }
 
 /* Compact data-written 1-line editorial lead answering both "what is this site?"
@@ -719,7 +731,7 @@ function overviewDivision(report) {
   const races = live ? overviewRaces(report) : overviewOutcomes(report);
   const topCards = [];
   if (lead) topCards.push(lead);
-  const raceCards = races.map((entry) => overviewRaceCard(report, entry, !live));
+  const raceCards = races.map((entry) => overviewRaceCard(entry.report || report, entry, !live));
   if (lead || raceCards.length) {
     const row = el('div', 'overview__top-row');
     row.dataset.count = String((lead ? 1 : 0) + raceCards.length);
@@ -1031,7 +1043,8 @@ function fillPredictInvite(card, nowMs = Date.now()) {
 function fillPredictOffseason(card) {
   const rep = state.reports.eliteserien || Object.values(state.reports)[0];
   const season = rep?.league?.season;
-  if (!season) return false;
+  // A past season's page: the one after it is long played, nothing to tip.
+  if (!season || season < Number(rep.league.current_season)) return false;
   const nextSeason = season + 1;
   const hasNext = Boolean((rep.league.seasons || []).map(Number).includes(nextSeason));
   card.classList.add('overview-predict--invite');
@@ -1175,7 +1188,7 @@ function overviewPredict() {
 }
 
 function overviewNextSeason(report) {
-  if (!report?.league) return null;
+  if (!report?.league || state.asof) return null; // a rewound page is about that day
   const season = Number(report.league.season);
   const current = Number(report.league.current_season);
   if (season !== current) return null;
@@ -1215,7 +1228,43 @@ function overviewNextSeason(report) {
   actions.append(viewBtn, tipBtn);
   body.appendChild(actions);
   card.append(head, body);
+  const side = el('div', 'overview-next-season__side');
+  card.appendChild(side);
+  nextSeasonReport(nextSeason).then((next) => {
+    if (next) fillNextFavourites(side, next);
+    else side.remove(); // the card stands without them
+  });
   return card;
+}
+
+/* Next season's Eliteserien report, read once for the card's favourites; null when it cannot be read. */
+const nextSeasonReports = new Map();
+function nextSeasonReport(season) {
+  if (!nextSeasonReports.has(season)) {
+    nextSeasonReports.set(season, fetch(reportUrl(season))
+      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`server returned ${response.status}`))))
+      .then((reports) => applyShortNames(reports).eliteserien || null)
+      .catch(() => { nextSeasonReports.delete(season); return null; }));
+  }
+  return nextSeasonReports.get(season);
+}
+
+/* The clubs the model gives the best chance of next season's title, as a race's rows. */
+function fillNextFavourites(side, next) {
+  const { band, ranked } = overviewTitleRace(next);
+  side.style.setProperty('--band-color', bandColor(band, next.table.length));
+  const list = el('ol', 'overview-race__list');
+  for (const { row, chance } of ranked.slice(0, OVERVIEW_RACE_CLUBS)) {
+    const item = el('li', 'overview-race__club');
+    const value = el('span', 'overview-race__value');
+    value.append(el('b', 'overview-race__figure', pct(chance, chance < 0.1 ? 1 : 0)));
+    const bar = el('span', 'overview-race__bar');
+    bar.style.setProperty('--p', `${Math.round(chance * 100)}%`);
+    bar.setAttribute('aria-hidden', 'true');
+    item.append(clubButton(row, 'overview-race__name'), value, bar);
+    list.appendChild(item);
+  }
+  side.replaceChildren(el('span', 'overview-next-season__label', t('overview.nextSeason.favourites')), list);
 }
 
 function renderOverview() {
@@ -1228,7 +1277,8 @@ function renderOverview() {
   if (activeReport) {
     const head = el('div', 'overview__intro');
     const topHead = el('div', 'overview__top-head');
-    topHead.appendChild(overviewTopBar(activeReport));
+    const topBar = overviewTopBar(activeReport);
+    if (topBar) topHead.appendChild(topBar);
     const lead = overviewEditorialLead(activeReport);
     if (lead) topHead.appendChild(lead);
     head.appendChild(topHead);
@@ -1265,8 +1315,10 @@ function renderOverview() {
       blocks.push(banner);
     }
   }
-  const predict = overviewPredict();
   const nextCard = activeReport ? overviewNextSeason(activeReport) : null;
+  let predict = overviewPredict();
+  // The next-season card has the table game's button: the invite to it would say the same again.
+  if (nextCard && predict?.dataset.state === 'offseason') predict = null;
   const returningPlayer = hasPredictSession();
   if (returningPlayer && (predict || nextCard)) {
     if (predict && nextCard) {
@@ -1390,7 +1442,9 @@ function renderToolLinks(report) {
     }
     const whatIf = foot.querySelector('[data-open-tool="whatif"]');
     if (whatIf) whatIf.hidden = !open;
-    foot.hidden = ![...foot.querySelectorAll('.overview-tool')].some((tool) => !tool.hidden);
+    const shown = [...foot.querySelectorAll('.overview-tool')].filter((tool) => !tool.hidden).length;
+    foot.dataset.count = String(shown);
+    foot.hidden = !shown;
   }
 }
 
@@ -1408,5 +1462,5 @@ function overviewExploreButton() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { predictInviteRound };
+  module.exports = { predictInviteRound, overviewOutcomes };
 }

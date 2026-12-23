@@ -516,6 +516,12 @@ function rivalry(a, b) {
   return RIVALRY.get(`${x}|${y}`) || 0;
 }
 
+/* A season none of whose matches is played: its table is in alphabetical
+   order, so `row.position` is no place and must not be shown as one. */
+function isPreseason(report) {
+  return Boolean(report?.table?.length) && report.table.every((row) => row.played === 0);
+}
+
 /* True for a derby, false for a rivalry or no pairing. */
 function isDerby(a, b) {
   const [x, y] = [String(a), String(b)].sort();
@@ -529,7 +535,7 @@ if (typeof module !== 'undefined') {
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,
-    RIVALRY, rivalry, isDerby,
+    RIVALRY, rivalry, isDerby, isPreseason,
     FAV_CLUB_KEY, getFavoriteClub, setFavoriteClub, isFavoriteClub,
   };
 }

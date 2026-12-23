@@ -98,7 +98,8 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
 
 .status__retry {
   appearance: none;
-  margin-left: 0.5rem;
+  display: block;
+  margin: 0.75rem auto 0;
   font: inherit;
   font-weight: 600;
   color: var(--ink);

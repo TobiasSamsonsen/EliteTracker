@@ -534,7 +534,7 @@ function renderWhatIf(report, body) {
     // A change as a small signed figure; a blank line holds its place when it rounds to nothing.
     const delta = (value, digits, better) => {
       const shown = Math.round(value * 10 ** digits) / 10 ** digits;
-      return shown ? el('span', `whatif-delta whatif-delta--${better ? 'good' : 'bad'}`, signed(value, digits)) : el('span', 'whatif-delta', ' ');
+      return shown ? el('span', `whatif-delta whatif-delta--${better ? 'good' : 'bad'}`, signed(value, digits)) : el('span', 'whatif-delta', '');
     };
     const order = [...rows].sort((a, b) => b.pointsAfter - a.pointsAfter || a.row.team.localeCompare(b.row.team));
     for (const entry of order) {
@@ -769,7 +769,7 @@ function renderWhatIf(report, body) {
     state.whatIfWeek = index;
     const go = (week) => () => { state.whatIfWeek = week; paintMatches(); };
     list.appendChild(pageNav(
-      t('matches.approxRound', { n: weeks[index] }) + (index === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
+      timelineRoundLabel(byWeek.get(weeks[index]), weeks[index]) + (index === current && firstUpcoming ? ` · ${t('matches.currentRound')}` : ''),
       index > 0 ? go(index - 1) : null,
       index < weeks.length - 1 ? go(index + 1) : null,
     ));

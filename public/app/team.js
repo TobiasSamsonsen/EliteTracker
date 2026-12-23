@@ -155,7 +155,8 @@ function renderTeamView(report) {
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
       safeRender(() => renderTeamKeyPlayers(teamId, report, colSide), 'keyPlayers');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
-      safeRender(() => renderTeamPositions(career, colSide), 'positions');
+      // Before the first match the main column has no results or style: the places fill it.
+      safeRender(() => renderTeamPositions(career, isPreseason(report) ? colMain : colSide), 'positions');
       safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
     } else if (state.teamTab === 'forecast') {
       const forecast = el('div', 'team-forecast');
@@ -407,7 +408,7 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
   if (live) {
     links.push({
       id: 'whatif',
-      label: t('team.hub.whatif'),
+      label: t(isPreseason(report) ? 'team.hub.whatifSeason' : 'team.hub.whatif'),
       short: t('explore.whatif.short'),
       go: (event) => openTool('whatif', event?.currentTarget),
     });
@@ -1120,7 +1121,7 @@ function renderTeamSquad(teamId, report, container) {
       ? squad.rows.map((r) => ({ name: r.player?.name || r.name, shirt: r.shirt ?? roles.get(r.player?.id)?.shirt ?? null, line: r.line, injury: r.injury, player: r.player }))
       : current.filter((p) => String(p.team_id) === String(teamId) && p.mins > 0)
         .map((p) => ({ name: p.name, shirt: roles.get(p.id)?.shirt ?? null, line: p.is_gk ? 'gk' : roles.get(p.id)?.pos || 'mid', injury: null, player: p }));
-    if (!entries.length && !sides.length) { wrap.replaceChildren(el('p', 'explore-empty', t('players.unavailable'))); return; }
+    if (!entries.length && !sides.length) { wrap.replaceChildren(isPreseason(report) ? unplayedSeason(report) : el('p', 'explore-empty', t('players.unavailable'))); return; }
     const byId = new Map(players.map((p) => [p.id, p]));
     const club = typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '';
     const open = (pid) => { const p = byId.get(pid); if (p) openPlayerSeasonModal(p, players, { clubName: club }); };
@@ -1448,7 +1449,9 @@ function renderTeamGlance(teamId, report, container) {
   const section = el('div', 'team-section team-glance');
   if (next) {
     const card = el('div', 'team-card');
-    card.appendChild(el('div', 'label', t('team.nextMatch')));
+    // A phone shows the first of the three (team.css).
+    const several = upcoming.length > 1 && !window.matchMedia('(max-width: 760px)').matches;
+    card.appendChild(el('div', 'label', t(several ? 'team.nextMatches' : 'team.nextMatch')));
     const list = el('div', 'team-matches');
     const changes = buildRatingChanges(state.careers);
     upcoming.forEach((fixture, i) => {
@@ -1468,7 +1471,7 @@ function renderTeamGlance(teamId, report, container) {
     section.appendChild(card);
   }
   if (last.length) {
-    const card = el('div', 'team-card');
+    const card = el('div', 'team-card team-card--last');
     card.appendChild(el('div', 'label', t('team.lastFive', { n: last.length })));
     const chips = el('div', 'team-last');
     for (const match of last) {
@@ -1590,7 +1593,7 @@ function renderTeamPositions(career, container) {
   const high = Math.max(...ranks);
   const span = Math.max(high - low, 3);
   const W = 340;
-  const gutter = 44; // the left, where the divisions are named
+  const gutter = 56; // the left, where the divisions are named
   const edge = 20;
   const top = 16;
   const bottom = 26;
@@ -1852,11 +1855,13 @@ function renderTeamStakes(card, report, teamId) {
   const box = el('div', 'team-stakes');
   const count = (report.table || []).length || 16;
   const section = (label, items) => {
-    box.appendChild(el('div', 'label', label));
-    if (!box.querySelector('.legend')) box.appendChild(stakeLegend());
+    const part = el('div', 'team-stakes__part');
+    part.appendChild(el('div', 'label', label));
+    if (!box.querySelector('.legend') && !('pair' in box.dataset)) part.appendChild(stakeLegend());
     const list = el('ul', 'team-stakes__list');
     for (const entry of items) list.appendChild(stakeRow(entry, report, count));
-    box.appendChild(list);
+    part.appendChild(list);
+    box.appendChild(part);
   };
   // The fixture list below marks every decisive match with its dot, so this
   // list keeps the few that swing a race most, in date order.
@@ -1867,8 +1872,11 @@ function renderTeamStakes(card, report, teamId) {
   const shown = entries.length > limit
     ? [...entries].sort((a, b) => swing(b) - swing(a)).slice(0, limit).sort(byDate)
     : [...entries].sort(byDate);
+  if (next && shown.length === 1) box.dataset.pair = '';
   if (next) section(t('stake.next', { date: formatDate(next.date) }), [next]);
   if (shown.length) section(t('stake.title'), shown);
+  // Two side by side share one legend, under both.
+  if ('pair' in box.dataset) box.appendChild(stakeLegend());
   if (shown.length < entries.length) box.appendChild(el('p', 'team-stakes__more', t('stake.more', { n: entries.length - shown.length })));
   card.appendChild(box);
 }
@@ -2795,8 +2803,8 @@ function renderTeamResults(teamId, teamName, report, container) {
     body.appendChild(paginator(page, totalPages, (p) => { state.teamResultsPage = p; state.teamResultsOpen = true; renderTeamView(report); }, true));
   }
   section.appendChild(body);
-  // The last five are already above as chips: on a phone the full list waits
-  // behind a button, unless it was open (or paged) a moment ago.
+  // The last five are already above as chips: a phone shows the latest three rows
+  // and keeps the rest behind a button, unless it was open (or paged) a moment ago.
   if (window.matchMedia('(max-width: 760px)').matches) {
     const open = !!state.teamResultsOpen;
     body.classList.toggle('is-preview', !open);

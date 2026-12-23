@@ -615,7 +615,8 @@ table.standings td.form .form__chips { justify-content: center; }
     box-shadow: inset 0 -1px 0 var(--rule);
   }
   #standings th:last-child,
-  #standings td:last-child { padding-right: 0.75rem; }
+  #standings td:last-child,
+  #standings .form { padding-right: 0.75rem; }
 }
 table.standings .club { text-align: left; width: 100%; font-weight: 600; }
 table.standings .pos { text-align: center; width: 2.6rem; color: var(--ink-muted); }
@@ -2122,7 +2123,7 @@ body[data-view="compare"] .hero { display: none; }
 }
 a.compare-cards__reflink:hover { color: var(--accent-ink); }
 .compare-cards__refrate { color: var(--ink-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.compare-h2h__nav:not(:empty) { margin-bottom: var(--space-2); }
+.compare-h2h__nav:not(:empty) { margin-top: var(--space-2); }
 .match-links.compare-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 .compare-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

@@ -129,9 +129,15 @@ function applyShortNames(reports) {
         match.away = shortName(match.away);
       }
     }
-    for (const stake of report.high_stakes || []) {
-      stake.team = shortName(stake.team);
-      stake.opponent = shortName(stake.opponent);
+    for (const list of [report.high_stakes, report.next_stakes]) {
+      for (const stake of list || []) {
+        stake.team = shortName(stake.team);
+        stake.opponent = shortName(stake.opponent);
+      }
+    }
+    for (const match of report.rival_watch || []) {
+      match.home = shortName(match.home);
+      match.away = shortName(match.away);
     }
     for (const team of report.history?.teams || []) team.team = shortName(team.team);
     for (const [id, name] of Object.entries(report.relegation_playoff?.teams || {})) report.relegation_playoff.teams[id] = shortName(name);
@@ -140,7 +146,11 @@ function applyShortNames(reports) {
 }
 
 function applyShortNamesToCareers(careers) {
-  for (const team of careers?.teams || []) team.team = shortName(team.team);
+  for (const team of careers?.teams || []) {
+    team.team = shortName(team.team);
+    // Next season is in the file before its first match, with an alphabetical place: no history yet.
+    team.seasons = (team.seasons || []).filter((season) => season.played !== 0);
+  }
   return careers;
 }
 
@@ -990,6 +1000,8 @@ function render() {
   // the season mountain to a phone's screen.
   document.body.dataset.view = state.activeView;
   document.body.dataset.viz = state.activeView === 'explore' ? state.exploreItem || '' : '';
+  // The mountain fills the screen with chrome of its own; before the season it is an ordinary page.
+  if (state.exploreItem === 'mountain' && exploreUnplayed()) document.body.dataset.viz = 'unplayed';
   // The hero just set the model badge beside the wordmark, which can take
   // room from the tabs.
   fitViews();
@@ -2013,6 +2025,22 @@ function applyViewParameter() {
   }
 }
 
+/* Before a season's first match the table opens on the prediction, not on
+   alphabetical zeros; a season under way puts back the table that replaced. */
+let tableOpenedOnPrediction = false;
+function openTableForSeason(report) {
+  if (isPreseason(report)) {
+    if (state.tableView !== 'current') return;
+    tableOpenedOnPrediction = true;
+    state.tableView = 'prediction';
+  } else {
+    if (tableOpenedOnPrediction && state.tableView === 'prediction') state.tableView = 'current';
+    else if (!tableOpenedOnPrediction) return;
+    tableOpenedOnPrediction = false;
+  }
+  state.sort = DEFAULT_SORT[state.tableView];
+}
+
 /* Older seasons exist as static files (or are built on the live server the
    first time they are asked for), so this can take a moment. Say so rather
    than appearing to hang. */
@@ -2045,12 +2073,7 @@ async function loadSeason(season) {
       const fallback = Object.keys(reports)[0];
       if (fallback) state.league = fallback;
     }
-    // Pre-season (0 matches played): open Table on Prognose (expected points) rather than alphabetical zeros.
-    const activeRep = reports[state.league];
-    if (activeRep?.table?.length && activeRep.table.every((r) => r.played === 0) && state.tableView === 'current') {
-      state.tableView = 'prediction';
-      state.sort = DEFAULT_SORT.prediction;
-    }
+    openTableForSeason(reports[state.league]);
     // Only now: a failed load leaves the old (possibly rewound) page up, and
     // state.asof must keep describing it.
     state.asof = requestedAsof = null;
@@ -2126,6 +2149,7 @@ async function boot() {
     const params = pageParams();
     for (const r of Object.values(state.reports)) for (const row of r.table) routeClubs.add(clubSlug(row.team));
     applyLeagueParameter();
+    openTableForSeason(state.reports[state.league]);
     applySortParameter();
     applyViewParameter();
     // A club link can name a club only careers.json knows (one from another

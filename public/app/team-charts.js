@@ -217,8 +217,12 @@ function renderSeasonBySeason(career, teamId, container, currentReport) {
     (s) => String(s.season) === String(stored.season) && s.league === stored.league
   );
   if (stored && !storedOk) state.activeSeasonShape = null;
-  const initialSeason = storedOk ? stored.season : currentReport.league.season;
-  const initialLeague = storedOk ? stored.league : currentReport.league.slug;
+  // A season with no match played has no shape: the club's last played one opens instead.
+  const { season: shownSeason, slug: shownLeague } = currentReport.league;
+  const onShow = career.seasons.some((s) => String(s.season) === String(shownSeason) && s.league === shownLeague);
+  const last = seasonsDesc[0];
+  const initialSeason = storedOk ? stored.season : onShow ? shownSeason : last.season;
+  const initialLeague = storedOk ? stored.league : onShow ? shownLeague : last.league;
 
   // Open on the page holding the season on show; paging later never re-checks.
   const activeIdx = seasonsDesc.findIndex(
@@ -392,7 +396,7 @@ function renderSeasonShapeInContainer(season, league, teamId, container, current
     if (request !== shapeRequest || !container.isConnected) return;
     const team = report?.history?.teams?.find((t) => String(t.team_id) === String(teamId));
     container.classList.remove('team-shape--loading');
-    if (!team) { container.replaceChildren(el('div', '', t('team.noShape'))); return; }
+    if (!team?.positions?.length) { container.replaceChildren(el('div', '', t('team.noShape'))); return; }
     const chart = svgEl('svg', { class: 'chart', role: 'img' });
     chart.setAttribute('aria-label', t('team.seasonShapeYear', { year: season }));
     drawTeamShape(report, team, chart, container.clientWidth);
@@ -447,7 +451,7 @@ function drawTeamChart(career) {
   const box = chart.getBoundingClientRect().width || 940;
   const narrow = box < SHAPE_NARROW;
   lastTeamChart = { career, chart, narrow };
-  const width = narrow ? Math.round(box) : 940;
+  const width = narrow ? Math.max(280, Math.round(box)) : 940;
   const height = narrow ? 220 : 260;
   const pad = narrow ? { top: 14, right: 8, bottom: 36, left: 36 } : { top: 14, right: 16, bottom: 38, left: 46 };
   const plotWidth = width - pad.left - pad.right;
@@ -584,7 +588,7 @@ function drawTeamShape(report, team, chart, boxWidth) {
   const box = boxWidth || 900;
   const narrow = box < SHAPE_NARROW;
   const compact = box < SHAPE_COMPACT;
-  const width = narrow ? Math.round(box) : 900;
+  const width = narrow ? Math.max(280, Math.round(box)) : 900;
   // A phone's plot has the box's whole width now, so it needs less height to read.
   const height = compact ? 270 : 310;
   // The desktop gutter (40/12 of 900) is a sixth of a phone's 340px box. The
