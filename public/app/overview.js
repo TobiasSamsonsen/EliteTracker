@@ -11,10 +11,16 @@
    button stretched over it), and a club in it opens the club. One button into
    the Explore tools closes the page. */
 const OVERVIEW_DIVISIONS = ['eliteserien', 'obosligaen'];
-const OVERVIEW_TOOL_ORDER = ['review', 'whatif', 'points', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+/* The Explore tools the page leads on to, five that say something at that point of the season. */
+const OVERVIEW_TOOLS = {
+  before: ['whatif', 'points', 'attack', 'runin', 'best'],
+  live: ['whatif', 'points', 'races', 'luck', 'runin'],
+  done: ['luck', 'races', 'best', 'attack', 'mountain'],
+};
 const OVERVIEW_RACE_CLUBS = 4;
-const OVERVIEW_DONE_CLUBS = 6;
-const OVERVIEW_TOP_ROWS = 4;
+/* The table's rows a phone shows: this many from the top and from the bottom, and the followed club. */
+const OVERVIEW_TABLE_TOP = 6;
+const OVERVIEW_TABLE_FOOT = 3;
 /* A result elsewhere is worth a line on the followed club's card from this much of a chance up. */
 const MINE_NOTICE = 0.03;
 const OVERVIEW_TITLE_CLUBS = 5;
@@ -176,29 +182,80 @@ function placeBadge(report, position) {
   return place;
 }
 
-/* A finished division's champion, in the title race's row: the club and its
-   points in display type, the next places smaller under it. Opens the final
-   table. */
-function overviewChampionCard(report) {
-  const rows = [...report.table].sort((a, b) => a.position - b.position);
-  const [first] = rows;
+/* A finished season on one card: the champion with its points and how far ahead it finished, who went
+   down and who came up (`overviewOutcomes`, a play-off still open with its chances), and the way into
+   the season review where there is one. Opens the final table. */
+function overviewSeasonCard(report) {
+  const { slug, name, season } = report.league;
+  const [first, second] = [...report.table].sort((a, b) => a.position - b.position);
   if (!first) return null;
-  const band = report.league.bands.find((b) => b.tone === 'champion') || { label: 'Champions', first: 1, last: 1, tone: 'champion' };
-  const card = el('div', 'overview-card overview-title overview-champion');
-  card.style.setProperty('--band-color', bandColor(band, report.table.length));
-  card.appendChild(overviewCardHead(t('band.Champions'), t('overview.tableFinal'), () => openDivisionView(report.league.slug, 'table', 'current')));
-  const lead = el('div', 'overview-champion__lead');
-  lead.append(clubButton(first, 'overview-champion__club'), el('b', 'overview-champion__points', t('overview.pointsShort', { n: num(first.points) })));
+  const card = el('div', 'overview-card overview-season');
+  const tint = typeof clubAccent === 'function' ? clubAccent(first.team_id) : null;
+  if (tint) card.style.setProperty('--leader-tint', tint);
+  card.appendChild(overviewCardHead(`${name} ${season}`, t('overview.finished'), () => openDivisionView(slug, 'table', 'current')));
+
+  const lead = el('div', 'overview-season__lead');
+  const gap = second ? first.points - second.points : 0;
+  const words = el('div', 'overview-season__words');
+  words.append(clubButton(first, 'overview-season__club'),
+    el('span', 'overview-season__sub', !second ? t('band.Champions')
+      : t(gap > 0 ? 'overview.season.ahead' : 'overview.season.level', { n: num(gap), team: second.team })));
+  lead.append(words, el('b', 'overview-season__points', t('overview.pointsShort', { n: num(first.points) })));
   card.appendChild(lead);
-  const rest = el('ol', 'overview-champion__rest');
-  for (const row of rows.slice(1, OVERVIEW_TOP_ROWS)) {
-    const item = el('li', 'overview-top__row');
-    item.append(placeBadge(report, row.position), clubButton(row, 'overview-race__name'),
-      el('b', 'overview-top__points', t('overview.pointsShort', { n: num(row.points) })));
-    rest.appendChild(item);
+
+  const fates = el('dl', 'overview-season__fates');
+  const fate = (label, band, clubs) => {
+    if (!clubs.length) return;
+    const term = el('dt', '', label);
+    term.style.setProperty('--strip', bandColor(band, report.table.length));
+    const list = el('dd');
+    for (const { row, chance } of clubs) {
+      const club = clubButton(row, 'overview-race__name');
+      if (chance < 0.999) club.append(el('span', 'overview-season__chance', pct(chance, 0)));
+      list.appendChild(club);
+    }
+    fates.append(term, list);
+  };
+  // A past season's play-off is long decided, though its report still has only the chances: not told as open.
+  const open = Number(season) >= Number(report.league.current_season);
+  for (const { band, ranked } of overviewOutcomes(report)) {
+    const down = band.tone === 'relegation';
+    fate(t(down ? 'overview.relegated' : 'overview.promoted'), band, ranked.filter(({ chance }) => chance >= 0.999));
+    if (open) fate(t('overview.inPlayoff'), band, ranked.filter(({ chance }) => chance < 0.999));
   }
-  if (rest.children.length) card.appendChild(rest);
+  if (fates.children.length) card.appendChild(fates);
+
+  if (hasSeasonReview(report)) {
+    const actions = el('div', 'overview-season__actions');
+    const go = (teamId) => () => { state.reviewTeam = teamId; openTool('review'); };
+    const all = el('button', 'overview-predict__cta');
+    all.type = 'button';
+    all.append(el('span', '', t('overview.season.review')), overviewArrow());
+    all.addEventListener('click', go(null));
+    actions.appendChild(all);
+    const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+    const mine = favId && report.table.find((row) => String(row.team_id) === String(favId));
+    if (mine) {
+      const own = el('button', 'overview-next-season__secondary', t('overview.season.club', { team: mine.team, season }));
+      own.type = 'button';
+      own.addEventListener('click', go(String(favId)));
+      actions.appendChild(own);
+    }
+    card.appendChild(actions);
+  }
   return card;
+}
+
+/* The season review is drawn up for 2026 only, from the season's last weeks on. */
+function hasSeasonReview(report) {
+  return Number(report.league?.season) === 2026 && (report.model?.matches_remaining ?? 99) <= 16;
+}
+
+/* The arrow in a filled button. */
+function overviewArrow() {
+  const arrow = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  arrow.append(svgEl('path', { d: 'M3 8h10M9 4l4 4-4 4' }));
+  return arrow;
 }
 
 /* A finished division's outcomes, as races: promotion (OBOS-ligaen) and
@@ -228,48 +285,46 @@ function overviewComingUp() {
     .map((entry) => ({ ...entry, report: obos }));
 }
 
+/* A race's name on its card and what its chances count: a European place is the competition's name with
+   "qualifying" after it, relegation and promotion say when the play-off is in the figure. */
+function overviewRaceName(band, withPlayoff) {
+  const europe = /^(.+ League) qualification$/.exec(band.label);
+  if (europe) return [europe[1], t('overview.qualifying')];
+  return [bandName(band), withPlayoff ? t('overview.playoffIncluded') : ''];
+}
+
 /* A race at a glance: a card in the band's own colour, a row per club with
    its chance large (and its move since the last round) and a bar under it. A
-   club already through is told in words once the season is over, and greyed
-   while it is still on. */
-function overviewRaceCard(report, { band, ranked }, finished) {
+   club already through is greyed. */
+function overviewRaceCard(report, { band, ranked }) {
   const slug = report.league.slug;
-  const before = finished ? null : overviewBefore(report);
-  const card = el('div', finished ? 'overview-card overview-race is-finished' : 'overview-card overview-race');
+  const before = overviewBefore(report);
+  const card = el('div', 'overview-card overview-race');
   card.style.setProperty('--band-color', bandColor(band, report.table.length));
-  const withPlayoff = ranked.some(({ row }) => bandWithPlayoff(row, band, slug));
-  const pending = finished && ranked.some(({ chance }) => chance < 0.999);
-  // Another division's clubs on this page (overviewComingUp) are told apart by its name.
-  const caption = report.league.slug !== state.league ? report.league.name : pending ? t('overview.inPlayoff') : !finished && withPlayoff ? t('overview.playoffIncluded') : '';
+  const [title, caption] = overviewRaceName(band, ranked.some(({ row }) => bandWithPlayoff(row, band, slug)));
+  if (title !== bandName(band)) card.classList.add('is-europe');
   // The card is the Races tool's (data-tool): the tool opens out of it (openTool).
   card.dataset.tool = 'races';
-  const head = overviewCardHead(bandName(band), caption, (event) => openRaceLines(slug, band, event.currentTarget));
+  const head = overviewCardHead(title, caption, (event) => openRaceLines(slug, band, event.currentTarget));
   // The race as a picture (share.js), as the title race has it.
   head.append(shareButton({
     title: () => `${bandName(band)} · ${report.league.name} ${report.league.season}`,
-    image: () => shareRace(report, { band, ranked }, finished),
+    image: () => shareRace(report, { band, ranked }),
     className: 'overview-card__share',
   }));
   card.appendChild(head);
   const list = el('ol', 'overview-race__list');
-  for (const { row, chance } of ranked.slice(0, finished ? OVERVIEW_DONE_CLUBS : OVERVIEW_RACE_CLUBS)) {
-    const done = finished && chance >= 0.999;
-    const item = el('li', done || chance >= RACE_SETTLED ? 'overview-race__club is-through' : 'overview-race__club');
+  for (const { row, chance } of ranked.slice(0, OVERVIEW_RACE_CLUBS)) {
+    const item = el('li', chance >= RACE_SETTLED ? 'overview-race__club is-through' : 'overview-race__club');
     const value = el('span', 'overview-race__value');
     const old = rowIn(before, row);
     const change = old && chanceChange(chance, bandChance(old, band, slug), { bad: band.tone === 'relegation' });
     if (change) value.append(change);
-    value.append(el('b', done ? 'overview-race__figure is-done' : 'overview-race__figure',
-      done ? t(band.tone === 'relegation' ? 'overview.relegated' : 'overview.promoted') : pct(chance, chance < 0.1 ? 1 : 0)));
-    item.append(clubButton(row, 'overview-race__name'), value);
-    if (done) item.append(el('span', 'overview-race__final', `${ordinalShort(row.position)} · ${t('overview.pointsShort', { n: num(row.points) })}`));
-    // A club already up or down needs no bar: the words say it.
-    if (!done) {
-      const bar = el('span', 'overview-race__bar');
-      bar.style.setProperty('--p', `${Math.round(chance * 100)}%`);
-      bar.setAttribute('aria-hidden', 'true');
-      item.append(bar);
-    }
+    value.append(el('b', 'overview-race__figure', pct(chance, chance < 0.1 ? 1 : 0)));
+    const bar = el('span', 'overview-race__bar');
+    bar.style.setProperty('--p', `${Math.round(chance * 100)}%`);
+    bar.setAttribute('aria-hidden', 'true');
+    item.append(clubButton(row, 'overview-race__name'), value, bar);
     list.appendChild(item);
   }
   card.dataset.count = String(list.children.length);
@@ -341,8 +396,8 @@ function overviewTitleCard(report, { band, ranked }) {
 }
 
 /* What a fixture decides, one line per club with a stake in it: its biggest
-   band (for the line's colour mark), and the sentence, its chance with a win
-   and with a defeat; the home side first. */
+   band, and its chance of that with a win and with a defeat; the home side
+   first. */
 function stakeSentences(report, fixture) {
   const best = new Map();
   for (const stake of stakesForFixture([...(report.next_stakes || []), ...(report.high_stakes || [])], fixture.match_id)) {
@@ -355,11 +410,11 @@ function stakeSentences(report, fixture) {
     return {
       band,
       teamId: String(stake.team_id),
+      team: stake.team,
       win: pct(relegation ? stake.p_unfavourable : stake.p_favourable, 0),
       loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable, 0),
       text: t('overview.stake', {
         band: bandEdgeName(band),
-        team: stake.team,
         win: pct(relegation ? stake.p_unfavourable : stake.p_favourable, 0),
         loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable, 0),
       }),
@@ -386,8 +441,8 @@ function matchSide(row, sub, className) {
    the matches view opens on), as a scoreboard: each club's crest large over
    its name, the kick-off time between them before the match and the score
    after (the loser then steps back), the odds bar under the board before it
-   and each side's chance as it stood before the match under it after; then what the match decides or did, a line per club marked in
-   its band's colour. While the week's eve loads, the live report's pick. */
+   and each side's chance as it stood before the match under it after; then what the match decides, a line per club beside its
+   crest, or what it did, marked in the band's colour. While the week's eve loads, the live report's pick. */
 function overviewMatch(report, week = null, { onOpen } = {}) {
   let pick = weekMatch(report, week);
   if (week != null && pick === undefined) {
@@ -459,9 +514,15 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
   block.appendChild(body);
   if (notes.length) {
     const list = el('ul', 'overview-match__notes');
-    for (const { band, text } of notes) {
+    for (const { band, text, team, teamId } of notes) {
       const item = el('li', 'overview-match__note', text);
-      if (band) item.style.setProperty('--mark', bandColor(band, report.table.length));
+      // What is at stake for a club stands beside its crest, which names it.
+      const crest = teamId ? teamLogo(teamId, team, true) : null;
+      if (crest) {
+        crest.alt = team;
+        item.classList.add('has-crest');
+        item.prepend(crest);
+      } else if (band) item.style.setProperty('--mark', bandColor(band, report.table.length));
       list.appendChild(item);
     }
     block.appendChild(list);
@@ -469,8 +530,7 @@ function overviewMatch(report, week = null, { onOpen } = {}) {
   return block;
 }
 
-/* The climber and the faller over the last five matches, each under its own
-   label, its rating change in the table's arrow (`trendArrowSVG`, the table's
+/* The climber and the faller over the last five matches, each with its rating change in the table's arrow (`trendArrowSVG`, the table's
    cuts and colours) and its rating before and after. It opens the ladder. */
 function overviewMovers(report) {
   const movers = heroMovers(report);
@@ -493,7 +553,6 @@ function overviewMovers(report) {
     value.append(arrow, el('b', 'overview-race__figure', num(Math.abs(Math.round(item.change)))));
     value.setAttribute('aria-label', signed(item.change));
     li.append(
-      el('span', 'overview-movers__label', t(item.tone === 'up' ? 'overview.climber' : 'overview.faller')),
       clubButton(item.row, 'overview-race__name'), value,
       el('span', 'overview-race__sub', t('overview.ratingFrom', { range: item.sub })));
     list.appendChild(li);
@@ -502,101 +561,84 @@ function overviewMovers(report) {
   return card;
 }
 
-/* Compact live standings snapshot for Overview: top 6 and bottom 3 clubs when
-   paired beside Match of the Week, or all clubs split across two balanced
-   columns when finished (solo full-width). Each row opens the club page. */
+/* The table: every club, one column beside the match of the week and two across the page once the
+   season is over. A phone, and a wide screen with no Predict card in the column beside it, keep the
+   top, the bottom and the followed club (the rest is `is-mid`, hidden in CSS, with a gap row where
+   clubs are left out). Before the first match it is the order the
+   model expects. Each row opens the club page. */
 function overviewStandingsCard(report, { full = false } = {}) {
   const slug = report.league.slug;
   const live = report.model.matches_remaining > 0;
-  const preseason = live && report.table.length > 0 && report.table.every((r) => r.played === 0);
+  const preseason = isPreseason(report);
   const rows = preseason
     ? [...report.table].sort((a, b) => (b.expected_points ?? 0) - (a.expected_points ?? 0) || b.rating - a.rating)
     : [...report.table].sort((a, b) => a.position - b.position);
   if (!rows.length) return null;
-  const targetTableView = preseason ? 'prediction' : undefined;
   const card = el('div', 'overview-card overview-standings');
-  const caption = full ? t('overview.tableFinal')
-    : preseason ? t('overview.standingsPreseason')
-    : live ? t('overview.standingsCaption') : t('overview.tableFinal');
-  const head = overviewCardHead(t('tab.table'), caption, () => openDivisionView(slug, 'table', targetTableView));
+  const open = () => openDivisionView(slug, 'table', preseason ? 'prediction' : undefined);
+  const caption = preseason ? t('overview.standingsPreseason') : live ? '' : t('overview.tableFinal');
+  const head = overviewCardHead(t('tab.table'), caption, open);
   const fullBtn = setArrowLabel(el('button', 'overview-card__action'), t('overview.fullTable'), 14);
   fullBtn.type = 'button';
-  fullBtn.addEventListener('click', () => openDivisionView(slug, 'table', targetTableView));
+  fullBtn.addEventListener('click', open);
   head.append(fullBtn);
   card.appendChild(head);
 
-  const buildTable = (list) => {
-    const table = el('table', `overview-standings__table${preseason ? ' is-preseason' : ''}`);
+  // The three figures after the club: the label, then the row's value.
+  const muted = 'overview-standings__muted';
+  const strong = 'overview-standings__pts';
+  const expected = (row) => (row.expected_points != null ? num(row.expected_points, 0) : '–');
+  const columns = preseason
+    ? [['table.col.ratingShort', (row) => num(Math.round(row.rating)), muted], ['th.expected_pointsShort', expected, strong]]
+    : [['th.played', (row) => num(row.played), muted], ['th.points', (row) => num(row.points), strong],
+      live ? ['th.expected_pointsShort', expected, muted] : ['th.goal_difference', (row) => signed(row.goal_difference), muted]];
+  const foot = rows.length - OVERVIEW_TABLE_FOOT;
+  const isFav = (row) => typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id);
+  const favAt = rows.findIndex(isFav);
+  // Where a phone's gap goes: before the followed club's row, after it, or both.
+  const gaps = favAt >= OVERVIEW_TABLE_TOP && favAt < foot
+    ? [favAt > OVERVIEW_TABLE_TOP ? OVERVIEW_TABLE_TOP : -1, favAt < foot - 1 ? foot : -1]
+    : foot > OVERVIEW_TABLE_TOP ? [foot] : [];
+  const buildTable = (from, to) => {
+    const table = el('table', 'overview-standings__table');
+    // Widths on the columns: a phone hides the second half's head, and its first row may be a gap.
+    const widths = el('colgroup');
+    widths.append(el('col', 'overview-standings__pos'), el('col'), ...columns.map(() => el('col', 'overview-standings__num')));
     const thead = el('thead');
-    const hr = el('tr');
-    if (preseason) {
-      hr.append(
-        el('th', 'overview-standings__pos', '#'),
-        el('th', 'overview-standings__club', t('table.col.club')),
-        el('th', 'overview-standings__num', t('table.col.ratingShort')),
-        el('th', 'overview-standings__num', t('th.expected_pointsShort')),
-        el('th', 'overview-standings__num', slug === 'obosligaen' ? t('th.up.obos') : t('th.up.es')),
-      );
-    } else {
-      hr.append(
-        el('th', 'overview-standings__pos', '#'),
-        el('th', 'overview-standings__club', t('table.col.club')),
-        el('th', 'overview-standings__num', t('th.played')),
-        el('th', 'overview-standings__num', t('th.points')),
-        el('th', 'overview-standings__num', live ? t('th.expected_pointsShort') : t('th.goal_difference')),
-      );
-    }
-    thead.appendChild(hr);
-    table.appendChild(thead);
-
+    const labels = el('tr');
+    labels.append(el('th', 'overview-standings__pos', '#'), el('th', 'overview-standings__club', t('table.col.club')),
+      ...columns.map(([label]) => el('th', 'overview-standings__num', t(label))));
+    thead.appendChild(labels);
     const tbody = el('tbody');
-    const topBand = report.league.bands.find((b) => b.tone === 'top');
-    for (const row of list) {
-      if (!row) {
+    rows.slice(from, to).forEach((row, k) => {
+      const index = from + k;
+      if (gaps.includes(index)) {
         const gap = el('tr', 'overview-standings__gap');
-        const td = el('td', '', '···');
-        td.colSpan = 5;
-        gap.appendChild(td);
+        gap.setAttribute('aria-hidden', 'true');
+        const dots = el('td', '', '···');
+        dots.colSpan = columns.length + 2;
+        gap.appendChild(dots);
         tbody.appendChild(gap);
-        continue;
       }
       const tr = el('tr', 'overview-standings__row');
-      const rank = preseason ? rows.indexOf(row) + 1 : row.position;
-      const posCell = el('td', 'overview-standings__pos');
-      posCell.appendChild(placeBadge(report, rank));
-      const clubCell = el('td', 'overview-standings__club');
-      clubCell.appendChild(clubButton(row, 'overview-race__name'));
-      if (preseason) {
-        const ratingCell = el('td', 'overview-standings__num overview-standings__muted', num(Math.round(row.rating)));
-        const xpCell = el('td', 'overview-standings__num overview-standings__pts', num(row.expected_points, 0));
-        const upChance = slug === 'obosligaen' && topBand ? bandChance(row, topBand, slug) : (row.position_probabilities?.[0] ?? 0);
-        const upCell = el('td', 'overview-standings__num overview-standings__muted', upChance >= 0.005 ? pct(upChance, upChance < 0.1 ? 1 : 0) : '–');
-        tr.append(posCell, clubCell, ratingCell, xpCell, upCell);
-      } else {
-        const playedCell = el('td', 'overview-standings__num overview-standings__muted', num(row.played));
-        const ptsCell = el('td', 'overview-standings__num overview-standings__pts', num(row.points));
-        const extraVal = live && row.expected_points != null
-          ? num(row.expected_points, 0)
-          : signed(row.goal_difference);
-        const extraCell = el('td', 'overview-standings__num overview-standings__muted', extraVal);
-        tr.append(posCell, clubCell, playedCell, ptsCell, extraCell);
-      }
+      if (isFav(row)) tr.classList.add('is-fav');
+      else if (index >= OVERVIEW_TABLE_TOP && index < foot) tr.classList.add('is-mid');
+      const place = el('td', 'overview-standings__pos');
+      place.appendChild(placeBadge(report, preseason ? index + 1 : row.position));
+      const club = el('td', 'overview-standings__club');
+      club.appendChild(clubButton(row, 'overview-race__name'));
+      tr.append(place, club, ...columns.map(([, value, tone]) => el('td', `overview-standings__num ${tone}`, value(row))));
       tbody.appendChild(tr);
-    }
-    table.appendChild(tbody);
+    });
+    table.append(widths, thead, tbody);
     return table;
   };
-
   if (full && rows.length > 8) {
-    const mid = Math.ceil(rows.length / 2);
+    const half = Math.ceil(rows.length / 2);
     const cols = el('div', 'overview-standings__cols');
-    cols.append(buildTable(rows.slice(0, mid)), buildTable(rows.slice(mid)));
+    cols.append(buildTable(0, half), buildTable(half, rows.length));
     card.appendChild(cols);
-  } else {
-    const split = rows.length > 9;
-    const shown = split ? [...rows.slice(0, 6), null, ...rows.slice(-3)] : rows;
-    card.appendChild(buildTable(shown));
-  }
+  } else card.appendChild(buildTable(0, rows.length));
   return card;
 }
 
@@ -642,7 +684,7 @@ function overviewTopBar(activeReport) {
   return bar;
 }
 
-/* The club the reader follows, first on the page: where it stands and what the last round did to its
+/* The club the reader follows, first under the division switch: where it stands and what the last round did to its
    season (clubAnswer), its next match, and the results elsewhere in the coming round that would help it
    most (`round_watch`). A finished season gives way to what the model expects of the next one. Null
    without a club, or in a season it does not play in these divisions. */
@@ -745,8 +787,8 @@ function fillMyClubNext(node, favId, report) {
   });
 }
 
-/* Quick-pick alphabetical club crest strip at the top of Overview for all
-   visitors: 1-click shortcut directly to every club page in the active division. */
+/* The division's clubs as a strip of crests, alphabetical, at the top of a club
+   page: one press to any other club's. */
 function overviewClubStrip(report, { activeTeamId = null } = {}) {
   if (!report?.table?.length) return null;
   const nav = el('nav', 'overview-clubs');
@@ -787,105 +829,65 @@ function overviewClubStrip(report, { activeTeamId = null } = {}) {
   return nav;
 }
 
-function overviewDivision(report) {
-  const live = report.model.matches_remaining > 0;
+/* A division under way: the sentence on it, the title race beside the other open races, then the table
+   beside Predict (a player's own round first, the invite last), the match of the week and the movers. */
+function overviewDivision(report, predict = null) {
   const group = el('div', 'overview__division');
+  const said = answerNode(overviewAnswer(report, overviewBefore(report)), 'overview__lead');
+  if (said) group.appendChild(said);
 
-  // Row 1: Title race (or Champion) paired directly beside the other open races
-  // in one balanced bento row (eliminating the 600px dead void in Gullkampen).
-  const lead = live ? overviewTitleCard(report, overviewTitleRace(report)) : overviewChampionCard(report);
-  const races = live ? overviewRaces(report) : overviewOutcomes(report);
-  const topCards = [];
-  if (lead) topCards.push(lead);
-  const raceCards = races.map((entry) => overviewRaceCard(entry.report || report, entry, !live));
-  if (lead || raceCards.length) {
-    const row = el('div', 'overview__top-row');
-    row.dataset.count = String((lead ? 1 : 0) + raceCards.length);
-    if (lead) row.appendChild(lead);
-    if (raceCards.length) {
-      const secWrap = el('div', 'overview__secondary-races');
-      const track = el('div', 'overview__races-track');
-      for (const card of raceCards) track.appendChild(card);
-      secWrap.appendChild(track);
-      if (raceCards.length > 1) {
-        const dots = el('div', 'overview__races-dots');
-        dots.setAttribute('aria-hidden', 'true');
-        const dotEls = raceCards.map((_, i) => {
-          const d = el('span', `overview__races-dot${i === 0 ? ' is-active' : ''}`);
-          dots.appendChild(d);
-          return d;
-        });
-        track.addEventListener('scroll', () => {
-          const w = track.clientWidth || 1;
-          const idx = Math.max(0, Math.min(dotEls.length - 1, Math.round(track.scrollLeft / w)));
-          dotEls.forEach((d, i) => d.classList.toggle('is-active', i === idx));
-        }, { passive: true });
-        secWrap.appendChild(dots);
-      }
-      row.appendChild(secWrap);
+  const raceCards = overviewRaces(report).map((entry) => overviewRaceCard(report, entry));
+  const row = el('div', 'overview__top-row');
+  row.dataset.count = String(1 + raceCards.length);
+  row.appendChild(overviewTitleCard(report, overviewTitleRace(report)));
+  if (raceCards.length) {
+    const secWrap = el('div', 'overview__secondary-races');
+    const track = el('div', 'overview__races-track');
+    for (const card of raceCards) track.appendChild(card);
+    secWrap.appendChild(track);
+    if (raceCards.length > 1) {
+      const dots = el('div', 'overview__races-dots');
+      dots.setAttribute('aria-hidden', 'true');
+      const dotEls = raceCards.map((_, i) => {
+        const d = el('span', `overview__races-dot${i === 0 ? ' is-active' : ''}`);
+        dots.appendChild(d);
+        return d;
+      });
+      track.addEventListener('scroll', () => {
+        const w = track.clientWidth || 1;
+        const idx = Math.max(0, Math.min(dotEls.length - 1, Math.round(track.scrollLeft / w)));
+        dotEls.forEach((d, i) => d.classList.toggle('is-active', i === idx));
+      }, { passive: true });
+      secWrap.appendChild(dots);
     }
-    group.appendChild(row);
+    row.appendChild(secWrap);
   }
+  group.appendChild(row);
 
-  // Row 2: Standings snapshot beside Match of the Week + Movers when live
-  // (matching heights to the pixel), or full-width 2-column final table when finished.
-  const match = live ? overviewMatch(report) : null;
-  const movers = live ? overviewMovers(report) : null;
-  const hasSide = Boolean(match || movers);
-  const standings = overviewStandingsCard(report, { full: !hasSide });
-  if (standings || hasSide) {
-    const main = el('div', 'overview__main');
-    if (standings) main.appendChild(standings);
-    if (hasSide) {
-      const side = el('div', 'overview__side');
-      if (match) side.appendChild(match);
-      if (movers) side.appendChild(movers);
-      main.appendChild(side);
-    }
-    group.appendChild(main);
+  const player = hasPredictSession();
+  const beside = [player && predict, overviewMatch(report), overviewMovers(report), !player && predict].filter(Boolean);
+  const main = el('div', 'overview__main');
+  const standings = overviewStandingsCard(report, { full: !beside.length });
+  if (standings) main.appendChild(standings);
+  if (beside.length) {
+    const side = el('div', 'overview__side');
+    side.append(...beside);
+    main.appendChild(side);
   }
+  group.appendChild(main);
   return group;
 }
 
-/* A tile that leads on: its name in the accent colour, a fact from behind it
-   and an arrow. */
-function overviewTile(title, fact, go, className = '') {
-  const button = el('button', `overview-link ${className}`.trim());
-  button.type = 'button';
-  const text = el('span', 'overview-link__text');
-  text.append(el('span', 'overview-link__title', title));
-  if (fact) text.append(el('span', 'overview-link__fact', fact));
-  const arrow = el('span', 'overview-link__arrow');
-  arrow.appendChild(uiIcon('arrow-right', 15));
-  arrow.setAttribute('aria-hidden', 'true');
-  button.append(text, arrow);
-  button.addEventListener('click', go);
-  return button;
-}
-
-/* The way on from a division: its table (who tops it) and its matches (when
-   the next round starts and how many it has), two tiles across the width. */
-function overviewDivisionLinks(report, round) {
-  const slug = report.league.slug;
-  const leader = [...report.table].sort((a, b) => a.position - b.position)[0];
-  const remaining = report.model.matches_remaining;
-  const upcoming = [...(report.fixtures || [])]
-    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
-  let matchesFact = t('overview.matchesDone');
-  if (remaining > 0 && upcoming.length) {
-    const week = isoWeek(upcoming[0].date);
-    const count = upcoming.filter((fixture) => isoWeek(fixture.date) === week).length;
-    matchesFact = t(count === 1 ? 'overview.nextOne' : 'overview.next', { date: formatDate(upcoming[0].date), n: num(count) });
-  }
-  const links = el('nav', 'overview__links');
-  links.setAttribute('aria-label', report.league.name);
-  links.append(
-    overviewTile(t('tab.table'),
-      remaining === 0 ? t('overview.tableFinal')
-        : round && leader ? t('overview.tableFact', { team: leader.team, points: num(leader.points) }) : t('overview.tableFresh'),
-      () => openDivisionView(slug, 'table')),
-    overviewTile(t('tab.matches'), matchesFact, () => openDivisionView(slug, 'matches')));
-  return links;
+/* A finished division: the season on one card beside what comes next (next season's, or the table game),
+   then the final table. No sentence over them: the card says it. */
+function overviewFinished(report, beside = null) {
+  const group = el('div', 'overview__division');
+  const row = el('div', 'overview-top-row');
+  row.append(...[overviewSeasonCard(report), beside].filter(Boolean));
+  group.appendChild(row);
+  const standings = overviewStandingsCard(report, { full: true });
+  if (standings) group.appendChild(standings);
+  return group;
 }
 
 /* Predict on the Overview, for people who already play: the round last scored and the next one, with
@@ -1212,8 +1214,10 @@ function overviewPredict() {
       body.appendChild(strip);
       // What comes next between seasons: the table game, with next season's fixtures.
       const nextSeason = season.season + 1;
-      const hasNext = Boolean(state.reports?.[season.league]?.league?.seasons?.includes(nextSeason));
-      body.appendChild(el('p', 'overview-predict__sub overview-predict__next',
+      const report = state.reports?.[season.league];
+      const hasNext = (report?.league?.seasons || []).map(Number).includes(nextSeason);
+      // Once the season is over and the next is out, the card for it has the way in.
+      if (!hasNext || report.model.matches_remaining > 0) body.appendChild(el('p', 'overview-predict__sub overview-predict__next',
         t(hasNext ? 'overview.predict.offNextOpen' : 'overview.predict.offNext', { season: nextSeason })));
       card.appendChild(body);
       revealPredictCard(card);
@@ -1268,18 +1272,11 @@ function overviewNextSeason(report) {
     loadSeason(nextSeason);
   };
   const card = el('div', 'overview-card overview-race overview-next-season');
-  const head = overviewCardHead(t('overview.nextSeason.kicker'), String(nextSeason), goNext);
-  const body = el('div', 'overview-next-season__body');
-  body.append(
-    el('p', 'overview-next-season__title', t('overview.nextSeason.title', { league: targetName, season: nextSeason })),
-    el('p', 'overview-next-season__sub', t('overview.nextSeason.sub', { season: nextSeason })),
-  );
+  const side = el('div', 'overview-next-season__side');
   const actions = el('div', 'overview-next-season__actions');
   const viewBtn = el('button', 'overview-predict__cta overview-next-season__cta');
   viewBtn.type = 'button';
-  const arrow = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  arrow.append(svgEl('path', { d: 'M3 8h10M9 4l4 4-4 4' }));
-  viewBtn.append(el('span', '', t('overview.nextSeason.cta', { season: nextSeason })), arrow);
+  viewBtn.append(el('span', '', t('overview.nextSeason.cta', { season: nextSeason })), overviewArrow());
   viewBtn.addEventListener('click', (event) => {
     event.stopPropagation();
     goNext();
@@ -1292,13 +1289,12 @@ function overviewNextSeason(report) {
     openPredict('overview_next', { tab: 'table', league: targetSlug, season: nextSeason });
   });
   actions.append(viewBtn, tipBtn);
-  body.appendChild(actions);
-  card.append(head, body);
-  const side = el('div', 'overview-next-season__side');
-  card.appendChild(side);
+  card.append(overviewCardHead(`${targetName} ${nextSeason}`, t('overview.nextSeason.favourites'), goNext), side, actions);
   nextSeasonReport(nextSeason).then((next) => {
-    if (next) fillNextFavourites(side, next);
-    else side.remove(); // the card stands without them
+    if (next) return fillNextFavourites(side, next);
+    side.remove(); // the card stands without them
+    card.querySelector('.overview-card__caption')?.remove();
+    return null;
   });
   return card;
 }
@@ -1330,7 +1326,7 @@ function fillNextFavourites(side, next) {
     item.append(clubButton(row, 'overview-race__name'), value, bar);
     list.appendChild(item);
   }
-  side.replaceChildren(el('span', 'overview-next-season__label', t('overview.nextSeason.favourites')), list);
+  side.replaceChildren(list);
 }
 
 function renderOverview() {
@@ -1340,72 +1336,29 @@ function renderOverview() {
   const activeSlug = state.reports[state.league] ? state.league : OVERVIEW_DIVISIONS.find((slug) => state.reports[slug]);
   const activeReport = activeSlug ? state.reports[activeSlug] : null;
   const blocks = [];
-  if (activeReport) {
-    const head = el('div', 'overview__intro');
-    // The controls on one line where they fit, then what the page says.
-    const topHead = el('div', 'overview__top-head');
-    topHead.append(...overviewTopBar(activeReport));
-    const strip = overviewClubStrip(activeReport);
-    if (strip) topHead.appendChild(strip);
-    head.appendChild(topHead);
-    const lead = answerNode(overviewAnswer(activeReport, overviewBefore(activeReport)), 'overview__lead');
-    if (lead) head.appendChild(lead);
-    blocks.push(head);
-    const mine = overviewMyClub();
-    if (mine) blocks.push(mine);
-    if (Number(activeReport.league?.season) === 2026 && (activeReport.model?.matches_remaining ?? 99) <= 16) {
-      const banner = el('div', 'overview-review-banner');
-      const copy = el('div');
-      copy.append(
-        el('h2', 'overview-review-banner__title', t('review.banner.title', { league: activeReport.league.name, season: activeReport.league.season })),
-        el('p', 'overview-review-banner__sub', t('review.banner.sub'))
-      );
-      const acts = el('div', 'overview-review-banner__actions');
-      const openBtn = el('button', 'overview-review-banner__btn', t('review.banner.cta'));
-      openBtn.type = 'button';
-      openBtn.addEventListener('click', () => {
-        state.reviewTeam = null;
-        openTool('review');
-      });
-      acts.appendChild(openBtn);
-      const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
-      const favRow = favId && activeReport.table?.find((r) => String(r.team_id) === String(favId));
-      if (favRow) {
-        const favBtn = el('button', 'overview-review-banner__btn overview-review-banner__btn--club', t('review.banner.favCta', { team: favRow.team }));
-        favBtn.type = 'button';
-        favBtn.addEventListener('click', () => {
-          state.reviewTeam = String(favId);
-          openTool('review');
-        });
-        acts.appendChild(favBtn);
-      }
-      banner.append(copy, acts);
-      blocks.push(banner);
-    }
-  }
-  const nextCard = activeReport ? overviewNextSeason(activeReport) : null;
-  let predict = overviewPredict();
-  // The next-season card has the table game's button: the invite to it would say the same again.
-  if (nextCard && predict?.dataset.state === 'offseason') predict = null;
-  const returningPlayer = hasPredictSession();
-  if (returningPlayer && (predict || nextCard)) {
-    if (predict && nextCard) {
-      const row = el('div', 'overview-top-row');
-      row.append(predict, nextCard);
-      blocks.push(row);
-    } else {
-      blocks.push(predict || nextCard);
-    }
-  } else if (!returningPlayer && nextCard) {
-    blocks.push(nextCard);
-  }
   let divisionNode = null;
   if (activeReport) {
-    divisionNode = overviewDivision(activeReport);
-    blocks.push(divisionNode);
+    const bar = overviewTopBar(activeReport);
+    if (bar.length) {
+      const head = el('div', 'overview__top-head');
+      head.append(...bar);
+      blocks.push(head);
+    }
+    const mine = overviewMyClub();
+    if (mine) blocks.push(mine);
+    const predict = overviewPredict();
+    if (activeReport.model.matches_remaining > 0) {
+      divisionNode = overviewDivision(activeReport, predict);
+      blocks.push(divisionNode);
+    } else {
+      const invite = hasPredictSession() ? null : predict;
+      // The next-season card has the table game's button: the invite to it would say the same again.
+      divisionNode = overviewFinished(activeReport, overviewNextSeason(activeReport) || invite);
+      blocks.push(divisionNode);
+      if (predict && !invite) divisionNode.firstElementChild.after(predict);
+    }
+    blocks.push(overviewTools(activeReport));
   }
-  if (predict && !returningPlayer) blocks.push(predict);
-  blocks.push(overviewTools());
   body.replaceChildren(...blocks);
   if (overviewSwapDir && divisionNode) {
     divisionNode.style.setProperty('--swap-dir', String(overviewSwapDir));
@@ -1415,9 +1368,9 @@ function renderOverview() {
   overviewSwapDir = 0;
 }
 
-/* The Explore tools on both desktop and mobile: ordered by strongest
-   interactive hooks first. */
-function overviewTools() {
+/* Five Explore tools for this point of the season (OVERVIEW_TOOLS), one row; the review leads them in the
+   season's last weeks. The rest are a press away, on Explore's own page. */
+function overviewTools(report) {
   const tools = el('div', 'overview__division overview__explore');
   const head = el('div', 'overview__division-head');
   const all = setArrowLabel(el('button', 'team-mini__full'), t('overview.allTools'), 14);
@@ -1425,15 +1378,13 @@ function overviewTools() {
   all.addEventListener('click', () => switchView('explore'));
   head.append(el('h2', 'overview__division-name', t('overview.tools')), all);
   const strip = el('div', 'overview__tools');
-  const ordered = [
-    ...OVERVIEW_TOOL_ORDER.filter((id) => EXPLORE_ITEMS.includes(id)),
-    ...EXPLORE_ITEMS.filter((id) => !OVERVIEW_TOOL_ORDER.includes(id)),
-  ];
-  for (const id of ordered) {
+  const live = report.model.matches_remaining > 0;
+  const ids = OVERVIEW_TOOLS[!live ? 'done' : isPreseason(report) ? 'before' : 'live'];
+  for (const id of live && hasSeasonReview(report) ? ['review', ...ids.slice(0, -1)] : ids) {
     const tool = el('button', 'overview-tool');
     tool.type = 'button';
     const text = el('span', 'overview-tool__text');
-    text.append(el('span', 'overview-tool__title', t(`explore.${id}.title`)), el('span', 'overview-tool__desc', t(`explore.${id}.desc`)));
+    text.append(el('span', 'overview-tool__title', t(`explore.${id}.title`)), el('span', 'overview-tool__desc', t(`explore.${id}.short`)));
     tool.append(exploreThumb(id), text);
     tool.addEventListener('click', (event) => openTool(id, event.currentTarget));
     strip.appendChild(tool);
@@ -1503,19 +1454,6 @@ function renderToolLinks(report) {
     foot.dataset.count = String(shown);
     foot.hidden = !shown;
   }
-}
-
-/* The Explore tools on a phone: one large button, its picture the first
-   four tools' thumbnails two by two, its tools named under its title. */
-const OVERVIEW_EXPLORE_THUMBS = 4;
-function overviewExploreButton() {
-  const button = overviewTile(t('overview.exploreTitle'), EXPLORE_ITEMS.map((id) => t(`explore.${id}.title`)).join(' · '),
-    () => switchView('explore'), 'overview-explore');
-  const thumbs = el('span', 'overview-explore__thumbs');
-  thumbs.setAttribute('aria-hidden', 'true');
-  for (const id of EXPLORE_ITEMS.slice(0, OVERVIEW_EXPLORE_THUMBS)) thumbs.appendChild(exploreThumb(id));
-  button.prepend(thumbs);
-  return button;
 }
 
 if (typeof module !== 'undefined') {

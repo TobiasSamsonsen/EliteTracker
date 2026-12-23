@@ -2414,61 +2414,6 @@ html.review-fullscreen-open body {
   color: var(--review-ink);
 }
 
-/* Overview promo banner */
-.overview-review-banner {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 18px 22px;
-  margin-bottom: 18px;
-  border-radius: 18px;
-  background: radial-gradient(circle at 14% 20%, rgb(31 94 255 / 0.38), transparent 60%),
-              radial-gradient(circle at 90% 80%, rgb(245 197 24 / 0.24), transparent 55%),
-              #081124;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  color: #f4f7fc;
-}
-
-.overview-review-banner__title {
-  margin: 0;
-  font-size: 1.12rem;
-  font-weight: 800;
-  font-stretch: 118%;
-  color: #ffffff;
-}
-
-.overview-review-banner__sub {
-  margin: 4px 0 0;
-  font-size: 0.86rem;
-  color: #a9b6ce;
-}
-
-.overview-review-banner__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.overview-review-banner__btn {
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 0;
-  background: #1f5eff;
-  color: #ffffff;
-  font: 700 0.86rem/1 'Archivo', system-ui, sans-serif;
-  cursor: pointer;
-}
-
-.overview-review-banner__btn--club {
-  background: rgb(255 255 255 / 0.12);
-  border: 1px solid rgb(255 255 255 / 0.22);
-}
-
 /* ---------- Keyframes ---------------------------------------------- */
 
 @keyframes reviewProgressFill {

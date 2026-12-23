@@ -1398,6 +1398,11 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
   the Overview, the discipline tiles, the venue filter, likeliest scores and
   match value in the club's fixture list, the paging of its most exciting
   matches, the fold, and the tool cards under Squad, History and Discipline.
+  The Overview had the same pass (docs/frontend.md, *the overview*): a finished
+  season is one card in place of the sentence, the review banner, the champion
+  and the relegation and promotion cards; the table shows every club, so the
+  strip of crests went to the club page only; five Explore tools chosen for the
+  point of the season replace all eleven; Predict stands beside the table.
 
 ## 🧪 elo-v12 candidates: gap-dependent home advantage and favourite sharpening — measured, rejected
 

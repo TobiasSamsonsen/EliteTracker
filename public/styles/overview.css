@@ -1,67 +1,4 @@
-/* ---------- overview ----------------------------------------------- */
 
-/* Overview 2026 Season Review banner (always loaded so hard refresh never renders unstyled) */
-.overview-review-banner {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--card-y) var(--card-x);
-  border-radius: var(--radius);
-  background: radial-gradient(circle at 14% 20%, rgb(31 94 255 / 0.38), transparent 60%),
-              radial-gradient(circle at 90% 80%, rgb(245 197 24 / 0.24), transparent 55%),
-              #081124;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  color: #f4f7fc;
-}
-
-.overview-review-banner__title {
-  margin: 0;
-  color: #ffffff;
-}
-
-.overview-review-banner__sub {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-  color: #a9b6ce;
-}
-
-.overview-review-banner__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.overview-review-banner__btn {
-  min-height: 36px;
-  padding: 0 1rem;
-  border-radius: var(--radius-sm);
-  border: 0;
-  background: #1f5eff;
-  color: #ffffff;
-  font-size: 0.875rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform 0.15s ease, background 0.15s ease;
-}
-
-.overview-review-banner__btn:hover {
-  transform: translateY(-1px);
-  background: #3370ff;
-}
-
-.overview-review-banner__btn--club {
-  background: rgb(255 255 255 / 0.12);
-  border: 1px solid rgb(255 255 255 / 0.22);
-}
-
-.overview-review-banner__btn--club:hover {
-  background: rgb(255 255 255 / 0.2);
-}
 
 /* Flatten the outer panel on Overview so cards sit directly on --paper
    with crisp 1px hairlines instead of nested boxes. */
@@ -75,17 +12,14 @@ section[data-section="overview"] > .panel {
 
 .overview { display: grid; gap: var(--stack); padding: 0; }
 
-/* Intro stack: division switch, data-written editorial lead, and alphabetical
-   club crest strip for 1-click club access. */
-.overview__intro { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+/* The division switch and, for a reader without a club, the way to follow one. */
 .overview__top-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
-.overview__top-head > .overview-clubs { flex: 1 1 38rem; min-width: 0; }
-.overview__lead.answer { font-size: 1.125rem; }
+.overview__lead.answer { margin: 0; font-size: 1.125rem; }
 
 /* The club the reader follows: its name, its sentence, then its next match beside the results that help it. */
 .overview-mine {
@@ -267,7 +201,7 @@ section[data-section="overview"] > .panel {
   color: color-mix(in srgb, var(--on-accent) 82%, transparent);
 }
 
-/* Unified top bento row: Title race (or Champion) beside the other open races
+/* Unified top bento row: Title race beside the other open races
    in balanced equal-height columns with zero 600px dead horizontal void. */
 .overview__top-row {
   display: grid;
@@ -290,6 +224,15 @@ section[data-section="overview"] > .panel {
 }
 .overview__top-row[data-count="3"] .overview-title__figure { font-size: clamp(1.75rem, 2.6vw, 2.25rem); }
 .overview__top-row[data-count="3"] .overview-title__bar { height: 10px; }
+/* Two contenders beside taller race cards: each club's crest large over its
+   chance, as the match of the week has them, so the card fills its height. */
+@media (min-width: 761px) {
+  .overview__top-row > .overview-title:has(.overview-title__clubs[data-count="2"]) { justify-content: flex-start; }
+  .overview__top-row .overview-title__clubs[data-count="2"] { flex: 1; align-content: center; }
+  .overview__top-row .overview-title__clubs[data-count="2"] .overview-title__club { gap: var(--space-2); }
+  .overview__top-row .overview-title__clubs[data-count="2"] .overview-race__name { order: -1; display: grid; gap: var(--space-2); justify-items: inherit; }
+  .overview__top-row .overview-title__clubs[data-count="2"] .overview-race__name .team-logo { width: 2.5rem; height: 2.5rem; margin: 0; object-fit: contain; }
+}
 @media (max-width: 1020px) {
   .overview__top-row,
   .overview__top-row[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -301,8 +244,7 @@ section[data-section="overview"] > .panel {
   .overview__top-row[data-count="3"] > :first-child { grid-column: auto; }
 }
 
-/* Standings snapshot beside Match of the Week + Movers on desktop (stretch to match
-   height cleanly with zero empty voids), or full-width 2-column table when finished. */
+/* The table beside the match of the week, the movers and the invite to Predict. */
 .overview__main {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -319,9 +261,10 @@ section[data-section="overview"] > .panel {
   min-width: 0;
 }
 .overview__side > .overview-match { flex: 1 1 auto; }
-.overview__side > .overview-movers { flex: 0 0 auto; }
+@media (min-width: 1001px) { .overview__side .overview-match__club .team-logo { width: 4rem; height: 4rem; } }
+.overview__side > :is(.overview-movers, .overview-predict) { flex: 0 0 auto; }
 /* Climber and faller side by side in 2 columns inside the right stack so the
-   column stays balanced beside the 10-row standings card. */
+   column stays balanced beside the table. */
 .overview__side .overview-movers .overview-race__list {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
@@ -384,11 +327,8 @@ section[data-section="overview"] > .panel {
   color: var(--ink-faint);
   text-align: left;
 }
-.overview-standings__table th.overview-standings__num,
-.overview-standings__table td.overview-standings__num { width: 2.6rem; text-align: right; white-space: nowrap; }
-.overview-standings__table th.overview-standings__num:last-child,
-.overview-standings__table td.overview-standings__num:last-child { width: 3.1rem; }
-.overview-standings__table.is-preseason :is(th, td).overview-standings__num:last-child { width: 4.9rem; }
+.overview-standings__table .overview-standings__num { width: 2.6rem; text-align: right; white-space: nowrap; }
+.overview-standings__table .overview-standings__num:last-child { width: 3.1rem; }
 .overview-standings__table td {
   padding: 0.375rem 0.375rem;
   border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent);
@@ -400,6 +340,13 @@ section[data-section="overview"] > .panel {
 .overview-standings__club .overview-race__name { max-width: 100%; }
 .overview-standings__pts { font-weight: 800; color: var(--ink); }
 .overview-standings__muted { color: var(--ink-muted); }
+/* The followed club's row, as the table itself marks it. */
+.overview-standings__row.is-fav { background: var(--fav-bg); }
+/* The gap where clubs are left out: on a phone, and beside a column with no Predict card in it (a player's
+   card still on its way, an invite put away), where every row would leave the match card stretched. */
+.overview-standings__gap { display: none; }
+.overview__main:has(.overview__side):not(:has(.overview-predict:not([hidden]))) .overview-standings__gap { display: table-row; }
+.overview__main:has(.overview__side):not(:has(.overview-predict:not([hidden]))) .overview-standings__row.is-mid { display: none; }
 .overview-standings__gap td {
   padding: 0.125rem 0;
   text-align: center;
@@ -407,6 +354,49 @@ section[data-section="overview"] > .panel {
   letter-spacing: 0.25em;
   font-size: 0.75rem;
 }
+
+/* A finished season: the champion, who went down and who came up, the review. */
+.overview-season {
+  display: grid;
+  gap: var(--space-4);
+  align-content: space-between;
+  padding: var(--card-y) var(--card-x);
+  border: 1px solid var(--rule);
+  background: radial-gradient(70% 110% at 6% 0%, color-mix(in srgb, var(--leader-tint, var(--accent)) var(--season-tint, 7%), transparent) 0%, transparent 65%), var(--panel);
+}
+:root[data-resolved-theme="dark"] .overview-season { --season-tint: 13%; }
+.overview-season:hover { border-color: var(--rule-strong); }
+.overview-season__lead { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.overview-season__words { display: grid; gap: 0.25rem; min-width: 0; }
+.overview-season__club {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: clamp(1.375rem, 2.6vw, 1.875rem);
+  text-align: left;
+  cursor: pointer;
+}
+.overview-season__club .team-logo { flex: none; width: 2.5rem; height: 2.5rem; object-fit: contain; }
+.overview-season__club:hover { text-decoration: underline; text-underline-offset: 4px; }
+.overview-season__club:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.overview-season__club, .overview-season__points { font-family: var(--display); font-variation-settings: "wdth" 125; font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; }
+.overview-season__points { flex: none; font-size: clamp(1.375rem, 2.6vw, 1.875rem); font-variant-numeric: tabular-nums; }
+.overview-season__sub { font-size: 0.875rem; color: var(--ink-muted); }
+.overview-season__fates { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: start; gap: var(--space-3) var(--space-5); margin: 0; padding-top: var(--space-4); border-top: 1px solid var(--rule); }
+.overview-season__fates dt { display: flex; align-items: center; gap: 0.5rem; min-height: 1.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
+.overview-season__fates dt::before { content: ""; width: 3px; height: 1.15em; border-radius: 2px; background: var(--strip); }
+.overview-season__fates dd { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; min-width: 0; }
+.overview-season__fates .overview-race__name { line-height: 1.5rem; }
+.overview-season__chance { margin-left: 0.375rem; font-weight: 500; color: var(--ink-muted); }
+.overview-season__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.overview-season__actions .overview-predict__cta { border: 0; font-family: inherit; cursor: pointer; }
 
 /* A division: its name (with its identity hue, as on the ladder), the round it
    has reached and buttons to its table and matches on one line; then the
@@ -433,8 +423,6 @@ section[data-section="overview"] > .panel {
 }
 .overview__division-name[data-tier="1"]::before { background: var(--tier-1); }
 .overview__division-name[data-tier="2"]::before { background: var(--tier-2); }
-.overview__round { margin-right: auto; font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.overview__division-head:has(.overview__round) .overview__division-name { margin-right: 0; }
 .overview__division-head .team-mini__full { flex: none; }
 
 /* A block that opens a page. Its name is a button stretched over the block
@@ -487,9 +475,6 @@ section[data-section="overview"] > .panel {
    wide and heavy, tightly set. */
 .overview-title__figure,
 .overview-race__figure:not(.is-done),
-.overview-top__points,
-.overview-champion__club,
-.overview-champion__points,
 .overview-match__score {
   font-family: var(--display);
   font-variation-settings: "wdth" 125;
@@ -514,53 +499,6 @@ section[data-section="overview"] > .panel {
 .overview-change.is-good { color: var(--outcome-good-ink); }
 .overview-change.is-bad { color: var(--outcome-bad-ink); }
 .overview-change__arrow { display: inline-flex; font-size: 1.05em; line-height: 1; }
-
-/* A finished division's champion, in the title race's row: the club and its
-   points in display type, the next places smaller under it. */
-.overview-champion { gap: var(--space-3); }
-.overview-champion__lead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); min-width: 0; }
-.overview-champion__club {
-  position: relative;
-  z-index: 1;
-  appearance: none;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  /* Sized by the card, not the window: the champion card can be a third of
-     the row, where a twelve-letter name ("Strømsgodset") at 4vw ran out of it. */
-  font-size: clamp(1.375rem, 8.5cqi, 2.75rem);
-  line-height: 1.1;
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-.overview-champion__club .team-logo { flex: none; width: 2.25rem; height: 2.25rem; }
-.overview-champion__club:hover { text-decoration: underline; text-underline-offset: 4px; }
-.overview-champion__club:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.overview-champion__points { flex: none; font-size: clamp(1.5rem, 3vw, 2.25rem); line-height: 1; white-space: nowrap; }
-.overview-champion__rest {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3) var(--space-5);
-  margin: 0;
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--rule);
-  list-style: none;
-}
-/* Places 2-4 three across where the card is wide enough for each name, else
-   one under another (never two and an orphan). */
-.overview-champion { container-type: inline-size; }
-@container (max-width: 46rem) {
-  .overview-champion__rest { grid-template-columns: minmax(0, 1fr); }
-}
-/* A place in the final table: its badge (in its band's colour, as the table
-   marks it), the club and its points. */
-.overview-top__row { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); }
 /* The place with the Tabell view's band mark before it (.band-mark: a 3px stripe, 1.15em tall). */
 .overview-top__place {
   display: flex;
@@ -573,23 +511,6 @@ section[data-section="overview"] > .panel {
   color: var(--ink-muted);
 }
 .overview-top__place::before { content: ""; width: 3px; height: 1.15em; flex: none; border-radius: 2px; background: var(--strip, transparent); }
-.overview-top__points { font-size: 1.125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* The races: full-width equal-height cards across 1, 2, 3, or 2×2 columns. */
-.overview__races { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); align-items: stretch; }
-.overview__races[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
-.overview__races[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.overview__races[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.overview__races[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-/* Three races where only two fit across (the row narrower than three cards of
-   16rem): the third takes the whole row under them rather than half of it. */
-.overview__races { container-type: inline-size; }
-@container (max-width: 49.9rem) {
-  .overview__races[data-count="3"] > :last-child { grid-column: 1 / -1; }
-}
-/* The match of the week, wide, and the movers beside it. */
-.overview__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--space-4); }
-.overview__pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); }
 .overview-race,
 .overview-match {
   display: grid;
@@ -602,6 +523,12 @@ section[data-section="overview"] > .panel {
 .overview-race:hover,
 .overview-match:hover {
   border-color: color-mix(in srgb, var(--band-color, var(--accent)) 55%, var(--rule));
+}
+
+/* Where "Conference League · Kvalik" would break over two lines, the competition's name is enough. */
+.overview__races-track > .overview-race { container-type: inline-size; }
+@container (max-width: 16.5rem) {
+  .is-europe .overview-card__caption { display: none; }
 }
 
 /* A club per row: its name, its move since the last round and its chance,
@@ -633,21 +560,10 @@ section[data-section="overview"] > .panel {
 .overview-race__value { display: inline-flex; align-items: baseline; gap: 0.375rem; justify-self: end; }
 .overview-race__value .overview-change { font-size: 0.75rem; }
 .overview-race__figure { font-size: 1.25rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.overview-race__figure.is-done { font-family: inherit; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; font-variation-settings: "wdth" 105; }
 .overview-race__bar { position: relative; grid-column: 1 / -1; height: 6px; border-radius: 999px; background: var(--rule); overflow: hidden; }
 .overview-race__bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--band-color, var(--accent)); }
 .overview-race__club.is-through :is(.overview-race__figure, .overview-race__name) { color: var(--ink-muted); }
 .overview-race__club.is-through .overview-race__bar::before { opacity: 0.4; }
-/* Clubs already up or down, then a hairline, then those still in a play-off. */
-.overview-race.is-finished { grid-template-rows: auto 1fr; }
-.overview-race.is-finished .overview-race__list { align-content: start; }
-/* Three cards to the row: the champion's name and points still share a line. */
-@media (min-width: 961px) {
-  .overview__top-row[data-count="3"] .overview-champion__club { font-size: clamp(1.125rem, 1.75vw, 1.5rem); }
-  .overview__top-row[data-count="3"] .overview-champion__points { font-size: clamp(1.125rem, 1.6vw, 1.375rem); }
-}
-.overview-race__final { grid-column: 1; margin: -0.125rem 0 0 1.75rem; font-size: 0.75rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.overview-race.is-finished .overview-race__club.is-through + .overview-race__club:not(.is-through) { padding-top: var(--space-3); border-top: 1px solid var(--rule); }
 .overview-race__sub { grid-column: 1 / -1; margin-top: -0.25rem; font-size: 0.75rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 
 /* The climber and the faller: each under its label (the heroes' label type),
@@ -718,24 +634,12 @@ section[data-section="overview"] > .panel {
 /* No round ahead: the season so far across the card, six figures in a row with hairlines between. */
 .overview-predict--season { grid-template-columns: minmax(0, 1fr); padding: var(--space-4) var(--space-5); }
 .overview-predict--season .overview-predict__body { gap: var(--space-3); }
-/* Side-by-side row pairing the Predict card with the upcoming-season preview card. */
+/* A finished season beside what comes next: next season's favourites, or the invite to the table game. */
 .overview-top-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: stretch; }
-.overview-top-row:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-.overview-top-row .overview-predict--season .overview-predict__season { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.overview-next-season { grid-template-columns: minmax(0, 1fr); align-content: space-between; gap: var(--space-2); padding: var(--space-4) var(--space-5); }
-/* The words and the two ways in on the left, the title favourites on the right. */
-.overview-next-season:has(> .overview-next-season__side) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: var(--space-6); }
-.overview-next-season > .overview-card__head { grid-column: 1; }
-.overview-next-season__side { grid-column: 2; grid-row: 1 / span 2; display: grid; align-content: start; gap: var(--space-2); min-width: 0; min-height: 11rem; padding-left: var(--space-6); border-left: 1px solid var(--rule); }
-.overview-next-season__label { font-size: 0.8125rem; font-weight: 700; color: var(--ink-muted); }
-@media (max-width: 760px) {
-  .overview-next-season:has(> .overview-next-season__side) { grid-template-columns: minmax(0, 1fr); }
-  .overview-next-season__side { grid-column: 1; grid-row: auto; margin-top: var(--space-2); padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--rule); }
-}
-.overview-next-season__body { display: grid; gap: var(--space-2); min-width: 0; }
-.overview-next-season__title { margin: 0; font-family: var(--display); font-variation-settings: "wdth" 125; font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
-.overview-next-season__sub { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--ink-muted); }
-.overview-next-season__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.overview-top-row:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.overview-next-season { grid-template-columns: minmax(0, 1fr); align-content: space-between; }
+.overview-next-season__side { min-width: 0; min-height: 11rem; }
+.overview-next-season__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .overview-next-season__cta { border: 0; cursor: pointer; font-family: inherit; }
 .overview-next-season__secondary {
   display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 1rem; border-radius: var(--radius-sm);
@@ -747,7 +651,7 @@ section[data-section="overview"] > .panel {
 @media (max-width: 820px) {
   .overview-top-row:has(> :not([hidden]) ~ :not([hidden])) { grid-template-columns: minmax(0, 1fr); }
 }
-.overview-predict__season { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-4) 0; margin: 0; padding: 0; list-style: none; }
+.overview-predict__season { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4) 0; margin: 0; padding: 0; list-style: none; }
 .overview-predict__stat { display: grid; align-content: start; gap: 0.25rem; padding: 0 var(--space-4); border-left: 1px solid var(--rule); min-width: 0; }
 .overview-predict__stat:first-child { padding-left: 0; border-left: 0; }
 .overview-predict__stat strong { font-family: var(--display); font-variation-settings: "wdth" 125; font-weight: 800; font-size: 1.5rem; line-height: 1;
@@ -820,8 +724,6 @@ section[data-section="overview"] > .panel {
 }
 .overview-predict--invite > .overview-card__head { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .overview-predict--invite > .overview-predict__body { grid-column: 1; grid-row: 2; gap: 0.375rem; }
-.overview-predict__new { display: inline-block; margin-left: 0.5rem; padding: 0.125rem 0.5rem; border-radius: 999px; background: var(--accent); color: var(--on-accent);
-  font-size: 0.625rem; font-weight: 800; line-height: 1.3; letter-spacing: 0.1em; text-transform: uppercase; vertical-align: 1px; }
 .overview-predict__rest { position: relative; z-index: 1; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; margin: -0.375rem -0.5rem -0.375rem 0;
   border: 0; border-radius: 999px; background: none; color: var(--ink-faint); font: inherit; font-size: 1.125rem; line-height: 1; cursor: pointer; }
 .overview-predict__rest:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
@@ -857,19 +759,21 @@ section[data-section="overview"] > .panel {
   .overview-predict__go .overview-predict__cta { flex: none; }
   .overview-predict__go .overview-predict__sub { min-width: 0; font-size: 0.75rem; line-height: 1.3; }
 }
+/* A player's card in the column beside the table: no caption, and on a narrower screen no accuracy. */
+.overview__side > .overview-predict .overview-card__caption { display: none; }
+@media (max-width: 1199px) { .overview__side > .overview-predict .overview-predict__fig[data-kind="acc"] { display: none; } }
+/* In the column beside the table, or beside a finished season: one column, the match under the words. */
+@media (min-width: 641px) {
+  :is(.overview__side, .overview-top-row) > .overview-predict--invite { grid-template-columns: minmax(0, 1fr); padding: var(--card-y) var(--card-x); }
+  :is(.overview__side, .overview-top-row) > .overview-predict--invite > :is(.overview-predict__body, .overview-predict__teaser, .overview-predict__go) { grid-column: 1; grid-row: auto; }
+  :is(.overview__side, .overview-top-row) .overview-predict__teaser { padding: var(--space-3) 0 0; border-left: 0; border-top: 1px solid var(--rule); }
+  :is(.overview__side, .overview-top-row) .overview-predict__headline { font-size: 1.25rem; }
+  :is(.overview__side, .overview-top-row) .overview-predict__ask { display: none; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .overview-predict--invite { animation: predict-invite-in 0.45s var(--ease) backwards; }
 }
 @keyframes predict-invite-in { from { opacity: 0; transform: translateY(6px); } }
-.overview-movers__label {
-  grid-column: 1 / -1;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-variation-settings: "wdth" 105;
-  color: var(--ink-faint);
-}
 .overview-movers__club + .overview-movers__club { padding-top: var(--space-3); border-top: 1px solid var(--rule); }
 .overview-movers__value { align-items: center; gap: 0.25rem; }
 .overview-movers__value .overview-race__figure { color: inherit; font-size: 1.5rem; }
@@ -993,38 +897,11 @@ section[data-section="overview"] > .panel {
    colour, over a hairline at the card's foot. */
 .overview-match__notes { display: grid; gap: var(--space-2); margin: 0; padding: var(--space-3) 0 0; border-top: 1px solid var(--rule); list-style: none; }
 .overview-match__note { display: flex; align-items: baseline; gap: var(--space-2); font-size: 0.875rem; color: var(--ink-muted); }
+.overview-match__note.has-crest { align-items: center; }
+.overview-match__note.has-crest::before { content: none; }
+.overview-match__note .team-logo { flex: none; width: 20px; height: 20px; object-fit: contain; }
 .overview-match__note::before { content: ""; flex: none; width: 0.5rem; height: 0.5rem; border-radius: 2px; background: var(--mark, var(--ink-faint)); transform: translateY(-1px); }
-
-/* The way on from a division: its table and its matches, two tiles across the
-   width, the name in the accent colour with a fact under it and an arrow that
-   moves on hover, so they read as the way in rather than as small print. */
-.overview__links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.overview-link {
-  appearance: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--rule));
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--accent) 7%, var(--panel-sunk));
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), transform 0.15s var(--ease);
-}
-.overview-link:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel-sunk)); transform: translateY(-1px); }
-.overview-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.overview-link__text { display: grid; gap: 0.25rem; min-width: 0; }
-.overview-link__title { font-size: 1.125rem; font-weight: 700; color: var(--accent-ink); }
-.overview-link__fact { font-size: 0.8125rem; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.overview-link__arrow { flex: none; font-size: 1.25rem; color: var(--accent-ink); transition: transform 0.15s var(--ease); }
-.overview-link:hover .overview-link__arrow { transform: translateX(4px); }
-/* The Explore tools: 5 across on wide desktop (ten tools, two full rows), 2 across on tablet,
-   horizontal snap-scroll strip on mobile so every tool is visible. */
+/* The Explore tools: five on one row, on a phone a strip that scrolls sideways. */
 .overview__tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--stack); }
 /* A section of its own, set off from the cards above it. */
 .overview__division:has(> .overview__tools) { margin-top: var(--stack); }
@@ -1074,25 +951,15 @@ section[data-section="overview"] > .panel {
   line-height: 1.4;
   color: var(--ink-muted);
 }
-/* The Explore tools on a phone: one large button, the first four tools'
-   thumbnails two by two as its picture. Hidden above the phone breakpoint. */
-.overview-explore { display: none; justify-content: flex-start; padding: var(--space-4); }
-.overview-explore .overview-link__text { flex: 1; }
-.overview-explore .overview-link__title { font-family: var(--display); font-size: 1.125rem; font-variation-settings: "wdth" 118; }
-.overview-explore .overview-link__fact { white-space: normal; }
-.overview-explore__thumbs { flex: none; display: grid; grid-template-columns: repeat(2, 3.25rem); gap: 3px; }
-.overview-explore__thumbs .explore-card__thumb { margin: 0; border-radius: 4px; }
 
 @media (max-width: 1000px) {
-  .overview__tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview__tools { gap: var(--space-3); }
+  /* Five narrow cards on a tablet: the name says enough. */
+  .overview-tool__desc { display: none; }
 }
 
 @media (max-width: 760px) {
-  .overview__intro { gap: var(--space-2); }
-  .overview-review-banner__btn { min-height: 44px; }
-  .overview-review-banner__sub { font-size: 0.8125rem; }
-  .overview__bar { gap: var(--space-2); }
-  .overview__bar, .overview-div-switch { width: 100%; }
+   .overview-div-switch { width: 100%; }
   /* On a phone it is the site's standard switch (as Tabell / Styrke / Prognose):
      one slim 40px bar, dot and name on one line. The round goes; the sentence
      right under the switch already says how far the season has come. */
@@ -1112,10 +979,9 @@ section[data-section="overview"] > .panel {
   .overview-div-switch__btn::before { --dot: 0.4375rem; }
   .overview-div-switch__name { font-weight: 600; }
   .overview-div-switch__sub { display: none; }
-  .overview-next-season__cta, .overview-next-season__secondary { min-height: 44px; }
+  .overview-next-season__cta, .overview-next-season__secondary, .overview-season__actions .overview-predict__cta { min-height: 44px; }
   .overview__lead.answer { font-size: 1rem; }
   .overview__top-head > .overview-div-switch { flex: 1 0 100%; }
-  .overview__top-head > .overview-clubs { flex: 1 1 0; }
   .overview-clubs {
     display: flex;
     overflow-x: auto;
@@ -1136,8 +1002,7 @@ section[data-section="overview"] > .panel {
   .overview__top-row,
   .overview__main,
   .overview__side { display: contents; }
-  .overview__division > .overview__top-row > .overview-title,
-  .overview__division > .overview__top-row > .overview-champion { order: 1; }
+  .overview__division > .overview__top-row > .overview-title { order: 1; }
   .overview__division .overview-match { order: 2; }
   .overview__division .overview__secondary-races {
     order: 3;
@@ -1180,15 +1045,16 @@ section[data-section="overview"] > .panel {
   }
   .overview__division .overview-standings { order: 4; }
   .overview__division .overview-movers { order: 5; }
+  .overview__side > .overview-predict { order: 6; }
+  .overview__side > .overview-predict:not(.overview-predict--invite) { order: -1; }
+  .overview-standings__row.is-mid { display: none; }
+  .overview-standings__gap { display: table-row; }
   .overview-standings__cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .overview-standings__cols > :first-child tbody tr:last-child td { border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
   .overview-standings__cols > :nth-child(2) thead { display: none; }
   .overview__division-head { gap: var(--space-2) var(--space-3); }
   .overview__division-name { font-size: 1.25rem; min-width: 0; }
   .overview__division-name::before { flex: none; }
-  .overview-link { padding: var(--space-3) var(--space-4); }
-  .overview-link__title { font-size: 1rem; }
-  .overview-link__fact { white-space: normal; }
   .overview__tools {
     display: flex;
     overflow-x: auto;
@@ -1200,24 +1066,16 @@ section[data-section="overview"] > .panel {
   }
   .overview__tools::-webkit-scrollbar { display: none; }
   .overview-tool { flex: 0 0 14.5rem; scroll-snap-align: start; }
+  .overview-tool__desc { display: -webkit-box; }
   /* The heroes' wide figure type needs more room: two clubs at 2rem keep
      clear of each other, three or more stand in rows of their own (below). */
   .overview-title__figure { font-size: 2rem; }
   /* The odds bar keeps its full height here, not Kamper's scrolling strip. */
   .overview-match .odds { height: 1.75rem; padding: 0; margin: 0; overflow: visible; }
-  .overview__races, .overview__races[data-count], .overview__pair, .overview__pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   /* The match of the week's names may wrap under their crests. */
   .overview-match__name { font-size: 0.875rem; line-height: 1.2; white-space: normal; overflow-wrap: break-word; text-wrap: balance; text-overflow: clip; }
   .overview-match__club .team-logo { width: 2.5rem; height: 2.5rem; }
   .overview-match:hover .overview-match__chevron { transform: none; }
-  /* The champion's name keeps its width; its points drop to a line of their own
-     when they do not fit beside it. */
-  .overview-champion__club { font-size: 1.5rem; }
-  .overview-champion__club .team-logo { width: 1.75rem; height: 1.75rem; }
-  .overview-champion__points { margin-left: auto; font-size: 1.25rem; }
-  /* Keep desktop order on mobile: title race / champion, then races, then standings + match/movers. */
-  .overview__division > .overview-title, .overview__division > .overview-champion { order: 1; }
-  .overview__division > .overview__races { order: 2; }
   .overview__division > .overview__main { order: 3; }
   /* The climber and the faller side by side, not stacked. */
   .overview-movers .overview-race__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
@@ -1227,9 +1085,7 @@ section[data-section="overview"] > .panel {
 }
 
 
-/* The narrowest phones (380px and under): two contenders to a row, the
-   champion smaller, the table and matches tiles one under the other, and the
-   Explore button's thumbnails over its text. */
+/* The narrowest phones (380px and under): two contenders to a row, smaller names and figures. */
 @media (max-width: 380px) {
   .overview-title__clubs[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .overview-title__club .overview-race__name { font-size: 0.8125rem; }
@@ -1237,28 +1093,16 @@ section[data-section="overview"] > .panel {
   .overview-race__name { font-size: 0.875rem; }
   .overview-standings { padding-inline: var(--space-3); }
   .overview-standings__table :is(th, td) { padding-inline: 0.25rem; }
-  .overview-standings__table :is(th, td).overview-standings__num { width: 2.1rem; }
+  .overview-standings__table .overview-standings__num { width: 2.1rem; }
   .overview-standings__pos { width: 1.9rem; }
   .overview-race__name .team-logo { width: 18px; height: 18px; margin-right: 0.375rem; vertical-align: -4px; }
   .overview-title__figure { font-size: 1.5rem; }
-  .overview-champion__club { font-size: 1.25rem; gap: 0.5rem; }
-  .overview-champion__club .team-logo { width: 1.5rem; height: 1.5rem; }
-  .overview-champion__points { font-size: 1.125rem; }
-  /* Places 2-4: a closer row and smaller points, so an eleven-letter name
-     ("Kongsvinger") fits whole beside them. */
-  .overview-top__row { gap: var(--space-2); }
-  .overview-top__points { font-size: 1rem; }
-  .overview__links { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-  .overview-explore { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "thumbs arrow" "text text"; gap: var(--space-3); }
-  .overview-explore__thumbs { grid-area: thumbs; }
-  .overview-explore .overview-link__text { grid-area: text; }
-  .overview-explore .overview-link__arrow { grid-area: arrow; align-self: center; }
   .overview-race__figure { font-size: 1.125rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overview-card, .overview-link, .overview-link__arrow, .overview-tool, .overview-match__chevron { transition: none; }
-  .overview-race:hover, .overview-match:hover, .overview-match:hover .overview-match__chevron, .overview-title:hover, .overview-link:hover, .overview-link:hover .overview-link__arrow { transform: none; }
+  .overview-card, .overview-tool, .overview-match__chevron { transition: none; }
+  .overview-race:hover, .overview-match:hover, .overview-match:hover .overview-match__chevron, .overview-title:hover { transform: none; }
 }
 
 /* ---------- sharing (share.js) ------------------------------------- */
@@ -1419,7 +1263,7 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
      and gets an invisible hit area past its edges (::before), all round for
      a square and above and below only for one already wide enough. */
 @media (pointer: coarse), (max-width: 760px) {
-  .overview-race__name, .overview-champion__club, .team-match__name, .playoff__club, .overview-card__action {
+  .overview-race__name, .team-match__name, .playoff__club, .overview-card__action {
     padding-block: max(0px, calc((44px - 1lh) / 2));
     margin-block: min(0px, calc((1lh - 44px) / 2));
   }

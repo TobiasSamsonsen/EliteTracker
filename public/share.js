@@ -645,31 +645,27 @@ async function shareRaceRows(ctx, room, rows) {
 /* One of a division's other races (the Champions League and Conference
    League places, promotion, relegation), as the overview's card has it: the
    title race's rows, the bars in the band's own colour, the figures of the
-   clubs likelier in than out in ink and the rest muted. A club already up or
-   down once the season is over is told in words. When the chances count a
+   clubs likelier in than out in ink and the rest muted. When the chances count a
    play-off, the picture says it is simulated. */
-async function shareRace(report, { band, ranked }, finished) {
+async function shareRace(report, { band, ranked }) {
   const { ctx, canvas } = await shareCanvas();
   const room = shareFrame(ctx, `${bandName(band)} · ${shareSeasonLabel(report)}`);
   const u = shareU();
   const slug = report.league.slug;
   const color = shareBandColor(band, report.table.length);
-  const shown = ranked.slice(0, finished ? OVERVIEW_DONE_CLUBS : OVERVIEW_RACE_CLUBS);
+  const shown = ranked.slice(0, OVERVIEW_RACE_CLUBS);
   if (shown.some(({ row }) => bandWithPlayoff(row, band, slug))) {
     paintText(ctx, t('share.playoffSimulated'), room.x, room.y + 18 * u, { size: 18 * u, weight: 600, color: SC.muted, maxWidth: room.w });
     room.y += 40 * u;
     room.h -= 40 * u;
   }
-  await shareRaceRows(ctx, room, shown.map(({ row, chance }) => {
-    const done = finished && chance >= 0.999;
-    return {
-      row,
-      chance,
-      text: done ? t(band.tone === 'relegation' ? 'overview.relegated' : 'overview.promoted') : pct(chance, chance < 0.1 ? 1 : 0),
-      bar: color,
-      ink: chance >= 0.5 ? SC.ink : SC.muted,
-    };
-  }));
+  await shareRaceRows(ctx, room, shown.map(({ row, chance }) => ({
+    row,
+    chance,
+    text: pct(chance, chance < 0.1 ? 1 : 0),
+    bar: color,
+    ink: chance >= 0.5 ? SC.ink : SC.muted,
+  })));
   return shareBlob(canvas);
 }
 
