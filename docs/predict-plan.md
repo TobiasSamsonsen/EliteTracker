@@ -503,7 +503,7 @@ worth building either way.
 | 3. Closed beta | Mar | 20 to 50 invited players, abuse and rule tests, quota watch, copy review nb/en, mobile audit extended to the slider at four widths | M |
 | 4. Launch + shadow | 2027 opener | public launch; `crowd.json` accumulates; weekly shadow report in `research` | M |
 | 5. Decide the filter | after about 10 rounds, again at season's end | stage 1 analysis logged; ship, kill or keep collecting; stages 2 and 3 only on signal | M |
-| 6. Push | if retention needs it | service worker and Web Push, with a dependency case | M |
+| 6. Push | planned (2026-12-23), before the 2027 opener if time allows | service worker and Web Push, with a dependency case; steps in `PROJECT_STATUS.md`, Open items, "Notifications" | M |
 
 Watch from day one (anonymous): new players per round, share completing a
 round, week-4 and week-8 return, rounds per player, reveal views, crowd size

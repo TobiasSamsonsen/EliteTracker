@@ -1121,6 +1121,37 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
+each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
+kick-off (`KICKOFF_GRACE`), so the site is out of date while matches are played. The order below is a gate: stop at the
+first step that fails.
+- [ ] 1. The data. Find a source with live score, minute, goals and red cards for *both* divisions. Measure, over at least
+      two full rounds, the delay from a goal to the feed (target: median under 60 s, worst under 3 min), missed or
+      reversed goals (VAR), and the calls a round costs. Check the terms allow showing it. Candidates to measure:
+      PitchAPI (already used; what its free plan gives during a match is not known), fotmob, Sofascore, NIFS.
+- [ ] 2. The cost. Free or close to it, for up to eight matches at once, 30 rounds, two divisions. No such source: stop,
+      and keep the site a before-and-after one.
+- [ ] 3. The way out to the page. A deploy takes minutes, so the live state cannot be a static file: something has to poll
+      on time (GitHub's schedule cannot) and publish a small document pages read. Count reads against Firestore's free
+      quota with a busy round's visitors before choosing it.
+- [ ] 4. The in-play model. Remaining goals from the pre-match rates scaled by time left, with red cards (elo-v19.0 has the
+      man advantage). Tested on the goal minutes and red cards on disk (`match_events.json`, `shots.json`), by log loss at
+      fixed minutes, against the pre-match odds and a score-and-minute table. Logged here like any model test.
+- [ ] 5. The table and the season's chances: tonight's results so far on the table is simple; the title and relegation
+      chances need the simulation, or `rival_watch`-style conditionals worked out before kick-off.
+
+**Notifications (planned 2026-12-23, not started):** a reason to come back. Both kinds use one service worker and Web Push
+(no app). On iPhone a site can only send them once it is added to the home screen, so the ask must explain that.
+- [ ] Shared: a service worker (none today), the subscription stored with the choices made, opt-in only from a button the
+      reader presses, one-tap off, and an entry in `personvern.html` and `docs/privacy-lia.md` (a push subscription is
+      personal data; consent, not legitimate interest). Sending needs message encryption and a signing key: a dependency
+      case (`pywebpush`), or FCM since the project already uses Firebase.
+- [ ] Your club: the result with what it did to the chances ("Viking won 2-1. Title: 57 % to 68 %"), sent by the refresh
+      that finds the result; the confirmed XI with the new odds before kick-off (Eliteserien). At most two a match.
+- [ ] Predict: a round you have not finished closes soon (one, a few hours before the first kick-off), and the round is
+      scored with your points and place. Sent by `predict.yml`'s job. This is phase 6 of `docs/predict-plan.md`.
+- [ ] Order: Predict's deadline first (players already have an account and a reason), then the club's result.
+
 **Merging `feat/pitchapi-ui` back (December 2026):** the branch was merged into main by mistake (184f9c3)
 and reverted (4e09c40). Git still counts its commits as merged, so before merging the branch again, run
 `git revert 4e09c40` on main. Otherwise the UI, lineups, player info and the PitchAPI lineup fixes stay
