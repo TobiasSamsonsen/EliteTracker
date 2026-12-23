@@ -18,8 +18,7 @@ section[data-section="team"] > .panel {
   border-radius: var(--radius);
   box-shadow: var(--surface-highlight), var(--shadow);
 }
-.team-section > .label,
-.team-card > .label { margin-bottom: 0.625rem; }
+.team-section > .label { margin-bottom: 0.625rem; }
 .team-section__hint { font-size: 0.875rem; color: var(--ink-muted); margin: 0 0 0.5rem; }
 .team-shape--loading { height: 280px; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
 
@@ -32,6 +31,7 @@ section[data-section="team"] > .panel {
 }
 
 .team-section__header > .label { margin-bottom: 0; }
+.team-section__note { font-size: 0.75rem; color: var(--ink-muted); }
 
 /* Back: a quiet tinted circle with a chevron that leans the way it goes, at
    the head of the club's summary. No lift or shadow on hover -- a navigation
@@ -248,7 +248,8 @@ section[data-section="team"] > .panel {
   .team-review-card:hover,
   .team-review-card:active { transform: none; }
 }
-.team-outlook .team-stats { border: 0; border-radius: var(--radius-sm); }
+:is(.team-outlook, .team-strength) .team-stats { border: 0; border-radius: var(--radius-sm); }
+.team-strength .team-stats { min-height: 0; box-shadow: none; }
 
 .team-summary__header {
   display: flex;
@@ -283,6 +284,9 @@ section[data-section="team"] > .panel {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.team-summary__title { min-width: 0; }
+.team-summary__standing { margin: 0; font-size: 0.875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
 /* Your club and the share button, one row under the name. */
 .team-summary__actions {
@@ -379,8 +383,8 @@ section[data-section="team"] > .panel {
   #team-content .team-back { display: none; }
   .team-summary__header > .team-logo--large { grid-area: crest; width: 40px; height: 40px; }
   .team-summary__header .team-summary__name-block { display: contents; }
+  .team-summary__title { grid-area: name; }
   .team-summary__header .team-summary__name {
-    grid-area: name;
     font-size: 1.5rem;
     line-height: 1.2;
     white-space: normal;
@@ -408,10 +412,6 @@ section[data-section="team"] > .panel {
   .team-summary__header .team-summary__rating-pos {
     line-height: 1.2;
     white-space: nowrap;
-  }
-  .team-summary__header .team-summary__form {
-    flex-basis: 100%;
-    margin-top: 0.125rem;
   }
   .team-summary__header .team-summary__rating { font-size: 2rem; }
   .team-summary__header .team-summary__trend { font-size: 2rem; }
@@ -480,57 +480,41 @@ section[data-section="team"] > .panel {
 
 /* The trend arrows are icons, not text (3:1 is their bar, WCAG 1.4.11), so
    they take the vivid fills: 3.4:1 or more on every surface.
-   xG form under the rating: a labelled line, so it never reads as a second
-   verdict on the rating. Only the icon takes the trend colour. */
-.team-summary__form {
+   xG form stands with the results it reads: a labelled arrow, only the icon in the
+   trend colour. */
+.team-xgform {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
   color: var(--ink-muted);
+  white-space: nowrap;
   cursor: help;
 }
-.team-summary__form-key {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.team-summary__form-icon { display: inline-flex; font-size: 1rem; }
+.team-xgform__icon { display: inline-flex; font-size: 1rem; }
 
-/* The club overview's glance: a card for the next match and one for the last five,
-   sitting directly on --paper as crisp --panel cards. */
-.team-glance {
-  display: grid;
-  gap: var(--space-4);
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-@media (min-width: 761px) { .team-glance { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.team-card {
-  padding: var(--card-y) var(--card-x);
-  border-radius: var(--radius);
-  background: var(--panel);
-  border: 1px solid var(--rule);
-  min-width: 0;
-}
-.team-card > .label { display: block; margin-bottom: 0.375rem; }
-.team-card .team-match { padding-inline: 0; border-bottom: 0; }
-/* In the next-match card the odds take a line of their own, the card's width. */
+/* The next matches: on a phone one match, its odds on a line of their own, the card's width. */
+.team-next .team-match { padding-inline: 0; }
+.team-next .team-match:last-child { padding-bottom: 0; }
 @media (max-width: 760px) {
-  .team-card .team-match {
+  .team-next .team-match {
     grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
     grid-template-areas: "venue crest opp" "venue crest date" "result result result";
     row-gap: 0.375rem;
   }
-  .team-card .team-match__odds { width: 100%; grid-area: result; margin-top: 0.375rem; }
-  .team-card .team-match__pcts { font-size: 0.875rem; }
-  .team-card .team-match__odds .odds { height: 0.625rem; }
+  .team-next .team-matches .team-match { border-bottom: 0; padding-block: 0; }
+  .team-next .team-match__odds { width: 100%; grid-area: result; margin-top: 0.375rem; }
+  .team-next .team-match__pcts { font-size: 0.875rem; }
+  .team-next .team-match__odds .odds { height: 0.625rem; }
 }
-@media (min-width: 761px) { .team-card .team-match__odds { width: 11rem; } }
+/* The last five are a phone's form of the results: the list takes their place when it is opened. */
+@media (min-width: 761px) { .team-results-card :is(.team-last, .team-results__toggle) { display: none; } }
+@media (max-width: 760px) {
+  .team-results-card:not(.is-open) .team-results,
+  .team-results-card.is-open .team-last { display: none; }
+}
 .team-last { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-2); }
 .team-last__item {
   appearance: none;
@@ -553,22 +537,10 @@ section[data-section="team"] > .panel {
     border-color: var(--rule);
     transform: translateY(-1px);
   }
-  .team-last__item:hover .team-last__opp { color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .team-last__item { transition: none; }
   .team-last__item:hover { transform: none; }
-}
-/* On a phone the last five sit above as chips: three rows here, the full list behind its button. */
-.team-results.is-preview .team-match:nth-child(n + 4), .team-results.is-preview > :not(.team-matches) { display: none; }
-.team-last__opp {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .team-last__score {
   padding: 0.25rem 0.5rem;
@@ -586,20 +558,16 @@ section[data-section="team"] > .panel {
 .team-forecast { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack); }
 .team-col-main,
 .team-col-side { display: grid; gap: var(--stack); align-content: start; min-width: 0; }
-.team-overview > .team-col-main > .team-glance { grid-template-columns: minmax(0, 1fr); }
-/* Below two columns the cards run in one list, in the order a phone reader wants:
-   the standing tiles, attack and defence, then the matches, the table and the
-   history, the full results last. */
+/* Below two columns the cards run in one list, in the order a phone reader wants: what is next and
+   what has been, the table, then how strong the club is and how it plays, the earlier places last. */
 @media (max-width: 959px) {
   .team-overview > .team-col-main,
   .team-overview > .team-col-side { display: contents; }
-  .team-overview .team-stats:not(.team-stats--xg) { order: 1; }
-  .team-overview .team-stats--xg { order: 2; }
-  .team-overview .team-glance { order: 3; }
-  .team-overview .team-style-slot,
-  .team-overview .team-keyplayers-slot,
-  .team-overview .team-mini-card { order: 4; }
-  .team-overview .team-results-card { order: 5; }
+  .team-overview .team-next { order: 1; }
+  .team-overview .team-results-card { order: 2; }
+  .team-overview .team-mini-card { order: 3; }
+  .team-overview .team-strength { order: 4; }
+  .team-overview .team-style-slot { order: 5; }
   .team-overview .team-split { order: 6; }
   .team-overview .team-positions-card { order: 7; }
 }
@@ -608,7 +576,10 @@ section[data-section="team"] > .panel {
     grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     align-items: start;
   }
-  .team-overview .team-card .team-match__odds { width: 13.5rem; }
+  .team-overview .team-next .team-match__odds { width: 13.5rem; }
+  /* The forecast's list has the page's width: the odds take the larger part of it. */
+  .team-fc-fixtures .team-match { grid-template-columns: 5.5rem 1.5rem minmax(0, 1fr) minmax(0, 1.6fr); }
+  .team-fc-fixtures .team-match__odds { width: 100%; }
   .team-overview .team-results .team-match { grid-template-columns: 5.5rem 1.5rem minmax(0, 1fr) auto; }
 }
 /* Higher specificity than the row rules that come after, which set `display`. */
@@ -757,20 +728,6 @@ button.team-mini__row:hover { background: var(--panel-sunk); }
    they hang under the odds bar, starting where it starts. The date, venue and
    opponent stand centred beside both lines; the bar keeps the width a separate
    scores column used to take, and lines up row to row. */
-.team-match--lines { grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) auto auto; }
-.team-match__lines { display: flex; gap: 0.25rem; }
-@media (min-width: 761px) {
-  .team-match--lines {
-    grid-template-columns: 6.25rem 1.5rem minmax(0, 1fr) minmax(16rem, 1.5fr);
-    grid-template-areas: "date venue opp odds" "date venue opp lines";
-    row-gap: 0.5rem;
-  }
-  .team-match--lines .team-match__date { grid-area: date; align-self: center; }
-  .team-match--lines .team-match__venue { grid-area: venue; align-self: center; }
-  .team-match--lines .team-match__opponent { grid-area: opp; align-self: center; }
-  .team-match--lines .team-match__odds { grid-area: odds; width: auto; }
-  .team-match--lines .team-match__lines { grid-area: lines; justify-content: flex-start; }
-}
 .team-match__date { font-size: 0.8125rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .team-match__venue { justify-self: center; }
 .team-match .team-match__opponent { display: flex; flex-direction: row; align-items: center; gap: 0.5rem; min-width: 0; }
@@ -846,13 +803,6 @@ button.team-match__name:hover { text-decoration: underline; }
   .team-match__xg { display: none; }
   .team-section__header:has(.team-match__legend) { flex-wrap: wrap; row-gap: 0.375rem; }
   .team-match__legend { flex-basis: 100%; }
-  /* The scores take a line of their own under the name and date. */
-  .team-match--lines {
-    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr) auto;
-    grid-template-areas: "venue crest opp result" "venue crest date result" ". . lines lines";
-  }
-  /* Right-aligned, so the scores end under the end of the odds bar they belong to. */
-  .team-match__lines { grid-area: lines; margin-top: 0.375rem; justify-content: flex-end; }
   .team-fc-fixtures .team-match {
     grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
     grid-template-areas:
@@ -861,34 +811,15 @@ button.team-match__name:hover { text-decoration: underline; }
       "result result result";
     row-gap: 0.25rem;
   }
-  .team-fc-fixtures .team-match--lines {
-    grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
-    grid-template-areas:
-      "venue crest opp"
-      "venue crest date"
-      "result result result"
-      "lines lines lines";
-  }
   .team-fc-fixtures .team-match__odds {
     width: 100%;
     margin-top: 0.375rem;
   }
   .team-fc-fixtures .team-match__odds .odds { height: 0.5625rem; }
   .team-fc-fixtures .team-match__pcts { font-size: 0.8125rem; }
-  .team-fc-fixtures .team-match__lines {
-    margin-top: 0.25rem;
-    justify-content: flex-start;
-  }
 }
 
 /* Compact segmented control variant & excitement rating pill (native tokens) */
-.team-fc-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  margin-bottom: 0.5rem;
-}
 .switch--compact {
   padding: 2px;
 }
@@ -1260,7 +1191,6 @@ button.team-match__name:hover { text-decoration: underline; }
    by a dot in its palette colour and the consequence in words. Restrained by
    design — the numbers live in the sentence, not in a dashboard. */
 .team-stakes :is(.label) { display: block; margin-bottom: 0.5rem; }
-.team-stakes__part + .team-stakes__part { margin-top: 0.75rem; }
 .team-rivals { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--rule); }
 .team-stakes__more { margin: 0.5rem 0 0; font-size: 0.75rem; color: var(--ink-muted); }
 .team-stakes__list + .label { margin-top: 0.75rem; }
@@ -1282,14 +1212,8 @@ button.team-match__name:hover { text-decoration: underline; }
   .team-stakes__list, .team-stakes .legend { max-width: none; }
   .team-stakes__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
   .team-stakes__list > .stake:nth-child(2) { border-top: 0; padding-top: 0.25rem; }
-  /* A lone match takes the row; two lone ones (the next and a decisive one) share it. */
+  /* A lone match takes the row. */
   .team-stakes__list:has(> .stake:only-child) { grid-template-columns: minmax(0, 1fr); }
-  .team-stakes[data-pair] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.5rem; }
-  .team-stakes[data-pair] > :not(.team-stakes__part) { grid-column: 1 / -1; }
-  .team-stakes[data-pair] > .team-stakes__part { margin-top: 0; }
-  .team-stakes[data-pair] > .legend { padding: 0.625rem 0 0; }
-  /* The results list beside it opens with the same five. */
-  .team-card--last, .team-glance:not(:has(> :not(.team-card--last))) { display: none; }
 }
 .stake { padding: 0.5rem 0 0.25rem; border-top: 1px solid var(--rule); }
 .stake:first-child { border-top: 0; padding-top: 0.25rem; }
@@ -1867,13 +1791,17 @@ button.team-match__name:hover { text-decoration: underline; }
 /* Between the phone and a wide desktop (761-1199px) the side column is about
    370px: the division table keeps #, club, played, GD and points (the W/D/L
    columns go, as on a phone) so club names are not cut to one letter; the
-   next-match odds bar gives the opponent's name more room; and the explore
-   hub fits its five cards on one row. */
+   next-match odds bar gives the opponent's name more room. */
 @media (min-width: 761px) and (max-width: 1199px) {
   .team-mini .team-mini__row .team-mini__extra { display: none; }
   .team-mini__row { grid-template-columns: 1.5rem minmax(0, 1fr) 2rem 2.5rem 2.75rem; }
-  .team-overview .team-card .team-match__odds { width: 11rem; }
-  .team-hub__links { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .team-overview .team-next .team-match__odds { width: 11rem; }
+  .team-split__grid { grid-template-columns: 5rem repeat(7, minmax(0, 1fr)); }
+}
+
+/* Two columns on a small desktop: the xG gives way to the opponent's name. */
+@media (min-width: 960px) and (max-width: 1199px) {
+  .team-overview .team-results .team-match__xg { display: none; }
 }
 
 /* ---------- team discipline tab ------------------------------------ */
@@ -1904,80 +1832,12 @@ button.team-match__name:hover { text-decoration: underline; }
 }
 .disc-empty .explore-note { margin: 0; }
 
-/* Summary hero strip */
-.disc-hero {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-.disc-tile {
-  display: grid;
-  align-content: start;
-  gap: 0.375rem;
-  padding: 0.75rem 1rem;
-  border-radius: var(--radius-sm);
-  background: var(--panel-sunk);
-  border: 1px solid var(--rule);
-}
-.disc-tile__label {
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-.disc-tile__main {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
-}
-.disc-tile__value {
-  font-family: var(--display);
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-.disc-tile__value.ref-pos { color: var(--outcome-good-ink); }
-.disc-tile__value.ref-neg { color: var(--outcome-bad-ink); }
-.disc-tile__foot {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-}
-.disc-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.25;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.disc-pill--good {
-  background: color-mix(in srgb, var(--outcome-good) 13%, transparent);
-  color: var(--outcome-good-ink);
-}
-.disc-pill--bad {
-  background: color-mix(in srgb, var(--outcome-bad) 13%, transparent);
-  color: var(--outcome-bad-ink);
-}
-.disc-pill--neutral {
-  background: color-mix(in srgb, var(--ink-faint) 12%, transparent);
-  color: var(--ink-muted);
-}
-
 /* Compared to league average diverging benchmark list */
 .disc-bench {
   display: grid;
   gap: 0.5rem;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--rule);
 }
+.disc-lead { margin: 0; }
 .disc-bench__head {
   display: flex;
   flex-wrap: wrap;
@@ -2022,28 +1882,11 @@ button.team-match__name:hover { text-decoration: underline; }
   opacity: 0.75;
 }
 
-.disc-bench__axis,
 .disc-row {
   display: grid;
-  grid-template-columns: minmax(9.5rem, 1.35fr) 3.6rem minmax(9rem, 1.9fr) 4.1rem 2.75rem;
+  grid-template-columns: minmax(9.5rem, 1.35fr) 3.6rem minmax(9rem, 2.2fr) 4.1rem;
   align-items: center;
   gap: 0.625rem;
-}
-.disc-bench__axis {
-  padding: 0 0.5rem 0.25rem;
-  border-bottom: 1px solid var(--rule);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-.disc-bench__axis-num { text-align: right; }
-.disc-axis-track {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem;
 }
 .disc-bench__list { display: grid; gap: 0.125rem; }
 .disc-row {
@@ -2100,13 +1943,6 @@ button.team-match__name:hover { text-decoration: underline; }
 }
 .disc-row__diff.ref-pos { color: var(--outcome-good-ink); }
 .disc-row__diff.ref-neg { color: var(--outcome-bad-ink); }
-.disc-row__rank {
-  text-align: right;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-
 /* Centered league-average diverging bar */
 .disc-bar {
   position: relative;
@@ -2228,42 +2064,17 @@ button.team-match__name:hover { text-decoration: underline; }
 }
 
 @media (max-width: 760px) {
-  .disc-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-  }
-  .disc-tile {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "label main"
-      "foot main";
-    align-items: center;
-    gap: 0.125rem 0.75rem;
-    padding: 0.75rem 1rem;
-  }
-  .disc-tile__label { grid-area: label; }
-  .disc-tile__foot { grid-area: foot; }
-  .disc-tile__main {
-    grid-area: main;
-    justify-content: flex-end;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.25rem;
-  }
-  .disc-tile__value { font-size: 1.5rem; }
-  .disc-bench__axis { display: none; }
   .disc-row {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     grid-template-areas:
-      "name val diff rank"
-      "bar bar bar bar";
+      "name val diff"
+      "bar bar bar";
     gap: 0.375rem 0.5rem;
     padding: 0.625rem 0.25rem;
   }
   .disc-row__name { grid-area: name; }
   .disc-row__val { grid-area: val; }
   .disc-row__diff { grid-area: diff; }
-  .disc-row__rank { grid-area: rank; }
   .disc-row__bar { grid-area: bar; }
   .disc-details { grid-template-columns: minmax(0, 1fr); }
   .disc-venue-row {
@@ -2279,81 +2090,18 @@ button.team-match__name:hover { text-decoration: underline; }
   .disc-venue-row__bar { grid-area: bar; }
 }
 
-/* Key players: two columns of leaders split by hairlines, the number large. No boxes. */
-.team-keyplayers__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1.25rem;
-  margin-top: 0.25rem;
-}
-
-.team-keyplayers__tile {
-  appearance: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.125rem;
-  min-width: 0;
-  padding: 0.75rem 0;
-  border: 0;
-  border-top: 1px solid var(--rule);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.team-keyplayers__tile:nth-child(-n + 2) { border-top: 0; }
-.team-keyplayers__tile:hover .team-keyplayers__name { text-decoration: underline; text-underline-offset: 3px; }
-
-.team-keyplayers__label {
-  font-size: 0.75rem;
-  color: var(--ink-muted);
-  line-height: 1.2;
-}
-
-.team-keyplayers__val {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 1.5rem;
-  font-weight: 800;
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
-}
-
-.team-keyplayers__val .lineup-row__rating { font-size: 1rem; padding: 0.125rem 0.5rem; border-radius: var(--radius-xs); }
-
-.team-keyplayers__name {
-  max-width: 100%;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.team-keyplayers__card {
-  display: inline-block;
-  width: 11px;
-  height: 15px;
-  border-radius: 2px;
-}
-
-.team-keyplayers__card.is-yellow { background: #facc15; }
-
-/* Squad tab: the side and its cover on the left, the leaders over everyone on the right; in one
-   column the leaders come first and everyone last. */
+/* Squad tab: the side beside its leaders and its cover, then everyone in two halves
+   (keepers and defence, midfield and attack). One column runs in the same order. */
 .team-squad { display: grid; gap: var(--space-4); align-items: start; }
 .team-squad__col { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
 @media (max-width: 959px) {
-  .team-squad__col { display: contents; }
-  .team-squad .team-top { order: -1; }
-  .team-squad .team-roster { order: 1; }
+  .team-roster__half + .team-roster__half .team-roster__cols { display: none; }
 }
 @media (min-width: 960px) {
   .team-squad { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .team-squad > .team-roster { grid-column: 1 / -1; }
+  .team-squad .squad-pitch { max-width: none; }
+  .team-roster__halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; }
 }
 
 .team-eleven__meta {
@@ -2533,3 +2281,7 @@ button.team-cover__name:hover { text-decoration: underline; text-underline-offse
 
 /* Best matches from a club's history: the full list, this club picked. */
 .team-exciting__all { margin-top: var(--space-3); }
+
+.team-cover__toggle { margin-top: 0.25rem; }
+.team-cover__places { margin-top: 0.5rem; }
+.team-seasons__pick { margin: var(--space-3) 0 0.25rem; }

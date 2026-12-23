@@ -237,12 +237,8 @@ function renderSeasonBySeason(career, teamId, container, currentReport) {
 
   const section = el('div', 'team-section team-seasons');
   const header = el('div', 'team-section__header');
-  header.appendChild(el('div', 'label', t('team.seasonBySeason', { n: career.seasons.length })));
+  header.appendChild(el('div', 'label', t('team.seasonBySeason')));
   section.appendChild(header);
-
-  // The colours are explained once, under the heading, so the words stay put
-  // while seasons swap underneath them.
-  section.appendChild(el('p', 'team-section__hint', t('team.shapeHint')));
 
   const shapeContainer = el('div', 'team-shape-container');
   shapeContainer.id = 'team-shape-container';
@@ -269,7 +265,7 @@ function renderSeasonBySeason(career, teamId, container, currentReport) {
   const headMain = el('div', 'season-row-compact__main');
   headMain.appendChild(el('div', 'season-row-compact__pos', '#'));
   head.append(el('div', 'season-row-compact__season', t('team.season')), headMain, headRating);
-  section.appendChild(head);
+  section.append(el('p', 'team-section__hint team-seasons__pick', t('team.shapeHint')), head);
 
   const list = el('div', 'seasons-list-compact');
   // A club that has only played in one division needs no tag on every row.
@@ -401,7 +397,7 @@ function renderSeasonShapeInContainer(season, league, teamId, container, current
     chart.setAttribute('aria-label', t('team.seasonShapeYear', { year: season }));
     drawTeamShape(report, team, chart, container.clientWidth);
     container.replaceChildren(
-      el('div', 'label', t('team.seasonShapeYear', { year: season })),
+      el('p', 'team-section__hint', t('team.seasonShapeYear', { year: season })),
       chart
     );
     // The rows highlight what is on show, so both branches record it.
@@ -595,8 +591,8 @@ function drawTeamShape(report, team, chart, boxWidth) {
   // narrow box trims it so the bands start where the rating chart's line does
   // above it; the "100%" tick hangs left into the section's own padding.
   const pad = narrow
-    ? { top: 10, right: 6, bottom: 30, left: 38 }
-    : { top: 10, right: 12, bottom: 30, left: 40 };
+    ? { top: 10, right: 6, bottom: 18, left: 38 }
+    : { top: 10, right: 12, bottom: 18, left: 40 };
   const plotWidth = width - pad.left - pad.right;
   const plotHeight = height - pad.top - pad.bottom;
   lastShape = { report, team, chart, narrow, compact };
@@ -775,10 +771,6 @@ function drawTeamShape(report, team, chart, boxWidth) {
     chart.appendChild(label);
   }
 
-  const axisTitle = svgEl('text', { class: 'axis-title', x: pad.left, y: height - 4 });
-  axisTitle.textContent = t('shape.seasonAxis', { year: history.dates[0].slice(0, 4) });
-  chart.appendChild(axisTitle);
-
   attachTeamShapeCrosshair(chart, report, team, { x, pad, plotWidth, plotHeight, width, height, snapshots, count });
 }
 
@@ -937,7 +929,7 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
     toggle.setAttribute('aria-label', t('team.exciting.modeLabel'));
     for (const [val, label] of [
       ['neutral', t('team.exciting.neutral')],
-      ['team', t('team.exciting.positive', { team: teamName })],
+      ['team', t('team.exciting.positive', { team: shortName(teamName) })],
     ]) {
       const btn = el('button', '', label);
       btn.type = 'button';
@@ -945,7 +937,6 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
       btn.addEventListener('click', () => {
         if (val === mode) return;
         state.teamExcitingMode = val;
-        state.teamExcitingPage = 0;
         draw();
       });
       toggle.appendChild(btn);
@@ -958,11 +949,8 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
       return;
     }
 
-    const PAGE = 6;
-    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE));
-    state.teamExcitingPage = Math.min(state.teamExcitingPage || 0, totalPages - 1);
-    const page = state.teamExcitingPage;
-    const shown = rows.slice(page * PAGE, (page + 1) * PAGE);
+    // The best of them; the rest are in Explore's list, with this club picked.
+    const shown = rows.slice(0, 6);
 
     const list = el('div', 'team-matches team-exciting__list');
     const allTimeBestId = data?.matches?.[0]?.[0] != null ? String(data.matches[0][0]) : null;
@@ -1033,9 +1021,6 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
     }
     body.appendChild(list);
 
-    if (totalPages > 1) {
-      body.appendChild(paginator(page, totalPages, (p) => { state.teamExcitingPage = p; draw(); }));
-    }
     if (typeof openBest === 'function') {
       // The whole list, all clubs' matches, with this club picked (and its own view kept).
       const all = setArrowLabel(el('button', 'team-mini__full team-exciting__all'), `${t('best.seeAll')} →`, 14);

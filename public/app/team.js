@@ -23,7 +23,6 @@ function openTeamView(teamId, fallbackName) {
     followTeamLeague(teamId);
     state.teamFocusId = teamId;
     state.teamFixturesPage = 0;
-    state.teamExcitingPage = 0;
     state.teamResultsPage = 0;
     state.teamResultsOpen = false;
     state.teamSeasonsPage = 0;
@@ -48,7 +47,8 @@ function closeTeamView() {
    a phone shows one group at a time instead of eleven sections in a row.
    Only the open group is drawn: the charts size themselves to their box,
    which a hidden panel does not have. A finished season has no forecast. */
-const TEAM_TABS = [['overview', 'team.tab.overview'], ['squad', 'team.tab.squad'], ['forecast', 'team.tab.forecast'], ['history', 'team.tab.history'], ['referees', 'team.tab.referees']];
+/* Now, what comes, who plays, what has been. */
+const TEAM_TABS = [['overview', 'team.tab.overview'], ['forecast', 'team.tab.forecast'], ['squad', 'team.tab.squad'], ['history', 'team.tab.history'], ['referees', 'team.tab.referees']];
 
 function renderTeamView(report) {
   const teamId = state.teamFocusId;
@@ -141,43 +141,34 @@ function renderTeamView(report) {
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', t('team.tabs'));
   const tabBody = el('div', 'team-tab-body');
+  const toTab = (key) => bar.querySelector(`button[data-tab="${key}"]`)?.click();
 
   const drawTab = () => {
     tabBody.replaceChildren();
     if (state.teamTab === 'overview') {
-      // Two clean, independent vertical column stacks on desktop (>= 960px)
-      // so card heights never create crooked empty gaps across columns.
+      // Two independent columns from 960px: the matches and how the club plays, beside where it
+      // stands. In one column (team.css): matches, table, strength, style, earlier places.
+      if (row && !(report.model?.matches_remaining > 0)) safeRender(() => renderTeamReviewCard(teamId, report, tint, tabBody), 'review');
       const overview = el('div', 'team-overview');
       const colMain = el('div', 'team-col-main');
       const colSide = el('div', 'team-col-side');
       overview.append(colMain, colSide);
       tabBody.appendChild(overview);
-      safeRender(() => renderTeamTableStats(row, career, colMain, report), 'stats');
-      safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
+      const hasForecast = tabs.some(([key]) => key === 'forecast');
+      safeRender(() => renderTeamNext(teamId, report, colMain, hasForecast ? () => toTab('forecast') : null), 'next');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
-      safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
+      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
-      const early = isPreseason(report);
-      // Before the first match the main column has no results: the places fill it, and there is no more to fold away.
-      if (early) safeRender(() => renderTeamPositions(career, colMain), 'positions');
-      else {
-        tabBody.appendChild(moreFold('team', t('more.team', { team: teamName }), t('more.teamWhat'), (body) => {
-          const main = el('div', 'team-col-main');
-          const side = el('div', 'team-col-side');
-          const more = el('div', 'team-overview');
-          more.append(main, side);
-          body.appendChild(more);
-          safeRender(() => renderTeamPlayStyle(teamId, teamName, report, main), 'playStyle');
-          safeRender(() => renderTeamKeyPlayers(teamId, report, side), 'keyPlayers');
-          safeRender(() => renderTeamPositions(career, side), 'positions');
-          safeRender(() => renderTeamSplit(teamId, report, side), 'split');
-        }));
-      }
+      safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
+      safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
+      // Before the first match the main column has no results: the earlier places fill it.
+      safeRender(() => renderTeamPositions(career, isPreseason(report) ? colMain : colSide), 'positions');
+      safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, tabBody, ['compare', 'luck', 'predict', 'races']), 'exploreHub');
     } else if (state.teamTab === 'forecast') {
       const forecast = el('div', 'team-forecast');
       tabBody.appendChild(forecast);
       safeRender(() => {
-        const section = renderTeamGridRow(teamId, row, report, forecast);
+        const section = renderTeamGridRow(teamName, row, report, forecast);
         if (section) renderTeamOutlook(section, row, report, teamId);
       }, 'outlook');
       safeRender(() => {
@@ -186,18 +177,18 @@ function renderTeamView(report) {
         renderRivalWatch(section, report, teamId);
         if (section.childNodes.length) forecast.appendChild(section);
       }, 'stakes');
-      safeRender(() => renderTeamFixtures(teamId, teamName, report, forecast), 'fixtures');
+      safeRender(() => renderTeamFixtures(teamId, report, forecast), 'fixtures');
+      safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, tabBody, ['points', 'whatif', 'races']), 'exploreHub');
     } else if (state.teamTab === 'squad') {
       safeRender(() => renderTeamSquad(teamId, report, tabBody), 'squad');
     } else if (state.teamTab === 'referees') {
       safeRender(() => renderTeamReferees(teamId, teamName, report, tabBody), 'referees');
     } else {
       if (career?.points?.length >= 2) safeRender(() => renderTeamRatingHistory(career, tabBody), 'ratingHistory');
-      safeRender(() => renderTeamExcitingMatches(teamId, teamName, tabBody, report), 'excitingMatches');
-      safeRender(() => renderTeamPerformanceHistory(teamId, tabBody, report), 'performance');
       if (career?.seasons?.length) safeRender(() => renderSeasonBySeason(career, teamId, tabBody, report), 'seasons');
+      safeRender(() => renderTeamPerformanceHistory(teamId, tabBody, report), 'performance');
+      safeRender(() => renderTeamExcitingMatches(teamId, teamName, tabBody, report), 'excitingMatches');
     }
-    safeRender(() => renderTeamExploreHub(teamId, teamName, row, report, tabBody), 'exploreHub');
   };
   const sentinel = el('div', 'team-tabs-sentinel');
   sentinel.setAttribute('aria-hidden', 'true');
@@ -230,47 +221,50 @@ function renderTeamView(report) {
   }
   // The tabs are the header card's foot, as on the match page.
   headerCard.append(sentinel, bar);
-  if (row && Number(report.league?.season) === 2026) {
-    const reviewCard = el('button', 'team-review-card');
-    reviewCard.type = 'button';
-    if (tint) reviewCard.style.setProperty('--club-tint', tint);
-
-    const lead = el('span', 'team-review-card__lead');
-    const icon = el('span', 'team-review-card__icon');
-    icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6v4a3 3 0 0 1-6 0v-4Z"/><path d="M5 4H2.8a1 1 0 0 0-1 1v.5a2.2 2.2 0 0 0 2.2 2.2H5M11 4h2.2a1 1 0 0 1 1 1v.5a2.2 2.2 0 0 1-2.2 2.2H11"/><path d="M8 9.5V13M5.5 13.5h5"/></svg>';
-    const copy = el('span', 'team-review-card__copy');
-    copy.append(
-      el('span', 'team-review-card__title', t('review.teamCard.title', { season: report.league.season })),
-      el('span', 'team-review-card__sub', t('review.teamCard.sub')),
-    );
-    lead.append(icon, copy);
-
-    const cta = el('span', 'team-review-card__cta');
-    cta.append(
-      el('span', '', t('review.teamCard.cta')),
-      (() => {
-        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        svg.setAttribute('viewBox', '0 0 12 12');
-        svg.setAttribute('width', '11');
-        svg.setAttribute('height', '11');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.setAttribute('focusable', 'false');
-        svg.innerHTML = '<path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
-        return svg;
-      })(),
-    );
-
-    reviewCard.append(lead, cta);
-    reviewCard.addEventListener('click', () => {
-      state.reviewTeam = String(teamId);
-      if (typeof openTool === 'function') openTool('review');
-      else if (typeof openExplore === 'function') openExplore('review');
-    });
-    content.appendChild(reviewCard);
-  }
   content.appendChild(tabBody);
   drawTab();
+}
+
+/* The way into the season review, on the overview of a season that is over. */
+function renderTeamReviewCard(teamId, report, tint, container) {
+  if (Number(report.league?.season) !== 2026) return;
+  const reviewCard = el('button', 'team-review-card');
+  reviewCard.type = 'button';
+  if (tint) reviewCard.style.setProperty('--club-tint', tint);
+
+  const lead = el('span', 'team-review-card__lead');
+  const icon = el('span', 'team-review-card__icon');
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = '<svg viewBox="0 0 16 16" width="16" height="16" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h6v4a3 3 0 0 1-6 0v-4Z"/><path d="M5 4H2.8a1 1 0 0 0-1 1v.5a2.2 2.2 0 0 0 2.2 2.2H5M11 4h2.2a1 1 0 0 1 1 1v.5a2.2 2.2 0 0 1-2.2 2.2H11"/><path d="M8 9.5V13M5.5 13.5h5"/></svg>';
+  const copy = el('span', 'team-review-card__copy');
+  copy.append(
+    el('span', 'team-review-card__title', t('review.teamCard.title', { season: report.league.season })),
+    el('span', 'team-review-card__sub', t('review.teamCard.sub')),
+  );
+  lead.append(icon, copy);
+
+  const cta = el('span', 'team-review-card__cta');
+  cta.append(
+    el('span', '', t('review.teamCard.cta')),
+    (() => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 12 12');
+      svg.setAttribute('width', '11');
+      svg.setAttribute('height', '11');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      svg.innerHTML = '<path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
+      return svg;
+    })(),
+  );
+
+  reviewCard.append(lead, cta);
+  reviewCard.addEventListener('click', () => {
+    state.reviewTeam = String(teamId);
+    if (typeof openTool === 'function') openTool('review');
+    else if (typeof openExplore === 'function') openExplore('review');
+  });
+  container.appendChild(reviewCard);
 }
 
 function fallbackNameById(teamId) {
@@ -311,7 +305,13 @@ function renderTeamSummary(teamId, row, career, report, container) {
   const nameBlock = el('div', 'team-summary__name-block');
   const nameEl = el('h3', 'team-summary__name', row?.team || career?.team || 'Unknown');
   fitClubName(nameEl);
-  nameBlock.appendChild(nameEl);
+  const title = el('div', 'team-summary__title');
+  title.appendChild(nameEl);
+  // Where the club stands now; before and after the season the sentence below says it.
+  if (row?.played > 0 && report.model?.matches_remaining > 0) {
+    title.appendChild(el('p', 'team-summary__standing', t('team.standing', { pos: rankText(row.position), points: row.points })));
+  }
+  nameBlock.appendChild(title);
   // The club's actions in one row: Compare, then the share button (renderTeamView).
   const actions = el('div', 'team-summary__actions');
   nameBlock.appendChild(actions);
@@ -347,20 +347,6 @@ function renderTeamSummary(teamId, row, career, report, container) {
   const crossRank = allTeams.findIndex((t) => String(t.team_id) === String(teamId));
   const totalTeams = allTeams.length || report.table.length;
   ratingBlock.appendChild(el('span', 'team-summary__rating-pos', t('team.rankOf', { rank: rankText(crossRank >= 0 ? crossRank + 1 : (row?.position ?? 0)), total: totalTeams })));
-  // How the club has played by its chances, labelled: an unlabelled second
-  // arrow would read as a second opinion on the rating.
-  const form = computeXgForm(teamName, report);
-  if (form) {
-    const formEl = el('span', 'team-summary__form');
-    formEl.tabIndex = 0;
-    formEl.setAttribute('aria-label', form.detail);
-    const icon = el('span', `team-summary__form-icon team-summary__trend--${form.direction}`);
-    icon.innerHTML = form.svg;
-    // The key and the arrow; the words behind it live in the tooltip.
-    formEl.append(el('span', 'team-summary__form-key', t('team.xgForm')), icon);
-    attachTip(formEl, form.tip);
-    ratingBlock.appendChild(formEl);
-  }
   header.appendChild(ratingBlock);
 
   card.appendChild(header);
@@ -403,19 +389,21 @@ function buildCompareThumb(teamId, teamName, rival, row, report) {
   return thumb;
 }
 
-/* Outgoing exploration hub at the bottom of the club page: turns club visits
-   (75 % of early interactions) into natural hops to Compare, Explore, and Predict. */
-function renderTeamExploreHub(teamId, teamName, row, report, container) {
+/* The tools that go on from what a tab shows, at its foot: `ids` in order, three at most, those the
+   season has. Only the overview and the forecast have them. */
+function renderTeamExploreHub(teamId, teamName, row, report, container, ids) {
   const live = (report.model?.matches_remaining ?? 0) > 0;
   const rival = closestRivalFor(teamId, report);
   const hasUpcoming = live && (report.fixtures || []).some(
     (f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId)
   );
+  const club = shortName(teamName);
   const links = [];
   if (rival) {
     links.push({
+      id: 'compare',
       thumb: buildCompareThumb(teamId, teamName, rival, row, report),
-      label: t('team.hub.compare', { rival: rival.team }),
+      label: t('team.hub.compare', { rival: shortName(rival.team) }),
       short: t('team.hub.compareShort'),
       go: () => openCompareWith(teamId, rival.team_id),
     });
@@ -423,15 +411,15 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
   if (live) {
     links.push({
       id: 'whatif',
-      label: t(isPreseason(report) ? 'team.hub.whatifSeason' : 'team.hub.whatif'),
-      short: t('explore.whatif.short'),
+      label: t('team.hub.whatif'),
+      short: t('team.hub.whatifShort'),
       go: (event) => openTool('whatif', event?.currentTarget),
     });
   }
   if (live && report.model.place_points) {
     links.push({
       id: 'points',
-      label: t('team.hub.points', { team: teamName }),
+      label: t('team.hub.points', { team: club }),
       short: t('explore.points.short'),
       go: (event) => { state.pointsClub = String(teamId); openTool('points', event?.currentTarget); },
     });
@@ -447,21 +435,22 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
   links.push({
     id: 'races',
     label: t('team.hub.races'),
-    short: t('explore.races.short'),
+    short: t('team.hub.racesShort'),
     go: (event) => openTool('races', event?.currentTarget),
   });
   links.push({
     id: 'luck',
-    label: t('team.hub.luck'),
+    label: t('team.hub.luck', { team: club }),
     short: t('explore.luck.short'),
     go: (event) => openTool('luck', event?.currentTarget),
   });
-  if (!links.length) return;
+  const shown = ids.map((id) => links.find((link) => link.id === id)).filter(Boolean).slice(0, 3);
+  if (!shown.length) return;
   const hub = el('nav', 'team-hub');
-  hub.setAttribute('aria-label', t('team.hub.title', { team: teamName }));
-  hub.appendChild(el('h3', 'team-hub__title', t('team.hub.title', { team: teamName })));
+  hub.setAttribute('aria-label', t('team.hub.title'));
+  hub.appendChild(el('h3', 'team-hub__title', t('team.hub.title')));
   const rowEl = el('div', 'team-hub__links');
-  for (const item of links) {
+  for (const item of shown) {
     const btn = el('button', 'team-hub__card');
     btn.type = 'button';
     if (item.thumb) btn.appendChild(item.thumb);
@@ -477,9 +466,6 @@ function renderTeamExploreHub(teamId, teamName, row, report, container) {
   container.appendChild(hub);
 }
 
-/* The overview's first screen, after the club app's: what is next and how the
-   club has played -- the next match in a card, then the last five as score
-   chips (green win, grey draw, red loss) with the opponent's crest under each. */
 let teamStyleToken = 0;
 function renderTeamPlayStyle(teamId, teamName, report, container) {
   const season = Number(report?.league?.season);
@@ -511,83 +497,6 @@ function playersForTeam(players, teamId) {
   return (players || []).map((p) => {
     const c = p.clubs?.[id];
     return c ? { ...p, ...c, team_id: typeof p.team_id === 'number' ? Number(id) : id, ext: c.ext ?? p.ext } : p;
-  });
-}
-
-/* Key players: the squad's leaders this season from the PitchAPI lineups
-   (players-{season}.json), one line each, and a way into the full list. */
-let teamKeyPlayersToken = 0;
-// The overview shows four of them; the squad tab has the rest, three deep.
-const TEAM_KEY_OVERVIEW = ['strength', 'goals', 'assists', 'chances'];
-function teamKeyPlayerLeaders(players, teamId) {
-  const mine = (players || []).filter((p) => String(p.team_id) === String(teamId) && p.mins > 0);
-  const best = (score, keep = () => true) => {
-    let top = null;
-    for (const p of mine) {
-      const v = score(p);
-      if (v == null || !(v > 0) || !keep(p)) continue;
-      if (!top || v > top.v || (v === top.v && p.mins > top.p.mins)) top = { p, v };
-    }
-    return top;
-  };
-  const leaders = [];
-  const add = (key, hit, fmt) => { if (hit) leaders.push({ key, player: hit.p, value: fmt(hit.v, hit.p) }); };
-  add('strength', best((p) => p.rating, (p) => p.mins >= 450), (v) => Number(v).toFixed(1));
-  add('goals', best((p) => p.goals), (v) => String(v));
-  add('assists', best((p) => p.assists), (v) => String(v));
-  add('chances', best((p) => p.ext?.kp), (v) => String(v));
-  add('defending', best((p) => (p.ext ? (p.ext.tkl || 0) + (p.ext.int || 0) : null)), (v) => String(v));
-  add('captain', best((p) => p.ext?.capt), (v) => String(v));
-  add('cards', best((p) => (p.ext ? (p.ext.yc || 0) + 3 * (p.ext.rc || 0) : null)), (_, p) => String((p.ext.yc || 0) + (p.ext.rc || 0)));
-  return leaders;
-}
-
-function renderTeamKeyPlayers(teamId, report, container) {
-  const season = Number(report?.league?.season);
-  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchSeasonPlayers !== 'function') return;
-  const slot = el('div', 'team-keyplayers-slot');
-  container.appendChild(slot);
-  const token = ++teamKeyPlayersToken;
-  const squads = typeof fetchSeasonSquads === 'function' ? fetchSeasonSquads(season) : Promise.resolve(null);
-  Promise.all([fetchSeasonPlayers(season), squads]).then(([doc, squadsDoc]) => {
-    if (token !== teamKeyPlayersToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
-    const teamPlayers = playersForTeam(doc?.players, teamId);
-    const gone = teamCurrentSquad(squadsDoc?.teams?.[String(teamId)], teamPlayers, teamId)?.gone || new Set();
-    const leaders = teamKeyPlayerLeaders(teamPlayers.filter((p) => !gone.has(p.id)), teamId).filter((l) => TEAM_KEY_OVERVIEW.includes(l.key));
-    if (!leaders.length) { slot.remove(); return; }
-    const section = el('div', 'team-section team-keyplayers');
-    const head = el('div', 'team-section__header');
-    head.appendChild(el('div', 'label', t('team.keyPlayers')));
-    const squadTab = document.querySelector('.team-tabs button[data-tab="squad"]');
-    if (squadTab) {
-      const toSquad = setArrowLabel(el('button', 'team-mini__full'), t('team.toSquad'), 14);
-      toSquad.type = 'button';
-      toSquad.addEventListener('click', () => squadTab.click());
-      head.appendChild(toSquad);
-    }
-    section.appendChild(head);
-    // One tile per leader: what for, the number large, who.
-    const list = el('div', 'team-keyplayers__grid');
-    for (const { key, player, value } of leaders) {
-      const tile = el('button', `team-keyplayers__tile is-${key}`);
-      tile.type = 'button';
-      tile.addEventListener('click', () => openPlayerSeasonModal(player, doc.players, { clubName: typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '' }));
-      const big = el('span', 'team-keyplayers__val');
-      if (key === 'strength' && typeof lineupRatingClass === 'function') {
-        big.appendChild(el('span', `lineup-row__rating ${lineupRatingClass(Number(value))}`, value));
-      } else {
-        big.textContent = value;
-        if (key === 'cards') big.appendChild(el('i', 'team-keyplayers__card is-yellow'));
-      }
-      tile.append(
-        el('span', 'team-keyplayers__label', t(`team.key.${key}`)),
-        big,
-        el('span', 'team-keyplayers__name', typeof pitchPlayerName === 'function' ? pitchPlayerName(player.name) : player.name),
-      );
-      list.appendChild(tile);
-    }
-    section.appendChild(list);
-    slot.replaceChildren(section);
   });
 }
 
@@ -1148,17 +1057,16 @@ function renderTeamSquad(teamId, report, container) {
     const byId = new Map(players.map((p) => [p.id, p]));
     const club = typeof shortName === 'function' ? shortName(fallbackNameById(teamId) || '') : '';
     const open = (pid) => { const p = byId.get(pid); if (p) openPlayerSeasonModal(p, players, { clubName: club }); };
-    // Two columns of about equal length: the side and its cover on the left, the leaders over everyone
-    // on the right. In one column (team.css) they read leaders, side, cover, everyone.
+    // The side beside its leaders and its cover, about as tall; then everyone, across the page.
     const colA = el('div', 'team-squad__col');
     const colB = el('div', 'team-squad__col');
     wrap.replaceChildren(colA, colB);
     if (sides.length) colA.appendChild(renderTeamEleven(teamId, sides, byId, open, gone, squad?.injured || new Map()));
     const cover = renderTeamCoverage(teamId, leagueDepth(report, lineupsDoc, players, squadsDoc), open);
-    if (cover) colA.appendChild(cover);
     const top = renderTeamTopPlayers(teamId, current, open);
     if (top) colB.appendChild(top);
-    if (entries.length) colB.appendChild(renderTeamSquadList(entries, sides.length, open));
+    if (cover) colB.appendChild(cover);
+    if (entries.length) wrap.appendChild(renderTeamSquadList(entries, sides.length, open));
   });
 }
 
@@ -1271,6 +1179,7 @@ function renderTeamTopPlayers(teamId, players, open) {
 /* Coverage card: the club's Elo with one regular out and its rank on that, a curve of its Elo with up to
    DEPTH_CURVE_OUT out against the clubs around it, then each line's places from starter to the coach's
    likeliest stand-in (the others in a tip). Dots: blue under DEPTH_GOOD_ELO, red over DEPTH_BAD_ELO. */
+let teamCoverOpen = false;
 function renderTeamCoverage(teamId, league, open) {
   const mine = league.get(String(teamId));
   if (!mine) return null;
@@ -1298,6 +1207,18 @@ function renderTeamCoverage(teamId, league, open) {
 
   const chart = svgEl('svg', { class: 'team-cover__chart', role: 'img', 'aria-label': t('team.cover.chart') });
   section.appendChild(chart);
+  // Who stands in for whom, a line per place: behind a button, the curve says how it adds up.
+  const places = el('div', 'team-cover__places');
+  const toggle = el('button', 'team-mini__full team-cover__toggle');
+  toggle.type = 'button';
+  const paint = () => {
+    places.hidden = !teamCoverOpen;
+    toggle.setAttribute('aria-expanded', String(teamCoverOpen));
+    toggle.textContent = t(teamCoverOpen ? 'team.cover.hide' : 'team.cover.show');
+  };
+  toggle.addEventListener('click', () => { teamCoverOpen = !teamCoverOpen; paint(); });
+  paint();
+  section.append(toggle, places);
   const curve = depthCurve(mine);
   let drawnAt = 0;
   const draw = () => {
@@ -1346,7 +1267,7 @@ function renderTeamCoverage(teamId, league, open) {
       row.append(el('i', `team-cover__dot ${band(s)}`), starter, arrow, sub, el('span', 'team-cover__v', loss(s.elo)));
       group.appendChild(row);
     }
-    section.appendChild(group);
+    places.appendChild(group);
   }
   const key = el('div', 'team-cover__key');
   for (const [cls, text] of [
@@ -1358,7 +1279,7 @@ function renderTeamCoverage(teamId, league, open) {
     item.append(el('i', `team-cover__dot ${cls}`), document.createTextNode(text));
     key.appendChild(item);
   }
-  section.appendChild(key);
+  places.appendChild(key);
   return section;
 }
 
@@ -1416,17 +1337,29 @@ function renderTeamSquadList(entries, matches, open) {
   const head = el('div', 'team-section__header');
   head.appendChild(el('div', 'label', t('team.squad.title')));
   section.appendChild(head);
-  const cols = el('div', 'team-roster__row team-roster__cols');
-  cols.setAttribute('aria-hidden', 'true');
-  cols.append(el('span', 'team-roster__num', '#'), el('span', 'team-roster__name', ''), el('span', 'team-roster__bar', t('team.squad.mins')),
+  const colNames = () => {
+    const cols = el('div', 'team-roster__row team-roster__cols');
+    cols.setAttribute('aria-hidden', 'true');
+    cols.append(el('span', 'team-roster__num', '#'), el('span', 'team-roster__name', ''), el('span', 'team-roster__bar', t('team.squad.mins')),
     el('span', 'team-roster__apps', t('team.squad.apps')), el('span', 'team-roster__rating', t('team.squad.rating')));
-  section.appendChild(cols);
+    return cols;
+  };
+  const halves = el('div', 'team-roster__halves');
+  section.appendChild(halves);
+  let half = null;
   const total = Math.max(1, matches) * 90;
   for (const line of ['gk', 'def', 'mid', 'fwd']) {
     const group = entries.filter((e) => e.line === line)
       .sort((a, b) => (b.player?.mins || 0) - (a.player?.mins || 0) || (a.shirt ?? 999) - (b.shirt ?? 999));
     if (!group.length) continue;
-    section.appendChild(el('div', 'team-roster__line', t(`team.squad.${line}`)));
+    const at = line === 'gk' || line === 'def' ? 'back' : 'front';
+    if (half?.dataset.at !== at) {
+      half = el('div', 'team-roster__half');
+      half.dataset.at = at;
+      half.appendChild(colNames());
+      halves.appendChild(half);
+    }
+    half.appendChild(el('div', 'team-roster__line', t(`team.squad.${line}`)));
     for (const { name, shirt, injury, player: p } of group) {
       const row = el(p ? 'button' : 'div', `team-roster__row${p ? '' : ' is-unplayed'}${injury != null ? ' is-injured' : ''}`);
       if (p) {
@@ -1456,73 +1389,77 @@ function renderTeamSquadList(entries, matches, open) {
       if (injury != null) facts.push(injuryLine(injury));
       row.setAttribute('aria-label', `${name}: ${facts.join(' · ')}`);
       if (typeof attachTip === 'function') attachTip(row, `<b>${esc(name)}</b><br>${facts.map(esc).join('<br>')}`);
-      section.appendChild(row);
+      half.appendChild(row);
     }
   }
   return section;
 }
 
-function renderTeamGlance(teamId, report, container) {
-  const mine = (m) => String(m.home_id) === String(teamId) || String(m.away_id) === String(teamId);
-  const upcoming = [...(report.fixtures || [])].filter(mine).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(0, 3);
-  const next = upcoming[0];
-  const last = [...(report.results || [])].filter((m) => mine(m) && m.home_goals != null)
-    .sort((a, b) => a.date.localeCompare(b.date)).slice(-5);
-  if (!next && !last.length) return;
-  const section = el('div', 'team-section team-glance');
-  if (next) {
-    const card = el('div', 'team-card');
-    // A phone shows the first of the three (team.css).
-    const several = upcoming.length > 1 && !window.matchMedia('(max-width: 760px)').matches;
-    card.appendChild(el('div', 'label', t(several ? 'team.nextMatches' : 'team.nextMatch')));
-    const list = el('div', 'team-matches');
-    const changes = buildRatingChanges(state.careers);
-    upcoming.forEach((fixture, i) => {
-      const line = teamMatchRow(fixture, teamId, report, changes);
-      if (i) line.classList.add('team-match--later');
-      list.appendChild(line);
-    });
-    card.appendChild(list);
-    const nextOppId = String(next.home_id) === String(teamId) ? next.away_id : next.home_id;
-    const nextOppName = shortName(String(next.home_id) === String(teamId) ? next.away : next.home);
-    if (nextOppId && typeof openCompareWith === 'function') {
-      const cmp = setArrowLabel(el('button', 'team-mini__full team-next__compare'), t('team.compareNext', { opponent: nextOppName }), 14);
-      cmp.type = 'button';
-      cmp.addEventListener('click', () => openCompareWith(teamId, nextOppId));
-      card.appendChild(cmp);
-    }
-    section.appendChild(card);
+/* What is next: the coming matches with their odds, three on a wide screen and one on a phone
+   (team.css); the rest are on the forecast tab (`toAll`). */
+function renderTeamNext(teamId, report, container, toAll = null) {
+  const mine = teamFixtures(report, teamId);
+  const upcoming = mine.slice(0, 3);
+  if (!upcoming.length) return;
+  const card = el('div', 'team-section team-next');
+  const head = el('div', 'team-section__header');
+  const several = upcoming.length > 1 && !window.matchMedia('(max-width: 760px)').matches;
+  head.appendChild(el('div', 'label', t(several ? 'team.nextMatches' : 'team.nextMatch')));
+  if (toAll && mine.length > 1) {
+    const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allFixtures'), 14);
+    all.type = 'button';
+    all.addEventListener('click', toAll);
+    head.appendChild(all);
   }
-  if (last.length) {
-    const card = el('div', 'team-card team-card--last');
-    card.appendChild(el('div', 'label', t('team.lastFive', { n: last.length })));
-    const chips = el('div', 'team-last');
-    for (const match of last) {
-      const home = String(match.home_id) === String(teamId);
-      const [scored, conceded] = home ? [match.home_goals, match.away_goals] : [match.away_goals, match.home_goals];
-      const letter = scored > conceded ? 'W' : scored < conceded ? 'L' : 'D';
-      const opponent = home ? match.away : match.home;
-      const opponentId = home ? match.away_id : match.home_id;
-      const item = el('button', 'team-last__item');
-      item.type = 'button';
-      item.title = `${match.home} ${match.home_goals}–${match.away_goals} ${match.away} · ${formatDate(match.date)}`;
-      item.setAttribute('aria-label', item.title);
-      // The club's own goals first, as in the results list below; the chip's colour says how it went.
-      item.appendChild(el('span', `team-last__score form__chip--${letter.toLowerCase()}`, `${scored}–${conceded}`));
-      const crest = teamLogo(opponentId, opponent);
-      if (crest) item.appendChild(crest);
-      item.appendChild(el('span', 'team-last__opp', shortName(opponent)));
-      // The chip is the match: it opens the match view (the opponent's page
-      // is one tap further, from the match header).
-      if (match.match_id) item.dataset.matchOpen = String(match.match_id);
-      item.addEventListener('click', () => (typeof openMatchView === 'function' && match.match_id
-        ? openMatchView(match.match_id, item) : openTeamView(opponentId, opponent)));
-      chips.appendChild(item);
-    }
-    card.appendChild(chips);
-    section.appendChild(card);
+  card.appendChild(head);
+  const list = el('div', 'team-matches');
+  upcoming.forEach((fixture, i) => {
+    const line = teamMatchRow(fixture, teamId, report);
+    if (i) line.classList.add('team-match--later');
+    list.appendChild(line);
+  });
+  card.appendChild(list);
+  container.appendChild(card);
+}
+
+/* The last five as score chips, coloured by result, each over the opponent's crest: a phone's short
+   form of the results list. The club's own goals come first, as in the list. */
+function teamLastFive(matches, teamId) {
+  const chips = el('div', 'team-last');
+  for (const match of matches) {
+    const home = String(match.home_id) === String(teamId);
+    const [scored, conceded] = home ? [match.home_goals, match.away_goals] : [match.away_goals, match.home_goals];
+    const letter = scored > conceded ? 'w' : scored < conceded ? 'l' : 'd';
+    const opponent = home ? match.away : match.home;
+    const opponentId = home ? match.away_id : match.home_id;
+    const item = el('button', 'team-last__item');
+    item.type = 'button';
+    item.title = `${match.home} ${match.home_goals}–${match.away_goals} ${match.away} · ${formatDate(match.date)}`;
+    item.setAttribute('aria-label', item.title);
+    item.appendChild(el('span', `team-last__score form__chip--${letter}`, `${scored}–${conceded}`));
+    const crest = teamLogo(opponentId, opponent);
+    if (crest) item.appendChild(crest);
+    if (match.match_id) item.dataset.matchOpen = String(match.match_id);
+    item.addEventListener('click', () => (typeof openMatchView === 'function' && match.match_id
+      ? openMatchView(match.match_id, item) : openTeamView(opponentId, opponent)));
+    chips.appendChild(item);
   }
-  container.appendChild(section);
+  return chips;
+}
+
+/* How the club has played by its chances lately, an arrow with its name: it stands with the results
+   it reads, not by the rating, where a second arrow looks like a second opinion. */
+function teamXgFormBadge(teamName, report) {
+  const form = computeXgForm(teamName, report);
+  if (!form) return null;
+  const badge = el('span', 'team-xgform');
+  badge.tabIndex = 0;
+  badge.setAttribute('aria-label', form.detail);
+  const icon = el('span', `team-xgform__icon team-summary__trend--${form.direction}`);
+  icon.innerHTML = form.svg;
+  badge.append(el('span', '', t('team.xgForm')), icon);
+  attachTip(badge, form.tip);
+  return badge;
 }
 
 /* The division's table in three rows: the club's, with the club above and the
@@ -1542,7 +1479,7 @@ function renderTeamMiniTable(row, report, container) {
   const near = Math.max(0, Math.min(at - 1, table.length - 3));
   const section = el('div', 'team-section team-mini-card');
   const head = el('div', 'team-section__header');
-  head.appendChild(el('div', 'label', preseason ? `${report.league.name} · ${t('overview.standingsPreseason')}` : report.league.name));
+  head.appendChild(el('div', 'label', preseason ? t('overview.standingsPreseason') : report.league.name));
   const full = setArrowLabel(el('button', 'team-mini__full'), t('team.fullTable'), 14);
   full.type = 'button';
   full.addEventListener('click', () => {
@@ -1619,8 +1556,8 @@ function renderTeamPositions(career, container) {
   const gutter = 56; // the left, where the divisions are named
   const edge = 20;
   const top = 16;
-  const bottom = 26;
-  const H = Math.round(Math.min(180, Math.max(104, 48 + span * 7)));
+  const bottom = 34; // a circle on the lowest place stays clear of the years
+  const H = Math.round(Math.min(188, Math.max(112, 56 + span * 7)));
   const x = (index) => gutter + (index / (seasons.length - 1)) * (W - gutter - edge);
   const y = (rank) => top + ((rank - low) / span) * (H - top - bottom);
 
@@ -1700,37 +1637,6 @@ function renderTeamSplit(teamId, report, container) {
   container.appendChild(section);
 }
 
-/* Left-column top strip: 4 compact table stats (Position, Points, GD, Played). */
-function renderTeamTableStats(row, career, container, report = null) {
-  if (row) {
-    const table = el('dl', 'team-stats');
-    const preseason = row.played === 0 && (!report || report.table.every((r) => r.played === 0));
-    if (preseason && report) {
-      const projected = [...report.table].sort((a, b) => (b.expected_points ?? 0) - (a.expected_points ?? 0) || b.rating - a.rating);
-      const projRank = projected.findIndex((r) => r.team_id === row.team_id) + 1;
-      const slug = report.league.slug;
-      const topBand = report.league.bands.find((b) => b.tone === 'top');
-      const relBand = report.league.bands.find((b) => b.tone === 'relegation');
-      const upChance = slug === 'obosligaen' && topBand ? bandChance(row, topBand, slug) : (row.position_probabilities?.[0] ?? 0);
-      const downChance = relBand ? bandChance(row, relBand, slug) : 0;
-      table.appendChild(summaryStat(t('team.projectedPos'), rankText(projRank || row.position)));
-      table.appendChild(summaryStat(t('th.expected_pointsShort'), num(row.expected_points, 1)));
-      table.appendChild(summaryStat(t(slug === 'obosligaen' ? 'th.up.obos' : 'th.up.es'), pct(upChance, upChance < 0.1 ? 1 : 0)));
-      table.appendChild(summaryStat(t('th.down'), pct(downChance, downChance < 0.1 ? 1 : 0)));
-    } else {
-      table.appendChild(summaryStat(t('team.position'), rankText(row.position)));
-      table.appendChild(summaryStat(t('team.points'), String(row.points)));
-      table.appendChild(summaryStat(t('team.gd'), signed(row.goal_difference)));
-      table.appendChild(summaryStat(t('team.played'), String(row.played)));
-    }
-    container.appendChild(table);
-  } else if (career) {
-    const table = el('dl', 'team-stats');
-    table.appendChild(summaryStat(t('team.matches'), String(career.points.length)));
-    container.appendChild(table);
-  }
-}
-
 /* On a phone the club's name shares its row with the back button, crest and three
    actions, so a long word (Kristiansund, Strømsgodset) may not fit at full size. Step the
    size down a pixel at a time until no word runs past the name's box, never below 13px:
@@ -1755,13 +1661,17 @@ function fitClubName(nameEl) {
   }
 }
 
-/* Right-column top strip: Attack & Defence relative to division average. */
+/* Attack and defence against the division's average side, a bar each way from the middle. */
 function renderTeamStrength(row, report, container) {
   if (!row) return;
+  const section = el('div', 'team-section team-strength');
+  const head = el('div', 'team-section__header');
+  head.append(el('div', 'label', t('team.strength')), el('span', 'team-section__note', t('team.strengthNote')));
   const xg = el('dl', 'team-stats team-stats--xg');
   xg.appendChild(xgStat(t('team.attack'), t('team.attackHint'), row.attack, report.table.map((r) => r.attack), true));
   xg.appendChild(xgStat(t('team.defence'), t('team.defenceHint'), row.defence, report.table.map((r) => r.defence), false));
-  container.appendChild(xg);
+  section.append(head, xg);
+  container.appendChild(section);
 }
 
 /* The arrow beside a rating: how far the rating moved over the club's last
@@ -1872,34 +1782,22 @@ function trendArrowSVG(direction) {
    left out when that match is already listed as decisive for the band. */
 function renderTeamStakes(card, report, teamId) {
   const entries = teamStakes(report, teamId);
-  let next = nextStake(report, teamId);
-  if (next && entries.some((e) => String(e.match_id) === String(next.match_id) && e.band_label === next.band_label)) next = null;
+  const next = nextStake(report, teamId);
+  const nextIsListed = next && entries.some((e) => String(e.match_id) === String(next.match_id) && e.band_label === next.band_label);
   if (!entries.length && !next) return;
   const box = el('div', 'team-stakes');
   const count = (report.table || []).length || 16;
-  const section = (label, items) => {
-    const part = el('div', 'team-stakes__part');
-    part.appendChild(el('div', 'label', label));
-    if (!box.querySelector('.legend') && !('pair' in box.dataset)) part.appendChild(stakeLegend());
-    const list = el('ul', 'team-stakes__list');
-    for (const entry of items) list.appendChild(stakeRow(entry, report, count));
-    part.appendChild(list);
-    box.appendChild(part);
-  };
-  // The fixture list below marks every decisive match with its dot, so this
-  // list keeps the few that swing a race most, in date order.
+  // The fixture list below marks every decisive match with its dot, so this one
+  // keeps the few that swing a race most; the next match is always in it.
   const swing = (entry) => Math.abs((entry.p_favourable ?? 0) - (entry.p_unfavourable ?? 0));
-  // A wide screen has the room: all of them, beside the fixture list.
-  const limit = window.matchMedia('(min-width: 961px)').matches ? Infinity : STAKES_SHOWN;
-  const byDate = (a, b) => String(a.date).localeCompare(String(b.date));
-  const shown = entries.length > limit
-    ? [...entries].sort((a, b) => swing(b) - swing(a)).slice(0, limit).sort(byDate)
-    : [...entries].sort(byDate);
-  if (next && shown.length === 1) box.dataset.pair = '';
-  if (next) section(t('stake.next', { date: formatDate(next.date) }), [next]);
-  if (shown.length) section(t('stake.title'), shown);
-  // Two side by side share one legend, under both.
-  if ('pair' in box.dataset) box.appendChild(stakeLegend());
+  const limit = (window.matchMedia('(min-width: 961px)').matches ? STAKES_SHOWN + 1 : STAKES_SHOWN) - (next && !nextIsListed ? 1 : 0);
+  const shown = [...entries].sort((a, b) => swing(b) - swing(a)).slice(0, limit);
+  const rows = (next && !nextIsListed ? [next, ...shown] : shown)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  box.append(el('div', 'label', t('stake.title')), stakeLegend());
+  const list = el('ul', 'team-stakes__list');
+  for (const entry of rows) list.appendChild(stakeRow(entry, report, count));
+  box.appendChild(list);
   if (shown.length < entries.length) box.appendChild(el('p', 'team-stakes__more', t('stake.more', { n: entries.length - shown.length })));
   card.appendChild(box);
 }
@@ -2068,7 +1966,7 @@ function stakeRow(entry, report, count) {
     whenEl.textContent = legs.map((leg) => formatDate(leg.date)).join(' \u00b7 ');
   } else {
     const isHome = String(entry.home_id) === String(entry.team_id);
-    whenEl.append(venueIcon(isHome, { badge: false }), document.createTextNode(` \u00b7 ${formatDate(entry.date)}`));
+    whenEl.append(venueIcon(isHome, { badge: false }), document.createTextNode(formatDate(entry.date)));
   }
   head.append(race, who, whenEl);
   item.appendChild(head);
@@ -2116,10 +2014,10 @@ function xgStat(label, hint, value, division, higherIsBetter) {
   return item;
 }
 
-function renderTeamGridRow(teamId, row, report, container) {
+function renderTeamGridRow(teamName, row, report, container) {
   if (!row) return;
   const section = el('div', 'team-section');
-  section.appendChild(el('div', 'label', t('team.finishProbs')));
+  section.appendChild(el('div', 'label', t('team.finishProbs', { team: shortName(teamName) })));
 
   const wrap = el('div', 'team-grid-row');
   const bands = report.league.bands;
@@ -2237,11 +2135,7 @@ async function renderTeamReferees(teamId, teamName, report, content) {
       const headText = el('div', 'disc-head__text');
       headText.appendChild(el('h3', 'ref-section-title', t('referees.teamCard.title')));
       if (bench) {
-        headText.appendChild(el('p', 'disc-head__meta', t('referees.teamCard.meta', {
-          n: bench.club.matches,
-          rank: rankText(bench.metrics.cardsFor.rank),
-          of: bench.clubCount,
-        })));
+        headText.appendChild(el('p', 'disc-head__meta', t('referees.teamCard.meta', { n: bench.club.matches })));
       }
       head.appendChild(headText);
       head.appendChild(refereeSwitchGroup(
@@ -2291,7 +2185,6 @@ async function renderTeamReferees(teamId, teamName, report, content) {
 
       const { club, avg, metrics } = bench;
       const toneClass = (tone) => (tone === 'good' ? 'ref-pos' : tone === 'bad' ? 'ref-neg' : '');
-      const deltaBadge = (text, tone) => el('span', `disc-pill disc-pill--${tone}`, text);
 
       const divergingBar = (metric) => {
         const bar = el('div', 'disc-bar');
@@ -2315,54 +2208,12 @@ async function renderTeamReferees(teamId, teamName, report, content) {
         of: metric.of,
       }) + extra;
 
-      // Band 2: Summary hero strip (3 balanced tiles)
-      const hero = el('div', 'disc-hero');
-      const buildTile = (label, valText, pillText, tone, footText, valTone = '') => {
-        const tile = el('div', 'disc-tile');
-        tile.appendChild(el('span', 'disc-tile__label', label));
-        const main = el('div', 'disc-tile__main');
-        main.appendChild(el('strong', `disc-tile__value${valTone ? ` ${valTone}` : ''}`, valText));
-        main.appendChild(deltaBadge(pillText, tone));
-        tile.appendChild(main);
-        tile.appendChild(el('span', 'disc-tile__foot', footText));
-        return tile;
-      };
-
-      const mCards = metrics.cardsFor;
-      hero.appendChild(buildTile(
-        t('referees.teamCard.cards'),
-        num(mCards.value, 2),
-        mCards.tone === 'neutral' ? t('referees.teamCard.atAvg') : `${signed(mCards.pct, 0)}${percentSign()}`,
-        mCards.tone,
-        `${t('referees.teamCard.avgShort', { v: num(mCards.avg, 2) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mCards.rank), of: mCards.of })}`,
-      ));
-
-      const mNet = metrics.netCards;
-      const netLabel = mNet.tone === 'good'
-        ? t('referees.teamCard.netAdv')
-        : mNet.tone === 'bad'
-          ? t('referees.teamCard.netDisadv')
-          : t('referees.teamCard.netEven');
-      hero.appendChild(buildTile(
-        t('referees.teamCard.netCards'),
-        signed(mNet.value, 2),
-        netLabel,
-        mNet.tone,
-        `${t('referees.teamCard.avgShort', { v: num(0, 2) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mNet.rank), of: mNet.of })}`,
-        toneClass(mNet.tone),
-      ));
-
-      const mThird = metrics.foulsPerCard || metrics.cardsAgainst;
-      const thirdIsFpc = Boolean(metrics.foulsPerCard);
-      const thirdDigits = thirdIsFpc ? 1 : 2;
-      hero.appendChild(buildTile(
-        t(thirdIsFpc ? 'referees.teamCard.fpc' : 'referees.teamCard.rowCardsAgainst'),
-        num(mThird.value, thirdDigits),
-        mThird.tone === 'neutral' ? t('referees.teamCard.atAvg') : `${signed(mThird.pct, 0)}${percentSign()}`,
-        mThird.tone,
-        `${t('referees.teamCard.avgShort', { v: num(mThird.avg, thirdDigits) })} · ${t('referees.teamCard.rankOf', { rank: rankText(mThird.rank), of: mThird.of })}`,
-      ));
-      section.appendChild(hero);
+      // Band 2: the answer, the club's own cards against the league and then its opponents'.
+      const own = metrics.cardsFor;
+      section.appendChild(answerNode({
+        main: t(`referees.teamCard.lead.${own.tone}`, { v: num(own.value, 2), avg: num(own.avg, 2) }),
+        more: t('referees.teamCard.leadOpp', { v: num(metrics.cardsAgainst.value, 2) }),
+      }, 'disc-lead'));
 
       // Band 3: Compared to league average diverging benchmark list
       const benchSec = el('div', 'disc-bench');
@@ -2381,21 +2232,6 @@ async function renderTeamReferees(teamId, teamName, report, content) {
       );
       benchHead.appendChild(legend);
       benchSec.appendChild(benchHead);
-
-      const axis = el('div', 'disc-bench__axis');
-      axis.setAttribute('aria-hidden', 'true');
-      axis.appendChild(el('span', '', t('referees.teamCard.perMatchSub')));
-      axis.appendChild(el('span', '', ''));
-      const axisTrack = el('div', 'disc-axis-track');
-      axisTrack.append(
-        el('span', '', `← ${t('referees.teamCard.belowAvg')}`),
-        el('span', '', t('referees.teamCard.avgCol')),
-        el('span', '', `${t('referees.teamCard.aboveAvg')} →`),
-      );
-      axis.appendChild(axisTrack);
-      axis.appendChild(el('span', 'disc-bench__axis-num', '±'));
-      axis.appendChild(el('span', 'disc-bench__axis-num', t('referees.teamCard.rankCol')));
-      benchSec.appendChild(axis);
 
       const cardSpecs = [
         { label: t('referees.teamCard.rowCardsFor'), metric: metrics.cardsFor, digits: 2 },
@@ -2419,14 +2255,12 @@ async function renderTeamReferees(teamId, teamName, report, content) {
         rowEl.tabIndex = 0;
         attachTip(rowEl, () => rowTipHtml(label, metric, digits, extra));
         const nameCol = el('div', 'disc-row__name');
-        nameCol.append(el('strong', '', label), el('small', '', t('referees.teamCard.avgShort', { v: num(metric.avg, digits) })));
+        nameCol.append(el('strong', '', label), el('small', '', `${t('referees.teamCard.avgShort', { v: num(metric.avg, digits) })} · ${t('referees.teamCard.rankOf', { rank: rankText(metric.rank), of: metric.of })}`));
         const valCol = el('span', 'disc-row__val', num(metric.value, digits));
         const barCol = el('div', 'disc-row__bar');
         barCol.appendChild(divergingBar(metric));
         const diffCol = el('span', `disc-row__diff ${toneClass(metric.tone)}`.trim(), signed(metric.diff, digits));
-        const rankCol = el('span', 'disc-row__rank', rankText(metric.rank));
-        rankCol.title = t('referees.teamCard.rankOf', { rank: rankText(metric.rank), of: metric.of });
-        rowEl.append(nameCol, valCol, barCol, diffCol, rankCol);
+        rowEl.append(nameCol, valCol, barCol, diffCol);
         list.appendChild(rowEl);
       };
       cardSpecs.forEach((s) => appendBenchRow(s, false));
@@ -2460,7 +2294,7 @@ async function renderTeamReferees(teamId, teamName, report, content) {
         return wrap;
       };
       totalsGrid.append(
-        el('span', 'disc-totals__name', club.team),
+        el('span', 'disc-totals__name', shortName(club.team)),
         cardPill(club.yellowsFor, 'y'),
         cardPill(club.redsFor, 'r'),
         el('span', 'disc-totals__name', t('referees.teamCard.opponents')),
@@ -2468,8 +2302,8 @@ async function renderTeamReferees(teamId, teamName, report, content) {
         cardPill(club.redsAgainst, 'r'),
       );
       const avgName = el('span', 'disc-totals__name disc-totals__avg', t('referees.teamCard.leagueAvg'));
-      const avgY = el('span', 'disc-totals__num disc-totals__avg', num(avg.yellowsPerMatch * club.matches, 1));
-      const avgR = el('span', 'disc-totals__num disc-totals__avg', num(avg.redsPerMatch * club.matches, 1));
+      const avgY = el('span', 'disc-totals__num disc-totals__avg', num(avg.yellowsPerMatch * club.matches, 0));
+      const avgR = el('span', 'disc-totals__num disc-totals__avg', num(avg.redsPerMatch * club.matches, 0));
       const avgTip = () => t('referees.teamCard.avgTotalsTip', {
         n: club.matches,
         y: num(avg.yellowsPerMatch, 2),
@@ -2588,10 +2422,9 @@ function renderTeamOutlook(card, row, report, teamId) {
    side: date, home or away, the opponent, then the three-way odds as win /
    draw / loss, or the result with its score the club's way round, the xG and
    what it did to the rating. The league-wide cards, centred on both clubs,
-   repeated this club's own name and rating in every row. With scorelines (the
-   forecast tab's fixture list), a fixture also shows its likeliest scores,
-   the club's way round as its results are. */
-function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false, entertainmentScore = null } = {}) {
+   repeated this club's own name and rating in every row. The likeliest scores
+   and the match's value are a tap away, on the match page. */
+function teamMatchRow(match, teamId, report, ratingChanges) {
   const home = String(match.home_id) === String(teamId);
   const row = el('div', 'team-match');
   row.appendChild(el('span', 'team-match__date', formatDate(match.date)));
@@ -2656,21 +2489,10 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
       bar.appendChild(segment);
     }
     odds.append(figures, bar);
-    if (scorelines && match.scorelines?.length) {
-      row.classList.add('team-match--lines');
-      row.appendChild(teamMatchLines(match.scorelines, home));
-    }
     row.appendChild(odds);
     const stake = (report.high_stakes || []).find((entry) =>
       String(entry.match_id) === String(match.match_id) && String(entry.team_id) === String(teamId));
     if (stake) label.appendChild(stakeDot(stake, report.table.length));
-    if (entertainmentScore != null) {
-      const rating = typeof excitementRating === 'function' ? excitementRating(entertainmentScore, 'pre') : Math.round(entertainmentScore * 100) / 10;
-      const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
-      const pill = el('span', `team-match__exc-pill team-match__exc-pill--${tier}`, rating.toFixed(1));
-      pill.title = t('team.fixtures.excitementTip', { n: rating.toFixed(1) });
-      label.appendChild(pill);
-    }
     if (match.match_id) {
       const chev = el('span', 'team-match__chev');
       chev.setAttribute('aria-hidden', 'true');
@@ -2680,20 +2502,6 @@ function teamMatchRow(match, teamId, report, ratingChanges, { scorelines = false
   }
   if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
   return row;
-}
-
-/* A fixture's three likeliest scores as the fixture cards' pills, turned to
-   the club's side: scored first, conceded second. */
-function teamMatchLines(scorelines, home) {
-  const lines = el('div', 'team-match__lines');
-  for (const line of scorelines.slice(0, 3)) {
-    const [scored, conceded] = home ? [line.home_goals, line.away_goals] : [line.away_goals, line.home_goals];
-    const chip = el('span', 'fixture__line');
-    chip.append(el('span', 'fixture__score', `${scored}–${conceded}`), ` ${pct(line.probability, 0)}`);
-    chip.setAttribute('aria-label', t('aria.scoreline', { score: `${scored}-${conceded}`, pct: pct(line.probability, 1) }));
-    lines.appendChild(chip);
-  }
-  return lines;
 }
 
 /* Win, draw and loss in the odds bars' colours, said once above the rows. */
@@ -2709,140 +2517,76 @@ function teamOddsLegend() {
   return legend;
 }
 
-/* Upcoming fixtures for one club, filtered by venue (`all` | `home` | `away`)
-   and sorted chronologically (`date`) or by V2 entertainment value (`exciting`). */
-function sortTeamFixtures(fixtures, report, teamId, { sort = 'date', venue = 'all' } = {}) {
+/* The club's matches to come, first to last. */
+function teamFixtures(report, teamId) {
   const id = String(teamId);
-  const filtered = (fixtures || []).filter((f) => {
-    const isHome = String(f.home_id) === id;
-    const isAway = String(f.away_id) === id;
-    if (!isHome && !isAway) return false;
-    if (venue === 'home') return isHome;
-    if (venue === 'away') return isAway;
-    return true;
-  });
-  const scored = typeof scoreFixtures === 'function' && report
-    ? scoreFixtures(report, filtered).map(({ fixture, score }) => ({ fixture, entertainmentScore: score }))
-    : filtered.map((fixture) => ({ fixture, entertainmentScore: 0 }));
-  const byDate = (a, b) => `${a.fixture.date} ${a.fixture.time || ''}`.localeCompare(`${b.fixture.date} ${b.fixture.time || ''}`);
-  if (sort === 'exciting') {
-    scored.sort((a, b) => (b.entertainmentScore - a.entertainmentScore) || byDate(a, b));
-  } else {
-    scored.sort(byDate);
-  }
-  return scored;
+  const when = (f) => `${f.date} ${f.time || ''}`;
+  return (report.fixtures || [])
+    .filter((f) => String(f.home_id) === id || String(f.away_id) === id)
+    .sort((a, b) => when(a).localeCompare(when(b)));
 }
 
-function renderTeamFixtures(teamId, teamName, report, container) {
-  const mineAll = (report.fixtures || []).filter(
-    (f) => String(f.home_id) === String(teamId) || String(f.away_id) === String(teamId)
-  );
-  if (!mineAll.length) return;
-
-  const hasHome = mineAll.some((f) => String(f.home_id) === String(teamId));
-  const hasAway = mineAll.some((f) => String(f.away_id) === String(teamId));
-  const venueMode = hasHome && hasAway ? (state.teamFixturesVenue || 'all') : 'all';
-  const allFixtures = sortTeamFixtures(mineAll, report, teamId, { sort: 'date', venue: venueMode });
-
-  const PAGE = 6;
-  const totalPages = Math.max(1, Math.ceil(allFixtures.length / PAGE));
+function renderTeamFixtures(teamId, report, container) {
+  const all = teamFixtures(report, teamId);
+  if (!all.length) return;
+  // Up to ten stand on one page: a second page is for a list worth turning.
+  const PAGE = all.length <= 10 ? 10 : 8;
+  const totalPages = Math.ceil(all.length / PAGE);
   state.teamFixturesPage = Math.min(state.teamFixturesPage, totalPages - 1);
   const page = state.teamFixturesPage;
-  const fixtures = allFixtures.slice(page * PAGE, (page + 1) * PAGE);
 
   const section = el('div', 'team-section team-fc-fixtures');
   const header = el('div', 'team-section__header');
-  header.appendChild(el('div', 'label', t('team.upcomingFixtures', { n: allFixtures.length })));
-  header.appendChild(teamOddsLegend());
+  header.append(el('div', 'label', t('team.upcomingFixtures')), teamOddsLegend());
   section.appendChild(header);
-
-  if (hasHome && hasAway) {
-    const controls = el('div', 'team-fc-controls');
-    const group = el('div', 'switch switch--compact');
-    group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', t('team.fixtures.venueLabel'));
-    for (const [val, label] of [
-      ['all', t('team.fixtures.venueAll')],
-      ['home', t('team.home')],
-      ['away', t('team.away')],
-    ]) {
-      const btn = el('button', '', label);
-      btn.type = 'button';
-      btn.setAttribute('aria-pressed', String(val === venueMode));
-      btn.addEventListener('click', () => {
-        if (val === venueMode) return;
-        state.teamFixturesVenue = val;
-        state.teamFixturesPage = 0;
-        renderTeamView(report);
-      });
-      group.appendChild(btn);
-    }
-    controls.appendChild(group);
-    section.appendChild(controls);
-  }
-
-  if (!fixtures.length) {
-    section.appendChild(el('p', 'team-section__hint', t('team.fixtures.noneVenue')));
-  } else {
-    const list = el('div', 'team-matches');
-    for (const item of fixtures) {
-      list.appendChild(teamMatchRow(item.fixture, teamId, report, undefined, {
-        scorelines: true,
-        entertainmentScore: item.entertainmentScore,
-      }));
-    }
-    section.appendChild(list);
-    if (totalPages > 1) {
-      section.appendChild(paginator(page, totalPages, (p) => { state.teamFixturesPage = p; renderTeamView(report); }));
-    }
+  const list = el('div', 'team-matches');
+  for (const fixture of all.slice(page * PAGE, (page + 1) * PAGE)) list.appendChild(teamMatchRow(fixture, teamId, report));
+  section.appendChild(list);
+  if (totalPages > 1) {
+    section.appendChild(paginator(page, totalPages, (p) => { state.teamFixturesPage = p; renderTeamView(report); }));
   }
   container.appendChild(section);
 }
 
+/* The matches played: a list on a wide screen; on a phone the last five as chips, and the list in
+   their place when it is asked for (or was open, or paged, a moment ago). */
 function renderTeamResults(teamId, teamName, report, container) {
-  const allResults = (report.results || []).filter(
-    (r) => String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId)
+  const mine = (report.results || []).filter(
+    (r) => (String(r.home_id) === String(teamId) || String(r.away_id) === String(teamId)) && r.home_goals != null
   );
-  if (!allResults.length) return;
+  if (!mine.length) return;
 
   const ratingChanges = buildRatingChanges(state.careers);
-  const sorted = [...allResults].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = mine.sort((a, b) => b.date.localeCompare(a.date));
 
-  const PAGE = 8;
+  const PAGE = 6;
   const totalPages = Math.ceil(sorted.length / PAGE);
   state.teamResultsPage = Math.min(state.teamResultsPage, totalPages - 1);
   const page = state.teamResultsPage;
-  const matches = sorted.slice(page * PAGE, (page + 1) * PAGE);
 
   const section = el('div', 'team-section team-results-card');
   const header = el('div', 'team-section__header');
-  header.appendChild(el('div', 'label', t('team.recentResults', { n: allResults.length })));
-  section.appendChild(header);
+  header.appendChild(el('div', 'label', t('team.recentResults')));
+  const badge = teamXgFormBadge(teamName, report);
+  if (badge) header.appendChild(badge);
   const body = el('div', 'team-results');
   const list = el('div', 'team-matches');
-  for (const match of matches) list.appendChild(teamMatchRow(match, teamId, report, ratingChanges));
+  for (const match of sorted.slice(page * PAGE, (page + 1) * PAGE)) list.appendChild(teamMatchRow(match, teamId, report, ratingChanges));
   body.appendChild(list);
   if (totalPages > 1) {
     body.appendChild(paginator(page, totalPages, (p) => { state.teamResultsPage = p; state.teamResultsOpen = true; renderTeamView(report); }, true));
   }
-  section.appendChild(body);
-  // The last five are already above as chips: a phone shows the latest three rows
-  // and keeps the rest behind a button, unless it was open (or paged) a moment ago.
-  if (window.matchMedia('(max-width: 760px)').matches) {
-    const open = !!state.teamResultsOpen;
-    body.classList.toggle('is-preview', !open);
-    const toggle = el('button', 'team-mini__full', t(open ? 'team.hideResults' : 'team.allResults'));
-    toggle.type = 'button';
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.addEventListener('click', () => {
-      const show = body.classList.contains('is-preview');
-      body.classList.toggle('is-preview', !show);
-      state.teamResultsOpen = show;
-      toggle.setAttribute('aria-expanded', String(show));
-      toggle.textContent = t(show ? 'team.hideResults' : 'team.allResults');
-    });
-    header.appendChild(toggle);
-  }
+  const toggle = el('button', 'team-mini__full team-results__toggle');
+  toggle.type = 'button';
+  const paint = () => {
+    section.classList.toggle('is-open', !!state.teamResultsOpen);
+    toggle.setAttribute('aria-expanded', String(!!state.teamResultsOpen));
+    toggle.textContent = t(state.teamResultsOpen ? 'team.hideResults' : 'team.allResults');
+  };
+  toggle.addEventListener('click', () => { state.teamResultsOpen = !state.teamResultsOpen; paint(); });
+  header.appendChild(toggle);
+  paint();
+  section.append(header, teamLastFive(sorted.slice(0, 5).reverse(), teamId), body);
   container.appendChild(section);
 }
 
@@ -2852,7 +2596,7 @@ function renderTeamResults(teamId, teamName, report, container) {
    crosses that width. */
 if (typeof module !== 'undefined') {
   module.exports = {
-    trendDegree, rivalCopy, rivalResults, sortTeamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamSquadRoles,
+    trendDegree, rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamSquadRoles,
     teamCurrentSquad, roleOfPos, assignMin, teamDepth, leagueDepth,
   };
 }

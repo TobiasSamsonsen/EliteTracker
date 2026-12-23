@@ -15,8 +15,6 @@
   }
   .team-summary__rating-pos { line-height: 1.25; }
   .team-summary__trend { font-size: 2rem; }
-  .team-summary__form { margin-top: 0.125rem; flex-wrap: wrap; }
-  .team-summary__form > * { white-space: nowrap; }
   /* Spaced capitals broke "Mest sannsynlig" into three lines in a tile;
      sentence case fits two and reads quicker. */
   .team-stats__label { font-size: 0.6875rem; letter-spacing: 0; text-transform: none; text-wrap: balance; }
@@ -56,7 +54,6 @@
   #team-content { padding: 0; grid-template-columns: minmax(0, 1fr); }
   #team-content > *, .team-overview > * { min-width: 0; max-width: 100%; }
   /* The glance holds its own cards: no second layer of padding around them. */
-  .team-section.team-glance { padding: 0; background: none; border: 0; box-shadow: none; }
   .team-tabs { max-width: none; margin-inline: 0; }
   .team-grid-row__cell { font-size: 0.5rem; letter-spacing: -0.04em; }
   /* Start is end minus change: the phone keeps the two that carry news. */

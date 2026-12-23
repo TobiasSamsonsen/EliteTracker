@@ -37,7 +37,7 @@ const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { isUmamiDisabled, handleInternalFlag } = require('../public/app/gestures-analytics.js');
 const { expectedFinish, timelineReports } = gridMod;
 const {
-  trendDegree, rivalCopy, rivalResults, sortTeamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
+  trendDegree, rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
 } = require('../public/app/team.js');
 const { PERF_WINDOW, teamPerformanceRows, teamExcitingRows } = require('../public/app/team-charts.js');
 globalThis.stakesForFixture = stakesForFixture;
@@ -455,7 +455,7 @@ test('rating trend: steady within ±8 over five matches, fast beyond ±20', () =
 });
 
 test('every stake string exists in both languages', () => {
-  const keys = ['stake.title', 'stake.win.main', 'stake.win.sub', 'stake.lose.main', 'stake.lose.sub', 'stake.legs', 'stake.badge', 'stake.next', 'next.decisive', 'team.outlook', 'team.likeliest', 'team.xPts', 'team.preSeason', 'team.sinceStart', 'team.xgForm', 'team.now', 'trend.tipLast', 'trend.away', 'page.older', 'page.newer', 'page.earlier', 'page.later', 'model.step1.text', 'model.step2.title', 'model.step2.text', 'model.step3.title', 'model.step3.text', 'model.howLink', 'tab.explore', 'explore.desc', 'explore.back', 'explore.mountain.title', 'explore.mountain.desc', 'explore.attack.title', 'explore.attack.desc', 'attack.x', 'attack.y', 'attack.betterAttack', 'attack.betterDefence', 'attack.even', 'attack.band', 'attack.trend', 'attack.side.defence', 'attack.side.attack', 'attack.balanceDefence', 'attack.balanceAttack', 'attack.balanced', 'attack.tip', 'mountain.preseason', 'timeline.preseason', 'mountain.round', 'mountain.order', 'mountain.byFinish', 'mountain.byFinal', 'mountain.byPrediction', 'mountain.builtUp', 'mountain.play', 'mountain.cutoff', 'explore.facts', 'attack.fact.slope', 'attack.fact.slopeText', 'attack.fact.slopePooledText', 'attack.fact.r', 'attack.fact.rText', 'attack.fact.attack', 'attack.fact.defence', 'mountain.fact.places', 'mountain.fact.placesText', 'mountain.fact.favourite', 'mountain.fact.favouriteText', 'mountain.fact.climber', 'mountain.fact.faller', 'mountain.fact.moveText', 'mountain.fact.surest', 'mountain.fact.surestText', 'mountain.fact.hits', 'mountain.fact.hitsValue', 'mountain.fact.hitsText', 'mountain.fact.favouriteFinalText', 'mountain.fact.endedText', 'mountain.fact.surprise', 'mountain.fact.surpriseText', 'explore.close', 'mountain.cut', 'mountain.where', 'mountain.league', 'mountain.season', 'mountain.allTeams', 'mountain.allPlaces', 'mountain.place', 'mountain.cutTeam', 'mountain.cutPlace', 'mountain.hint', 'mountain.settings', 'mountain.loading', 'mountain.failed'];
+  const keys = ['stake.title', 'stake.win.main', 'stake.win.sub', 'stake.lose.main', 'stake.lose.sub', 'stake.legs', 'stake.badge', 'next.decisive', 'team.xPts', 'team.preSeason', 'team.xgForm', 'team.now', 'trend.tipLast', 'trend.away', 'page.older', 'page.newer', 'page.earlier', 'page.later', 'model.step1.text', 'model.step2.title', 'model.step2.text', 'model.step3.title', 'model.step3.text', 'model.howLink', 'tab.explore', 'explore.desc', 'explore.back', 'explore.mountain.title', 'explore.mountain.desc', 'explore.attack.title', 'explore.attack.desc', 'attack.x', 'attack.y', 'attack.betterAttack', 'attack.betterDefence', 'attack.even', 'attack.band', 'attack.trend', 'attack.side.defence', 'attack.side.attack', 'attack.balanceDefence', 'attack.balanceAttack', 'attack.balanced', 'attack.tip', 'mountain.preseason', 'timeline.preseason', 'mountain.round', 'mountain.order', 'mountain.byFinish', 'mountain.byFinal', 'mountain.byPrediction', 'mountain.builtUp', 'mountain.play', 'mountain.cutoff', 'explore.facts', 'attack.fact.slope', 'attack.fact.slopeText', 'attack.fact.slopePooledText', 'attack.fact.r', 'attack.fact.rText', 'attack.fact.attack', 'attack.fact.defence', 'mountain.fact.places', 'mountain.fact.placesText', 'mountain.fact.favourite', 'mountain.fact.favouriteText', 'mountain.fact.climber', 'mountain.fact.faller', 'mountain.fact.moveText', 'mountain.fact.surest', 'mountain.fact.surestText', 'mountain.fact.hits', 'mountain.fact.hitsValue', 'mountain.fact.hitsText', 'mountain.fact.favouriteFinalText', 'mountain.fact.endedText', 'mountain.fact.surprise', 'mountain.fact.surpriseText', 'explore.close', 'mountain.cut', 'mountain.where', 'mountain.league', 'mountain.season', 'mountain.allTeams', 'mountain.allPlaces', 'mountain.place', 'mountain.cutTeam', 'mountain.cutPlace', 'mountain.hint', 'mountain.settings', 'mountain.loading', 'mountain.failed'];
   for (const key of keys) {
     setLang('en');
     const en = t(key);
@@ -2264,12 +2264,11 @@ test('referee i18n keys exist in both English and Norwegian', () => {
     'referees.clubs.col.fpcAgainst', 'referees.clubs.colTip.fpcAgainst',
     'referees.drawer.openClub', 'referees.drawer.openRef', 'referees.drawer.colDiff',
     'referees.teamCard.title', 'referees.teamRecord.title',
-    'referees.teamCard.meta', 'referees.teamCard.vsAvg', 'referees.teamCard.belowAvg', 'referees.teamCard.aboveAvg',
-    'referees.teamCard.avgShort', 'referees.teamCard.avgCol', 'referees.teamCard.rankCol', 'referees.teamCard.rankOf',
-    'referees.teamCard.favourable', 'referees.teamCard.unfavourable', 'referees.teamCard.leagueAvg', 'referees.teamCard.atAvg',
-    'referees.teamCard.netAdv', 'referees.teamCard.netDisadv', 'referees.teamCard.netEven',
+    'referees.teamCard.meta', 'referees.teamCard.vsAvg', 'referees.teamCard.avgShort', 'referees.teamCard.rankOf',
+    'referees.teamCard.lead.good', 'referees.teamCard.lead.bad', 'referees.teamCard.lead.neutral', 'referees.teamCard.leadOpp',
+    'referees.teamCard.favourable', 'referees.teamCard.unfavourable', 'referees.teamCard.leagueAvg',
     'referees.teamCard.rowCardsFor', 'referees.teamCard.rowCardsAgainst', 'referees.teamCard.rowFoulsFor',
-    'referees.teamCard.rowFoulsAgainst', 'referees.teamCard.rowFpc', 'referees.teamCard.perMatchSub',
+    'referees.teamCard.rowFoulsAgainst', 'referees.teamCard.rowFpc',
     'referees.teamCard.totalsTitle', 'referees.teamCard.totalsMatches', 'referees.teamCard.opponents',
     'referees.teamCard.yellowShort', 'referees.teamCard.redShort', 'referees.teamCard.venueTitle', 'referees.teamCard.venueSub',
     'referees.teamCard.empty', 'referees.teamCard.showAllSeasons', 'referees.teamCard.compareAll',
@@ -2739,31 +2738,15 @@ test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards card
   assert.ok(Math.abs(second.decisive - 0.8 * top.decisive) < 1e-9);
 });
 
-test('sortTeamFixtures sorts by date or entertainment value and filters by venue', () => {
-  const report = {
-    model: { ...MODEL, matches_remaining: 100 },
-    table: [
-      { team_id: 'lillestrom', rating: 1700 },
-      { team_id: 'valerenga', rating: 1690 },
-      { team_id: 'aalesund', rating: 1500 },
-      { team_id: 'start', rating: 1490 },
-    ],
-    next_stakes: [],
-    high_stakes: [],
-    rival_watch: [],
-  };
+test('teamFixtures gives one club its matches to come, first to last', () => {
   const fixtures = [
-    { match_id: 'f1', date: '2026-05-01', time: '18:00', home_id: 'lillestrom', away_id: 'start', home_rating: 1700, away_rating: 1490, home_win: 0.78, draw: 0.14, away_win: 0.08 },
-    { match_id: 'f2', date: '2026-05-10', time: '18:00', home_id: 'valerenga', away_id: 'lillestrom', home_rating: 1690, away_rating: 1700, home_win: 0.39, draw: 0.25, away_win: 0.36 },
+    { match_id: 'f3', date: '2026-05-10', time: '20:00', home_id: 'lillestrom', away_id: 'aalesund' },
+    { match_id: 'f2', date: '2026-05-10', time: '18:00', home_id: 'valerenga', away_id: 'lillestrom' },
+    { match_id: 'f4', date: '2026-05-02', home_id: 'valerenga', away_id: 'start' },
+    { match_id: 'f1', date: '2026-05-01', time: '18:00', home_id: 'lillestrom', away_id: 'start' },
   ];
-  const byDate = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'date', venue: 'all' });
-  assert.deepEqual(byDate.map((x) => x.fixture.match_id), ['f1', 'f2']);
-
-  const byExciting = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'exciting', venue: 'all' });
-  assert.deepEqual(byExciting.map((x) => x.fixture.match_id), ['f2', 'f1']);
-
-  const awayOnly = sortTeamFixtures(fixtures, report, 'lillestrom', { sort: 'exciting', venue: 'away' });
-  assert.deepEqual(awayOnly.map((x) => x.fixture.match_id), ['f2']);
+  assert.deepEqual(teamFixtures({ fixtures }, 'lillestrom').map((f) => f.match_id), ['f1', 'f2', 'f3']);
+  assert.deepEqual(teamFixtures({}, 'lillestrom'), []);
 });
 
 test('teamExcitingRows supports neutral and positive team perspectives', () => {

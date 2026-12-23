@@ -1393,6 +1393,11 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
   an address per match (`/kamp/<season>/<id>/`). Simulating a season on the
   page was proposed and turned down: *What if* covers it. `round_watch` leaves
   the relegation play-off out: more of that risk is not a result to cheer.
+  The club page then lost its repeats (docs/frontend.md, *Club tabs*): gone are
+  the tiles with place, points, goal difference and matches, the key players on
+  the Overview, the discipline tiles, the venue filter, likeliest scores and
+  match value in the club's fixture list, the paging of its most exciting
+  matches, the fold, and the tool cards under Squad, History and Discipline.
 
 ## 🧪 elo-v12 candidates: gap-dependent home advantage and favourite sharpening — measured, rejected
 
