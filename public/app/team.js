@@ -155,13 +155,24 @@ function renderTeamView(report) {
       safeRender(() => renderTeamTableStats(row, career, colMain, report), 'stats');
       safeRender(() => renderTeamGlance(teamId, report, colMain), 'glance');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
-      safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
-      safeRender(() => renderTeamKeyPlayers(teamId, report, colSide), 'keyPlayers');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
-      // Before the first match the main column has no results or style: the places fill it.
-      safeRender(() => renderTeamPositions(career, isPreseason(report) ? colMain : colSide), 'positions');
-      safeRender(() => renderTeamSplit(teamId, report, colSide), 'split');
+      const early = isPreseason(report);
+      // Before the first match the main column has no results: the places fill it, and there is no more to fold away.
+      if (early) safeRender(() => renderTeamPositions(career, colMain), 'positions');
+      else {
+        tabBody.appendChild(moreFold('team', t('more.team', { team: teamName }), t('more.teamWhat'), (body) => {
+          const main = el('div', 'team-col-main');
+          const side = el('div', 'team-col-side');
+          const more = el('div', 'team-overview');
+          more.append(main, side);
+          body.appendChild(more);
+          safeRender(() => renderTeamPlayStyle(teamId, teamName, report, main), 'playStyle');
+          safeRender(() => renderTeamKeyPlayers(teamId, report, side), 'keyPlayers');
+          safeRender(() => renderTeamPositions(career, side), 'positions');
+          safeRender(() => renderTeamSplit(teamId, report, side), 'split');
+        }));
+      }
     } else if (state.teamTab === 'forecast') {
       const forecast = el('div', 'team-forecast');
       tabBody.appendChild(forecast);

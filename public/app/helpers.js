@@ -439,6 +439,29 @@ function clubCode(name) {
 
 const FAV_CLUB_KEY = 'elitetracker-favorite-club';
 
+/* The rest of a long page, closed under one line: `label` says whose, `what` what is in it. Its cards are
+   built the first time it opens (a chart sizes itself to a box that is on show), and a fold opened on one
+   page of a kind (`key`) is open on the next. */
+const openedFolds = new Set();
+function moreFold(key, label, what, build) {
+  const fold = el('details', 'more-fold');
+  const summary = el('summary');
+  const words = el('span', 'more-fold__words');
+  words.append(el('span', 'more-fold__label', label), el('span', 'more-fold__what', what));
+  summary.appendChild(words);
+  const body = el('div', 'more-fold__body');
+  fold.append(summary, body);
+  let built = false;
+  fold.addEventListener('toggle', () => {
+    if (fold.open) openedFolds.add(key); else openedFolds.delete(key);
+    if (!fold.open || built) return;
+    built = true;
+    build(body);
+  });
+  fold.open = openedFolds.has(key);
+  return fold;
+}
+
 const STAR_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><path d="M8 1.5l2 4.1 4.5.65-3.25 3.17.77 4.48L8 11.78 3.98 13.9l.77-4.48L1.5 6.25 6 5.6 8 1.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 
 function getFavoriteClub() {

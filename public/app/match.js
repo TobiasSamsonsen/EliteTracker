@@ -1522,7 +1522,6 @@ function renderMatchView() {
       matchOddsCard(match, played, priced, report),
       events.length && !momentumCard ? renderEventTimeline(events, { homeName, awayName, ...sideColors }) : null,
       played ? momentumCard : null,
-      styleCard,
       compareAside ? null : compareCard,
       matchLinksCard(report, match, played),
     ].filter(Boolean));
@@ -1539,15 +1538,29 @@ function renderMatchView() {
     };
     side.append(...[
       hasStakes ? stakesCard : null,
-      excitementCard,
-      compareAside ? compareCard : null,
       whoCard,
-      matchRefereeSummaryCard(report, match, played, priced, openOddsTab),
+      compareAside ? compareCard : null,
       matchH2hCard(match),
     ].filter(Boolean));
     const split = el('div', 'match-split');
     split.append(main, side);
-    return split;
+    // How the clubs play, the match value and the referee: for the reader who wants more.
+    const extra = [styleCard, excitementCard, matchRefereeSummaryCard(report, match, played, priced, openOddsTab)].filter(Boolean);
+    const page = el('div', 'match-overview');
+    page.appendChild(split);
+    if (extra.length) {
+      page.appendChild(moreFold('match', t('more.match'), t('more.matchWhat'), (body) => {
+        const more = el('div', 'match-split');
+        const [first, ...rest] = extra;
+        const left = el('div', 'match-main');
+        const right = el('aside', 'match-side');
+        left.appendChild(first);
+        right.append(...rest);
+        more.append(left, right);
+        body.appendChild(more);
+      }));
+    }
+    return page;
   };
 
   const buildOdds = () => {
