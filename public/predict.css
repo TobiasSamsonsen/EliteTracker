@@ -27,21 +27,21 @@
 .predict .switch button:disabled { opacity: 0.4; cursor: default; }
 .predict .switch button:disabled:hover { color: var(--ink-muted); }
 
-.playout { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); min-width: 0; }
+.playout { display: flex; flex-direction: column; gap: var(--stack); padding: var(--space-5); min-width: 0; }
 .playout[data-side="true"] .pside { order: -1; }
 @media (min-width: 1000px) {
-  .playout[data-side="true"] { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; align-items: start; gap: var(--space-6); }
+  .playout[data-side="true"] { display: grid; grid-template-columns: minmax(0, 1fr) var(--rail); align-items: start; gap: var(--stack); }
   .playout[data-side="true"] .pside { order: 0; position: sticky; top: calc(var(--predict-top, 0px) + var(--space-4)); }
 }
 /* A view without the side panel keeps a readable column; the boards take the width they need. */
 .playout:not([data-side="true"]) #predict-view { width: 100%; max-width: 52rem; margin-inline: auto; }
-.playout:not([data-side="true"]) #predict-view:is([data-tab="boards"], [data-tab="leagues"]) { max-width: 64rem; }
+.playout:not([data-side="true"]) #predict-view:is([data-tab="boards"], [data-tab="leagues"]) { max-width: none; }
 
 .pfine { margin: 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--rule); font-size: 0.8125rem; color: var(--ink-muted); }
 .pfine a { color: var(--ink-muted); }
 
 #predict-view { min-width: 0; }
-#predict-view h2 { font-size: 1.125rem; margin: 0 0 0.75rem; }
+#predict-view h2 { font-size: 1rem; line-height: 1.25; margin: 0 0 0.75rem; }
 #predict-view h3 { font-size: 0.9375rem; margin: 1.25rem 0 0.5rem; }
 
 .pmuted, .pload, .pempty { color: var(--ink-muted); }
@@ -221,11 +221,11 @@
 
 /* ---- buttons ---------------------------------------------------------------------------- */
 
-/* The site's secondary pill (styles.css, .whatif-reset): a bordered pill on the panel, lit on hover;
-   a primary one is the accent pill a pressed switch button is. */
+/* The site's secondary button: a hairline border and the control corner, lit on hover;
+   a primary one is the accent fill a pressed switch button has. */
 .pbtn {
   min-height: 2.5rem; padding: 0 1rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
-  background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: 999px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius-sm);
   font: inherit; font-size: 0.875rem; font-weight: 600; line-height: 1.2; cursor: pointer; white-space: nowrap; text-decoration: none;
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
@@ -234,7 +234,7 @@
 .pbtn:disabled { opacity: 0.4; cursor: default; }
 .pbtn:disabled:hover { background: var(--panel); border-color: var(--rule); }
 .pbtn[aria-pressed="true"], .pbtn--primary, .pbtn--primary:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.pbtn--small { min-height: 2rem; padding: 0 0.75rem; font-size: 0.8125rem; }
+.pbtn--small { min-height: 2.25rem; padding: 0 0.75rem; font-size: 0.8125rem; }
 .pbtn.ptut__skip { justify-self: center; min-height: 2rem; padding: 0.25rem 0.5rem; background: none; border: 0; border-radius: var(--radius-sm);
   color: var(--ink-muted); font-size: 0.8125rem; font-weight: 500; text-decoration: underline; text-underline-offset: 0.2em; }
 .pbtn.ptut__skip:hover { background: none; border: 0; color: var(--ink); }
@@ -256,7 +256,7 @@
 
 /* ---- the match card ----------------------------------------------------------------------- */
 
-.pcard { padding: 0.75rem 1rem 0.5rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
+.pcard { padding: 0.75rem var(--card-x) 0.5rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius);
   transition: border-color 150ms var(--ease-out), box-shadow 180ms var(--ease-out); }
 .pcard[data-state="tipped"] { border-color: var(--rule-strong); }
 @media (hover: hover) { .pcard:is([data-state="tipped"], [data-state="untouched"]):hover { border-color: var(--rule-strong); box-shadow: var(--shadow); } }
@@ -493,8 +493,8 @@
 [data-zone="relegation"] { --zone: var(--outcome-bad); }
 /* The table game's list is a table, as the Tabell view's: one box, a line between the rows, and a
    zone shown as that view's band mark (a 3px stripe on the row's leading edge, its full height). */
-/* No rounded box around it, as Tabell has none: a rounded corner would cut the first and last
-   rows' stripes. Square rows on the panel, a line over, between and under them. */
+/* The rows run edge to edge in the card, between its head and its rules, so no rounded corner cuts
+   a stripe. */
 .ptable { list-style: none; padding: 0; margin: 0 auto 0.75rem; display: grid; border-top: 1px solid var(--rule); }
 .ptable__row { position: relative; display: flex; align-items: center; gap: 0.375rem; padding: 0.125rem 0.25rem 0.125rem 0.75rem;
   border-bottom: 1px solid var(--rule); }
@@ -513,8 +513,10 @@
 /* The tab reads from the list's left edge, as the leaderboard does: the intro and the division too. */
 #predict-view[data-tab="table"] > .pintro { margin: 0 0 0.75rem; text-align: left; }
 #predict-view[data-tab="table"] > .switch { margin: 0 0 1rem; }
-.ptable-game { display: grid; gap: 0.625rem; }
+.ptable-game { display: grid; gap: 0.625rem; padding-block: var(--space-3); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
 .ptable-game > .ptable { margin: 0; }
+.ptable-game > :not(.ptable) { padding-inline: var(--card-x); }
+.ptable-game .ptable__row { padding-inline: calc(var(--card-x) - 0.375rem) 0.75rem; }
 .ptable__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.375rem 1rem; min-height: 2rem; }
 .ptable-game .pzones { margin: 0; justify-content: flex-start; }
 .pzones__bonus { margin-left: 0.375rem; color: var(--ink-faint); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -551,6 +553,8 @@
 /* Every row the same height, whatever sits in its name cell (a tag, the report flag). */
 .pboard td { height: 2.75rem; }
 .pboard th { height: 2.25rem; }
+.pboard tr > :first-child { padding-left: var(--card-x); }
+.pboard tr > :last-child { padding-right: var(--card-x); }
 .pboard tr:last-child td { border-bottom: 0; }
 .pboard th { color: var(--ink-muted); font-weight: 700; font-size: 0.75rem; }
 .pboard .pboard__rank, .pboard .pboard__name { text-align: left; }
@@ -585,7 +589,7 @@
 .pboard th[aria-sort="ascending"], .pboard th[aria-sort="descending"] { color: var(--ink); }
 .pboard__jump { display: inline-flex; }
 .pboard__row:focus { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pfield.pfield--pick { display: inline-flex; align-items: center; width: auto; padding: 0 0.625rem 0 0.75rem; border-radius: 999px; cursor: pointer; font-size: 0.8125rem; font-weight: 600; }  /* the switches' type */
+.pfield.pfield--pick { display: inline-flex; align-items: center; width: auto; padding: 0 0.625rem 0 0.75rem; cursor: pointer; font-size: 0.8125rem; font-weight: 600; }  /* the switches' type */
 .pboard__note, .pboard__me { color: var(--ink-muted); font-size: 0.8125rem; margin: 0.625rem auto; text-align: center; }
 /* A long board: the rows left out between the top and you are one quiet row that opens them. */
 .pboard .pboard__gap td { height: 2.25rem; padding: 0; text-align: center; background: color-mix(in srgb, var(--ink) 3%, transparent); }
@@ -601,7 +605,7 @@
 
 /* ---- panels: you, your numbers, mini-leagues, data ---------------------------------------- */
 
-.ppanel { margin: 0 0 1rem; padding: 1rem 1rem 1.25rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.ppanel { margin: 0 0 var(--stack); padding: var(--card-y) var(--card-x) var(--card-x); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
 /* A panel reads from its left edge, title and all, like the site's other panels. */
 .pfieldset { display: grid; gap: 0.375rem; margin: 0 0 1rem; font-weight: 700; font-size: 0.875rem; }
 .pinline { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -654,7 +658,7 @@
 .pleagues__forms { display: grid; gap: 0.75rem; margin: 0 0 1rem; }
 .pleagues__forms[hidden] { display: none; }
 @media (min-width: 640px) { .pleagues__forms { grid-template-columns: 1fr 1fr; } }
-.pleagues__card { display: grid; gap: 0.375rem; align-content: start; padding: 1rem 1rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel-sunk); }
+.pleagues__card { display: grid; gap: 0.375rem; align-content: start; padding: var(--card-y) var(--card-x) var(--card-x); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
 #predict-view .pleagues__card h3 { margin: 0; font-size: 0.9375rem; }
 .pleagues__card .pmuted { margin: 0 0 0.375rem; font-size: 0.8125rem; }
 .pleagues__card .pinline { display: flex; gap: 0.5rem; }
@@ -663,11 +667,12 @@
 .pleagues__code::placeholder { letter-spacing: 0.12em; opacity: 0.5; }
 .pleagues__msg { text-align: center; }
 .pleagues__msg:empty { display: none; }
-.pleagues--none { max-width: 44rem; margin-inline: auto; padding-top: 0.5rem; }
 .pinvite__code { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin: 0.5rem 0; color: var(--ink-muted); font-size: 0.8125rem; }
 .pinvite__code code { letter-spacing: 0.12em; color: var(--ink); }
 .pinvite__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin: 1rem 0; }
-.pleagues--none h2, .pleagues--none > .pintro { text-align: center; }
+.pleagues--none > .pintro { margin: 0 0 1rem; text-align: left; }
+.pinvite { text-align: center; }
+.pinvite > .pintro { margin-inline: auto; text-align: center; }
 .pleague__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem;
   padding: 1rem 1rem; margin: 0 0 1rem; border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
   background: var(--panel); }
@@ -757,10 +762,10 @@ iframe[src^="https://accounts.google.com"] {
 
 /* ---- how to play ------------------------------------------------------------------------------- */
 
-.pguide { display: grid; gap: 1.25rem; }
+.pguide { display: grid; gap: var(--stack); }
 #predict-view .pguide__title { font-size: 1.5rem; margin: 0; text-align: center; }
 .pguide__lead { margin: -0.5rem auto 0; color: var(--ink-muted); max-width: var(--measure); text-align: center; }
-.pguide__step { display: grid; gap: 0.625rem; padding: 1rem 1.25rem 1.25rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.pguide__step { display: grid; gap: 0.625rem; padding: var(--card-y) var(--card-x) var(--card-x); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
 #predict-view .pguide__step > h2 { display: flex; align-items: center; gap: 0.625rem; margin: 0; }
 .pguide__step > p { margin: 0; max-width: var(--measure); }
 .pguide__n { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; flex: none;
@@ -778,7 +783,7 @@ iframe[src^="https://accounts.google.com"] {
 .pguide__big[data-tone="good"] { color: var(--outcome-good-ink); }
 .pguide__big[data-tone="bad"] { color: var(--outcome-bad-ink); }
 .pguide__score .pverdict { margin: 0.25rem 0 0; justify-content: flex-start; }
-.pguide__faq { display: grid; gap: 0.25rem; padding: 1rem 1.25rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.pguide__faq { display: grid; gap: 0.25rem; padding: var(--card-y) var(--card-x); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
 #predict-view .pguide__faq h2 { margin: 0 0 0.25rem; }
 .pguide__q { text-align: left; }
 .pguide__q summary { all: unset; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; font-weight: 700; color: var(--ink); }
@@ -791,7 +796,7 @@ iframe[src^="https://accounts.google.com"] {
 
 /* ---- your season, beside the matches -------------------------------------------------------------- */
 
-.pside__card { display: grid; gap: 0.75rem; padding: 1rem 1.25rem 1.25rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.pside__card { display: grid; gap: 0.75rem; padding: var(--card-y) var(--card-x); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
 .pside__head { display: flex; align-items: center; gap: 0.625rem; }
 .pside__avatar { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; flex: none; border-radius: 50%;
   background: var(--accent); color: var(--on-accent); font-weight: 900; font-size: 1.125rem; }
@@ -972,7 +977,7 @@ iframe[src^="https://accounts.google.com"] {
   /* Each tab is its label plus an equal share of the room left, so the space between labels is even;
      equal widths left the two long ones ("Tabelltipp", "Ledertavle") nearly touching. */
   .ptabs.switch button { flex: 1 1 auto; padding-inline: 0.375rem; }
-  .playout { padding: var(--space-4) var(--space-3); gap: var(--space-4); }
+  .playout { padding: var(--space-4) var(--space-3); }
   .pcard { padding: 0.75rem 0.75rem 0.5rem; }
   .pfine { padding: var(--space-3) var(--space-4); }
 }
@@ -1174,7 +1179,7 @@ section[data-section="predict"] > .panel.predict > .panel__head > div:first-chil
   grid-template-rows: auto auto;
   align-items: center;
   gap: 0.25rem var(--space-4);
-  padding: var(--space-5) var(--space-6);
+  padding: var(--card-y) var(--card-x);
   width: 100%;
   max-width: none;
 }
@@ -1199,7 +1204,7 @@ section[data-section="predict"] > .panel.predict > .panel__head > div:first-chil
 #predict-tabs {
   margin-left: 0;
   width: 100%;
-  padding-inline: var(--space-6);
+  padding-inline: var(--card-x);
   border-top: 1px solid var(--rule);
 }
 #predict-tabs:empty { display: none; }
@@ -1224,11 +1229,11 @@ section[data-section="predict"] > .panel.predict > .panel__head > div:first-chil
   box-shadow: none;
 }
 section[data-section="predict"] > .panel.predict > .playout {
-  padding: var(--space-2) 0 0;
+  padding: 0;
 }
 section[data-section="predict"] > .panel.predict .pnav {
   margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--card-x);
   border: 1px solid var(--rule);
   border-radius: var(--radius);
 }
@@ -1400,14 +1405,14 @@ section[data-section="predict"] > .panel.predict .ptut {
 :root[data-resolved-theme="dark"] .pcard__num-wrap--a { color: var(--outcome-bad-ink, #f87171); }
 :root[data-resolved-theme="dark"] .pinsight__icon { color: #0c0e12; }
 .preport { opacity: 0.72; }
-.pbtn, .pbtn--small, .ppick { border-radius: var(--radius-sm) !important; }
+.ppick { border-radius: var(--radius-sm) !important; }
 .ptut__demo, .pguide__demo {
   border-color: var(--rule-strong) !important;
   background: var(--panel-sunk) !important;
 }
 
 /* The last round's recap ends the season: one row, the line on the left, the share on the right. */
-.pseasonend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 0.75rem; padding: 1rem 1rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
+.pseasonend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 0.75rem; padding: var(--card-y) var(--card-x); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); }
 .pseasonend--next { margin-top: 0; margin-bottom: 1rem; border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
 .pseasonend__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 .ptable__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; margin-bottom: 0.75rem; }
@@ -1415,7 +1420,7 @@ section[data-section="predict"] > .panel.predict .ptut {
 .pseasonend__text { display: grid; gap: 0.125rem; min-width: 0; }
 .pseasonend__text strong { font-size: 0.9375rem; }
 .pseasonend__text span { font-size: 0.8125rem; color: var(--ink-muted); }
-.pseasonend .share-btn.pseasonend__share { width: auto; min-height: 40px; padding: 0 1rem; gap: 0.5rem; display: inline-flex; align-items: center; border-radius: 999px; background: var(--accent); color: var(--on-accent); border: 0; font: inherit; font-weight: 700; font-size: 0.875rem; }
+.pseasonend .share-btn.pseasonend__share { width: auto; min-height: 40px; padding: 0 1rem; gap: 0.5rem; display: inline-flex; align-items: center; border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); border: 0; font: inherit; font-weight: 700; font-size: 0.875rem; }
 .pseasonend .share-btn.pseasonend__share svg { width: 1rem; height: 1rem; }
 .pseasonend .share-btn.pseasonend__share:hover { background: color-mix(in srgb, var(--accent) 86%, #fff); }
 
@@ -1424,7 +1429,9 @@ section[data-section="predict"] > .panel.predict .ptut {
 .pcard__lean { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--accent-ink); }
 
 /* Compact dismissible first-visit hint above the live round bar (replaces blocking tutorial wall) */
-.pintro {
+.pintro:has(> .pintro__text) {
+  max-width: none;
+  text-align: left;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1473,7 +1480,7 @@ section[data-section="predict"] > .panel.predict .ptut {
 }
 .pintro__close:hover { background: var(--rule); color: var(--ink); }
 @media (max-width: 640px) {
-  .pintro {
+  .pintro:has(> .pintro__text) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;

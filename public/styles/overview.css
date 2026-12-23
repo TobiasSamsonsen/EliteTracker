@@ -8,9 +8,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 18px 22px;
-  margin-bottom: 18px;
+  gap: var(--space-3);
+  padding: var(--card-y) var(--card-x);
   border-radius: var(--radius);
   background: radial-gradient(circle at 14% 20%, rgb(31 94 255 / 0.38), transparent 60%),
               radial-gradient(circle at 90% 80%, rgb(245 197 24 / 0.24), transparent 55%),
@@ -21,9 +20,6 @@
 
 .overview-review-banner__title {
   margin: 0;
-  font-size: 1.125rem;
-  font-weight: 800;
-  font-stretch: 118%;
   color: #ffffff;
 }
 
@@ -40,13 +36,15 @@
 }
 
 .overview-review-banner__btn {
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 0 1rem;
+  border-radius: var(--radius-sm);
   border: 0;
   background: #1f5eff;
   color: #ffffff;
-  font: 700 0.86rem/1 'Archivo', system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
   cursor: pointer;
   transition: transform 0.15s ease, background 0.15s ease;
 }
@@ -75,7 +73,7 @@ section[data-section="overview"] > .panel {
   overflow: visible;
 }
 
-.overview { display: grid; gap: var(--space-5); padding: 0; }
+.overview { display: grid; gap: var(--stack); padding: 0; }
 
 /* Intro stack: division switch, data-written editorial lead, and alphabetical
    club crest strip for 1-click club access. */
@@ -212,7 +210,7 @@ section[data-section="overview"] > .panel {
 .overview__top-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--stack);
   align-items: stretch;
 }
 .overview__top-row[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
@@ -226,7 +224,7 @@ section[data-section="overview"] > .panel {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: var(--space-4) var(--space-5);
+  padding: var(--card-y) var(--card-x);
 }
 .overview__top-row[data-count="3"] .overview-title__figure { font-size: clamp(1.75rem, 2.6vw, 2.25rem); }
 .overview__top-row[data-count="3"] .overview-title__bar { height: 10px; }
@@ -237,7 +235,7 @@ section[data-section="overview"] > .panel {
 }
 @media (max-width: 760px) {
   .overview__top-row,
-  .overview__top-row[data-count] { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .overview__top-row[data-count] { grid-template-columns: minmax(0, 1fr); }
   .overview__top-row[data-count="3"] > :first-child { grid-column: auto; }
 }
 
@@ -279,7 +277,7 @@ section[data-section="overview"] > .panel {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4) var(--space-5) var(--space-4);
+  padding: var(--card-y) var(--card-x);
   background: var(--panel);
   border: 1px solid var(--rule);
 }
@@ -288,12 +286,8 @@ section[data-section="overview"] > .panel {
 .overview-standings__cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-7);
   align-items: start;
-}
-.overview-standings__cols > :nth-child(2) {
-  border-left: 1px solid var(--rule);
-  padding-left: var(--space-5);
 }
 .overview-card__action {
   position: relative;
@@ -357,7 +351,7 @@ section[data-section="overview"] > .panel {
    hero's figures for the title race and the round's key match; then a card for
    each other race; then the clubs on the move. Divisions are told apart by a
    hairline, as the model card's sections are, not by boxes. */
-.overview__division { display: grid; gap: var(--space-4); min-width: 0; }
+.overview__division { display: grid; gap: var(--stack); min-width: 0; }
 .overview__division + .overview__division { padding-top: var(--space-6); border-top: 1px solid var(--rule); }
 .overview__division-head { display: flex; align-items: center; gap: var(--space-2) var(--space-4); }
 .overview__division-name {
@@ -386,7 +380,7 @@ section[data-section="overview"] > .panel {
    target above that, and opens the club. */
 .overview-card {
   position: relative;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   box-shadow: var(--surface-highlight), var(--shadow);
   transition: background 0.15s var(--ease), border-color 0.15s var(--ease), box-shadow 0.18s var(--ease);
 }
@@ -413,8 +407,6 @@ section[data-section="overview"] > .panel {
   padding: 0;
   border: 0;
   background: none;
-  color: inherit;
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
@@ -426,16 +418,8 @@ section[data-section="overview"] > .panel {
 .overview-card__head { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; }
 .overview-card__label { min-width: 0; line-height: 1.5; }
 .overview-card__label .overview-card__open { display: inline; text-align: left; }
-.overview-card__head :is(.overview-card__open, .overview-card__caption) {
-  font-size: 0.875rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  text-transform: none;
-  font-variation-settings: normal;
-  color: var(--ink);
-}
 /* A caption wraps as a whole (to the next line, with its dot), never mid-phrase. */
-.overview-card__caption { color: var(--ink-muted); font-weight: 500; font-size: 0.8125rem; white-space: nowrap; }
+.overview-card__caption { color: var(--ink-muted); font-weight: 500; font-size: 0.8125rem; letter-spacing: 0; text-transform: none; font-variation-settings: normal; white-space: nowrap; }
 .overview-card__caption::before { content: "\00a0·\00a0"; }
 /* Every figure in the heroes' figure type (.race__value): Archivo stretched
    wide and heavy, tightly set. */
@@ -549,7 +533,7 @@ section[data-section="overview"] > .panel {
   display: grid;
   gap: var(--space-4);
   align-content: start;
-  padding: var(--space-4) var(--space-5) var(--space-5);
+  padding: var(--card-y) var(--card-x);
   background: var(--panel);
   border: 1px solid var(--rule);
 }
@@ -594,7 +578,7 @@ section[data-section="overview"] > .panel {
 .overview-race__club.is-through .overview-race__bar::before { opacity: 0.4; }
 /* Clubs already up or down, then a hairline, then those still in a play-off. */
 .overview-race.is-finished { grid-template-rows: auto 1fr; }
-.overview-race.is-finished .overview-race__list { align-content: space-evenly; }
+.overview-race.is-finished .overview-race__list { align-content: start; }
 /* Three cards to the row: the champion's name and points still share a line. */
 @media (min-width: 961px) {
   .overview__top-row[data-count="3"] .overview-champion__club { font-size: clamp(1.125rem, 1.75vw, 1.5rem); }
@@ -610,7 +594,7 @@ section[data-section="overview"] > .panel {
 /* Predict's card: one slim row. Left, where the open round stands (the invite's pill while there is something
    to tip, and the invite's glow, full when nothing is tipped, fainter when some is); right, what the last
    scored round came to. */
-.overview-predict { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-4); row-gap: 0.125rem; padding: var(--space-3) var(--space-4); }
+.overview-predict { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-4); row-gap: 0.125rem; padding: var(--card-y) var(--card-x); }
 .overview-predict[hidden] { display: none; }
 .overview-predict > .overview-card__head { grid-column: 1; }
 .overview-predict__body { grid-column: 1; display: grid; gap: 0.125rem; min-width: 0; }
@@ -619,11 +603,11 @@ section[data-section="overview"] > .panel {
 .overview-predict__body > .overview-predict__meta:has(.overview-predict__cta) { margin-top: 0.25rem; }
 .overview-predict__sub { font-size: 0.8125rem; color: var(--ink-muted); }
 .overview-predict__sub[data-urgent="true"] { color: var(--ink); font-weight: 700; }
-/* The pill, the same on the invite and the player's card: the site's primary pill (a pressed switch,
+/* The button, the same on the invite and the player's card: the site's primary button (a pressed switch,
    the game's .pbtn--primary), its words and an arrow icon. Archivo's capitals sit 0.06em above the
    middle of its line box, so the words get 0.12em more room on top and the icon is lifted 0.06em
-   (as the wordmark's mark is): both then sit on the pill's middle. On the card's hover the arrow moves. */
-.overview-predict__cta { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0.12em 0.75rem 0 1rem; border-radius: 999px;
+   (as the wordmark's mark is): both then sit on the button's middle. On the card's hover the arrow moves. */
+.overview-predict__cta { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0.12em 0.75rem 0 1rem; border-radius: var(--radius-sm);
   background: var(--accent); color: var(--on-accent); font-size: 0.875rem; font-weight: 700; line-height: 1; white-space: nowrap;
   box-shadow: none; transition: background 0.15s var(--ease); }
 .overview-predict__cta svg { flex: none; width: 1rem; height: 1rem; translate: 0 -0.06em; transition: transform 0.15s var(--ease); }
@@ -692,7 +676,7 @@ section[data-section="overview"] > .panel {
 .overview-next-season__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
 .overview-next-season__cta { border: 0; cursor: pointer; font-family: inherit; }
 .overview-next-season__secondary {
-  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 1rem; border-radius: 999px;
+  display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 1rem; border-radius: var(--radius-sm);
   border: 1px solid var(--rule-strong); background: transparent; color: var(--ink);
   font-family: inherit; font-size: 0.8125rem; font-weight: 700; cursor: pointer; white-space: nowrap;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
@@ -979,7 +963,9 @@ section[data-section="overview"] > .panel {
 .overview-link:hover .overview-link__arrow { transform: translateX(4px); }
 /* The Explore tools: 5 across on wide desktop (ten tools, two full rows), 2 across on tablet,
    horizontal snap-scroll strip on mobile so every tool is visible. */
-.overview__tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-3); }
+.overview__tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--stack); }
+/* A section of its own, set off from the cards above it. */
+.overview__division:has(> .overview__tools) { margin-top: var(--stack); }
 .overview-tool {
   appearance: none;
   display: grid;
@@ -988,7 +974,7 @@ section[data-section="overview"] > .panel {
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--rule);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
   background: var(--panel);
   box-shadow: var(--surface-highlight), var(--shadow);
   color: inherit;
@@ -1014,8 +1000,8 @@ section[data-section="overview"] > .panel {
 .overview-tool:hover .explore-card__thumb { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
 .overview-tool__text { display: grid; gap: 0.125rem; min-width: 0; }
 .overview-tool__title { font-size: 0.875rem; font-weight: 700; }
-/* The short line is the phone pills' (.tool-links--pill); elsewhere the
-   description stands. */
+/* The short line is for the flat rows (.tool-links, .matches-side-card);
+   a tool's card shows its description. */
 .overview-tool__short { display: none; }
 .overview-tool__desc {
   display: -webkit-box;
@@ -1040,10 +1026,8 @@ section[data-section="overview"] > .panel {
 }
 
 @media (max-width: 760px) {
-  .overview { padding: 0; gap: var(--space-3); }
   .overview__intro { gap: var(--space-2); }
-  .overview-review-banner { padding: 14px 16px; gap: 10px; margin-bottom: 0; border-radius: var(--radius); }
-  .overview-review-banner__title { font-size: 1rem; }
+  .overview-review-banner__btn { min-height: 44px; }
   .overview-review-banner__sub { font-size: 0.8125rem; }
   .overview__bar { gap: var(--space-2); }
   .overview__bar, .overview-div-switch { width: 100%; }
@@ -1132,10 +1116,8 @@ section[data-section="overview"] > .panel {
   }
   .overview__division .overview-standings { order: 4; }
   .overview__division .overview-movers { order: 5; }
-  .overview-standings { padding: var(--space-3) var(--space-4); }
   .overview-standings__cols { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .overview-standings__cols > :first-child tbody tr:last-child td { border-bottom: 1px solid color-mix(in srgb, var(--rule) 55%, transparent); }
-  .overview-standings__cols > :nth-child(2) { border-left: 0; padding-left: 0; }
   .overview-standings__cols > :nth-child(2) thead { display: none; }
   .overview__division-head { gap: var(--space-2) var(--space-3); }
   .overview__division-name { font-size: 1.25rem; min-width: 0; }
@@ -1154,14 +1136,12 @@ section[data-section="overview"] > .panel {
   }
   .overview__tools::-webkit-scrollbar { display: none; }
   .overview-tool { flex: 0 0 14.5rem; scroll-snap-align: start; }
-  .overview-title { padding: var(--space-3) var(--space-4) var(--space-4); }
   /* The heroes' wide figure type needs more room: two clubs at 2rem keep
      clear of each other, three or more stand in rows of their own (below). */
   .overview-title__figure { font-size: 2rem; }
   /* The odds bar keeps its full height here, not Kamper's scrolling strip. */
   .overview-match .odds { height: 1.75rem; padding: 0; margin: 0; overflow: visible; }
   .overview__races, .overview__races[data-count], .overview__pair, .overview__pair:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-  .overview-race, .overview-match { padding: var(--space-3) var(--space-4) var(--space-4); }
   /* The match of the week's names may wrap under their crests. */
   .overview-match__name { font-size: 0.875rem; line-height: 1.2; white-space: normal; overflow-wrap: break-word; text-wrap: balance; text-overflow: clip; }
   .overview-match__club .team-logo { width: 2.5rem; height: 2.5rem; }
@@ -1301,7 +1281,7 @@ section[data-section="overview"] > .panel {
   min-height: 44px;
   padding: 0.5rem 1rem;
   border: 1px solid var(--rule);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--panel-sunk);
   color: var(--ink);
   font: inherit;
@@ -1413,56 +1393,6 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
     content: "";
     position: absolute;
     inset: 0 -4px;
-  }
-}
-
-/* A phone's Explore tools at the top of the ladder and of Matches
-   (placeToolLinks): a pill the panel's width and a finger tall, a small
-   thumbnail and the tool's name on one line, no heading and no description,
-   so they lead on without pulling the eye from the view. */
-@media (max-width: 760px) {
-  .tool-links.tool-links--pill { justify-items: stretch; padding: var(--space-3) var(--space-4); }
-  .tool-links.tool-links--pill.tool-links--head { padding: 0; }
-  .tool-links.tool-links--pill > .label { display: none; }
-  .tool-links.tool-links--pill .tool-links__list {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    gap: var(--space-2);
-    overflow: visible;
-    padding: 0;
-    mask-image: none;
-  }
-  .tool-links.tool-links--pill .overview-tool {
-    position: relative;
-    flex: 1 1 100%;
-    width: 100%;
-    min-height: 56px;
-    margin: 0;
-    grid-template-columns: 4.75rem minmax(0, 1fr);
-    justify-items: start;
-    gap: 0.75rem;
-    padding: 0.375rem 1rem 0.375rem 0.375rem;
-    border: 1px solid var(--rule);
-    border-radius: 999px;
-    background: var(--panel-sunk);
-    text-align: left;
-  }
-  .tool-links.tool-links--pill .overview-tool .explore-card__thumb { width: 4.75rem; border-radius: 999px; }
-  .tool-links.tool-links--pill .overview-tool__text { justify-items: start; gap: 0.0625rem; min-width: 0; width: 100%; }
-  .tool-links.tool-links--pill .overview-tool__title { font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
-  .tool-links.tool-links--pill .overview-tool__desc { display: none; }
-  /* The short line: one line where it fits, two on a narrower phone, never
-     cut short. */
-  .tool-links.tool-links--pill .overview-tool__short {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    max-width: 100%;
-    overflow: hidden;
-    font-size: 0.75rem;
-    line-height: 1.3;
-    color: var(--ink-muted);
   }
 }
 

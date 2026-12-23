@@ -1374,38 +1374,27 @@ function overviewTools() {
   return tools;
 }
 
-/* Where a view's Explore tools stand (placeToolLinks): on a desktop or a
-   tablet under the panel's head, where the markup has them (What if in
-   Matches' head corner); on a phone at the panel's foot, under its legend,
-   so the view's own content comes first, except where the markup says
-   data-place="top" (the ladder, Matches): those stay at the top on a phone,
-   as small pills (.tool-links--pill) that do not draw the eye from the view.
-   data-place-wide="foot" turns it round for a wider screen: the ladder's
-   stand under the ladder there. A marker keeps each one's place in the
-   head, and crossing 760px moves them back and forth. */
+/* Where a view's Explore tools stand (placeToolLinks): where the markup has
+   them on a desktop or a tablet (beside the panel, or under it), and at the
+   panel's foot on a phone, under its legend, so the view's own content comes
+   first. data-place-wide="foot" keeps them at the foot on every width (the
+   ladder). A marker keeps each one's place, and crossing 760px moves them
+   back and forth. */
 function placeToolLinks() {
   const phone = PHONE_SHEETS.matches;
   for (const nav of document.querySelectorAll('.tool-links[data-tools]')) {
     if (!nav.toolHome) {
       nav.toolHome = document.createComment(' tool links ');
-      nav.toolHead = nav.classList.contains('tool-links--head');
       nav.before(nav.toolHome);
     }
     const panel = nav.toolHome.parentElement.closest('.panel')
       || nav.toolHome.parentElement.closest('section')?.querySelector('.panel');
     if (!panel) continue;
-    const pill = phone && nav.dataset.place === 'top';
-    nav.classList.toggle('tool-links--pill', pill);
-    const foot = phone ? !pill : nav.dataset.placeWide === 'foot';
+    const foot = phone || nav.dataset.placeWide === 'foot';
     if (foot) {
       if (nav.parentElement !== panel || nav !== panel.lastElementChild) panel.appendChild(nav);
-      nav.classList.add('tool-links--foot');
-      nav.classList.remove('tool-links--head');
-    } else {
-      if (nav.previousSibling !== nav.toolHome) nav.toolHome.after(nav);
-      nav.classList.remove('tool-links--foot');
-      nav.classList.toggle('tool-links--head', nav.toolHead);
-    }
+    } else if (nav.previousSibling !== nav.toolHome) nav.toolHome.after(nav);
+    nav.classList.toggle('tool-links--foot', foot);
   }
 }
 if (typeof window !== 'undefined' && window.matchMedia) {
@@ -1432,7 +1421,7 @@ function renderToolLinks(report) {
         if (view) tool.addEventListener('click', (event) => openCardView(id, event.currentTarget));
         else tool.dataset.openTool = id;
         const text = el('span', 'overview-tool__text');
-        // The phone's pills show a short line in place of the description.
+        // The rows show the short line in place of the description.
         text.append(el('span', 'overview-tool__title', t(`${copy}.title`)), el('span', 'overview-tool__desc', t(`${copy}.desc`)),
           el('span', 'overview-tool__short', t(`${copy}.short`)));
         tool.append(exploreThumb(id), text);
