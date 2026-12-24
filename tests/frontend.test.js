@@ -2908,19 +2908,23 @@ test('matchExcitementScores returns pre-match and post-match scores for upcoming
   assert.equal(matchExcitementScores(eve, legacyMatch, true, null, eve, excData).post, 0.444);
 });
 
-const { excitementRating, excitementTier, loadExcitingMatches } = require('../public/app/hero-model.js');
+const { EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMatches } = require('../public/app/hero-model.js');
 
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.246, 'post'), 6.0);
+  assert.equal(excitementRating(0.247, 'post'), 6.0);
   assert.equal(excitementRating(0.080, 'post'), 2.4);
-  assert.equal(excitementRating(0.704, 'post'), 9.9);
-  assert.equal(excitementRating(0.709, 'post'), 10.0);
-  assert.equal(excitementRating(0.900, 'post'), 10.0);
-  assert.equal(excitementRating(0.081, 'pre'), 2.4);
-  assert.equal(excitementRating(0.262, 'pre'), 6.0);
-  assert.equal(excitementRating(0.845, 'pre'), 9.9);
+  assert.equal(excitementRating(0.271, 'pre'), 6.0);
+  assert.equal(excitementRating(0.099, 'pre'), 2.4);
+  // The best match played (Aalesund 4-3 Strømsgodset 2017; Brann - Viking 2024 before the match) is not a
+  // 10.0, nor would it be if its score drifted by 0.02; the best realistic one is.
+  for (const [best, perfect, kind] of [[0.712, 0.889, 'post'], [0.889, 0.958, 'pre']]) {
+    assert.equal(excitementRating(best, kind), 9.9);
+    assert.equal(excitementRating(best + 0.02, kind), 9.9);
+    assert.equal(excitementRating(perfect, kind), 10.0);
+    assert.equal(excitementRating(EXCITEMENT_CALIBRATION[kind].t10, kind), 10.0);
+  }
   assert.equal(excitementRating(null, 'post'), null);
 
   assert.equal(excitementTier(9.9), 'elite');

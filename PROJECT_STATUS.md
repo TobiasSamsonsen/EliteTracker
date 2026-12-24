@@ -5540,6 +5540,39 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
+## Match value: 10.0 set by a fictional match again (2026-12-24): display only, no version
+
+**Why.** Two played matches showed 10.0 on the site: Aalesund 4-3 Strømsgodset 2017 (post 0.712, 10.0 from 0.709) and Brann - Viking 2024 before the match (0.889, from 0.850). The first scale (8 December) put 10.0 below a realistic ceiling, 76 % of the way from the median to 0.900 (pre 91 % to 0.977). Later refits anchored on the best match played at 9.8-9.9 instead, which leaves no room for the scores to move; the last one was fitted on local reports older than the site's (there 0.704 and 0.845).
+
+**The check.** `experiments/improvements/excitement_scale.py` writes out matches as goals, shots, cards and stakes and scores them with the real scorer, so parts that cannot go together do not (a 0-3 comeback lowers the momentum part). Fitted on the site's own 1,201 reports; the rebuilt post scores equal the site's for all 5,760 matches.
+
+| fictional match | post | | pre | |
+|---|---|---|---|---|
+| title decider, last round, rivals, outsider at home wins 5-4 | **0.889** | 10.0 | 0.896 | 9.9 |
+| title decider, rivals, 4-3 from 0-3 down | 0.847 | 10.0 | **0.958** | 10.0 |
+| title decider, rivals, 4-3 from 0-2 down | 0.842 | 10.0 | 0.958 | 10.0 |
+| the same without a rivalry | 0.803 | 10.0 | 0.886 | 9.9 |
+| derby 4-3, the loser relegated | 0.842 | 10.0 | 0.857 | 9.9 |
+| OBOS-ligaen 4-3, the winner promoted | 0.720 | 9.9 | 0.708 | 9.9 |
+| title decider, 2-1 in the 94th minute | 0.668 | 9.8 | 0.958 | 10.0 |
+| title decider, dull 0-0 | 0.388 | 8.6 | 0.958 | 10.0 |
+| the 4-3 between the two best in round 5 | 0.617 | 9.7 | 0.474 | 9.3 |
+| the 4-3 in mid-table, nothing on it | 0.496 | 9.4 | 0.267 | 5.9 |
+| mid-table 2-1 / 0-0, nothing on it | 0.259 / 0.097 | 6.3 / 2.6 | 0.267 / 0.238 | 5.9 / 4.8 |
+
+**Scale.** 10.0 at 85 % of the way from the median to the ceiling (pre 95 %: no luck in it, so near-perfect comes more often). Median, floor and the counts at 9+ (135 / 159) by the same rule as before. Post: med 0.247, floor 0.080, t10 0.793, a 3.9. Pre: med 0.271, floor 0.099, t10 0.924, a 5.5.
+
+| on the site's scores | 6+ | 7+ | 8+ | 9+ | 9.9 | 10.0 |
+|---|---|---|---|---|---|---|
+| post, before | 2,941 | 1,840 | 771 | 143 | 0 | 1 |
+| post, after | 2,917 | 1,814 | 764 | 135 | 1 | 0 |
+| pre, before | 3,844 | 2,425 | 919 | 215 | 21 | 1 |
+| pre, after | 3,435 | 1,934 | 641 | 157 | 14 | 0 |
+
+**Trials.** Shares of 80 / 91 % (t10 0.761 / 0.896: pre only 0.007 above the best match played) and 90 / 90 % (0.825 / 0.889: Brann - Viking 2024 still 10.0). An exponential tail over the best 1 % gives a post-match 10.0 about once in 250 seasons, a pre-match one in 8 (a long way past 12 seasons of data, so rough). `EXCITING_FORMAT` stays 12: the file holds raw scores.
+
+**Open.** 14 matches share 9.9 before the match (raw 0.698-0.889): holding 159 at 9+ makes the curve steep and then flat.
+
 ## Match value: strength against the league's two best, and stakes for every match (2026-12-24): display only, no version
 
 **Strength.** The top mark is now the mean rating of the league's two best on the day (`top_mark`), so those two meeting is always 1.00, in place of the fixed 1865 below. It ran 1662-1891 in Eliteserien and 1455-1605 in OBOS-ligaen over 2015-2026. The floor stays 1320 for both. OBOS-ligaen's is times 0.90 (`LEAGUE_QUALITY_WEIGHT`), the owner's call: its two best meeting is a little short of Eliteserien's. Trial: Eliteserien's top two as the mark for both divisions gave OBOS-ligaen's median match 0.18 for strength against 0.40, and pre 8+ 509 / 152 against 385 / 265.

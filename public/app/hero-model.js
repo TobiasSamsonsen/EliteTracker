@@ -196,14 +196,15 @@ function missingMomentumBaseline(homeGoals, awayGoals) {
   return 0.20;
 }
 
-/* FotMob-style 1.0-10.0 calibration anchored to each scale's empirical median,
-   floor, and 10.0 threshold, with a the curve above the median (refit 2026-12-24 on all 5,760
-   scored matches, strength against the league's two best: post max 0.704 -> 9.9, pre max 0.845 -> 9.9).
-   The median maps to 6.0 (pre: its 41st percentile, as before the refit); `a` keeps the number of
-   matches at 9+ (135 post, 159 pre); 10.0 awaits a classic. */
+/* FotMob-style 1.0-10.0 calibration (experiments/improvements/excitement_scale.py, refit 2026-12-24 on
+   all 5,760 scored matches). The top is set by a fictional match, the best that could realistically be
+   played (post 0.889, pre 0.958), never by the best one so far (0.712 and 0.889, both 9.9): t10 is 85 %
+   (pre 95 %) of the way there from the median. The median maps to 6.0 (pre: its 41st percentile), the
+   lowest match to 2.4, and `a`, the curve above the median, keeps the number of matches at 9+ (135 post,
+   159 pre). */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.246, floor: 0.080, t10: 0.709, a: 3.2 },
-  pre: { med: 0.262, floor: 0.081, t10: 0.850, a: 5.4 },
+  post: { med: 0.247, floor: 0.080, t10: 0.793, a: 3.9 },
+  pre: { med: 0.271, floor: 0.099, t10: 0.924, a: 5.5 },
 };
 
 function excitementRating(raw, kind = 'post') {
