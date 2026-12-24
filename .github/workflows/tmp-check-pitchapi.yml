@@ -36,18 +36,21 @@ jobs:
           out_dir = Path("pitchapi_check")
           out_dir.mkdir(exist_ok=True)
 
-          # 1. Check leagues for Norway / Eliteserien / OBOS
+          # 1. Check /v1/leagues
           norway = []
           try:
-              leagues = _get("/v1/leagues", key=key)
+              raw = _get("/v1/leagues", key=key)
+              if isinstance(raw, dict):
+                  print("/v1/leagues keys:", list(raw.keys()))
+                  leagues = next((v for v in raw.values() if isinstance(v, list)), [])
+              else:
+                  leagues = raw if isinstance(raw, list) else []
               print(f"Total leagues: {len(leagues)}")
               for lg in leagues:
                   blob = json.dumps(lg, ensure_ascii=False).lower()
                   if any(k in blob for k in ("norway", "eliteser", "obos", "1. div", "postnord", "l_0uqfk8")):
                       norway.append(lg)
-                      print("LEAGUE:", json.dumps(lg, ensure_ascii=False))
-              if not norway:
-                  print("No Norwegian leagues matched; sample:", json.dumps(leagues[:5], ensure_ascii=False))
+                      print("NORWAY LEAGUE:", json.dumps(lg, ensure_ascii=False))
           except Exception as exc:
               print("ERROR /v1/leagues:", exc)
 
@@ -55,25 +58,23 @@ jobs:
           ids = [ELITESERIEN_ID] + [str(lg.get("id")) for lg in norway if lg.get("id") and str(lg.get("id")) != ELITESERIEN_ID]
           for lid in ids:
               print(f"\n=== League {lid} ===")
-              try:
-                  seasons = _get(f"/v1/leagues/{lid}/seasons", key=key)
-                  print("Seasons:", json.dumps(seasons, ensure_ascii=False))
-              except Exception as exc:
-                  print("ERROR seasons:", exc)
-
-              for path in (
-                  f"/v1/leagues/{lid}/matches?season=2027",
-                  f"/v1/matches?league_id={lid}&season=2027",
-              ):
+              for season in (2027, 2026):
+                  path = f"/v1/leagues/{lid}/matches?season={season}&status=all"
                   try:
                       data = _get(path, key=key)
-                      count = len(data) if isinstance(data, list) else -1
-                      print(f"GET {path} -> {type(data).__name__} len={count}")
-                      if isinstance(data, list) and data:
-                          print("  first:", json.dumps(data[0], ensure_ascii=False)[:400])
-                          print("  last:", json.dumps(data[-1], ensure_ascii=False)[:400])
-                          (out_dir / f"{lid}_2027.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-                          break
+                      if isinstance(data, dict):
+                          print(f"GET {path} -> keys={list(data.keys())}")
+                          matches = data.get("matches") if isinstance(data.get("matches"), list) else next((v for v in data.values() if isinstance(v, list)), [])
+                      else:
+                          matches = data if isinstance(data, list) else []
+                      print(f"  season {season}: {len(matches)} matches")
+                      if matches:
+                          print("  first:", json.dumps(matches[0], ensure_ascii=False)[:400])
+                          print("  last:", json.dumps(matches[-1], ensure_ascii=False)[:400])
+                          if season == 2027:
+                              (out_dir / f"{lid}_2027.json").write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+                      elif isinstance(data, dict):
+                          print("  body:", json.dumps(data, ensure_ascii=False)[:300])
                   except Exception as exc:
                       print(f"GET {path} -> ERROR: {exc}")
           PY
