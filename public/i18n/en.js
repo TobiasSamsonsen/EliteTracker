@@ -1858,7 +1858,7 @@ const translationsEn = {
   'points.note': 'The figure is the lowest total that was enough in at least {enough} of {sims} simulated seasons. The bars show the chance at each total, in percent.',
   'points.noteDone': 'The figure is the points of the last club to get there.',
   'more.match': 'More about the match',
-  'more.matchWhat': 'Playing styles, match value and referee',
+  'more.matchWhat': 'Playing styles and referee',
   'more.referee': 'More about {name}',
   'more.refereeWhat': 'Cards match by match, minute by minute and club by club',
   'fav.label': 'Your club',

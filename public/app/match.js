@@ -1538,14 +1538,15 @@ function renderMatchView() {
     };
     side.append(...[
       hasStakes ? stakesCard : null,
+      excitementCard,
       whoCard,
       compareAside ? compareCard : null,
       matchH2hCard(match),
     ].filter(Boolean));
     const split = el('div', 'match-split');
     split.append(main, side);
-    // How the clubs play, the match value and the referee: for the reader who wants more.
-    const extra = [styleCard, excitementCard, matchRefereeSummaryCard(report, match, played, priced, openOddsTab)].filter(Boolean);
+    // How the clubs play and the referee: for the reader who wants more.
+    const extra = [styleCard, matchRefereeSummaryCard(report, match, played, priced, openOddsTab)].filter(Boolean);
     const page = el('div', 'match-overview');
     page.appendChild(split);
     if (extra.length) {
@@ -1556,7 +1557,7 @@ function renderMatchView() {
         const right = el('aside', 'match-side');
         left.appendChild(first);
         right.append(...rest);
-        more.append(left, right);
+        more.append(...(rest.length ? [left, right] : [left]));
         body.appendChild(more);
       }));
     }
