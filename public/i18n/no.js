@@ -1854,8 +1854,6 @@ const translationsNo = {
   'points.season': 'Sesong',
   'points.note': 'Poengkravet er den laveste poengsummen som holdt i minst {enough} av {sims} simulerte sesonger. Søylene viser sjansen i prosent for hver poengsum.',
   'points.noteDone': 'Poengkravet er poengene til det siste laget som nådde målet.',
-  'more.match': 'Mer om kampen',
-  'more.matchWhat': 'Spillestil og dommer',
   'more.referee': 'Mer om {name}',
   'more.refereeWhat': 'Kort kamp for kamp, minutt for minutt og klubb for klubb',
   'fav.label': 'Din klubb',

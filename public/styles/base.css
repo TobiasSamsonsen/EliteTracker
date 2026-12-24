@@ -357,7 +357,6 @@ h1, h2, h3 {
 }
 
 /* The rest of a long page, closed: a card of one line with what is in it (moreFold), its cards under it when open. */
-.match-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack); }
 .more-fold > summary {
   display: flex;
   align-items: center;
