@@ -21,7 +21,7 @@ from elitetracker.model.luck import _wpa_run
 from elitetracker.model.pricing import match_odds
 from elitetracker.model.probabilities import MatchProbabilities
 from elitetracker.model.stakes import distance as stakes_distance, lines as stakes_lines, pressure as stakes_pressure
-from elitetracker.normalize.matches import Match
+from elitetracker.normalize.matches import Match, on_pitch
 from elitetracker.public_ids import TEAM_SLUGS
 
 # Rivalry ratings 0-1 (mirrored in public/app/helpers.js and experiments/improvements/rivalries.py).
@@ -118,6 +118,14 @@ MISSING_SCREAMER_BASELINE = 0.05
 SCREAMER_XG = 0.05
 SCREAMER_FULL_XG = 0.015
 DREAM_GOAL_XG = 0.03
+# A goal fest keeps its hold though the result is settled: from GOAL_FEST_FROM goals up a match earns
+# closeness by its goals, in full at GOAL_FEST_FULL (8-0 and 9-1 rated under a 1-0 before).
+GOAL_FEST_FROM = 6.0
+GOAL_FEST_FULL = 9.0
+# Goal minutes stand in for the biggest shot swing where there are no shots: each goal's swing in
+# expected points, for two clubs of GOAL_MOMENT_XG and a chance of GOAL_MOMENT_CHANCE.
+GOAL_MOMENT_XG = (1.55, 1.25)
+GOAL_MOMENT_CHANCE = 0.25
 MISSING_MOMENTUM_ZERO_BASELINE = 0.45
 MISSING_MOMENTUM_CLOSE_BASELINE = 0.55
 MISSING_MOMENTUM_TWO_BASELINE = 0.36
@@ -251,10 +259,12 @@ def missing_fill(
     comeback: float | None = None,
     momentum_drama: float | None = None,
     shot_count: tuple[float, float] | None = None,
+    goal_drama: float | None = None,
 ) -> dict[str, float]:
     """The expected value of each part this match lacks (`chances`, `xg_tight`,
     `cards`, `moment`, `screamer`, `comeback`, `momentum`), from the parts it
-    has and its scoreline; {} when it lacks none or its tier has no fit."""
+    has and its scoreline; {} when it lacks none or its tier has no fit. `goal_drama`
+    is `goal_moment` of the goal minutes, read where the comeback comes from them."""
     known: dict[str, float] = {}
     tier = set()
     if xg_pair:
@@ -274,6 +284,7 @@ def missing_fill(
         tier.add("shots")
     elif comeback is not None:
         known["comeback"] = clamp01(comeback)
+        known["goal_moment"] = goal_drama or 0.0
         tier.add("goals")
     if shot_count is not None and shot_swing is None:
         known.update(shot_count_parts(shot_count))
@@ -310,6 +321,17 @@ def events_inputs(entry: dict[str, Any] | None) -> tuple[tuple[int, int, int, in
         return cards, None, None
     as_shots = [[minute, side, 0.0, 1, 0] for minute, side in goals]
     return cards, comeback_scores(as_shots) if as_shots else (0.0, 0.0, 0.0), (int(goals[-1][1]) if goals else None)
+
+
+def goal_moment(goals: Iterable[Iterable[Any]] | None) -> float | None:
+    """The biggest goal's swing in [0, 1] from the goal minutes alone, `[minute, side]` in order:
+    a 90th-minute winner is 0.8, the fourth goal of a 4-0 next to nothing. None without the goals."""
+    if goals is None:
+        return None
+    # Added time as whole minutes (90.03 is 90), which is how the shot clock reads it.
+    shots = [[math.floor(minute), side, GOAL_MOMENT_CHANCE, 1, 0] for minute, side in goals]
+    swings = _wpa_run(shots, *GOAL_MOMENT_XG)[2] if shots else []
+    return round(moment_score(max((abs(float(s[5])) for s in swings), default=0.0)), 3)
 
 
 def missing_momentum_baseline(home_goals: int, away_goals: int) -> float:
@@ -633,6 +655,7 @@ def score_historical_match(
     last_scorer: int | None = None,
     momentum_drama: float | None = None,
     shot_count: tuple[float, float] | None = None,
+    goal_drama: float | None = None,
     crowd: float | None = None,
     tension: float = 0.0,
 ) -> tuple[float, float | None, float | None]:
@@ -647,13 +670,14 @@ def score_historical_match(
     tot_goals = home_goals + away_goals
     fill = missing_fill(home_goals, away_goals, xg_pair=xg_pair, cards=cards, shot_swing=shot_swing,
                         low_xg_goals=low_xg_goals, comeback=comeback, momentum_drama=momentum_drama,
-                        shot_count=shot_count)
+                        shot_count=shot_count, goal_drama=goal_drama)
 
     goals_tight = clamp01(1.0 - margin / 3.0)
     xg_tight = clamp01(1.0 - abs(xg_pair[0] - xg_pair[1]) / 1.5) if xg_pair else fill.get("xg_tight", goals_tight)
     tight = (goals_tight + xg_tight) / 2.0
     if tot_goals == 0:
         tight *= 0.45
+    tight = max(tight, clamp01((tot_goals - GOAL_FEST_FROM) / (GOAL_FEST_FULL - GOAL_FEST_FROM)))
 
     drama = 0.5 * (min(tot_goals, 6) / 6.0) + 0.5 * (min(min(home_goals, away_goals), 3) / 3.0)
     if xg_pair:
@@ -941,7 +965,9 @@ def _load_eve_stakes(
                     if mid in target_mids:
                         rw_by_mid.setdefault(mid, []).append(e)
 
-                for m in sub:
+                for m in map(on_pitch, sub):  # what the night did, not the federation's ruling
+                    if m is None:
+                        continue
                     probs = probs_by_mid[m.match_id]
                     home_id, _ = team_ids(m)
                     outcome = "home_win" if m.home_goals > m.away_goals else "away_win" if m.home_goals < m.away_goals else "draw"
@@ -975,6 +1001,7 @@ def _load_eve_stakes(
 
 def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | None = None) -> dict[str, Any]:
     """All-time scored matches (`exciting-matches.json`) for Team History and Discover.
+    An awarded result stands as it was played (3-3, not 3-0); a walkover is left out.
 
     Compact row format:
     [match_id, date, season, league_idx, round, home_id, away_id, hg, ag,
@@ -1076,7 +1103,9 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         if match.match_id in elo_card.predictions and match.match_id in slice_meta:
             season, slug = slice_meta[match.match_id]
             priced = match_odds(elo_card.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0))
-            priced_items.append((match, season, slug, priced))
+            played = on_pitch(match)  # an awarded result scores as it was played; a walkover was not
+            if played is not None:
+                priced_items.append((played, season, slug, priced))
             probs_by_mid[match.match_id] = priced.odds
         ad.observe(match)
 
@@ -1111,6 +1140,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             comeback_scores(m_shots) if shot_drama is not None and m_shots else (None, None, None)
         )
         last_scorer = _last_goal_scorer(m_shots)
+        goal_drama = None
         if shot_drama is None:
             # No shots: the goal order and cards from match_events.json, where known.
             ev_cards, ev_comeback, ev_last = events_inputs(match_events.get(match.match_id))
@@ -1119,6 +1149,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             if ev_comeback is not None:
                 neutral_cb, home_cb, away_cb = ev_comeback
                 last_scorer = ev_last
+                goal_drama = goal_moment(match_events[match.match_id]["goals"])
 
         if match.match_id in mc_stakes:
             swing, imp_val = mc_stakes[match.match_id]
@@ -1154,6 +1185,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             last_scorer=last_scorer,
             momentum_drama=mom_drama,
             shot_count=shot_counts.get(match.match_id) if shot_drama is None else None,
+            goal_drama=goal_drama,
             crowd=match_crowd(match.match_id, season),
             tension=tension,
         )

@@ -20,7 +20,7 @@ Rules compared:
   impute+map  the same, then a monotone quantile map from the tier's scores to
               the full scores (fixes the spread the expected values shrink)
 
-    PYTHONPATH=src python experiments/improvements/excitement_missing.py
+    PYTHONPATH=src python experiments/improvements/excitement_missing.py [--export] [--fresh: score the matches again]
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ TIERS = {  # what each tier has
 
 
 def capture() -> list[dict]:
-    if CACHE.exists():
+    if CACHE.exists() and "--fresh" not in sys.argv:
         return pickle.loads(CACHE.read_bytes())
     rec: list[dict] = []
     orig = X.score_historical_match
@@ -61,7 +61,9 @@ def capture() -> list[dict]:
         f = sys._getframe(1).f_locals
         m = f["match"]
         out = orig(*a, **k)
-        rec.append(dict(mid=m.match_id, season=f["season"], league=f["slug"], args=a, kw=k, out=out))
+        goals = X.goal_timeline(f["m_shots"], None, m.home_goals, m.away_goals) if f["m_shots"] else None
+        drama = X.goal_moment(None if goals is None else [[abs(g), int(g < 0)] for g in goals])
+        rec.append(dict(goal_moment=drama, mid=m.match_id, season=f["season"], league=f["slug"], args=a, kw=k, out=out))
         return out
 
     X.score_historical_match = spy
@@ -102,6 +104,7 @@ def parts(r: dict) -> dict:
     p["momentum"] = X.clamp01(k["momentum_drama"]) if k["momentum_drama"] is not None else None
     p["goals_tight"] = goals_tight
     p["zero"] = tot == 0
+    p["goal_moment"] = r["goal_moment"] or 0.0  # the goal minutes alone, as `excitement.goal_moment` reads them
     p.update(count_parts(r["mid"]))
     return p
 
@@ -171,7 +174,7 @@ def features(p: dict, hg: int, ag: int, has: set) -> np.ndarray:
     if "shots" in has:
         f += [p["moment"], p["screamer"], p["comeback"]]
     elif "goals" in has:
-        f.append(p["comeback"])
+        f += [p["comeback"], p["goal_moment"]]
     if "count" in has:
         f += [p[n] for n in COUNT_NAMES]
         if SOT:
@@ -417,7 +420,7 @@ def report_real(rec: list[dict]) -> None:
 FILL_PATH = Path("src/elitetracker/model/excitement_fill.json")
 # Production tiers, keyed as `excitement.missing_fill` names them: the parts a
 # match has ("shots" brings moment, screamer and comeback; "goals" the comeback
-# from the goal order alone).
+# and `goal_moment` from the goal minutes alone).
 EXPORT_TIERS = {
     "cards+shots+xg": {"xg", "cards", "shots"},
     "shots+xg": {"xg", "shots"},
@@ -442,7 +445,7 @@ def feature_names(has: set) -> list[str]:
     if "shots" in has:
         names += ["moment", "screamer", "comeback"]
     elif "goals" in has:
-        names.append("comeback")
+        names += ["comeback", "goal_moment"]
     if "count" in has:
         names += list(COUNT_NAMES)
     return names

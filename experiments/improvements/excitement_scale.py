@@ -36,13 +36,25 @@ PRE_MEDIAN_Q = 0.41                # the pre scale's 6.0, as before
 def rating(raw, cal):
     raw, a = np.asarray(raw, float), cal["a"]
     up = 6 + 3.95 * (1 - np.exp(-a * (raw - cal["med"]) / (cal["t10"] - cal["med"]))) / (1 - math.exp(-a))
-    down = 6 - 3.6 * (1 - np.exp(-1.5 * (cal["med"] - raw) / (cal["med"] - cal["floor"]))) / (1 - math.exp(-1.5))
+    b = cal["b"]
+    down = 6 - 3.6 * (1 - np.exp(-b * (cal["med"] - raw) / (cal["med"] - cal["floor"]))) / (1 - math.exp(-b))
     return np.clip(np.floor(np.where(raw >= cal["med"], up, down) * 10 + 0.5) / 10, 1, 10)
+
+
+def smooth_join(cal):
+    """`b`, the curve below the median, that leaves it as steep as `a` does: no kink at 6.0."""
+    steep = lambda k: k / (1 - math.exp(-k)) if abs(k) > 1e-9 else 1.0  # noqa: E731
+    target = 3.95 * steep(cal["a"]) / (cal["t10"] - cal["med"]) * (cal["med"] - cal["floor"]) / 3.6
+    lo, hi = -10.0, 10.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if steep(mid) < target else (lo, mid)
+    return {**cal, "b": round(lo, 2) or 0.01}
 
 
 def fit(raw, t10, med, nines):
     cal = {"med": round(med, 3), "floor": round(float(raw.min()), 3), "t10": round(t10, 3)}
-    curves = [{**cal, "a": round(float(a), 1)} for a in np.arange(1.5, 9.05, 0.1)]
+    curves = [smooth_join({**cal, "a": round(float(a), 1)}) for a in np.arange(1.5, 9.05, 0.1)]
     return min(curves, key=lambda c: abs(int((rating(raw, c) >= 9).sum()) - nines))
 
 

@@ -34,7 +34,7 @@ from elitetracker.model.ratings import build_rating_table
 from elitetracker.model import lineup as lineup_model
 from elitetracker.model import stakes as table_stakes
 from elitetracker.model.table import table_from_matches
-from elitetracker.normalize.matches import Match
+from elitetracker.normalize.matches import Match, on_pitch
 from elitetracker.normalize.standings import load_standings
 from elitetracker.normalize.surfaces import SURFACE_EDGE, is_grass, surface_edge
 from elitetracker.sources.fotmob import (
@@ -663,6 +663,13 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         for match_id, values in sorted(threat_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
+    # The attendance of the season's own results (NIFS), which can land after them.
+    if scoped:
+        from elitetracker.model.excitement import match_crowd
+
+        crowds = {mid: match_crowd(mid, season) for mid, day in sorted(shot_dates.items())
+                  if day[:4] == str(season) and (asof is None or day <= asof)}
+        records.append({"crowds": {mid: crowd for mid, crowd in crowds.items() if crowd is not None}})
     seasons = available_seasons(root)
     extras.append(repr(seasons))
     extras.append(repr(current_season(root) if seasons else None))
@@ -1998,9 +2005,11 @@ def _results_payload(
     `match_extras` adds `momentum_drama`, and `match_events` the cards and the
     comeback of a match without shots. `fill` carries the expected value of each
     excitement part the match lacks (`excitement.missing_fill`), which the
-    browser's scorer uses in place of its fixed baselines."""
-    from elitetracker.model.excitement import (events_inputs, match_shot_drama, missing_fill, momentum_drama_score,
-                                               nifs_shot_counts)
+    browser's scorer uses in place of its fixed baselines; `crowd` is the crowd
+    part where known, and `played_score` an awarded match's score on the pitch
+    (None for a walkover), for the same scorer."""
+    from elitetracker.model.excitement import (events_inputs, goal_moment, match_crowd, match_shot_drama, missing_fill,
+                                               momentum_drama_score, nifs_shot_counts)
 
     pre_match = pre_match or {}
     shots_of = shots or {}
@@ -2025,6 +2034,13 @@ def _results_payload(
             "home_goals": match.home_goals,
             "away_goals": match.away_goals,
         }
+        pitch = on_pitch(match)
+        if pitch is not match:
+            result["played_score"] = [pitch.home_goals, pitch.away_goals] if pitch else None
+        home_goals, away_goals = (pitch.home_goals, pitch.away_goals) if pitch else (match.home_goals, match.away_goals)
+        crowd = match_crowd(match.match_id, int(match.date[:4]))
+        if crowd is not None:
+            result["crowd"] = crowd
         # The kick-off, beside the date in the match view; left out where none was published.
         if match.time:
             result["time"] = match.time
@@ -2049,23 +2065,26 @@ def _results_payload(
         mom_drama = momentum_drama_score(
             (extras_of.get(match.match_id) or {}).get("momentum"),
             shots=raw_shots_of.get(match.match_id),
-            home_goals=match.home_goals,
-            away_goals=match.away_goals,
+            home_goals=home_goals,
+            away_goals=away_goals,
             xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
         )
         if mom_drama is not None:
             result["momentum_drama"] = mom_drama
+        goal_drama = None
         if "shot_swing" not in result:
             ev_cards, ev_comeback, _ = events_inputs(events_of.get(match.match_id))
             if "cards" not in result and ev_cards is not None:
                 result["cards"] = list(ev_cards)
             if ev_comeback is not None:
                 result["comeback"] = round(ev_comeback[0], 3)
+                goal_drama = goal_moment(events_of[match.match_id]["goals"])
         fill = missing_fill(
-            match.home_goals, match.away_goals, xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
+            home_goals, away_goals, xg_pair=(match_xg[0], match_xg[1]) if match_xg else None,
             cards=result.get("cards"), shot_swing=result.get("shot_swing"), low_xg_goals=result.get("low_xg_goals"),
             comeback=result.get("comeback"), momentum_drama=result.get("momentum_drama"),
             shot_count=shot_counts.get(match.match_id) if "shot_swing" not in result else None,
+            goal_drama=goal_drama,
         )
         if fill:
             result["fill"] = fill

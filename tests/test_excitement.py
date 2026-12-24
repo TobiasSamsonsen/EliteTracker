@@ -12,6 +12,7 @@ from elitetracker.model.excitement import (
     card_drama,
     comeback_scores,
     events_inputs,
+    goal_moment,
     exciting_matches_payload,
     match_shot_drama,
     missing_fill,
@@ -207,6 +208,40 @@ def test_goal_order_and_cards_from_match_events():
     assert comeback[0] > 0.5 and comeback[1] > comeback[2] and last == 0
     assert events_inputs({"goals": [], "cards": [], "awarded": True}) == (None, None, None)
     assert events_inputs(None) == (None, None, None)
+
+
+def test_goal_minutes_stand_in_for_the_shot_swing():
+    winner, early = goal_moment([[39.0, 0], [89.0, 1], [90.01, 0]]), goal_moment([[10.0, 0], [20.0, 1], [30.0, 0]])
+    assert winner > 0.7 and early < 0.2
+    assert goal_moment([]) == 0.0 and goal_moment(None) is None
+    assert goal_moment([[5.0, 0], [9.0, 0], [15.0, 0], [90.0, 0]]) < 0.5  # the last of a 4-0 decides nothing
+    known = dict(cards=(2, 2, 0, 0), comeback=0.1)
+    assert missing_fill(2, 1, **known, goal_drama=winner)["moment"] > missing_fill(2, 1, **known, goal_drama=early)["moment"] + 0.3
+
+
+def test_a_goal_fest_keeps_its_hold_and_a_close_match_is_as_before():
+    from elitetracker.model.excitement import GOAL_FEST_FROM, GOAL_FEST_FULL
+    probs = MatchProbabilities(home_win=0.8, draw=0.12, away_win=0.08)
+    score = {hg: score_historical_match(hg, 0, probs, _flat_grid())[0] for hg in (6, 7, 8, 9)}
+    assert score[6] < score[7] < score[8] < score[9]
+    js = (REPO / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
+    assert f"const GOAL_FEST_FROM = {GOAL_FEST_FROM:.0f};" in js and f"const GOAL_FEST_FULL = {GOAL_FEST_FULL:.0f};" in js
+
+
+def test_an_awarded_result_scores_as_it_was_played():
+    def game(mid, hg, ag):
+        return Match(match_id=mid, date="2025-11-22", time="18:00", round=29, home="Vålerenga", away="Kristiansund",
+                     home_id="8007", away_id="8605", home_goals=hg, away_goals=ag, played=True)
+    awarded, walkover, plain = _results_payload([game("4695581", 3, 0), game("2948710", 0, 3), game("x", 3, 3)])
+    assert (awarded["home_goals"], awarded["away_goals"]) == (3, 0) and awarded["played_score"] == [3, 3]
+    assert awarded["fill"] == plain["fill"]
+    assert walkover["played_score"] is None and "played_score" not in plain
+
+    root = REPO / "data" / "normalized"
+    if root.exists():
+        rows = {row[0]: row for row in exciting_matches_payload(root)["matches"]}
+        assert "2948710" not in rows
+        assert rows["4695581"][7:9] == [3, 3] and len(rows["4695581"][22]) == 6
 
 
 def test_v3_live_momentum_mutual_chances_and_margin_baselines():

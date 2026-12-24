@@ -175,8 +175,11 @@ const DEAD_MATCH_CUT = 0.40;
 const IMPACT_SWING = 0.25;
 const IMPACT_WEIGHT = 0.09;
 const DERBY_WEIGHT = 0.05;
-/* The crowd part (model/excitement.py, from NIFS attendance) is in the built scores only; a match
-   scored here, before the file has it, takes the typical crowd. */
+/* From GOAL_FEST_FROM goals up a match earns closeness by its goals, in full at GOAL_FEST_FULL. */
+const GOAL_FEST_FROM = 6;
+const GOAL_FEST_FULL = 9;
+/* The crowd part (model/excitement.py, from NIFS attendance) comes with the result (`crowd`); a
+   match without one takes the typical crowd. */
 const CROWD_WEIGHT = 0.03;
 const QUALITY_WEIGHT = 0.03;
 const PITCH_SCALE = 0.72 / 0.69;
@@ -197,26 +200,26 @@ function missingMomentumBaseline(homeGoals, awayGoals) {
 }
 
 /* FotMob-style 1.0-10.0 calibration (experiments/improvements/excitement_scale.py, refit 2026-12-24 on
-   all 5,760 scored matches). The top is set by a fictional match, the best that could realistically be
-   played (post 0.889, pre 0.958), never by the best one so far (0.712 and 0.889, both 9.9): t10 is 85 %
+   all 5,759 scored matches). The top is set by a fictional match, the best that could realistically be
+   played (post 0.911, pre 0.958), never by the best one so far (0.726 and 0.889, both 9.9): t10 is 85 %
    (pre 95 %) of the way there from the median. The median maps to 6.0 (pre: its 41st percentile), the
    lowest match to 2.4, and `a`, the curve above the median, keeps the number of matches at 9+ (135 post,
-   159 pre). */
+   159 pre). `b`, the curve below it, leaves the median as steep as `a` does, so the scale has no kink. */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.245, floor: 0.080, t10: 0.792, a: 3.9 },
-  pre: { med: 0.269, floor: 0.099, t10: 0.924, a: 5.6 },
+  post: { med: 0.246, floor: 0.079, t10: 0.811, a: 3.9, b: 0.53 },
+  pre: { med: 0.269, floor: 0.099, t10: 0.924, a: 5.6, b: 1.03 },
 };
 
 function excitementRating(raw, kind = 'post') {
   if (raw == null || Number.isNaN(raw)) return null;
-  const { med, floor, t10, a } = EXCITEMENT_CALIBRATION[kind] || EXCITEMENT_CALIBRATION.post;
+  const { med, floor, t10, a, b } = EXCITEMENT_CALIBRATION[kind] || EXCITEMENT_CALIBRATION.post;
   let val;
   if (raw >= med) {
     const u = (raw - med) / (t10 - med);
     val = 6.0 + 3.95 * (1 - Math.exp(-a * u)) / (1 - Math.exp(-a));
   } else {
     const u = (med - raw) / (med - floor);
-    val = 6.0 - 3.60 * (1 - Math.exp(-1.5 * u)) / (1 - Math.exp(-1.5));
+    val = 6.0 - 3.60 * (1 - Math.exp(-b * u)) / (1 - Math.exp(-b));
   }
   return Math.max(1.0, Math.min(10.0, Math.round(val * 10) / 10));
 }
@@ -507,16 +510,20 @@ function scoreResult(report, match, eve) {
       gap = bo.gap;
     }
   }
-  const outcome = match.home_goals > match.away_goals ? 'home_win' : match.home_goals < match.away_goals ? 'away_win' : 'draw';
-  const diff = match.home_goals - match.away_goals;
+  // An awarded match is scored as it was played; a walkover (`played_score` null) was not.
+  const walkover = match.played_score === null;
+  const [homeGoals, awayGoals] = match.played_score || [match.home_goals, match.away_goals];
+  const outcome = homeGoals > awayGoals ? 'home_win' : homeGoals < awayGoals ? 'away_win' : 'draw';
+  const diff = homeGoals - awayGoals;
   const margin = Math.abs(diff);
-  const totGoals = match.home_goals + match.away_goals;
+  const totGoals = homeGoals + awayGoals;
   const goalsTight = clamp01(1 - margin / 3);
   // A part this match lacks: its expected value from the parts it has (the
   // report's `fill`, excitement.missing_fill), else the fixed baseline.
   const fill = match.fill || {};
   const xgTight = match.xg ? clamp01(1 - Math.abs(match.xg[0] - match.xg[1]) / 1.5) : (fill.xg_tight ?? goalsTight);
-  const tight = ((goalsTight + xgTight) / 2) * (totGoals === 0 ? 0.45 : 1);
+  const tight = Math.max(((goalsTight + xgTight) / 2) * (totGoals === 0 ? 0.45 : 1),
+    clamp01((totGoals - GOAL_FEST_FROM) / (GOAL_FEST_FULL - GOAL_FEST_FROM)));
 
   let tail = null;
   let goalTail = null;
@@ -559,25 +566,25 @@ function scoreResult(report, match, eve) {
     const mutXg = clamp01((Math.sqrt(Math.max(0, match.xg[0] * match.xg[1])) - 0.90) / 1.25);
     chances = 0.5 * totXg + 0.5 * mutXg;
   }
-  const drama = 0.5 * (Math.min(totGoals, 6) / 6) + 0.5 * (Math.min(Math.min(match.home_goals, match.away_goals), 3) / 3);
+  const drama = 0.5 * (Math.min(totGoals, 6) / 6) + 0.5 * (Math.min(homeGoals, awayGoals, 3) / 3);
 
   const cVal = Array.isArray(match.cards) ? cardDramaScore(match.cards) : (fill.cards ?? MISSING_CARDS_BASELINE);
   const mVal = match.shot_swing != null ? momentScore(match.shot_swing)
     : (fill.moment ?? (totGoals === 0 ? 0.05 : MISSING_MOMENT_BASELINE));
   const sVal = match.shot_swing != null ? screamerScore(match.low_xg_goals || [])
     : (fill.screamer ?? (totGoals === 0 ? 0.0 : MISSING_SCREAMER_BASELINE));
-  const cbDefault = fill.comeback ?? (Math.min(match.home_goals, match.away_goals) === 0 ? 0.0 : MISSING_COMEBACK_BASELINE);
+  const cbDefault = fill.comeback ?? (Math.min(homeGoals, awayGoals) === 0 ? 0.0 : MISSING_COMEBACK_BASELINE);
   const cbVal = match.comeback != null ? clamp01(match.comeback) : cbDefault;
   const momVal = match.momentum_drama != null
     ? clamp01(match.momentum_drama)
-    : (fill.momentum ?? missingMomentumBaseline(match.home_goals, match.away_goals));
+    : (fill.momentum ?? missingMomentumBaseline(homeGoals, awayGoals));
   // Mirrors model/excitement.py: quality and the crowd set the divisions apart, so they weigh less
   // and the on-pitch parts carry quality's former share.
   const offPitch = IMPACT_WEIGHT * realized + QUALITY_WEIGHT * quality + DERBY_WEIGHT * derby;
   const onPitch = 0.10 * tight + 0.10 * drama + 0.05 * chances + 0.11 * shock
     + 0.05 * cVal + 0.08 * mVal + 0.10 * cbVal + 0.02 * sVal + 0.08 * momVal;
-  const matchVal = (1 - CROWD_WEIGHT) * ((offPitch + PITCH_SCALE * onPitch) / MATCH_PARTS) + CROWD_WEIGHT * MISSING_CROWD_BASELINE;
-  const score = (1 - TENSION_WEIGHT) * matchVal + TENSION_WEIGHT * tension;
+  const matchVal = (1 - CROWD_WEIGHT) * ((offPitch + PITCH_SCALE * onPitch) / MATCH_PARTS) + CROWD_WEIGHT * (match.crowd ?? MISSING_CROWD_BASELINE);
+  const score = walkover ? null : (1 - TENSION_WEIGHT) * matchVal + TENSION_WEIGHT * tension;
 
   // What the result did to a club's band, as the eve's report conditioned
   // it: the stake that moved furthest.

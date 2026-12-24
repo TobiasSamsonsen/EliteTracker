@@ -2719,6 +2719,13 @@ test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards card
     home_goals: 2, away_goals: 1, xg: [1.5, 1.4], momentum_drama: 0.1,
   }, eve);
   assert.ok(highMom.score > lowMom.score);
+  // The crowd comes with the result, a goal fest earns closeness, and an awarded match is scored as played.
+  const played = (over) => scoreResult(report, { match_id: 'm_even', date: '2026-06-01', home_id: 'b', away_id: 'c', home_goals: 3, away_goals: 0, ...over }, eve).score;
+  assert.ok(Math.abs(played({ crowd: 1 }) - played({ crowd: 0 }) - 0.8 * 0.03) < 1e-9);
+  assert.equal(played({}), played({ crowd: 0.37 }));
+  assert.ok(played({ home_goals: 8 }) > played({ home_goals: 6 }) + 0.05);
+  assert.equal(played({ played_score: [3, 3] }), played({ away_goals: 3 }));
+  assert.equal(played({ played_score: null }), null);
   assert.equal(cardDramaScore([1, 1, 0, 0]), 0);
   assert.equal(cardDramaScore([3, 3, 1, 0]), 1);
   assert.equal(momentScore(0.45), 0);
@@ -2913,19 +2920,25 @@ const { EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMa
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.245, 'post'), 6.0);
-  assert.equal(excitementRating(0.080, 'post'), 2.4);
+  assert.equal(excitementRating(0.246, 'post'), 6.0);
+  assert.equal(excitementRating(0.079, 'post'), 2.4);
   assert.equal(excitementRating(0.269, 'pre'), 6.0);
   assert.equal(excitementRating(0.099, 'pre'), 2.4);
   // The best match played (Aalesund 4-3 Strømsgodset 2017; Brann - Viking 2024 before the match) is not a
   // 10.0, nor would it be if its score drifted by 0.02; the best realistic one is.
-  for (const [best, perfect, kind] of [[0.712, 0.889, 'post'], [0.889, 0.958, 'pre']]) {
+  for (const [best, perfect, kind] of [[0.726, 0.911, 'post'], [0.889, 0.958, 'pre']]) {
     assert.equal(excitementRating(best, kind), 9.9);
     assert.equal(excitementRating(best + 0.02, kind), 9.9);
     assert.equal(excitementRating(perfect, kind), 10.0);
     assert.equal(excitementRating(EXCITEMENT_CALIBRATION[kind].t10, kind), 10.0);
   }
   assert.equal(excitementRating(null, 'post'), null);
+  // No kink at the median: the scale is as steep just below 6.0 as just above it.
+  for (const [kind, { med, floor, t10, a, b }] of Object.entries(EXCITEMENT_CALIBRATION)) {
+    const up = (3.95 * a) / (1 - Math.exp(-a)) / (t10 - med);
+    const down = (3.6 * b) / (1 - Math.exp(-b)) / (med - floor);
+    assert.ok(Math.abs(up / down - 1) < 0.01, `${kind}: ${up} above, ${down} below`);
+  }
 
   assert.equal(excitementTier(9.9), 'elite');
   assert.equal(excitementTier(9.0), 'elite');

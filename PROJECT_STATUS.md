@@ -5540,6 +5540,44 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
+## Match value: goal minutes, goal fests, awarded matches and a scale without a kink (2026-12-24): display only, no version
+
+**Why.** A review of the whole score on the 5,760 matches (the site's 1,201 reports).
+
+**Change.**
+- **Awarded matches score as they were played** (`normalize.matches.on_pitch`, as the ratings already did): Vålerenga - Kristiansund 2025 is a 3-3 (7.6 -> 9.0; it was a 3-0 with the comeback of the 3-3), and the walkover Sandnes Ulf - Strømmen 2019 is out of the file (it had 4.2). 5,759 matches. `played_score` in the results tells the browser.
+- **Goal minutes** (`excitement.goal_moment`): 4,080 matches have no shots, so their biggest moment was guessed from the scoreline, blind to a 90th-minute winner though the minutes are known. Each goal's swing in expected points, from the minutes alone, is now a feature of the fill-ins (`excitement_fill.json` refit).
+- **Goal fests**: from 7 goals a match earns closeness by its goals, max(tight, (goals - 6) / 3). 8-0 and 9-1 were under the median 1-0.
+- **Scale**: the curve under the median has its own `b`, solved to be as steep at 6.0 as the curve above it. It was 40 % steeper, which left a dip at 5.5-6.0 that the raw scores do not have, and put 935 matches under 4.
+- **The browser's score** reads the crowd (`crowd` in the results, stamped in `inputs_digest`). With the typical crowd it was up to 0.6 off and picked another best match in 10 of 180 rounds; now at most 0.2 off, and another pick in 1 of 300 (five seasons).
+- The pre-match label "Forventet" / "Expected" is now "Før kampen" / "Before the match": the pre-match score's rank correlation with the football that followed is 0.03 (0.32 with the whole post-match score, through the stakes).
+
+| share of variance explained, held-out seasons | before | with goal minutes |
+|---|---|---|
+| moment, goals and cards known | 0.27 | **0.50** |
+| moment, xG too | 0.39 | **0.62** |
+| momentum, goals and cards known | 0.41 | 0.43 |
+
+| goal fest from - full at (all on their own scale) | none | **6 - 9** | 6 - 8 | 5 - 8 |
+|---|---|---|---|---|
+| Vålerenga 8-0 Sandnes Ulf | 4.0 | **5.5** | 6.3 | 6.2 |
+| Kongsvinger 9-1 Raufoss | 5.1 | **7.3** | 7.3 | 7.3 |
+| median, 7 goals and a margin of 3+ | 6.1 | **6.5** | 6.9 | 7.2 |
+| median, 7+ goals and close | 8.7 | **8.8** | 8.9 | 9.0 |
+
+**Scale**, refit once with everything in (`excitement_scale.py`, same rule; the ceiling is the fictional 5-4, 0.911): post med 0.246, floor 0.079, t10 0.811, a 3.9, b 0.53; pre med 0.269, floor 0.099, t10 0.924, a 5.6 as before, b 1.03.
+
+| post | 6+ | 7+ | 8+ | 9+ | 10.0 | under 4 | under 3 |
+|---|---|---|---|---|---|---|---|
+| before | 2,921 | 1,819 | 759 | 132 | 0 | 935 | 142 |
+| after | 2,915 | 1,830 | 727 | 137 | 0 | 570 | 58 |
+
+635 matches move by 0.5 or more (562 up), the most Kongsvinger 9-1 Raufoss 4.8 -> 7.3; the largest fall is 0.7. Medians stay 6.2 / 5.8, 46 of the top 50 stay, and the best is still Aalesund 4-3 Strømsgodset 2017 (9.9). The 513 late deciders without shots: median 7.1 -> 7.4.
+
+**Left as it is.** Tension and impact overlap (correlation 0.62), so a decider is partly paid twice; 28 of the 759 matches at 8+ had football under the median. League balance, derby, crowd and quality looked right.
+
+**Next: the weights.** All of them are judgement. The owner's call: ask people for the best match they have seen (since 2015) and the club they support, and compare each named match with that club's other matches, by the club's own score. Picking the better of two matches was dropped: most people have seen only their own club's, and do not remember how the others were.
+
 ## Match value: relegation weighs 0.70 (2026-12-24): display only, no version
 
 **Change.** The owner's call: relegation a little less. `STAKE_TONE_WEIGHT` relegation 0.78 -> 0.70, level with Europe, before and after the match. No match falls by more than 0.5; the largest drops are late matches with one club in danger (Kristiansund - Jerv 2022 before the match 8.0 -> 7.5).
