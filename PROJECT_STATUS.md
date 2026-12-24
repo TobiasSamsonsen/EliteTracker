@@ -5540,6 +5540,22 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
+## Match value: relegation weighs 0.70 (2026-12-24): display only, no version
+
+**Change.** The owner's call: relegation a little less. `STAKE_TONE_WEIGHT` relegation 0.78 -> 0.70, level with Europe, before and after the match. No match falls by more than 0.5; the largest drops are late matches with one club in danger (Kristiansund - Jerv 2022 before the match 8.0 -> 7.5).
+
+**Trials** (all 5,760 matches on the scale of the section below, not refit; each match's stored swing moved by the ratio of its report's own stake entries at the two weights, as the site's reports carry 0.78):
+
+| relegation weight | 0.78 | 0.74 | **0.70** | 0.65 | 0.60 |
+|---|---|---|---|---|---|
+| largest drop, post / pre | | 0.2 / 0.2 | **0.5 / 0.5** | 0.9 / 0.9 | 0.9 / 1.1 |
+| relegation matches at 8+, post / pre | 368 / 206 | 354 / 188 | **338 / 175** | 310 / 153 | 302 / 138 |
+| relegation matches at 9+, post / pre | 59 / 54 | 56 / 49 | **52 / 45** | 50 / 39 | 49 / 36 |
+
+The biggest last-round deciders hardly move at any of these: a swing of 0.30 is already full tension, and theirs is 0.3-0.4 (Aalesund 4-3 Strømsgodset 2017 stays 9.9, the fictional derby with the loser relegated 10.0).
+
+**Scale.** Refit by the same rule, for the slightly lower median: post med 0.245, t10 0.792 (a 3.9); pre med 0.269, a 5.6 (t10 0.924); floors as they were. 8+ 759 / 642, 9+ 132 / 158, no 10.0. To be checked with `excitement_scale.py` on reports rebuilt with the new weight.
+
 ## Match value: 10.0 set by a fictional match again (2026-12-24): display only, no version
 
 **Why.** Two played matches showed 10.0 on the site: Aalesund 4-3 Strømsgodset 2017 (post 0.712, 10.0 from 0.709) and Brann - Viking 2024 before the match (0.889, from 0.850). The first scale (8 December) put 10.0 below a realistic ceiling, 76 % of the way from the median to 0.900 (pre 91 % to 0.977). Later refits anchored on the best match played at 9.8-9.9 instead, which leaves no room for the scores to move; the last one was fitted on local reports older than the site's (there 0.704 and 0.845).

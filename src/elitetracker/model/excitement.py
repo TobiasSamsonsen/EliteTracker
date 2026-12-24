@@ -68,7 +68,7 @@ DERBIES: frozenset[tuple[str, str]] = frozenset({
 STAKE_TONE_WEIGHT: dict[str, float] = {
     "champion": 1.0,
     "top": 0.85,
-    "relegation": 0.78,
+    "relegation": 0.70,  # level with Europe; 0.78 until 2026-12-24
     "europe": 0.70,
     "playoff": 0.65,
     "silver": 0.55,  # Eliteserien's medal races (`pipeline.MEDAL_BANDS`)

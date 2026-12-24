@@ -156,7 +156,7 @@ function prefetchWeekEve(report) {
 /* Match of the Week V2 helpers: tone-weighted stakes (with six-pointer bonus
    and non-redundant rival_watch), division-normalised Elo quality, mutual
    scoring threat, card drama, WPA shot moment, and low-xG screamers. */
-const STAKE_TONE_WEIGHT = { champion: 1.0, top: 0.85, relegation: 0.78, europe: 0.70, playoff: 0.65, silver: 0.55, bronze: 0.20 };
+const STAKE_TONE_WEIGHT = { champion: 1.0, top: 0.85, relegation: 0.70, europe: 0.70, playoff: 0.65, silver: 0.55, bronze: 0.20 };
 const SIX_POINTER_BONUS = 1.15;
 /* Mirrors model/excitement.py: a promotion race counts 0.8 of a top-flight one, and club quality
    reads one Elo range for both divisions. */
@@ -203,8 +203,8 @@ function missingMomentumBaseline(homeGoals, awayGoals) {
    lowest match to 2.4, and `a`, the curve above the median, keeps the number of matches at 9+ (135 post,
    159 pre). */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.247, floor: 0.080, t10: 0.793, a: 3.9 },
-  pre: { med: 0.271, floor: 0.099, t10: 0.924, a: 5.5 },
+  post: { med: 0.245, floor: 0.080, t10: 0.792, a: 3.9 },
+  pre: { med: 0.269, floor: 0.099, t10: 0.924, a: 5.6 },
 };
 
 function excitementRating(raw, kind = 'post') {

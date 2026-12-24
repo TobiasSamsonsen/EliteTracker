@@ -2913,9 +2913,9 @@ const { EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMa
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.247, 'post'), 6.0);
+  assert.equal(excitementRating(0.245, 'post'), 6.0);
   assert.equal(excitementRating(0.080, 'post'), 2.4);
-  assert.equal(excitementRating(0.271, 'pre'), 6.0);
+  assert.equal(excitementRating(0.269, 'pre'), 6.0);
   assert.equal(excitementRating(0.099, 'pre'), 2.4);
   // The best match played (Aalesund 4-3 Strømsgodset 2017; Brann - Viking 2024 before the match) is not a
   // 10.0, nor would it be if its score drifted by 0.02; the best realistic one is.
