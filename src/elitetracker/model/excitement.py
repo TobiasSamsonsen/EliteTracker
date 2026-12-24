@@ -11,7 +11,7 @@ import functools
 import json
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
 from elitetracker.model.backtest import walk_forward
@@ -72,19 +72,38 @@ STAKE_TONE_WEIGHT: dict[str, float] = {
     "europe": 0.70,
     "playoff": 0.65,
     "silver": 0.55,  # Eliteserien's medal races (`pipeline.MEDAL_BANDS`)
-    "bronze": 0.50,
+    "bronze": 0.20,  # 0.50 made a bronze race one of the matches of the season
 }
 SIX_POINTER_BONUS = 1.15
+# Tension: what is on the match, as the crowd feels it. The expected swing in both clubs' band
+# chances (full at TENSION_SWING: about one club's whole season on one result) times how little
+# season is left to put it right: 1 / sqrt(matches left), since the gap a club can still close grows
+# with that root, over a floor of TENSION_FLOOR (0.30 in the first round, 1 in the last). A match
+# with nothing on it has none, however late. The pre-match value (hero-model.js) gives it
+# PRE_TENSION_WEIGHT.
+TENSION_SWING = 0.30
+TENSION_FLOOR = 0.15
+TENSION_WEIGHT = 0.20
+PROXY_SWING = 0.22  # the swing a full table-pressure proxy stands for (no report on disk)
+IMPACT_SWING = 0.25
+IMPACT_WEIGHT = 0.09
+DERBY_WEIGHT = 0.05
 # A promotion race is worth less than the same swing at the top flight's title, Europe or drop.
 LEAGUE_STAKES_WEIGHT: dict[str, float] = {"obosligaen": 0.80}
-# Club quality on one Elo range for both divisions (the pooled 6th-94th percentile of 2015-2026
-# pre-match ratings, 1326-1710), so a top-flight match outranks a second-tier one.
-QUALITY_ELO = (1320.0, 1720.0)
+# Club quality: the two clubs' mean Elo before the match, from QUALITY_FLOOR (0) to the mean of the
+# league's two best on the day (1), so the best two meeting is always full marks. The floor, about
+# OBOS-ligaen's 5th percentile, is shared, which keeps a typical top-flight match above a
+# second-tier one.
+QUALITY_FLOOR = 1320.0
+# OBOS-ligaen's two best meeting is a little short of Eliteserien's.
+LEAGUE_QUALITY_WEIGHT: dict[str, float] = {"obosligaen": 0.90}
 # Club quality and the crowd are what set the divisions apart; the on-pitch parts are alike in both.
 # Quality weighs 0.03 (was 0.06) and its share goes to the on-pitch parts, scaled from 0.69 to 0.72,
 # so equal drama on the pitch sits closer across the divisions.
 QUALITY_WEIGHT = 0.03
 PITCH_SCALE = 0.72 / 0.69
+# What the parts beside tension and the crowd add up to.
+MATCH_PARTS = IMPACT_WEIGHT + QUALITY_WEIGHT + DERBY_WEIGHT + 0.72
 
 # Empirical neutral baselines substituted when card or shot data is absent
 # (OBOS-ligaen / pre-2020) so missing sparse bonus terms do not inflate base scores.
@@ -317,6 +336,16 @@ def rivalry(a: str, b: str) -> float:
     return RIVALRY.get(pair, 0.0)
 
 
+def top_mark(ratings: Iterable[float]) -> float:
+    """The mean rating a match needs for full marks: that of the league's two best."""
+    best = sorted(ratings, reverse=True)[:2]
+    return sum(best) / len(best)
+
+
+def club_quality(home: float, away: float, top: float) -> float:
+    return clamp01(((home + away) / 2.0 - QUALITY_FLOOR) / max(1.0, top - QUALITY_FLOOR))
+
+
 def comeback_scores(shots: list[list[Any]]) -> tuple[float, float, float]:
     """Multi-part comeback & lead-turn score in [0, 1]: `(neutral, home, away)`.
 
@@ -389,6 +418,27 @@ def comeback_scores(shots: list[list[Any]]) -> tuple[float, float, float]:
     home_cb = min(1.0, 0.05 * eq_h + 0.14 * turn_h + r_h)
     away_cb = min(1.0, 0.05 * eq_a + 0.14 * turn_a + r_a)
     return round(neutral, 3), round(home_cb, 3), round(away_cb, 3)
+
+
+def tension_score(swing: float, left: int) -> float:
+    """Tension in [0, 1] from the expected band-chance swing (tone-weighted, uncapped) and the
+    matches left for the club with fewest, this one included."""
+    late = TENSION_FLOOR + (1.0 - TENSION_FLOOR) / math.sqrt(max(1, left))
+    return clamp01(swing / TENSION_SWING) * late
+
+
+def matches_left(matches: list[Match]) -> dict[str, int]:
+    """match_id -> matches left before each played match of one league season, this one included,
+    for whichever of its clubs has fewest."""
+    rounds = 2 * (len({t for m in matches for t in team_ids(m)}) - 1)
+    played: dict[str, int] = {}
+    out: dict[str, int] = {}
+    for m in sorted((x for x in matches if x.played), key=Match.sort_key):
+        clubs = team_ids(m)
+        out[m.match_id] = rounds - max(played.get(t, 0) for t in clubs)
+        for t in clubs:
+            played[t] = played.get(t, 0) + 1
+    return out
 
 
 def match_shot_drama(
@@ -527,7 +577,7 @@ def momentum_drama_score(
 
 # Bumped when a row of `exciting-matches.json` changes shape, so a build whose
 # inputs are unchanged still writes the file again (`build_site.exciting_matches_stamp`).
-EXCITING_FORMAT = 5
+EXCITING_FORMAT = 12
 
 
 def goal_timeline(shots: list[list[Any]] | None, events: dict[str, Any] | None,
@@ -571,8 +621,7 @@ def score_historical_match(
     grid: list[list[float]],
     *,
     xg_pair: tuple[float, float] | None = None,
-    stakes_val: float = 0.0,
-    impact_val: float | None = None,
+    impact_val: float = 0.0,
     quality: float = 0.5,
     derby: float = 0.0,
     cards: tuple[int, int, int, int] | list[int] | None = None,
@@ -585,6 +634,7 @@ def score_historical_match(
     momentum_drama: float | None = None,
     shot_count: tuple[float, float] | None = None,
     crowd: float | None = None,
+    tension: float = 0.0,
 ) -> tuple[float, float | None, float | None]:
     """V3 post-match excitement score: `(neutral, home_positive, away_positive)`.
 
@@ -642,7 +692,6 @@ def score_historical_match(
     s_val = (screamer_score(low_xg_goals or []) if shot_swing is not None
              else fill.get("screamer", 0.0 if tot_goals == 0 else MISSING_SCREAMER_BASELINE))
 
-    imp_val = stakes_val if impact_val is None else impact_val
     cb_default = fill.get("comeback", 0.0 if min(home_goals, away_goals) == 0 else MISSING_COMEBACK_BASELINE)
     mom_val = (
         clamp01(momentum_drama)
@@ -654,7 +703,7 @@ def score_historical_match(
 
     def combine(shock_val: float, cb_val: float | None, crowd_share: float = 1.0) -> float:
         cb_score = clamp01(cb_val) if cb_val is not None else cb_default
-        off_pitch = 0.11 * stakes_val + 0.09 * imp_val + QUALITY_WEIGHT * quality + 0.05 * derby
+        off_pitch = IMPACT_WEIGHT * impact_val + QUALITY_WEIGHT * quality + DERBY_WEIGHT * derby
         on_pitch = (
             0.10 * tight
             + 0.10 * drama
@@ -666,7 +715,9 @@ def score_historical_match(
             + 0.02 * s_val
             + 0.08 * mom_val
         )
-        return (1.0 - CROWD_WEIGHT) * (off_pitch + PITCH_SCALE * on_pitch) + CROWD_WEIGHT * crowd_share * crowd_val
+        parts = (off_pitch + PITCH_SCALE * on_pitch) / MATCH_PARTS
+        match_val = (1.0 - CROWD_WEIGHT) * parts + CROWD_WEIGHT * crowd_share * crowd_val
+        return (1.0 - TENSION_WEIGHT) * match_val + TENSION_WEIGHT * tension
 
     neutral = round(combine(shock, comeback), 3)
 
@@ -778,14 +829,59 @@ def _combine_pair(values: list[float]) -> float:
     return ordered[0] + (0.5 * ordered[1] if len(ordered) > 1 else 0.0)
 
 
+def _tone_weight(entry: dict[str, Any]) -> float:
+    return STAKE_TONE_WEIGHT.get(entry.get("band_tone"), 0.70)
+
+
+def _band_after(entry: dict[str, Any]) -> tuple[float, float, float]:
+    """A stake entry's chance of its band after the club's own win, draw and loss."""
+    win, loss = entry["p_favourable"], entry["p_unfavourable"]
+    if entry.get("band_tone") == "relegation":  # the loss is what brings it closer
+        win, loss = loss, win
+    draw = entry["p_draw"] if entry.get("p_draw") is not None else entry["p_baseline"]
+    return win, draw, loss
+
+
+def expected_swing(races: list[dict[str, Any]], rivals: list[dict[str, Any]], odds: MatchProbabilities,
+                   home_id: str) -> float:
+    """How far a match is expected to move the clubs' band chances, weighted by the band: each
+    side's biggest race as max + half the other's, times SIX_POINTER_BONUS when both race for one
+    band, plus a little for the bands of clubs not playing. `races` are the two sides' stake
+    entries and `rivals` the match's `rival_watch` entries. What `tension_score` reads."""
+    biggest: dict[str, float] = {}
+    bands: dict[str, set[str]] = {}
+    for e in races:
+        tid, base = e["team_id"], e["p_baseline"]
+        chances = (odds.home_win, odds.draw, odds.away_win) if tid == home_id else (odds.away_win, odds.draw, odds.home_win)
+        moved = sum(p * abs(after - base) for p, after in zip(chances, _band_after(e))) * _tone_weight(e)
+        biggest[tid] = max(biggest.get(tid, 0.0), moved)
+        bands.setdefault(tid, set()).add(e.get("band_label", ""))
+    total = _combine_pair(list(biggest.values()))
+    # Even if the shared band is not either side's biggest (Rosenborg - Molde 2026: Rosenborg's
+    # bronze, both's Europe).
+    if len(bands) == 2 and set.intersection(*bands.values()):
+        total *= SIX_POINTER_BONUS
+    covered = set().union(*bands.values())
+    others: dict[str, float] = {}
+    for e in rivals:
+        if e.get("band_label", "") in covered:
+            continue
+        base = e["p_baseline"]
+        moved = sum(p * abs((base if e.get(key) is None else e[key]) - base) for p, key in (
+            (odds.home_win, "p_home_win"), (odds.draw, "p_draw"), (odds.away_win, "p_away_win"))) * _tone_weight(e)
+        others[e["team_id"]] = max(others.get(e["team_id"], 0.0), moved)
+    return total + min(0.08, 0.5 * sum(others.values()))
+
+
 def _load_eve_stakes(
     data_root: Path,
     slices: list[Any],
     probs_by_mid: dict[str, MatchProbabilities],
     reports_dir: Path | None,
 ) -> dict[str, tuple[float, float]]:
-    """Load exact Monte Carlo `(expected_stakes, actual_impact)` per played match
-    from precomputed rewound `report-<season>-<date>.json` files on disk."""
+    """Load exact Monte Carlo `(expected_swing, actual_impact)` per played match from
+    precomputed rewound `report-<season>-<date>.json` files on disk: the tone-weighted swing
+    `tension_score` reads, uncapped, and what the result did, in [0, 1]."""
     if reports_dir is None or not reports_dir.is_dir():
         return {}
     from elitetracker.pipeline import SEED_SEASON
@@ -834,10 +930,11 @@ def _load_eve_stakes(
                 target_mids = {m.match_id for m in sub}
                 direct_by_mid: dict[str, list[dict[str, Any]]] = {}
                 for e in ((rep_lg.get("next_stakes") or []) + (rep_lg.get("high_stakes") or [])
-                          + (rep_lg.get("medal_stakes") or [])):
+                          + (rep_lg.get("race_stakes") or []) + (rep_lg.get("medal_stakes") or [])):
                     mid = norm(e["match_id"])
                     if mid in target_mids:
                         direct_by_mid.setdefault(mid, []).append(e)
+                swings = {norm(f["match_id"]): f["swing"] for f in rep_lg.get("fixtures") or [] if "swing" in f}
                 rw_by_mid: dict[str, list[dict[str, Any]]] = {}
                 for e in rep_lg.get("rival_watch") or []:
                     mid = norm(e["match_id"])
@@ -848,62 +945,31 @@ def _load_eve_stakes(
                     probs = probs_by_mid[m.match_id]
                     home_id, _ = team_ids(m)
                     outcome = "home_win" if m.home_goals > m.away_goals else "away_win" if m.home_goals < m.away_goals else "draw"
-                    per_exp: dict[str, float] = {}
                     per_real: dict[str, float] = {}
-                    band_by: dict[str, set[str]] = {}
                     covered: set[str] = set()
-                    for e in direct_by_mid.get(m.match_id, []):
-                        tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
-                        tid = norm(e["team_id"])
+                    races = [{**e, "team_id": norm(e["team_id"])} for e in direct_by_mid.get(m.match_id, [])]
+                    rivals = [{**e, "team_id": norm(e["team_id"])} for e in rw_by_mid.get(m.match_id, [])]
+                    for e in races:
+                        tid = e["team_id"]
                         covered.add(e.get("band_label", ""))
-                        is_home = tid == home_id
-                        p_win = probs.home_win if is_home else probs.away_win
-                        p_loss = probs.away_win if is_home else probs.home_win
-                        p_draw = probs.draw
-                        rel = e.get("band_tone") == "relegation"
-                        p_after_win = e["p_unfavourable"] if rel else e["p_favourable"]
-                        p_after_loss = e["p_favourable"] if rel else e["p_unfavourable"]
-                        base = e["p_baseline"]
-                        p_after_draw = e["p_draw"] if e.get("p_draw") is not None else base
-                        exp_d = (
-                            p_win * abs(p_after_win - base)
-                            + p_draw * abs(p_after_draw - base)
-                            + p_loss * abs(p_after_loss - base)
-                        ) * tw
-                        if exp_d > per_exp.get(tid, 0.0):
-                            per_exp[tid] = exp_d
-                        band_by.setdefault(tid, set()).add(e.get("band_label", ""))
-                        won = None if outcome == "draw" else ((outcome == "home_win") == is_home)
-                        p_act = p_after_draw if won is None else (p_after_win if won else p_after_loss)
-                        per_real[tid] = max(per_real.get(tid, 0.0), abs(p_act - base) * tw)
+                        after = _band_after(e)
+                        won = None if outcome == "draw" else ((outcome == "home_win") == (tid == home_id))
+                        p_act = after[1 if won is None else 0 if won else 2]
+                        per_real[tid] = max(per_real.get(tid, 0.0), abs(p_act - e["p_baseline"]) * _tone_weight(e))
 
-                    rw_exp: dict[str, float] = {}
                     rw_real: dict[str, float] = {}
                     out_key = {"home_win": "p_home_win", "draw": "p_draw", "away_win": "p_away_win"}[outcome]
-                    for e in rw_by_mid.get(m.match_id, []):
-                        if e.get("band_label", "") in covered:
+                    for e in rivals:
+                        if e.get("band_label", "") in covered or e.get(out_key) is None:
                             continue
-                        tw = STAKE_TONE_WEIGHT.get(e.get("band_tone"), 0.70)
-                        tid = norm(e["team_id"])
-                        base = e["p_baseline"]
-                        p_h = e.get("p_home_win", base)
-                        p_d = e.get("p_draw") if e.get("p_draw") is not None else base
-                        p_a = e.get("p_away_win", base)
-                        ed = (probs.home_win * abs(p_h - base) + probs.draw * abs(p_d - base) + probs.away_win * abs(p_a - base)) * tw
-                        rw_exp[tid] = max(rw_exp.get(tid, 0.0), ed)
-                        if e.get(out_key) is not None:
-                            rw_real[tid] = max(rw_real.get(tid, 0.0), abs(e[out_key] - base) * tw)
+                        rw_real[e["team_id"]] = max(rw_real.get(e["team_id"], 0.0),
+                                                    abs(e[out_key] - e["p_baseline"]) * _tone_weight(e))
 
-                    exp_tot = _combine_pair(list(per_exp.values()))
-                    # A six-pointer when both sides race for one band, even if it is not
-                    # either side's biggest (Rosenborg - Molde 2026: Rosenborg's bronze, both's Europe).
-                    labels = list(band_by.values())
-                    if len(labels) == 2 and labels[0] & labels[1]:
-                        exp_tot *= SIX_POINTER_BONUS
-                    exp_tot += min(0.08, 0.5 * sum(rw_exp.values()))
-
+                    exp_tot = swings.get(m.match_id)
+                    if exp_tot is None:  # a report built before its fixtures carried `swing`
+                        exp_tot = expected_swing(races, rivals, probs, home_id)
                     real_tot = _combine_pair(list(per_real.values())) + min(0.08, 0.5 * sum(rw_real.values()))
-                    out[m.match_id] = (min(1.0, exp_tot / 0.22), min(1.0, real_tot / 0.25))
+                    out[m.match_id] = (exp_tot, min(1.0, real_tot / IMPACT_SWING))
     return out
 
 
@@ -962,13 +1028,16 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     # Historical table-pressure stakes proxy & (season, league) metadata per match.
     hist_stakes: dict[str, float] = {}
     slice_meta: dict[str, tuple[int, str]] = {}
+    left: dict[str, int] = {}
     for sl in slices:
         if sl.season <= SEED_SEASON:
             continue
         spec = LEAGUE_SPECS.get(sl.league)
         n_clubs = len({t for m in sl.matches for t in team_ids(m)})
-        cuts = _weighted_cuts((*bands_for(spec, sl.season, data_root), *medal_bands(sl.league)), n_clubs) if spec else []
+        bands = bands_for(spec, sl.season, data_root) if spec else ()
+        cuts = _weighted_cuts((*bands, *medal_bands(sl.league, bands)), n_clubs)
         hist_stakes.update(_season_stakes_proxy(sl.matches, cuts))
+        left.update(matches_left(sl.matches))
         for m in sl.matches:
             if m.played:
                 slice_meta[m.match_id] = (sl.season, sl.league)
@@ -979,11 +1048,21 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs,
     )
     pre_elo: dict[str, tuple[float, float]] = {}
-    for season, _, _, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
+    tops: dict[str, dict[str, float]] = {}  # match_id -> each league's top_mark on the eve
+    for season, season_slices, ratings, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
         if season <= SEED_SEASON:
             continue
+        clubs = {sl.league: {t for m in sl.matches for t in team_ids(m)} for sl in season_slices}
+
+        def marks() -> dict[str, float]:
+            return {slug: top_mark(ratings[t] for t in members) for slug, members in clubs.items()}
+        latest, day, eve = marks(), None, {}
         for match, (hr, ar) in played_pairs:
+            if match.date != day:
+                day, eve = match.date, latest
             pre_elo[match.match_id] = (hr, ar)
+            tops[match.match_id] = eve
+            latest = marks()
 
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds,
                                    threat=threat_table(data_root))
@@ -1001,7 +1080,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             probs_by_mid[match.match_id] = priced.odds
         ad.observe(match)
 
-    # Load exact Monte Carlo (expected_stakes, actual_impact) from rewound eve reports when available.
+    # Load exact Monte Carlo (expected_swing, actual_impact) from rewound eve reports when available.
     mc_stakes = _load_eve_stakes(data_root, slices, probs_by_mid, reports_dir)
 
     rows: list[list[Any]] = []
@@ -1011,8 +1090,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         teams[away_id] = match.away
 
         hr, ar = pre_elo.get(match.match_id, (1500.0, 1500.0))
-        lo, hi = QUALITY_ELO
-        quality = clamp01(((hr + ar) / 2.0 - lo) / (hi - lo))
+        quality = LEAGUE_QUALITY_WEIGHT.get(slug, 1.0) * club_quality(hr, ar, tops[match.match_id][slug])
         derby = rivalry(home_id, away_id)
 
         xg = shots.get(match.match_id)
@@ -1043,12 +1121,13 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
                 last_scorer = ev_last
 
         if match.match_id in mc_stakes:
-            stk_val, imp_val = mc_stakes[match.match_id]
+            swing, imp_val = mc_stakes[match.match_id]
         else:
-            stk_val = hist_stakes.get(match.match_id, 0.0)
-            imp_val = stk_val
+            imp_val = hist_stakes.get(match.match_id, 0.0)
+            swing = imp_val * PROXY_SWING
         league_w = LEAGUE_STAKES_WEIGHT.get(slug, 1.0)
-        stk_val, imp_val = stk_val * league_w, imp_val * league_w
+        tension = league_w * tension_score(swing, left[match.match_id])
+        imp_val *= league_w
 
         mom_drama = momentum_drama_score(
             (match_extras.get(match.match_id) or {}).get("momentum"),
@@ -1063,7 +1142,6 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             priced.odds,
             priced.grid,
             xg_pair=xg_pair,
-            stakes_val=stk_val,
             impact_val=imp_val,
             quality=quality,
             derby=derby,
@@ -1077,6 +1155,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             momentum_drama=mom_drama,
             shot_count=shot_counts.get(match.match_id) if shot_drama is None else None,
             crowd=match_crowd(match.match_id, season),
+            tension=tension,
         )
         rows.append([
             match.match_id,

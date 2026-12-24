@@ -692,6 +692,18 @@ function matchCompareCard(report, match, played) {
   return card;
 }
 
+/* What is at stake in one match: each club's races, the biggest swing first, a race once per club,
+   and the medals (Eliteserien's silver and bronze, `medal_stakes`) after the places. */
+function matchStakeEntries(report, matchId) {
+  const bySwing = (entries) => stakesForFixture(entries, matchId).sort((x, y) => y.swing - x.swing);
+  const seen = new Set();
+  return [...bySwing([...(report?.next_stakes || []), ...(report?.high_stakes || [])]), ...bySwing(report?.medal_stakes)]
+    .filter((entry) => {
+      const key = `${entry.team_id}|${entry.band_label}`;
+      return !seen.has(key) && seen.add(key);
+    });
+}
+
 /* What the match decides: for a fixture, each club's race and its chance
    after a win, a draw and a loss (the live report); for a result, the
    chance before and after, from the report of the evening before. */
@@ -703,17 +715,13 @@ function matchStakesCard(report, match, played) {
     const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
     const eve = divisionOnDay(report, day);
     if (eve === undefined) { body.appendChild(el('p', 'match-card__empty', t('match.loading'))); card.appendChild(body); return card; }
-    entries = eve ? stakesForFixture([...(eve.next_stakes || []), ...(eve.high_stakes || [])], match.match_id) : [];
+    entries = matchStakeEntries(eve, match.match_id);
   } else {
-    entries = stakesForFixture([...(report.next_stakes || []), ...(report.high_stakes || [])], match.match_id);
+    entries = matchStakeEntries(report, match.match_id);
   }
   const outcome = match.home_goals > match.away_goals ? 'home' : match.home_goals < match.away_goals ? 'away' : 'draw';
-  const seen = new Set();
   const places = report.table.length;
-  for (const entry of entries.sort((x, y) => y.swing - x.swing)) {
-    const key = `${entry.team_id}|${entry.band_label}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
+  for (const entry of entries) {
     const bandObj = { label: entry.band_label, first: entry.band_first, last: entry.band_last, tone: entry.band_tone };
     const row = el('div', 'match-stakes__row');
     if (typeof bandColor === 'function') row.style.setProperty('--band', bandColor(bandObj, places));
@@ -1695,5 +1703,5 @@ function renderMatchView() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { findMatch, priceMatch, matchExcitementScores, goalOrderEvents };
+  module.exports = { findMatch, priceMatch, matchExcitementScores, matchStakeEntries, goalOrderEvents };
 }

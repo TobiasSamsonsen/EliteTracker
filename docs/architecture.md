@@ -90,7 +90,7 @@ shadow computation: `pricing.py` has no crowd term.
 - **The report payload** (`pipeline.build_report`). One dict per league:
   `league`, `model` (also the compare tool's ingredients), `table`,
   `fixtures`, `results`, `rerate` (the season's start state and played matches,
-  for the what-if page's re-rating), `high_stakes`, `next_stakes`, `rival_watch` (other clubs' matches that move a club's
+  for the what-if page's re-rating), `high_stakes`, `next_stakes`, each fixture's `swing` (how far the match is expected to move the clubs' band chances, for every match left; the excitement rating's tension), `race_stakes` (each club's next match on its weightiest race; read by the excitement rating only), `medal_stakes` (its silver or bronze race, Eliteserien, where no band line sits there; the excitement rating and the match page), `rival_watch` (other clubs' matches that move a club's
   race, from the simulation's per-fixture band tally), `history`. The
   frontend reads only this, `careers.json`, `h2h.json` (the Compare page's head-to-head
   meetings, fetched when it asks) and `calibration.json`.

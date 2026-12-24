@@ -177,8 +177,8 @@ def test_exciting_matches_payload_builds_and_publishes():
 def test_goalless_draw_dampens_tightness_and_zeros_impossible_baselines():
     probs = MatchProbabilities(home_win=0.36, draw=0.28, away_win=0.36)
     grid = _flat_grid()
-    nil_nil, _, _ = score_historical_match(0, 0, probs, grid, stakes_val=0.5, quality=0.5)
-    two_two, _, _ = score_historical_match(2, 2, probs, grid, stakes_val=0.5, quality=0.5)
+    nil_nil, _, _ = score_historical_match(0, 0, probs, grid, tension=0.5, impact_val=0.5, quality=0.5)
+    two_two, _, _ = score_historical_match(2, 2, probs, grid, tension=0.5, impact_val=0.5, quality=0.5)
     assert nil_nil < two_two - 0.14
     # Without the data a clean sheet still expects no comeback, and a 0-0 no
     # screamer: the fill-ins learn what a scoreline makes impossible.
@@ -251,11 +251,35 @@ def test_v3_live_momentum_mutual_chances_and_margin_baselines():
     assert high_mom > none_mom > low_mom
 
 
-def test_medal_bands_add_silver_and_bronze_cuts_in_eliteserien_only():
-    from elitetracker.model.excitement import STAKE_TONE_WEIGHT, _weighted_cuts
-    from elitetracker.pipeline import LEAGUE_SPECS, MEDAL_BANDS, bands_for, medal_bands
+def test_a_medal_is_a_race_only_where_no_band_line_sits():
+    from elitetracker.model.excitement import STAKE_TONE_WEIGHT as weight
+    from elitetracker.pipeline import LEAGUE_SPECS, bands_for, medal_bands
 
-    assert medal_bands("obosligaen") == () and medal_bands("eliteserien") == MEDAL_BANDS
+    def medals(season, slug="eliteserien"):
+        return [b.label for b in medal_bands(slug, bands_for(LEAGUE_SPECS[slug], season))]
+    assert medals(2019) == ["Silver"]             # 2nd and 3rd share the Europa League; 4th gets nothing
+    assert medals(2020) == ["Silver", "Bronze"]   # 2nd to 4th share a band
+    assert medals(2023) == ["Silver"]
+    assert medals(2024) == ["Bronze"]             # 2nd is the Champions League place, 3rd and 4th share a band
+    assert medals(2025) == []                     # 2nd, 3rd and 4th each lead somewhere else
+    assert medals(2026) == ["Bronze"]
+    assert medals(2026, "obosligaen") == []
+    # The title first, then the Champions League place, then Europe, then the medals.
+    assert weight["champion"] == max(weight.values())
+    assert weight["champion"] > weight["top"] > weight["europe"] > weight["silver"] > weight["bronze"]
+
+
+def test_stake_tone_weights_match_the_frontend():
+    from elitetracker.model.excitement import STAKE_TONE_WEIGHT
+    js = (REPO / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
+    line = re.search(r"const STAKE_TONE_WEIGHT = \{(.*?)\};", js).group(1)
+    assert {k: float(v) for k, v in re.findall(r"(\w+): ([0-9.]+)", line)} == STAKE_TONE_WEIGHT
+
+
+def test_medal_lines_keep_a_band_edge_s_higher_weight():
+    from elitetracker.model.excitement import STAKE_TONE_WEIGHT, _weighted_cuts
+    from elitetracker.pipeline import LEAGUE_SPECS, MEDAL_BANDS, bands_for
+
     # 2019: CL 1st, EL 2nd-3rd, so 2|3 is a medal line only.
     bands = bands_for(LEAGUE_SPECS["eliteserien"], 2019)
     plain = dict(_weighted_cuts(bands, 16))
@@ -280,12 +304,22 @@ def test_rivalry_table_keeps_derbies_and_real_rivalries_only():
 def test_league_stakes_and_quality_range_match_the_frontend():
     import re
     from pathlib import Path
-    from elitetracker.model.excitement import LEAGUE_STAKES_WEIGHT, QUALITY_ELO
+    from elitetracker.model.excitement import LEAGUE_QUALITY_WEIGHT, LEAGUE_STAKES_WEIGHT, QUALITY_FLOOR
     js = (Path(__file__).resolve().parents[1] / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
     assert LEAGUE_STAKES_WEIGHT == {"obosligaen": 0.80}
     assert re.search(r"LEAGUE_STAKES_WEIGHT = \{ obosligaen: 0\.80 \}", js)
-    lo, hi = QUALITY_ELO
-    assert f"QUALITY_ELO = [{lo:.0f}, {hi:.0f}]" in js
+    assert f"const QUALITY_FLOOR = {QUALITY_FLOOR:.0f};" in js
+    assert LEAGUE_QUALITY_WEIGHT == {"obosligaen": 0.90} and "LEAGUE_QUALITY_WEIGHT = { obosligaen: 0.90 }" in js
+
+
+def test_the_league_s_two_best_meeting_is_full_marks():
+    from elitetracker.model.excitement import QUALITY_FLOOR, club_quality, top_mark
+    top = top_mark([1650.0, 1895.0, 1839.0, 1708.0])
+    assert top == 1867.0
+    assert club_quality(1839.0, 1895.0, top) == 1.0
+    assert 0.8 < club_quality(1708.0, 1839.0, top) < 0.85
+    assert club_quality(1480.0, 1500.0, top_mark([1500.0, 1480.0, 1400.0])) == 1.0  # a weaker league's best two
+    assert club_quality(QUALITY_FLOOR, QUALITY_FLOOR, top) == 0.0
 
 
 def test_crowd_score_blends_size_and_fill_and_skips_covid_seasons():
@@ -299,22 +333,23 @@ def test_crowd_score_blends_size_and_fill_and_skips_covid_seasons():
 
 
 def test_crowd_counts_in_full_for_the_home_club_and_half_for_the_away_club():
-    from elitetracker.model.excitement import CROWD_WEIGHT, AWAY_CROWD_SHARE
+    from elitetracker.model.excitement import AWAY_CROWD_SHARE, CROWD_WEIGHT, TENSION_WEIGHT
+    weight = (1 - TENSION_WEIGHT) * CROWD_WEIGHT
     probs = MatchProbabilities(home_win=0.4, draw=0.3, away_win=0.3)
     grid = [[0.05] * 5 for _ in range(5)]
     def run(crowd, hg, ag):
-        return score_historical_match(hg, ag, probs, grid, stakes_val=0.3, quality=0.5, crowd=crowd)
+        return score_historical_match(hg, ag, probs, grid, tension=0.3, impact_val=0.3, quality=0.5, crowd=crowd)
     full, empty = run(1.0, 2, 1), run(0.0, 2, 1)
-    assert abs((full[0] - empty[0]) - CROWD_WEIGHT) < 0.0015
-    assert abs((full[1] - empty[1]) - CROWD_WEIGHT) < 0.0015
+    assert abs((full[0] - empty[0]) - weight) < 0.0015
+    assert abs((full[1] - empty[1]) - weight) < 0.0015
     away_full, away_empty = run(1.0, 1, 2), run(0.0, 1, 2)
-    assert abs((away_full[2] - away_empty[2]) - CROWD_WEIGHT * AWAY_CROWD_SHARE) < 0.0015
+    assert abs((away_full[2] - away_empty[2]) - weight * AWAY_CROWD_SHARE) < 0.0015
 
 
 def test_quality_and_crowd_give_way_to_the_pitch():
-    from elitetracker.model.excitement import PITCH_SCALE, QUALITY_WEIGHT
-    # The off-pitch weights and the on-pitch ones still add up to one before the crowd.
-    assert abs((0.11 + 0.09 + QUALITY_WEIGHT + 0.05) + PITCH_SCALE * 0.69 - 1.0) < 1e-9
+    from elitetracker.model.excitement import DERBY_WEIGHT, IMPACT_WEIGHT, MATCH_PARTS, PITCH_SCALE, QUALITY_WEIGHT
+    # The parts beside tension and the crowd add up to what they are divided by.
+    assert abs(IMPACT_WEIGHT + QUALITY_WEIGHT + DERBY_WEIGHT + PITCH_SCALE * 0.69 - MATCH_PARTS) < 1e-9
     js = (Path(__file__).resolve().parents[1] / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
     assert "const QUALITY_WEIGHT = 0.03;" in js and "const PITCH_SCALE = 0.72 / 0.69;" in js
     assert "const CROWD_WEIGHT = 0.03;" in js
@@ -325,3 +360,38 @@ def test_stadium_capacity_reads_the_researched_table_by_season():
     assert stadium_capacity("7036", 2024) == 4000  # Bryne stadion, NIFS lists 10,000
     assert stadium_capacity("7036", 2025) == 5000
     assert stadium_capacity(None, 2025) is None
+
+
+def test_tension_needs_a_swing_and_grows_as_the_season_runs_out():
+    from elitetracker.model.excitement import TENSION_WEIGHT, tension_score
+    assert tension_score(0.30, 1) == 1.0 and tension_score(0.90, 1) == 1.0
+    assert abs(tension_score(0.30, 4) - 0.575) < 1e-9
+    assert abs(tension_score(0.30, 30) - 0.305) < 0.001  # a big match in the first round still counts
+    assert tension_score(0.0, 1) == 0.0  # nothing on it: no tension, however late
+    assert tension_score(0.45, 1) > tension_score(0.22, 1) > tension_score(0.22, 15)
+
+    probs = MatchProbabilities(home_win=0.4, draw=0.3, away_win=0.3)
+    calm = score_historical_match(2, 1, probs, _flat_grid())
+    tense = score_historical_match(2, 1, probs, _flat_grid(), tension=1.0)
+    # In the neutral post-match score and in the winner's own.
+    assert abs(tense[0] - calm[0] - TENSION_WEIGHT) < 0.0015
+    assert abs(tense[1] - calm[1] - TENSION_WEIGHT) < 0.0015
+
+
+def test_matches_left_counts_the_match_itself_for_the_club_with_fewest():
+    from elitetracker.model.excitement import matches_left
+
+    def game(mid, date, home, away, played=True):
+        return Match(match_id=mid, date=date, time="18:00", round=1, home=home, away=away, home_id=home, away_id=away,
+                     home_goals=1 if played else None, away_goals=0 if played else None, played=played)
+    # Three clubs, four matches each; b's match against c is put off.
+    left = matches_left([game("1", "2026-04-01", "a", "b"), game("2", "2026-04-08", "c", "a"),
+                         game("3", "2026-04-15", "b", "a"), game("4", "2026-04-22", "b", "c", played=False)])
+    assert left == {"1": 4, "2": 3, "3": 2}
+
+
+def test_tension_constants_match_the_frontend():
+    from elitetracker.model import excitement
+    js = (REPO / "public" / "app" / "hero-model.js").read_text(encoding="utf-8")
+    for name in ("TENSION_SWING", "TENSION_FLOOR", "TENSION_WEIGHT", "IMPACT_SWING", "IMPACT_WEIGHT", "DERBY_WEIGHT"):
+        assert f"const {name} = {getattr(excitement, name):.2f};" in js

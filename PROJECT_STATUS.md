@@ -5540,6 +5540,104 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
+## Match value: strength against the league's two best, and stakes for every match (2026-12-24): display only, no version
+
+**Strength.** The top mark is now the mean rating of the league's two best on the day (`top_mark`), so those two meeting is always 1.00, in place of the fixed 1865 below. It ran 1662-1891 in Eliteserien and 1455-1605 in OBOS-ligaen over 2015-2026. The floor stays 1320 for both. OBOS-ligaen's is times 0.90 (`LEAGUE_QUALITY_WEIGHT`), the owner's call: its two best meeting is a little short of Eliteserien's. Trial: Eliteserien's top two as the mark for both divisions gave OBOS-ligaen's median match 0.18 for strength against 0.40, and pre 8+ 509 / 152 against 385 / 265.
+
+**Stakes.** Each fixture carries `swing`, from the runs the stakes already use (`_add_swings`, `excitement.expected_swing`). Before, only each club's next match and the big ones of the last ten rounds had known stakes, so before a season round 1 alone had tension. The dead-match cut now reads the match's own place in the season, not the report's day.
+
+- Seen ahead against on the eve, 2026, both divisions: from 13 March the mean swing is 0.071-0.074 at every stage of the season, against 0.071-0.086 on the eve (480 matches). From 8 November it is too high for the last three rounds (0.078 against 0.057; 33 matches left in all).
+- Next matches, new figure against the old: 65 matches in 7 reports, mean difference 0.0005, 3 above 0.01, largest 0.021.
+- Scales refit by the same rule as the tension refit (median at 6.0, pre its 41st percentile, best match 9.9, `a` for the number at 9+), aimed at the last released counts, 135 post and 159 pre; the steps in between had let them slip to 126 and 149. Post: med 0.246, floor 0.080, t10 0.709, a 3.2 (medians 6.2 / 5.7, 8+ 740, 9+ 137; released 6.3 / 5.7, 778, 135). Pre: med 0.262, floor 0.081, t10 0.850, a 5.4 (medians 6.6 / 6.2, 8+ 712, 9+ 159; released 7.0 / 5.8, 792, 159). The divisions sit closer before a match because strength is now against each league's own best. Fitted on reports without `swing`; with it, 65 next matches differ by 0.2 at most, mean 0.002.
+- Trials: the older rule (`a` kept at 2.8, best match 9.8) leaves 465 / 49 matches at 8+ / 9+ post and 154 / 38 pre; fitting the whole curve to the released one gives 755 / 142 and 768 / 184.
+- `EXCITING_FORMAT` 12.
+
+## Match value: a stricter team strength (2026-12-24): display only, no version
+
+**Why.** Tromsø (1708) - Viking (1839) had full marks for strength, as every match with a mean rating from 1720 up had. The owner's anchor: 1.00 is Viking - Bodø/Glimt (mean 1867).
+
+**Change.** `QUALITY_ELO` (1320, 1720) -> (1320, 1865). Tromsø - Viking 0.83, Brann - Viking 0.78, Molde - Rosenborg 0.72 (0.98 before); the median Eliteserien match 0.51 (0.70). `EXCITING_FORMAT` 10. Scales refit: post med 0.241, floor 0.079, t10 0.704, a 3.1; pre med 0.243, floor 0.079, t10 0.832, a 5.2. Medians post 6.2 / 5.7, pre 6.7 / 6.0 (Eliteserien / OBOS-ligaen); post 8+ 426 / 268, 9+ 130; pre 8+ 435 / 174 (491 / 144 before).
+
+**Trials** (pre-match): a floor of 1400, and powers 1.5 and 2 on the range. All leave Tromsø - Viking at 8.9-9.0 and first in 2027 (strength 0.80, 0.76, 0.69), and the powers lift OBOS-ligaen (8+ 188 and 207).
+
+**Open.** Strength is not what puts Tromsø - Viking first. Before a season only each club's next match has known stakes, so round 1 alone has tension. With no match's stakes counted it is 17th of 240 at 7.8.
+
+## Match page: silver and bronze in "What is at stake" (2026-12-24)
+
+`race_stakes` holds one race per club, so bronze was gone wherever Europe weighed more (Rosenborg - Molde, November 2026). The medal races are a list of their own again, `medal_stakes`, by the same rule (`medal_bands`): the match value reads it beside `race_stakes`, and the match page shows it after the places ("Sølv", "Bronse", in Predict's medal colours), before the match and after. In 2025 3rd was the Europa League place, so that is what the card shows. `EXCITING_FORMAT` 9.
+
+## Match value: stakes and tension one part (2026-12-24): display only, no version
+
+**Why.** Both parts read the same expected swing; stakes only left out when it came. Tromsø - Viking in round 1 of 2027 had 17 % of its pre-match score from stakes, for a swing nobody feels with 29 matches to go.
+
+**Change.** Replaces the stakes part and the tension part below, before and after the match:
+- tension = min(1, swing / 0.30) x (0.15 + 0.85 / sqrt(matches left)): 0.30 in the first round, 0.38 with 14 left, 1 in the last. The floor keeps a big match in July worth something;
+- post-match `TENSION_WEIGHT` 0.20 (stakes 0.11 and tension 0.10 before), in the neutral and both clubs' scores; impact, what the result did, stays a part of its own (0.09 among the rest);
+- pre-match `PRE_TENSION_WEIGHT` 0.50 in place of the ramp 0.22 -> 0.48;
+- the ramp had a second job: without it a dead match in the last three rounds rose from 3.73 to 5.16. The football half now counts for up to `DEAD_MATCH_CUT` 0.40 less, by the same season factor and by how little is on the match, read from the report's day (a match far ahead has no known stakes, which is not the same as none). At 0.25 / 0.50 dead matches were 4.22 / 3.46.
+
+**Scale.** Each kind has its own curve `a`, fitted to hold the number of matches at 9 or more with the best at 9.9. Post: med 0.244, floor 0.080, t10 0.710, a 3.1. Pre: med 0.255, floor 0.090, t10 0.859, a 5.1. `EXCITING_FORMAT` 8.
+
+| mean rating, all 5,760 matches | original | stakes and tension | one part |
+|---|---|---|---|
+| post: swing 0.12+, last round / 2-3 left | 7.63 / 7.26 | 8.28 / 7.63 | 8.36 / 7.51 |
+| post: swing 0.12+, 11-20 / 21-30 left | 6.80 / 6.66 | 6.83 / 6.65 | 6.48 / 6.24 |
+| post: next to no swing, last three rounds | 4.83 | 4.71 | 4.98 |
+| post: 8+ / 9+ | 778 / 135 | 715 / 133 | 708 / 128 |
+| pre: swing 0.12+, last round / 2-3 left | 8.69 / 8.23 | 8.94 / 8.35 | 9.41 / 8.61 |
+| pre: swing 0.12+, 11-20 / 21-30 left | 7.84 / 7.97 | 7.78 / 7.88 | 7.60 / 7.62 |
+| pre: next to no swing, last three rounds | 3.75 | 3.73 | 3.68 |
+| pre: 8+ / 9+ | 792 / 159 | 680 / 150 | 635 / 146 |
+
+Post-match medians 6.3 / 5.6; 16 of the top 50 from the last three rounds (8 originally). Tromsø - Viking 2027 9.3 -> 9.2 -> 8.9, still the season's highest before the match: even odds, two of the best clubs, goals at both ends. Bronze (0.20) now lifts Vålerenga - Rosenborg 6.2 -> 7.7, Rosenborg - KFUM 3.1 -> 4.6, Lillestrøm - Tromsø 4.5 -> 5.8, Kristiansund - Lillestrøm 9.4 -> 9.5.
+
+## Match value: silver and bronze before the match, and the order of the races (2026-12-24): display only, no version
+
+**Why.** The medal races reached the post-match score only. The owner's order: the title always first; two clubs fighting for 2nd are fighting for the Champions League place where 2nd leads there, and for the silver only in seasons when 2nd and 3rd share a band.
+
+**Change.**
+- `pipeline.medal_bands(slug, bands)`: a medal is a race of its own only where its place and the one below share a band. Silver 2015-2023; bronze 2020, 2024 and 2026; neither in 2025.
+- The report's new `race_stakes`: each club's next match on the race that weighs most, swing times `STAKE_TONE_WEIGHT` (title 1.0, Champions League place 0.85, relegation 0.78, Europe 0.70, play-off 0.65, silver 0.55, bronze 0.20). `next_stakes` keeps the biggest swing alone, so a slightly larger Champions League swing could hide the title; it is unchanged, as the site shows it.
+- `hero-model.js` scores `race_stakes` (never shown) in the pre-match value and its own post-match one, and counts a six-pointer when both clubs race for one band, as Python does. `EXCITING_FORMAT` 7.
+
+**Numbers.** Twelve reports built again (2027 and 11 dates of 2026 from September on): at bronze 0.50, 6 of 119 next matches moved, all up, all bronze, and too far (the owner's call), so bronze went down to 0.20, before and after the match alike:
+
+| pre-match value | no bronze | 0.50 | 0.35 | 0.25 | **0.20** | 0.15 |
+|---|---|---|---|---|---|---|
+| Vålerenga - Rosenborg | 5.2 | 8.4 | 7.7 | 7.2 | **6.8** | 6.4 |
+| Rosenborg - KFUM (last round) | 3.5 | 6.7 | 5.5 | 4.8 | **4.5** | 4.2 |
+| Lillestrøm - Tromsø (last round) | 4.8 | 6.9 | 6.3 | 5.8 | **5.6** | 5.4 |
+| Kristiansund - Lillestrøm | 9.2 | 9.7 | 9.6 | 9.5 | **9.4** | 9.4 |
+
+Silver stays at 0.55, not yet seen on a rebuilt report. Scales not refit (too few matches move). Past seasons get their medal races when their reports are rebuilt.
+
+## Match value: tension late in the season (2026-12-24): display only, no version
+
+**Why.** The owner's point: a match that decides something at the end of the season carries more electricity than the same swing in spring, because there is less left to put it right. The score did not see that: median raw 0.276 with 25-30 matches left, 0.271 in the last round, and the stakes part averaged 0.27-0.30 all season. Its cap was the other half: every expected swing from 0.22 up counted alike, though the last round's deciders run to 0.3-0.8.
+
+**Change.** A new part, `excitement.tension_score` = min(1, swing / 0.30) / sqrt(matches left):
+- swing: the tone-weighted expected band-chance swing the stakes part reads (six-pointer bonus and rival matches included), before its cap. 0.30 is about one club's whole season on one result;
+- matches left: for the club with fewest, this match included. The gap a club can still close grows with the square root of the matches left, so there is no fitted curve;
+- no swing, no tension: a dead match in November gains nothing. OBOS-ligaen at 0.8, as for the stakes;
+- `TENSION_WEIGHT` 0.10, everything else scaled 0.90, in the neutral and both clubs' scores, and in the pre-match score. The browser mirrors it (`hero-model.js`); matches left agree on 5,760 of 5,760.
+
+**Trials** (all 5,760 matches; each at its own provisional scale, best match held at 9.8; mean rating with a swing of 0.12 or more, last round / rounds 2-3 from the end / 21-30 left): today 7.63 / 7.26 / 6.66; weight 0.06 7.94 / 7.41 / 6.61; **0.10 8.09 / 7.47 / 6.55**; 0.14 8.24 / 7.55 / 6.52 (last three rounds 20 of the top 50, against 7 today and 13 at 0.10); full at 0.40 instead of 0.30 8.02 / 7.43 / 6.58; 1 / matches left instead of the root 8.14 / 7.36 / 6.49 (gone too soon before the last round).
+
+**Scale.** Post: med 0.284 -> 0.262, floor 0.089 -> 0.080, t10 0.743 -> 0.710 (max 0.707 -> 9.9). Pre: moved with its own median (0.445 -> 0.406), not refit: med 0.429 -> 0.390, floor 0.080 -> 0.072, t10 0.930 -> 0.900. `EXCITING_FORMAT` 6.
+
+| post-match rating | before | after |
+|---|---|---|
+| swing 0.12+, last round | 7.63 | 8.28 |
+| swing 0.12+, 2-3 left | 7.26 | 7.63 |
+| swing 0.12+, 21-30 left | 6.66 | 6.65 |
+| next to no swing (< 0.02), last three rounds | 4.83 | 4.71 |
+| 8+ (Eliteserien / OBOS-ligaen) | 495 / 283 | 451 / 264 |
+| 9+ | 135 | 133 |
+
+Medians stay 6.3 / 5.7. Kristiansund 1-3 Tromsø 2025 (last round) 6.3 -> 7.7, Vålerenga 0-0 Stabæk 2023 6.2 -> 7.3; the top match stays Aalesund 4-3 Strømsgodset 2017. Pre-match: 8+ 792 -> 680, 9+ 158 -> 149.
+
+The numbers above are before the medal change in the next section up, and without the medal races for 2015-2025 (those reports did not carry them).
+
 ## Match value: stricter dream goals, derby tag, scale refit (2026-12-13): display only, no version
 
 **Dream goals.** Every goal under 0.08 xG counted as a screamer, so 49.0 % of the 1,672 matches with shots carried the "Drømmemål" tag (1,191 of 5,077 goals). Goal xG quantiles: 1 % 0.017, 5 % 0.033, 10 % 0.045. Now:

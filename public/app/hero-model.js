@@ -156,17 +156,31 @@ function prefetchWeekEve(report) {
 /* Match of the Week V2 helpers: tone-weighted stakes (with six-pointer bonus
    and non-redundant rival_watch), division-normalised Elo quality, mutual
    scoring threat, card drama, WPA shot moment, and low-xG screamers. */
-const STAKE_TONE_WEIGHT = { champion: 1.0, top: 0.85, relegation: 0.78, europe: 0.70, playoff: 0.65 };
+const STAKE_TONE_WEIGHT = { champion: 1.0, top: 0.85, relegation: 0.78, europe: 0.70, playoff: 0.65, silver: 0.55, bronze: 0.20 };
 const SIX_POINTER_BONUS = 1.15;
 /* Mirrors model/excitement.py: a promotion race counts 0.8 of a top-flight one, and club quality
    reads one Elo range for both divisions. */
 const LEAGUE_STAKES_WEIGHT = { obosligaen: 0.80 };
-const QUALITY_ELO = [1320, 1720];
+const QUALITY_FLOOR = 1320;
+const LEAGUE_QUALITY_WEIGHT = { obosligaen: 0.90 };
+/* Tension, mirrored from model/excitement.py: the expected swing in both clubs' band chances times
+   how little season is left to put it right, 1 / sqrt(matches left) over a floor. It weighs
+   TENSION_WEIGHT after the match and PRE_TENSION_WEIGHT before it, when there is no football to
+   judge yet. */
+const TENSION_SWING = 0.30;
+const TENSION_FLOOR = 0.15;
+const TENSION_WEIGHT = 0.20;
+const PRE_TENSION_WEIGHT = 0.50;
+const DEAD_MATCH_CUT = 0.40;
+const IMPACT_SWING = 0.25;
+const IMPACT_WEIGHT = 0.09;
+const DERBY_WEIGHT = 0.05;
 /* The crowd part (model/excitement.py, from NIFS attendance) is in the built scores only; a match
    scored here, before the file has it, takes the typical crowd. */
 const CROWD_WEIGHT = 0.03;
 const QUALITY_WEIGHT = 0.03;
 const PITCH_SCALE = 0.72 / 0.69;
+const MATCH_PARTS = IMPACT_WEIGHT + QUALITY_WEIGHT + DERBY_WEIGHT + 0.72;
 const MISSING_CROWD_BASELINE = 0.37;
 const MISSING_CARDS_BASELINE = 0.20;
 const MISSING_MOMENT_BASELINE = 0.15;
@@ -183,14 +197,13 @@ function missingMomentumBaseline(homeGoals, awayGoals) {
 }
 
 /* FotMob-style 1.0-10.0 calibration anchored to each scale's empirical median,
-   floor, and 10.0 threshold (post refit 2026-12-13 on all 5,752 scored
-   matches, after the 0.8 second-tier stakes, the shared quality range, the crowd and the
-   on-pitch refit and researched capacities: med 0.284, floor 0.089, t10 0.743, max 0.679 -> 9.8;
-   pre: med 0.429, floor 0.080, t10 0.930).
-   Median maps to 6.0; 10.0 awaits a genuine >= 0.743 classic. */
+   floor, and 10.0 threshold, with a the curve above the median (refit 2026-12-24 on all 5,760
+   scored matches, strength against the league's two best: post max 0.704 -> 9.9, pre max 0.845 -> 9.9).
+   The median maps to 6.0 (pre: its 41st percentile, as before the refit); `a` keeps the number of
+   matches at 9+ (135 post, 159 pre); 10.0 awaits a classic. */
 const EXCITEMENT_CALIBRATION = {
-  post: { med: 0.284, floor: 0.089, t10: 0.743, a: 2.8 },
-  pre: { med: 0.429, floor: 0.080, t10: 0.930, a: 2.8 },
+  post: { med: 0.246, floor: 0.080, t10: 0.709, a: 3.2 },
+  pre: { med: 0.262, floor: 0.081, t10: 0.850, a: 5.4 },
 };
 
 function excitementRating(raw, kind = 'post') {
@@ -240,21 +253,42 @@ function loadExcitingMatches() {
   return excitingMatchesReq;
 }
 
+/* Matches left before a fixture, itself included, for whichever of its clubs has fewest; null when
+   the report does not list it. */
+function matchesLeft(report, fixture) {
+  const fixtures = report?.fixtures || [];
+  if (!fixture || !fixtures.some((f) => String(f.match_id) === String(fixture.match_id))) return null;
+  const date = fixture.date || '';
+  const left = (id) => fixtures.filter((f) => (String(f.home_id) === String(id) || String(f.away_id) === String(id))
+    && (!f.date || f.date >= date)).length;
+  return Math.min(left(fixture.home_id), left(fixture.away_id));
+}
+
+/* How late it is with `left` matches to go: 0.30 in the first round, 1 in the last. */
+const seasonFactor = (left) => TENSION_FLOOR + (1 - TENSION_FLOOR) / Math.sqrt(Math.max(1, left));
+
+function tensionScore(swing, left) {
+  return left ? clamp01(swing / TENSION_SWING) * seasonFactor(left) : 0;
+}
+
 /* How decisive a match is on its eve: per club, the expected band-chance
    movement E[|P_after - P_0|] weighted by band tone (scaling stakes down
    naturally for lopsided mismatches), combined as max + 0.5 * second with a
    1.15x six-pointer bonus when both clubs contend for the same band, plus
-   non-redundant rival_watch. When `outcome` is passed, also computes the
-   realized band-chance impact |P_actual - P_0|. */
+   non-redundant rival_watch; `tension` is that movement by the matches left.
+   When `outcome` is passed, also computes the realized band-chance impact
+   |P_actual - P_0|. */
 function matchStakes(eve, matchId, { outcome = null, homeId = null, fixture = null } = {}) {
   const entries = eve ? stakesForFixture([...(eve.next_stakes || []), ...(eve.high_stakes || [])], matchId) : [];
+  // Each club's weightiest race and its medal race: scored here, while `entries` tell the story.
+  const races = stakesForFixture([...(eve?.race_stakes || []), ...(eve?.medal_stakes || [])], matchId);
   const fix = fixture || (eve?.fixtures || []).find((f) => String(f.match_id) === String(matchId)) || null;
   const hasOdds = fix && fix.home_win != null && fix.draw != null && fix.away_win != null;
   const perClub = new Map();
-  const bandByClub = new Map();
+  const bandsByClub = new Map();
   const realizedPerClub = new Map();
   const coveredBands = new Set();
-  for (const entry of entries) {
+  for (const entry of [...entries, ...races]) {
     const tw = STAKE_TONE_WEIGHT[entry.band_tone] ?? 0.70;
     const tid = String(entry.team_id);
     const relegation = entry.band_tone === 'relegation';
@@ -272,10 +306,9 @@ function matchStakes(eve, matchId, { outcome = null, homeId = null, fixture = nu
       expDelta = 0.40 * entry.swing * tw;
     }
     coveredBands.add(entry.band_label);
-    if (expDelta > (perClub.get(tid) || 0)) {
-      perClub.set(tid, expDelta);
-      bandByClub.set(tid, entry.band_label);
-    }
+    if (expDelta > (perClub.get(tid) || 0)) perClub.set(tid, expDelta);
+    if (!bandsByClub.has(tid)) bandsByClub.set(tid, new Set());
+    bandsByClub.get(tid).add(entry.band_label);
     if (outcome != null) {
       const won = outcome === 'draw' ? null : (outcome === 'home_win') === (tid === String(homeId));
       const after = won == null ? pAfterDraw : (won ? pAfterWin : pAfterLoss);
@@ -306,8 +339,9 @@ function matchStakes(eve, matchId, { outcome = null, homeId = null, fixture = nu
   }
   const directVals = [...perClub.values()].sort((a, b) => b - a);
   let total = (directVals[0] || 0) + 0.5 * (directVals[1] || 0);
-  const clubBands = [...bandByClub.values()];
-  if (clubBands.length === 2 && clubBands[0] === clubBands[1]) total *= SIX_POINTER_BONUS;
+  // A six-pointer when both race for one band, even if it is not either's biggest.
+  const [bandsA, bandsB] = [...bandsByClub.values()];
+  if (bandsB && [...bandsA].some((label) => bandsB.has(label))) total *= SIX_POINTER_BONUS;
   const rwPreSum = [...rwPre.values()].reduce((a, b) => a + b, 0);
   total += Math.min(0.08, 0.5 * rwPreSum);
 
@@ -315,13 +349,25 @@ function matchStakes(eve, matchId, { outcome = null, homeId = null, fixture = nu
   const rwRealSum = [...rwReal.values()].reduce((a, b) => a + b, 0);
   const realTotal = (realVals[0] || 0) + 0.5 * (realVals[1] || 0) + Math.min(0.08, 0.5 * rwRealSum);
   const leagueW = LEAGUE_STAKES_WEIGHT[eve?.league?.slug] ?? 1;
-  return { decisive: leagueW * Math.min(1, total / 0.22), realized: leagueW * Math.min(1, realTotal / 0.25), entries };
+  // The report's own figure for the match, over every race (pipeline._add_swings); a report built
+  // before it had one is read from its entries, which know little beyond each club's next match.
+  const swing = fix?.swing ?? total;
+  return {
+    swing,
+    realized: leagueW * Math.min(1, realTotal / IMPACT_SWING),
+    tension: leagueW * tensionScore(swing, matchesLeft(eve, fix)),
+    entries,
+  };
 }
 
+/* The two clubs' mean rating, from QUALITY_FLOOR (0) to the mean of the league's two best on the
+   report's day (1), as club_quality in model/excitement.py. */
 function clubQuality(report, homeRating, awayRating) {
-  if (homeRating == null || awayRating == null) return 0.5;
-  const [lo, hi] = QUALITY_ELO;
-  return clamp01(((homeRating + awayRating) / 2 - lo) / (hi - lo));
+  const best = (report?.table || []).map((row) => row.rating).filter((r) => r != null).sort((a, b) => b - a);
+  if (homeRating == null || awayRating == null || best.length < 2) return 0.5;
+  const top = (best[0] + best[1]) / 2;
+  return (LEAGUE_QUALITY_WEIGHT[report.league?.slug] ?? 1)
+    * clamp01(((homeRating + awayRating) / 2 - QUALITY_FLOOR) / Math.max(1, top - QUALITY_FLOOR));
 }
 
 /* Expected [homeGoals, awayGoals] from the scoreline grid, including surface, stakes and confirmed lineups. */
@@ -367,26 +413,26 @@ function screamerScore(lowXgGoals) {
   return Math.min(1, lowXgGoals.reduce((sum, xg) => sum + clamp01((0.05 - xg) / 0.035), 0));
 }
 
-/* Of a week's fixtures, the most worth watching (V2): decisive weight ramps
-   from 0.22 early season to 0.48 in the run-in; the remainder balances
-   closeness (36%), mutual scoring threat (24%), Elo quality (24%), and derby
-   rivalry (16%). */
+/* Of a week's fixtures, the most worth watching (V3): tension is half of it; the other half is
+   closeness (36%), mutual scoring threat (24%), Elo quality (24%), and derby rivalry (16%).
+   That half counts for up to DEAD_MATCH_CUT less the later it is and the less is on the match: a
+   dead one in the last round is a duller prospect than the same two clubs in spring. How late is
+   the match's own place in the season, or the report's day in a report without `swing`, where a
+   match far ahead has no known stakes. */
 function scoreFixtures(report, fixtures) {
   const nClubs = report?.table?.length || 16;
-  const totalMatches = Math.max(1, nClubs * (nClubs - 1));
   const remaining = report?.model?.matches_remaining ?? (report?.fixtures?.length || 0);
-  const progress = clamp01(1 - remaining / totalMatches);
-  const wDec = 0.22 + 0.26 * clamp01((progress - 0.35) / 0.45);
-  const rem = 1 - wDec;
+  const today = (2 * remaining) / nClubs;
   return fixtures.map((fixture) => {
-    const { decisive } = matchStakes(report, fixture.match_id, { fixture });
+    const { swing, tension } = matchStakes(report, fixture.match_id, { fixture });
     const even = 1 - Math.abs(fixture.home_win - fixture.away_win);
     const threat = fixture.home_rating != null ? fixtureThreat(report, fixture) : 0;
     const quality = clubQuality(report, fixture.home_rating, fixture.away_rating);
     const derby = typeof rivalry === 'function' ? rivalry(fixture.home_id, fixture.away_id) : 0;
-    const score = wDec * decisive + (0.36 * rem) * even + (0.24 * rem) * threat
-      + (0.24 * rem) * quality + (0.16 * rem) * derby;
-    return { fixture, score };
+    const football = 0.36 * even + 0.24 * threat + 0.24 * quality + 0.16 * derby;
+    const late = seasonFactor(fixture.swing != null ? (matchesLeft(report, fixture) ?? today) : today);
+    const alive = 1 - DEAD_MATCH_CUT * late * (1 - clamp01(swing / TENSION_SWING));
+    return { fixture, score: PRE_TENSION_WEIGHT * tension + (1 - PRE_TENSION_WEIGHT) * football * alive };
   });
 }
 
@@ -499,7 +545,7 @@ function scoreResult(report, match, eve) {
   const freak = totGoals >= 7 && goalTail != null ? clamp01(-Math.log10(Math.max(goalTail, 1e-6)) / 3.0) : 0;
   const shock = Math.max(upset, thrashing, freak);
 
-  const { decisive, realized, entries } = matchStakes(eve, match.match_id, {
+  const { realized, tension, entries } = matchStakes(eve, match.match_id, {
     outcome,
     homeId: match.home_id,
     fixture: eveFixture || (odds ? { home_id: match.home_id, ...odds } : null),
@@ -526,10 +572,11 @@ function scoreResult(report, match, eve) {
     : (fill.momentum ?? missingMomentumBaseline(match.home_goals, match.away_goals));
   // Mirrors model/excitement.py: quality and the crowd set the divisions apart, so they weigh less
   // and the on-pitch parts carry quality's former share.
-  const offPitch = 0.11 * decisive + 0.09 * realized + QUALITY_WEIGHT * quality + 0.05 * derby;
+  const offPitch = IMPACT_WEIGHT * realized + QUALITY_WEIGHT * quality + DERBY_WEIGHT * derby;
   const onPitch = 0.10 * tight + 0.10 * drama + 0.05 * chances + 0.11 * shock
     + 0.05 * cVal + 0.08 * mVal + 0.10 * cbVal + 0.02 * sVal + 0.08 * momVal;
-  const score = (1 - CROWD_WEIGHT) * (offPitch + PITCH_SCALE * onPitch) + CROWD_WEIGHT * MISSING_CROWD_BASELINE;
+  const matchVal = (1 - CROWD_WEIGHT) * ((offPitch + PITCH_SCALE * onPitch) / MATCH_PARTS) + CROWD_WEIGHT * MISSING_CROWD_BASELINE;
+  const score = (1 - TENSION_WEIGHT) * matchVal + TENSION_WEIGHT * tension;
 
   // What the result did to a club's band, as the eve's report conditioned
   // it: the stake that moved furthest.
@@ -1026,9 +1073,9 @@ function renderModelCard(report) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    STAKE_TONE_WEIGHT, SIX_POINTER_BONUS, LEAGUE_STAKES_WEIGHT, QUALITY_ELO,
+    STAKE_TONE_WEIGHT, SIX_POINTER_BONUS, LEAGUE_STAKES_WEIGHT, QUALITY_FLOOR,
     EXCITEMENT_CALIBRATION, excitementRating, excitementTier, loadExcitingMatches,
-    matchStakes, clubQuality,
+    matchStakes, matchesLeft, tensionScore, clubQuality,
     fixtureExpectedGoals, fixtureGoals, fixtureThreat,
     cardDramaScore, momentScore, screamerScore,
     scoreFixtures, pickFixture, scoreResult,

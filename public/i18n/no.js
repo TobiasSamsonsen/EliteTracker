@@ -847,6 +847,8 @@ const translationsNo = {
   'table.zone.good.ECL': 'ECL',
   'table.zone.good.playoff': 'Kvalik',
   'table.zone.good.promotion': 'Opprykk',
+  'table.zone.good.silver': 'Sølv',
+  'table.zone.good.bronze': 'Bronse',
   'table.zone.bad.playoff': 'Nedrykkskvalik',
   'table.zone.bad.relegation': 'Nedrykk',
   'band.Champions': 'Seriemester',

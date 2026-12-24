@@ -127,7 +127,7 @@ function applyShortNames(reports) {
         match.away = shortName(match.away);
       }
     }
-    for (const list of [report.high_stakes, report.next_stakes]) {
+    for (const list of [report.high_stakes, report.next_stakes, report.medal_stakes]) {
       for (const stake of list || []) {
         stake.team = shortName(stake.team);
         stake.opponent = shortName(stake.opponent);
@@ -663,6 +663,7 @@ function openCardView(view, origin = null) {
    shows two dots that must differ. Blue is free in OBOS-ligaen and the
    colour-blind-safe partner of the relegation red. */
 function bandColor(band, count) {
+  if (band.tone === 'silver' || band.tone === 'bronze') return `var(--medal-${band.tone})`;
   const label = band.label;
   if (label === 'Champions') return 'var(--band-champion)';
   if (label === 'Champions League qualification') return 'var(--outcome-good)';

@@ -29,7 +29,7 @@ from elitetracker.model.elo import (
 )
 from elitetracker.model.initial_ratings import SeedingConfig, TeamRating, initial_ratings, rating_for_unseeded_team
 from elitetracker.model.pricing import SURFACE_LEAGUE, elo_odds, match_odds
-from elitetracker.model.probabilities import match_probabilities
+from elitetracker.model.probabilities import MatchProbabilities, match_probabilities
 from elitetracker.model.ratings import build_rating_table
 from elitetracker.model import lineup as lineup_model
 from elitetracker.model import stakes as table_stakes
@@ -180,8 +180,14 @@ LEAGUE_SPECS: dict[str, LeagueSpec] = {
 MEDAL_BANDS = (Band("Silver", 2, 2, "silver"), Band("Bronze", 3, 3, "bronze"))
 
 
-def medal_bands(slug: str) -> tuple[Band, ...]:
-    return MEDAL_BANDS if slug == "eliteserien" else ()
+def medal_bands(slug: str, bands: tuple[Band, ...]) -> tuple[Band, ...]:
+    """The medals that are a race of their own in a season with these `bands`: where the
+    medal's place and the one below share a band. Where they do not, the line between them
+    is the band's (2nd and the Champions League from 2024), and that is what is played for."""
+    if slug != "eliteserien":
+        return ()
+    ends = {band.last for band in bands}
+    return tuple(medal for medal in MEDAL_BANDS if medal.last not in ends)
 
 
 _MATCH_FILE = re.compile(r"^(?P<league>[a-z]+)_(?P<season>\d{4})_matches\.json$")
@@ -811,6 +817,15 @@ def build_report(
         simulation,
     )
     high_stakes = _compute_high_stakes(*stakes_inputs)
+    from elitetracker.model.excitement import STAKE_TONE_WEIGHT
+    medals = medal_bands(slug, bands)
+    rival_watch = _rival_watch(
+        projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
+        bands, simulation,
+    )
+    fixtures = _fixtures_payload(matches, ratings, elo_config, ad, league=slug,
+                                 stakes=table_stakes.fixture_gaps(matches, lines), lineups=xi_shifts)
+    _add_swings(fixtures, _contender_legs(*stakes_inputs[:4], (*bands, *medals), simulation), rival_watch)
 
     return {
         "league": {
@@ -905,8 +920,7 @@ def build_report(
                                 bands=bands_for(spec, season, root)),
         # The attack map's trend, pooled over the division's earlier seasons.
         "attack_trend": attack_trend(spec.slug, season, root),
-        "fixtures": _fixtures_payload(matches, ratings, elo_config, ad, league=slug,
-                                      stakes=table_stakes.fixture_gaps(matches, lines), lineups=xi_shifts),
+        "fixtures": fixtures,
         "results": _results_payload(matches, pre_match, era, shots=shots,
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
                                     match_extras=match_extras_table(root), match_events=match_events_table(root)),
@@ -918,12 +932,13 @@ def build_report(
             _playoff_matches_asof(playoff_matches(root).get(season, []), asof, projection.tie_pairs, bracket_matches),
         )) else {}),
         "next_stakes": _next_stakes(*stakes_inputs),
-        **({"medal_stakes": _next_stakes(*stakes_inputs[:4], medal_bands(slug), simulation)}
-           if medal_bands(slug) else {}),
-        "rival_watch": _rival_watch(
-            projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
-            bands, simulation,
-        ),
+        # What the excitement rating reads beside them: each club's next match on the race that
+        # weighs most, where next_stakes takes the biggest swing, and on its medal race. The
+        # match page shows the medal races too.
+        "race_stakes": _next_stakes(*stakes_inputs, weights=STAKE_TONE_WEIGHT),
+        **({"medal_stakes": _next_stakes(*stakes_inputs[:4], medals, simulation, weights=STAKE_TONE_WEIGHT)}
+           if medals else {}),
+        "rival_watch": rival_watch,
         # The coming round's matches between other clubs that matter most to each club.
         "round_watch": _rival_watch(
             projection.rivals, projection.rival_runs, stakes_inputs[1], stakes_inputs[2], stakes_inputs[3],
@@ -1631,8 +1646,10 @@ def _next_stakes(
     unconditional: dict[str, list[float]],
     bands: tuple[Band, ...],
     config: SimulationConfig | None = None,
+    weights: dict[str, float] | None = None,
 ) -> list[dict[str, Any]]:
-    """Per club, what its next fixture does to the band it rides on most.
+    """Per club, what its next fixture does to the band it rides on most
+    (the biggest swing, times its tone's weight when `weights` are given).
 
     Unlike the badges this holds all season: it claims only the two
     conditional chances, not that the match will decide anything.
@@ -1649,9 +1666,34 @@ def _next_stakes(
         for leg in legs:
             if leg["match_id"] != first.get(team_id) or leg["swing"] < MIN_NEXT_SWING:
                 continue
-            if team_id not in best or leg["swing"] > best[team_id][0]:
-                best[team_id] = (leg["swing"], _stake_entry(team_id, band, baseline, leg, [leg]))
+            size = leg["swing"] * (weights.get(band.tone, 1.0) if weights else 1.0)
+            if team_id not in best or size > best[team_id][0]:
+                best[team_id] = (size, _stake_entry(team_id, band, baseline, leg, [leg]))
     return sorted((entry for _, entry in best.values()), key=lambda entry: -entry["swing"])
+
+
+def _add_swings(fixtures: list[dict[str, Any]], contenders: Any, rival_watch: list[dict[str, Any]]) -> None:
+    """Give every fixture its `swing`, how far it is expected to move the clubs' band chances
+    (`excitement.expected_swing`), from the same runs as the stakes: a match far ahead then has
+    its tension beside the coming one. Left out where the season was not simulated."""
+    from elitetracker.model.excitement import expected_swing
+
+    races: dict[str, list[dict[str, Any]]] = {}
+    simulated = False
+    for team_id, band, baseline, legs in contenders:
+        simulated = True
+        for leg in legs:
+            if leg["swing"] >= MIN_NEXT_SWING:
+                races.setdefault(leg["match_id"], []).append(_stake_entry(team_id, band, baseline, leg, [leg]))
+    if not simulated:
+        return
+    rivals: dict[str, list[dict[str, Any]]] = {}
+    for entry in rival_watch:
+        rivals.setdefault(entry["match_id"], []).append(entry)
+    for fixture in fixtures:
+        mid = fixture["match_id"]
+        odds = MatchProbabilities(fixture["home_win"], fixture["draw"], fixture["away_win"])
+        fixture["swing"] = round(expected_swing(races.get(mid, []), rivals.get(mid, []), odds, fixture["home_id"]), 4)
 
 
 def rewound_configs(asof: str | None) -> tuple[SimulationConfig, HistoryConfig]:

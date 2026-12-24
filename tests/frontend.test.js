@@ -44,7 +44,7 @@ globalThis.stakesForFixture = stakesForFixture;
 const heroModelMod = require('../public/app/hero-model.js');
 Object.assign(globalThis, heroModelMod);
 const {
-  matchStakes, clubQuality, cardDramaScore, momentScore, screamerScore,
+  matchStakes, matchesLeft, tensionScore, clubQuality, cardDramaScore, momentScore, screamerScore,
   scoreFixtures, scoreResult,
 } = heroModelMod;
 const { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings } = require('../public/app/standings.js');
@@ -2650,7 +2650,7 @@ test('MOTW V2 matchStakes scales by expected band change E[|dP|], uses max+0.5*2
   const lopsidedFix = { match_id: 'm1', home_id: 'tromso', home_win: 0.08, draw: 0.12, away_win: 0.80 };
   const sTight = matchStakes(eve, 'm1', { outcome: 'home_win', homeId: 'tromso', fixture: tightFix });
   const sLopsided = matchStakes(eve, 'm1', { outcome: 'home_win', homeId: 'tromso', fixture: lopsidedFix });
-  assert.ok(sTight.decisive > sLopsided.decisive, 'tight match has higher expected stakes than lopsided mismatch');
+  assert.ok(sTight.swing > sLopsided.swing, 'tight match has higher expected stakes than lopsided mismatch');
   assert.ok(sTight.realized > 0.7, 'single-club 18pp realized swing scores strongly via max+0.5*2nd');
 
   // Six-pointer bonus when both clubs share the same band (fallback 0.40*swing when fixture absent)
@@ -2662,8 +2662,8 @@ test('MOTW V2 matchStakes scales by expected band change E[|dP|], uses max+0.5*2
     high_stakes: [],
     rival_watch: [],
   }, 'm2');
-  // per club = 0.40 * 0.2 = 0.08; max + 0.5*2nd = 0.12; * 1.15 = 0.138 / 0.22
-  assert.ok(Math.abs(sixPtr.decisive - (0.12 * 1.15) / 0.22) < 1e-6);
+  // per club = 0.40 * 0.2 = 0.08; max + 0.5*2nd = 0.12; * 1.15 = 0.138
+  assert.ok(Math.abs(sixPtr.swing - 0.12 * 1.15) < 1e-6);
 });
 
 test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards cards, moments and screamers', () => {
@@ -2725,16 +2725,81 @@ test('MOTW V2 scoreResult uses eve odds/model, is draw-neutral, and rewards card
   assert.equal(momentScore(1.65), 1);
   assert.equal(screamerScore([0.015]), 1);
   assert.equal(screamerScore([0.05]), 0);
-  assert.equal(clubQuality(eve, 1720, 1720), 1);
+  // Full marks for the league's two best meeting, whatever they are rated; 1800 and 1700 here.
+  assert.equal(clubQuality(eve, 1800, 1700), 1);
+  assert.equal(clubQuality({ table: [{ rating: 1500 }, { rating: 1480 }, { rating: 1400 }] }, 1480, 1500), 1);
+  assert.ok(clubQuality(eve, 1700, 1600) < 1);
   assert.equal(clubQuality(eve, 1320, 1320), 0);
   assert.equal(clubQuality(null, 1500, 1540), 0.5);
+  // OBOS-ligaen's two best meeting is a little short of that.
+  assert.equal(clubQuality({ league: { slug: 'obosligaen' }, table: [{ rating: 1500 }, { rating: 1480 }] }, 1480, 1500), 0.9);
+  // A fixture's own swing is read before the entries, which know little beyond the next match.
+  const ahead = { match_id: 'far', home_id: 'a', away_id: 'b', home_win: 0.4, draw: 0.3, away_win: 0.3, swing: 0.2 };
+  assert.equal(matchStakes(eve, 'far', { fixture: ahead }).swing, 0.2);
+  assert.equal(matchStakes(eve, 'far', { fixture: { ...ahead, swing: undefined } }).swing, 0);
   // A second-tier stake counts 0.8 of the same top-flight one.
   const stake = [{ match_id: 'm1', team_id: 'a', team: 'A', band_label: 'Opprykk', band_tone: 'top', swing: 0.2,
-    p_favourable: 0.6, p_unfavourable: 0.3, p_draw: 0.45, p: 0.45 }];
-  const top = matchStakes({ league: { slug: 'eliteserien' }, next_stakes: stake }, 'm1');
-  const second = matchStakes({ league: { slug: 'obosligaen' }, next_stakes: stake }, 'm1');
-  assert.ok(top.decisive > 0);
-  assert.ok(Math.abs(second.decisive - 0.8 * top.decisive) < 1e-9);
+    p_favourable: 0.6, p_unfavourable: 0.3, p_draw: 0.45, p_baseline: 0.45 }];
+  const last = [{ match_id: 'm1', date: '2026-11-01', home_id: 'a', away_id: 'b', home_win: 0.4, draw: 0.2, away_win: 0.4 }];
+  const top = matchStakes({ league: { slug: 'eliteserien' }, fixtures: last, next_stakes: stake }, 'm1');
+  const second = matchStakes({ league: { slug: 'obosligaen' }, fixtures: last, next_stakes: stake }, 'm1');
+  assert.ok(top.tension > 0);
+  assert.ok(Math.abs(second.tension - 0.8 * top.tension) < 1e-9);
+});
+
+test('tension: the same swing counts more the fewer matches are left, and nothing without a swing', () => {
+  assert.equal(tensionScore(0.30, 1), 1);
+  assert.ok(Math.abs(tensionScore(0.30, 4) - 0.575) < 1e-9);
+  assert.ok(Math.abs(tensionScore(0.30, 30) - 0.305) < 0.001);
+  assert.equal(tensionScore(0.90, 1), 1);
+  assert.equal(tensionScore(0, 1), 0);
+  assert.equal(tensionScore(0.30, null), 0);
+
+  const fx = (id, date, home, away) => ({ match_id: id, date, home_id: home, away_id: away, home_win: 0.4, draw: 0.3, away_win: 0.3 });
+  // a has three left, b two: the match counts as two from the end, itself included.
+  const fixtures = [fx('m1', '2026-11-01', 'a', 'b'), fx('m2', '2026-11-08', 'c', 'a'), fx('m3', '2026-11-15', 'a', 'd'), fx('m4', '2026-11-15', 'b', 'c')];
+  assert.equal(matchesLeft({ fixtures }, fixtures[0]), 2);
+  assert.equal(matchesLeft({ fixtures }, fixtures[2]), 1);
+  assert.equal(matchesLeft({ fixtures }, fx('other', '2026-11-01', 'a', 'b')), null);
+
+  const stake = [{ match_id: 'm1', team_id: 'a', band_label: 'Champions', band_tone: 'champion', swing: 1, p_baseline: 0.4, p_favourable: 0.6, p_unfavourable: 0.2, p_draw: 0.3 }];
+  const last = matchStakes({ fixtures: [fixtures[0]], next_stakes: stake }, 'm1');
+  const earlier = matchStakes({ fixtures, next_stakes: stake }, 'm1');
+  assert.equal(last.swing, earlier.swing);
+  assert.ok(Math.abs(earlier.tension - last.tension * (0.15 + 0.85 / Math.sqrt(2))) < 1e-9);
+  assert.equal(matchStakes({ fixtures }, 'm1').tension, 0);
+});
+
+test('a match with nothing on it is a duller prospect late in the season than early', () => {
+  const f = { match_id: 'm1', date: '2026-11-01', home_id: 'a', away_id: 'b', home_win: 0.4, draw: 0.2, away_win: 0.4 };
+  const table = Array.from({ length: 16 }, (_, i) => ({ team_id: `t${i}` }));
+  const at = (left, next = []) => scoreFixtures({ table, model: { matches_remaining: left }, fixtures: [f], next_stakes: next }, [f])[0].score;
+  assert.ok(at(8) < at(120) && at(120) < at(240));
+  assert.ok(Math.abs(at(8) / at(240) - 0.6 / (1 - 0.4 * (0.15 + 0.85 / Math.sqrt(30)))) < 1e-9);
+  const decider = [{ match_id: 'm1', team_id: 'a', band_label: 'Champions', band_tone: 'champion', swing: 1, p_baseline: 0.5, p_favourable: 1, p_unfavourable: 0, p_draw: 0.5 }];
+  assert.ok(at(8, decider) > at(8) + 0.5);
+});
+
+test('matchStakes scores race_stakes: the title over a bigger lesser swing, a medal when nothing outranks it', () => {
+  const fixtures = [{ match_id: 'm1', date: '2026-11-01', home_id: 'a', away_id: 'b', home_win: 0.4, draw: 0.2, away_win: 0.4 }];
+  const entry = (team, label, tone, swing) => ({ match_id: 'm1', team_id: team, band_label: label, band_tone: tone, swing,
+    p_baseline: 0.5, p_favourable: 0.5 + swing / 2, p_unfavourable: 0.5 - swing / 2, p_draw: 0.5 });
+  const run = (next, races) => matchStakes({ fixtures, next_stakes: next, race_stakes: races }, 'm1');
+  const cl = entry('a', 'CL', 'top', 0.11);
+  const title = entry('a', 'Champions', 'champion', 0.10);
+  // 0.8 of the results move the chance by half the swing: 0.4 x swing x weight.
+  assert.ok(Math.abs(run([cl], []).swing - 0.4 * 0.11 * 0.85) < 1e-9);
+  assert.ok(Math.abs(run([cl], [title]).swing - 0.4 * 0.10) < 1e-9);
+  const silver = [entry('a', 'Silver', 'silver', 0.2), entry('b', 'Silver', 'silver', 0.2)];
+  // Both race for it: a six-pointer; and a race is scored but not shown.
+  const both = run([], silver);
+  assert.ok(Math.abs(both.swing - 1.5 * 1.15 * 0.4 * 0.2 * 0.55) < 1e-9);
+  assert.deepEqual(both.entries, []);
+  // The shared race makes a six-pointer although one club's biggest is another.
+  const mixed = run([entry('a', 'Europe', 'europe', 0.2)], silver);
+  assert.ok(Math.abs(mixed.swing - 1.15 * 0.4 * 0.2 * (0.70 + 0.5 * 0.55)) < 1e-9);
+  // The medal races are scored alike.
+  assert.equal(matchStakes({ fixtures, medal_stakes: silver }, 'm1').swing, both.swing);
 });
 
 test('teamFixtures gives one club its matches to come, first to last', () => {
@@ -2768,7 +2833,21 @@ test('teamExcitingRows supports neutral and positive team perspectives', () => {
   assert.equal(positive[0].comeback, 0.76);
 });
 
-const { matchExcitementScores, goalOrderEvents } = require('../public/app/match.js');
+const { matchExcitementScores, matchStakeEntries, goalOrderEvents } = require('../public/app/match.js');
+
+test('the match page lists the medal races after the places, each race once per club', () => {
+  const entry = (team, tone, swing) => ({ match_id: 'm1', team_id: team, band_label: tone, band_tone: tone, swing });
+  const report = {
+    next_stakes: [entry('a', 'europe', 0.18)],
+    high_stakes: [entry('b', 'europe', 0.30), entry('a', 'europe', 0.18)],
+    medal_stakes: [entry('b', 'bronze', 0.17), entry('a', 'bronze', 0.33), { ...entry('c', 'bronze', 0.4), match_id: 'm2' }],
+  };
+  assert.deepEqual(matchStakeEntries(report, 'm1').map((e) => `${e.team_id} ${e.band_tone}`),
+    ['b europe', 'a europe', 'a bronze', 'b bronze']);
+  assert.deepEqual(matchStakeEntries(null, 'm1'), []);
+  assert.deepEqual(matchStakeEntries({ next_stakes: [] }, 'm1'), []);
+  assertBothLanguages(['table.zone.good.silver', 'table.zone.good.bronze']);
+});
 
 test('goalOrderEvents reads the goal order into events with minutes and running score', () => {
   const row = (id, date, home, away, goals) => [id, date, 2018, 0, 1, home, away, 2, 1, 0.4, 1, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, goals];
@@ -2834,16 +2913,14 @@ const { excitementRating, excitementTier, loadExcitingMatches } = require('../pu
 test('excitementRating maps raw scores onto the ceiling-anchored FotMob 1.0-10.0 scale', () => {
   assert.equal(typeof loadExcitingMatches, 'function');
   assertBothLanguages(['team.exciting.tagRedOne', 'team.exciting.tagRedMany', 'team.exciting.tagYellow']);
-  assert.equal(excitementRating(0.284, 'post'), 6.0);
-  assert.equal(excitementRating(0.089, 'post'), 2.4);
-  assert.equal(excitementRating(0.679, 'post'), 9.8);
-  assert.equal(excitementRating(0.710, 'post'), 9.9);
-  assert.equal(excitementRating(0.743, 'post'), 10.0);
+  assert.equal(excitementRating(0.246, 'post'), 6.0);
+  assert.equal(excitementRating(0.080, 'post'), 2.4);
+  assert.equal(excitementRating(0.704, 'post'), 9.9);
+  assert.equal(excitementRating(0.709, 'post'), 10.0);
   assert.equal(excitementRating(0.900, 'post'), 10.0);
-  assert.equal(excitementRating(0.100, 'post'), 2.5);
-  assert.equal(excitementRating(0.429, 'pre'), 6.0);
-  assert.equal(excitementRating(0.906, 'pre'), 9.9);
-  assert.equal(excitementRating(0.930, 'pre'), 10.0);
+  assert.equal(excitementRating(0.081, 'pre'), 2.4);
+  assert.equal(excitementRating(0.262, 'pre'), 6.0);
+  assert.equal(excitementRating(0.845, 'pre'), 9.9);
   assert.equal(excitementRating(null, 'post'), null);
 
   assert.equal(excitementTier(9.9), 'elite');

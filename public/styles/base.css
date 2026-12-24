@@ -137,6 +137,8 @@
 
   /* Reserved status hues for qualification bands. Each ships with a label. */
   --band-champion: #f2c600;   /* yellow, kept clear of the EL orange in hue */
+  --medal-silver: #b9c2d0;    /* the medal races on the match page, Predict's medal colours */
+  --medal-bronze: #c9701c;
   /* The relegation play-off is the same red as relegation, a little softer: the
      red with a touch of white, in both themes. */
   --band-relegation-playoff: color-mix(in srgb, var(--outcome-bad) 74%, white);

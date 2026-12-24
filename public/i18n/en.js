@@ -810,6 +810,8 @@ const translationsEn = {
   'table.zone.good.ECL': 'ECL',
   'table.zone.good.playoff': 'Play-off',
   'table.zone.good.promotion': 'Promo',
+  'table.zone.good.silver': 'Silver',
+  'table.zone.good.bronze': 'Bronze',
   'table.zone.bad.playoff': 'Releg. play-off',
   'table.zone.bad.relegation': 'Rel.',
 

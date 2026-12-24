@@ -17,7 +17,7 @@ from elitetracker.normalize.matches import Match
 import numpy as np
 
 from elitetracker.pipeline import (
-    RUN_IN_ROUNDS, Band, _compute_high_stakes, _coming_round, _next_stakes, _rival_watch, build_all_careers, build_report,
+    RUN_IN_ROUNDS, Band, _add_swings, _compute_high_stakes, _coming_round, _next_stakes, _rival_watch, build_all_careers, build_report,
 )
 from elitetracker.simulation.history import HistoryConfig
 from elitetracker.simulation.season import SimulationConfig, simulate_season
@@ -274,6 +274,16 @@ class TestNextStakes:
         assert [(e["team_id"], e["band_tone"]) for e in entries] == [("A", "relegation")]
         assert entries[0]["p_favourable"] == 0.5
         assert entries[0]["p_unfavourable"] == 0.0
+
+    def test_with_weights_the_title_outranks_a_slightly_bigger_swing(self):
+        """The excitement rating's race: swing times the band's weight."""
+        # A win against a loss moves the title by 0.30 and the top two by 0.33.
+        fixture = tallies({0: {0: [600, 330, 70]}, 2: {0: [300, 300, 400]}}, positions=3)
+        bands = (Band("Champions", 1, 1, "champion"), Band("CL", 1, 2, "top"))
+        args = ([fixture], ["A", "B", "C"], [match("f0", "A", "B")], {"A": [0.4, 0.3, 0.3]}, bands,
+                SimulationConfig(simulations=3000))
+        assert [e["band_label"] for e in _next_stakes(*args)] == ["CL"]
+        assert [e["band_label"] for e in _next_stakes(*args, weights={"champion": 1.0, "top": 0.85})] == ["Champions"]
 
 
 class TestRivalWatch:
@@ -535,3 +545,24 @@ class TestReport:
         first = build_report("eliteserien", 2016, **kwargs)
         second = build_report("eliteserien", 2016, **kwargs)
         assert first["high_stakes"] == second["high_stakes"]
+
+
+def test_every_fixture_carries_its_swing_not_only_the_next():
+    def leg(match_id, win, draw, loss):
+        return {"match_id": match_id, "swing": win - loss, "p_favourable": win, "p_draw": draw, "p_unfavourable": loss,
+                "home": True, "date": "2026-03-01", "opponent": "x", "fixture_index": 0, "round": 1}
+
+    fixtures = [{"match_id": mid, "home_id": "a", "away_id": "b", "home_win": 0.5, "draw": 0.3, "away_win": 0.2}
+                for mid in ("next", "far", "dead")]
+    entry = lambda team, band, baseline, one, legs: {
+        "team_id": team, "band_label": band.label, "band_tone": band.tone, "p_baseline": baseline, **one}
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr("elitetracker.pipeline._stake_entry", entry)
+        legs = [leg("next", 0.6, 0.5, 0.4), leg("far", 0.8, 0.5, 0.2), leg("dead", 0.5, 0.5, 0.5)]
+        _add_swings(fixtures, iter([("a", BANDS[0], 0.5, legs)]), [])
+    # 0.5 x 0.1 + 0.2 x 0.1, then 0.5 x 0.3 + 0.2 x 0.3; the title weighs 1.0.
+    assert [f["swing"] for f in fixtures] == [0.07, 0.21, 0.0]
+
+    unsimulated = [{"match_id": "next", "home_id": "a", "away_id": "b", "home_win": 0.5, "draw": 0.3, "away_win": 0.2}]
+    _add_swings(unsimulated, iter([]), [])
+    assert "swing" not in unsimulated[0]
