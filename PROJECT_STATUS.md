@@ -1121,6 +1121,19 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**Past Norsk Tipping odds (planned 2026-12-24, not started):** the refresh logs them for new matches only (see "Norsk
+Tipping's odds logged after every match"). FotMob still has the odds of at least some older matches, so the real prices
+can replace the fitted ones in the betting tests now instead of after several seasons.
+- [ ] 1. A manual, opt-in command, `research norsk-tipping-odds --seasons 2021-2026`, never in CI: `fotmob.fetch_match_odds`
+      for each played match not in `data/odds_norsktipping.json`, one request at a time, a jittered 4-8 s apart, saved
+      after every match, a stop at the first 401, 403 or 429 (docs/data.md, "Scraping rules"). Eliteserien 2021-2026 is
+      about 1,320 matches, 2-2.5 hours. Look at a few 2021 matches first: how far back FotMob has them is not known.
+- [ ] 2. Read it back: `research norsk-tipping`, and the rules of `nt_strategy.py` at real prices, by season, with the
+      past-only refits beside the shipped model. The 6 % edge was picked on fitted prices of the same seasons, so 2027's
+      logged odds stay the real test.
+- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches) only if step 2 is worth following up: there is no closing
+      line for it, so Norsk Tipping's odds would be its first full market benchmark.
+
 **Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
 each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
 kick-off (`KICKOFF_GRACE`), so the site is out of date while matches are played. The order below is a gate: stop at the
