@@ -787,8 +787,8 @@ function fillMyClubNext(node, favId, report) {
   });
 }
 
-/* The division's clubs as a strip of crests, alphabetical, at the top of a club
-   page: one press to any other club's. */
+/* The division's clubs as a strip of crests, alphabetical, at the top of the
+   Overview and of a club page: one press to any club's. */
 function overviewClubStrip(report, { activeTeamId = null } = {}) {
   if (!report?.table?.length) return null;
   const nav = el('nav', 'overview-clubs');
@@ -1338,7 +1338,7 @@ function renderOverview() {
   const blocks = [];
   let divisionNode = null;
   if (activeReport) {
-    const bar = overviewTopBar(activeReport);
+    const bar = [...overviewTopBar(activeReport), overviewClubStrip(activeReport)].filter(Boolean);
     if (bar.length) {
       const head = el('div', 'overview__top-head');
       head.append(...bar);

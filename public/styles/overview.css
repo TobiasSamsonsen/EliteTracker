@@ -10,15 +10,17 @@ section[data-section="overview"] > .panel {
   overflow: visible;
 }
 
-.overview { display: grid; gap: var(--stack); padding: 0; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--stack); padding: 0; }
 
-/* The division switch and, for a reader without a club, the way to follow one. */
+/* The division switch, for a reader without a club the way to follow one, and the clubs' crests. */
 .overview__top-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
+/* The crests share the switch's line where they fit, else take one of their own, always in one row. */
+.overview__top-head > .overview-clubs { flex: 1 1 34rem; min-width: 0; grid-template-columns: repeat(16, minmax(0, 1fr)); }
 .overview__lead.answer { margin: 0; font-size: 1.125rem; }
 
 /* The club the reader follows: its name, its sentence, then its next match beside the results that help it. */
@@ -982,6 +984,7 @@ section[data-section="overview"] > .panel {
   .overview-next-season__cta, .overview-next-season__secondary, .overview-season__actions .overview-predict__cta { min-height: 44px; }
   .overview__lead.answer { font-size: 1rem; }
   .overview__top-head > .overview-div-switch { flex: 1 0 100%; }
+  .overview__top-head > .overview-clubs { flex: 1 1 0; }
   .overview-clubs {
     display: flex;
     overflow-x: auto;
