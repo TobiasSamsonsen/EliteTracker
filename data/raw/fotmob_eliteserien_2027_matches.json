@@ -1,0 +1,5762 @@
+[
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/viking-vs-tromso/2ewx35#6916449",
+    "id": "6916449",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-03-13T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/lillestrom-vs-kristiansund/2ev36a#6916450",
+    "id": "6916450",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-03-13T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/valerenga-vs-bodoglimt/285w5z#6916451",
+    "id": "6916451",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-03-13T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/stromsgodset-vs-hamarkameratene/2abflu#6916452",
+    "id": "6916452",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-03-14T13:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/kfum-vs-rosenborg/y9gcy#6916453",
+    "id": "6916453",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-03-14T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/sandefjord-vs-molde/2u6j3i#6916454",
+    "id": "6916454",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-03-14T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/sarpsborg-08-vs-fk-haugesund/2e95oj#6916455",
+    "id": "6916455",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-03-14T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/fredrikstad-vs-brann/2cvqkr#6916456",
+    "id": "6916456",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-03-14T18:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/sarpsborg-08-vs-sandefjord/2f8nde#6916457",
+    "id": "6916457",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-03-19T18:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/lillestrom-vs-molde/2spwo2#6916458",
+    "id": "6916458",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-03-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/rosenborg-vs-kristiansund/2ebckj#6916459",
+    "id": "6916459",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-03-20T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/kfum-vs-bodoglimt/y4uy8#6916460",
+    "id": "6916460",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-03-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/fk-haugesund-vs-tromso/2f9dsg#6916462",
+    "id": "6916462",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-03-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/fredrikstad-vs-hamarkameratene/2coi4x#6916461",
+    "id": "6916461",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-03-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/stromsgodset-vs-viking/2am4w9#6916463",
+    "id": "6916463",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-03-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/valerenga-vs-brann/28t5ke#6916464",
+    "id": "6916464",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-03-21T18:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/bodoglimt-vs-fredrikstad/2c7wb3#6916465",
+    "id": "6916465",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-04-02T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/viking-vs-sarpsborg-08/2dwrkn#6916466",
+    "id": "6916466",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-04-03T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/valerenga-vs-rosenborg/28cxkh#6916467",
+    "id": "6916467",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-04-03T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/kfum-vs-sandefjord/zgtv8#6916468",
+    "id": "6916468",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-04-04T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/brann-vs-lillestrom/2dh4ms#6916469",
+    "id": "6916469",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-04-04T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/hamarkameratene-vs-tromso/2elxww#6916470",
+    "id": "6916470",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-04-04T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/fk-haugesund-vs-kristiansund/2f8a5s#6916471",
+    "id": "6916471",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-04-04T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/stromsgodset-vs-molde/2pi5hi#6916472",
+    "id": "6916472",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-04-05T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/kfum-vs-hamarkameratene/yffup#6916473",
+    "id": "6916473",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-04-09T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/fredrikstad-vs-sarpsborg-08/2dalfy#6916474",
+    "id": "6916474",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-04-10T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/bodoglimt-vs-molde/2rwsj9#6916475",
+    "id": "6916475",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-04-10T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/lillestrom-vs-viking/2dkrf1#6916476",
+    "id": "6916476",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-04-11T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/valerenga-vs-fk-haugesund/298pp8#6916477",
+    "id": "6916477",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-04-11T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/kristiansund-vs-sandefjord/2g7yyq#6916478",
+    "id": "6916478",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-04-11T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/stromsgodset-vs-brann/2aike0#6916479",
+    "id": "6916479",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-04-11T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/rosenborg-vs-tromso/2ecfzp#6916480",
+    "id": "6916480",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-04-11T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/valerenga-vs-sandefjord/2a75th#6916481",
+    "id": "6916481",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-04-16T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/fredrikstad-vs-tromso/2eamap#6916482",
+    "id": "6916482",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-04-17T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/rosenborg-vs-viking/2d163s#6916483",
+    "id": "6916483",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-04-17T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/brann-vs-molde/2smr5i#6916484",
+    "id": "6916484",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-04-18T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/bodoglimt-vs-sarpsborg-08/2d55md#6916485",
+    "id": "6916485",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-04-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/kfum-vs-fk-haugesund/yu8ip#6916486",
+    "id": "6916486",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-04-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/hamarkameratene-vs-kristiansund/2ekufk#6916487",
+    "id": "6916487",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-04-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/stromsgodset-vs-lillestrom/2alf6s#6916488",
+    "id": "6916488",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-04-18T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/kfum-vs-fredrikstad/y8az8#6916489",
+    "id": "6916489",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-04-24T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/brann-vs-viking/2dhus9#6916490",
+    "id": "6916490",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-04-24T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/rosenborg-vs-molde/2s4neb#6916491",
+    "id": "6916491",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-04-25T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/hamarkameratene-vs-fk-haugesund/2dmxy8#6916492",
+    "id": "6916492",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-04-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/lillestrom-vs-sandefjord/2ewjwk#6916493",
+    "id": "6916493",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-04-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/sarpsborg-08-vs-kristiansund/2f76jg#6916494",
+    "id": "6916494",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-04-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/stromsgodset-vs-bodoglimt/29v26f#6916495",
+    "id": "6916495",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-04-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/valerenga-vs-tromso/2a6szw#6916496",
+    "id": "6916496",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-04-25T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/lillestrom-vs-kristiansund/2ev36a#6916497",
+    "id": "6916497",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/fredrikstad-vs-viking/2czcwu#6916498",
+    "id": "6916498",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/valerenga-vs-lillestrom/28vzaq#6916499",
+    "id": "6916499",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-05-01T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/brann-vs-sarpsborg-08/2dt4ja#6916500",
+    "id": "6916500",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-05-01T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/fredrikstad-vs-rosenborg/2cf40y#6916501",
+    "id": "6916501",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-05-02T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/bodoglimt-vs-hamarkameratene/2cj30r#6916502",
+    "id": "6916502",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-05-02T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/kfum-vs-molde/18h6hq#6916503",
+    "id": "6916503",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-05-02T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/kristiansund-vs-tromso/2g7loj#6916504",
+    "id": "6916504",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-05-02T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/stromsgodset-vs-sandefjord/2bx3go#6916505",
+    "id": "6916505",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-05-02T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/viking-vs-fk-haugesund/2dxuwh#6916506",
+    "id": "6916506",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-05-02T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/lillestrom-vs-sandefjord/2ewjwk#6916507",
+    "id": "6916507",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-05-08T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/viking-vs-fk-haugesund/2dxuwh#6916508",
+    "id": "6916508",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-05-08T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/rosenborg-vs-brann/2cxjqb#6916509",
+    "id": "6916509",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-05-08T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/rosenborg-vs-fk-haugesund/2ddhyd#6916510",
+    "id": "6916510",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-05-16T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/brann-vs-kristiansund/2es5ra#6916511",
+    "id": "6916511",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/fredrikstad-vs-sandefjord/2eazfo#6916512",
+    "id": "6916512",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/hamarkameratene-vs-lillestrom/2d9vaq#6916513",
+    "id": "6916513",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/sarpsborg-08-vs-molde/2t2xfw#6916514",
+    "id": "6916514",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/valerenga-vs-stromsgodset/260c4e#6916515",
+    "id": "6916515",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/kfum-vs-viking/ymd5a#6916516",
+    "id": "6916516",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-05-16T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/bodoglimt-vs-tromso/2e55bv#6916517",
+    "id": "6916517",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-05-16T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/bodoglimt-vs-viking/2ctxg6#6916518",
+    "id": "6916518",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-05-21T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/stromsgodset-vs-rosenborg/2a2691#6916519",
+    "id": "6916519",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-05-22T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/valerenga-vs-kristiansund/2a5qjb#6916520",
+    "id": "6916520",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-05-23T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/fredrikstad-vs-fk-haugesund/2dbomp#6916522",
+    "id": "6916522",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-05-23T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/hamarkameratene-vs-molde/2sevkw#6916521",
+    "id": "6916521",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-05-23T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/kfum-vs-brann/yk1yz#6916523",
+    "id": "6916523",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-05-23T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/tromso-vs-sandefjord/2g92te#6916524",
+    "id": "6916524",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-05-23T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/lillestrom-vs-sarpsborg-08/2dw1cy#6916525",
+    "id": "6916525",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-05-23T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/hamarkameratene-vs-brann/2d6yue#6916526",
+    "id": "6916526",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/stromsgodset-vs-fk-haugesund/2ayaea#6916528",
+    "id": "6916528",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/fredrikstad-vs-kristiansund/2e9ivy#6916527",
+    "id": "6916527",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/bodoglimt-vs-lillestrom/2ct7ed#6916529",
+    "id": "6916529",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/rosenborg-vs-sandefjord/2ect4t#6916530",
+    "id": "6916530",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/kfum-vs-tromso/zglg1#6916531",
+    "id": "6916531",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/valerenga-vs-sarpsborg-08/297ngn#6916532",
+    "id": "6916532",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/viking-vs-molde/2sqp1z#6916533",
+    "id": "6916533",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-05-30T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/kfum-vs-kristiansund/zfw6m#6916534",
+    "id": "6916534",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-06-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/stromsgodset-vs-fredrikstad/2a0e7c#6916535",
+    "id": "6916535",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-06-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/bodoglimt-vs-brann/2cqb89#6916536",
+    "id": "6916536",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/hamarkameratene-vs-viking/2dalf3#6916537",
+    "id": "6916537",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/lillestrom-vs-tromso/2ew6py#6916538",
+    "id": "6916538",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/valerenga-vs-molde/2nnd8n#6916539",
+    "id": "6916539",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/fk-haugesund-vs-sandefjord/2f9r02#6916540",
+    "id": "6916540",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/rosenborg-vs-sarpsborg-08/2dcer7#6916541",
+    "id": "6916541",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-06-06T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/lillestrom-vs-fk-haugesund/2dx4om#6916543",
+    "id": "6916543",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/fredrikstad-vs-viking/2czcwu#6916542",
+    "id": "6916542",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/kfum-vs-stromsgodset/wqfmz#6916544",
+    "id": "6916544",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/kristiansund-vs-molde/2u4xx8#6916545",
+    "id": "6916545",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/bodoglimt-vs-rosenborg/2c9p7m#6916546",
+    "id": "6916546",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/brann-vs-sandefjord/2etmgo#6916547",
+    "id": "6916547",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/sarpsborg-08-vs-tromso/2f8a5v#6916548",
+    "id": "6916548",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/valerenga-vs-hamarkameratene/28m3gc#6916549",
+    "id": "6916549",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-06-20T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/bodoglimt-vs-fk-haugesund/2d68rv#6916550",
+    "id": "6916550",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/brann-vs-tromso/2et9aa#6916551",
+    "id": "6916551",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/hamarkameratene-vs-sandefjord/2emb2q#6916552",
+    "id": "6916552",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/rosenborg-vs-lillestrom/2d0g0v#6916553",
+    "id": "6916553",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/fredrikstad-vs-molde/2s2oni#6916554",
+    "id": "6916554",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/kfum-vs-sarpsborg-08/ytjha#6916555",
+    "id": "6916555",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/stromsgodset-vs-kristiansund/2bvnna#6916556",
+    "id": "6916556",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/valerenga-vs-viking/28woql#6916557",
+    "id": "6916557",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-06-23T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/fk-haugesund-vs-molde/2t443k#6916559",
+    "id": "6916559",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/fredrikstad-vs-lillestrom/2cymu7#6916558",
+    "id": "6916558",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/kfum-vs-valerenga/vnvd7#6916560",
+    "id": "6916560",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/bodoglimt-vs-kristiansund/2e41yd#6916561",
+    "id": "6916561",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/rosenborg-vs-brann/2cxjqb#6916562",
+    "id": "6916562",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/viking-vs-sandefjord/2exa9t#6916563",
+    "id": "6916563",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/hamarkameratene-vs-sarpsborg-08/2dluow#6916564",
+    "id": "6916564",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/stromsgodset-vs-tromso/2bwqia#6916565",
+    "id": "6916565",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-06-27T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/bodoglimt-vs-sandefjord/2e5igf#6916566",
+    "id": "6916566",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/brann-vs-fk-haugesund/2du7ua#6916567",
+    "id": "6916567",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/rosenborg-vs-hamarkameratene/2cqb7p#6916568",
+    "id": "6916568",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/kfum-vs-lillestrom/ylwi7#6916569",
+    "id": "6916569",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/tromso-vs-molde/2u64sw#6916570",
+    "id": "6916570",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/stromsgodset-vs-sarpsborg-08/2ax7ra#6916571",
+    "id": "6916571",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/valerenga-vs-fredrikstad/28b66t#6916572",
+    "id": "6916572",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/viking-vs-kristiansund/2evtjb#6916573",
+    "id": "6916573",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-07-18T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/valerenga-vs-bodoglimt/285w5z#6916574",
+    "id": "6916574",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/hamarkameratene-vs-fk-haugesund/2dmxy8#6916575",
+    "id": "6916575",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/kfum-vs-kristiansund/zfw6m#6916576",
+    "id": "6916576",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/brann-vs-molde/2smr5i#6916577",
+    "id": "6916577",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/stromsgodset-vs-rosenborg/2a2691#6916578",
+    "id": "6916578",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/sarpsborg-08-vs-tromso/2f8a5v#6916579",
+    "id": "6916579",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-07-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/brann-vs-lillestrom/2dh4ms#6916580",
+    "id": "6916580",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/rosenborg-vs-fk-haugesund/2ddhyd#6916583",
+    "id": "6916583",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/fredrikstad-vs-molde/2s2oni#6916581",
+    "id": "6916581",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/bodoglimt-vs-hamarkameratene/2cj30r#6916582",
+    "id": "6916582",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/kfum-vs-sarpsborg-08/ytjha#6916584",
+    "id": "6916584",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/stromsgodset-vs-sandefjord/2bx3go#6916585",
+    "id": "6916585",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/kristiansund-vs-tromso/2g7loj#6916586",
+    "id": "6916586",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/valerenga-vs-viking/28woql#6916587",
+    "id": "6916587",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-08-01T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/bodoglimt-vs-fredrikstad/2c7wb3#6916588",
+    "id": "6916588",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-08-08T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/hamarkameratene-vs-tromso/2elxww#6916589",
+    "id": "6916589",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-08-08T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/stromsgodset-vs-molde/2pi5hi#6916590",
+    "id": "6916590",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-08-08T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/sarpsborg-08-vs-sandefjord/2f8nde#6916591",
+    "id": "6916591",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-08-08T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/kfum-vs-valerenga/vnvd7#6916592",
+    "id": "6916592",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-08-08T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/bodoglimt-vs-fk-haugesund/2d68rv#6916594",
+    "id": "6916594",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/fredrikstad-vs-sarpsborg-08/2dalfy#6916593",
+    "id": "6916593",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/kfum-vs-viking/ymd5a#6916595",
+    "id": "6916595",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/brann-vs-kristiansund/2es5ra#6916596",
+    "id": "6916596",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/rosenborg-vs-hamarkameratene/2cqb7p#6916597",
+    "id": "6916597",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/valerenga-vs-sandefjord/2a75th#6916598",
+    "id": "6916598",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/stromsgodset-vs-lillestrom/2alf6s#6916599",
+    "id": "6916599",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/tromso-vs-molde/2u64sw#6916600",
+    "id": "6916600",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-08-15T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/bodoglimt-vs-rosenborg/2c9p7m#6916601",
+    "id": "6916601",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/brann-vs-sandefjord/2etmgo#6916602",
+    "id": "6916602",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/hamarkameratene-vs-sarpsborg-08/2dluow#6916603",
+    "id": "6916603",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/kfum-vs-fredrikstad/y8az8#6916604",
+    "id": "6916604",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/lillestrom-vs-viking/2dkrf1#6916605",
+    "id": "6916605",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/fk-haugesund-vs-molde/2t443k#6916606",
+    "id": "6916606",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/stromsgodset-vs-tromso/2bwqia#6916607",
+    "id": "6916607",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/valerenga-vs-kristiansund/2a5qjb#6916608",
+    "id": "6916608",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-08-29T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/brann-vs-fk-haugesund/2du7ua#6916609",
+    "id": "6916609",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/stromsgodset-vs-kristiansund/2bvnna#6916610",
+    "id": "6916610",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/hamarkameratene-vs-molde/2sevkw#6916611",
+    "id": "6916611",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/rosenborg-vs-lillestrom/2d0g0v#6916612",
+    "id": "6916612",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/kfum-vs-sandefjord/zgtv8#6916613",
+    "id": "6916613",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/valerenga-vs-sarpsborg-08/297ngn#6916614",
+    "id": "6916614",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/fredrikstad-vs-tromso/2eamap#6916615",
+    "id": "6916615",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/bodoglimt-vs-viking/2ctxg6#6916616",
+    "id": "6916616",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-09-05T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/brann-vs-viking/2dhus9#6916617",
+    "id": "6916617",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/fredrikstad-vs-hamarkameratene/2coi4x#6916618",
+    "id": "6916618",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/kfum-vs-bodoglimt/y4uy8#6916619",
+    "id": "6916619",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/sarpsborg-08-vs-kristiansund/2f76jg#6916620",
+    "id": "6916620",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/lillestrom-vs-fk-haugesund/2dx4om#6916621",
+    "id": "6916621",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/rosenborg-vs-molde/2s4neb#6916622",
+    "id": "6916622",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/valerenga-vs-stromsgodset/260c4e#6916623",
+    "id": "6916623",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/tromso-vs-sandefjord/2g92te#6916624",
+    "id": "6916624",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-09-12T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/bodoglimt-vs-lillestrom/2ct7ed#6916625",
+    "id": "6916625",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/fk-haugesund-vs-kristiansund/2f8a5s#6916627",
+    "id": "6916627",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/hamarkameratene-vs-brann/2d6yue#6916626",
+    "id": "6916626",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/kfum-vs-molde/18h6hq#6916628",
+    "id": "6916628",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/fredrikstad-vs-sandefjord/2eazfo#6916629",
+    "id": "6916629",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/stromsgodset-vs-sarpsborg-08/2ax7ra#6916630",
+    "id": "6916630",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/valerenga-vs-tromso/2a6szw#6916631",
+    "id": "6916631",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/rosenborg-vs-viking/2d163s#6916632",
+    "id": "6916632",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-09-19T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/bodoglimt-vs-brann/2cqb89#6916633",
+    "id": "6916633",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/valerenga-vs-fredrikstad/28b66t#6916634",
+    "id": "6916634",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/kristiansund-vs-sandefjord/2g7yyq#6916635",
+    "id": "6916635",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/lillestrom-vs-molde/2spwo2#6916636",
+    "id": "6916636",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/rosenborg-vs-sarpsborg-08/2dcer7#6916637",
+    "id": "6916637",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/kfum-vs-stromsgodset/wqfmz#6916638",
+    "id": "6916638",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/fk-haugesund-vs-tromso/2f9dsg#6916639",
+    "id": "6916639",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/hamarkameratene-vs-viking/2dalf3#6916640",
+    "id": "6916640",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-10-10T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/bodoglimt-vs-kristiansund/2e41yd#6916641",
+    "id": "6916641",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/stromsgodset-vs-fredrikstad/2a0e7c#6916642",
+    "id": "6916642",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/hamarkameratene-vs-lillestrom/2d9vaq#6916643",
+    "id": "6916643",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/kfum-vs-tromso/zglg1#6916644",
+    "id": "6916644",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/viking-vs-molde/2sqp1z#6916645",
+    "id": "6916645",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/rosenborg-vs-sandefjord/2ect4t#6916646",
+    "id": "6916646",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/brann-vs-sarpsborg-08/2dt4ja#6916647",
+    "id": "6916647",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/valerenga-vs-fk-haugesund/298pp8#6916648",
+    "id": "6916648",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-10-17T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/bodoglimt-vs-molde/2rwsj9#6916649",
+    "id": "6916649",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/kfum-vs-brann/yk1yz#6916650",
+    "id": "6916650",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/fk-haugesund-vs-sandefjord/2f9r02#6916652",
+    "id": "6916652",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/stromsgodset-vs-hamarkameratene/2abflu#6916651",
+    "id": "6916651",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/fredrikstad-vs-kristiansund/2e9ivy#6916653",
+    "id": "6916653",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/valerenga-vs-lillestrom/28vzaq#6916654",
+    "id": "6916654",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/rosenborg-vs-tromso/2ecfzp#6916655",
+    "id": "6916655",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/viking-vs-sarpsborg-08/2dwrkn#6916656",
+    "id": "6916656",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-10-24T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/fredrikstad-vs-fk-haugesund/2dbomp#6916657",
+    "id": "6916657",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/kfum-vs-hamarkameratene/yffup#6916658",
+    "id": "6916658",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/rosenborg-vs-kristiansund/2ebckj#6916659",
+    "id": "6916659",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/bodoglimt-vs-sandefjord/2e5igf#6916660",
+    "id": "6916660",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/sarpsborg-08-vs-molde/2t2xfw#6916661",
+    "id": "6916661",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/stromsgodset-vs-viking/2am4w9#6916662",
+    "id": "6916662",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/lillestrom-vs-tromso/2ew6py#6916663",
+    "id": "6916663",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/valerenga-vs-brann/28t5ke#6916664",
+    "id": "6916664",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-11-07T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/bodoglimt-vs-tromso/2e55bv#6916665",
+    "id": "6916665",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/stromsgodset-vs-brann/2aike0#6916666",
+    "id": "6916666",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/sarpsborg-08-vs-fk-haugesund/2e95oj#6916668",
+    "id": "6916668",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/valerenga-vs-hamarkameratene/28m3gc#6916667",
+    "id": "6916667",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/fredrikstad-vs-lillestrom/2cymu7#6916669",
+    "id": "6916669",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/kristiansund-vs-molde/2u4xx8#6916670",
+    "id": "6916670",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/kfum-vs-rosenborg/y9gcy#6916671",
+    "id": "6916671",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/viking-vs-sandefjord/2exa9t#6916672",
+    "id": "6916672",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-11-21T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/fredrikstad-vs-rosenborg/2cf40y#6916673",
+    "id": "6916673",
+    "home": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "away": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/kfum-vs-lillestrom/ylwi7#6916674",
+    "id": "6916674",
+    "home": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "away": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/viking-vs-kristiansund/2evtjb#6916675",
+    "id": "6916675",
+    "home": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "away": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/hamarkameratene-vs-sandefjord/2emb2q#6916676",
+    "id": "6916676",
+    "home": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "away": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/bodoglimt-vs-sarpsborg-08/2d55md#6916677",
+    "id": "6916677",
+    "home": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "away": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/stromsgodset-vs-fk-haugesund/2ayaea#6916678",
+    "id": "6916678",
+    "home": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "away": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/brann-vs-tromso/2et9aa#6916679",
+    "id": "6916679",
+    "home": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "away": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/valerenga-vs-molde/2nnd8n#6916680",
+    "id": "6916680",
+    "home": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "away": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "status": {
+      "utcTime": "2027-11-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/stromsgodset-vs-bodoglimt/29v26f#6916681",
+    "id": "6916681",
+    "home": {
+      "name": "Bodø/Glimt",
+      "shortName": "Bodø/Glimt",
+      "id": "8402"
+    },
+    "away": {
+      "name": "Strømsgodset",
+      "shortName": "Strømsgodset",
+      "id": "8180"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/fredrikstad-vs-brann/2cvqkr#6916682",
+    "id": "6916682",
+    "home": {
+      "name": "Brann",
+      "shortName": "Brann",
+      "id": "8468"
+    },
+    "away": {
+      "name": "Fredrikstad",
+      "shortName": "Fredrikstad",
+      "id": "8417"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/kfum-vs-fk-haugesund/yu8ip#6916684",
+    "id": "6916684",
+    "home": {
+      "name": "FK Haugesund",
+      "shortName": "FK Haugesund",
+      "id": "8512"
+    },
+    "away": {
+      "name": "KFUM",
+      "shortName": "KFUM",
+      "id": "2305"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/hamarkameratene-vs-kristiansund/2ekufk#6916683",
+    "id": "6916683",
+    "home": {
+      "name": "Hamarkameratene",
+      "shortName": "HamKam",
+      "id": "8448"
+    },
+    "away": {
+      "name": "Kristiansund",
+      "shortName": "Kristiansund",
+      "id": "8605"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/lillestrom-vs-sarpsborg-08/2dw1cy#6916685",
+    "id": "6916685",
+    "home": {
+      "name": "Lillestrøm",
+      "shortName": "Lillestrøm",
+      "id": "8476"
+    },
+    "away": {
+      "name": "Sarpsborg 08",
+      "shortName": "Sarpsborg 08",
+      "id": "8509"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/sandefjord-vs-molde/2u6j3i#6916686",
+    "id": "6916686",
+    "home": {
+      "name": "Molde",
+      "shortName": "Molde",
+      "id": "9917"
+    },
+    "away": {
+      "name": "Sandefjord",
+      "shortName": "Sandefjord",
+      "id": "8609"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/valerenga-vs-rosenborg/28cxkh#6916687",
+    "id": "6916687",
+    "home": {
+      "name": "Rosenborg",
+      "shortName": "Rosenborg",
+      "id": "8422"
+    },
+    "away": {
+      "name": "Vålerenga",
+      "shortName": "Vålerenga",
+      "id": "8007"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/viking-vs-tromso/2ewx35#6916688",
+    "id": "6916688",
+    "home": {
+      "name": "Viking",
+      "shortName": "Viking",
+      "id": "8478"
+    },
+    "away": {
+      "name": "Tromsø",
+      "shortName": "Tromsø",
+      "id": "8608"
+    },
+    "status": {
+      "utcTime": "2027-12-04T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  }
+]

@@ -1,0 +1,5762 @@
+[
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/sandnes-ulf-vs-moss/29ffxw#6917326",
+    "id": "6917326",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-04-03T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/aalesund-vs-stabaek/2rxyy1#6917327",
+    "id": "6917327",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-04-04T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/eidsvold-tf-vs-start/2qqiet#6917328",
+    "id": "6917328",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-04-04T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/hodd-vs-bryne/28qon9#6917329",
+    "id": "6917329",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-04-04T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/egersund-vs-odds-ballklubb/1c3j6h#6917330",
+    "id": "6917330",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-04-04T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/jerv-vs-sogndal/zhzzo#6917331",
+    "id": "6917331",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-04-04T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/strommen-vs-lyn/1qd212#6917332",
+    "id": "6917332",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-04-04T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "1",
+    "roundName": 1,
+    "pageUrl": "/matches/ranheim-vs-kongsvinger/1spd4g#6917333",
+    "id": "6917333",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-04-05T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/stabaek-vs-lyn/3cs7jr#6917334",
+    "id": "6917334",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-04-09T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/bryne-vs-sogndal/2fjar6#6917335",
+    "id": "6917335",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-04-10T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/sandnes-ulf-vs-aalesund/29f36h#6917336",
+    "id": "6917336",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-04-11T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/egersund-vs-eidsvold-tf/1efcjl#6917337",
+    "id": "6917337",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-04-11T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/jerv-vs-hodd/v80e9#6917338",
+    "id": "6917338",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-04-11T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/odds-ballklubb-vs-moss/2809oi#6917339",
+    "id": "6917339",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-04-11T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/strommen-vs-ranheim/yt1ah#6917340",
+    "id": "6917340",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-04-11T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "2",
+    "roundName": 2,
+    "pageUrl": "/matches/kongsvinger-vs-start/2pijga#6917341",
+    "id": "6917341",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-04-12T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/eidsvold-tf-vs-aalesund/2azpu8#6917342",
+    "id": "6917342",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-04-17T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/odds-ballklubb-vs-start/2ngu8d#6917343",
+    "id": "6917343",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-04-17T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/ranheim-vs-hodd/1qlior#6917344",
+    "id": "6917344",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-04-18T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/kongsvinger-vs-bryne/2b4qdk#6917345",
+    "id": "6917345",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-04-18T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/sandnes-ulf-vs-lyn/2sbov0#6917346",
+    "id": "6917346",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-04-18T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/egersund-vs-sogndal/1gyux3#6917347",
+    "id": "6917347",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-04-18T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/jerv-vs-strommen/cs7t1#6917348",
+    "id": "6917348",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-04-18T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "3",
+    "roundName": 3,
+    "pageUrl": "/matches/moss-vs-stabaek/2ryd30#6917349",
+    "id": "6917349",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-04-19T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/ranheim-vs-sogndal/1wli6i#6917350",
+    "id": "6917350",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-04-23T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/egersund-vs-hodd/1bpnyn#6917351",
+    "id": "6917351",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-04-24T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/jerv-vs-bryne/yy6ji#6917352",
+    "id": "6917352",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-04-24T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/kongsvinger-vs-lyn/2sttah#6917353",
+    "id": "6917353",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-04-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/eidsvold-tf-vs-moss/2b02q2#6917354",
+    "id": "6917354",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-04-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/sandnes-ulf-vs-stabaek/2p0byc#6917355",
+    "id": "6917355",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-04-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/strommen-vs-start/1nrk3v#6917356",
+    "id": "6917356",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-04-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "4",
+    "roundName": 4,
+    "pageUrl": "/matches/odds-ballklubb-vs-aalesund/27zx14#6917357",
+    "id": "6917357",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-04-25T15:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/egersund-vs-bryne/1gamte#6917358",
+    "id": "6917358",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/eidsvold-tf-vs-stabaek/2qq4cx#6917359",
+    "id": "6917359",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/hodd-vs-start/2mxajj#6917360",
+    "id": "6917360",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/jerv-vs-ranheim/nemuu#6917361",
+    "id": "6917361",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/kongsvinger-vs-moss/29vrrt#6917362",
+    "id": "6917362",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/odds-ballklubb-vs-sandnes-ulf/25dhei#6917363",
+    "id": "6917363",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/sogndal-vs-lyn/2xo8t0#6917364",
+    "id": "6917364",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "5",
+    "roundName": 5,
+    "pageUrl": "/matches/strommen-vs-aalesund/1bo1q7#6917365",
+    "id": "6917365",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-04-28T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/jerv-vs-egersund/ep1y3#6917366",
+    "id": "6917366",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/hodd-vs-lyn/2q6z8q#6917367",
+    "id": "6917367",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/strommen-vs-moss/1bobhq#6917368",
+    "id": "6917368",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/ranheim-vs-bryne/1vtxc0#6917369",
+    "id": "6917369",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/sandnes-ulf-vs-eidsvold-tf/28birl#6917370",
+    "id": "6917370",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/odds-ballklubb-vs-stabaek/2nggex#6917371",
+    "id": "6917371",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/sogndal-vs-start/2ua3sb#6917372",
+    "id": "6917372",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-05-02T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "6",
+    "roundName": 6,
+    "pageUrl": "/matches/kongsvinger-vs-aalesund/29vez4#6917373",
+    "id": "6917373",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-05-03T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/jerv-vs-start/18h6hs#6917374",
+    "id": "6917374",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-05-07T16:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/bryne-vs-lyn/2wpzuh#6917375",
+    "id": "6917375",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-05-08T12:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/sandnes-ulf-vs-kongsvinger/277vfz#6917376",
+    "id": "6917376",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-05-09T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/hodd-vs-moss/27idki#6917377",
+    "id": "6917377",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-05-09T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/odds-ballklubb-vs-eidsvold-tf/26wp5c#6917378",
+    "id": "6917378",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-05-09T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/egersund-vs-ranheim/11x1u2#6917379",
+    "id": "6917379",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-05-09T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/strommen-vs-stabaek/1nr96a#6917380",
+    "id": "6917380",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-05-09T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "7",
+    "roundName": 7,
+    "pageUrl": "/matches/aalesund-vs-sogndal/2e8smm#6917381",
+    "id": "6917381",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-05-09T17:15:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/strommen-vs-eidsvold-tf/1atsyv#6917382",
+    "id": "6917382",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-05-15T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/moss-vs-sogndal/2e95rf#6917383",
+    "id": "6917383",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-05-15T14:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/sandnes-ulf-vs-bryne/2aoa2n#6917384",
+    "id": "6917384",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-05-15T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/ranheim-vs-lyn/2bwbz5#6917385",
+    "id": "6917385",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-05-16T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/jerv-vs-odds-ballklubb/vj8f6#6917386",
+    "id": "6917386",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-05-16T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/kongsvinger-vs-stabaek/2pi5hj#6917387",
+    "id": "6917387",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-05-16T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/egersund-vs-start/1rtlhk#6917388",
+    "id": "6917388",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-05-16T13:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "8",
+    "roundName": 8,
+    "pageUrl": "/matches/hodd-vs-aalesund/27i0yj#6917389",
+    "id": "6917389",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-05-16T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/aalesund-vs-bryne/2ddv1b#6917390",
+    "id": "6917390",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/egersund-vs-lyn/1ui739#6917391",
+    "id": "6917391",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/hodd-vs-stabaek/2mwwri#6917392",
+    "id": "6917392",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/jerv-vs-moss/y537r#6917393",
+    "id": "6917393",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/kongsvinger-vs-eidsvold-tf/28rql4#6917394",
+    "id": "6917394",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/ranheim-vs-start/28vnoy#6917395",
+    "id": "6917395",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/sandnes-ulf-vs-sogndal/2bipw3#6917396",
+    "id": "6917396",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "9",
+    "roundName": 9,
+    "pageUrl": "/matches/strommen-vs-odds-ballklubb/18l2jz#6917397",
+    "id": "6917397",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-05-19T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/hodd-vs-eidsvold-tf/26exhf#6917398",
+    "id": "6917398",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-05-22T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/egersund-vs-moss/1fb0b5#6917399",
+    "id": "6917399",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-05-22T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/strommen-vs-sandnes-ulf/19nbxy#6917400",
+    "id": "6917400",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-05-22T12:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/ranheim-vs-aalesund/1up0ag#6917401",
+    "id": "6917401",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-05-23T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/jerv-vs-lyn/1apwxz#6917402",
+    "id": "6917402",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-05-23T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/sogndal-vs-stabaek/2u9phf#6917403",
+    "id": "6917403",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-05-23T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/bryne-vs-start/2tcewa#6917404",
+    "id": "6917404",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-05-23T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "10",
+    "roundName": 10,
+    "pageUrl": "/matches/odds-ballklubb-vs-kongsvinger/25tegv#6917405",
+    "id": "6917405",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-05-24T17:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/eidsvold-tf-vs-bryne/2c9cbb#6917406",
+    "id": "6917406",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/egersund-vs-aalesund/1faq6h#6917407",
+    "id": "6917407",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/hodd-vs-sandnes-ulf/24vvzu#6917408",
+    "id": "6917408",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/jerv-vs-stabaek/18gx29#6917409",
+    "id": "6917409",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/strommen-vs-kongsvinger/19zkap#6917410",
+    "id": "6917410",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/ranheim-vs-moss/1upbu9#6917411",
+    "id": "6917411",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/odds-ballklubb-vs-sogndal/2a2w0u#6917412",
+    "id": "6917412",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "11",
+    "roundName": 11,
+    "pageUrl": "/matches/start-vs-lyn/3csn3b#6917413",
+    "id": "6917413",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-05-30T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/aalesund-vs-start/2ryd31#6917414",
+    "id": "6917414",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/eidsvold-tf-vs-lyn/2u2ixi#6917415",
+    "id": "6917415",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/kongsvinger-vs-sogndal/2bz97m#6917416",
+    "id": "6917416",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/moss-vs-bryne/2de83r#6917417",
+    "id": "6917417",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/hodd-vs-odds-ballklubb/23i5zf#6917418",
+    "id": "6917418",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/jerv-vs-sandnes-ulf/wfg33#6917419",
+    "id": "6917419",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/ranheim-vs-stabaek/28vaz3#6917420",
+    "id": "6917420",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "12",
+    "roundName": 12,
+    "pageUrl": "/matches/strommen-vs-egersund/nyo1g#6917421",
+    "id": "6917421",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-06-06T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/odds-ballklubb-vs-bryne/298ppr#6917422",
+    "id": "6917422",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/egersund-vs-stabaek/1rta6u#6917423",
+    "id": "6917423",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/hodd-vs-kongsvinger/25br91#6917424",
+    "id": "6917424",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/jerv-vs-eidsvold-tf/xfad6#6917425",
+    "id": "6917425",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/aalesund-vs-lyn/2vb41q#6917426",
+    "id": "6917426",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/ranheim-vs-sandnes-ulf/1saumx#6917427",
+    "id": "6917427",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/strommen-vs-sogndal/1da13d#6917428",
+    "id": "6917428",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "13",
+    "roundName": 13,
+    "pageUrl": "/matches/moss-vs-start/2ryr81#6917429",
+    "id": "6917429",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-06-20T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/jerv-vs-aalesund/y4uya#6917430",
+    "id": "6917430",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/eidsvold-tf-vs-sogndal/2d42k6#6917431",
+    "id": "6917431",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/egersund-vs-kongsvinger/1djymq#6917432",
+    "id": "6917432",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/moss-vs-lyn/2vbif8#6917433",
+    "id": "6917433",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/ranheim-vs-odds-ballklubb/1r1eco#6917434",
+    "id": "6917434",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/sandnes-ulf-vs-start/2p0pvt#6917435",
+    "id": "6917435",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/bryne-vs-stabaek/2tc0nr#6917436",
+    "id": "6917436",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "14",
+    "roundName": 14,
+    "pageUrl": "/matches/strommen-vs-hodd/187py8#6917437",
+    "id": "6917437",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-06-23T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/aalesund-vs-moss/2c4ak2#6917438",
+    "id": "6917438",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/strommen-vs-bryne/1cmo0h#6917439",
+    "id": "6917439",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/egersund-vs-sandnes-ulf/1d79hl#6917440",
+    "id": "6917440",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/jerv-vs-kongsvinger/wprda#6917441",
+    "id": "6917441",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/odds-ballklubb-vs-lyn/2qquz2#6917442",
+    "id": "6917442",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/ranheim-vs-eidsvold-tf/1tp7k0#6917443",
+    "id": "6917443",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/hodd-vs-sogndal/29krlx#6917444",
+    "id": "6917444",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-06-27T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "15",
+    "roundName": 15,
+    "pageUrl": "/matches/stabaek-vs-start/395j42#6917445",
+    "id": "6917445",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-07-19T10:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/egersund-vs-start/1rtlhk#6917446",
+    "id": "6917446",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/eidsvold-tf-vs-bryne/2c9cbb#6917447",
+    "id": "6917447",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/hodd-vs-lyn/2q6z8q#6917448",
+    "id": "6917448",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/ranheim-vs-moss/1upbu9#6917449",
+    "id": "6917449",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/odds-ballklubb-vs-sogndal/2a2w0u#6917450",
+    "id": "6917450",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/sandnes-ulf-vs-aalesund/29f36h#6917451",
+    "id": "6917451",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/jerv-vs-stabaek/18gx29#6917452",
+    "id": "6917452",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "16",
+    "roundName": 16,
+    "pageUrl": "/matches/strommen-vs-kongsvinger/19zkap#6917453",
+    "id": "6917453",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-07-25T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/egersund-vs-aalesund/1faq6h#6917454",
+    "id": "6917454",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/moss-vs-bryne/2de83r#6917455",
+    "id": "6917455",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/jerv-vs-odds-ballklubb/vj8f6#6917456",
+    "id": "6917456",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/sandnes-ulf-vs-lyn/2sbov0#6917457",
+    "id": "6917457",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/ranheim-vs-stabaek/28vaz3#6917458",
+    "id": "6917458",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/sogndal-vs-start/2ua3sb#6917459",
+    "id": "6917459",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/strommen-vs-eidsvold-tf/1atsyv#6917460",
+    "id": "6917460",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-08-01T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "17",
+    "roundName": 17,
+    "pageUrl": "/matches/hodd-vs-kongsvinger/25br91#6917461",
+    "id": "6917461",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-08-01T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/egersund-vs-ranheim/11x1u2#6917462",
+    "id": "6917462",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/kongsvinger-vs-eidsvold-tf/28rql4#6917463",
+    "id": "6917463",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/strommen-vs-hodd/187py8#6917464",
+    "id": "6917464",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/jerv-vs-moss/y537r#6917465",
+    "id": "6917465",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/odds-ballklubb-vs-bryne/298ppr#6917466",
+    "id": "6917466",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/sandnes-ulf-vs-sogndal/2bipw3#6917467",
+    "id": "6917467",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/stabaek-vs-lyn/3cs7jr#6917468",
+    "id": "6917468",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "18",
+    "roundName": 18,
+    "pageUrl": "/matches/aalesund-vs-start/2ryd31#6917469",
+    "id": "6917469",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-08-08T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/bryne-vs-stabaek/2tc0nr#6917470",
+    "id": "6917470",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/hodd-vs-eidsvold-tf/26exhf#6917471",
+    "id": "6917471",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/jerv-vs-sandnes-ulf/wfg33#6917472",
+    "id": "6917472",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/odds-ballklubb-vs-kongsvinger/25tegv#6917473",
+    "id": "6917473",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/egersund-vs-lyn/1ui739#6917474",
+    "id": "6917474",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/moss-vs-start/2ryr81#6917475",
+    "id": "6917475",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/ranheim-vs-aalesund/1up0ag#6917476",
+    "id": "6917476",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "19",
+    "roundName": 19,
+    "pageUrl": "/matches/strommen-vs-sogndal/1da13d#6917477",
+    "id": "6917477",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-08-15T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/aalesund-vs-lyn/2vb41q#6917478",
+    "id": "6917478",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/egersund-vs-bryne/1gamte#6917479",
+    "id": "6917479",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/jerv-vs-eidsvold-tf/xfad6#6917480",
+    "id": "6917480",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/odds-ballklubb-vs-moss/2809oi#6917481",
+    "id": "6917481",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/hodd-vs-sandnes-ulf/24vvzu#6917482",
+    "id": "6917482",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/kongsvinger-vs-sogndal/2bz97m#6917483",
+    "id": "6917483",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/strommen-vs-stabaek/1nr96a#6917484",
+    "id": "6917484",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "20",
+    "roundName": 20,
+    "pageUrl": "/matches/ranheim-vs-start/28vnoy#6917485",
+    "id": "6917485",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-08-18T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/sandnes-ulf-vs-bryne/2aoa2n#6917486",
+    "id": "6917486",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/odds-ballklubb-vs-eidsvold-tf/26wp5c#6917487",
+    "id": "6917487",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/hodd-vs-sogndal/29krlx#6917488",
+    "id": "6917488",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/jerv-vs-egersund/ep1y3#6917489",
+    "id": "6917489",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/kongsvinger-vs-stabaek/2pi5hj#6917490",
+    "id": "6917490",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/start-vs-lyn/3csn3b#6917491",
+    "id": "6917491",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/aalesund-vs-moss/2c4ak2#6917492",
+    "id": "6917492",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "21",
+    "roundName": 21,
+    "pageUrl": "/matches/strommen-vs-ranheim/yt1ah#6917493",
+    "id": "6917493",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-08-29T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/aalesund-vs-bryne/2ddv1b#6917494",
+    "id": "6917494",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/egersund-vs-moss/1fb0b5#6917495",
+    "id": "6917495",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/strommen-vs-odds-ballklubb/18l2jz#6917496",
+    "id": "6917496",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/ranheim-vs-lyn/2bwbz5#6917497",
+    "id": "6917497",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/sandnes-ulf-vs-kongsvinger/277vfz#6917498",
+    "id": "6917498",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/eidsvold-tf-vs-sogndal/2d42k6#6917499",
+    "id": "6917499",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/hodd-vs-stabaek/2mwwri#6917500",
+    "id": "6917500",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "22",
+    "roundName": 22,
+    "pageUrl": "/matches/jerv-vs-start/18h6hs#6917501",
+    "id": "6917501",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-09-05T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/ranheim-vs-bryne/1vtxc0#6917502",
+    "id": "6917502",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/egersund-vs-eidsvold-tf/1efcjl#6917503",
+    "id": "6917503",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/hodd-vs-odds-ballklubb/23i5zf#6917504",
+    "id": "6917504",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/jerv-vs-aalesund/y4uya#6917505",
+    "id": "6917505",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/kongsvinger-vs-start/2pijga#6917506",
+    "id": "6917506",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/moss-vs-lyn/2vbif8#6917507",
+    "id": "6917507",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/sogndal-vs-stabaek/2u9phf#6917508",
+    "id": "6917508",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "23",
+    "roundName": 23,
+    "pageUrl": "/matches/strommen-vs-sandnes-ulf/19nbxy#6917509",
+    "id": "6917509",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-09-12T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/strommen-vs-aalesund/1bo1q7#6917510",
+    "id": "6917510",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/egersund-vs-sogndal/1gyux3#6917511",
+    "id": "6917511",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/bryne-vs-lyn/2wpzuh#6917512",
+    "id": "6917512",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/kongsvinger-vs-moss/29vrrt#6917513",
+    "id": "6917513",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/jerv-vs-ranheim/nemuu#6917514",
+    "id": "6917514",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/odds-ballklubb-vs-sandnes-ulf/25dhei#6917515",
+    "id": "6917515",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/eidsvold-tf-vs-stabaek/2qq4cx#6917516",
+    "id": "6917516",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "24",
+    "roundName": 24,
+    "pageUrl": "/matches/hodd-vs-start/2mxajj#6917517",
+    "id": "6917517",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-09-19T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/bryne-vs-start/2tcewa#6917518",
+    "id": "6917518",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/sandnes-ulf-vs-eidsvold-tf/28birl#6917519",
+    "id": "6917519",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/egersund-vs-hodd/1bpnyn#6917520",
+    "id": "6917520",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/jerv-vs-lyn/1apwxz#6917521",
+    "id": "6917521",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/odds-ballklubb-vs-stabaek/2nggex#6917522",
+    "id": "6917522",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/ranheim-vs-sogndal/1wli6i#6917523",
+    "id": "6917523",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/strommen-vs-moss/1bobhq#6917524",
+    "id": "6917524",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-10-10T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "25",
+    "roundName": 25,
+    "pageUrl": "/matches/kongsvinger-vs-aalesund/29vez4#6917525",
+    "id": "6917525",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-10-10T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/aalesund-vs-sogndal/2e8smm#6917526",
+    "id": "6917526",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/jerv-vs-bryne/yy6ji#6917527",
+    "id": "6917527",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/egersund-vs-odds-ballklubb/1c3j6h#6917528",
+    "id": "6917528",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/strommen-vs-lyn/1qd212#6917529",
+    "id": "6917529",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/hodd-vs-moss/27idki#6917530",
+    "id": "6917530",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/ranheim-vs-kongsvinger/1spd4g#6917531",
+    "id": "6917531",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/sandnes-ulf-vs-stabaek/2p0byc#6917532",
+    "id": "6917532",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "26",
+    "roundName": 26,
+    "pageUrl": "/matches/eidsvold-tf-vs-start/2qqiet#6917533",
+    "id": "6917533",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-10-13T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/jerv-vs-hodd/v80e9#6917534",
+    "id": "6917534",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/odds-ballklubb-vs-aalesund/27zx14#6917535",
+    "id": "6917535",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/egersund-vs-sandnes-ulf/1d79hl#6917536",
+    "id": "6917536",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/moss-vs-sogndal/2e95rf#6917537",
+    "id": "6917537",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/stabaek-vs-start/395j42#6917538",
+    "id": "6917538",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/strommen-vs-bryne/1cmo0h#6917539",
+    "id": "6917539",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-10-17T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/ranheim-vs-eidsvold-tf/1tp7k0#6917540",
+    "id": "6917540",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-10-17T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "27",
+    "roundName": 27,
+    "pageUrl": "/matches/kongsvinger-vs-lyn/2sttah#6917541",
+    "id": "6917541",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-10-17T16:00:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/aalesund-vs-stabaek/2rxyy1#6917542",
+    "id": "6917542",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/kongsvinger-vs-bryne/2b4qdk#6917543",
+    "id": "6917543",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/strommen-vs-egersund/nyo1g#6917544",
+    "id": "6917544",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/jerv-vs-sogndal/zhzzo#6917545",
+    "id": "6917545",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/eidsvold-tf-vs-lyn/2u2ixi#6917546",
+    "id": "6917546",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/sandnes-ulf-vs-moss/29ffxw#6917547",
+    "id": "6917547",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/ranheim-vs-hodd/1qlior#6917548",
+    "id": "6917548",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "28",
+    "roundName": 28,
+    "pageUrl": "/matches/odds-ballklubb-vs-start/2ngu8d#6917549",
+    "id": "6917549",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-10-24T14:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/eidsvold-tf-vs-moss/2b02q2#6917550",
+    "id": "6917550",
+    "home": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "away": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/hodd-vs-aalesund/27i0yj#6917551",
+    "id": "6917551",
+    "home": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "away": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/jerv-vs-kongsvinger/wprda#6917552",
+    "id": "6917552",
+    "home": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "away": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/odds-ballklubb-vs-lyn/2qquz2#6917553",
+    "id": "6917553",
+    "home": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "away": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/ranheim-vs-sandnes-ulf/1saumx#6917554",
+    "id": "6917554",
+    "home": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "away": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/bryne-vs-sogndal/2fjar6#6917555",
+    "id": "6917555",
+    "home": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "away": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/egersund-vs-stabaek/1rta6u#6917556",
+    "id": "6917556",
+    "home": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "away": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "29",
+    "roundName": 29,
+    "pageUrl": "/matches/strommen-vs-start/1nrk3v#6917557",
+    "id": "6917557",
+    "home": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "away": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "status": {
+      "utcTime": "2027-10-31T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/eidsvold-tf-vs-aalesund/2azpu8#6917558",
+    "id": "6917558",
+    "home": {
+      "name": "Aalesund",
+      "shortName": "Aalesund",
+      "id": "8404"
+    },
+    "away": {
+      "name": "Eidsvold TF",
+      "shortName": "Eidsvold TF",
+      "id": "8292"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/hodd-vs-bryne/28qon9#6917559",
+    "id": "6917559",
+    "home": {
+      "name": "Bryne",
+      "shortName": "Bryne",
+      "id": "8531"
+    },
+    "away": {
+      "name": "Hødd",
+      "shortName": "Hødd",
+      "id": "7937"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/egersund-vs-kongsvinger/1djymq#6917560",
+    "id": "6917560",
+    "home": {
+      "name": "Egersund",
+      "shortName": "Egersund",
+      "id": "4722"
+    },
+    "away": {
+      "name": "Kongsvinger",
+      "shortName": "Kongsvinger",
+      "id": "8179"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/jerv-vs-strommen/cs7t1#6917561",
+    "id": "6917561",
+    "home": {
+      "name": "Jerv",
+      "shortName": "Jerv",
+      "id": "2303"
+    },
+    "away": {
+      "name": "Strømmen",
+      "shortName": "Strømmen",
+      "id": "4249"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/sogndal-vs-lyn/2xo8t0#6917562",
+    "id": "6917562",
+    "home": {
+      "name": "Lyn",
+      "shortName": "Lyn",
+      "id": "10224"
+    },
+    "away": {
+      "name": "Sogndal",
+      "shortName": "Sogndal",
+      "id": "8616"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/moss-vs-stabaek/2ryd30#6917563",
+    "id": "6917563",
+    "home": {
+      "name": "Moss",
+      "shortName": "Moss",
+      "id": "8405"
+    },
+    "away": {
+      "name": "Stabæk",
+      "shortName": "Stabæk",
+      "id": "9918"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/ranheim-vs-odds-ballklubb/1r1eco#6917564",
+    "id": "6917564",
+    "home": {
+      "name": "Ranheim",
+      "shortName": "Ranheim",
+      "id": "6563"
+    },
+    "away": {
+      "name": "Odds Ballklubb",
+      "shortName": "Odd",
+      "id": "7988"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  },
+  {
+    "round": "30",
+    "roundName": 30,
+    "pageUrl": "/matches/sandnes-ulf-vs-start/2p0pvt#6917565",
+    "id": "6917565",
+    "home": {
+      "name": "Start",
+      "shortName": "Start",
+      "id": "9919"
+    },
+    "away": {
+      "name": "Sandnes Ulf",
+      "shortName": "Sandnes Ulf",
+      "id": "8133"
+    },
+    "status": {
+      "utcTime": "2027-11-07T15:30:00Z",
+      "timezone": "UTC",
+      "started": false,
+      "cancelled": false,
+      "finished": false
+    },
+    "eliminatedTeamId": null
+  }
+]

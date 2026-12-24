@@ -50,6 +50,7 @@ TEAM_SLUGS: dict[str, str] = {
     "8137": "baerum",
     "8179": "kongsvinger",
     "8180": "stromsgodset",
+    "8292": "eidsvold-turn",
     "8402": "bodo-glimt",
     "8404": "aalesund",
     "8405": "moss",
