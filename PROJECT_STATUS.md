@@ -5742,9 +5742,9 @@ Norsk Tipping's 1X2 prices before kick-off for every newly played match of both 
 `api/data/matchOdds`, which the match page loads on its own; the page's `__NEXT_DATA__` has no odds. Checked:
 the address gives the hand-read price of 2024's 4385398 (1.67 / 3.95 / 4.60) and what the page shows for
 Bodø/Glimt - Vålerenga (1.13 / 9.00 / 13.50), and it has OBOS-ligaen. A price is kept only when the answer
-names Norsk Tipping and FotMob has settled the market on our result, so live odds are never logged. Not checked:
-how FotMob answers a GitHub runner outside Norway (the country is in the address); a refusal there prints
-"Norsk Tipping odds stopped" in the refresh log and leaves a gap, which a local `refresh` within 3 days fills.
+names Norsk Tipping and FotMob has settled the market on our result, so live odds are never logged. A GitHub
+runner in the US gets the same prices (checked 2026-12-24, three matches: the country is in the address). Should
+that change, the refresh log says "Norsk Tipping odds stopped" and a local `refresh` within 3 days fills the gap.
 
 `python -m elitetracker.research norsk-tipping` reads it back: log loss against Norsk Tipping and the value
 test's bets at the real prices, for today's model replayed and for the odds published at kick-off
