@@ -671,16 +671,6 @@ function overviewTopBar(activeReport) {
   }
   // One division (a season drawn up before the other's): nothing to switch between.
   if (nav.children.length > 1) bar.push(nav);
-  // The club card below says the rest; without a club, the way to one.
-  if (typeof getFavoriteClub === 'function' && !getFavoriteClub()) {
-    const pick = el('button', 'overview-fav-pill');
-    pick.type = 'button';
-    pick.setAttribute('aria-haspopup', 'true');
-    pick.innerHTML = STAR_ICON;
-    pick.appendChild(el('span', '', t('fav.start')));
-    pick.addEventListener('click', () => openFavoritePicker(pick));
-    bar.push(pick);
-  }
   return bar;
 }
 
@@ -829,13 +819,10 @@ function overviewClubStrip(report, { activeTeamId = null } = {}) {
   return nav;
 }
 
-/* A division under way: the sentence on it, the title race beside the other open races, then the table
+/* A division under way: the title race beside the other open races, then the table
    beside Predict (a player's own round first, the invite last), the match of the week and the movers. */
 function overviewDivision(report, predict = null) {
   const group = el('div', 'overview__division');
-  const said = answerNode(overviewAnswer(report, overviewBefore(report)), 'overview__lead');
-  if (said) group.appendChild(said);
-
   const raceCards = overviewRaces(report).map((entry) => overviewRaceCard(report, entry));
   const row = el('div', 'overview__top-row');
   row.dataset.count = String(1 + raceCards.length);

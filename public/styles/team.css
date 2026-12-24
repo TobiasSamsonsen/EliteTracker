@@ -1839,7 +1839,6 @@ button.team-match__name:hover { text-decoration: underline; }
   display: grid;
   gap: 0.5rem;
 }
-.disc-lead { margin: 0; }
 .disc-bench__head {
   display: flex;
   flex-wrap: wrap;

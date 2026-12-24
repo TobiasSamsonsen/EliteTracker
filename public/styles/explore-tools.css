@@ -502,7 +502,6 @@
 
 /* Club-by-club chance of winning the play-off and taking the Eliteserien spot. */
 .playoff__spot { max-width: 40rem; }
-.playoff__spot-lead { margin: -0.25rem 0 0; font-family: var(--display); font-size: 1rem; font-weight: 700; color: var(--ink); }
 .playoff__spot-list { display: grid; gap: 0.625rem; }
 .playoff__spot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; font-size: 0.875rem; }
 .playoff__spot-pct { font-family: var(--display); font-size: 0.9375rem; font-weight: 800; font-variant-numeric: tabular-nums; }

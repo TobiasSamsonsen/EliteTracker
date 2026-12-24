@@ -1578,8 +1578,6 @@ function renderMatchView() {
   const goalEvents = played ? goalOrderEvents(state.excitingMatches, match) : [];
   const goalTimes = renderGoalTimes(goalEvents);
   if (goalTimes) header.appendChild(goalTimes);
-  const answer = answerNode(matchAnswer(match, played, priced?.odds), 'match-answer');
-  if (answer) header.appendChild(answer);
   if (played && !state.excitingMatches && typeof loadExcitingMatches === 'function') {
     const asked = String(match.match_id);
     loadExcitingMatches().then((data) => {
@@ -1687,7 +1685,7 @@ function renderMatchView() {
     if (played && matchLin && typeof lineupMatchEvents === 'function') {
       header.querySelector('.match-scorers')?.remove();
       const scorers = renderScorerLines(lineupMatchEvents(matchLin));
-      if (scorers) header.insertBefore(scorers, answer || tabsSlot);
+      if (scorers) header.insertBefore(scorers, tabsSlot);
     }
     const tabs = [...baseTabs];
     if (played && matchLin) tabs.push(['lineups', t('match.tab.lineups')]);

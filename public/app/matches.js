@@ -703,7 +703,6 @@ function renderMatches(report) {
     holder.appendChild(group);
   }
   $('#odds-legend').hidden = !shownFixtures.length;
-  renderAnswers();
   if (matchesSwapDir) {
     holder.style.setProperty('--swap-dir', String(matchesSwapDir));
     holder.classList.remove('is-swap-in');

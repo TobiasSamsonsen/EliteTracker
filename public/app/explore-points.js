@@ -105,15 +105,6 @@ function renderPoints(report, body) {
   const figures = goals.map((goal, i) => (live ? pointsEnough(curves[i]) : last(goal)?.points));
   const history = pointsHistory(state.careers?.teams, report.league.slug, goals, rows.length, report.league.season).slice(0, POINTS_SEASONS);
 
-  // The race the division is about: the title, or going up.
-  const main = Math.max(0, goals.findIndex(({ band }) => band === answerTopBand(report)));
-  if (figures[main] != null && figures[figures.length - 1] != null) {
-    wrap.appendChild(answerNode({
-      main: t(live ? 'points.answer' : 'points.answerDone', {
-        title: num(figures[main]), race: answerBandWord(goals[main].band, report.league.slug), safe: num(figures[figures.length - 1]), season: report.league.season,
-      }),
-    }));
-  }
   if (live) wrap.appendChild(pointsClubBar(report, body, rows, club, matches));
 
   const list = el('div', 'points__goals');

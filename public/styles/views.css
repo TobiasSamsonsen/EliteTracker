@@ -2795,25 +2795,6 @@ section[data-section="compare"] .match-card > .legend > span::before { content: 
   font-size: 0.8125rem;
 }
 
-.overview-fav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 36px;
-  padding: 0 0.75rem;
-  border: 1px solid var(--fav-border);
-  border-radius: var(--radius-sm);
-  background: var(--fav-bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 0.14s ease, background 0.14s ease;
-}
-.overview-fav-pill:hover, .overview-fav-pill:focus-visible { border-color: var(--accent); }
-
 .overview-clubs__btn.is-fav {
   position: relative;
   border-color: var(--fav-border);
@@ -2832,7 +2813,6 @@ section[data-section="compare"] .match-card > .legend > span::before { content: 
 }
 
 @media (pointer: coarse), (max-width: 760px) {
-  .overview-fav-pill { min-height: 44px; height: auto; }
   .matches-fav-filter { min-height: 44px; height: auto; }
   .compare-ref-pick, .compare-cards__reflink { min-height: 44px; display: inline-flex; align-items: center; }
 }

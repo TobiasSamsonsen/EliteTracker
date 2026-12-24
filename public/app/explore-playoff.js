@@ -133,7 +133,6 @@ function playoffSettled(report, tie) {
     `playoff__next-verdict playoff__next-verdict--${stayed ? 'es' : 'obos'}`,
     t(stayed ? 'playoff.settled.headlineStayed' : 'playoff.settled.headlineDown', { top, bottom }),
   ));
-  card.appendChild(el('p', 'playoff__next-note', t(stayed ? 'playoff.settled.stayed' : 'playoff.settled.down', { top, bottom })));
 
   if (agg) {
     const legList = el('div', 'playoff__legs-summary');
@@ -387,15 +386,6 @@ function playoffNextMatchCard(report, tie, next) {
   matchup.append(homeWrap, el('span', 'playoff__next-v', '–'), awayWrap);
   card.appendChild(matchup);
 
-  // Clear verdict naming who is favourite for the Eliteserien spot when in the tie.
-  if (kind !== 'bracket' && advanceHome != null) {
-    const homeFav = advanceHome >= 0.5;
-    const favName = homeFav ? homeName : awayName;
-    const favSide = homeFav ? homeSide : awaySide;
-    const favP = homeFav ? advanceHome : 1 - advanceHome;
-    card.appendChild(el('p', `playoff__next-verdict playoff__next-verdict--${favSide}`, t('playoff.next.verdict', { club: favName, p: pct(favP, 0) })));
-  }
-
   // 90-minute match result likelihood (H / D / A).
   const odds = playoffMatchOdds(report, fixture.home, fixture.away);
   if (odds) {
@@ -513,13 +503,6 @@ function playoffLockedHero(tie, grid) {
   awayWrap.appendChild(playoffClub(pair.bottom, bottom, 'playoff__club playoff__club--hero'));
   matchup.append(homeWrap, el('span', 'playoff__next-v', t('playoff.v')), awayWrap);
   card.appendChild(matchup);
-
-  const esFav = grid.stay >= 0.5;
-  card.appendChild(el(
-    'p',
-    `playoff__next-verdict playoff__next-verdict--${esFav ? 'es' : 'obos'}`,
-    t('playoff.next.verdict', { club: esFav ? top : bottom, p: pct(esFav ? grid.stay : 1 - grid.stay, 0) }),
-  ));
 
   const adv = el('div', 'playoff__next-block playoff__next-block--advance');
   adv.appendChild(el('span', 'playoff__next-label', t('playoff.next.spot')));
@@ -871,7 +854,6 @@ function playoffSpotSection(tie) {
   const top = entries[0];
   const box = el('section', 'playoff__section playoff__spot');
   box.appendChild(el('h3', 'playoff__heading', t('playoff.spot.title')));
-  box.appendChild(el('p', 'playoff__spot-lead', t('playoff.spot.lead', { club: top.name, p: pct(top.chance, 0) })));
   box.appendChild(el('p', 'playoff__intro', t('playoff.spot.intro')));
   const list = el('div', 'playoff__spot-list');
   const largest = top.chance;

@@ -83,10 +83,6 @@ function renderTeamView(report) {
   content.appendChild(headerCard);
 
   safeRender(() => renderTeamSummary(teamId, row, career, report, headerCard), 'summary');
-  const answer = el('p', 'answer team-answer');
-  answer.dataset.answer = 'team';
-  answer.hidden = true;
-  headerCard.appendChild(answer);
   // Back is an icon at the head of the summary, not a row of its own.
   const summaryHead = headerCard.querySelector('.team-summary__header');
   if (summaryHead) summaryHead.prepend(back);
@@ -308,8 +304,8 @@ function renderTeamSummary(teamId, row, career, report, container) {
   fitClubName(nameEl);
   const title = el('div', 'team-summary__title');
   title.appendChild(nameEl);
-  // Where the club stands now; before and after the season the sentence below says it.
-  if (row?.played > 0 && report.model?.matches_remaining > 0) {
+  // Where the club stands, or ended.
+  if (row?.played > 0) {
     title.appendChild(el('p', 'team-summary__standing', t('team.standing', { pos: rankText(row.position), points: row.points })));
   }
   nameBlock.appendChild(title);
@@ -2209,14 +2205,7 @@ async function renderTeamReferees(teamId, teamName, report, content) {
         of: metric.of,
       }) + extra;
 
-      // Band 2: the answer, the club's own cards against the league and then its opponents'.
-      const own = metrics.cardsFor;
-      section.appendChild(answerNode({
-        main: t(`referees.teamCard.lead.${own.tone}`, { v: num(own.value, 2), avg: num(own.avg, 2) }),
-        more: t('referees.teamCard.leadOpp', { v: num(metrics.cardsAgainst.value, 2) }),
-      }, 'disc-lead'));
-
-      // Band 3: Compared to league average diverging benchmark list
+      // Band 2: Compared to league average diverging benchmark list
       const benchSec = el('div', 'disc-bench');
       const benchHead = el('div', 'disc-bench__head');
       benchHead.appendChild(el('h4', 'disc-subhead', t('referees.teamCard.vsAvg')));

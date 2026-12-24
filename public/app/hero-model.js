@@ -139,7 +139,6 @@ function divisionOnDay(report, day) {
           }
         }
         if (state.activeView === 'overview') renderOverview();
-        if (typeof renderAnswers === 'function') renderAnswers();
         if (state.activeView === 'match' && typeof renderMatchView === 'function') renderMatchView();
       });
   }

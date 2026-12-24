@@ -1079,7 +1079,6 @@ function render() {
       renderPredict();
       break;
   }
-  renderAnswers();
 
   // Persist active view to URL for linkability
   const params = new URLSearchParams(window.location.search);

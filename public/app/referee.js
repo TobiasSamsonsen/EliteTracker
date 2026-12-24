@@ -568,10 +568,7 @@ function refPageHomeAway(box, { name, es, avgPlain: avg }) {
   const n = es.length;
   const homeCards = es.reduce((s, r) => s + r.home_yellow + r.home_red, 0) / n;
   const awayCards = es.reduce((s, r) => s + r.away_yellow + r.away_red, 0) / n;
-  const gap = awayCards - homeCards;
-  const leagueGap = avg.awayCards - avg.homeCards;
-  const sec = refSection(box, 'ref-page__homeaway', t('referee.homeaway.title'),
-    t(gap >= 0 ? 'referee.homeaway.leadAway' : 'referee.homeaway.leadHome', { v: num(Math.abs(gap), 2), avg: num(leagueGap, 2) }), 'homeaway');
+  const sec = refSection(box, 'ref-page__homeaway', t('referee.homeaway.title'), null, 'homeaway');
   const rates = el('div', 'ref-rates');
   const max = Math.max(homeCards, awayCards, avg.homeCards, avg.awayCards) * 1.3;
   rates.appendChild(refRateBar(t('referee.homeaway.homeCards'), homeCards, avg.homeCards, 2, max));
@@ -771,7 +768,7 @@ function refPageMatches(box, ctx) {
   const { mine, series } = ctx;
   if (!mine.length) return;
   const sorted = [...mine].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  const sec = refSection(box, 'ref-page__matches', t('referee.matches.title'), t('referee.matches.lead', { n: sorted.length }), 'matches');
+  const sec = refSection(box, 'ref-page__matches', t('referee.matches.title'), t('referee.matches.lead'), 'matches');
   const list = el('div', 'ref-matches');
   sec.appendChild(list);
   const pages = Math.ceil(sorted.length / REF_MATCHES_PER_PAGE);

@@ -1757,7 +1757,7 @@ test('the play-off grid sums each club\'s pairings and how often the Eliteserien
 test('every relegation play-off string exists in both languages', () => {
   assertBothLanguages([
     'explore.playoff.title', 'explore.playoff.desc', 'playoff.empty', 'playoff.lead', 'playoff.note', 'playoff.how',
-    'playoff.v', 'playoff.settled.stayed', 'playoff.settled.down', 'playoff.aria', 'playoff.tip',
+    'playoff.v', 'playoff.aria', 'playoff.tip',
     'playoff.headline.es', 'playoff.headline.obos', 'playoff.waffle.aria', 'playoff.side.es', 'playoff.side.obos',
     'playoff.how.title', 'playoff.bracket.note', 'playoff.bracket.noteOld', 'playoff.round.1', 'playoff.round.2',
     'playoff.round.3', 'playoff.round.final', 'playoff.semi', 'playoff.tie', 'playoff.leg1', 'playoff.leg2',
@@ -1773,8 +1773,8 @@ test('every relegation play-off string exists in both languages', () => {
     'playoff.next.aggLevel', 'playoff.next.aggLeads', 'playoff.next.ruleLevel',
     'playoff.next.ruleLead1', 'playoff.next.ruleLeadMany', 'playoff.next.etNote',
     'playoff.next.leg1Note', 'playoff.locked.title', 'playoff.locked.sub',
-    'playoff.next.homeTag', 'playoff.next.awayTag', 'playoff.next.verdict',
-    'playoff.next.topScores', 'playoff.spot.title', 'playoff.spot.intro', 'playoff.spot.lead',
+    'playoff.next.homeTag', 'playoff.next.awayTag',
+    'playoff.next.topScores', 'playoff.spot.title', 'playoff.spot.intro',
     'playoff.settled.badge', 'playoff.settled.headlineStayed', 'playoff.settled.headlineDown',
     'playoff.settled.agg', 'playoff.settled.penalties', 'playoff.settled.path',
   ]);
@@ -2265,7 +2265,6 @@ test('referee i18n keys exist in both English and Norwegian', () => {
     'referees.drawer.openClub', 'referees.drawer.openRef', 'referees.drawer.colDiff',
     'referees.teamCard.title', 'referees.teamRecord.title',
     'referees.teamCard.meta', 'referees.teamCard.vsAvg', 'referees.teamCard.avgShort', 'referees.teamCard.rankOf',
-    'referees.teamCard.lead.good', 'referees.teamCard.lead.bad', 'referees.teamCard.lead.neutral', 'referees.teamCard.leadOpp',
     'referees.teamCard.favourable', 'referees.teamCard.unfavourable', 'referees.teamCard.leagueAvg',
     'referees.teamCard.rowCardsFor', 'referees.teamCard.rowCardsAgainst', 'referees.teamCard.rowFoulsFor',
     'referees.teamCard.rowFoulsAgainst', 'referees.teamCard.rowFpc',
@@ -3363,21 +3362,8 @@ const answerReport = (over = {}) => ({
   ...over,
 });
 
-test('the overview answer names the favourite, the club in most danger and what the last round did', () => {
-  const now = answerReport();
-  const before = answerReport();
-  before.table[0].position_probabilities = [0.5, 0.4, 0.1, 0];
-  before.table[0].title_probability = 0.5;
-  const { main, more } = answersMod.overviewAnswer(now, before);
-  assert.match(main, /Alfa.*70.*20/);
-  assert.match(more, /Delta.*70/);
-  assert.doesNotMatch(answersMod.overviewAnswer(now).main, /20/);   // the report before the round is still on its way
-});
-
-test('a finished season is answered by its winner', () => {
+test('a finished season is answered by where the club ended', () => {
   const done = answerReport({ model: { matches_remaining: 0 } });
-  assert.match(answersMod.overviewAnswer(done).main, /Alfa.*20.*3.*Beta/);
-  assert.match(answersMod.overviewAnswer(done).more, /Delta/);
   // A club's own answer stands under its name, and says when the place took it down.
   assert.match(answersMod.clubAnswer(done.table[1], done).main, /2.*17/);
   assert.doesNotMatch(answersMod.clubAnswer(done.table[1], done).main, /Beta|down/);
@@ -3392,31 +3378,6 @@ test('a club is answered with its own race and the points it is likely to end on
   assert.match(answersMod.clubAnswer(report.table[3], report).main, /risk of relegation/);
   const gone = { ...report.table[3], position_probabilities: [0, 0, 0, 1], relegation_probability: 1 };
   assert.equal(answersMod.clubAnswer(gone, report).main, 'Going down.');   // never "relegation secured"
-});
-
-test('the matches are answered by the round on show: its odds before, its goals after', () => {
-  const game = (home, away, over) => ({ match: { round: 3, date: '2026-04-19', home, away, home_win: 0.6, draw: 0.2, away_win: 0.2, ...over }, played: over?.home_goals != null });
-  global.predictLongDate = (date) => date;   // overview.js's, in the browser
-  const open = answersMod.matchesAnswer([game('A', 'B'), game('C', 'D', { home_win: 0.36, draw: 0.28, away_win: 0.36 })]);
-  assert.match(open.main, /3/);
-  assert.match(open.more, /C–D.*A.*60/);
-  const done = answersMod.matchesAnswer([game('A', 'B', { home_goals: 5, away_goals: 1 }), game('C', 'D', { home_goals: 0, away_goals: 0 })]);
-  assert.match(done.main, /6.*2.*3/);
-  assert.match(done.more, /A–B, 5–1/);
-  assert.equal(answersMod.matchesAnswer([]), null);
-});
-
-test('eight seasons of ten leaves a tenth off each end', () => {
-  assert.deepEqual(answersMod.answerPlaces({ position_probabilities: [0.05, 0.5, 0.4, 0.05] }), [2, 3]);
-  assert.deepEqual(answersMod.answerPlaces({ position_probabilities: [1, 0, 0] }), [1, 1]);
-});
-
-test('a result is an upset, as expected or in between by the odds before it', () => {
-  const match = { home: 'Alfa', away: 'Beta', home_goals: 0, away_goals: 1 };
-  const say = (away_win) => answersMod.matchAnswer(match, true, { home_win: 0.75 - away_win, draw: 0.25, away_win }).main;
-  assert.equal(new Set([say(0.17), say(0.6), say(0.35)]).size, 3);
-  assert.match(say(0.17), /Beta.*17/);
-  assert.equal(answersMod.matchAnswer(match, true, null), null);
 });
 
 test('points needed: the chance per total, and the lowest total that is usually enough', () => {

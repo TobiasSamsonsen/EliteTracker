@@ -24,7 +24,7 @@ Redone `/sammenlign` (`?view=compare`) to match the Match View / FotMob-inspired
 ## BUILT: Favorite Club ("Din klubb") Rework (2026-12-06)
 
 Reworked how choosing and displaying a favorite club works and looks across the site (`elitetracker-favorite-club` in `localStorage`):
-- **Discovery & management:** Follow/Following SVG button on club pages (`.team-summary__fav`), "Din klubb" / "Your club" club picker in both Settings (`#settings-menu`) and mobile More sheet (`#more-sheet`), plus a compact top-bar shortcut pill (`.overview-fav-pill`) and subtle accent indicator dot on Overview's club strip.
+- **Discovery & management:** Follow/Following SVG button on club pages (`.team-summary__fav`), "Din klubb" / "Your club" club picker in both Settings (`#settings-menu`) and mobile More sheet (`#more-sheet`), and a subtle accent indicator dot on Overview's club strip.
 - **Restrained highlighting:** Shared `--fav-bg` / `--fav-border` tokens across Table, Matches (with a "Kun [Club]" / "Only [Club]" season-wide match filter toggle), Finish Grid, and Ladder — no standalone Overview card and no raw Unicode `★` clutter.
 
 ---

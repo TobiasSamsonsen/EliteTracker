@@ -1564,10 +1564,7 @@ function renderReview(report, body) {
       box.appendChild(ring);
       box.appendChild(el('span', 'review-eyebrow review-beat-2', `${ld.meta.name} · Wrapped`));
       box.appendChild(el('h2', 'review-headline review-beat-2', t('review.opener.title')));
-      box.appendChild(el('p', 'review-lead review-beat-3', t('review.opener.sub', {
-        matches: reviewFormatNum(ld.totals.matches, 0, lang),
-        goals: reviewFormatNum(ld.totals.goals, 0, lang),
-      })));
+      box.appendChild(el('p', 'review-lead review-beat-3', t('review.opener.sub')));
       const allClubs = Object.values(ld.clubs || {}).sort((a, b) => a.position - b.position);
       if (allClubs.length) {
         const parade = el('div', 'review-opener__crests review-beat-3');
