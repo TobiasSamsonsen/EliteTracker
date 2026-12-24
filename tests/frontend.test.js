@@ -3302,8 +3302,15 @@ test('Best matches: filters, the club view, marks and the summaries', () => {
   assert.equal(bins.at(-1).from, 9.5);
   assert.equal(bins.reduce((sum, b) => sum + b.n, 0), rows.length);
   const seasons = bestSeasons(rows);
-  assert.deepEqual(seasons.get(2024).eliteserien, { n: 2, great: 1 });
+  assert.deepEqual(seasons.get(2024).eliteserien, { n: 2, hits: 1 });
   assert.deepEqual(bestClubs(rows).map((c) => [c.id, c.n]), [['a', 2], ['b', 1], ['c', 1]]);
+  // Worst first: the order turns, by the club's own score too, and the summaries count the poor ones.
+  const worst = bestFilter(data, { order: 'worst' });
+  assert.deepEqual(ids(worst), ['m3', 'm2', 'm1']);
+  assert.ok(worst[0].rating < 4);
+  assert.deepEqual(ids(bestFilter(data, { order: 'worst', club: 'b', view: 'club' })), ['m3', 'm1']);
+  assert.deepEqual(bestSeasons(worst, 'worst').get(2024).eliteserien, { n: 2, hits: 1 });
+  assert.deepEqual(bestClubs(worst, 'worst').map((c) => [c.id, c.n, c.total]).sort(), [['b', 1, 2], ['c', 1, 2]]);
   assert.deepEqual(bestTags(rows[0]).map((tag) => tag.kind), ['comeback', 'moment', 'screamer', 'red', 'goals']);
 
   // The timeline: signed minutes, home positive; added time sits just past 45 or 90.
@@ -3313,9 +3320,9 @@ test('Best matches: filters, the club view, marks and the summaries', () => {
   assert.equal(goals[2].at, 91.5 / 94);
   assert.deepEqual(bestGoals(null), []);
 
-  const filter = { league: 'obosligaen', season: 2023, club: 'c', view: 'club', flags: ['derby'], shown: 50, focus: null };
+  const filter = { order: 'worst', league: 'obosligaen', season: 2023, club: 'c', view: 'club', flags: ['derby'], shown: 50, focus: null };
   const params = bestToParams(filter, new URLSearchParams('view=explore'));
-  assert.equal(params.toString(), 'view=explore&bl=obos&bs=2023&bc=c&bv=club&bf=derby');
+  assert.equal(params.toString(), 'view=explore&bo=worst&bl=obos&bs=2023&bc=c&bv=club&bf=derby');
   assert.deepEqual(bestFromParams(params), filter);
   assert.equal(bestToParams(bestFromParams(new URLSearchParams('')), new URLSearchParams('view=explore')).toString(), 'view=explore');
 
@@ -3327,6 +3334,8 @@ test('Best matches: filters, the club view, marks and the summaries', () => {
     'best.more', 'best.shown', 'best.dist.title', 'best.dist.lead', 'best.dist.aria', 'best.dist.tip',
     'best.seasons.title', 'best.seasons.lead', 'best.clubs.title', 'best.clubs.lead',
     'best.clubs.tip', 'best.clubs.none', 'best.seeAll', 'best.matchRank', 'best.timeline', 'best.halfTime',
+    'best.order.label', 'best.order.best', 'best.order.worst', 'best.heroAria.worst', 'best.dist.lead.worst', 'best.dist.aria.worst',
+    'best.seasons.lead.worst', 'best.clubs.lead.worst', 'best.clubs.tip.worst', 'best.clubs.none.worst',
   ]);
   delete globalThis.excitementRating;
   delete globalThis.excitementTier;

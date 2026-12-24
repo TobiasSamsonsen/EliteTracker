@@ -261,7 +261,7 @@ function openExplore(id, origin = null) {
    filter is set here. */
 function openBest(origin = null, { club = null, view = 'neutral', focus = null } = {}) {
   state.best = {
-    league: 'all', season: null, club: club != null ? String(club) : null, view: club != null ? view : 'neutral', flags: [],
+    order: 'best', league: 'all', season: null, club: club != null ? String(club) : null, view: club != null ? view : 'neutral', flags: [],
     shown: window.matchMedia('(max-width: 760px)').matches ? 20 : 50,
     focus: focus != null ? String(focus) : null,
   };

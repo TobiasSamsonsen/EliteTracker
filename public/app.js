@@ -1098,7 +1098,7 @@ function render() {
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
   else params.delete('viz');
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
-  if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf']) params.delete(key); // renderBest writes them
+  if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf', 'bo']) params.delete(key); // renderBest writes them
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);

@@ -1356,9 +1356,11 @@ body.has-scenario { overflow: hidden; }
 .best-axis span { flex: 1; text-align: center; white-space: nowrap; }
 .best-dist { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--rule-strong); }
 .best-dist__bar { flex: 1; border-radius: 2px 2px 0 0; background: var(--rule-strong); }
-/* Only the great matches carry the match value colours; the rest is the ground they rise from. */
-.best-dist__bar--great.is-great { background: var(--rating-great); }
-.best-dist__bar--elite.is-great { background: var(--rating-elite); }
+/* Only the matches the page counts (great, or poor when the worst come first) carry the match value
+   colours; the rest is the ground they rise from. */
+.best-dist__bar--great.is-counted { background: var(--rating-great); }
+.best-dist__bar--elite.is-counted { background: var(--rating-elite); }
+.best-dist__bar--low.is-counted { background: var(--rating-low); }
 .best-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin: -0.25rem 0 0.625rem; font-size: 0.75rem; color: var(--ink-muted); }
 .best-legend__item { display: inline-flex; align-items: center; gap: 0.375rem; }
 .best-legend__key { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; }
@@ -1385,6 +1387,7 @@ body.has-scenario { overflow: hidden; }
 .best-club__name { font-size: 0.875rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .best-club__track { height: 6px; border-radius: 3px; background: var(--panel-sunk); overflow: hidden; }
 .best-club__fill { display: block; height: 100%; border-radius: 3px; background: var(--rating-great); }
+.best-clubs--worst .best-club__fill { background: var(--rating-low); }
 .best-club__n { font-size: 0.875rem; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* The goal timeline under the best match's score. */

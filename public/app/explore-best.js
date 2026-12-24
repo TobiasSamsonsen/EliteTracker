@@ -1,9 +1,10 @@
-/* ---------- explore: best matches of all time (viz=best) --------------- */
+/* ---------- explore: best and worst matches of all time (viz=best) ----- */
 
 /* Every scored league match since 2015 (`exciting-matches.json`, best first),
    ranked by match value: the best one large, the rest as a list, and beside it
    how the values spread, which seasons and which clubs gave the most great
-   matches. Filters for league, season, club (neutral or that club's own view)
+   matches. The order turns the page round: worst first, and the summaries
+   count the poor matches instead. Filters for league, season, club (neutral or that club's own view)
    and three marks; each summary leaves its own filter out, so it shows what
    picking another value would give. The helpers above the drawing are DOM-free
    for the node suite. */
@@ -13,9 +14,11 @@ const BEST_PAGE = 50;
 const bestPage = () => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 20 : BEST_PAGE);
 const BEST_GREAT = 8; // a great match on the 1-10 scale
 const BEST_TOP = 9;
+const BEST_POOR = 4; // the other end: a poor match is under this
+const BEST_BOTTOM = 3;
 const BEST_FLAGS = ['comeback', 'red', 'derby'];
 const BEST_LEAGUE_NAMES = { eliteserien: 'Eliteserien', obosligaen: 'OBOS-ligaen' };
-const BEST_URL = { league: 'bl', season: 'bs', club: 'bc', view: 'bv', flags: 'bf' };
+const BEST_URL = { league: 'bl', season: 'bs', club: 'bc', view: 'bv', flags: 'bf', order: 'bo' };
 const BEST_LEAGUE_PARAM = { eliteserien: 'es', obosligaen: 'obos' };
 
 const bestRate = (raw) => (typeof excitementRating === 'function' ? excitementRating(raw, 'post') : Math.round(raw * 100) / 10);
@@ -25,8 +28,11 @@ const bestIsDerby = typeof isDerby === 'function'
   : (typeof require === 'function' ? require('./helpers.js').isDerby : () => false);
 const bestTier = (rating) => (typeof excitementTier === 'function' ? excitementTier(rating) : 'average');
 
+/* Whether a rating is one the summaries count: great, or poor when the worst come first. */
+const bestCounts = (rating, order) => (order === 'worst' ? rating < BEST_POOR : rating >= BEST_GREAT);
+
 function bestDefaults() {
-  return { league: 'all', season: null, club: null, view: 'neutral', flags: [], shown: bestPage(), focus: null };
+  return { order: 'best', league: 'all', season: null, club: null, view: 'neutral', flags: [], shown: bestPage(), focus: null };
 }
 
 /* The file's compact rows as objects, in its order (best first); kept per payload. */
@@ -53,7 +59,7 @@ function bestMatchesAll(data) {
   return rows;
 }
 
-/* The matches a filter keeps, best first, each with the score it ranks by
+/* The matches a filter keeps, best first (or worst first, `order`), each with the score it ranks by
    (`score`, raw) and its rating. `skip` leaves one filter out (league, season
    or club) for the summary that picks it. The club's own view ranks by that
    club's score and reads the comeback from its side. */
@@ -75,7 +81,8 @@ function bestFilter(data, filter, { skip = null } = {}) {
     if (f.flags.includes('derby') && !m.isDerby) continue;
     out.push({ ...m, score, comeback, rating: bestRate(score) });
   }
-  out.sort((a, b) => (b.score - a.score) || String(b.date).localeCompare(String(a.date)));
+  const dir = f.order === 'worst' ? -1 : 1;
+  out.sort((a, b) => dir * (b.score - a.score) || String(b.date).localeCompare(String(a.date)));
   return out;
 }
 
@@ -91,27 +98,27 @@ function bestBins(rows, lowest) {
   return bins;
 }
 
-/* Per season and league: matches and great matches (BEST_GREAT and up). */
-function bestSeasons(rows) {
+/* Per season and league: matches, and how many of them count (bestCounts). */
+function bestSeasons(rows, order = 'best') {
   const out = new Map();
   for (const row of rows) {
     if (!out.has(row.season)) out.set(row.season, {});
     const cell = out.get(row.season);
-    cell[row.league] ||= { n: 0, great: 0 };
+    cell[row.league] ||= { n: 0, hits: 0 };
     cell[row.league].n += 1;
-    if (row.rating >= BEST_GREAT) cell[row.league].great += 1;
+    if (bestCounts(row.rating, order)) cell[row.league].hits += 1;
   }
   return out;
 }
 
-/* Clubs by their count of great matches, then by share of them. */
-function bestClubs(rows) {
+/* Clubs by their count of great matches (or poor ones, `order`), then by share of them. */
+function bestClubs(rows, order = 'best') {
   const out = new Map();
   for (const row of rows) {
     for (const id of [row.home_id, row.away_id]) {
       const club = out.get(id) || { id, n: 0, total: 0 };
       club.total += 1;
-      if (row.rating >= BEST_GREAT) club.n += 1;
+      if (bestCounts(row.rating, order)) club.n += 1;
       out.set(id, club);
     }
   }
@@ -151,9 +158,10 @@ function bestGoals(goals) {
   });
 }
 
-/* The filter from the address (?bl=es&bs=2024&bc=viking&bv=club&bf=comeback,red), and back. */
+/* The filter from the address (?bo=worst&bl=es&bs=2024&bc=viking&bv=club&bf=comeback,red), and back. */
 function bestFromParams(params) {
   const f = bestDefaults();
+  if (params.get(BEST_URL.order) === 'worst') f.order = 'worst';
   const league = Object.keys(BEST_LEAGUE_PARAM).find((k) => BEST_LEAGUE_PARAM[k] === params.get(BEST_URL.league));
   if (league) f.league = league;
   const season = Number(params.get(BEST_URL.season));
@@ -165,6 +173,7 @@ function bestFromParams(params) {
 }
 function bestToParams(f, params) {
   const put = (key, value) => (value ? params.set(key, value) : params.delete(key));
+  put(BEST_URL.order, f.order === 'worst' ? 'worst' : '');
   put(BEST_URL.league, BEST_LEAGUE_PARAM[f.league] || '');
   put(BEST_URL.season, f.season != null ? String(f.season) : '');
   put(BEST_URL.club, f.club || '');
@@ -193,6 +202,8 @@ const bestName = (data, id) => {
   const raw = data.teams?.[id] || String(id);
   return typeof shortName === 'function' ? shortName(raw) : raw;
 };
+/* A text with its own wording when the worst come first (`<key>.worst`). */
+const bestText = (f, key, vars) => t(f.order === 'worst' ? `${key}.worst` : key, vars);
 const bestDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric' });
 const BEST_CHEVRON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
@@ -236,20 +247,20 @@ function drawBest(body, data) {
       const at = rows.findIndex((m) => m.match_id === String(f.focus));
       if (at >= f.shown) f.shown = Math.ceil((at + 1) / bestPage()) * bestPage();
     }
-    main.append(bestHero(rows[0], data), bestList(rows, data, f, () => drawBest(body, data)));
+    main.append(bestHero(rows[0], data, f), bestList(rows, data, f, () => drawBest(body, data)));
   } else {
     const empty = el('div', 'best-empty');
     empty.appendChild(el('p', '', t('best.empty')));
     const reset = el('button', 'best-more', t('best.reset'));
     reset.type = 'button';
     reset.dataset.bestKey = 'reset';
-    reset.addEventListener('click', () => set({ ...bestDefaults() }));
+    reset.addEventListener('click', () => set({ ...bestDefaults(), order: f.order }));
     empty.appendChild(reset);
     main.appendChild(empty);
   }
   const side = el('aside', 'best__side');
   side.setAttribute('aria-label', t('best.side'));
-  side.append(bestDistSection(data, rows), bestSeasonsSection(data, f, set), bestClubsSection(data, f, set));
+  side.append(bestDistSection(data, rows, f), bestSeasonsSection(data, f, set), bestClubsSection(data, f, set));
   layout.append(main, side);
   wrap.appendChild(layout);
   body.replaceChildren(wrap);
@@ -266,6 +277,19 @@ function drawBest(body, data) {
 
 function bestBar(data, f, set) {
   const bar = el('div', 'best__bar');
+
+  const order = el('div', 'switch best__order');
+  order.setAttribute('role', 'group');
+  order.setAttribute('aria-label', t('best.order.label'));
+  for (const value of ['best', 'worst']) {
+    const btn = el('button', '', t(`best.order.${value}`));
+    btn.type = 'button';
+    btn.dataset.bestKey = `order-${value}`;
+    btn.setAttribute('aria-pressed', String(f.order === value));
+    btn.addEventListener('click', () => { if (f.order !== value) set({ order: value }); });
+    order.appendChild(btn);
+  }
+  bar.appendChild(order);
 
   const league = el('div', 'switch best__league');
   league.setAttribute('role', 'group');
@@ -351,12 +375,12 @@ function bestTeam(data, id, away, cls) {
   return side;
 }
 
-function bestHero(m, data) {
+function bestHero(m, data, f) {
   const hero = el('button', 'best-hero');
   hero.type = 'button';
   hero.dataset.bestKey = 'hero';
   hero.dataset.match = m.match_id;
-  hero.setAttribute('aria-label', t('best.heroAria', {
+  hero.setAttribute('aria-label', bestText(f, 'best.heroAria', {
     home: bestName(data, m.home_id), away: bestName(data, m.away_id), score: `${m.hg}–${m.ag}`, n: m.rating.toFixed(1),
   }));
 
@@ -482,19 +506,20 @@ function bestSection(title, lead) {
   return section;
 }
 
-function bestDistSection(data, rows) {
-  const top = rows.filter((m) => m.rating >= BEST_TOP).length;
-  const section = bestSection(t('best.dist.title'), t('best.dist.lead', { n: num(top) }));
+function bestDistSection(data, rows, f) {
+  const worst = f.order === 'worst';
+  const top = rows.filter((m) => (worst ? m.rating < BEST_BOTTOM : m.rating >= BEST_TOP)).length;
+  const section = bestSection(t('best.dist.title'), bestText(f, 'best.dist.lead', { n: num(top) }));
   const lowest = Math.min(...bestMatchesAll(data).map((m) => bestRate(m.raw)));
   const bins = bestBins(rows, lowest);
   const max = Math.max(1, ...bins.map((b) => b.n));
   const chart = el('div', 'best-dist');
   chart.setAttribute('role', 'img');
-  chart.setAttribute('aria-label', t('best.dist.aria', { n: num(rows.length), top: num(top) }));
+  chart.setAttribute('aria-label', bestText(f, 'best.dist.aria', { n: num(rows.length), top: num(top) }));
   const axis = el('div', 'best-axis');
   axis.setAttribute('aria-hidden', 'true');
   for (const bin of bins) {
-    const bar = el('span', `best-dist__bar best-dist__bar--${bestTier(bin.from)}${bin.from >= BEST_GREAT ? ' is-great' : ''}`);
+    const bar = el('span', `best-dist__bar best-dist__bar--${bestTier(bin.from)}${bestCounts(bin.from, f.order) ? ' is-counted' : ''}`);
     bar.style.height = `${bin.n ? Math.max(2, (bin.n / max) * 100) : 0}%`;
     const upper = bin.from >= 9.5 ? '10.0' : (bin.from + 0.4).toFixed(1);
     bar.title = t('best.dist.tip', { a: bin.from.toFixed(1), b: upper, n: num(bin.n) });
@@ -506,12 +531,12 @@ function bestDistSection(data, rows) {
 }
 
 function bestSeasonsSection(data, f, set) {
-  const section = bestSection(t('best.seasons.title'), t('best.seasons.lead'));
+  const section = bestSection(t('best.seasons.title'), bestText(f, 'best.seasons.lead'));
   const rows = bestFilter(data, f, { skip: 'season' });
-  const bySeason = bestSeasons(rows);
+  const bySeason = bestSeasons(rows, f.order);
   const seasons = [...new Set(data.matches.map((m) => Number(m[2])))].sort((a, b) => a - b);
   const leagues = f.league === 'all' ? ['eliteserien', 'obosligaen'] : [f.league];
-  const share = (cell) => (cell && cell.n ? cell.great / cell.n : null);
+  const share = (cell) => (cell && cell.n ? cell.hits / cell.n : null);
   const max = Math.max(0.05, ...seasons.flatMap((s) => leagues.map((l) => share(bySeason.get(s)?.[l]) || 0)));
 
   if (leagues.length > 1) {
@@ -540,7 +565,7 @@ function bestSeasonsSection(data, f, set) {
       const bar = el('span', `best-seasons__bar best-seasons__bar--${l}`);
       bar.style.height = `${s ? (s / max) * 100 : 0}%`;
       col.appendChild(bar);
-      parts.push(`${BEST_LEAGUE_NAMES[l]} ${s != null ? `${num(s * 100, 1)} %` : '–'}${cell ? ` (${num(cell.great)}/${num(cell.n)})` : ''}`);
+      parts.push(`${BEST_LEAGUE_NAMES[l]} ${s != null ? `${num(s * 100, 1)} %` : '–'}${cell ? ` (${num(cell.hits)}/${num(cell.n)})` : ''}`);
     }
     const label = t('best.seasons.tip', { season, parts: parts.join(', ') });
     col.setAttribute('aria-label', label);
@@ -554,13 +579,13 @@ function bestSeasonsSection(data, f, set) {
 }
 
 function bestClubsSection(data, f, set) {
-  const section = bestSection(t('best.clubs.title'), t('best.clubs.lead'));
-  const clubs = bestClubs(bestFilter(data, f, { skip: 'club' })).slice(0, 8);
+  const section = bestSection(t('best.clubs.title'), bestText(f, 'best.clubs.lead'));
+  const clubs = bestClubs(bestFilter(data, f, { skip: 'club' }), f.order).slice(0, 8);
   if (!clubs.length) {
-    section.appendChild(el('p', 'best-sec__lead', t('best.clubs.none')));
+    section.appendChild(el('p', 'best-sec__lead', bestText(f, 'best.clubs.none')));
     return section;
   }
-  const list = el('ol', 'best-clubs');
+  const list = el('ol', `best-clubs${f.order === 'worst' ? ' best-clubs--worst' : ''}`);
   const top = clubs[0].n;
   clubs.forEach((club, i) => {
     const li = el('li', '');
@@ -569,7 +594,7 @@ function bestClubsSection(data, f, set) {
     btn.dataset.bestKey = `club-${club.id}`;
     btn.setAttribute('aria-pressed', String(String(f.club) === club.id));
     const name = bestName(data, club.id);
-    btn.title = t('best.clubs.tip', { n: num(club.n), total: num(club.total) });
+    btn.title = bestText(f, 'best.clubs.tip', { n: num(club.n), total: num(club.total) });
     btn.setAttribute('aria-label', `${name}: ${btn.title}`);
     const track = el('span', 'best-club__track');
     const fill = el('i', 'best-club__fill');

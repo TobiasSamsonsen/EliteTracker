@@ -5554,7 +5554,7 @@ Asked whether the referee view should show rating change against the expected ra
 
 The biggest last-round deciders hardly move at any of these: a swing of 0.30 is already full tension, and theirs is 0.3-0.4 (Aalesund 4-3 Strømsgodset 2017 stays 9.9, the fictional derby with the loser relegated 10.0).
 
-**Scale.** Refit by the same rule, for the slightly lower median: post med 0.245, t10 0.792 (a 3.9); pre med 0.269, a 5.6 (t10 0.924); floors as they were. 8+ 759 / 642, 9+ 132 / 158, no 10.0. To be checked with `excitement_scale.py` on reports rebuilt with the new weight.
+**Scale.** Refit by the same rule, for the slightly lower median: post med 0.245, t10 0.792 (a 3.9); pre med 0.269, a 5.6 (t10 0.924); floors as they were. 8+ 759 / 642, 9+ 132 / 158, no 10.0. Checked with `excitement_scale.py` on the reports rebuilt with the new weight: the same constants and counts.
 
 ## Match value: 10.0 set by a fictional match again (2026-12-24): display only, no version
 
