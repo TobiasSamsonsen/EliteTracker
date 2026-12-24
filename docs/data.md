@@ -32,7 +32,7 @@
 | `raw/fotmob_match_cards.json` | card events `[minute, side, type]` (side 0 is home, from fotmob's `isHome`) for Eliteserien 2015-2019 and late 2026 and OBOS-ligaen 2015-2026; `none` lists matches with no event data. Research only | `experiments/improvements/fetch_red_cards.py` (manual, opt-in polite backfill), November 2026 |
 | `market_values.json` | Transfermarkt squad value per club-season | `research market-values`, once a year |
 | `odds_closing.json`, `odds_closing_prices.json`, `odds_closing_books.json` (the book each price came from) | football-data.co.uk closing odds, the benchmark | `research odds --refresh` |
-| `odds_norsktipping.json` | Norsk Tipping's 1X2 prices (home/draw/away) for 119 Eliteserien matches (100 of 2024, 20 of 2026; one 2024 page had none), read from FotMob's match pages; measurement only: the model view's betting fact at Norsk Tipping's prices (`research.calibration_payload`) and `experiments/improvements/norsk_tipping.py` | by hand in the browser, 22 November 2026; not refreshed |
+| `odds_norsktipping.json` | Norsk Tipping's 1X2 prices before kick-off (`match id -> [home, draw, away]`), as FotMob shows them on the match page: 119 Eliteserien matches (99 of 2024, 20 of 2026), then every match of both divisions played since the refresh logs them. Measurement only, the model never reads it: `research norsk-tipping` (the model against them), the model view's betting fact (`research.calibration_payload`) and `experiments/improvements/norsk_tipping.py` | the 119 by hand in the browser, 22 November 2026; then `refresh` (`fotmob.update_match_odds`: one request a match once it is played, kept only when it is Norsk Tipping's and FotMob has settled it on our result; asked again on later runs until 3 days after kick-off) |
 | `model_versions.json` | the model-accuracy view's history of versions | `experiments/improvements/version_history.py combine` |
 | `raw/` | raw source payloads and the football-data CSV | the fetchers |
 
@@ -84,6 +84,11 @@ onto paid APIs and break the site. So:
   kick-off (inside `FOTMOB_XI_BEFORE`), once a match; a failed fetch is skipped. PitchAPI confirmed only four
   of eight XIs before round 30's kick-off in 2026. It is the same data the model already reads from PitchAPI,
   from another provider, so it takes no version bump (AGENTS.md, Model Versioning).
+  Norsk Tipping's odds before kick-off (`fotmob.update_match_odds`), asked for in December 2026, are the fifth:
+  one small request (3.5 kB, `api/data/matchOdds`, the address the match page loads them from) per played match
+  of either division, about 1 s apart, asked again on later runs only while FotMob has not settled the odds and
+  at most 3 days after kick-off; a 401, 403 or 429, or another bookmaker's odds, ends the round. They are not in
+  the match page's own data, and PitchAPI has none.
   OBOS-ligaen's results (fotmob alone) are asked for at fixed minutes after kick-off: +114, +117, +120 and +130,
   then once an hour (`refresh.OBOS_PROBES`), one league page each, however many matches share the kick-off and
   however often the Eliteserien polling runs: at most four pages in a kick-off's full-time window.

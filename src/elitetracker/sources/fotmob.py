@@ -881,3 +881,84 @@ def update_match_events(matches: list, path: Path = MATCH_EVENTS_PATH, *, now: d
     if changed:
         save_match_events(data, path)
     return added
+
+
+# -- Norsk Tipping's odds before kick-off (measurement only) -------------------
+# The 1X2 prices under the score on fotmob's match page stay there after full
+# time as they stood before kick-off. The page loads them on its own (they are
+# not in __NEXT_DATA__), with the country in the address: one small request a match.
+NORSK_TIPPING_KEY = "Norsk Tipping_norway"
+ODDS_GIVE_UP = timedelta(days=3)  # after kick-off: a match still without settled odds is left out
+
+
+class OddsRefused(FetchError):
+    """Not Norsk Tipping's odds, or no access: asking for the next match would go the same way."""
+
+
+def fetch_match_odds(match_id: str) -> dict[str, Any]:
+    """One match's Norsk Tipping odds as the match page loads them (3.5 kB of JSON)."""
+    url = (f"https://www.fotmob.com/api/data/matchOdds?matchId={match_id}&ccode3=NOR"
+           f"&bettingProvider={NORSK_TIPPING_KEY.replace(' ', '%20')}")
+    try:
+        data = json.loads(_download(url))
+    except json.JSONDecodeError as exc:
+        raise FetchError(f"{url}: not JSON ({exc})") from exc
+    except FetchError as exc:
+        if any(f"HTTP {code}" in str(exc) for code in (401, 403, 429)):
+            raise OddsRefused(str(exc)) from exc
+        raise
+    return data if isinstance(data, dict) else {}
+
+
+def parse_match_odds(data: dict[str, Any], home_goals: int, away_goals: int) -> list[float] | None:
+    """Norsk Tipping's decimal prices `[home, draw, away]` of a finished match, or None while fotmob
+    has not settled them on this result: until then the prices may be the live ones. Raises
+    OddsRefused on another bookmaker's odds."""
+    if data.get("persistentKey") != NORSK_TIPPING_KEY:
+        raise OddsRefused(f"odds from {data.get('persistentKey')!r}, not Norsk Tipping")
+    market = (data.get("odds") or {}).get("resolvedOddsMarket") or {}
+    winner = 0 if home_goals > away_goals else 1 if home_goals == away_goals else 2
+    if data.get("ongoing") or market.get("resolvedWinnerIndex") != winner:
+        return None
+    try:
+        prices = {pick["team"]: float(str(pick["oddsDecimal"]).replace(",", ".")) for pick in market["selections"]}
+        out = [prices[side] for side in "HDA"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return out if all(price > 1.0 for price in out) else None
+
+
+def update_match_odds(matches: list, path: Path, *, now: datetime | None = None, fetch=None,
+                      delay: float = 1.0) -> int:
+    """Norsk Tipping's odds before kick-off for each newly played match (`odds_norsktipping.json`:
+    match id -> [home, draw, away]), to measure the model against; the model never reads them. One
+    request a match once it is played; one fotmob has not settled yet is asked again on the next run,
+    until ODDS_GIVE_UP after kick-off. A refusal, or another bookmaker's odds, ends the round. Never
+    raises on a fetch error; returns the matches added."""
+    now = now or datetime.now(timezone.utc)
+    fetch = fetch or fetch_match_odds
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    todo = [m for m in matches if m.played and m.match_id not in data
+            and (kickoff := _kickoff(m)) is not None and now - kickoff <= ODDS_GIVE_UP]
+    added = 0
+    for n, match in enumerate(todo):
+        if n and delay:
+            time.sleep(delay)
+        try:
+            prices = parse_match_odds(fetch(match.match_id), match.home_goals, match.away_goals)
+        except OddsRefused as exc:
+            print(f"  Norsk Tipping odds stopped at {match.match_id}: {exc}")
+            break
+        except FetchError as exc:
+            print(f"  Norsk Tipping odds for {match.match_id} skipped: {exc}")
+            continue
+        if prices is None:
+            print(f"  Norsk Tipping odds for {match.match_id}: not settled on fotmob yet")
+            continue
+        data[match.match_id] = prices
+        added += 1
+    if added:
+        temp = path.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(data, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+        os.replace(temp, path)
+    return added

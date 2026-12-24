@@ -6,6 +6,7 @@ pulls a candidate model would need (closing odds, fotmob xG).
     python -m elitetracker.research referees --seasons 2020-2026  # fotmob referees, cards, fouls -> data/referees.json (manual backfill)
     python -m elitetracker.research xg-obos                  # sofascore xG for OBOS-ligaen (2023+)
     python -m elitetracker.research run --score-from 2019    # Elo, the shipped blend and the market, paired
+    python -m elitetracker.research norsk-tipping            # the model against Norsk Tipping's logged odds
     python -m elitetracker.research market-values --season 2027 [--dry-run]  # Transfermarkt squad values
 
 The 2026-09 candidates (Dixon-Coles, pi-ratings, an Elo/DC blend, xG-informed
@@ -461,7 +462,43 @@ def market_comparison(score_from: int) -> int:
     return 0
 
 
+def cmd_norsk_tipping(args: argparse.Namespace) -> int:
+    """The model against Norsk Tipping's odds before kick-off (`odds_norsktipping.json`, logged by the
+    refresh), per division, and the value test's bets at those prices. Twice: today's model replayed
+    walk-forward, and the odds the site had published at kick-off (`predict/locked_odds.json`), the
+    record no later refit can touch."""
+    slices = load_slices()
+    seeds = {team_id: seed.rating for team_id, seed in seed_ratings().items()}
+    prices = benchmark.load_norsk_tipping()
+    _, replayed = shipped_cards(slices, seeds, score_from_season=args.score_from, shots=shot_table(),
+                                values=market_values(), stakes=prediction_shifts(), playoffs=playoff_played(),
+                                reds=red_table(), threat=threat_table())
+    locked = json.loads(LOCKED_ODDS_PATH.read_text(encoding="utf-8")) if LOCKED_ODDS_PATH.exists() else {}
+    fair = {mid: benchmark.devig(price, "power") for mid, price in prices.items()}
+    for league in ("eliteserien", "obosligaen"):
+        matches = sorted((m for s in slices if s.league == league and s.season >= args.score_from for m in s.matches
+                          if m.played and m.match_id in prices), key=lambda m: (m.date, m.match_id))
+        order = [m.match_id for m in matches]
+        published = benchmark.benchmark_card({mid: (o["h"], o["d"], o["a"]) for mid, o in locked.items()}, matches,
+                                             name="published at kick-off")
+        for card in (restrict(replayed, set(order), "today's model, replayed"), published):
+            if not card.matches:
+                print(f"{league}, {card.name}: no matches with Norsk Tipping's odds yet")
+                continue
+            book = restrict(benchmark.benchmark_card(fair, matches), set(card.losses), "Norsk Tipping")
+            _, gap, t = paired(card, book)
+            bets = benchmark.kelly(card, prices, order, min_edge=MIN_EDGE)
+            print(f"{league}, {card.name}: {card.matches} matches, log loss {card.log_loss:.4f} against "
+                  f"Norsk Tipping's {book.log_loss:.4f} ({gap:+.4f}, t {t:+.2f})")
+            if bets["bets"]:
+                print(f"  bets with an edge of {MIN_EDGE:.0%} or more: {bets['bets']}, {bets['hit_rate']:.0%} won, "
+                      f"flat {bets['flat_roi']:+.1%}, quarter Kelly {bets['roi']:+.1%} on stakes, "
+                      f"bankroll x{bets['bankroll']:.2f}")
+    return 0
+
+
 VERSIONS_PATH = Path("data/model_versions.json")
+LOCKED_ODDS_PATH = Path("data/predict/locked_odds.json")
 # The calibration view's betting: from 2021, the first season with a year of
 # xG behind the ratings, and edges split at 15 % (PROJECT_STATUS.md, 1.13).
 BETTING_FROM = 2021
@@ -757,6 +794,8 @@ def main(argv: list[str] | None = None) -> int:
     playoffs.add_argument("--delay", type=float, default=4.0); playoffs.add_argument("--refresh", action="store_true")
     playoffs.set_defaults(func=cmd_playoffs)
     run = sub.add_parser("run"); run.add_argument("--score-from", type=int, default=2022); run.set_defaults(func=cmd_run)
+    nt = sub.add_parser("norsk-tipping", help="the model against Norsk Tipping's logged odds")
+    nt.add_argument("--score-from", type=int, default=BETTING_FROM); nt.set_defaults(func=cmd_norsk_tipping)
     values = sub.add_parser("market-values"); values.add_argument("--season", required=True, help="YYYY or YYYY-YYYY")
     values.add_argument("--dry-run", action="store_true"); values.set_defaults(func=cmd_market_values)
     pa = sub.add_parser("pitchapi"); pa.add_argument("--seasons", default="2025-2026")

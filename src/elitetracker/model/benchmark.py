@@ -43,8 +43,8 @@ ODDS_PATH = Path("data/odds_closing.json")
 PRICES_PATH = Path("data/odds_closing_prices.json")
 # Which book each of those prices came from ("PSC" Pinnacle, "AvgC" market average, "B365C" Bet365).
 BOOKS_PATH = Path("data/odds_closing_books.json")
-# Norsk Tipping's 1X2 prices (decimal, home/draw/away) for a sample of
-# Eliteserien matches, read by hand from FotMob's match pages (docs/data.md).
+# Norsk Tipping's 1X2 prices before kick-off (decimal, home/draw/away) from FotMob: 119
+# Eliteserien matches read by hand, then every match the refresh sees played (docs/data.md).
 NORSK_TIPPING_PATH = Path("data/odds_norsktipping.json")
 DEVIG_METHODS = ("proportional", "power", "shin")
 

@@ -63,7 +63,8 @@ jobs:
           # changes nothing else, and their "checked" stamps must land or every run asks FotMob again.
           # lineups_confirmed.json: the XIs named before kick-off, which reprice those fixtures (v9.0).
           # raw/nifs_crowds.json: the current season's attendance for the excitement crowd part.
-          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/raw/nifs_crowds.json"
+          # odds_norsktipping.json: Norsk Tipping's odds before kick-off of each newly played match.
+          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json"
           push() {
             if git diff --quiet -- $FILES; then
               echo "No match-data changes; nothing to commit."

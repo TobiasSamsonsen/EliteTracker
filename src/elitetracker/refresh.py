@@ -37,6 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from elitetracker.model.benchmark import NORSK_TIPPING_PATH
 from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_matches
 from elitetracker.normalize.matches import Match, NormalizationError, dump
 from elitetracker.pipeline import (
@@ -46,7 +47,7 @@ from elitetracker.pipeline import (
 from elitetracker.sources import nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
-    SQUADS_PATH, fetch_match_payload, parse_match_xi, update_squads, update_upcoming_referees, update_xg,
+    SQUADS_PATH, fetch_match_payload, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -601,6 +602,13 @@ def main(argv: list[str] | None = None) -> int:
     # Each Eliteserien club's squad and injuries from its fotmob team page, at most once a day a club
     # (display only: the squad tab). Asked for in December 2026; see docs/data.md, scraping rules.
     update_squads(eliteserien_matches, args.root.parent / SQUADS_PATH.name)
+    # Norsk Tipping's odds before kick-off for every newly played match of both divisions, from fotmob: one
+    # request a match (measurement only, the model never reads them). Asked for in December 2026.
+    played_now = [m for slug in LEAGUES if (args.root / f"{slug}_{season}_matches.json").exists()
+                  for m in load_matches(args.root / f"{slug}_{season}_matches.json")]
+    nt_odds = update_match_odds(played_now, args.root.parent / NORSK_TIPPING_PATH.name)
+    if nt_odds:
+        print(f"Norsk Tipping odds: {nt_odds} new match(es) recorded")
     if _in_ci() and not args.obos_xg:
         # Sofascore refuses GitHub's runner ranges outright, so a scheduled run
         # would ask, be told no, and ask again in half an hour -- 48 pointless

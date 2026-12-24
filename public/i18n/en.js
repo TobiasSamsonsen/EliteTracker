@@ -557,7 +557,7 @@ const translationsEn = {
   'calib.fact.kellyText': 'Quarter Kelly on every edge of {min} or more at the closing price, xG seasons from {from} ({bets} bets): {roi} on stakes, bankroll {end}, worst fall {drawdown}.',
   'calib.fact.kellyBands': ' Per unit, edges of {min}–15 %: {small}; over 15 %: {large}.',
   'calib.fact.nt': 'At Norsk Tipping’s prices',
-  'calib.fact.ntText': 'Margin {margin} against Pinnacle’s {pinnacle} ({n} matches, 2024), mostly on outsiders. The same bets at its prices ({bets}): {roi} on stakes, bankroll {end}.',
+  'calib.fact.ntText': 'Margin {margin} against Pinnacle’s {pinnacle} ({n} matches), mostly on outsiders. The same bets at its prices ({bets}): {roi} on stakes, bankroll {end}.',
   'accuracy.division': 'Division for the table before the season',
   'accuracy.versions': 'Over the model versions',
   'accuracy.versionsLead': 'Each version replayed with its own code on the xG seasons: how much its odds beat guessing from base rates, and how close they came to the bookmakers.',

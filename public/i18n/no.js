@@ -555,7 +555,7 @@ const translationsNo = {
   'calib.fact.kellyText': 'Kvart Kelly på hver fordel på minst {min} mot sluttoddsen, xG-sesongene fra {from} ({bets} spill): {roi} på innsatsen, kassen {end}, verste fall {drawdown}.',
   'calib.fact.kellyBands': ' Per enhet, fordeler på {min}–15 %: {small}; over 15 %: {large}.',
   'calib.fact.nt': 'Med Norsk Tippings odds',
-  'calib.fact.ntText': 'Margin {margin} mot Pinnacles {pinnacle} ({n} kamper, 2024), mest på de minst sannsynlige utfallene. Samme spill med deres odds ({bets}): {roi} på innsatsen, kassen {end}.',
+  'calib.fact.ntText': 'Margin {margin} mot Pinnacles {pinnacle} ({n} kamper), mest på de minst sannsynlige utfallene. Samme spill med deres odds ({bets}): {roi} på innsatsen, kassen {end}.',
   'accuracy.division': 'Divisjon for tabellen før sesongen',
   'accuracy.versions': 'Gjennom modellversjonene',
   'accuracy.versionsLead': 'Hver versjon kjørt på nytt med sin egen kode på xG-sesongene: hvor mye bedre oddsen var enn å gjette ut fra grunnratene, og hvor nær bookmakerne den kom.',

@@ -5732,3 +5732,20 @@ Two-goal margins help at every strength from 70' on; three-goal margins and from
 is worse for every three-goal or 60' cell. The walk-forward picks drift to full strength (1.0) as the
 seasons add up, and the gain lives in 2020-2022: the second half is flat or positive in every family.
 Strict and relaxed fail; not shipped. The parsed field the pipeline would need is not worth building on this.
+
+
+## Norsk Tipping's odds logged after every match (2026-12-24): measurement only, no version
+
+The owner's ask: a record of how the model does against odds that can actually be bet at. `refresh` now logs
+Norsk Tipping's 1X2 prices before kick-off for every newly played match of both divisions into
+`data/odds_norsktipping.json` (`fotmob.update_match_odds`, rules in docs/data.md). They come from
+`api/data/matchOdds`, which the match page loads on its own; the page's `__NEXT_DATA__` has no odds. Checked:
+the address gives the hand-read price of 2024's 4385398 (1.67 / 3.95 / 4.60) and what the page shows for
+Bodø/Glimt - Vålerenga (1.13 / 9.00 / 13.50), and it has OBOS-ligaen. A price is kept only when the answer
+names Norsk Tipping and FotMob has settled the market on our result, so live odds are never logged. Not checked:
+how FotMob answers a GitHub runner outside Norway (the country is in the address); a refusal there prints
+"Norsk Tipping odds stopped" in the refresh log and leaves a gap, which a local `refresh` within 3 days fills.
+
+`python -m elitetracker.research norsk-tipping` reads it back: log loss against Norsk Tipping and the value
+test's bets at the real prices, for today's model replayed and for the odds published at kick-off
+(`predict/locked_odds.json`).
