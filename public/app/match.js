@@ -1537,8 +1537,8 @@ function renderMatchView() {
       drawBody();
     };
     side.append(...[
-      hasStakes ? stakesCard : null,
       excitementCard,
+      hasStakes ? stakesCard : null,
       whoCard,
       compareAside ? compareCard : null,
       matchH2hCard(match),

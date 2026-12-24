@@ -11,7 +11,7 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 /* In one column the cards run as one list, keep going last. */
 @media (max-width: 959px) {
   .match-main, .match-side { display: contents; }
-  .match-stakes-card--active { order: -1; }
+  .match-exc, .match-stakes-card--active { order: -1; }
   .match-links-card { order: 1; }
 }
 @media (min-width: 960px) {
