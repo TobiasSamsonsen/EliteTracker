@@ -144,10 +144,13 @@ function divisionOnDay(report, day) {
 }
 
 /* The current week's eve, asked for ahead, so the matches view has it when
-   it opens. */
+   it opens; behind what the page in view is still waiting for. */
 function prefetchWeekEve(report) {
   const { timeline, weeks, byWeek, current } = matchesTimeline(report);
-  if (timeline.length) weekEve(report, byWeek.get(weeks[current]));
+  if (!timeline.length) return;
+  const ask = () => weekEve(report, byWeek.get(weeks[current]));
+  if (state.activeView === 'matches' || !window.requestIdleCallback) ask();
+  else requestIdleCallback(ask);
 }
 
 /* Match of the Week V2 helpers: tone-weighted stakes (with six-pointer bonus

@@ -2385,6 +2385,24 @@ test('no script calls into one that may not be loaded', () => {
   }
 });
 
+/* dateText writes the names itself, since the browser's formatter is slow to make: the same words as it. */
+test('dates read as Intl writes them', () => {
+  const was = i18n.getLang();
+  for (const [lang, locale] of [['no', 'nb-NO'], ['en', 'en-GB']]) {
+    i18n.setLang(lang);
+    for (const weekday of [undefined, 'short', 'long']) for (const day of [undefined, 'numeric']) for (const month of ['short', 'long']) for (const year of [undefined, 'numeric']) {
+      if (weekday && !day) continue;
+      const options = { weekday, day, month, year, timeZone: 'UTC' };
+      const format = new Intl.DateTimeFormat(locale, options);
+      for (let n = 0; n < 366; n += 1) {
+        const date = new Date(Date.UTC(2028, 0, 1 + n, 12));
+        assert.equal(helpers.dateText(date, options), format.format(date), `${locale} ${JSON.stringify(options)}`);
+      }
+    }
+  }
+  i18n.setLang(was);
+});
+
 /* A view shows a word's key when its set is missing: every key written out in a file is in the page's own
    words or in a set the view brings. */
 test('each view brings the words it uses', () => {

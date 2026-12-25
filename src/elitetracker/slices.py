@@ -12,6 +12,7 @@ reads both alike, and the whole files stay for the tools that go through all of 
     club/<club id>.json         a club's rows of exciting-matches and performance (its History tab)
     h2h/<club id>.json          a club's meetings with every other (h2h)
     careers-recent.json         every club's rating since the current season began (careers)
+    next-<season>.json          the next season's top division: its table and league (report-<season>)
 
 `split_report` is the same idea for the season report, done where the reports are written
 (build_site._build_view): what only a few tools read goes to more/<report name>.
@@ -28,6 +29,9 @@ from typing import Any
 # What-if's re-rating and the season so far by club: two thirds of a report, read by What if, the scenario
 # popup and a few fallbacks (reportMore in shared.js).
 REPORT_MORE = ("rerate", "history")
+
+# What the Overview's card on the next season reads of that season's report: a tenth of it.
+_NEXT = ("league", "model", "table", "results")
 
 _SEASON = re.compile(r"-(\d{4})\.json$")
 
@@ -111,6 +115,9 @@ def slice_payload(name: str, whole: Callable[[str], Any]) -> Any | None:
     if name == "careers-recent.json":
         careers, report = whole("careers.json"), whole("report.json")
         return _recent_careers(careers, _season_start(report)) if careers and report else None
+    if found := re.fullmatch(r"next-(\d{4})\.json", name):
+        division = (whole(f"report-{found[1]}.json") or {}).get("eliteserien")
+        return {"eliteserien": {key: division[key] for key in _NEXT if key in division}} if division else None
     if found := re.fullmatch(r"styles-(\d{4})\.json", name):
         extras = whole(f"match-extras-{found[1]}.json")
         return _styles(extras) if extras else None
@@ -135,6 +142,10 @@ def slice_names(data: Path, whole: Callable[[str], Any]) -> Iterator[str]:
     """Every slice the files in `data` have something for."""
     if (data / "careers.json").exists() and (data / "report.json").exists():
         yield "careers-recent.json"
+    league = ((whole("report.json") or {}).get("eliteserien") or {}).get("league") or {}
+    for season in league.get("seasons") or []:
+        if int(season) > int(league["season"]) and (data / f"report-{season}.json").exists():
+            yield f"next-{season}.json"
     seasons = {int(found[1]) for prefix in ("match-extras", "lineups") for path in data.glob(f"{prefix}-????.json") if (found := _SEASON.search(path.name))}
     for season in sorted(seasons):
         extras, lineups = whole(f"match-extras-{season}.json"), whole(f"lineups-{season}.json")

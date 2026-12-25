@@ -191,12 +191,33 @@ function clubSlug(name) {
     .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
-/* A date in the reader's language. The formatter is kept: making one costs more than using it a hundred times. */
-const dateFormats = new Map();
-function dateText(date, options) {
-  const key = localeDate() + JSON.stringify(options);
-  if (!dateFormats.has(key)) dateFormats.set(key, new Intl.DateTimeFormat(localeDate(), options));
-  return dateFormats.get(key).format(date);
+/* A date in the reader's language, as Intl.DateTimeFormat writes it (frontend.test.js holds the two together):
+   the browser's formatter takes longer to make than the rest of a view's first draw takes to run. */
+const DATE_NAMES = {
+  no: {
+    long: ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'],
+    short: ['jan.', 'feb.', 'mars', 'apr.', 'mai', 'juni', 'juli', 'aug.', 'sep.', 'okt.', 'nov.', 'des.'],
+    days: ['søndag', 'mandag', 'tirsdag', 'onsdag', 'torsdag', 'fredag', 'lørdag'],
+  },
+  en: {
+    long: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    short: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'],
+    days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  },
+};
+function dateText(date, { weekday, day, month, year, timeZone }) {
+  const english = getLang() === 'en';
+  const names = DATE_NAMES[english ? 'en' : 'no'];
+  const at = (part) => date[`get${timeZone === 'UTC' ? 'UTC' : ''}${part}`]();
+  const name = weekday && names.days[at('Day')];
+  const parts = [
+    name && (weekday === 'short' ? `${name.slice(0, 3)}${english ? '' : '.'}` : name) + (english && year ? ',' : ''),
+    day && `${at('Date')}${english ? '' : '.'}`,
+    // Alone, a short Norwegian month is three letters without a dot.
+    day || year || english || month === 'long' ? names[month][at('Month')] : names[month][at('Month')].slice(0, 3),
+    year && at('FullYear'),
+  ];
+  return parts.filter(Boolean).join(' ');
 }
 
 /* This page's address with another query (none leaves no bare "?"). */
@@ -598,7 +619,7 @@ if (typeof module !== 'undefined') {
     holdRows, holdPlace, holdSpot,
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,
     esc, bandFor, bandName, bandEdgeName, shortBandLabel,
-    clubSlug, pageKeyOf, historyDepth, goBackOr,
+    dateText, clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,
     RIVALRY, rivalry, isDerby, isPreseason, cacheSet,

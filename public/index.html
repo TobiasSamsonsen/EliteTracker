@@ -47,7 +47,7 @@
 <!-- Archivo is served from here (styles.css @font-face) rather than Google
      Fonts: one origin, no render-blocking third-party stylesheet. -->
 <!-- boot() renders on the report: it starts with the CSS. careers.json, which fills in club history
-     after that, waits for the scripts, so it does not hold the first paint back on a slow line. -->
+     after that, waits for the scripts: it would hold the page back on a slow line. -->
 <link rel="preload" href="/data/report.json" as="fetch" crossorigin fetchpriority="low">
 <script>
   /* Resolve the theme before the stylesheet applies, so a dark choice never flashes light. */
@@ -108,6 +108,9 @@
       hint.as = /\.css$/.test(hint.href) ? 'style' : 'script';
       document.head.appendChild(hint);
     });
+    /* The season's ratings, which these views draw with (boot in app.js). */
+    if (/^(overview|table|matches|match)$/.test(key)) document.head.appendChild(Object.assign(document.createElement('link'),
+      { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/careers-recent.json' }));
     return key;
   })();
 </script>

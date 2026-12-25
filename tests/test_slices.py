@@ -21,7 +21,8 @@ FILES = {
     "h2h.json": {"names": ["Viking", "Brann", "Molde"], "matches": {"brann\tviking": [["2025-05-01"]], "brann\tmolde": [["2026-05-01"]]}},
     "careers.json": {"model": "v9", "teams": [{"team_id": "viking", "team": "Viking", "current_rating": 1500, "seasons": [{}],
                                               "points": [["2025-04-01", 1400], ["2025-10-01", 1450], ["2026-03-14", 1460], ["2026-05-01", 1500]]}]},
-    "report.json": {"eliteserien": {"league": {"season": 2026, "matchdays": [{"date": "2026-03-14"}]}}},
+    "report-2027.json": {"eliteserien": {"league": {"season": 2027}, "table": [1], "fixtures": [2]}, "obosligaen": {"table": []}},
+    "report.json": {"eliteserien": {"league": {"season": 2026, "seasons": [2027, 2026, 2025], "matchdays": [{"date": "2026-03-14"}]}}},
 }
 
 
@@ -46,14 +47,15 @@ def test_a_page_reads_its_own_part():
     # The rating before the season's first match stays, so that match's change can be told.
     assert recent["recent"] == "2026-03-14" and recent["teams"][0]["points"] == [["2025-10-01", 1450], ["2026-03-14", 1460], ["2026-05-01", 1500]]
     assert "seasons" not in recent["teams"][0]
+    assert cut("next-2027.json") == {"eliteserien": {"league": {"season": 2027}, "table": [1]}} and cut("next-2028.json") is None
     assert cut("report-2026.json") is None
 
 
 def test_every_slice_is_written_beside_the_files(tmp_path):
     for name, payload in FILES.items():
         (tmp_path / name).write_text(json.dumps(payload), encoding="utf-8")
-    assert slices.write_slices(tmp_path) == 13
-    for name in ("match/2026/m2.json", "club/molde.json", "h2h/brann.json", "exciting-2025.json"):
+    assert slices.write_slices(tmp_path) == 14
+    for name in ("match/2026/m2.json", "club/molde.json", "h2h/brann.json", "exciting-2025.json", "next-2027.json"):
         assert (tmp_path / name).exists(), name
 
 

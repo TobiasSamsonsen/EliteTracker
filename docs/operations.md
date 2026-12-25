@@ -219,7 +219,7 @@ written by the `build_site` run:
 
 - the slices (`slices.py`): the part of a season's file one page reads, cut last from the whole files:
   `match/<season>/<id>.json`, `club/<id>.json`, `h2h/<id>.json`, `styles-<season>.json`,
-  `lineups-<season>-brief.json`, `exciting-<season>.json` and `careers-recent.json`; and `more/<report name>`,
+  `lineups-<season>-brief.json`, `exciting-<season>.json`, `next-<season>.json` and `careers-recent.json`; and `more/<report name>`,
   the two thirds of a report that only What if reads. The dev server cuts them on demand.
 
 After the build the deploy runs `python -m elitetracker.publish public` on its own checkout: the front page gets

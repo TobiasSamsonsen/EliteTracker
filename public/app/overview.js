@@ -1003,13 +1003,17 @@ function overviewNextSeason(report) {
   return card;
 }
 
-/* Next season's Eliteserien report, read once for the card's favourites; null when it cannot be read. */
+/* Next season's Eliteserien table (slices.py), read once for the card's favourites; null when it cannot be
+   read. The season's whole report follows once the page is idle, so the button to it opens at once. */
 const nextSeasonReports = new Map();
 function nextSeasonReport(season) {
   if (!nextSeasonReports.has(season)) {
-    nextSeasonReports.set(season, fetch(reportUrl(season))
+    nextSeasonReports.set(season, fetch(`/data/next-${season}.json`)
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error(`server returned ${response.status}`))))
-      .then((reports) => applyShortNames(reports).eliteserien || null)
+      .then((reports) => {
+        if (window.requestIdleCallback && !navigator.connection?.saveData) requestIdleCallback(() => fetch(reportUrl(season), { priority: 'low' }).catch(() => {}));
+        return applyShortNames(reports).eliteserien || null;
+      })
       .catch(() => { nextSeasonReports.delete(season); return null; }));
   }
   return nextSeasonReports.get(season);
