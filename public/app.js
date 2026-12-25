@@ -1199,6 +1199,7 @@ function render() {
   syncFavoriteClubUi();
   pageView();
   state._prevActiveView = state.activeView;
+  followWithCareers();
 }
 
 /* The list of clubs to follow, opened from the settings, the More sheet and the Overview. */
@@ -2150,11 +2151,8 @@ async function boot() {
     if (!r.ok) throw new Error(`server returned ${r.status}`);
     return r.json();
   });
-  const careersLoad = fetch('/data/careers.json').then((r) => {
-    if (!r.ok) throw new Error(`/data/careers.json ${r.status}`);
-    return r.json();
-  });
-  careersLoad.catch(() => {}); // reported by attachCareers, not as an unhandled rejection
+  // A page of its own reads no club history: it waits until the reader opens a view (render).
+  if (!OWN_PAGE) loadCareers();
   await ensureLang(currentLang);
   applyTranslations();
   wire();
@@ -2187,16 +2185,10 @@ async function boot() {
     // (a club in this season's tables, which a club page names, need not wait for it)
     const wantedClub = params.get('team')?.toLowerCase();
     const inTables = Object.values(state.reports).some((r) => wantedClub && r.table.some((row) => row.team.toLowerCase() === wantedClub || clubSlug(row.team) === clubSlug(wantedClub)));
-    if (wantedClub && !inTables) await attachCareers(careersLoad);
+    if (wantedClub && !inTables) await attachCareers(loadCareers());
     applyTeamParameter();
 
     render();
-    if (!state.careers) {
-      attachCareers(careersLoad).then((loaded) => {
-        if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
-      });
-    }
-
 
     const wantedSeason = Number(params.get('season'));
     if (wantedSeason && wantedSeason !== state.season) await loadSeason(wantedSeason);
@@ -2222,6 +2214,29 @@ async function boot() {
    each result moved (the table's trend arrows, the results' deltas), club
    histories and head-to-heads. */
 const CAREER_VIEWS = new Set(['overview', 'table', 'matches', 'team', 'compare']);
+
+/* careers.json, asked for once. */
+let careersLoad = null;
+function loadCareers() {
+  if (!careersLoad) {
+    careersLoad = fetch('/data/careers.json').then((r) => {
+      if (!r.ok) throw new Error(`/data/careers.json ${r.status}`);
+      return r.json();
+    });
+    careersLoad.catch(() => {}); // reported by attachCareers, not as an unhandled rejection
+  }
+  return careersLoad;
+}
+
+/* After the first draw of a view: the club histories, and the views that read them once more. */
+let careersFollowing = false;
+function followWithCareers() {
+  if (state.careers || careersFollowing || state.activeView === 'page') return;
+  careersFollowing = true;
+  attachCareers(loadCareers()).then((loaded) => {
+    if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
+  });
+}
 
 /* Puts careers.json on the state once it lands; true when it did. A failure
    leaves those views without club history, and says so. */

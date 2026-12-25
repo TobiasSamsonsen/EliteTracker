@@ -12,7 +12,7 @@ html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty
   gap: var(--space-4);
   min-height: 100vh;
   align-content: start;
-  margin-block: var(--space-5) 3rem;
+  padding-block: var(--space-5) 3rem;   /* not a margin: it would collapse out of <main>, which would jump at the swap */
 }
 /* The page's own gap, not a section's margins. */
 .static > * { margin-block: 0; }
