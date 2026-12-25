@@ -11,6 +11,7 @@ let scenarioLocal = null;
 /* The analysis for one club and place; no club only plays the season, so a click
    later finds it done. A worker that cannot start falls back to this thread. */
 async function scenarioRequest(report, club, place, avoidTie = false) {
+  await reportMore(report);
   const prepared = whatIfPrepare(report);
   const key = `${prepared.id}:${club}:${place}:${avoidTie ? 1 : 0}`;
   if (club != null && scenarioResults.has(key)) return scenarioResults.get(key);

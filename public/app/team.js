@@ -379,11 +379,11 @@ function renderTeamExploreHub(teamId, teamName, row, report, container, ids) {
 let teamStyleToken = 0;
 function renderTeamPlayStyle(teamId, teamName, report, container) {
   const season = Number(report?.league?.season);
-  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchMatchExtras !== 'function') return;
+  if (report?.league?.slug !== 'eliteserien' || season < 2025 || typeof fetchStyles !== 'function') return;
   const slot = el('div', 'team-style-slot');
   container.appendChild(slot);
   const token = ++teamStyleToken;
-  fetchMatchExtras(season).then((doc) => {
+  fetchStyles(season).then((doc) => {
     if (token !== teamStyleToken || state.activeView !== 'team' || state.teamTab !== 'overview' || String(state.teamFocusId) !== String(teamId)) return;
     const style = doc?.styles?.[String(teamId)];
     if (!style || typeof renderPlayStyleRadar !== 'function') { slot.remove(); return; }

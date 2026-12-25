@@ -320,6 +320,13 @@ function whatIfCard(item, step, set, shown, auto) {
 
 function renderWhatIf(report, body) {
   whatIfLeave();
+  if (report.rerate === undefined) {
+    const token = whatIfToken;
+    body.replaceChildren(el('p', 'explore-empty', t('status.loading')));
+    return reportMore(report).then(() => {
+      if (token === whatIfToken && state.activeView === 'explore' && state.exploreItem === 'whatif') renderWhatIf(report, body);
+    });
+  }
   if (!report.model.attack_defence?.teams || !(report.fixtures || []).every((game) => game.home_rating != null)) {
     body.replaceChildren(el('p', 'explore-empty', t('whatif.unavailable')));
     return;
@@ -566,7 +573,7 @@ function renderWhatIf(report, body) {
     const text = lockParam(state.whatIfLocks, report);
     if (text) params.set('lock', text);
     else params.delete('lock');
-    window.history.replaceState(entryState(), '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
+    window.history.replaceState(entryState(), '', addressWith(params));
   };
 
   const schedule = () => {

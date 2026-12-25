@@ -103,7 +103,7 @@ function renderPoints(report, body) {
   const curves = goals.map((goal) => (live ? pointsCurve(placePoints, goal.last) : []));
   const last = (goal) => rows.find((row) => row.position === goal.last);
   const figures = goals.map((goal, i) => (live ? pointsEnough(curves[i]) : last(goal)?.points));
-  const history = pointsHistory(state.careers?.teams, report.league.slug, goals, rows.length, report.league.season).slice(0, POINTS_SEASONS);
+  const history = pointsHistory(state.careers?.recent ? null : state.careers?.teams, report.league.slug, goals, rows.length, report.league.season).slice(0, POINTS_SEASONS);
 
   if (live) wrap.appendChild(pointsClubBar(report, body, rows, club, matches));
 

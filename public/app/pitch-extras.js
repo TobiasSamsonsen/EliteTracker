@@ -1,41 +1,45 @@
 /* ---------- PitchAPI lazy loaders & shared SVG visualisations ---------- */
 
-const _pitchExtrasCache = new Map();
-const _pitchLineupsCache = new Map();
-const _pitchPlayersCache = new Map();
-const _squadsCache = new Map();
+const _pitchCache = new Map();
 
-function _fetchSeasonJson(cache, url) {
-  if (!cache.has(url)) {
-    cache.set(
+function _fetchPitchJson(url) {
+  if (!_pitchCache.has(url)) {
+    _pitchCache.set(
       url,
       fetch(url)
         .then((res) => (res.ok ? res.json() : null))
         .catch(() => null),
     );
   }
-  return cache.get(url);
+  return _pitchCache.get(url);
 }
 
-function fetchMatchExtras(season) {
+// The clubs' play styles of a season, and one played match's { extras, lineups }: slices of the season's
+// files (slices.py), so a page reads the few KB it shows.
+function fetchStyles(season) {
   if (!season || Number(season) < 2025) return Promise.resolve(null);
-  return _fetchSeasonJson(_pitchExtrasCache, `/data/match-extras-${season}.json`);
+  return _fetchPitchJson(`/data/styles-${season}.json`);
 }
 
+function fetchMatchDetail(season, matchId) {
+  return _fetchPitchJson(`/data/match/${season}/${matchId}.json`);
+}
+
+// Who played where and how long in every match, without their figures in it (a match's own file has them).
 function fetchSeasonLineups(season) {
   if (!season || Number(season) < 2025) return Promise.resolve(null);
-  return _fetchSeasonJson(_pitchLineupsCache, `/data/lineups-${season}.json`);
+  return _fetchPitchJson(`/data/lineups-${season}-brief.json`);
 }
 
 // The running season's squads and injuries from fotmob (none for a past season: the fetch 404s to null).
 function fetchSeasonSquads(season) {
   if (!season || Number(season) < 2025) return Promise.resolve(null);
-  return _fetchSeasonJson(_squadsCache, `/data/squads-${season}.json`);
+  return _fetchPitchJson(`/data/squads-${season}.json`);
 }
 
 function fetchSeasonPlayers(season) {
   if (!season || Number(season) < 2025) return Promise.resolve(null);
-  return _fetchSeasonJson(_pitchPlayersCache, `/data/players-${season}.json`);
+  return _fetchPitchJson(`/data/players-${season}.json`);
 }
 
 /* The six corners of the play-style hexagon: how a club plays, not how good it is. Territory and box

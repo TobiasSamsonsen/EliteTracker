@@ -23,6 +23,7 @@ function teamNameById(id) {
 }
 
 function careerById(id) {
+  if (state.careers?.recent) return undefined;          // only this season's ratings are in yet (loadCareers)
   return (state.careers?.teams || []).find((team) => String(team.team_id) === String(id));
 }
 
@@ -447,7 +448,7 @@ function scenarioUrl(value) {
   const params = new URLSearchParams(window.location.search);
   if (value) params.set('scenario', value);
   else params.delete('scenario');
-  window.history.replaceState(entryState(), '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
+  window.history.replaceState(entryState(), '', addressWith(params));
 }
 
 function closeScenario({ restore = true } = {}) {
@@ -1242,8 +1243,30 @@ function openCompareWith(teamId, rivalId) {
   switchView('compare');
 }
 
+/* Two clubs' meetings, from the first one's file (slices.py): null while it is on its way, when the page is
+   drawn again as it lands. */
+const clubMeetings = new Map();
+function meetingsOf(homeId, awayId) {
+  const key = [String(homeId), String(awayId)].sort().join('\t');
+  if (state.h2h) return state.h2h[key] || [];
+  const club = key.split('\t')[0];
+  if (!clubMeetings.has(club)) {
+    clubMeetings.set(club, null);
+    fetch(`/data/h2h/${club}.json`)
+      .then((response) => (response.ok ? response.json() : {}))
+      .catch(() => ({}))
+      .then((data) => {
+        clubMeetings.set(club, expandH2h(data));
+        if (state.activeView === 'compare' || state.activeView === 'match') render();
+      });
+  }
+  const own = clubMeetings.get(club);
+  return own && (own[key] || []);
+}
+
 let h2hRequest = null;
 
+/* Every club's meetings, for the search. */
 function requestH2h() {
   h2hRequest ??= fetch('/data/h2h.json')
     .then((response) => {
@@ -1252,7 +1275,6 @@ function requestH2h() {
     })
     .then((data) => {
       state.h2h = expandH2h(data);
-      if (state.activeView === 'compare' || state.activeView === 'match') render();
     })
     .catch((error) => {
       console.warn('[Boot] h2h.json unavailable', error);
@@ -1347,6 +1369,18 @@ function timelineReports(timeline, date, names) {
   return reports;
 }
 
+/* The parts of a report only What if reads (`rerate`, `history`: slices.py keeps them in a file of their own,
+   two thirds of the report), put on it. A season's file from before the split has them in it. */
+function reportMore(report) {
+  if (report.rerate !== undefined) return Promise.resolve(report);
+  const { slug, season, current_season: current } = report.league;
+  const url = reportUrl(season === current && !state.asof ? null : season, state.asof).replace('/data/', '/data/more/');
+  return fetchedReport(url).then((all) => Object.assign(report, { rerate: null }, all[slug]), (error) => {
+    console.warn('[Report] its further parts are unavailable', error);
+    return Object.assign(report, { rerate: null });     // What if says it cannot re-rate
+  });
+}
+
 /* The Luck table and the scorecard read the same few fields from every
    season's report; seasons-summary.json (bundles.py) holds just those, shaped
    like the reports, so one fetch replaces one per season. Null where the file
@@ -1363,9 +1397,8 @@ function fetchSummary() {
     .catch(() => null);
   return seasonsSummary;
 }
-/* The all-time meetings between clubs (/data/h2h.json): read by Compare, a match
-   page and the search, and most of what careers.json used to hold, so they are fetched
-   when one of them first asks and it is drawn again when they land. Compact on the wire
+/* The all-time meetings between clubs (/data/h2h.json, and a club's own in /data/h2h/): read by Compare, a
+   match page and the search, and fetched when one of them first asks. Compact on the wire
    ([date, season, home_id, away_id, goals, goals, home_name, away_name, match_id, round],
    the names as indexes), expanded here to what the page reads. */
 function expandH2h(data, shortener = shortName) {

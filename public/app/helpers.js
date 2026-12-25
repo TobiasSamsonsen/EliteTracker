@@ -191,6 +191,12 @@ function clubSlug(name) {
     .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/* This page's address with another query (none leaves no bare "?"). */
+function addressWith(params) {
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`;
+}
+
 /* Back. Every page the reader opens (a view, an Explore tool, a club) is a history entry of its own, pushed
    by render's address write when the page's key changes, so the phone's Back and swipe-back, the installed
    app's too, walk the same path as the arrows in the pages. Changes inside a page (the division, season,

@@ -30,24 +30,25 @@ function renderTeamRatingHistory(career, content) {
 
 /* ---------- team history: performance against expectation ------------- */
 
-/* performance.json: every scored match's rating change and the change the
-   model expected before kickoff (pipeline.performance_payload), fetched the
-   first time a club's history is opened. */
-let performancePromise = null;
-function fetchPerformance() {
-  if (!performancePromise) {
-    performancePromise = fetch('/data/performance.json')
+/* A club's rows of performance.json (every scored match's rating change and the change the model expected
+   before kickoff, pipeline.performance_payload) and of exciting-matches.json, in one file (slices.py),
+   fetched the first time its history is opened. */
+const clubHistories = new Map();
+function fetchClubHistory(teamId) {
+  const none = { leagues: [], teams: {}, matches: [] };
+  if (!clubHistories.has(teamId)) {
+    clubHistories.set(teamId, fetch(`/data/club/${teamId}.json`)
       .then((response) => {
-        if (!response.ok) throw new Error(`/data/performance.json ${response.status}`);
+        if (!response.ok) throw new Error(`/data/club/${teamId}.json ${response.status}`);
         return response.json();
       })
       .catch((error) => {
-        console.warn('[Performance] performance.json unavailable', error);
-        performancePromise = null;
-        return { leagues: [], teams: {}, matches: [] };
-      });
+        console.warn('[Club] history unavailable', error);
+        clubHistories.delete(teamId);
+        return { performance: none, exciting: none };
+      }));
   }
-  return performancePromise;
+  return clubHistories.get(teamId);
 }
 
 const PERF_WINDOW = 5;
@@ -95,7 +96,7 @@ async function renderTeamPerformanceHistory(teamId, content, report) {
   section.appendChild(body);
   content.appendChild(section);
 
-  const data = await fetchPerformance();
+  const { performance: data } = await fetchClubHistory(teamId);
   if (token !== teamPerfToken || state.activeView !== 'team' || state.teamTab !== 'history' || String(state.teamFocusId) !== String(teamId)) return;
   const all = teamPerformanceRows(data, teamId, { asof: report.league.asof || null });
   const seasonNow = Number(report.league.season);
@@ -809,24 +810,6 @@ function attachTeamShapeCrosshair(chart, report, team, geometry) {
 
 /* ---------- team history: most exciting matches ------------------------ */
 
-let excitingMatchesPromise = null;
-function fetchExcitingMatches() {
-  if (typeof loadExcitingMatches === 'function') return loadExcitingMatches();
-  if (!excitingMatchesPromise) {
-    excitingMatchesPromise = fetch('/data/exciting-matches.json')
-      .then((response) => {
-        if (!response.ok) throw new Error(`/data/exciting-matches.json ${response.status}`);
-        return response.json();
-      })
-      .catch((error) => {
-        console.warn('[Exciting] exciting-matches.json unavailable', error);
-        excitingMatchesPromise = null;
-        return { leagues: [], teams: {}, matches: [] };
-      });
-  }
-  return excitingMatchesPromise;
-}
-
 /* One club's all-time exciting matches, sorted highest excitement first.
    `mode`: 'neutral' (all matches) or 'team' (excludes losses and dropped-point
    draws as favourite, and only awards shock credit in the club's favour). */
@@ -890,7 +873,7 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
   section.appendChild(body);
   content.appendChild(section);
 
-  const data = await fetchExcitingMatches();
+  const { exciting: data } = await fetchClubHistory(teamId);
   if (token !== teamExcitingToken || state.activeView !== 'team' || state.teamTab !== 'history' || String(state.teamFocusId) !== String(teamId)) return;
   const allNeutral = teamExcitingRows(data, teamId, { mode: 'neutral', asof: report.league.asof || null });
   if (!allNeutral.length) {
@@ -935,7 +918,8 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
     const shown = rows.slice(0, 6);
 
     const list = el('div', 'team-matches team-exciting__list');
-    const allTimeBestId = data?.matches?.[0]?.[0] != null ? String(data.matches[0][0]) : null;
+    const allTimeBest = data.matches[(data.ranks || []).indexOf(0)];
+    const allTimeBestId = allTimeBest ? String(allTimeBest[0]) : null;
     for (const r of shown) {
       const isRecord = allTimeBestId != null && String(r.match_id) === allTimeBestId;
       const rowEl = el('div', `team-match team-exciting__row is-match-link${isRecord ? ' team-exciting__row--record' : ''}`);

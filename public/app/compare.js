@@ -768,16 +768,14 @@ function compareCardsCard(report, aId, bId, aName, bName, venue, priced) {
 }
 
 function compareH2hCard(aId, bId, aName, bName) {
-  const h2hKey = [String(aId), String(bId)].sort().join('\t');
-  requestH2h();
-  const h2hAll = (state.h2h || {})[h2hKey] || [];
-  const h2h = h2hAll.filter(
+  const h2hAll = meetingsOf(aId, bId);
+  const h2h = (h2hAll || []).filter(
     (r) => (String(r.home_id) === String(aId) && String(r.away_id) === String(bId))
       || (String(r.home_id) === String(bId) && String(r.away_id) === String(aId)),
   );
   const card = matchCard(t('compare.h2h'), h2h.length ? t('match.h2hCount', { n: h2h.length }) : '');
   if (!h2h.length) {
-    card.appendChild(el('p', 'match-card__empty', state.h2h ? t('compare.h2h.empty') : t('match.loading')));
+    card.appendChild(el('p', 'match-card__empty', h2hAll ? t('compare.h2h.empty') : t('match.loading')));
     return card;
   }
   h2h.sort((a, b) => b.date.localeCompare(a.date));
@@ -900,7 +898,7 @@ function renderCompare(report) {
   pair.set('compare', `${aId}:${bId}`);
   if (venue !== 'home') pair.set('venue', venue);
   else pair.delete('venue');
-  window.history.replaceState(entryState(), '', `${window.location.pathname}?${pair.toString()}${window.location.hash}`);
+  window.history.replaceState(entryState(), '', addressWith(pair));
 
   const aName = teamNameById(aId);
   const bName = teamNameById(bId);
@@ -922,10 +920,10 @@ function renderCompare(report) {
 
   // Overlapping Play-Style comparison (Eliteserien 2025+, silently omitted when unavailable)
   const season = Number(report?.league?.season);
-  if (season >= 2025 && typeof fetchMatchExtras === 'function') {
+  if (season >= 2025 && typeof fetchStyles === 'function') {
     const styleSlot = el('div', 'compare-style-slot');
     main.appendChild(styleSlot);
-    fetchMatchExtras(season).then((doc) => {
+    fetchStyles(season).then((doc) => {
       if (state.activeView !== 'compare') return;
       const sA = doc?.styles?.[String(aId)];
       const sB = doc?.styles?.[String(bId)];

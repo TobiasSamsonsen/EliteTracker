@@ -1024,6 +1024,8 @@ function warmViews() {
   const next = () => {
     const key = WARM.shift();
     if (key) idle(() => needCode(key).catch(() => { /* it is asked for again when it opens */ }).then(next));
+    // Last, the club histories a club's page and Compare draw with.
+    else if (!OWN_PAGE) idle(() => attachCareers(loadCareers()));
   };
   next();
 }
@@ -2243,8 +2245,6 @@ async function boot() {
     if (!r.ok) throw new Error(`server returned ${r.status}`);
     return r.json();
   });
-  // A page of its own reads no club history: it waits until the reader opens a view (render).
-  if (!OWN_PAGE) loadCareers();
   // The opening view's own code, asked for in the page's head, comes in beside the words; a view that needs
   // its code to draw waits for it below, or asks again (render).
   const viewCode = needCode(OPENING_VIEW).catch((error) => console.warn('[Boot] view code unavailable', error));
@@ -2257,6 +2257,9 @@ async function boot() {
   // the rating each result moved) is several times its size, so it follows
   // behind and the views that read it are drawn again when it lands.
   try {
+    // The club histories come behind the report, not beside it: they would only slow what draws the page.
+    // (A page of its own reads none: it waits until the reader opens a view.)
+    if (!OWN_PAGE) reportLoad.then(() => loadCareers(/^(team|compare)$/.test(OPENING_VIEW) ? 'careers' : 'careers-recent'), () => {});
     const [reports] = await Promise.all([reportLoad, viewCode]);
 
     state.reports = applyShortNames(reports);
@@ -2311,25 +2314,35 @@ async function boot() {
    histories and head-to-heads. */
 const CAREER_VIEWS = new Set(['overview', 'table', 'matches', 'team', 'compare']);
 
-/* careers.json, asked for once. */
-let careersLoad = null;
-function loadCareers() {
-  if (!careersLoad) {
-    careersLoad = fetch('/data/careers.json').then((r) => {
-      if (!r.ok) throw new Error(`/data/careers.json ${r.status}`);
+/* careers.json, or its slice with only the current season's ratings (slices.py: a tenth of the file, and all
+   that a page about this season reads: the table's arrows, a result's rating change). Each asked for once. */
+const careersLoads = {};
+function loadCareers(file = 'careers') {
+  if (!careersLoads[file]) {
+    careersLoads[file] = fetch(`/data/${file}.json`).then((r) => {
+      if (!r.ok) throw new Error(`/data/${file}.json ${r.status}`);
       return r.json();
     });
-    careersLoad.catch(() => {}); // reported by attachCareers, not as an unhandled rejection
+    careersLoads[file].catch(() => {}); // reported by attachCareers, not as an unhandled rejection
   }
-  return careersLoad;
+  return careersLoads[file];
+}
+
+/* The views with a club's whole history on them, and any season but the current one. */
+function careersNeeded() {
+  const league = state.reports[state.league].league;
+  return ['team', 'compare'].includes(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points')
+    || league.season !== league.current_season ? 'careers' : 'careers-recent';
 }
 
 /* After the first draw of a view: the club histories, and the views that read them once more. */
-let careersFollowing = false;
+let careersFollowing = null;
 function followWithCareers() {
-  if (state.careers || careersFollowing || state.activeView === 'page') return;
-  careersFollowing = true;
-  attachCareers(loadCareers()).then((loaded) => {
+  const file = careersNeeded();
+  if ((state.careers && (file === 'careers-recent' || !state.careers.recent)) || careersFollowing === file || state.activeView === 'page') return;
+  careersFollowing = file;
+  attachCareers(loadCareers(file)).then((loaded) => {
+    if (careersFollowing === file) careersFollowing = null;
     if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
   });
 }
@@ -2338,7 +2351,9 @@ function followWithCareers() {
    leaves those views without club history, and says so. */
 async function attachCareers(load) {
   try {
-    state.careers = applyShortNamesToCareers(await load);
+    const careers = await load;
+    if (state.careers && careers.recent) return false;      // the whole file came first
+    if (state.careers !== careers) state.careers = applyShortNamesToCareers(careers);
     return true;
   } catch (error) {
     console.warn('[Boot] careers.json unavailable', error);

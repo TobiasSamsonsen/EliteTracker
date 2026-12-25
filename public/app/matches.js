@@ -189,7 +189,7 @@ function excitingScoreLookup(data) {
       byKey.set(`${row[1]}|${row[5]}|${row[6]}`, row[9]);
     }
   }
-  const first = data.matches[0];
+  const first = data.ranks ? data.matches[data.ranks.indexOf(0)] : data.matches[0];
   const bestId = first?.[0] != null ? String(first[0]) : null;
   const bestKey = first?.[1] != null && first?.[5] != null && first?.[6] != null
     ? `${first[1]}|${first[5]}|${first[6]}`
@@ -654,8 +654,8 @@ function renderMatches(report) {
       preScores = new Map(scoreFixtures(report, shownFixtures).map((x) => [String(x.fixture.match_id), x.score]));
     }
     if (shownResults.length) {
-      if (!state.excitingMatches && typeof loadExcitingMatches === 'function') {
-        loadExcitingMatches().then((data) => {
+      if (excitingMissing(report)) {
+        loadExcitingSeason(Number(report.league.season)).then((data) => {
           if (data?.matches?.length && state.activeView === 'matches' && state.reports?.[state.league]) {
             renderMatches(state.reports[state.league]);
           }
@@ -670,7 +670,7 @@ function renderMatches(report) {
   // Every card carries both the clubs' Elo and the match rating (1-10) in its middle.
   const fixtureOpts = (fixture) => ({ matchRating: preScores?.get(String(fixture.match_id)) ?? null });
   const resultOpts = (match) => {
-    const found = excitingScoreFor(state.excitingMatches, match);
+    const found = excitingScoreFor(excitingOf(report), match);
     let raw = found.score;
     if (raw == null && typeof scoreResult === 'function') {
       raw = scoreResult(report, match, weekEveRep)?.score ?? null;

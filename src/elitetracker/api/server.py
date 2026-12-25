@@ -46,6 +46,7 @@ from elitetracker.pipeline import (
 from elitetracker.public_ids import id_map, publish
 from elitetracker.research import calibration_payload
 from elitetracker.review import REVIEW_MIN_SEASON, review_payload
+from elitetracker.slices import slice_payload
 
 WEB_DIR = Path(__file__).resolve().parents[3] / "public"
 
@@ -188,7 +189,18 @@ class Handler(SimpleHTTPRequestHandler):
             reports.cache_clear()
             id_map.cache_clear()
         try:
-            payload, status = data_payload(self.root, path.removeprefix("/data/"))
+            name = path.removeprefix("/data/")
+            payload, status = data_payload(self.root, name)
+            if status == 404:
+                # A page's slice of one of the files (slices.py), cut from the file with the site's ids in it.
+                def whole(file: str) -> Any:
+                    found, code = data_payload(self.root, file)
+                    return publish(found, self.root) if code == 200 else None
+
+                cut = slice_payload(name, whole)
+                if cut is not None:
+                    self._json(cut)
+                    return
             self._json(publish(payload, self.root), status)
         except BrokenPipeError:
             pass  # the browser navigated away mid-response

@@ -12,6 +12,8 @@ Files written for every season:
     timeline-<season>.json          every matchday's club rows in one file
     seasons-summary.json            what Luck and the scorecard read, every season
                                     (both from bundles.py)
+    more/<report name>              the parts of a report only What if reads
+    match/, club/, h2h/, ...        what one page reads of a season's file (slices.py)
 
 and, beside index.html, the route pages and sitemap.xml (pages.py).
 
@@ -75,6 +77,7 @@ from elitetracker.pipeline import (
 from elitetracker.research import calibration_payload
 from elitetracker.sources.fotmob import MATCH_EVENTS_PATH, REFEREES_PATH, SHOTS_PATH
 from elitetracker.sources.pitchapi import MATCH_EXTRAS_PATH
+from elitetracker.slices import split_report, write_slices
 from elitetracker.simulation.history import (
     HistoryConfig,
     as_of_date,
@@ -110,7 +113,8 @@ def matchday_dates(root: Path, season: int) -> list[str]:
 def write_payload(path: Path, payload: Any, root: Path = NORMALIZED_DIR) -> int:
     """Write `payload` as compact JSON, with the site's own ids in place of the
     sources' (public_ids.py); returns the bytes written."""
-    blob = json.dumps(publish(payload, root), ensure_ascii=False).encode("utf-8")
+    blob = json.dumps(publish(payload, root), ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    path.parent.mkdir(exist_ok=True)
     path.write_bytes(blob)
     return len(blob)
 
@@ -305,11 +309,14 @@ def _build_view(spec: tuple[int, str | None, bool]) -> str:
         if (_ROOT / f"{slug}_{season}_matches.json").exists()
     }
     name = f"report-{season}-{asof}.json" if asof else f"report-{season}.json"
-    write_payload(_OUT / name, report, _ROOT)
+    lite, more = split_report(report)
+    write_payload(_OUT / name, lite, _ROOT)
+    write_payload(_OUT / "more" / name, more, _ROOT)
     if is_default:
         # The frontend's first request asks for a fixed name, so the current
         # season is written twice rather than redirected.
-        write_payload(_OUT / "report.json", report, _ROOT)
+        write_payload(_OUT / "report.json", lite, _ROOT)
+        write_payload(_OUT / "more" / "report.json", more, _ROOT)
     return name
 
 
@@ -372,9 +379,10 @@ def build_site(
     for spec in candidates:
         season, asof, is_default = spec
         stamp = view_stamp(root, season, asof, season_regression=season_regression)
-        names = [f"report-{season}-{asof}.json" if asof else f"report-{season}.json"]
+        name = f"report-{season}-{asof}.json" if asof else f"report-{season}.json"
+        names = [name, f"more/{name}"]
         if is_default:
-            names.append("report.json")
+            names += ["report.json", "more/report.json"]
         if reusable(names, stamp, previous, out_dir):
             continue  # unchanged since it was written; keep what is there
         specs.append(spec)
@@ -477,6 +485,9 @@ def build_site(
     review_written = write_reviews(out_dir, {spec[0] for spec in specs}, root)
     if review_written:
         print(f"wrote {len(review_written)} review(s)", flush=True)
+
+    # What one page reads of the files above, cut last.
+    print(f"wrote {write_slices(out_dir)} slice(s)", flush=True)
 
     # One entry page per club, tool and division, and the sitemap, next to
     # index.html (skipped where there is none, e.g. a build into a scratch dir).

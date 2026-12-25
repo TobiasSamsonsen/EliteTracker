@@ -222,43 +222,51 @@ async function rewindTo(asof) {
 const BACKDROP = { samples: 140, levels: 12, sigma: 3.5, cut: 0.005, pad: 2 };
 let backdropKey = '';
 
-function backdropField(history) {
+/* Per club, in finishing order, how many snapshots kept each place open. A report brings it as `backdrop`
+   (slices.py); one with its whole history in it is counted here. */
+function backdropRows(history) {
   const teams = history.teams;
   const last = teams[0].positions.length - 1;
   const expected = (team) => team.positions[last].reduce((sum, p, place) => sum + p * (place + 1), 0);
-  const rows = [...teams].sort((a, b) => expected(a) - expected(b))
+  return [...teams].sort((a, b) => expected(a) - expected(b))
     .map((team) => team.positions[0].map((_, place) =>
       team.positions.reduce((count, snapshot) => count + (snapshot[place] >= BACKDROP.cut ? 1 : 0), 0)));
+}
+
+function backdropField(rows) {
   // Open ground around it, so every line closes around the mountain.
   const n = rows.length + 2 * BACKDROP.pad;
   return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) =>
     rows[i - BACKDROP.pad]?.[j - BACKDROP.pad] ?? 0));
 }
 
-/* Bilinear resampling onto size x size, then a Gaussian blur. */
+/* Bilinear resampling onto size x size, then a Gaussian blur: along the rows, then along the columns. */
 function backdropSmooth(grid, size, sigma) {
   const n = grid.length;
-  const out = Array.from({ length: size }, (_, i) => {
-    const y = (i * (n - 1)) / (size - 1);
-    const y0 = Math.min(n - 2, Math.floor(y));
-    const fy = y - y0;
-    return Float64Array.from({ length: size }, (_, j) => {
-      const x = (j * (n - 1)) / (size - 1);
-      const x0 = Math.min(n - 2, Math.floor(x));
-      const fx = x - x0;
-      return grid[y0][x0] * (1 - fy) * (1 - fx) + grid[y0][x0 + 1] * (1 - fy) * fx
-        + grid[y0 + 1][x0] * fy * (1 - fx) + grid[y0 + 1][x0 + 1] * fy * fx;
-    });
-  });
   const radius = Math.ceil(3 * sigma);
-  const kernel = Array.from({ length: 2 * radius + 1 }, (_, k) => Math.exp(-0.5 * ((k - radius) / sigma) ** 2));
+  const kernel = Float64Array.from({ length: 2 * radius + 1 }, (_, k) => Math.exp(-0.5 * ((k - radius) / sigma) ** 2));
   const total = kernel.reduce((a, b) => a + b, 0);
-  const at = (i) => (i < 0 ? -i - 1 : i >= size ? 2 * size - i - 1 : i); // reflect at the edges
-  const pass = (get) => Array.from({ length: size }, (_, i) => Float64Array.from({ length: size }, (_, j) =>
-    kernel.reduce((sum, w, k) => sum + w * get(i, j + k - radius), 0) / total));
-  const across = pass((i, j) => out[i][at(j)]);
-  const down = pass((i, j) => across[at(j)][i]);
-  return down.map((_, i) => Float64Array.from({ length: size }, (_, j) => down[j][i]));
+  const blur = (line) => {
+    const wide = new Float64Array(size + 2 * radius);          // reflected at the edges
+    for (let i = -radius; i < size + radius; i += 1) wide[i + radius] = line[i < 0 ? -i - 1 : i >= size ? 2 * size - i - 1 : i];
+    const out = new Float64Array(size);
+    for (let i = 0; i < size; i += 1) {
+      let sum = 0;
+      for (let k = 0; k < kernel.length; k += 1) sum += kernel[k] * wide[i + k];
+      out[i] = sum / total;
+    }
+    return out;
+  };
+  const at = Array.from({ length: size }, (_, i) => {
+    const x = (i * (n - 1)) / (size - 1);
+    const x0 = Math.min(n - 2, Math.floor(x));
+    return [x0, x - x0];
+  });
+  const across = at.map(([y0, fy]) => blur(Float64Array.from(at, ([x0, fx]) =>
+    grid[y0][x0] * (1 - fy) * (1 - fx) + grid[y0][x0 + 1] * (1 - fy) * fx
+      + grid[y0 + 1][x0] * fy * (1 - fx) + grid[y0 + 1][x0 + 1] * fy * fx)));
+  const down = at.map((_, j) => blur(Float64Array.from(across, (row) => row[j])));
+  return at.map((_, i) => Float64Array.from(down, (column) => column[i]));
 }
 
 /* Marching squares at one level: polylines in sample units. */
@@ -369,17 +377,23 @@ function renderBackdrop(report) {
   const svg = $('#backdrop');
   const history = report.history;
   if (!svg) return;
-  if (!history?.teams?.length || !history.teams[0].positions?.length) {
+  if (!report.backdrop && !history?.teams?.[0]?.positions?.length) {
     backdropKey = '';
     svg.replaceChildren();
     return;
   }
   // The rewind hands a report per date, each with its season so far.
-  const key = `${report.league.slug}|${report.league.season}|${history.dates?.length}|${history.dates?.[history.dates.length - 1]}`;
+  const key = `${report.league.slug}|${report.league.season}|${report.model.matches_played}|${state.asof || ''}`;
   if (key === backdropKey) return;
   backdropKey = key;
+  // Decoration: once the page itself is up.
+  const idle = window.requestIdleCallback || ((run) => setTimeout(run, 100));
+  idle(() => { if (key === backdropKey) drawBackdrop(svg, report.backdrop || backdropRows(history)); });
+}
+
+function drawBackdrop(svg, rows) {
   const { samples, levels, sigma } = BACKDROP;
-  const values = backdropSmooth(backdropField(history), samples, sigma);
+  const values = backdropSmooth(backdropField(rows), samples, sigma);
   let lo = Infinity;
   let hi = -Infinity;
   for (const row of values) for (const v of row) { lo = Math.min(lo, v); hi = Math.max(hi, v); }

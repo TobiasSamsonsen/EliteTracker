@@ -234,6 +234,23 @@ function excitementTier(rating) {
   return 'low';
 }
 
+/* One season's match ratings, a slice of the file below in its shape: `n` and `ranks` say how many matches
+   there are in all and where each row stands among them (a whole file's rows are in that order). */
+const excitingSeasons = new Map();
+function loadExcitingSeason(season) {
+  if (!excitingSeasons.has(season)) {
+    excitingSeasons.set(season, null);
+    return fetch(`/data/exciting-${season}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((data) => { excitingSeasons.set(season, data); return data; });
+  }
+  return Promise.resolve(excitingSeasons.get(season));
+}
+const excitingOf = (report) => state.excitingMatches || excitingSeasons.get(Number(report?.league?.season)) || null;
+/* Whether the ratings a report's results show have yet to be asked for. */
+const excitingMissing = (report) => !state.excitingMatches && !excitingSeasons.has(Number(report?.league?.season));
+
 let excitingMatchesReq = null;
 function loadExcitingMatches() {
   if (typeof state !== 'undefined' && state.excitingMatches?.matches) {

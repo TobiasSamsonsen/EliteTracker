@@ -53,7 +53,7 @@ def stubbed(monkeypatch, tmp_path):
     written = []
 
     def fake_write(path, _payload, _root=None):
-        written.append(path.name)
+        written.append(path.relative_to(tmp_path).as_posix())
         return 100
 
     # _build_view runs for real -- naming the files is what is worth testing.
@@ -82,10 +82,15 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
 
     assert stubbed == [
         "report-2026.json",
+        "more/report-2026.json",   # the parts only What if reads
         "report.json",
+        "more/report.json",
         "report-2026-2026-04-30.json",
+        "more/report-2026-2026-04-30.json",
         "report-2026-2026-05-01.json",
+        "more/report-2026-2026-05-01.json",
         "report-2026-2026-05-08.json",
+        "more/report-2026-2026-05-08.json",
         "careers.json",
         "h2h.json",
         "performance.json",
@@ -117,7 +122,7 @@ def test_live_views_are_queued_before_the_rewinds(stubbed, tmp_path):
     """A 50,000-simulation view started last would set the finishing time."""
     build_site.build_site(out_dir=tmp_path)
 
-    rewinds = [name for name in stubbed if name.count("-") > 1]
+    rewinds = [name for name in stubbed if name.startswith("report-") and name.count("-") > 1]
     live = [name for name in stubbed if name.startswith("report-") and name not in rewinds]
     assert stubbed.index(live[-1]) < stubbed.index(rewinds[0])
 

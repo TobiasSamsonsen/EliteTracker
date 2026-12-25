@@ -117,6 +117,11 @@ jobs:
           for s in $(python -c 'from elitetracker.pipeline import available_seasons, current_season; c = current_season(); print(" ".join(str(s) for s in available_seasons() if s > c))'); do
             cp -n public/data/report-"$s"*.json "$RUNNER_TEMP/current-asset/" || true
           done
+          # The parts of those reports only What if reads (build_site._build_view).
+          mkdir -p "$RUNNER_TEMP/current-asset/more"
+          for f in "$RUNNER_TEMP"/current-asset/report*.json; do
+            cp -n "public/data/more/$(basename "$f")" "$RUNNER_TEMP/current-asset/more/" 2> /dev/null || true
+          done
           tar -czf current.tar.gz -C "$RUNNER_TEMP/current-asset" .
           ls -lh current.tar.gz
           if gh release view current > /dev/null 2>&1; then

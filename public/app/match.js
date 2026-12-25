@@ -686,9 +686,7 @@ function matchStakesCard(report, match, played) {
    side's wins, draws, the away side's wins), then the last five, centred on
    their score. */
 function matchH2hCard(match) {
-  if (typeof requestH2h === 'function') requestH2h();
-  const key = [String(match.home_id), String(match.away_id)].sort().join('\t');
-  const all = ((state.h2h || {})[key] || []).filter((m) => m.date < match.date);
+  const all = (meetingsOf(match.home_id, match.away_id) || []).filter((m) => m.date < match.date);
   if (!all.length) return null;
   const card = matchCard(t('compare.h2h'), t('match.h2hCount', { n: all.length }));
   const homeId = String(match.home_id);
@@ -1241,6 +1239,7 @@ function matchExcitementScores(report, match, played, priced, eve = null, excDat
 }
 
 function matchExcitementCard(report, match, played, priced) {
+  const rated = excitingOf(report);
   let eve = null;
   if (played) {
     const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
@@ -1252,7 +1251,7 @@ function matchExcitementCard(report, match, played, priced) {
       return card;
     }
   }
-  const { pre, post } = matchExcitementScores(report, match, played, priced, eve, state.excitingMatches || null);
+  const { pre, post } = matchExcitementScores(report, match, played, priced, eve, rated);
   if (pre == null && post == null) return null;
 
   const toRating = (v, kind) => (v == null ? null
@@ -1263,11 +1262,9 @@ function matchExcitementCard(report, match, played, priced) {
 
   let isAllTimeRecord = false;
   let allTimeCount = 0;
-  if (played && postVal != null && state.excitingMatches?.matches?.length) {
-    allTimeCount = state.excitingMatches.matches.length;
-    isAllTimeRecord = typeof excitingScoreFor === 'function'
-      ? excitingScoreFor(state.excitingMatches, match).isRecord
-      : String(state.excitingMatches.matches[0][0]) === String(match.match_id);
+  if (played && postVal != null && rated?.matches?.length) {
+    allTimeCount = rated.n ?? rated.matches.length;
+    isAllTimeRecord = excitingScoreFor(rated, match).isRecord;
   }
 
   const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
@@ -1304,9 +1301,10 @@ function matchExcitementCard(report, match, played, priced) {
   );
   card.appendChild(grid);
   // Where the match stands among every scored match, as a link into Best matches with it marked.
-  const rankAt = allTimeCount > 0 ? excitingRankOf(state.excitingMatches, match) : -1;
-  if (rankAt >= 0) {
-    const fileId = state.excitingMatches.matches[rankAt][0];
+  const rowAt = allTimeCount > 0 ? excitingRowOf(rated, match) : -1;
+  if (rowAt >= 0) {
+    const fileId = rated.matches[rowAt][0];
+    const rankAt = rated.ranks ? rated.ranks[rowAt] : rowAt;
     const text = isAllTimeRecord
       ? `★ ${t('match.excitement.record', { n: num(allTimeCount) })}`
       : t('best.matchRank', { rank: num(rankAt + 1), n: num(allTimeCount) });
@@ -1323,19 +1321,19 @@ function matchExcitementCard(report, match, played, priced) {
   return card;
 }
 
-/* A match's place in `exciting-matches.json` (best first), by id or by date and clubs; -1 if absent. */
-function excitingRankOf(data, match) {
+/* A match's row among the scored matches (loadExcitingSeason), by id or by date and clubs; -1 if absent. */
+function excitingRowOf(data, match) {
   if (!data?.matches || !match) return -1;
   const id = match.match_id != null ? String(match.match_id) : null;
   const key = `${match.date}|${match.home_id}|${match.away_id}`;
   return data.matches.findIndex((m) => (id != null && String(m[0]) === id) || `${m[1]}|${m[5]}|${m[6]}` === key);
 }
 
-/* The goals of a match without lineups, from the goal order in `exciting-matches.json`
+/* The goals of a match without lineups, from the goal order in its season's match ratings
    (signed minutes, home positive, 45+2 as 45.02), in the shape lineupMatchEvents gives:
    minute label, side, kind and the score after it. No names: the goal order has none. */
 function goalOrderEvents(data, match) {
-  const at = excitingRankOf(data, match);
+  const at = excitingRowOf(data, match);
   const goals = at >= 0 ? data.matches[at][22] : null;
   if (!Array.isArray(goals) || !goals.length) return [];
   const score = { home: 0, away: 0 };
@@ -1455,13 +1453,13 @@ function renderMatchView() {
 
   const header = matchHeader(report, match, played, priced);
   // Goal minutes and the timeline for a match without lineups come from the goal order of every
-  // scored match; the file is asked once, and the view draws again when it lands.
-  const goalEvents = played ? goalOrderEvents(state.excitingMatches, match) : [];
+  // scored match; the season's are asked once, and the view draws again when they land.
+  const goalEvents = played ? goalOrderEvents(excitingOf(report), match) : [];
   const goalTimes = renderGoalTimes(goalEvents);
   if (goalTimes) header.appendChild(goalTimes);
-  if (played && !state.excitingMatches && typeof loadExcitingMatches === 'function') {
+  if (played && excitingMissing(report)) {
     const asked = String(match.match_id);
-    loadExcitingMatches().then((data) => {
+    loadExcitingSeason(Number(report.league.season)).then((data) => {
       if (data?.matches?.length && state.activeView === 'match' && String(state.matchId) === asked) renderMatchView();
     });
   }
@@ -1538,21 +1536,17 @@ function renderMatchView() {
   root.replaceChildren(header, bodySlot);
   drawTabsAndBody(baseTabs);
 
-  if (!isEliteserien || season < 2025 || typeof fetchMatchExtras !== 'function') return;
+  if (!isEliteserien || season < 2025 || typeof fetchStyles !== 'function') return;
   const token = ++matchExtrasToken;
-  const reqs = [
-    fetchMatchExtras(season),
-    played && typeof fetchSeasonLineups === 'function' ? fetchSeasonLineups(season) : Promise.resolve(null),
-  ];
-  Promise.all(reqs).then(([extrasDoc, lineupsDoc]) => {
+  Promise.all([fetchStyles(season), played ? fetchMatchDetail(season, match.match_id) : null]).then(([styles, detail]) => {
     if (token !== matchExtrasToken || state.activeView !== 'match' || String(state.matchId) !== String(match.match_id)) return;
-    matchExt = extrasDoc?.matches?.[String(match.match_id)] || null;
-    matchLin = lineupsDoc?.matches?.[String(match.match_id)] || null;
-    const hStyle = extrasDoc?.styles?.[String(match.home_id)] || null;
-    const aStyle = extrasDoc?.styles?.[String(match.away_id)] || null;
+    matchExt = detail?.extras || null;
+    matchLin = detail?.lineups || null;
+    const hStyle = styles?.styles?.[String(match.home_id)] || null;
+    const aStyle = styles?.styles?.[String(match.away_id)] || null;
     styleCard = (hStyle && aStyle && typeof renderPlayStyleRadar === 'function')
-      ? renderPlayStyleRadar(hStyle, aStyle, extrasDoc.league_avg, extrasDoc.style_bounds, {
-        aName: homeName, bName: awayName, aColor: sideColors.homeColor, bColor: sideColors.awayColor, sd: extrasDoc.style_sd,
+      ? renderPlayStyleRadar(hStyle, aStyle, styles.league_avg, styles.style_bounds, {
+        aName: homeName, bName: awayName, aColor: sideColors.homeColor, bColor: sideColors.awayColor, sd: styles.style_sd,
         title: t('style.matchTitle'), note: t('style.seasonNote', { season }),
       })
       : null;
