@@ -866,8 +866,6 @@ const translationsEnTools = {
   'points.season': 'Season',
   'points.note': 'The figure is the lowest total that was enough in at least {enough} of {sims} simulated seasons. The bars show the chance at each total, in percent.',
   'points.noteDone': 'The figure is the points of the last club to get there.',
-  'more.referee': 'More about {name}',
-  'more.refereeWhat': 'Cards match by match, minute by minute and club by club',
 
   // Aria / title attributes
   'scenario.about': 'How to read this',

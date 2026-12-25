@@ -59,18 +59,14 @@ async function renderRefereeView(report, box) {
   safe(() => refPageHeader(box, ctx), 'header');
   safe(() => refPageUpcoming(box, ctx), 'upcoming');
   if (es.length) {
+    safe(() => refPageStrictness(box, ctx), 'strictness');
     safe(() => refPageSeasons(box, ctx), 'seasons');
+    safe(() => refPageMinutes(box, ctx), 'minutes');
+    safe(() => refPageHomeAway(box, ctx), 'home and away');
+    safe(() => refPageClubs(box, ctx), 'clubs');
   }
   safe(() => refPageMatches(box, ctx), 'matches');
-  if (es.length) {
-    box.appendChild(moreFold('referee', t('more.referee', { name }), t('more.refereeWhat'), (more) => {
-      safe(() => refPageStrictness(more, ctx), 'strictness');
-      safe(() => refPageMinutes(more, ctx), 'minutes');
-      safe(() => refPageHomeAway(more, ctx), 'home and away');
-      safe(() => refPageClubs(more, ctx), 'clubs');
-      safe(() => refPageJump(more), 'jump bar');
-    }));
-  }
+  safe(() => refPageJump(box), 'jump bar');
 }
 
 /* A section of the page; `jump` names it in the jump bar (referee.jump.<key>). */
@@ -810,9 +806,9 @@ function refPageMatches(box, ctx) {
   draw();
 }
 
-/* The jump bar over the referee's folded sections (refJumpBar, explore-referees.js), at their head. */
+/* The jump bar over the referee's sections (refJumpBar, explore-referees.js), under the page's header. */
 function refPageJump(box) {
-  refJumpBar(box, [...box.querySelectorAll('.ref-page__section[data-jump]')]);
+  refJumpBar(box, [...box.querySelectorAll('.ref-page__section[data-jump]')], box.querySelector('.ref-page__head'));
 }
 
 if (typeof module !== 'undefined') {
