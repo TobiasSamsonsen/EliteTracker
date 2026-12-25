@@ -359,24 +359,11 @@ function createCompactSeasonRow(record, teamId, container, currentReport, active
   return row;
 }
 
-/* Season reports are fetched once and kept: flipping back and forth through
-   the picker should neither refetch nor flash a spinner. */
-const seasonReportCache = new Map();
-
+/* Season reports come from the shared report cache (`fetchedReport`): flipping
+   back and forth through the picker should neither refetch nor flash a spinner. */
 function loadSeasonReports(season) {
   if (season === state.season && state.reports) return Promise.resolve(state.reports);
-  const hit = seasonReportCache.get(season);
-  if (hit) return Promise.resolve(hit);
-  const pending = fetch(reportUrl(season))
-    .then((res) => {
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    })
-    .then(applyShortNames)
-    .then((reports) => { seasonReportCache.set(season, reports); return reports; })
-    .catch((err) => { seasonReportCache.delete(season); throw err; });
-  seasonReportCache.set(season, pending);
-  return pending;
+  return fetchedReport(reportUrl(season)).then(applyShortNames);
 }
 
 /* A slow fetch for one season must not land after the reader has already

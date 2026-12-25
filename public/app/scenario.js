@@ -15,6 +15,7 @@ const scenarioState = { token: 0, root: null, trigger: null, untrap: null, onKey
 // Whether the season shown avoids a finish decided on goal difference (the default; see `scenarioAnalysis`).
 let scenarioAvoidTie = false;           // allowing goal difference is the default: the single likeliest run of results
 const scenarioResults = new Map();
+const SCENARIOS_KEPT = 60;
 const scenarioWarmed = new WeakSet();
 let scenarioLocal = null;
 
@@ -39,7 +40,7 @@ async function scenarioRequest(report, club, place, avoidTie = false) {
     if (!scenarioLocal || scenarioLocal.key !== prepared.id) scenarioLocal = { key: prepared.id, runs: simulateSeason({ ...base, record: true }).runs };
     analysis = club == null ? null : scenarioAnalysis(base, club, place, scenarioLocal.runs, { tiePenalty: avoidTie ? Math.LN2 : 0 });
   }
-  if (club != null) scenarioResults.set(key, analysis);
+  if (club != null) cacheSet(scenarioResults, key, analysis, SCENARIOS_KEPT);
   return analysis;
 }
 

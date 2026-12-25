@@ -548,6 +548,14 @@ function isPreseason(report) {
   return Boolean(report?.table?.length) && report.table.every((row) => row.played === 0);
 }
 
+/* Stores a value in a Map used as a cache and drops the oldest entries past
+   `limit`, so a long visit does not keep every report it has read. */
+function cacheSet(map, key, value, limit) {
+  map.set(key, value);
+  while (map.size > limit) map.delete(map.keys().next().value);
+  return value;
+}
+
 /* True for a derby, false for a rivalry or no pairing. */
 function isDerby(a, b) {
   const [x, y] = [String(a), String(b)].sort();
@@ -561,7 +569,7 @@ if (typeof module !== 'undefined') {
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,
-    RIVALRY, rivalry, isDerby, isPreseason,
+    RIVALRY, rivalry, isDerby, isPreseason, cacheSet,
     FAV_CLUB_KEY, getFavoriteClub, setFavoriteClub, isFavoriteClub,
   };
 }

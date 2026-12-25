@@ -617,16 +617,17 @@ function renderAttackMap(report, body) {
 
 /* ---------- explore: shared by the further views ---------------------- */
 
-/* One fetch per report file, kept for the page's life: the season mountain's
-   layers, the scorecard's seasons and the time-axis views' other days. */
+/* One fetch per report file, the last REPORTS_KEPT of them kept: the season
+   mountain's layers, the scorecard's seasons, the time-axis views' other days
+   and the club page's season picker. A phone scrubbing through seasons would
+   otherwise keep every parsed report. */
+const REPORTS_KEPT = 30;
 const mountainReports = new Map();
 const fetchedReport = (url) => {
   if (!mountainReports.has(url)) {
-    mountainReports.set(url, fetch(url)
+    cacheSet(mountainReports, url, fetch(url)
       .then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-      .catch((error) => { mountainReports.delete(url); throw error; }));
-    // A phone scrubbing through seasons would otherwise keep every parsed report.
-    if (mountainReports.size > 30) mountainReports.delete(mountainReports.keys().next().value);
+      .catch((error) => { mountainReports.delete(url); throw error; }), REPORTS_KEPT);
   }
   return mountainReports.get(url);
 };

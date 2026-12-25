@@ -1293,6 +1293,9 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
       Since completed: summary bundles (`bundles.py`), route pages (`pages.py`),
       Back button, copy links, tool links, footer date, grid two-tap, i18n, Compare URL,
       crest `alt` (named sites), tooltip escaping, `fetchedReport` cap (30), vendor cache,
+      **bounded caches** (2026-12-25: `cacheSet` in `helpers.js`; the club page's season picker reads
+      `fetchedReport`, `weekEves` keeps 30, `scenarioResults` 60), **crest `alt` text** (checked
+      2026-12-25: every direct `<img>` crest sets `alt`, empty where the name is beside it),
       **Share image (PNG)** (`44a4bba`, `public/share.js`, canvas-drawn PNG cards in 4
       formats & both themes, zero dependencies), **Mobile bottom bar** (resolved:
       `#mobilebar` holds Overview, Table, Matches, Grid, More, with Explore and Ladder in
@@ -1301,15 +1304,9 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
       with lazy-loaded views and updated `tests/frontend.test.js`), and **CI workflows
       end to end** (`refresh.yml`, `deploy.yml`, `predict.yml`, `past-seasons.yml`,
       `tests.yml`, `predict-tests.yml` all running green on `main`). Still open:
-      - **One bounded report cache.** `seasonReportCache` (`public/app/team-charts.js`),
-        `weekEves` (`public/app/hero-model.js`), and `scenarioResults`
-        (`public/app/scenario.js`) are still unbounded (`fetchedReport` is capped at 30).
       - **More CSS deduplication.** Overlapping responsive rules for `.season-row-compact`,
         `.played-card`, and `.compare__team` remain across `public/styles/mobile.css`,
         `views.css`, and `team.css`.
-      - **Remaining crest `alt` text** on direct `<img>` crest elements without explicit
-        `alt` (e.g. `explore-referees.js`, `ladder.js`; `teamLogo` in `public/app.js`
-        handles `decorative`).
       - **Unchecked live-host checks**: Firebase `/vendor/**` header precedence (`curl -I`)
         and a real-phone check of the batch-1 UI items.
 

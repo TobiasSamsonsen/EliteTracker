@@ -3520,3 +3520,11 @@ test('points needed: past seasons come from whole tables only, newest first', ()
     { season: 2025, points: [70, 65] }, { season: 2024, points: [60, 50] }]);
   assert.equal(pointsMod.pointsHistory(teams, 'eliteserien', [{ last: 1 }], 2, 2025).length, 1);
 });
+
+test('a cache past its limit drops its oldest entries', () => {
+  const cache = new Map();
+  for (const key of ['a', 'b', 'c']) helpers.cacheSet(cache, key, key, 2);
+  assert.deepStrictEqual([...cache.keys()], ['b', 'c']);
+  helpers.cacheSet(cache, 'b', undefined, 2);            // a stored key takes no room
+  assert.deepStrictEqual([...cache.keys()], ['b', 'c']);
+});

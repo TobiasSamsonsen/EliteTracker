@@ -120,14 +120,15 @@ function weekEve(report, items) {
    kept: undefined while it loads (the matches hero and the overview are drawn
    again when it is in), null where there is none. */
 const weekEves = new Map(); // url -> every division's report, or null
+const EVES_KEPT = 30;
 function divisionOnDay(report, day) {
   if (!day) return null;
   const url = reportUrl(report.league.season, day);
   if (!weekEves.has(url)) {
-    weekEves.set(url, undefined);
+    cacheSet(weekEves, url, undefined, EVES_KEPT);
     fetchedReport(url)
-      .then((all) => { weekEves.set(url, applyShortNames(all)); })
-      .catch(() => { weekEves.set(url, null); })
+      .then((all) => { cacheSet(weekEves, url, applyShortNames(all), EVES_KEPT); })
+      .catch(() => { cacheSet(weekEves, url, null, EVES_KEPT); })
       .then(() => {
         if (state.activeView === 'matches') {
           const rep = state.reports[state.league];
