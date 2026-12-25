@@ -50,6 +50,12 @@ Sluttabell (the finish grid) and Stige (the rating ladder) are tabs in one row
 over the content (`#table-tabs`, `openTableTab`, `markTableTabs`). The last two
 are still views of their own (`grid`, `ladder`) with their own address
 (`/sluttabell/`, `/stige/`); the navigation marks Tabell for all five.
+Search (`app/search.js`, fetched on first use) opens from the masthead, the More
+sheet, the top of the Explore gallery on a phone, `/` and Ctrl/Cmd+K. It looks
+through the latest two seasons' reports, `referees.json` and the tools in the
+browser; what is typed is never sent, and the analytics events carry only the kind
+of result opened.
+
 The masthead never moves between views:
 its right-hand group keeps the width it has with every picker on show
 (`reserveMastheadEnd`), and the scrollbar's room is always kept

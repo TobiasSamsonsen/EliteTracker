@@ -1011,6 +1011,18 @@ const translationsNo = {
 
   // Team focus
   'team.back': 'Tilbake',
+  'search.title': 'Søk',
+  'search.placeholder': 'Klubb, kamp, dommer …',
+  'search.close': 'Lukk',
+  'search.round': 'Runde',
+  'search.referee': 'Dommer',
+  'search.empty': 'Ingen treff på «{query}»',
+  'search.count': '{n} treff',
+  'search.group.clubs': 'Klubber',
+  'search.group.rounds': 'Runder',
+  'search.group.referees': 'Dommere',
+  'search.group.matches': 'Kamper',
+  'search.group.tools': 'Sider og verktøy',
   'clubPicker.search': 'Søk klubb …',
   'clubPicker.empty': 'Ingen klubber funnet',
   'chart.openClub': 'Åpne klubbside →',

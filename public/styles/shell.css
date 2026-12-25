@@ -618,7 +618,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
      sheet on a phone, so the settings button goes: the mark, the name and the
      division and season pill get the bar to themselves. */
   .masthead__inner { gap: 0.5rem 0.75rem; height: 52px; min-height: 52px; padding-block: 0; }
-  #settings-btn { display: none; }
+  #settings-btn, #search-btn { display: none; }
   .wordmark { font-size: 0.9375rem; }
   .masthead__views .switch button { padding: 0.25rem 0.5rem; font-size: 0.75rem; }
 
@@ -787,3 +787,86 @@ a.popover-menu__btn, a.sheet__item { text-decoration: none; color: inherit; }
 }
 .popover-menu__btn:hover { background: var(--panel-sunk); }
 .popover-menu__btn[aria-pressed="true"] { color: var(--accent-ink); }
+
+/* Search (app/search.js): a dialog near the top of the page, the whole screen on a phone. */
+.search {
+  width: min(600px, calc(100vw - 2rem));
+  max-height: min(640px, calc(100dvh - 8rem));
+  margin: 4rem auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.search[open] { display: flex; flex-direction: column; animation: fade-in 120ms var(--ease-out) both; }
+.search::backdrop { background: rgb(0 0 0 / 0.45); }
+.search__bar { display: flex; align-items: center; gap: 0.5rem; padding: 0.75rem; border-bottom: 1px solid var(--rule); }
+.search__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel-sunk);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem; /* under 16px iOS zooms the page to the field */
+}
+.search__close {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.search__results { overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 0.75rem 1rem; }
+.search__heading { margin: 0.75rem 0.5rem 0.25rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; }
+.search__result {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+.search__result:hover, .search__result:focus-visible { background: var(--panel-sunk); }
+.search__crests { display: flex; gap: 0.25rem; flex: none; }
+.search__text { display: grid; min-width: 0; }
+.search__name { font-size: 0.9375rem; font-weight: 600; }
+.search__note { overflow: hidden; color: var(--ink-muted); font-size: 0.8125rem; text-overflow: ellipsis; white-space: nowrap; }
+.search__empty { margin: 1.5rem 0.5rem; color: var(--ink-muted); font-size: 0.875rem; }
+@media (max-width: 760px) {
+  .search { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .search__bar { padding-top: max(0.75rem, env(safe-area-inset-top, 0px)); }
+}
+/* The way in from the gallery, on a phone (a desktop has it in the masthead). */
+.explore-search { display: none; }
+@media (max-width: 760px) {
+  body[data-view="explore"][data-viz=""] .explore-search {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 0.75rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--radius-sm);
+    background: var(--panel-sunk);
+    color: var(--ink-muted);
+    font: inherit;
+    font-size: 0.875rem;
+    text-align: left;
+    cursor: pointer;
+  }
+}

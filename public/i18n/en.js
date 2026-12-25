@@ -1014,6 +1014,18 @@ const translationsEn = {
 
   // Team focus
   'team.back': 'Back',
+  'search.title': 'Search',
+  'search.placeholder': 'Club, match, referee …',
+  'search.close': 'Close',
+  'search.round': 'Round',
+  'search.referee': 'Referee',
+  'search.empty': 'Nothing found for “{query}”',
+  'search.count': '{n} results',
+  'search.group.clubs': 'Clubs',
+  'search.group.rounds': 'Rounds',
+  'search.group.referees': 'Referees',
+  'search.group.matches': 'Matches',
+  'search.group.tools': 'Pages and tools',
   'clubPicker.search': 'Search club …',
   'clubPicker.empty': 'No clubs found',
   'chart.openClub': 'Open club page →',

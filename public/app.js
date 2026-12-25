@@ -525,10 +525,17 @@ function dismissOverlay(close) {
 const dismissScenario = () => dismissOverlay(() => closeScenario());
 const dismissSheet = () => dismissOverlay(() => closeSheet());
 const shareOpen = () => typeof shareClose === 'function' && Boolean(shareClose);   // share.js
+const searchOpen = () => Boolean($('#search')?.open);
+/* Search (app/search.js), fetched when it is first asked for. */
+function openSearch() {
+  closeAllMenus();
+  loadScript('/app/search.js').then(() => showSearch(), (error) => console.warn('[Search]', error));
+  track('search_open', {});
+}
 function openOverlays() {
   const sheet = $('#more-sheet');
   const scrimOpen = Boolean(typeof menuScrimEl !== 'undefined' && menuScrimEl && !menuScrimEl.hidden);
-  return (scenarioState.root ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0) + (scrimOpen ? 1 : 0);
+  return (scenarioState.root ? 1 : 0) + (searchOpen() ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0) + (scrimOpen ? 1 : 0);
 }
 function overlayOpen() {
   return openOverlays() > 0;
@@ -1569,6 +1576,8 @@ function wire() {
     if (state.reports) render();
   });
 
+  for (const button of document.querySelectorAll('[data-search]')) button.addEventListener('click', openSearch);
+
   // Mobile More button: toggle the sheet.
   const moreButton = $('#more-button');
   const moreSheet = $('#more-sheet');
@@ -1650,7 +1659,13 @@ function wire() {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
+    if ((event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
+      event.preventDefault();
+      if (!searchOpen()) openSearch();
+      return;
+    }
+    if (event.key !== 'Escape' || searchOpen()) return;   // the search dialog closes itself
     const hasSheet = !$('#more-sheet')?.hidden
       || !!document.querySelector('.popover-menu.is-sheet:not([hidden]), .compare__menu.is-sheet:not([hidden])');
     if (hasSheet && typeof dismissOverlay === 'function') dismissOverlay(() => closeAllMenus());
@@ -1961,6 +1976,7 @@ function markActiveView() {
 let menuFocusCleanup = null;
 
 function closeAllMenus() {
+  if (searchOpen()) closeSearch();
   for (const menu of document.querySelectorAll('.popover-menu')) menu.hidden = true;
   for (const part of document.querySelectorAll('.hero-title-part')) part.setAttribute('aria-expanded', 'false');
   if (typeof closePickMenu === 'function') closePickMenu();
