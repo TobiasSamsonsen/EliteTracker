@@ -544,6 +544,9 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
     mask-image: none;
   }
 
+  /* An Explore tool's introduction is two or three lines and says what the tool is: never cut. */
+  #explore-desc { display: block; cursor: auto; mask-image: none; }
+
   /* The rewind slider keeps its source place on a phone, under the hero's
      figures and above the view. It used to sit under the content and jump up
      once rewound, which moved it out from under the finger mid-drag. */

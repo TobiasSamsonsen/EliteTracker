@@ -737,8 +737,11 @@ body[data-viz="mountain"] > footer { display: none; }
   .luck-divbar__val { min-width: 2.65rem; }
   .luck-drawer { padding: 0.75rem; }
 }
-@media (max-width: 400px) {
-  .luck-divbar__track { width: 76px; }
+/* A phone: the club's name in full before a long bar. */
+@media (max-width: 480px) {
+  .luck-table th, .luck-table td { padding-inline: 0.25rem; }
+  .luck-divbar__track { width: 48px; }
+  .luck-club-cell { gap: 0.375rem; }
 }
 
 /* Referee tracker (Explore + Team view tab) */

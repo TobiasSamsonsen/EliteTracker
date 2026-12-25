@@ -540,7 +540,8 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
   if (kits.away) head.style.setProperty('--away-tint', kits.away);
 
   const top = el('div', 'compare-head__top');
-  const titleText = `${t('compare.title')} · ${report.league.season}`;
+  const title = el('span', 'match-head__title', t('compare.title'));
+  title.append(el('span', 'compare-head__season', ` · ${report.league.season}`));   // a phone's masthead says it
   const shareCells = [];
   priced.grid.forEach((row, i) => row.forEach((p, j) => {
     shareCells.push({ home_goals: i, away_goals: j, probability: p });
@@ -563,7 +564,7 @@ function compareHero(report, { aId, bId, aName, bName, aRating, bRating, aMeta, 
       tags: shareTags,
     }),
   });
-  top.append(el('span', 'compare-head__spacer'), el('span', 'match-head__title', titleText), share);
+  top.append(el('span', 'compare-head__spacer'), title, share);
   head.appendChild(top);
 
   const clubBtn = (id, name, rating, meta, side, isHost) => {

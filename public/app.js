@@ -49,7 +49,7 @@ const state = {
   // Active view tab: 'overview', 'grid', 'table', 'ladder', 'matches', 'compare', 'explore', 'team', 'model'
   // ?view= still wins -- see applyViewParameter.
   activeView: 'overview',
-  lastPrimaryView: 'table',
+  lastPrimaryView: null,
   // Open visualisation in the explore view (?viz=); null shows the gallery.
   exploreItem: null,
   reviewTeam: null,
@@ -1937,12 +1937,13 @@ function markActiveView() {
   }
   // The mobile bar shows four views; when the current one lives in the sheet,
   // More carries the mark so the bar is never blank.
-  // A single match is opened from Kamper; a club keeps its originating primary tab.
+  // A single match is opened from Kamper; a club keeps the primary tab it was opened from, and has none
+  // when it is the first page of the visit (a link, a search result).
   if (['overview', 'table', 'matches', 'predict', 'explore'].includes(shown)) {
     state.lastPrimaryView = shown;
   }
   const barView = state.activeView === 'match' ? 'matches'
-    : state.activeView === 'team' ? (state.lastPrimaryView || 'table')
+    : state.activeView === 'team' ? (state.lastPrimaryView || null)
       : shown;
   const barItems = [...document.querySelectorAll('.mobilebar__item[data-view]')];
   for (const button of barItems) {
@@ -1950,7 +1951,7 @@ function markActiveView() {
   }
   const inBar = barItems.some((button) => button.dataset.view === barView);
   const moreBtn = $('#more-button');
-  if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar));
+  if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar && barView !== null));
   markTableTabs();
   fitViews();
 }
