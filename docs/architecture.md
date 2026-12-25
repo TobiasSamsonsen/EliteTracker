@@ -64,7 +64,9 @@ shadow computation: `pricing.py` has no crowd term.
 | `pipeline.py` | league specs and bands, the model's inputs, `build_report` and every payload section |
 | `build_site.py` | every view as static JSON, with the incremental-rebuild stamps |
 | `bundles.py` | `timeline-<season>.json` and `seasons-summary.json`: compact aggregates of the reports on disk |
-| `pages.py` | the route pages (`/klubb/<slug>/`, `/utforsk/<slug>/`, `/kamp/<season>/<id>/`, `/obos-ligaen/`) and `sitemap.xml` |
+| `pages.py` | the route pages (`/klubb/<slug>/`, `/utforsk/<slug>/`, `/kamp/<season>/<id>/`, `/obos-ligaen/`, `/terminliste/`, the rounds) and `sitemap.xml` |
+| `publish.py` | the deploy's last step: the front page's HTML, minified and bundled code |
+| `static_html.py` | the tables, match lists and links in those pages' own HTML |
 | `share_cards.py` | the picture a chat shows for a link to each route page (Pillow, `public/og/`) |
 | `api/server.py` | the same `/data/*.json` names, built on request |
 | `research.py`, `backtest_cli.py` | research commands: odds, xG backfills, market values, calibration |

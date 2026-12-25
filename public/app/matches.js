@@ -512,6 +512,7 @@ function renderMatches(report) {
       }
     }, { passive: true });
   }
+  $('#fixtures-link').href = fixtureListPath(state.league);
   if (!timeline.length) {
     $('#fixture-count').textContent = '';
     holder.appendChild(el('p', 'muted', t('played.empty')));

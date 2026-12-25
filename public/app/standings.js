@@ -161,14 +161,18 @@ function effectiveTableView() {
   return state.tableView;
 }
 
-function toggleTableView(view) {
+function setTableView(view) {
   state.sortByView[state.tableView] = state.sort;
   state.tableView = view;
-  state.activeView = 'table';
   state.sort = state.sortByView[view] || DEFAULT_SORT[view];
   if (typeof localStorage !== 'undefined') {
     localStorage.setItem('elitetracker-table-view', view);
   }
+}
+
+function toggleTableView(view) {
+  setTableView(view);
+  state.activeView = 'table';
   if (state.reports) renderStandings(state.reports[state.league]);
   else applyTableView();
   const tbody = $('#standings tbody');
@@ -195,11 +199,7 @@ function applyTableView() {
   const view = effectiveTableView();
   // Lets the phone layout drop columns per view (see the CSS).
   $('#standings').dataset.view = view;
-  // Update toggle button states.
-  for (const button of document.querySelectorAll('.table-control-btn')) {
-    button.setAttribute('aria-pressed', button.dataset.tableMode === view ? 'true' : 'false');
-    button.classList.toggle('is-active', button.dataset.tableMode === view);
-  }
+  markTableTabs();
   // Update column visibility based on table view mode.
   // Show fixture difficulty column only in prediction mode.
   for (const header of document.querySelectorAll('#standings th[data-table-view]')) {

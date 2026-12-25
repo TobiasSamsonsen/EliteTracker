@@ -20,5 +20,5 @@ def test_svg_is_well_formed(path):
 
 
 def test_pages_link_the_favicon():
-    for name in ("index.html", "404.html", "model.html", "personvern.html"):
+    for name in ("index.html", "404.html", "model.html", "personvern.html", "kontakt.html"):
         assert '<link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">' in (PUBLIC / name).read_text(encoding="utf-8"), name

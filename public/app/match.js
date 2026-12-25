@@ -88,17 +88,35 @@ function linkToMatch(node, id) {
   node.classList.add('is-match-link');
   // The card the match view shrinks back into when it closes (matchCardOnPage).
   node.dataset.matchOpen = String(id);
-  node.tabIndex = 0;
-  node.setAttribute('role', 'link');
   node.title = t('match.open');
-  node.addEventListener('keydown', (event) => {
-    if (event.target === node && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openMatchView(id, node); }
-  });
-  node.addEventListener('click', (event) => {
-    if (event.target.closest('button, a, input, select')) return;
+  // A real link for a crawler, a screen reader and the keyboard; it takes no room, and the whole card
+  // is the target for a pointer (a new tab with Ctrl, Cmd or the middle button, as on any link).
+  const found = typeof findMatch === 'function' ? findMatch(id) : null;
+  const a = el('a', 'visually-hidden match-link', found ? `${found.match.home}–${found.match.away}` : t('match.open'));
+  a.href = `/kamp/${found?.report.league.season || state.season}/${id}/`;
+  const newTab = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
+  a.addEventListener('click', (event) => {
+    if (newTab(event)) return;
+    event.preventDefault();
     openMatchView(id, node);
   });
+  node.appendChild(a);
+  node.addEventListener('click', (event) => {
+    if (event.target.closest('button, a, input, select')) return;
+    if (newTab(event)) window.open(a.href, '_blank', 'noopener');
+    else openMatchView(id, node);
+  });
+  node.addEventListener('auxclick', (event) => {
+    if (event.button === 1 && !event.target.closest('button, a, input, select')) window.open(a.href, '_blank', 'noopener');
+  });
 }
+
+/* A division's fixture list or one club's, and a round: pages of their own (pages.py), so plain links. */
+function fixtureListPath(league, team = null) {
+  if (team) return `/terminliste/${clubSlug(team)}/`;
+  return league === 'obosligaen' ? '/terminliste/obos-ligaen/' : '/terminliste/';
+}
+const roundPath = (league, season, round) => `/${league === 'obosligaen' ? 'obos-ligaen' : 'eliteserien'}/${season}/runde-${round}/`;
 
 /* The odds and the scoreline grid. A fixture carries its own odds; a result
    gets them again from both ratings as they stood before it. The grid is
@@ -884,6 +902,12 @@ function matchLinksCard(report, match, played) {
   link(compareThumb, t('match.link.compare', { home: match.home, away: match.away }), '', () => openCompareWith(match.home_id, match.away_id));
   link(crestThumb(match.home_id, match.home), t('match.link.club', { team: match.home }), '', () => openTeamView(match.home_id, match.home));
   link(crestThumb(match.away_id, match.away), t('match.link.club', { team: match.away }), '', () => openTeamView(match.away_id, match.away));
+  const { season, current_season: current, slug } = report.league;
+  if (match.round && season >= current) {
+    const a = el('a', 'team-next__list', t('match.link.round', { n: match.round }));
+    a.href = roundPath(slug, season, match.round);
+    card.firstElementChild.appendChild(a);
+  }
   card.appendChild(list);
   return card;
 }

@@ -20,7 +20,8 @@ Code: `public/app/gestures-analytics.js` (`pageView()`, `track()`).
 - Events: kept `track(name, params)` calls (`load_error`, `match_open`, `referee_open`,
   `predict_open`, `select_team_tab`, `share`, `compare_clubs`, `rewind`, `play_animation`,
   `grid_mode`, `set_table_view`, and Predict events `sign_up`, `predict_pick`, `predict_table`,
-  `league_create`, `league_join`, `link_google`), each with `view` added.
+  `league_create`, `league_join`, `link_google`), and `search_open` and `search_open_result` (`type`: the kind of result,
+  never what was typed), each with `view` added.
 - Rewind deduplication uses an in-memory boolean (`rewindTrackedOnce` in
   `public/app/rewind-backdrop.js`), not `sessionStorage`.
 - Opt-out and owner's visits: `/personvern.html` includes a GDPR Art. 21 toggle that

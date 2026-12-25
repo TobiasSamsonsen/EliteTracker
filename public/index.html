@@ -47,10 +47,9 @@
 <!-- Archivo is served from here (styles.css @font-face) rather than Google
      Fonts: one origin, no render-blocking third-party stylesheet. -->
 <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-<!-- boot() renders on the report and fills in club history from careers
-     when it lands; start both with the CSS. -->
-<link rel="preload" href="/data/report.json" as="fetch" crossorigin>
-<link rel="preload" href="/data/careers.json" as="fetch" crossorigin>
+<!-- boot() renders on the report: it starts with the CSS. careers.json, which fills in club history
+     after that, waits for the scripts, so it does not hold the first paint back on a slow line. -->
+<link rel="preload" href="/data/report.json" as="fetch" crossorigin fetchpriority="low">
 <script>
   /* Resolve the theme before the stylesheet applies, so a dark choice never flashes light. */
   var choice = localStorage.getItem('elitetracker-theme');
@@ -76,37 +75,39 @@
 <link rel="stylesheet" href="/styles/overview.css">
 <link rel="stylesheet" href="/styles/match.css">
 <link rel="stylesheet" href="/styles/mobile.css">
+<link rel="stylesheet" href="/styles/static.css">
 <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
 </head>
 <body>
-<a class="skip-link" href="#app" data-i18n="aria.skip">Skip to content</a>
+<a class="skip-link" href="#app" data-i18n="aria.skip">Hopp til innholdet</a>
 
-<noscript><p class="shell">EliteTracker gir hvert lag i Eliteserien og OBOS-ligaen en ELO-rating bygd på resultater og forventede mål (xG), og simulerer resten av sesongen for å vise hvert lags sjanse for gull, Europa, opprykk og nedrykk. Slå på JavaScript for å se rating, tabeller og kampodds.</p></noscript>
+<noscript><p class="shell">Slå på JavaScript for hele siden: tabeller du kan sortere, prognoser og grafer.</p></noscript>
 
 <header class="masthead">
   <div class="shell masthead__inner">
     <a href="/" class="wordmark"><svg class="wordmark__mark" viewBox="5 5 22 22" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="6" height="6" rx="1.2" class="wordmark__lead"/><rect x="13" y="5.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="5.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="5.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="13" y="13" width="6" height="6" rx="1.2"/><rect x="20.5" y="13" width="6" height="6" rx="1.2" opacity=".35"/><rect x="5.5" y="20.5" width="6" height="6" rx="1.2" opacity=".1"/><rect x="13" y="20.5" width="6" height="6" rx="1.2" opacity=".35"/><rect x="20.5" y="20.5" width="6" height="6" rx="1.2"/></svg><b class="wordmark__name">EliteTracker</b> <span id="model-badge"></span></a>
     <div class="masthead__drill" id="masthead-drill" hidden>
-      <button type="button" class="masthead__back" id="masthead-back" data-i18n="team.back" data-i18n-attr="aria-label" aria-label="Back">
+      <button type="button" class="masthead__back" id="masthead-back" data-i18n="team.back" data-i18n-attr="aria-label" aria-label="Tilbake">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
       </button>
       <div class="masthead__drill-mid" id="masthead-drill-mid"></div>
       <div class="masthead__drill-end" id="masthead-drill-end"></div>
     </div>
     <div class="masthead__views">
-      <div class="switch" role="group" data-i18n="aria.chooseView" data-i18n-attr="aria-label" aria-label="Choose a view">
+      <div class="switch" role="group" data-i18n="aria.chooseView" data-i18n-attr="aria-label" aria-label="Velg visning">
         <span class="switch__thumb" aria-hidden="true" hidden></span>
-        <button type="button" data-view="overview" aria-pressed="true"><span data-i18n="tab.overview">Overview</span></button>
-        <button type="button" data-view="table" aria-pressed="false"><span data-i18n="tab.table">Table</span></button>
-        <button type="button" data-view="matches" aria-pressed="false"><span data-i18n="tab.matches">Matches</span></button>
+        <button type="button" data-view="overview" aria-pressed="true"><span data-i18n="tab.overview">Oversikt</span></button>
+        <button type="button" data-view="table" aria-pressed="false"><span data-i18n="tab.table">Tabell</span></button>
+        <button type="button" data-view="matches" aria-pressed="false"><span data-i18n="tab.matches">Kamper</span></button>
         <button type="button" data-view="predict" aria-pressed="false"><span data-i18n="tab.predict">Predict</span></button>
-        <button type="button" data-view="explore" aria-pressed="false"><span data-i18n="tab.explore">Explore</span></button>
-        <button type="button" class="views-more" id="views-more" aria-pressed="false" aria-expanded="false" aria-controls="views-more-menu"><span data-i18n="mob.more">More</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" data-view="explore" aria-pressed="false"><span data-i18n="tab.explore">Utforsk</span></button>
+        <button type="button" class="views-more" id="views-more" aria-pressed="false" aria-expanded="false" aria-controls="views-more-menu"><span data-i18n="mob.more">Mer</span><svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" focusable="false"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
     <div class="masthead__end">
       <div class="league-picker" id="league-picker"></div>
-      <button type="button" id="settings-btn" class="settings-btn" data-i18n="aria.settings" data-i18n-attr="aria-label" aria-label="Settings" aria-expanded="false" aria-controls="settings-menu">
+      <button type="button" id="search-btn" class="settings-btn" data-search data-i18n="search.title" data-i18n-attr="aria-label" aria-label="Søk" aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M7 2a5 5 0 1 0 3 9l3.3 3.3 1.1-1.1L11 10a5 5 0 0 0-4-8zm0 1.6a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></svg></button>
+      <button type="button" id="settings-btn" class="settings-btn" data-i18n="aria.settings" data-i18n-attr="aria-label" aria-label="Innstillinger" aria-expanded="false" aria-controls="settings-menu">
       <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 1a1 1 0 0 1 1 1v.7a5 5 0 0 1 2.1 1.2l.5-.5a1 1 0 1 1 1.4 1.4l-.5.5A5 5 0 0 1 13.3 7H14a1 1 0 1 1 0 2h-.7a5 5 0 0 1-1.2 2.1l.5.5a1 1 0 1 1-1.4 1.4l-.5-.5A5 5 0 0 1 9 13.3V14a1 1 0 1 1-2 0v-.7a5 5 0 0 1-2.1-1.2l-.5.5a1 1 0 0 1-1.4-1.4l.5-.5A5 5 0 0 1 2.7 9H2a1 1 0 1 1 0-2h.7a5 5 0 0 1 1.2-2.1L3.4 4.4a1 1 0 1 1 1.4-1.4l.5.5A5 5 0 0 1 7 2.7V2a1 1 0 0 1 1-1Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
       </button>
     </div>
@@ -115,84 +116,82 @@
 
 <!-- Phone navigation. The same data-view attribute the top strip uses, so the
      existing click wiring, ?view= deep links and active marking all apply. -->
-<nav class="mobilebar" id="mobilebar" data-i18n="aria.chooseView" data-i18n-attr="aria-label" aria-label="Choose a view">
+<nav class="mobilebar" id="mobilebar" data-i18n="aria.chooseView" data-i18n-attr="aria-label" aria-label="Velg visning">
     <span class="mobilebar__thumb" aria-hidden="true" hidden></span>
-    <button type="button" class="mobilebar__item" data-view="overview" aria-pressed="true"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="6" height="7" rx=".8"/><rect x="9" y="1.5" width="5.5" height="4" rx=".8"/><rect x="9" y="7" width="5.5" height="7.5" rx=".8"/><rect x="1.5" y="10" width="6" height="4.5" rx=".8"/></svg><span data-i18n="mob.overview">Overview</span></button>
-    <button type="button" class="mobilebar__item" data-view="table" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.2" rx=".6"/><rect x="1.5" y="6.9" width="13" height="2.2" rx=".6"/><rect x="1.5" y="11.3" width="13" height="2.2" rx=".6"/></svg><span data-i18n="mob.table">Table</span></button>
-    <button type="button" class="mobilebar__item" data-view="matches" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.8" y="3" width="12.4" height="11.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 6.6h12.4" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 1.6v2.6M10.8 1.6v2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="mob.matches">Matches</span></button>
+    <button type="button" class="mobilebar__item" data-view="overview" aria-pressed="true"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="6" height="7" rx=".8"/><rect x="9" y="1.5" width="5.5" height="4" rx=".8"/><rect x="9" y="7" width="5.5" height="7.5" rx=".8"/><rect x="1.5" y="10" width="6" height="4.5" rx=".8"/></svg><span data-i18n="mob.overview">Oversikt</span></button>
+    <button type="button" class="mobilebar__item" data-view="table" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.2" rx=".6"/><rect x="1.5" y="6.9" width="13" height="2.2" rx=".6"/><rect x="1.5" y="11.3" width="13" height="2.2" rx=".6"/></svg><span data-i18n="mob.table">Tabell</span></button>
+    <button type="button" class="mobilebar__item" data-view="matches" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.8" y="3" width="12.4" height="11.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 6.6h12.4" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 1.6v2.6M10.8 1.6v2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="mob.matches">Kamper</span></button>
     <button type="button" class="mobilebar__item" data-view="predict" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="9" width="3.2" height="5.5" rx=".7"/><rect x="6.4" y="5" width="3.2" height="9.5" rx=".7"/><rect x="11.3" y="1.5" width="3.2" height="13" rx=".7"/></svg><span data-i18n="mob.predict">Predict</span></button>
+    <button type="button" class="mobilebar__item" data-view="explore" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Utforsk</span></button>
     <button type="button" class="mobilebar__item mobilebar__more" id="more-button"
-            aria-expanded="false" aria-controls="more-sheet"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/></svg><span data-i18n="mob.more">More</span></button>
+            aria-expanded="false" aria-controls="more-sheet"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/></svg><span data-i18n="mob.more">Mer</span></button>
 </nav>
 
 <div class="sheet" id="more-sheet" hidden>
   <div class="sheet__scrim" data-close-sheet></div>
-  <div class="sheet__panel" role="dialog" aria-modal="true" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="More views">
+  <div class="sheet__panel" role="dialog" aria-modal="true" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="Flere visninger">
     <div class="sheet__grip" aria-hidden="true"></div>
-      <button type="button" class="sheet__item" data-view="explore" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Explore</span></button>
-      <button type="button" class="sheet__item" data-view="grid" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="10.9" width="3.6" height="3.6" rx=".5"/></svg><span data-i18n="mob.grid">Grid</span></button>
-      <button type="button" class="sheet__item" data-view="ladder" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 1.5v13M13 1.5v13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/><circle cx="10" cy="4.5" r="1.7"/><circle cx="6" cy="8" r="1.7"/><circle cx="8.5" cy="11.5" r="1.7"/></svg><span data-i18n="mob.ladder">Ladder</span></button>
-      <button type="button" class="sheet__item" data-view="compare" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="mob.compare">Compare clubs</span></button>
-      <button type="button" class="sheet__item" data-view="model" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 14.5V9.5M6 14.5V5.5M10 14.5V7.5M14 14.5V2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span data-i18n="mob.model">Model card</span></button>
+      <button type="button" class="sheet__item" data-search aria-haspopup="dialog"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M7 2a5 5 0 1 0 3 9l3.3 3.3 1.1-1.1L11 10a5 5 0 0 0-4-8zm0 1.6a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></svg><span data-i18n="search.title">Søk</span></button>
+      <button type="button" class="sheet__item" data-view="compare" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="mob.compare">Sammenlign</span></button>
+      <button type="button" class="sheet__item" data-view="model" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 14.5V9.5M6 14.5V5.5M10 14.5V7.5M14 14.5V2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span data-i18n="mob.model">Modell</span></button>
+      <a class="sheet__item" href="/kontakt.html"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 3.5h12v9H2zM2 4l6 5 6-5"/></svg><span data-i18n="footer.contact">Kontakt</span></a>
       <div class="sheet__divider" aria-hidden="true"></div>
       <div class="sheet__setting">
-        <span class="sheet__setting-label" data-i18n="sheet.theme">Theme</span>
-        <div class="switch switch--theme" role="group" data-i18n="aria.colourTheme" data-i18n-attr="aria-label" aria-label="Theme">
-          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
-          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+        <span class="sheet__setting-label" data-i18n="sheet.theme">Tema</span>
+        <div class="switch switch--theme" role="group" data-i18n="aria.colourTheme" data-i18n-attr="aria-label" aria-label="Fargetema">
+          <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Lys</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Mørk</button>
         </div>
       </div>
       <div class="sheet__setting">
-        <span class="sheet__setting-label" data-i18n="sheet.lang">Language</span>
-        <div class="switch switch--lang" role="group" data-i18n="aria.language" data-i18n-attr="aria-label" aria-label="Language">
+        <span class="sheet__setting-label" data-i18n="sheet.lang">Språk</span>
+        <div class="switch switch--lang" role="group" data-i18n="aria.language" data-i18n-attr="aria-label" aria-label="Språk">
           <button type="button" data-lang="no" aria-pressed="true">NO</button>
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
       </div>
       <div class="sheet__setting">
-        <span class="sheet__setting-label" data-i18n="fav.label">Your club</span>
+        <span class="sheet__setting-label" data-i18n="fav.label">Din klubb</span>
         <button type="button" id="sheet-fav-btn" class="fav-pick-btn" aria-haspopup="listbox"></button>
       </div>
   </div>
 </div>
 
-<!-- More: Grid, Ladder, Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
-<div id="views-more-menu" class="popover-menu" role="group" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="More views" hidden>
-  <button type="button" class="popover-menu__btn" data-view="overview" aria-pressed="false" hidden><span data-i18n="tab.overview">Overview</span></button>
-  <button type="button" class="popover-menu__btn" data-view="table" aria-pressed="false" hidden><span data-i18n="tab.table">Table</span></button>
-  <button type="button" class="popover-menu__btn" data-view="matches" aria-pressed="false" hidden><span data-i18n="tab.matches">Matches</span></button>
+<!-- More: Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
+<div id="views-more-menu" class="popover-menu" role="group" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="Flere visninger" hidden>
+  <button type="button" class="popover-menu__btn" data-view="overview" aria-pressed="false" hidden><span data-i18n="tab.overview">Oversikt</span></button>
+  <button type="button" class="popover-menu__btn" data-view="table" aria-pressed="false" hidden><span data-i18n="tab.table">Tabell</span></button>
+  <button type="button" class="popover-menu__btn" data-view="matches" aria-pressed="false" hidden><span data-i18n="tab.matches">Kamper</span></button>
   <button type="button" class="popover-menu__btn" data-view="predict" aria-pressed="false" hidden><span data-i18n="tab.predict">Predict</span></button>
-  <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Explore</span></button>
-  <button type="button" class="popover-menu__btn" data-view="grid" aria-pressed="false"><span data-i18n="tab.grid">Grid</span></button>
-  <button type="button" class="popover-menu__btn" data-view="ladder" aria-pressed="false"><span data-i18n="tab.ladder">Ladder</span></button>
-  <button type="button" class="popover-menu__btn" data-view="compare" aria-pressed="false"><span data-i18n="tab.compare">Compare</span></button>
-  <button type="button" class="popover-menu__btn" data-view="model" aria-pressed="false"><span data-i18n="tab.model">Model Card</span></button>
+  <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Utforsk</span></button>
+  <button type="button" class="popover-menu__btn" data-view="compare" aria-pressed="false"><span data-i18n="tab.compare">Sammenlign</span></button>
+  <button type="button" class="popover-menu__btn" data-view="model" aria-pressed="false"><span data-i18n="tab.model">Modell</span></button>
 </div>
 
 <!-- Division and season, opened from the masthead pill; out here so they open over the masthead. -->
-<div id="hero-league-menu" class="popover-menu popover-menu--picker" role="group" data-i18n="hero.changeDivision" data-i18n-attr="aria-label" aria-label="change division" hidden>
+<div id="hero-league-menu" class="popover-menu popover-menu--picker" role="group" data-i18n="hero.changeDivision" data-i18n-attr="aria-label" aria-label="bytt divisjon" hidden>
   <button type="button" class="popover-menu__btn" data-league="eliteserien">Eliteserien</button>
   <button type="button" class="popover-menu__btn" data-league="obosligaen">OBOS-ligaen</button>
 </div>
-<div id="hero-season-menu" class="popover-menu popover-menu--picker popover-menu--scroll" role="group" data-i18n="hero.changeSeason" data-i18n-attr="aria-label" aria-label="change season" hidden></div>
+<div id="hero-season-menu" class="popover-menu popover-menu--picker popover-menu--scroll" role="group" data-i18n="hero.changeSeason" data-i18n-attr="aria-label" aria-label="bytt sesong" hidden></div>
 
-<div id="settings-menu" class="popover-menu" role="group" data-i18n="aria.settings" data-i18n-attr="aria-label" aria-label="Settings" hidden>
+<div id="settings-menu" class="popover-menu" role="group" data-i18n="aria.settings" data-i18n-attr="aria-label" aria-label="Innstillinger" hidden>
   <div class="popover-menu__item">
-    <span class="popover-menu__label" data-i18n="sheet.theme">Theme</span>
-    <div class="switch switch--theme" role="group" data-i18n="aria.colourTheme" data-i18n-attr="aria-label" aria-label="Theme">
-      <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Light</button>
-      <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Dark</button>
+    <span class="popover-menu__label" data-i18n="sheet.theme">Tema</span>
+    <div class="switch switch--theme" role="group" data-i18n="aria.colourTheme" data-i18n-attr="aria-label" aria-label="Fargetema">
+      <button type="button" data-theme-choice="light" aria-pressed="false" data-i18n="theme.light">Lys</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false" data-i18n="theme.dark">Mørk</button>
     </div>
   </div>
   <div class="popover-menu__item">
-    <span class="popover-menu__label" data-i18n="sheet.lang">Language</span>
-    <div class="switch switch--lang" role="group" data-i18n="aria.language" data-i18n-attr="aria-label" aria-label="Language">
+    <span class="popover-menu__label" data-i18n="sheet.lang">Språk</span>
+    <div class="switch switch--lang" role="group" data-i18n="aria.language" data-i18n-attr="aria-label" aria-label="Språk">
       <button type="button" data-lang="no" aria-pressed="true">NO</button>
       <button type="button" data-lang="en" aria-pressed="false">EN</button>
     </div>
   </div>
   <div class="popover-menu__item">
-    <span class="popover-menu__label" data-i18n="fav.label">Your club</span>
+    <span class="popover-menu__label" data-i18n="fav.label">Din klubb</span>
     <button type="button" id="settings-fav-btn" class="fav-pick-btn" aria-haspopup="listbox"></button>
   </div>
 </div>
@@ -212,14 +211,37 @@
 <main class="shell" id="app" tabindex="-1">
   <!-- The loading line, over a skeleton of the view on its way (the first
        render hides it; a failure replaces it with the reason and a retry). -->
-  <div class="status" id="status" role="status"><span class="status__text" data-i18n="status.loading">Loading the season…</span><div class="skeleton-boot" aria-hidden="true">
+  <div class="status" id="status" role="status"><span class="status__text" data-i18n="status.loading">Laster sesongen…</span><div class="skeleton-boot" aria-hidden="true">
     <div class="skeleton-boot__head"><span class="skel skel--title"></span><span class="skel skel--line"></span></div>
     <div class="skeleton-boot__cards"><span class="skel skel--card"></span><span class="skel skel--card skel--short"></span><span class="skel skel--card"></span></div>
     <div class="skeleton-boot__rows"><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span><span class="skel skel--row"></span></div>
     <div class="skeleton-boot__grid"><span class="skel skel--grid"></span></div>
   </div></div>
+  <!-- What the page arrives with (static_html.py): until the first render, or for good on a page of its own. -->
+  <!-- static --><article class="static" id="static"></article><!-- /static -->
+  <script>
+    /* The block is this address's view in Norwegian; a query that asks for something else, another
+       language or a path without a page of its own gets the skeleton instead. */
+    (function () {
+      var route = {}, q = new URLSearchParams(location.search), meta = document.querySelector('meta[name="et-route"]'), en = false;
+      try { route = JSON.parse((meta || {}).content || '{}'); en = localStorage.getItem('lang') === 'en'; } catch (e) {}
+      var other = en || (!meta && location.pathname !== '/')
+        || ['view', 'team', 'viz', 'ref', 'match', 'season', 'asof', 'league', 'join'].some(function (key) { return q.has(key); });
+      document.documentElement.dataset.static = other && route.view !== 'page' ? 'off' : 'on';
+    })();
+  </script>
 
   <div id="content" hidden>
+
+    <!-- One home for the table: as it stands, the clubs' strength, the forecast, the chance of every place and
+         the rating ladder (markTableTabs). Above the hero, so it stays put from tab to tab. -->
+    <div class="table-controls table-tabs" id="table-tabs" role="group" data-i18n="tab.table" data-i18n-attr="aria-label" aria-label="Tabell" hidden>
+      <button type="button" class="table-control-btn" data-table-tab="current" aria-pressed="false"><span data-i18n="table.view.current">Tabell</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="strength" aria-pressed="false"><span data-i18n="table.view.strength">Styrke</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prognose</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="grid" aria-pressed="false"><span data-i18n="tab.grid">Sluttabell</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="ladder" aria-pressed="false"><span data-i18n="tab.ladder">Stige</span></button>
+    </div>
 
     <section class="hero">
       <h1 class="visually-hidden" id="hero-title"></h1>
@@ -229,24 +251,24 @@
     <!-- Rewind the whole page to any day the league has played. It lives in
          the open view's card, under its heading, and its button in the
          heading's tools (placeTimeline); here until the first render. -->
-    <button type="button" class="grid-anim-btn timeline-toggle" id="timeline-toggle" aria-expanded="false" aria-controls="timeline" hidden><svg class="grid-anim-btn__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><path d="M6 2.5 1.5 6 6 9.5zM11 2.5 6.5 6 11 9.5z" fill="currentColor"/></svg><span data-i18n="timeline.open">Rewind</span></button>
+    <button type="button" class="grid-anim-btn timeline-toggle" id="timeline-toggle" aria-expanded="false" aria-controls="timeline" hidden><svg class="grid-anim-btn__icon" viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" focusable="false"><path d="M6 2.5 1.5 6 6 9.5zM11 2.5 6.5 6 11 9.5z" fill="currentColor"/></svg><span data-i18n="timeline.open">Spol tilbake</span></button>
     <div class="timeline" id="timeline" hidden>
         <div class="timeline__head">
           <div>
-            <div class="label" data-i18n="timeline.rewind">Rewind the season</div>
-            <p id="timeline-when" data-i18n="timeline.live">Live — everything played so far</p>
+            <div class="label" data-i18n="timeline.rewind">Spol tilbake sesongen</div>
+            <p id="timeline-when" data-i18n="timeline.live">Direkte — alt spilt så langt</p>
           </div>
-          <button type="button" class="timeline__now" id="timeline-now" hidden><span class="timeline__now-long" data-i18n="timeline.backToLive">Back to live</span><span class="timeline__now-short" data-i18n="timeline.backToLiveShort">Live</span></button>
+          <button type="button" class="timeline__now" id="timeline-now" hidden><span class="timeline__now-long" data-i18n="timeline.backToLive">Tilbake til direkte</span><span class="timeline__now-short" data-i18n="timeline.backToLiveShort">Direkte</span></button>
         </div>
         <div class="timeline__control" id="timeline-control">
-          <label class="visually-hidden" for="timeline-range" data-i18n="aria.matchdaySlider">Pick a matchday</label>
-          <button type="button" class="timeline__step" id="timeline-back" data-i18n="aria.oneEarlier" data-i18n-attr="aria-label" aria-label="One matchday earlier">&minus;</button>
-          <input type="range" id="timeline-range" min="0" max="0" value="0" step="1" aria-describedby="timeline-note" data-i18n="timeline.tip" data-i18n-attr="title" title="Only results known by the chosen day count">
-          <button type="button" class="timeline__step" id="timeline-forward" data-i18n="aria.oneLater" data-i18n-attr="aria-label" aria-label="One matchday later">+</button>
+          <label class="visually-hidden" for="timeline-range" data-i18n="aria.matchdaySlider">Velg kampdag</label>
+          <button type="button" class="timeline__step" id="timeline-back" data-i18n="aria.oneEarlier" data-i18n-attr="aria-label" aria-label="Én kampdag tidligere">&minus;</button>
+          <input type="range" id="timeline-range" min="0" max="0" value="0" step="1" aria-describedby="timeline-note" data-i18n="timeline.tip" data-i18n-attr="title" title="Bare resultater kjent den valgte dagen teller">
+          <button type="button" class="timeline__step" id="timeline-forward" data-i18n="aria.oneLater" data-i18n-attr="aria-label" aria-label="Én kampdag senere">+</button>
           <div class="timeline__scale" id="timeline-scale" aria-hidden="true"></div>
         </div>
         <!-- Said by the slider (its description and hover title), not as a line of its own. -->
-        <p class="visually-hidden" id="timeline-note" data-i18n="timeline.note">Everything below uses only the results known on the day you pick.</p>
+        <p class="visually-hidden" id="timeline-note" data-i18n="timeline.note">Alt nedenfor bygger bare på resultatene som var kjent den dagen du velger.</p>
     </div>
 
     <!-- Both divisions on one page: the races, the round, the movers and the Explore tools (renderOverview). No heading of its own. -->
@@ -262,23 +284,23 @@
         <div class="panel">
           <div class="panel__head">
             <div>
-              <h2 data-i18n="grid.title">The finish grid</h2>
-              <p id="grid-desc" data-i18n="grid.desc">Each club’s chance of every place, sorted by likeliest finish.</p>
+              <h2 data-i18n="grid.title">Sluttabellen</h2>
+              <p id="grid-desc" data-i18n="grid.desc">Hvert lags sjanse for hver plass, sortert etter mest sannsynlig plassering.</p>
             </div>
             <div class="grid-controls panel__tools">
               <!-- On a phone: the readable zones or every place (renderGridZones). -->
-              <div class="switch grid-mode" role="group" data-i18n="grid.zone.mode" data-i18n-attr="aria-label" aria-label="Show">
-                <button type="button" data-grid-mode="zones" aria-pressed="true"><span data-i18n="grid.zone.zones">Zones</span></button>
-                <button type="button" data-grid-mode="all" aria-pressed="false"><span data-i18n="grid.zone.all">All places</span></button>
+              <div class="switch grid-mode" role="group" data-i18n="grid.zone.mode" data-i18n-attr="aria-label" aria-label="Vis">
+                <button type="button" data-grid-mode="zones" aria-pressed="true"><span data-i18n="grid.zone.zones">Soner</span></button>
+                <button type="button" data-grid-mode="all" aria-pressed="false"><span data-i18n="grid.zone.all">Alle plasser</span></button>
               </div>
               <div class="label" id="grid-count"></div>
-              <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+              <button type="button" class="grid-anim-btn" id="grid-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Spill av sesongen kampdag for kampdag"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Spill av sesongen</span></button>
             </div>
           </div>
           <div class="grid-anim-bar" id="grid-anim-controls" hidden>
             <span class="grid-anim-bar__when" id="grid-anim-when"></span>
             <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="grid-anim-fill"></span></span>
-            <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Speed">
+            <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Hastighet">
               <button type="button" data-speed="1" aria-pressed="true">1×</button>
               <button type="button" data-speed="2" aria-pressed="false">2×</button>
               <button type="button" data-speed="4" aria-pressed="false">4×</button>
@@ -288,13 +310,13 @@
           <div class="scroller scroller--grid">
             <div class="grid-wrap">
               <table class="grid" id="grid">
-                <caption class="visually-hidden" data-i18n="aria.gridCaption">Probability that each team finishes in each position</caption>
+                <caption class="visually-hidden" data-i18n="aria.gridCaption">Sannsynlighet for at hvert lag ender på hver plass</caption>
               </table>
             </div>
           </div>
           <div class="legend" id="grid-legend"></div>
         </div>
-        <nav class="tool-links tool-links--rail" data-tools="mountain races playoff" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
+        <nav class="tool-links tool-links--rail" data-tools="mountain races playoff" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
       </div>
     </section>
 
@@ -303,17 +325,10 @@
         <div class="panel">
           <div class="panel__head">
             <div>
-              <h2 id="table-title" data-i18n="table.title">Table</h2>
-              <p data-i18n="table.desc">Pick a club to open its page.</p>
+              <h2 id="table-title" data-i18n="table.title">Tabell</h2>
+              <p data-i18n="table.desc">Velg en klubb for å åpne klubbsiden.</p>
             </div>
             <div class="panel__tools">
-              <div class="table-controls">
-                <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Current</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Table</span></button>
-                <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
-                <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Strength</span></button>
-                <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prediction</span></button>
-              </div>
-              <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Finish grid</span><span class="table-grid-btn__arrow" aria-hidden="true"><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></button>
             </div>
           </div>
           <div class="scroller">
@@ -321,58 +336,58 @@
             <thead>
               <tr>
 <th class="pos" scope="col" aria-sort="none" data-sort-col="position" data-table-view="current prediction strength">
-                  <button type="button" class="sort-btn" data-sort-key="position"><span class="sort-btn__label" data-i18n="th.position">#</span><span class="visually-hidden" data-i18n="th.position.desc">, position</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="position"><span class="sort-btn__label" data-i18n="th.position">#</span><span class="visually-hidden" data-i18n="th.position.desc">, plass</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="club" scope="col" aria-sort="none" data-sort-col="team" data-table-view="current prediction strength">
-                  <button type="button" class="sort-btn" data-sort-key="team"><span class="sort-btn__label" data-i18n="table.col.club">Club</span><span class="visually-hidden" data-i18n="th.team.desc">, club name</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="team"><span class="sort-btn__label" data-i18n="table.col.club">Lag</span><span class="visually-hidden" data-i18n="th.team.desc">, klubbnavn</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num" scope="col" aria-sort="none" data-sort-col="played" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="played"><span class="sort-btn__label" data-i18n="th.played">P</span><span class="visually-hidden" data-i18n="th.played.desc">, played</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="played"><span class="sort-btn__label" data-i18n="th.played">K</span><span class="visually-hidden" data-i18n="th.played.desc">, kamper</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--wdl" scope="col" aria-sort="none" data-sort-col="wins" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="wins"><span class="sort-btn__label" data-i18n="th.wins">W</span><span class="visually-hidden" data-i18n="th.wins.desc">, wins</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="wins"><span class="sort-btn__label" data-i18n="th.wins">V</span><span class="visually-hidden" data-i18n="th.wins.desc">, vunnet</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--wdl" scope="col" aria-sort="none" data-sort-col="draws" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="draws"><span class="sort-btn__label" data-i18n="th.draws">D</span><span class="visually-hidden" data-i18n="th.draws.desc">, draws</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="draws"><span class="sort-btn__label" data-i18n="th.draws">U</span><span class="visually-hidden" data-i18n="th.draws.desc">, uavgjort</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--wdl" scope="col" aria-sort="none" data-sort-col="losses" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="losses"><span class="sort-btn__label" data-i18n="th.losses">L</span><span class="visually-hidden" data-i18n="th.losses.desc">, losses</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="losses"><span class="sort-btn__label" data-i18n="th.losses">T</span><span class="visually-hidden" data-i18n="th.losses.desc">, tapt</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--goals" scope="col" aria-sort="none" data-sort-col="goals_for" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="goals_for"><span class="sort-btn__label" data-i18n="th.goals">+/-</span><span class="visually-hidden" data-i18n="th.goals.desc">, goals for and against</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="goals_for"><span class="sort-btn__label" data-i18n="th.goals">+/−</span><span class="visually-hidden" data-i18n="th.goals.desc">, mål for, så mål imot</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num" scope="col" aria-sort="none" data-sort-col="goal_difference" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="goal_difference"><span class="sort-btn__label" data-i18n="th.goal_difference">GD</span><span class="visually-hidden" data-i18n="th.goal_difference.desc">, goal difference</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="goal_difference"><span class="sort-btn__label" data-i18n="th.goal_difference">MF</span><span class="visually-hidden" data-i18n="th.goal_difference.desc">, målforskjell</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num pts" scope="col" aria-sort="none" data-sort-col="points" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="points"><span class="sort-btn__label" data-i18n="th.points">Pts</span><span class="visually-hidden" data-i18n="th.points.desc">, points</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="points"><span class="sort-btn__label" data-i18n="th.points">P</span><span class="visually-hidden" data-i18n="th.points.desc">, poeng</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num form col--extra" scope="col" aria-sort="none" data-sort-col="form" data-table-view="current">
-                  <button type="button" class="sort-btn" data-sort-key="form"><span class="sort-btn__label" data-i18n="table.col.form">Form</span><span class="visually-hidden" data-i18n="th.form.desc">, recent results</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="form"><span class="sort-btn__label" data-i18n="table.col.form">Form</span><span class="visually-hidden" data-i18n="th.form.desc">, siste resultater</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num sep col--rating" scope="col" aria-sort="none" data-sort-col="rating" data-table-view="prediction strength">
-                  <button type="button" class="sort-btn" data-sort-key="rating"><span class="sort-btn__label" data-i18n="table.col.rating">Rating</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.ratingShort">Elo</span><span class="visually-hidden" data-i18n="th.rating.desc">, ELO rating</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="rating"><span class="sort-btn__label" data-i18n="table.col.rating">Rating</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.ratingShort">Elo</span><span class="visually-hidden" data-i18n="th.rating.desc">, Elo-rating</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--extra" scope="col" aria-sort="none" data-sort-col="attack_pct" data-table-view="strength">
-                  <button type="button" class="sort-btn" data-sort-key="attack_pct"><span class="sort-btn__label" data-i18n="team.attack">Attack</span><span class="visually-hidden" data-i18n="th.attack.desc">, chances created vs division average, in percent</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="attack_pct"><span class="sort-btn__label" data-i18n="team.attack">Angrep</span><span class="visually-hidden" data-i18n="th.attack.desc">, skapte sjanser mot divisjonssnittet, i prosent</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--extra col--defence" scope="col" aria-sort="none" data-sort-col="defence_pct" data-table-view="strength">
-                  <button type="button" class="sort-btn" data-sort-key="defence_pct"><span class="sort-btn__label" data-i18n="team.defence">Defence</span><span class="visually-hidden" data-i18n="th.defence.desc">, chances conceded vs division average; higher is better</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="defence_pct"><span class="sort-btn__label" data-i18n="team.defence">Forsvar</span><span class="visually-hidden" data-i18n="th.defence.desc">, sjanser sluppet til mot divisjonssnittet; høyere er bedre</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num" scope="col" aria-sort="none" data-sort-col="expected_points" data-table-view="prediction">
-                  <button type="button" class="sort-btn" data-sort-key="expected_points"><span class="sort-btn__label" data-i18n="th.expected_points">xPts</span><span class="sort-btn__short sort-btn__short--x" aria-hidden="true" data-i18n="th.expected_pointsShort">xP</span><span class="visually-hidden" data-i18n="th.expected_points.desc">, expected final points</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="expected_points"><span class="sort-btn__label" data-i18n="th.expected_points">xP</span><span class="sort-btn__short sort-btn__short--x" aria-hidden="true" data-i18n="th.expected_pointsShort">xP</span><span class="visually-hidden" data-i18n="th.expected_points.desc">, forventede sluttpoeng (median)</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--xg" scope="col" aria-sort="none" data-sort-col="expected_goals_for" data-table-view="prediction">
-                  <button type="button" class="sort-btn" data-sort-key="expected_goals_for"><span class="sort-btn__label" data-i18n="th.xgoals">xG +/-</span><span class="visually-hidden" data-i18n="th.xgoals.desc">, projected goals for and against</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="expected_goals_for"><span class="sort-btn__label" data-i18n="th.xgoals">xM +/-</span><span class="visually-hidden" data-i18n="th.xgoals.desc">, forventede mål for og imot</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--xgd" scope="col" aria-sort="none" data-sort-col="expected_goal_difference" data-table-view="prediction">
-                  <button type="button" class="sort-btn" data-sort-key="expected_goal_difference"><span class="sort-btn__label" data-i18n="table.col.projGoalDiff">GD</span><span class="visually-hidden" data-i18n="table.col.projGoalDiff.desc">, projected final goal difference</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="expected_goal_difference"><span class="sort-btn__label" data-i18n="table.col.projGoalDiff">MF</span><span class="visually-hidden" data-i18n="table.col.projGoalDiff.desc">, forventet målforskjell ved sesongslutt</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="num col--fd" scope="col" aria-sort="none" data-sort-col="fixture_difficulty" data-table-view="prediction">
-                  <button type="button" class="sort-btn" data-sort-key="fixture_difficulty"><span class="sort-btn__label" data-i18n="table.col.fixture_difficulty">Fix Diff</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.fixture_difficultyShort">Fix</span><span class="visually-hidden" data-i18n="table.col.fixture_difficulty.desc">, expected points a match for an average side with these fixtures; lower is harder</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
+                  <button type="button" class="sort-btn" data-sort-key="fixture_difficulty"><span class="sort-btn__label" data-i18n="table.col.fixture_difficulty">Kampprogram</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.fixture_difficultyShort">Prog</span><span class="visually-hidden" data-i18n="table.col.fixture_difficulty.desc">, forventede poeng per gjenstående kamp for et snittlag med samme kampprogram; lavere er tyngre</span><span class="sort-btn__caret" aria-hidden="true"></span></button>
                 </th>
                 <th class="season-end" scope="col" data-table-view="prediction">
-                  <div class="sort-btn sort-btn--static"><span class="sort-btn__label" data-i18n="table.col.seasonEnd">How it ends</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.seasonEndShort">Ends</span></div>
+                  <div class="sort-btn sort-btn--static"><span class="sort-btn__label" data-i18n="table.col.seasonEnd">Slik ender det</span><span class="sort-btn__short" aria-hidden="true" data-i18n="table.col.seasonEndShort">Slutt</span></div>
                 </th>
               </tr>
             </thead>
@@ -381,7 +396,7 @@
         </div>
           <div class="legend" id="band-legend"></div>
         </div>
-        <nav class="tool-links tool-links--rail" data-tools="whatif points attack luck runin" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
+        <nav class="tool-links tool-links--rail" data-tools="whatif points attack luck runin" data-place-wide="rail" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
       </div>
     </section>
 
@@ -391,18 +406,18 @@
       <div class="panel">
         <div class="panel__head">
           <div>
-            <h2 data-i18n="ladder.title">The ladder</h2>
-            <p data-i18n="ladder.desc">Every club in both divisions on one rating scale.</p>
+            <h2 data-i18n="ladder.title">Stigen</h2>
+            <p data-i18n="ladder.desc">Alle lag i begge divisjoner på én ratingskala.</p>
           </div>
           <div class="panel__tools">
-            <button type="button" class="grid-anim-btn" id="ladder-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Replay the season matchday by matchday"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Play season</span></button>
+            <button type="button" class="grid-anim-btn" id="ladder-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Spill av sesongen kampdag for kampdag"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Spill av sesongen</span></button>
           </div>
         </div>
-        <nav class="tool-links" data-tools="attack races luck" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Explore further"></nav>
+        <nav class="tool-links" data-tools="attack races luck" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
         <div class="grid-anim-bar" id="ladder-anim-controls" hidden>
           <span class="grid-anim-bar__when" id="ladder-anim-when"></span>
           <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="ladder-anim-fill"></span></span>
-          <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Speed">
+          <div class="grid-anim-speed" role="group" data-i18n="anim.speed" data-i18n-attr="aria-label" aria-label="Hastighet">
             <button type="button" data-speed="1" aria-pressed="true">1×</button>
             <button type="button" data-speed="2" aria-pressed="false">2×</button>
             <button type="button" data-speed="4" aria-pressed="false">4×</button>
@@ -410,8 +425,8 @@
         </div>
         <div class="ladder">
           <div class="ladder__bar">
-            <div class="table-controls ladder__filter" id="ladder-filter" role="group" data-i18n="ladder.filter.label" data-i18n-attr="aria-label" aria-label="Filter by division">
-              <button type="button" class="table-control-btn" data-ladder-filter="all" aria-pressed="true"><span data-i18n="ladder.filter.all">All</span></button>
+            <div class="table-controls ladder__filter" id="ladder-filter" role="group" data-i18n="ladder.filter.label" data-i18n-attr="aria-label" aria-label="Filtrer etter divisjon">
+              <button type="button" class="table-control-btn" data-ladder-filter="all" aria-pressed="true"><span data-i18n="ladder.filter.all">Alle</span></button>
               <button type="button" class="table-control-btn" data-ladder-filter="eliteserien" aria-pressed="false">Eliteserien</button>
               <button type="button" class="table-control-btn" data-ladder-filter="obosligaen" aria-pressed="false">OBOS-ligaen</button>
             </div>
@@ -431,8 +446,9 @@
         <div class="matches-main">
           <div class="matches-bar">
             <div class="matches-bar__head">
-              <h2 data-i18n="matches.title">Matches</h2>
+              <h2 data-i18n="matches.title">Kamper</h2>
               <div class="label" id="fixture-count"></div>
+              <a class="matches-bar__list" id="fixtures-link" href="/terminliste/" data-i18n="footer.fixtures">Terminliste</a>
             </div>
             <div class="matches-bar__nav" id="matches-nav"></div>
           </div>
@@ -458,9 +474,10 @@
       <div class="panel">
         <div class="panel__head">
           <div>
-            <button type="button" class="team-back explore-back" id="explore-back" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span data-i18n="explore.back">Back</span></button>
+            <button type="button" class="team-back explore-back" id="explore-back" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg><span data-i18n="explore.back">Tilbake</span></button>
             <h2 id="explore-title">Explore</h2>
             <p id="explore-desc"></p>
+            <button type="button" class="explore-search" data-search aria-haspopup="dialog"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 2a5 5 0 1 0 3 9l3.3 3.3 1.1-1.1L11 10a5 5 0 0 0-4-8zm0 1.6a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></svg><span data-i18n="search.placeholder">Klubb, kamp, dommer …</span></button>
           </div>
           <div class="panel__tools"></div>
         </div>
@@ -472,8 +489,8 @@
       <div class="panel model-card">
         <div class="panel__head">
           <div>
-            <h2 data-i18n="model.title">Model card</h2>
-            <p data-i18n="model.desc">Every number above comes from these settings and this data.</p>
+            <h2 data-i18n="model.title">Modellkort</h2>
+            <p data-i18n="model.desc">Alle tallene over bygger på disse innstillingene og dataene.</p>
           </div>
           <div class="panel__tools">
             <span class="model-version-pill" id="model-version-pill"></span>
@@ -482,8 +499,8 @@
         <div class="model-kpis" id="model-kpis" aria-live="polite"></div>
         <div class="model-flow">
           <div class="model-flow__head">
-            <div class="label" data-i18n="model.howItWorks">How it works</div>
-            <a class="model-flow__cta" href="/model.html"><span data-i18n="model.howLink">How the model works, in plain words and with every formula</span><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
+            <div class="label" data-i18n="model.howItWorks">Slik fungerer det</div>
+            <a class="model-flow__cta" href="/model.html"><span data-i18n="model.howLink">Slik fungerer modellen, kort forklart og med alle formlene</span><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></a>
           </div>
           <ol class="steps model-flow__steps">
             <li>
@@ -492,23 +509,23 @@
                 <span class="model-flow__spec" id="model-step1-spec"></span>
               </div>
               <b data-i18n="model.step1.title">Rating</b>
-              <p data-i18n="model.step1.text">Each club has a strength rating that moves after every match. Expected goals (xG) separate luck from good play.</p>
+              <p data-i18n="model.step1.text">Hver klubb har en styrkerating som flytter seg etter hver kamp. Forventede mål (xG) skiller flaks fra godt spill.</p>
             </li>
             <li>
               <div class="model-flow__top">
                 <span class="steps__n">02</span>
                 <span class="model-flow__spec" id="model-step2-spec"></span>
               </div>
-              <b data-i18n="model.step2.title">Goals</b>
-              <p data-i18n="model.step2.text">A separate goals model counts goals scored and conceded. The match odds blend the two.</p>
+              <b data-i18n="model.step2.title">Mål</b>
+              <p data-i18n="model.step2.text">En egen målmodell regner på mål for og mot. Kampoddsen blander de to.</p>
             </li>
             <li>
               <div class="model-flow__top">
                 <span class="steps__n">03</span>
                 <span class="model-flow__spec" id="model-step3-spec"></span>
               </div>
-              <b data-i18n="model.step3.title">Simulation</b>
-              <p data-i18n="model.step3.text">The rest of the season is played 50,000 times. The table chances are how often each club finishes in each place.</p>
+              <b data-i18n="model.step3.title">Simulering</b>
+              <p data-i18n="model.step3.text">Resten av sesongen spilles 50 000 ganger. Tabellsjansene er hvor ofte hver klubb ender på hver plass.</p>
             </li>
           </ol>
         </div>
@@ -517,16 +534,17 @@
       <div class="panel model-accuracy">
         <div class="panel__head">
           <div>
-            <h2 data-i18n="model.accuracy.title">How accurate is the model?</h2>
-            <p data-i18n="model.accuracy.desc">How well the model does: match by match, on the final table, and across its versions.</p>
+            <h2 data-i18n="model.accuracy.title">Hvor treffsikker er modellen?</h2>
+            <p data-i18n="model.accuracy.desc">Målt utelukkende på sesongene med xG: hvordan hver versjon ble bedre, hvor godt kampoddsen treffer, og hvor godt tabellen ble spådd før seriestart.</p>
           </div>
         </div>
         <div class="accuracy__bar">
-          <span class="accuracy__scope" data-i18n="accuracy.scope">xG seasons · Eliteserien 2020– · OBOS-ligaen 2023–</span>
+          <span class="accuracy__scope" data-i18n="accuracy.scope">xG-sesonger · Eliteserien 2020– · OBOS-ligaen 2023–</span>
           <nav class="accuracy__jump" aria-label="Accuracy sections" data-i18n-aria-label="accuracy.jumpAria">
-            <a href="#accuracy-versions" data-i18n="accuracy.jump.versions">01 Versions</a>
-            <a href="#accuracy-matches" data-i18n="accuracy.jump.matches">02 Match odds</a>
-            <a href="#accuracy-table" data-i18n="accuracy.jump.table">03 Pre-season table</a>
+            <a href="#accuracy-versions" data-i18n="accuracy.jump.versions">01 Versjoner</a>
+            <a href="#accuracy-matches" data-i18n="accuracy.jump.matches">02 Kampodds</a>
+            <a href="#accuracy-record" data-i18n="accuracy.jump.record">03 Bookmakerne</a>
+            <a href="#accuracy-table" data-i18n="accuracy.jump.table">04 Tabell før sesongen</a>
           </nav>
         </div>
         <div id="model-accuracy"></div>
@@ -583,7 +601,8 @@
     <a href="/obos-ligaen/">OBOS-ligaen</a> ·
     <a href="/predict/" data-view-link="predict" data-i18n="footer.predict">Predict: tipp kampene</a> ·
     <a href="/model.html" data-i18n="footer.model">Modellen</a> ·
-    <a href="/personvern.html" data-i18n="consent.privacy">Personvern</a>
+    <a href="/personvern.html" data-i18n="consent.privacy">Personvern</a> ·
+    <a href="/kontakt.html" data-i18n="footer.contact">Kontakt</a>
   </div>
   <details class="footer__dir">
     <summary class="footer__dir-toggle">
@@ -603,7 +622,7 @@
     <button type="button" data-league="eliteserien" aria-pressed="true">Eliteserien</button>
     <button type="button" data-league="obosligaen" aria-pressed="false">OBOS-ligaen</button>
   </div>
-  <label for="season-select" data-i18n="aria.season">Season</label>
+  <label for="season-select" data-i18n="aria.season">Sesong</label>
   <select id="season-select" class="season-select"></select>
 </div>
 

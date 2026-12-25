@@ -69,6 +69,8 @@ Predict stays a side activity: it only changes what is inside the places it alre
 Predict card, the Matches sidebar row, the Match View's Gå videre row, the Predict view), and stats pages
 never load the game's code or read Firestore.
 
+- Between seasons (every round a week behind, next season's table tip open: `betweenSeasons`) the game opens on
+  the table tip, "Tips" shows round 1 of next season, and "Meg" points to the table tip.
 - Overview card: a newcomer's invite counts down to the round's first kick-off in its last two days;
   between seasons it says the table game is next (`fillPredictOffseason`), and a signed-in player's
   season summary ends with the same line.
@@ -183,6 +185,14 @@ Left, all the owner's:
    starts the job.
 3. After the first runs: the Firestore Usage tab should show the free quota against `europe-north1`.
 4. Optional IAM: an Auth admin role on `predict-sync` for the 24-month sweep of Auth accounts. Until then the privacy text says the sweep leaves the Authentication record (a random ID, and the email for a Google-linked account) until the player deletes from the game or asks.
+
+## The contact form
+
+`public/kontakt.html` writes to `feedback` in the same Firestore project; read the messages with
+`python -m elitetracker.predict_sync --feedback` on your own machine (never in CI: its log is public).
+The Predict job (every half hour) opens a GitHub issue assigned to the owner when there is a new one, with the
+number of messages and nothing of what they say. Close it when they are read: the next message opens another.
+The weekly sweep deletes them after 12 months.
 
 ## Not in this build
 

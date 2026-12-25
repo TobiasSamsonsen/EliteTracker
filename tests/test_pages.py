@@ -20,7 +20,8 @@ TEMPLATE = """<!doctype html>
 <meta property="og:description" content="generic">
 </head>
 <body>
-<noscript><p>generic</p></noscript>
+<noscript><p>Slå på JavaScript</p></noscript>
+<!-- static --><article class="static" id="static"></article><!-- /static -->
 </body>
 </html>
 """
@@ -56,11 +57,11 @@ def test_every_tool_has_norwegian_copy_in_i18n():
 def test_render_page_swaps_the_head_and_names_the_route():
     page = pages.render_page(
         TEMPLATE, path="/klubb/viking/", title='Viking "2026" — EliteTracker', description="Beskrivelse",
-        route={"league": "eliteserien", "view": "team", "team": "Viking"}, heading="Viking 2026")
+        route={"league": "eliteserien", "view": "team", "team": "Viking"}, block="<h1>Viking 2026</h1>")
     assert "<title>Viking &quot;2026&quot; — EliteTracker</title>" in page
     assert '<link rel="canonical" href="https://elitetracker.no/klubb/viking/">' in page
     assert 'name="description" content="Beskrivelse"' in page
-    assert "<noscript><div" in page and "generic" not in page
+    assert '<article class="static" id="static"><h1>Viking 2026</h1></article>' in page and "generic" not in page
     route = re.search(r"name=\"et-route\" content='([^']*)'", page)[1]
     assert json.loads(route.replace("&quot;", '"')) == {"league": "eliteserien", "view": "team", "team": "Viking"}
 
@@ -68,7 +69,7 @@ def test_render_page_swaps_the_head_and_names_the_route():
 def test_render_page_fails_loudly_when_the_template_loses_an_anchor():
     broken = TEMPLATE.replace('<meta property="og:title" content="generic">\n', "")
     with pytest.raises(ValueError, match="og:title"):
-        pages.render_page(broken, path="/x/", title="t", description="d", route={}, heading="h")
+        pages.render_page(broken, path="/x/", title="t", description="d", route={}, block="b")
 
 
 def _table(rows, slug, name):
@@ -209,7 +210,7 @@ def _site(tmp_path):
     return site
 
 
-def test_a_match_has_a_page_with_its_own_picture_outside_the_sitemap(tmp_path):
+def test_a_match_has_a_page_with_its_own_picture_in_the_sitemap(tmp_path):
     from PIL import Image
     site = _site(tmp_path)
     body = _table([{"team": "Viking", "team_id": "viking", "position": 1, "rating": 1700.0, "position_probabilities": [0.6, 0.4]},
@@ -233,8 +234,17 @@ def test_a_match_has_a_page_with_its_own_picture_outside_the_sitemap(tmp_path):
     with Image.open(site / image.strip("/")) as picture:
         assert picture.size == (1200, 630)
     assert (site / "og" / "forside.jpg").exists()   # index.html's own, by a fixed name
-    assert not any(path.startswith("/kamp/") for path in written)
-    assert "/kamp/" not in (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert "/kamp/2026/abc/" in written
+    sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<loc>https://elitetracker.no/kamp/2026/def/</loc><lastmod>2026-05-09</lastmod>" in sitemap   # played: its own date
+    ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', ahead)[1])
+    event = next(node for node in ld["@graph"] if node["@type"] == "SportsEvent")
+    assert event["startDate"] == "2026-10-09T19:00:00+02:00" and event["awayTeam"]["name"] == "HamKam"
+    # Its odds are in the page, with the round, the clubs and the earlier meeting to go on to.
+    block = re.search(r'<article class="static".*?</article>', ahead, re.DOTALL)[0]
+    assert "Hjemmeseier 54 %, uavgjort 22 %, borteseier 23 %" in block
+    for path in ("/klubb/viking/", "/klubb/hamkam/", "/kamp/2026/def/", "/eliteserien/2026/runde-23/", "/terminliste/"):
+        assert f'href="{path}"' in block and (site / path.strip("/") / "index.html").exists()
 
     pages.build_pages(site, site / "data")          # the same numbers: the same address, so nothing is fetched again
     assert (site / "kamp" / "2026" / "abc" / "index.html").read_text(encoding="utf-8") == ahead
@@ -245,3 +255,66 @@ def test_the_front_page_names_the_picture_the_build_writes_and_hosting_answers_o
     assert '<meta property="og:image" content="https://elitetracker.no/og/forside.jpg">' in index
     hosting = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))["hosting"]
     assert {"source": "/kamp/**", "destination": "/index.html"} in hosting["rewrites"]
+
+
+def _season(season, results=(), fixtures=()):
+    rows = [{"team": name, "team_id": tid, "position": i + 1, "rating": 1700.0 - i, "points": 3, "played": 1 if results else 0,
+             "position_probabilities": [0.5, 0.5]} for i, (name, tid) in enumerate([("Viking", "viking"), ("Hamarkameratene", "hamkam")])]
+    body = _table(rows, "eliteserien", "Eliteserien")
+    body["league"]["season"] = season
+    return {"eliteserien": body | {"results": list(results), "fixtures": list(fixtures)}}
+
+
+def _match(mid, date, number, **more):
+    return {"match_id": mid, "date": date, "time": "17:00", "round": number, "home": "Viking", "away": "Hamarkameratene",
+            "home_id": "viking", "away_id": "hamkam"} | more
+
+
+def test_rounds_show_the_odds_before_and_the_eve_odds_with_the_result(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    played = _match("a", "2026-05-09", 1, home_goals=0, away_goals=2, xg=[2.1, 0.4])
+    ahead = _match("b", "2026-05-20", 2, home_win=0.5, draw=0.3, away_win=0.2)
+    (data / "report.json").write_text(json.dumps(_season(2026, [played], [ahead])), encoding="utf-8")
+    odds = {"home_win": 0.7, "draw": 0.2, "away_win": 0.1}
+    (data / "report-2026-2026-05-01.json").write_text(json.dumps(_season(2026, [], [_match("a", "2026-05-09", 1, **odds)])), encoding="utf-8")
+    # The matchday's own report knows the result: never read for the odds before it.
+    (data / "report-2026-2026-05-09.json").write_text(json.dumps(_season(2026, [], [_match("a", "2026-05-09", 1, home_win=0.1, draw=0.1, away_win=0.8)])), encoding="utf-8")
+    assert pages._eve_odds(data, _season(2026, [played])) == {"a": (0.7, 0.2, 0.1)}
+
+    pages.build_pages(site, data)
+
+    first = (site / "eliteserien" / "2026" / "runde-1" / "index.html").read_text(encoding="utf-8")
+    assert "Eliteserien runde 1 2026: resultater og oppsummering" in first
+    assert "Viking 0–2 HamKam" in first and "10 % sjanse før kampen" in first
+    second = (site / "eliteserien" / "2026" / "runde-2" / "index.html").read_text(encoding="utf-8")
+    assert "kamper og odds" in second and "Hjemmeseier 50 %, uavgjort 30 %, borteseier 20 %" in second
+    route = json.loads(re.search(r"name=\"et-route\" content='([^']*)'", second)[1].replace("&quot;", '"'))
+    assert route == {"view": "page", "tab": "matches", "league": "eliteserien", "title_en": "Eliteserien round 2, 2026 — EliteTracker"}
+
+
+def test_the_fixture_list_moves_on_to_the_next_season_and_links_only_to_pages_that_exist(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    odds = {"home_win": 0.5, "draw": 0.3, "away_win": 0.2}
+    after = _season(2027, [], [_match("c", "2027-03-13", 1, **odds)])
+    after["eliteserien"]["table"].append({"team": "Ny Klubb", "team_id": "ny", "position": 3, "rating": 1500.0, "position_probabilities": [0.1]})
+    (data / "report.json").write_text(json.dumps(_season(2026, [_match("a", "2026-05-09", 1, home_goals=0, away_goals=2)])), encoding="utf-8")
+    (data / "report-2027.json").write_text(json.dumps(after), encoding="utf-8")
+
+    written = pages.build_pages(site, data)
+
+    listed = (site / "terminliste" / "index.html").read_text(encoding="utf-8")
+    assert "<h1>" in listed and "Terminliste Eliteserien 2027" in listed and 'href="/kamp/2027/c/"' in listed
+    own = re.search(r'<article class="static".*?</article>', (site / "terminliste" / "ny-klubb" / "index.html").read_text(encoding="utf-8"), re.DOTALL)[0]
+    assert "/klubb/ny-klubb/" not in own and "Ny Klubb: klubbsiden" in own   # no club page this season: the words, no link
+    for path in written:
+        block = re.search(r'<article class="static".*?</article>', (site / path.strip("/") / "index.html").read_text(encoding="utf-8"), re.DOTALL)[0]
+        for href in re.findall(r'href="(/[^"]*)"', block):
+            assert (site / href.strip("/") / "index.html").exists(), (path, href)
+
+
+def test_the_own_pages_paths_are_ones_the_app_knows():
+    pattern = re.search(r"if \(/(.+?)/\.test\(pathname\)\) return \{ view: 'page' \};", APP)[1].replace("\\/", "/")
+    from elitetracker import static_html as sh
+    for path in (sh.fixtures_path(), sh.fixtures_path("obosligaen"), sh.fixtures_path(team="Bodø/Glimt"),
+                 sh.round_path("eliteserien", 2027, 1), sh.round_path("obosligaen", 2026, 30)):
+        assert re.match(pattern, path), path

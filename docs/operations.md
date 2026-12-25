@@ -201,16 +201,29 @@ written by the `build_site` run:
   report the *Luck table* and the prediction scorecard read. Rewritten on every
   build, since the current season's part moves with each result.
 - the route pages and `sitemap.xml` (`pages.py`), beside `index.html`:
-  `/obos-ligaen/`, `/klubb/<slug>/` for every club in the current season and
-  `/utforsk/<slug>/` for each Explore tool, each a copy of `index.html` with its
-  own title, description, canonical address and social card. All git-ignored;
-  CI writes them. Every match of the current season and the next has one too,
-  `/kamp/<season>/<id>/`, left out of the sitemap; an older match has no file,
-  and the `/kamp/**` rewrite in `firebase.json` gives it the app.
+  `/obos-ligaen/`, `/klubb/<slug>/` for every club in the current season,
+  `/utforsk/<slug>/` for each Explore tool, `/dommer/<slug>/`, the fixture lists
+  (`/terminliste/`, `/terminliste/obos-ligaen/`, `/terminliste/<club>/`), every
+  round (`/eliteserien/2027/runde-1/`) and every match (`/kamp/<season>/<id>/`)
+  of last season, this one and the next: about 1700 pages in 15 seconds. Each is a
+  copy of `index.html` with its own title, description, canonical address, social
+  card and HTML content (`static_html.py`), and all of them are in the sitemap.
+  All git-ignored; CI writes them. A match older than that has no file, and the
+  `/kamp/**` rewrite in `firebase.json` gives it the app. The fixture lists move on
+  to the next season once this one has no matches left. A played round shows the odds
+  as they stood the evening before, read from the rewound reports.
 - the pictures in `public/og/` (`share_cards.py`), one per route page, about
   50 KB each: 800 pictures and 720 match pages take some five seconds. A
   picture's address carries its content's hash, so a chat fetches a changed
   one; the front page's, `/og/forside.jpg`, does not, as `index.html` names it.
+
+After the build the deploy runs `python -m elitetracker.publish public` on its own checkout: the front page gets
+its table and matches in the HTML, esbuild minifies every script and stylesheet, and each page's stylesheets and
+deferred scripts become one file each under `/assets/`, named by content and cached for good. The pages themselves
+are never kept by a browser without asking (`firebase.json`; route pages had an hour until December 2026): they hold
+the odds, and name bundles that the next deploy takes away. On a simulated slow
+4G phone the front page's main content came at 2.4 s instead of 4.9 s, with 27 requests instead of 58
+(2026-12-25). Nothing of this happens locally; to try it, run it with `--yes` on a copy of `public/`.
 
 The frontend falls back to the per-date and per-season reports wherever a
 bundle is missing (an older archive, the local server, which does not serve

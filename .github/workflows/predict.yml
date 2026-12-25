@@ -35,6 +35,7 @@ permissions:
   actions: write
   contents: write
   id-token: write   # the OIDC token for Workload Identity
+  issues: write     # the notice of a new contact message
 
 concurrency:
   group: predict
@@ -146,3 +147,23 @@ jobs:
             gh release create predict predict.tar.gz --title predict --notes "Public Predict JSON snapshot"
           fi
           gh workflow run deploy.yml --ref main
+
+      - name: Say that the contact form has new messages
+        # An issue assigned to the owner, which GitHub mails: it says how many, never what (the repository and
+        # this log are public). One at a time: closing it is how the owner says they are read.
+        if: ${{ !cancelled() && steps.auth.outcome == 'success' && (github.event_name != 'workflow_dispatch' || inputs.live) }}
+        env:
+          FIRESTORE_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TITLE: New message in the contact form
+        run: |
+          # "open", or when the last notice was made (empty: there has been none), so a message that came
+          # in between the reading and the closing is told of too. Only the bot's own issues count.
+          last=$(gh api -X GET "repos/$GITHUB_REPOSITORY/issues" -f creator='github-actions[bot]' -f state=all -f per_page=100 \
+            --jq 'map(select(.title == env.TITLE)) | if any(.state == "open") then "open" else (map(.created_at) | max // "") end')
+          if [ "$last" = "open" ]; then exit 0; fi
+          count=$(python -m elitetracker.predict_sync --feedback-count "$last")
+          if [ "$count" -gt 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --assignee "$GITHUB_REPOSITORY_OWNER" \
+              --body "New messages: $count. Read them on your own computer with \`python -m elitetracker.predict_sync --feedback\`, then close this issue. While it is open, no new notice is made."
+          fi

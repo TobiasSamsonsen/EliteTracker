@@ -1121,18 +1121,32 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
-**Past Norsk Tipping odds (planned 2026-12-24, not started):** the refresh logs them for new matches only (see "Norsk
-Tipping's odds logged after every match"). FotMob still has the odds of at least some older matches, so the real prices
-can replace the fitted ones in the betting tests now instead of after several seasons.
-- [ ] 1. A manual, opt-in command, `research norsk-tipping-odds --seasons 2021-2026`, never in CI: `fotmob.fetch_match_odds`
-      for each played match not in `data/odds_norsktipping.json`, one request at a time, a jittered 4-8 s apart, saved
-      after every match, a stop at the first 401, 403 or 429 (docs/data.md, "Scraping rules"). Eliteserien 2021-2026 is
-      about 1,320 matches, 2-2.5 hours. Look at a few 2021 matches first: how far back FotMob has them is not known.
-- [ ] 2. Read it back: `research norsk-tipping`, and the rules of `nt_strategy.py` at real prices, by season, with the
-      past-only refits beside the shipped model. The 6 % edge was picked on fitted prices of the same seasons, so 2027's
-      logged odds stay the real test.
-- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches) only if step 2 is worth following up: there is no closing
-      line for it, so Norsk Tipping's odds would be its first full market benchmark.
+**Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
+`data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
+from November 2022 back, so that is all there is. The margins are steady (mean 6.9 %, 6.2-7.6 %), none of the 119 stored by hand
+changed, and the fair chances are within 2 points of the closing line on average.
+- [x] 1. The command, and the fetch.
+- [x] 2. Read back. **Accuracy:** today's model replayed against Norsk Tipping on all 955: log loss 0.9513 against 0.9508
+      (+0.0005, t +0.12): level. **The odds as published** (26 November on, 24 matches): 0.7997 against 0.7297 (t +3.95),
+      Norsk Tipping clearly better. Not a logging fault: the replay on the same 24 gives 0.7843 (t +3.25), and the gap is spread
+      over the last three rounds. About 1 % of the 24-match windows since 2023 are this bad. Worth a look at late-season
+      information if it repeats in 2027.
+      **The betting rules at the real prices** (891 matches with a closing price too, 2023-2026, flat units):
+
+      | rule | bets | real prices | t | fitted prices | 2023 / 24 / 25 / 26, real |
+      |---|---|---|---|---|---|
+      | edge 6 % or more (shipped) | 364 | +14.7 % | +1.49 | +15.7 % | +29.6 / +9.2 / +8.8 / +6.0 |
+      | 6-15 % | 243 | -4.8 % | -0.45 | -12.9 % | +0.0 / -9.7 / -4.1 / +2.2 |
+      | 15 % or more | 143 | +36.8 % | +2.03 | +45.3 % | +23.6 / +20.2 / +6.9 / +1.9 |
+      | 10 % or more | 241 | +21.7 % | +1.69 | +28.6 % | +21.1 / +24.1 / +6.3 / +1.0 |
+
+      The fitted prices were a fair stand-in, a little kind to the larger edges. The 6 % rule's profit all comes from the edges
+      of 15 % or more, and it falls every year (2023 is more than half of it). On all 955 matches, the last 64 of 2026
+      included, the shipped rule has 357 bets at +16.1 % flat. The rule was picked on these seasons and the model's
+      constants are fitted on them, so 2027's logged odds stay the real test. No rule changed. The past-only refits
+      beside the shipped model were not run.
+- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches): there is no closing line for it, so Norsk Tipping's odds would be
+      its first full market benchmark. Check a few matches of each season first: FotMob may have none.
 
 **Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
 each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
@@ -3771,28 +3785,40 @@ the race lines ignoring a rewind, 2019's run-in and stakes from ten rounds out
 and 2026's run-in from today, the hero and slider where the table says, and a season change through the hero's own picker re-drawing the
 luck table (2024: Viking, Fredrikstad, Brann; 2021: Viking, Bodø/Glimt, Molde).
 
-## Contact form - planned
+## Site pass before 2027 (branch `ui/reach-2027`, 25 December 2026) - built, not deployed
 
-The footer's email link was taken out before the site went into Google Search
-Console, so the address is not harvested once the site is indexed. Replace it
-with a contact form (Firebase Hosting is static, so a hosted form service or a
-small function) and put a "Contact" link back in `footer.text` (both languages
-in `public/i18n.js`) and the static footer in `public/index.html`.
+From a full audit of the site; the owner picked items 2-6, 11-13 and 16-18, a commit each (2-4 and 11-12 together).
+Display only, so no model version.
 
-Options, as laid out in October 2026 (pick one, and the address mail goes to):
+- **Pages with their own HTML (2, 3, 4):** a fixture list per division and club, a page per round, and match pages open to Google.
+- **Faster first visit (5):** one minified script and stylesheet a page on deploy (esbuild). Front page on simulated slow 4G:
+  largest paint 4.95 -> 2.4 s, 58 -> 27 requests, first paint 1.8 -> 2.3 s (local HTTP/1.1 server).
+- **Predict (6)** opens on next season's table tip between seasons.
+- **Navigation (11, 12):** the table's five views are tabs in one place, and Explore is in the phone bar: six buttons, no label
+  cut from 320 px up (53 px a button there). The owner chose six; the way back to five is in `docs/frontend.md`.
+- **Search (13)**, **contact form and the model page at v9.1 (17)**, **phone clean-up (18)**.
+- **Track record (16):** a section of the model view (`/?view=model#accuracy-record`), the model against the closing odds (1376 matches, 2021-2026) and Norsk Tipping
+  (955, 2023-2026) by season, the odds as published since 26 November 2026, and the worst misses. It shows no betting
+  returns on purpose, and says that the model's settings were chosen on the same seasons. The score is the typical
+  (geometric mean) chance given to what happened, exp(-log loss): 38.2 % against the closing odds' 38.1 %, t -0.89.
+  It was a page of its own first; the owner wanted it beside the other accuracy figures.
 
-- **A form service** (Formspree, Web3Forms, Getform): a plain HTML form posting
-  to the service's endpoint, a honeypot field against bots, the address never
-  in the page. A free tier is enough. Needs an account and its endpoint key.
-- **A Firebase function** that sends the mail: needs the Blaze plan and a mail
-  provider (SendGrid or similar). Most control, most setup.
-- **No form**: a "Contact" link whose mailto address is put together in
-  JavaScript on click, so crawlers reading the HTML never see it. No account;
-  scrapers that run JavaScript can still find it.
+## Contact form - built 25 December 2026, not live yet
 
-Whichever it is: a modal or a small page in the site's style, both languages,
-the link in `footer.text` and the static footer, a privacy line in
-`personvern.html` if a third party receives the message.
+`public/kontakt.html` (`contact.js`), linked from the footer, the More sheet and the model page. A
+message is written straight to Firestore's `feedback` collection over REST: no form service, no
+function, no address in the page and no account. The rules let anyone create one message document of
+a fixed shape and nobody read, list, change or delete any; a hidden field stops the simplest bots.
+The owner reads them with `python -m elitetracker.predict_sync --feedback`; the job's weekly sweep
+deletes them after 12 months, as `personvern.html` says. Checked in the emulators (rules tests and a
+real submission from a browser).
+
+A new message is announced by a GitHub issue assigned to the owner (the last step of `predict.yml`), with the
+number of messages only.
+
+Before it works live: `firebase deploy --only firestore:rules`. Until then every message is refused
+and the form says it was not sent. Nothing limits how many messages one sender can leave, and they
+share the free plan's daily writes with Predict; if it is ever abused, close it in the rules.
 
 ## Explore / Utforsk: other ways to look at the data (October 2026) - shipped
 

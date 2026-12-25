@@ -74,6 +74,25 @@ def load_report_or_local(
         return load_report(str(local)), f"the odds come from {local} ({str(error)[:80]}): the live report.json could not be read"
 
 
+def plain_text(text: object) -> str:
+    """A stranger's text without the control characters a terminal would act on."""
+    return "".join(char if char.isprintable() or char == "\n" else " " for char in str(text))
+
+
+def print_feedback(store: Firestore) -> None:
+    """The contact form's messages, newest first. For the owner's own terminal: never run it in CI, whose log is public."""
+    messages = sorted((message for _, message in store.list("feedback")), key=lambda message: message["at"], reverse=True)
+    for message in messages:
+        print(f"{message['at']:%Y-%m-%d %H:%M}  {plain_text(message.get('page', ''))}  {plain_text(message.get('reply', ''))}\n  {plain_text(message['text'])}\n")
+    print(f"{len(messages)} messages")
+
+
+def new_feedback(store: Firestore, since: str) -> int:
+    """How many messages came in after `since` (ISO 8601; empty for all of them). Only the count: predict.yml prints it in a public log."""
+    after = datetime.fromisoformat(since.replace("Z", "+00:00")) if since else None
+    return sum(1 for _ in store.query_after("feedback", "at", after))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--project", default=PROJECT)
@@ -84,7 +103,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--now", help="override the clock (ISO 8601, for testing)")
     parser.add_argument("--dry-run", action="store_true", help="compute everything, commit and write nothing")
     parser.add_argument("--no-purge", action="store_true", help="skip deletion requests and the 24-month sweep")
+    parser.add_argument("--feedback", action="store_true", help="print the contact form's messages and stop")
+    parser.add_argument("--feedback-count", metavar="SINCE", help="print how many of them came in after this time (empty: all) and stop")
     args = parser.parse_args(argv)
+    if args.feedback_count is not None:
+        print(new_feedback(Firestore(args.project), args.feedback_count))
+        return 0
+    if args.feedback:
+        sys.stdout.reconfigure(errors="replace")     # an emoji in a Windows pipe
+        print_feedback(Firestore(args.project))
+        return 0
 
     now = datetime.fromisoformat(args.now) if args.now else datetime.now(timezone.utc)
     if now.tzinfo is None:

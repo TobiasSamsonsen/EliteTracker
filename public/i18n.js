@@ -86,6 +86,11 @@ function applyTranslations() {
     const attr = node.getAttribute('data-i18n-attr');
     if (key && attr) node.setAttribute(attr, t(key));
   });
+  // The page's own HTML is Norwegian with its English beside it (static_html.py).
+  document.querySelectorAll('#static [data-en]').forEach((node) => {
+    if (node.dataset.no === undefined) node.dataset.no = node.textContent;
+    node.textContent = getLang() === 'en' ? node.dataset.en : node.dataset.no;
+  });
   /* Footer contains an <a> — textContent would strip it. */
   const footer = document.getElementById('footer-text');
   if (footer) footer.innerHTML = t('footer.text');

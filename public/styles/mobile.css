@@ -591,8 +591,6 @@ body.has-sheet { overflow: hidden; }
 
   /* Compact Table header on phones so more rows sit above the fold. */
   #table .panel__head { padding: 0.5rem var(--card-x); gap: 0.375rem; }
-  #table .table-controls { height: 44px; }
-  #table .table-control-btn { min-height: 0; height: 100%; }
 
   /* Compare club names keep their dropdown chevron inline on one line. */
   .compare-head__name { font-size: 0.875rem; }

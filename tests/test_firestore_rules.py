@@ -366,3 +366,23 @@ def test_a_nickname_cannot_be_claimed_without_using_it(admin):
     create_profile(me, "u1", "Mine_1")
     assert denied(lambda: player("u2").delete("nicknames/mine_1"))                # only the holder releases it
     me.delete("nicknames/mine_1")
+
+
+def test_the_contact_form_takes_a_message_from_anyone_and_shows_it_to_nobody(admin):
+    path = "feedback/" + "a1B2" * 5
+    message = {"text": "Tabellen er feil", "lang": "nb", "at": SERVER_TIME}
+    visitor = Firestore(PROJECT, token="none")                                         # not signed in: no token is sent
+    send = visitor.transport
+    visitor.transport = lambda method, url, body, headers: send(method, url, body, {k: v for k, v in headers.items() if k != "Authorization"})
+    visitor.commit([Write.set(path, {**message, "reply": "x@example.com", "page": "/tabell/"})])
+    assert admin.get(path)["text"] == "Tabellen er feil"
+    for reader in (visitor, player("u1")):
+        assert denied(lambda: reader.get(path))
+        assert denied(lambda: list(reader.list("feedback")))
+        assert denied(lambda: reader.commit([Write.set(path, message)]))               # it exists: an update
+        assert denied(lambda: reader.delete(path))
+    other = "feedback/" + "z9Y8" * 5
+    for wrong in ({"text": "x" * 2001}, {"text": "hei"}, {"text": 12345}, {"lang": "sv"}, {"at": NOW}, {"reply": "x" * 121},
+                  {"page": "/" * 201}, {"extra": 1}):
+        assert denied(lambda: visitor.commit([Write.set(other, {**message, **wrong})])), wrong
+    assert denied(lambda: visitor.commit([Write.set("feedback/short", message)]))

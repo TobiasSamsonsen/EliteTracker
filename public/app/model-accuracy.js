@@ -9,9 +9,12 @@ function accuracyLeague() {
   return state.accuracyLeague || state.league;
 }
 
-/* How accurate the model is, under the model card, in three parts: how every
+let accuracyLanded = false;
+
+/* How accurate the model is, under the model card, in four parts: how every
    model version's odds compare on the xG seasons; match by match, its odds
-   against what happened (both divisions, xG seasons); and before the season,
+   against what happened (both divisions, xG seasons); against the
+   bookmakers, season by season (Eliteserien); and before the season,
    the table it called against the one that came (one division, xG seasons). */
 async function renderAccuracy(report, body) {
   body.replaceChildren();
@@ -33,7 +36,8 @@ async function renderAccuracy(report, body) {
   // Newest view of the model first: the versions, then match by match, then the table.
   const versionsSec = part('versions', '01', 'accuracy-versions');
   const matchesSec = part('matches', '02', 'accuracy-matches');
-  const tableSec = part('table', '03', 'accuracy-table');
+  const recordSec = part('record', '03', 'accuracy-record');
+  const tableSec = part('table', '04', 'accuracy-table');
   const divisions = el('div', 'accuracy__divisions');
   divisions.setAttribute('role', 'group');
   divisions.setAttribute('aria-label', t('accuracy.division'));
@@ -58,7 +62,14 @@ async function renderAccuracy(report, body) {
     (data) => { if (state.activeView === 'model') renderVersionHistory(report, versionsSec.content, data); },
     () => renderVersionHistory(report, versionsSec.content, null),
   );
-  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions]);
+  const record = loadCalibration().then((data) => data.track_record, () => null).then((found) => {
+    if (found) renderRecord(found, recordSec.content);
+    else recordSec.content.replaceChildren(el('p', 'explore-empty', t('calib.empty')));
+  });
+  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions, record]);
+  // A link to one part (the model page's, search's) lands once the parts above it have their height.
+  if (!accuracyLanded && window.location.hash.startsWith('#accuracy-')) document.querySelector(window.location.hash)?.scrollIntoView();
+  accuracyLanded = true;
 }
 
 /* Before the season: the prediction scorecard. */
@@ -585,6 +596,70 @@ function calibrationStakingFacts(data) {
   return facts;
 }
 
+
+/* Against the bookmakers, season by season (research.track_record): the seasons the model lost and its
+   worst misses too. Counted as the tables show them, to 0.1 %: a season level there is nobody's. */
+const recordStep = (score) => Math.round(score.chance * 1000);
+
+function recordTable(record, ours, theirs, caption, name) {
+  const table = el('table', 'calibration__table');
+  table.appendChild(el('caption', '', caption));
+  const head = el('tr');
+  for (const label of [t('record.season'), t('record.matches'), t('record.model'), name]) head.appendChild(el('th', '', label));
+  table.appendChild(head);
+  for (const row of [...record.seasons, { ...record.all, season: t('record.all'), total: true }]) {
+    if (!row[theirs]) continue;
+    const tr = el('tr', row.total ? 'record__total' : '');
+    const ahead = recordStep(row[ours]) - recordStep(row[theirs]);
+    tr.append(el('th', '', String(row.season)), el('td', '', num(row[theirs].n)),
+      el('td', ahead > 0 ? 'record__best' : '', pct(row[ours].chance, 1)), el('td', ahead < 0 ? 'record__best' : '', pct(row[theirs].chance, 1)));
+    table.appendChild(tr);
+  }
+  return table;
+}
+
+function recordMatches(titleKey, matches) {
+  const box = el('div', 'record__matches');
+  box.appendChild(el('h4', '', t(titleKey)));
+  for (const match of matches) {
+    const a = el('a', 'record__match');
+    a.href = `/kamp/${match.season}/${match.match_id}/`;
+    a.append(el('b', '', `${shortName(match.home)} ${match.home_goals}–${match.away_goals} ${shortName(match.away)}`),
+      el('span', '', new Date(`${match.date}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
+      el('span', '', t('record.odds', { model: pct(match.model, 0), close: pct(match.close, 0) })));
+    box.appendChild(a);
+  }
+  return box;
+}
+
+function renderRecord(record, body) {
+  const gaps = record.seasons.map((row) => recordStep(row.model) - recordStep(row.close));
+  const count = (test) => gaps.filter(test).length;
+  const wrap = el('div', 'calibration record');
+  wrap.appendChild(el('p', 'record__tally', [
+    t('record.tally', { won: count((gap) => gap > 0), lost: count((gap) => gap < 0), level: count((gap) => gap === 0), n: gaps.length }),
+    Math.abs(record.t) < 2 ? t('record.chance') : '',
+  ].filter(Boolean).join(' ')));
+  const tables = el('div', 'record__tables');
+  tables.appendChild(recordTable(record, 'model', 'close', t('record.closeCaption'), t('record.close')));
+  if (record.all.book) tables.appendChild(recordTable(record, 'model_book', 'book', t('record.ntCaption'), 'Norsk Tipping'));
+  wrap.appendChild(tables);
+  const live = record.published;
+  if (live) {
+    const since = new Date(`${live.since}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    wrap.append(el('h4', '', t('record.published')),
+      el('p', 'explore-note', t('record.publishedText', { date: since, n: num(live.model.n), model: pct(live.model.chance, 1), book: pct(live.book.chance, 1) })));
+  }
+  const examples = el('details', 'record__examples');
+  const lists = el('div', 'record__lists');
+  for (const key of ['better', 'worse', 'misses']) lists.appendChild(recordMatches(`record.${key}`, record[key]));
+  examples.append(el('summary', '', t('record.examples')), lists);
+  wrap.appendChild(examples);
+  const last = record.seasons[record.seasons.length - 1];
+  const late = (last.book?.n || 0) - last.n;
+  wrap.appendChild(el('p', 'explore-note', [t('record.how'), late > 5 ? t('record.late', { n: late, season: last.season }) : '', t('record.advice')].filter(Boolean).join(' ')));
+  body.replaceChildren(wrap);
+}
 
 /* Over the model versions: every release's odds on the same matches. */
 

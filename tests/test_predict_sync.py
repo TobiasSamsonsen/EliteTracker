@@ -336,8 +336,11 @@ def test_an_account_unused_for_24_months_goes_but_its_past_board_row_stays(tmp_p
     store.docs["entries/old/rounds/2025_eliteserien_1"] = {"p": {}, "r": "2025_eliteserien_1"}
     store.docs["boards/season_2025_eliteserien"] = {"rows": [{"u": boards.uid_hash("old"), "nick": "Gamle_Ola", "rank": 1}]}
     store.docs["users/new"] = {"nick": "Ny_Pia", "hidden": False, "created": T0 - timedelta(days=5)}
+    store.docs["feedback/a"] = {"text": "gammel", "at": T0 - timedelta(days=400)}          # the contact form: 12 months
+    store.docs["feedback/b"] = {"text": "ny", "at": T0 - timedelta(days=300)}
     summary = go(store, T0 - timedelta(days=3), season(), tmp_path)
     assert summary["purged"] == ["old"]
+    assert "feedback/a" not in store.docs and "feedback/b" in store.docs
     assert "users/old" not in store.docs and "stats/old" not in store.docs and "users/new" in store.docs
     assert "entries/old/rounds/2025_eliteserien_1" not in store.docs and "nicknames/gamle_ola" not in store.docs
     assert store.docs["boards/season_2025_eliteserien"]["rows"][0]["nick"] == "Gamle_Ola"
@@ -728,3 +731,9 @@ def test_a_table_pick_in_the_sites_ids_is_scored(tmp_path):
                        season=SEASON, report={}, data_dir=data, purge=False)
     assert summary["tables"] == [key]
     assert store.docs["stats/u1"]["tables"][key]["accuracy"] > store.docs["stats/u2"]["tables"][key]["accuracy"]
+
+
+def test_a_message_cannot_steer_the_owners_terminal():
+    from elitetracker.predict_sync import plain_text
+
+    assert plain_text("Hei\x1b[2J på deg\r\nBodø 🙂\u202e") == "Hei [2J på deg \nBodø 🙂 "

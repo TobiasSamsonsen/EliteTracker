@@ -119,3 +119,13 @@ def test_new_league_members_are_found_with_a_group_query_on_joined(store, tmp_pa
     summary: dict = {"warnings": []}
     codes, seen = sync._new_league_members(store, newest, summary)
     assert codes == {"ABCD2345"} and seen > newest and not summary["warnings"]
+
+
+def test_the_notice_counts_only_messages_after_the_last_one(store):
+    from elitetracker.predict_sync import new_feedback
+
+    assert new_feedback(store, "") == 0
+    store.commit([Write.set(f"feedback/{'a' * 19}{i}", {"text": "Hei på deg", "lang": "nb", "at": datetime(2027, 1, day, tzinfo=timezone.utc)})
+                  for i, day in enumerate((1, 5, 9))])
+    assert new_feedback(store, "") == 3
+    assert new_feedback(store, "2027-01-05T00:00:00Z") == 1      # GitHub's form of a time

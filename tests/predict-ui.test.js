@@ -68,6 +68,15 @@ test('a nickname change releases the old claim and makes a new one', () => {
   assert.ok(names.some((n) => /users\/u1$/.test(n)));
 });
 
+test('a contact message is a new document with only what was given, cut to what the rules take', () => {
+  const write = api.feedbackWrite(local, { text: 'x'.repeat(3000), page: '/tabell/', lang: 'nb' });
+  assert.match(write.update.name, /feedback\/[A-Za-z0-9]{20}$/);
+  assert.deepEqual(Object.keys(write.update.fields).sort(), ['lang', 'page', 'text']);
+  assert.equal(write.update.fields.text.stringValue.length, 2000);
+  assert.deepEqual(write.updateTransforms, [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }]);
+  assert.deepEqual(write.currentDocument, { exists: false });
+});
+
 test('table picks, reports, mini-leagues and deletion requests are shaped for the rules', () => {
   const table = api.tableWrites(local, 'u1', '2027_eliteserien', ['3', '1', '2'])[0];
   assert.match(table.update.name, /tables\/u1\/picks\/2027_eliteserien$/);
@@ -817,4 +826,14 @@ test('STATIC_DOCS excludes private league boards and staticBase revives timestam
   assert.deepEqual(league, { name: 'Kontoret' });
   assert.ok(!calls.some((u) => u.startsWith('/data/predict/boards/league_')));
   assert.equal(api.predictConfig({ hostname: 'localhost', search: '?emulator=1' }).staticBase, null);
+});
+
+test('the game opens on next season\'s table tip only once last season is a week behind', () => {
+  const day = 86400000;
+  const at = Date.parse('2026-12-25T12:00:00Z');
+  const rounds = [new Date('2026-12-13T16:00:00Z'), new Date('2026-12-06T16:00:00Z')].map((last) => ({ closes: last, last }));
+  assert.equal(util.betweenSeasons(rounds, 2027, at), true);
+  assert.equal(util.betweenSeasons(rounds, 2027, at - 7 * day), false);     // the last recap is fresh
+  assert.equal(util.betweenSeasons(rounds, null, at), false);               // no table tip open
+  assert.equal(util.betweenSeasons([], 2027, at), false);
 });

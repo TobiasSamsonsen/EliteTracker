@@ -49,7 +49,7 @@ const state = {
   // Active view tab: 'overview', 'grid', 'table', 'ladder', 'matches', 'compare', 'explore', 'team', 'model'
   // ?view= still wins -- see applyViewParameter.
   activeView: 'overview',
-  lastPrimaryView: 'table',
+  lastPrimaryView: null,
   // Open visualisation in the explore view (?viz=); null shows the gallery.
   exploreItem: null,
   reviewTeam: null,
@@ -148,7 +148,9 @@ function applyShortNames(reports) {
 function applyShortNamesToCareers(careers) {
   for (const team of careers?.teams || []) {
     team.team = shortName(team.team);
-    // Next season is in the file before its first match, with an alphabetical place: no history yet.
+    // Next season is in the file before its first match, with an alphabetical place: no history yet,
+    // only that the club plays in it.
+    team.next_season = (team.seasons || []).find((season) => season.played === 0)?.season;
     team.seasons = (team.seasons || []).filter((season) => season.played !== 0);
   }
   return careers;
@@ -386,6 +388,17 @@ const SHIPPED_HEAD = {
   title: document.title,
   desc: document.querySelector('meta[name=description]')?.content || '',
 };
+/* A page whose content is its own HTML (a fixture list, a round; pages.py): the tab it
+   belongs under and its English title, else null. The app draws only its header there (the view `page`),
+   and leaving it for another view is the app's; every way back to one is a page load. */
+const OWN_PAGE = (() => {
+  try {
+    const route = JSON.parse(document.querySelector('meta[name="et-route"]')?.content || '{}');
+    return route.view === 'page' ? route : null;
+  } catch {
+    return null;
+  }
+})();
 
 /* Address of the page on show. build_site writes a static page for each
    club of the current season and each Explore tool (pages.py); the app keeps
@@ -398,7 +411,7 @@ const EXPLORE_SLUGS = {
   best: 'beste-kamper', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
-  table: 'tabell', matches: 'kamper', compare: 'sammenlign',
+  table: 'tabell', grid: 'sluttabell', ladder: 'stige', matches: 'kamper', compare: 'sammenlign',
 };
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
 // Slugs of the referees that have a page (pages.py: 10+ Eliteserien matches), set when referees.json lands
@@ -419,6 +432,7 @@ function routeOfPath(pathname) {
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
+  if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+)\/?$/.test(pathname)) return { view: 'page' };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };
@@ -448,6 +462,8 @@ function routePath() {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {
     return '/predict/';
+  } else if (state.activeView === 'page') {
+    return SHIPPED_HEAD.path;
   } else if (VIEW_SLUGS[state.activeView]) {
     return `/${VIEW_SLUGS[state.activeView]}/`;
   }
@@ -509,10 +525,17 @@ function dismissOverlay(close) {
 const dismissScenario = () => dismissOverlay(() => closeScenario());
 const dismissSheet = () => dismissOverlay(() => closeSheet());
 const shareOpen = () => typeof shareClose === 'function' && Boolean(shareClose);   // share.js
+const searchOpen = () => Boolean($('#search')?.open);
+/* Search (app/search.js), fetched when it is first asked for. */
+function openSearch() {
+  closeAllMenus();
+  loadScript('/app/search.js').then(() => showSearch(), (error) => console.warn('[Search]', error));
+  track('search_open', {});
+}
 function openOverlays() {
   const sheet = $('#more-sheet');
   const scrimOpen = Boolean(typeof menuScrimEl !== 'undefined' && menuScrimEl && !menuScrimEl.hidden);
-  return (scenarioState.root ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0) + (scrimOpen ? 1 : 0);
+  return (scenarioState.root ? 1 : 0) + (searchOpen() ? 1 : 0) + (sheet && !sheet.hidden ? 1 : 0) + (shareOpen() ? 1 : 0) + (scrimOpen ? 1 : 0);
 }
 function overlayOpen() {
   return openOverlays() > 0;
@@ -947,6 +970,7 @@ function renderWithoutReport() {
 function bootPredict() {
   if (pageParams().get('view') !== 'predict') return;
   state.activeView = 'predict';
+  document.documentElement.dataset.static = 'off';
   markActiveView();
   $('#status').hidden = true;
   $('#content').hidden = false;
@@ -993,10 +1017,12 @@ function render() {
     section.hidden = !views.includes(state.activeView);
   }
 
+  document.documentElement.dataset.static = state.activeView === 'page' ? 'on' : 'off';
+
   renderToolLinks(report);
 
   // Hide the rewind timeline on views where it isn't relevant
-  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee']);
+  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee', 'page']);
   // In explore only the views of one rewound report follow it (EXPLORE_REWIND);
   // the mountain has its own build-up.
   placeTimeline(!noRewind.has(state.activeView)
@@ -1109,7 +1135,7 @@ function render() {
   else params.delete('season');
   if (state.asof) params.set('asof', state.asof);
   else params.delete('asof');
-  if (state.league !== 'eliteserien') params.set('league', state.league);
+  if (state.league !== 'eliteserien' && state.activeView !== 'page') params.set('league', state.league);
   else params.delete('league');
 
   // One search result per division: the canonical keeps only the league, so
@@ -1133,7 +1159,10 @@ function render() {
   if (state.activeView === 'referee' && state.refereeFocus) document.title = t('meta.referee.title', { name: state.refereeFocus });
   document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline')
     : state.activeView === 'referee' ? t('meta.referee.desc', { name: state.refereeFocus }) : t('meta.desc', meta);
-  if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
+  if (state.activeView === 'page') {
+    document.title = currentLang === 'no' ? SHIPPED_HEAD.title : OWN_PAGE.title_en;
+    document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
+  } else if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
       && report.league.season === report.league.current_season && state.activeView !== 'match') {
     document.title = SHIPPED_HEAD.title;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
@@ -1177,6 +1206,7 @@ function render() {
   syncFavoriteClubUi();
   pageView();
   state._prevActiveView = state.activeView;
+  followWithCareers();
 }
 
 /* The list of clubs to follow, opened from the settings, the More sheet and the Overview. */
@@ -1428,9 +1458,6 @@ function switchView(view, { dir, origin, card } = {}) {
 }
 
 function wire() {
-  for (const button of document.querySelectorAll('[data-view-jump]')) {
-    button.addEventListener('click', () => switchView(button.dataset.viewJump));
-  }
 
   for (const button of document.querySelectorAll('[data-league]')) {
     button.addEventListener('click', () => {
@@ -1549,6 +1576,8 @@ function wire() {
     if (state.reports) render();
   });
 
+  for (const button of document.querySelectorAll('[data-search]')) button.addEventListener('click', openSearch);
+
   // Mobile More button: toggle the sheet.
   const moreButton = $('#more-button');
   const moreSheet = $('#more-sheet');
@@ -1590,11 +1619,8 @@ function wire() {
   }
 
   // Bind table view toggle buttons.
-  for (const button of document.querySelectorAll('[data-table-mode]')) {
-    button.addEventListener('click', () => {
-      toggleTableView(button.dataset.tableMode);
-      track('set_table_view', { table_view: button.dataset.tableMode });
-    });
+  for (const button of document.querySelectorAll('[data-table-tab]')) {
+    button.addEventListener('click', () => openTableTab(button.dataset.tableTab));
   }
 
   $('#season-select').addEventListener('change', async (event) => {
@@ -1633,7 +1659,14 @@ function wire() {
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') return;
+    const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
+    const key = event.key?.toLowerCase();      // none when the browser fills a field in
+    if ((key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) || (key === 'k' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey)) {
+      event.preventDefault();
+      if (!searchOpen()) openSearch();
+      return;
+    }
+    if (event.key !== 'Escape' || searchOpen()) return;   // the search dialog closes itself
     const hasSheet = !$('#more-sheet')?.hidden
       || !!document.querySelector('.popover-menu.is-sheet:not([hidden]), .compare__menu.is-sheet:not([hidden])');
     if (hasSheet && typeof dismissOverlay === 'function') dismissOverlay(() => closeAllMenus());
@@ -1834,7 +1867,7 @@ function applyTeamParameter() {
    whole strip for its bottom bar. */
 /* The views in the navigation's order: the five the masthead always shows,
    then the three under More. A slide between views moves this way. */
-const VIEW_ORDER = ['overview', 'table', 'matches', 'predict', 'explore', 'grid', 'ladder', 'compare', 'model'];
+const VIEW_ORDER = ['overview', 'table', 'grid', 'ladder', 'matches', 'predict', 'explore', 'compare', 'model'];
 
 /* The masthead's right-hand group keeps the width it has with every picker
    on show, so the views that hide the division picker (the overview, the
@@ -1881,9 +1914,36 @@ function fitViews() {
   more.setAttribute('aria-pressed', String(inMenu));
 }
 
+/* The views that share the table's tabs. */
+const TABLE_VIEWS = new Set(['table', 'grid', 'ladder']);
+
+function markTableTabs() {
+  const tabs = $('#table-tabs');
+  tabs.hidden = !TABLE_VIEWS.has(state.activeView);
+  const open = state.activeView === 'table' ? state.tableView : state.activeView;
+  for (const button of tabs.querySelectorAll('[data-table-tab]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.tableTab === open));
+  }
+}
+
+/* A tab of the table's: a view of its own (grid, ladder), or one of the table's sets of columns. */
+function openTableTab(tab) {
+  if (TABLE_VIEWS.has(tab)) {
+    if (tab !== state.activeView) switchView(tab);
+  } else if (state.activeView === 'table') {
+    toggleTableView(tab);
+  } else {
+    setTableView(tab);
+    switchView('table');
+  }
+  track('set_table_view', { table_view: tab });
+}
+
 function markActiveView() {
   // A referee's page belongs to Explore, as the referees' list does.
-  const shown = state.activeView === 'referee' ? 'explore' : state.activeView;
+  // The finish grid and the ladder are tabs of the table's (markTableTabs).
+  const shown = state.activeView === 'referee' ? 'explore' : state.activeView === 'page' ? OWN_PAGE.tab
+    : TABLE_VIEWS.has(state.activeView) ? 'table' : state.activeView;
   for (const button of document.querySelectorAll('[data-view]')) {
     const active = button.dataset.view === shown;
     button.setAttribute('aria-pressed', String(active));
@@ -1893,12 +1953,13 @@ function markActiveView() {
   }
   // The mobile bar shows four views; when the current one lives in the sheet,
   // More carries the mark so the bar is never blank.
-  // A single match is opened from Kamper; a club keeps its originating primary tab.
-  if (['overview', 'table', 'matches', 'predict'].includes(state.activeView)) {
-    state.lastPrimaryView = state.activeView;
+  // A single match is opened from Kamper; a club keeps the primary tab it was opened from, and has none
+  // when it is the first page of the visit (a link, a search result).
+  if (['overview', 'table', 'matches', 'predict', 'explore'].includes(shown)) {
+    state.lastPrimaryView = shown;
   }
   const barView = state.activeView === 'match' ? 'matches'
-    : state.activeView === 'team' ? (state.lastPrimaryView || 'table')
+    : state.activeView === 'team' ? (state.lastPrimaryView || null)
       : shown;
   const barItems = [...document.querySelectorAll('.mobilebar__item[data-view]')];
   for (const button of barItems) {
@@ -1906,7 +1967,8 @@ function markActiveView() {
   }
   const inBar = barItems.some((button) => button.dataset.view === barView);
   const moreBtn = $('#more-button');
-  if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar));
+  if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar && barView !== null));
+  markTableTabs();
   fitViews();
 }
 
@@ -1915,6 +1977,7 @@ function markActiveView() {
 let menuFocusCleanup = null;
 
 function closeAllMenus() {
+  if (searchOpen()) closeSearch();
   for (const menu of document.querySelectorAll('.popover-menu')) menu.hidden = true;
   for (const part of document.querySelectorAll('.hero-title-part')) part.setAttribute('aria-expanded', 'false');
   if (typeof closePickMenu === 'function') closePickMenu();
@@ -2019,6 +2082,7 @@ function applyViewParameter() {
   // Next Up and Played Results were merged into Matches; old links still land.
   const view = asked === 'next-up' || asked === 'played' ? 'matches' : asked;
   const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match', 'referee']);
+  if (OWN_PAGE) validViews.add('page');
   if (view && validViews.has(view)) {
     state.activeView = view;
     if (view === 'match') state.matchId = params.get('match');
@@ -2127,11 +2191,8 @@ async function boot() {
     if (!r.ok) throw new Error(`server returned ${r.status}`);
     return r.json();
   });
-  const careersLoad = fetch('/data/careers.json').then((r) => {
-    if (!r.ok) throw new Error(`/data/careers.json ${r.status}`);
-    return r.json();
-  });
-  careersLoad.catch(() => {}); // reported by attachCareers, not as an unhandled rejection
+  // A page of its own reads no club history: it waits until the reader opens a view (render).
+  if (!OWN_PAGE) loadCareers();
   await ensureLang(currentLang);
   applyTranslations();
   wire();
@@ -2164,16 +2225,10 @@ async function boot() {
     // (a club in this season's tables, which a club page names, need not wait for it)
     const wantedClub = params.get('team')?.toLowerCase();
     const inTables = Object.values(state.reports).some((r) => wantedClub && r.table.some((row) => row.team.toLowerCase() === wantedClub || clubSlug(row.team) === clubSlug(wantedClub)));
-    if (wantedClub && !inTables) await attachCareers(careersLoad);
+    if (wantedClub && !inTables) await attachCareers(loadCareers());
     applyTeamParameter();
 
     render();
-    if (!state.careers) {
-      attachCareers(careersLoad).then((loaded) => {
-        if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
-      });
-    }
-
 
     const wantedSeason = Number(params.get('season'));
     if (wantedSeason && wantedSeason !== state.season) await loadSeason(wantedSeason);
@@ -2200,6 +2255,29 @@ async function boot() {
    histories and head-to-heads. */
 const CAREER_VIEWS = new Set(['overview', 'table', 'matches', 'team', 'compare']);
 
+/* careers.json, asked for once. */
+let careersLoad = null;
+function loadCareers() {
+  if (!careersLoad) {
+    careersLoad = fetch('/data/careers.json').then((r) => {
+      if (!r.ok) throw new Error(`/data/careers.json ${r.status}`);
+      return r.json();
+    });
+    careersLoad.catch(() => {}); // reported by attachCareers, not as an unhandled rejection
+  }
+  return careersLoad;
+}
+
+/* After the first draw of a view: the club histories, and the views that read them once more. */
+let careersFollowing = false;
+function followWithCareers() {
+  if (state.careers || careersFollowing || state.activeView === 'page') return;
+  careersFollowing = true;
+  attachCareers(loadCareers()).then((loaded) => {
+    if (loaded && (CAREER_VIEWS.has(state.activeView) || (state.activeView === 'explore' && state.exploreItem === 'points'))) render();
+  });
+}
+
 /* Puts careers.json on the state once it lands; true when it did. A failure
    leaves those views without club history, and says so. */
 async function attachCareers(load) {
@@ -2219,6 +2297,7 @@ async function attachCareers(load) {
 function showStatusError(message, retry) {
   const status = $('#status');
   status.hidden = false;
+  status.dataset.error = '';
   status.replaceChildren(message);
   const button = el('button', 'status__retry', t('status.retry'));
   button.type = 'button';

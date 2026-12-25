@@ -85,6 +85,12 @@ jobs:
           fi
       - name: Build the current season
         run: python -m elitetracker.build_site --only-season "$CURRENT"
+      - name: Minify and bundle
+        # On this checkout only (src/elitetracker/publish.py). esbuild cuts the code of a first visit by
+        # 40 %; if it cannot be installed the site still goes out, unminified.
+        run: |
+          npm install --global esbuild@0.25.12 || echo "::warning::esbuild could not be installed"
+          python -m elitetracker.publish public
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

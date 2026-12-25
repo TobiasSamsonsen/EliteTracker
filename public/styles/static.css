@@ -1,0 +1,128 @@
+/* The words and figures a page arrives with (static_html.py). On most pages they stand in until the
+   app has drawn the same thing (html[data-static="off"], set by the script beside the block and by
+   render); on a fixture list or a round they are the page. */
+
+html[data-static="off"] .static,
+.static:empty { display: none; }
+/* The loading line gives way to a block with something in it, but not a failure's message. */
+html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty)) { display: none; }
+
+.static {
+  display: grid;
+  gap: var(--space-4);
+  min-height: 100vh;
+  align-content: start;
+  padding-block: var(--space-5) 3rem;   /* not a margin: it would collapse out of <main>, which would jump at the swap */
+}
+/* The page's own gap, not a section's margins. */
+.static > * { margin-block: 0; }
+.static > h1 { font-size: 1.75rem; line-height: 1.15; }
+.static-lead { margin: 0; max-width: 65ch; color: var(--ink-muted); }
+.static a { color: inherit; text-decoration: none; }
+
+.static-card {
+  padding: var(--space-4);
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--surface-highlight), var(--shadow);
+  min-width: 0;
+}
+.static-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.static-card h2 { margin: 0; font-size: 1.125rem; line-height: 1.25; }
+.static-card__head > a,
+.static-links a,
+.static-trail a,
+.static-date a { color: var(--accent-ink); font-weight: 600; }
+.static-card__head > a { flex: none; font-size: 0.875rem; padding-block: 0.25rem; }
+.static-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; }
+.static-links a { padding-block: 0.375rem; }
+
+.static-trail ol { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; color: var(--ink-muted); }
+.static-trail li + li::before { content: "/"; margin-right: 0.5rem; color: var(--ink-faint); }
+
+/* A date over its matches, with the round it belongs to at the end of the line. */
+.static-date { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
+.static-card > .static-date:first-child,
+.static-card__head + .static-date { margin-top: 0; }
+
+.static-matches { margin: 0; padding: 0; list-style: none; }
+.static-matches li + li { border-top: 1px solid var(--rule); }
+.static-match {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.5rem minmax(0, 1fr) minmax(9rem, 14rem);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: 0.375rem 0.5rem;
+  margin-inline: -0.5rem;
+  border-radius: var(--radius-sm);
+}
+.static-match:hover { background: var(--panel-sunk); }
+.static-match__side { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.static-match__side b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.static-match__side--home { flex-direction: row-reverse; text-align: right; }
+.static-match__mid { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.static-match__mid--time { font-weight: 500; color: var(--ink-muted); }
+.static img { flex: none; width: 1.25rem; height: 1.25rem; object-fit: contain; }
+
+/* The chance of a home win, a draw and an away win; after the match the two that did not happen are faded. */
+.static-odds__bar { display: flex; gap: 2px; height: 1.25rem; border-radius: var(--radius-xs); overflow: hidden; }
+.static-odds__bar i { display: grid; place-items: center; flex-basis: 0; min-width: 0; overflow: hidden; font-style: normal; font-size: 0.6875rem; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff; }
+.static-odds__home { background: var(--home); }
+.static-odds__draw { background: var(--wdl-draw); }
+.static-odds__away { background: var(--away); }
+.static-odds__bar .is-out { background: var(--panel-sunk); color: var(--ink-muted); }
+
+.static-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.static-table th, .static-table td { padding: 0.375rem 0.25rem; text-align: right; border-bottom: 1px solid var(--rule); font-weight: 400; }
+.static-table thead th { font-size: 0.75rem; color: var(--ink-muted); }
+.static-table :is(th, td):nth-child(-n + 2) { text-align: left; }
+.static-table :is(th, td):first-child { width: 2rem; padding-left: 0.5rem; }
+.static-table tbody th a { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-weight: 600; }
+.static-table tbody th a:hover { text-decoration: underline; }
+.static-table tr:last-child > * { border-bottom: 0; }
+.static-table .is-here > * { background: var(--panel-sunk); }
+.static-tone--champion { box-shadow: inset 3px 0 0 var(--band-champion); }
+.static-tone--top { box-shadow: inset 3px 0 0 var(--outcome-good); }
+.static-tone--europe { box-shadow: inset 3px 0 0 var(--edge-ecl); }
+.static-tone--playoff { box-shadow: inset 3px 0 0 var(--band-relegation-playoff); }
+.static-tone--relegation { box-shadow: inset 3px 0 0 var(--outcome-bad); }
+
+.static-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-3); margin: 0; }
+.static-facts > div { padding: var(--space-3) var(--space-4); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.static-facts dt { font-size: 0.8125rem; color: var(--ink-muted); }
+.static-facts dd { margin: 0.25rem 0 0; font-size: 1.125rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.static-facts dd a:hover { text-decoration: underline; }
+.static-facts small { display: block; margin-top: 0.125rem; font-size: 0.8125rem; font-weight: 400; color: var(--ink-muted); }
+
+.static-rounds { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr)); gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.static-rounds a { display: grid; place-items: center; min-height: 2.75rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
+.static-rounds a:hover { border-color: var(--rule-strong); }
+.static-rounds .is-played { background: var(--panel-sunk); color: var(--ink-muted); }
+.static-rounds [aria-current],
+.static-clubs [aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.static-clubs { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+.static-clubs a { display: flex; align-items: center; gap: 0.375rem; min-height: 2.5rem; padding: 0 0.75rem 0 0.625rem; border: 1px solid var(--rule); border-radius: 999px; font-size: 0.875rem; font-weight: 600; }
+.static-clubs a:hover { border-color: var(--rule-strong); }
+
+.static-steps { display: flex; justify-content: space-between; gap: var(--space-3); }
+.static-step { display: flex; align-items: center; min-height: 2.75rem; padding-inline: var(--space-4); border: 1px solid var(--rule); border-radius: 999px; background: var(--panel); font-weight: 600; }
+.static-step:only-child:last-child { margin-left: auto; }
+.static-step:hover { border-color: var(--rule-strong); }
+
+.static-lines { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.375rem; }
+
+@media (max-width: 640px) {
+  .static > h1 { font-size: 1.5rem; }
+  .static-card { padding: var(--space-3); }
+  .static-match { grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); row-gap: 0.375rem; padding-block: 0.625rem; }
+  .static-match .static-odds { grid-column: 1 / -1; }
+  .static-odds__bar { height: 1rem; }
+  .static-facts { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+  .static-facts > div { padding: var(--space-3); }
+  .static-facts dd { font-size: 1rem; }
+  .static-clubs { flex-wrap: nowrap; overflow-x: auto; margin-inline: calc(-1 * var(--space-3)); padding-inline: var(--space-3); scrollbar-width: none; }
+  .static-clubs li { flex: none; }
+}

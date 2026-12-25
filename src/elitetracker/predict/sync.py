@@ -48,6 +48,7 @@ SNAPSHOT_AHEAD = timedelta(hours=96)  # (scheduled runs are hours apart, and an 
 SHADOW_AHEAD = timedelta(hours=1)    # the crowd as it stood in the last run before kick-off (the shadow test's input)
 LEAGUE_CODE = re.compile(r"^[A-Z2-9]{8}$")
 INACTIVE_AFTER = timedelta(days=730)  # 24 months
+FEEDBACK_AFTER = timedelta(days=365)  # the contact form's messages (personvern.html says 12 months)
 SWEEP_EVERY_DAYS = 7                  # how often the sweep for them runs
 HOUR = 3600.0
 INDEX_VERSION = 2                   # 2: the index carries each round's kick-offs and scored count
@@ -571,6 +572,8 @@ def run(store: Any, *, now: datetime, matches_by_slug: Mapping[str, Sequence[Mat
         for uid in _inactive(store, now):
             writes += purge_user(store, uid, keep_board_rows=True)
             summary["purged"].append(uid)
+        writes += [Write.delete(f"feedback/{key}") for key, message in store.list("feedback")
+                   if (at := _utc(message.get("at"))) and now - at > FEEDBACK_AFTER]
 
     purged_all = set(summary["purged"])
     for uid, data in stats_updates.items():

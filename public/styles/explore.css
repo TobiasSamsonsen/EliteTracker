@@ -737,8 +737,11 @@ body[data-viz="mountain"] > footer { display: none; }
   .luck-divbar__val { min-width: 2.65rem; }
   .luck-drawer { padding: 0.75rem; }
 }
-@media (max-width: 400px) {
-  .luck-divbar__track { width: 76px; }
+/* A phone: the club's name in full before a long bar. */
+@media (max-width: 480px) {
+  .luck-table th, .luck-table td { padding-inline: 0.25rem; }
+  .luck-divbar__track { width: 48px; }
+  .luck-club-cell { gap: 0.375rem; }
 }
 
 /* Referee tracker (Explore + Team view tab) */
@@ -1118,6 +1121,22 @@ body[data-viz="mountain"] > footer { display: none; }
 .calibration__market-start th, .calibration__market-start td { border-top: 2px solid var(--rule-strong); }
 .calibration__glossary { margin-top: 0.5rem; }
 
+/* Against the bookmakers, the third part of the model accuracy view. */
+.record h4 { margin: 1.25rem 0 0.25rem; color: var(--ink); font-size: 0.875rem; font-weight: 700; }
+.record__tally { max-width: 44rem; margin: 0 0 1rem; color: var(--ink); }
+.record__tables, .record__lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.25rem 2rem; }
+.record__tables { align-items: start; max-width: 1040px; }
+.record__total { background: var(--panel-sunk); }
+.record__best { color: var(--accent-ink); font-weight: 700; }
+.record__examples { margin-block: 0.75rem; border-block: 1px solid var(--rule); }
+.record__examples summary { display: flex; align-items: center; min-height: 44px; color: var(--accent-ink); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.record__examples summary::before { content: "+"; width: 1.25rem; }
+.record__examples[open] summary::before { content: "−"; }
+.record__matches h4 { margin-top: 0.5rem; }
+.record__match { display: grid; gap: 0.125rem; padding-block: 0.5rem; border-top: 1px solid var(--rule); color: var(--ink-muted); font-size: 0.8125rem; text-decoration: none; }
+.record__match b { color: var(--ink); font-size: 0.875rem; }
+.record__match:hover b { text-decoration: underline; }
+
 /* Model accuracy, first part: every model version's odds on the xG seasons. */
 .versions { padding: 0.75rem 1rem 1rem; }
 .versions .chart { display: block; max-width: 760px; margin: 0 auto; }
@@ -1407,15 +1426,11 @@ body[data-viz="mountain"] > footer { display: none; }
    24px minimum target. The header buttons stay 44px tall but may be as narrow
    as their label, since the columns beneath them are. */
 @media (max-width: 760px) {
-  #table .panel__head { padding: var(--space-3) var(--card-x); gap: 0.5rem 0.5rem; align-items: center; justify-content: space-between; }
+  #table .panel__head { display: flex; flex-wrap: nowrap; flex-direction: row; padding: var(--space-3) var(--card-x); gap: 0.5rem; align-items: center; justify-content: space-between; }
   #table .panel__head h2 { font-size: 1.125rem; }
   #table .panel__head p { display: none; }
-  #table .panel__tools { display: flex; flex-wrap: wrap; gap: 0.5rem; width: 100%; }
-  /* Row 1: full-width Tabell / Styrke / Prognose switcher; Row 2: Spol tilbake + Sluttabell side-by-side. */
-  #table .table-controls { order: -2; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); box-sizing: border-box; height: 40px; padding: 2px; align-items: stretch; }
-  #table .table-control-btn { min-height: 0; padding-inline: 0.5rem; font-size: 0.75rem; text-align: center; }
+  #table .panel__tools { display: flex; gap: 0.5rem; width: auto; }
   #table .panel__tools .timeline-toggle { order: 0; flex: 1 1 0; justify-content: center; box-sizing: border-box; height: 40px; min-height: 44px; padding-block: 0; padding-inline: 0.75rem; font-size: 0.75rem; }
-  #table .table-grid-btn { order: 1; flex: 1 1 0; justify-content: center; height: 40px; min-height: 44px; font-size: 0.75rem; }
 }
 @media (max-width: 480px) {
   /* Smaller figures, Fix pill and bar: the same values in less width, so one more
@@ -1572,13 +1587,7 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
      Table (Current): #, club, played, GD, points, form.
      Strength: #, club, rating with its trend, attack, defence.
      Prediction: #, club, xPts, fixture difficulty, how the season ends. */
-.table-control-btn--phone, .table-control-btn__short { display: none; }
 @media (max-width: 760px) {
-  /* The same display as its neighbours: as a flex box its label sat 3px
-     higher than Tabell's and Prognose's. */
-  .table-control-btn--phone { display: block; }
-  .table-control-btn__long { display: none; }
-  .table-control-btn__short { display: inline; }
   #standings tbody tr:not(.zone-divider) > :is(td, th) { height: 44px; }
   #standings[data-view="current"] .form:not([hidden]),
   #standings[data-view="strength"] .col--extra:not([hidden]) { display: table-cell; }
@@ -1606,7 +1615,6 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
    width. No lines between rows or zones -- the zone is the stripe at the
    left -- the goal difference in ink, and larger form chips with room
    between them, the latest underlined. A phone shows the last three. */
-.table-control-btn--phone { display: block; }
 #standings tbody tr:not(.zone-divider) td { border-bottom-color: transparent; }
 #standings thead th { border-bottom-color: var(--rule); }
 #standings:is([data-view="current"], [data-view="strength"]) tr.zone-divider { display: none; }
