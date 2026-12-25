@@ -2109,6 +2109,7 @@ const translationsNo = {
   'predict.me.fineAlways': 'Bruk alltid finjuster',
   'predict.me.fineAlwaysHelp': 'Hver kamp åpner med finjuster på, så du kan velge størrelsen på uavgjort selv. Lagres på denne enheten.',
   'predict.me.none': 'Tipp en kamp først, så dukker profilen din opp her.',
+  'predict.me.noneTable': 'Sett opp tabelltipset, så dukker profilen din opp her. Runde 1 åpner en uke før seriestart.',
   'predict.nick.change': 'Endre kallenavn',
   'predict.nick.format': '3–20 tegn: bokstaver, tall, mellomrom, _ og -.',
   'predict.nick.reserved': 'Det navnet er reservert.',

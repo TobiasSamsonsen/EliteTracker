@@ -81,6 +81,13 @@ function currentRoundIndex(rounds, nowMs) {
   return open.reduce((best, one) => (soonest(one) < soonest(best) ? one : best)).index;
 }
 
+/* Between seasons: every round's last match is a week behind (a week for reading the last recaps) and next
+   season's table tip is open. The game then opens on that instead of a round that is over. */
+const BETWEEN_AFTER = 7 * 86400000;
+function betweenSeasons(rounds, nextSeason, nowMs) {
+  return Boolean(nextSeason) && rounds.length > 0 && rounds.every((round) => (round.last || round.closes).getTime() + BETWEEN_AFTER < nowMs);
+}
+
 const isLocked = (kickoff, nowMs) => kickoff.getTime() <= nowMs;
 
 /* A draft is saved in one commit, and the rules refuse the whole commit if one slot has kicked off.
@@ -653,7 +660,7 @@ function analysePlay(rows) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    groupThousands, fixed, percentText, shortClubNames, signedScore, spanParts, ROUND_OVER_AFTER, roundStatus, currentRoundIndex, isLocked,
+    groupThousands, fixed, percentText, shortClubNames, signedScore, spanParts, ROUND_OVER_AFTER, roundStatus, currentRoundIndex, betweenSeasons, isLocked,
     splitDraft, inSequence, LAUNCH_SEASON, boardSeasons, draftKeysToMove, moveDrafts, keysToReset, calibrationPoints, ringState,
     calibrationBins, seasonTotals, scopeKeys, keysTotals, LAST_ROUNDS, badgesFor, nearestPosition, positionForEdges, positionForTyped, FREE_MIN, FREE_MAX, freeEdges, freeTyped, freePosition, isFreePick, gapAtFraction, dropIndex, moveItem, TABLE_BONUS, draftKey, roundKeyOf,
     beatShare, boardWindow, humanRanks, rivalsOf, standingOf, statsSeasons, seasonSeries, seasonHighlights, normalFit, normalDensity, TIERS, tierOf, roundForm, analysePlay, ANALYSE_MIN,

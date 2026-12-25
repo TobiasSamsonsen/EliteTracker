@@ -2112,6 +2112,7 @@ const translationsEn = {
   'predict.me.fineAlways': 'Always use fine-tune',
   'predict.me.fineAlwaysHelp': 'Every match opens with fine-tune on, so you can set the size of the draw yourself. Saved on this device.',
   'predict.me.none': 'Tip a match first and your profile appears here.',
+  'predict.me.noneTable': 'Make your table tip and your profile appears here. Round 1 opens a week before the season starts.',
   'predict.nick.change': 'Change nickname',
   'predict.nick.format': '3–20 characters: letters, digits, space, _ and -.',
   'predict.nick.reserved': 'That name is reserved.',

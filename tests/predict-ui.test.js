@@ -818,3 +818,13 @@ test('STATIC_DOCS excludes private league boards and staticBase revives timestam
   assert.ok(!calls.some((u) => u.startsWith('/data/predict/boards/league_')));
   assert.equal(api.predictConfig({ hostname: 'localhost', search: '?emulator=1' }).staticBase, null);
 });
+
+test('the game opens on next season\'s table tip only once last season is a week behind', () => {
+  const day = 86400000;
+  const at = Date.parse('2026-12-25T12:00:00Z');
+  const rounds = [new Date('2026-12-13T16:00:00Z'), new Date('2026-12-06T16:00:00Z')].map((last) => ({ closes: last, last }));
+  assert.equal(util.betweenSeasons(rounds, 2027, at), true);
+  assert.equal(util.betweenSeasons(rounds, 2027, at - 7 * day), false);     // the last recap is fresh
+  assert.equal(util.betweenSeasons(rounds, null, at), false);               // no table tip open
+  assert.equal(util.betweenSeasons([], 2027, at), false);
+});

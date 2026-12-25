@@ -116,6 +116,10 @@
     return rounds[Math.min(S.roundAt[league], rounds.length - 1)];
   }
 
+  /* Where the game opens: the round, or between seasons next season's table tip. */
+  const offSeason = () => betweenSeasons((S.index && S.index.rounds) || [], S.nextSeason, now());
+  const homeTab = () => (offSeason() ? 'table' : 'tip');
+
   const slotKeys = (n) => Array.from({ length: n }, (_, i) => `s${i + 1}`);
   const outcomeLabel = { h: () => t('predict.h'), d: () => t('predict.d'), a: () => t('predict.a') };
 
@@ -1025,13 +1029,14 @@
     if (key in S.nextFixtures) { drawFixture(S.nextFixtures[key]); return; }
     client.get(`fixtures/${key}`).catch(() => null).then((fx) => {
       S.nextFixtures[key] = fx || null;
-      if (S.tab !== 'tip' || S.tipSeason !== nextSeason || !slot.isConnected) return;
+      if (S.tab !== 'tip' || !slot.isConnected) return;
       drawFixture(fx);
     });
   }
 
   function renderTip(root) {
-    if (S.nextSeason && S.tipSeason === S.nextSeason) {
+    // Between seasons the round ahead is next season's first; last season's are a press away (seasonSwitch).
+    if (S.nextSeason && (S.tipSeason || (offSeason() ? S.nextSeason : null)) === S.nextSeason) {
       renderUpcomingTip(root, S.nextSeason);
       return;
     }
@@ -2540,7 +2545,7 @@
       step(6, t('predict.how.s6.title'), h('p', {}, t('predict.how.s6.text'))),
       h('section', { class: 'pguide__faq' }, h('h2', {}, t('predict.how.faq')), faq,
         h('p', { class: 'pmuted' }, h('a', { href: '/personvern.html' }, t('predict.foot.privacy')))),
-      h('button', { type: 'button', class: 'pbtn pbtn--primary pguide__cta', on: { click: () => { store.set('predict.intro', 'seen'); openTab('tip'); window.scrollTo(0, 0); } } },
+      h('button', { type: 'button', class: 'pbtn pbtn--primary pguide__cta', on: { click: () => { store.set('predict.intro', 'seen'); openTab(homeTab()); window.scrollTo(0, 0); } } },
         t('predict.how.cta'))));
   }
 
@@ -2560,7 +2565,7 @@
   function finishTutorial() {
     store.set('predict.intro', 'seen');
     S.replay = false; S.tut = null;
-    openTab(S.pendingJoin ? 'leagues' : 'tip');
+    openTab(S.pendingJoin ? 'leagues' : homeTab());
     window.scrollTo(0, 0);
   }
   function tutorialOn() {
@@ -2683,7 +2688,14 @@
   async function renderMe(root) {
     const body = h('div', {}, h('p', { class: 'pload' }, t('predict.loading')));
     root.append(body);
-    if (!client.uid) { body.replaceChildren(h('p', { class: 'pempty' }, t('predict.me.none')), dataSection(false)); return; }
+    if (!client.uid) {
+      const between = offSeason();
+      body.replaceChildren(h('div', { class: 'pempty' },
+        h('p', {}, t(between ? 'predict.me.noneTable' : 'predict.me.none')),
+        h('button', { type: 'button', class: 'pbtn pbtn--primary', on: { click: () => openTab(homeTab()) } },
+          between ? t('predict.nextSeason.tableCta', { season: S.nextSeason }) : t('predict.tab.tip'))), dataSection(false));
+      return;
+    }
     try {
       if (S.profile === undefined || S.profile === null) await loadProfile();
       if (!S.profile) await ensureAccount();          // signed in (Google, say) but never tipped: the profile is made now
@@ -3119,6 +3131,7 @@
     S.league = f.league;
     store.set('predict.league', f.league);
     S.roundAt[f.league] = at;
+    S.tipSeason = S.index.season;
     S.tab = 'tip';
     S.focus = { ...f, match: String(f.match), scrolled: false, until: Date.now() + 10000 };
   }
@@ -3170,16 +3183,17 @@
     render();
   }
 
-  /* Each section has an address (#table, #boards, #leagues, #me), so a link can open it and Back works. */
+  /* Each section has an address (#tip, #table, #boards, #leagues, #me), so a link can open it and Back works;
+     the one the game opens on has none. */
   function openTab(tab) {
     if (tab !== S.tab) { S.leagueNote = null; S.leaguesFormOpen = false; }
     S.tab = tab;
-    const hash = tab === 'tip' ? '' : `#${tab}`;
+    const hash = tab === homeTab() ? '' : `#${tab}`;
     if (location.hash !== hash) history.pushState({ n: (history.state && history.state.n) || 0 }, '', hash || location.pathname + location.search);
     render();
   }
   const ROUTES = [...TABS, 'how'];
-  const tabFromHash = () => (ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tip');
+  const tabFromHash = () => (ROUTES.includes(location.hash.slice(1)) ? location.hash.slice(1) : homeTab());
   window.addEventListener('popstate', () => { if (active) { S.tab = tabFromHash(); render(); } });
   window.addEventListener('hashchange', () => {
     const next = tabFromHash();
@@ -3224,6 +3238,7 @@
     const remembered = store.get('predict.league');
     if (LEAGUES.includes(remembered)) S.league = remembered;
     await loadIndex();
+    if (!location.hash) S.tab = homeTab();            // known once the season's rounds are
     render();
     // The leagues and the profile page read the profile: drawn again when it lands.
     if (client.uid) loadProfile().then(() => { if (S.profile && ['leagues', 'me'].includes(S.tab)) render(); });
