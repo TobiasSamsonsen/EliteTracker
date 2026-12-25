@@ -1654,6 +1654,7 @@ const translationsEn = {
   'footer.fixturesObos': 'OBOS-ligaen fixtures',
   'footer.referees': 'Referees',
   'footer.model': 'The model',
+  'footer.contact': 'Contact',
   'footer.directory': 'Clubs & tools',
   'footer.data': 'Results through {date}.',
   'meta.team.title': '{team} {season}: rating, odds and predicted table — EliteTracker',

@@ -3771,28 +3771,19 @@ the race lines ignoring a rewind, 2019's run-in and stakes from ten rounds out
 and 2026's run-in from today, the hero and slider where the table says, and a season change through the hero's own picker re-drawing the
 luck table (2024: Viking, Fredrikstad, Brann; 2021: Viking, Bodø/Glimt, Molde).
 
-## Contact form - planned
+## Contact form - built 25 December 2026, not live yet
 
-The footer's email link was taken out before the site went into Google Search
-Console, so the address is not harvested once the site is indexed. Replace it
-with a contact form (Firebase Hosting is static, so a hosted form service or a
-small function) and put a "Contact" link back in `footer.text` (both languages
-in `public/i18n.js`) and the static footer in `public/index.html`.
+`public/kontakt.html` (`contact.js`), linked from the footer, the More sheet and the model page. A
+message is written straight to Firestore's `feedback` collection over REST: no form service, no
+function, no address in the page and no account. The rules let anyone create one message document of
+a fixed shape and nobody read, list, change or delete any; a hidden field stops the simplest bots.
+The owner reads them with `python -m elitetracker.predict_sync --feedback`; the job's weekly sweep
+deletes them after 12 months, as `personvern.html` says. Checked in the emulators (rules tests and a
+real submission from a browser).
 
-Options, as laid out in October 2026 (pick one, and the address mail goes to):
-
-- **A form service** (Formspree, Web3Forms, Getform): a plain HTML form posting
-  to the service's endpoint, a honeypot field against bots, the address never
-  in the page. A free tier is enough. Needs an account and its endpoint key.
-- **A Firebase function** that sends the mail: needs the Blaze plan and a mail
-  provider (SendGrid or similar). Most control, most setup.
-- **No form**: a "Contact" link whose mailto address is put together in
-  JavaScript on click, so crawlers reading the HTML never see it. No account;
-  scrapers that run JavaScript can still find it.
-
-Whichever it is: a modal or a small page in the site's style, both languages,
-the link in `footer.text` and the static footer, a privacy line in
-`personvern.html` if a third party receives the message.
+Before it works live: `firebase deploy --only firestore:rules`. Until then every message is refused
+and the form says it was not sent. Nothing limits how many messages one sender can leave, and they
+share the free plan's daily writes with Predict; if it is ever abused, close it in the rules.
 
 ## Explore / Utforsk: other ways to look at the data (October 2026) - shipped
 

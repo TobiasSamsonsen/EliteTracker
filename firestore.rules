@@ -4,7 +4,7 @@
 //
 // Who writes what:
 //   browser (signed-in, anonymous or Google): entries, tables, users, nicknames,
-//     reports, leagues, deleteRequests -- only its own documents.
+//     reports, leagues, deleteRequests -- only its own documents; feedback (no account needed).
 //   the hourly job (admin token, bypasses these rules): fixtures, seasons,
 //     stats, boards, and every deletion.
 // Nobody reads anybody else's picks. Entries and tables cannot be deleted from
@@ -218,6 +218,22 @@ service cloud.firestore {
     match /deleteRequests/{uid} {
       allow create, update: if isOwner(uid)
         && request.resource.data.keys().hasOnly(['at'])
+        && request.resource.data.at == request.time;
+    }
+
+    // ---- the contact form (public/kontakt.html) ---------------------------
+    // Anyone may leave one message, signed in or not; nobody reads, changes or lists them from a
+    // browser. The owner reads them with `python -m elitetracker.predict_sync --feedback`, and the
+    // job deletes them after 12 months.
+    match /feedback/{id} {
+      allow create: if id.matches('^[A-Za-z0-9]{20}$')
+        && request.resource.data.keys().hasOnly(['text', 'reply', 'page', 'lang', 'at'])
+        && request.resource.data.keys().hasAll(['text', 'lang', 'at'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() >= 5 && request.resource.data.text.size() <= 2000
+        && (!('reply' in request.resource.data) || (request.resource.data.reply is string && request.resource.data.reply.size() <= 120))
+        && (!('page' in request.resource.data) || (request.resource.data.page is string && request.resource.data.page.size() <= 200))
+        && request.resource.data.lang in ['nb', 'en']
         && request.resource.data.at == request.time;
     }
 

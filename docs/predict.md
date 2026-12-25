@@ -186,6 +186,12 @@ Left, all the owner's:
 3. After the first runs: the Firestore Usage tab should show the free quota against `europe-north1`.
 4. Optional IAM: an Auth admin role on `predict-sync` for the 24-month sweep of Auth accounts. Until then the privacy text says the sweep leaves the Authentication record (a random ID, and the email for a Google-linked account) until the player deletes from the game or asks.
 
+## The contact form
+
+`public/kontakt.html` writes to `feedback` in the same Firestore project; read the messages with
+`python -m elitetracker.predict_sync --feedback` on your own machine (never in CI: its log is public).
+The weekly sweep deletes them after 12 months.
+
 ## Not in this build
 
 Web Push (phase 6, needs a dependency case); the stage 2 and 3 filters and any crowd

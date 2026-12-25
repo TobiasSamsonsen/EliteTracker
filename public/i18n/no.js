@@ -1651,6 +1651,7 @@ const translationsNo = {
   'footer.fixturesObos': 'Terminliste OBOS-ligaen',
   'footer.referees': 'Dommere',
   'footer.model': 'Modellen',
+  'footer.contact': 'Kontakt',
   'footer.directory': 'Klubber og verktøy',
   'footer.data': 'Resultater til og med {date}.',
   'meta.team.title': '{team} {season}: rating, odds og tabellprognose — EliteTracker',

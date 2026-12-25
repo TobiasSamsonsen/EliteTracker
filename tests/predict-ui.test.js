@@ -68,6 +68,15 @@ test('a nickname change releases the old claim and makes a new one', () => {
   assert.ok(names.some((n) => /users\/u1$/.test(n)));
 });
 
+test('a contact message is a new document with only what was given, cut to what the rules take', () => {
+  const write = api.feedbackWrite(local, { text: 'x'.repeat(3000), page: '/tabell/', lang: 'nb' });
+  assert.match(write.update.name, /feedback\/[A-Za-z0-9]{20}$/);
+  assert.deepEqual(Object.keys(write.update.fields).sort(), ['lang', 'page', 'text']);
+  assert.equal(write.update.fields.text.stringValue.length, 2000);
+  assert.deepEqual(write.updateTransforms, [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }]);
+  assert.deepEqual(write.currentDocument, { exists: false });
+});
+
 test('table picks, reports, mini-leagues and deletion requests are shaped for the rules', () => {
   const table = api.tableWrites(local, 'u1', '2027_eliteserien', ['3', '1', '2'])[0];
   assert.match(table.update.name, /tables\/u1\/picks\/2027_eliteserien$/);

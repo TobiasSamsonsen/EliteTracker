@@ -169,6 +169,14 @@ function reportWrites(config, uid, nick) {
   return [writeSet(config, `reports/${reportId(nick, uid)}`, { nickLower: predictCoreRef.nickLower(nick), by: uid, at: SERVER_TIME })];
 }
 
+/* A message from the contact form (contact.js): a document of its own that only the job's token can read. */
+function feedbackWrite(config, { text, reply = '', page = '', lang }) {
+  const data = { text: text.slice(0, 2000), lang, at: SERVER_TIME };
+  if (reply) data.reply = reply.slice(0, 120);
+  if (page) data.page = page.slice(0, 200);
+  return { ...writeSet(config, `feedback/${randomId()}`, data), currentDocument: { exists: false } };
+}
+
 const LEAGUE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function newLeagueCode(random = Math.random) {
@@ -477,7 +485,7 @@ if (typeof module !== 'undefined') {
   module.exports = {
     PREDICT_KEY, GOOGLE_CLIENT_ID, predictConfig, SERVER_TIME, encodeValue, decodeValue, decodeDocument, fieldPath, documentName,
     writeSet, writeMerge, writeDelete, entryWrites, entryWithdrawWrites, profileCreateWrites, nicknameChangeWrites, profileUpdateWrites, tableWrites,
-    reportWrites, reportId, newLeagueCode, isLeagueCode, leagueCreateWrites, leagueJoinWrites, deleteRequestWrites, randomId, PredictError,
+    feedbackWrite, reportWrites, reportId, newLeagueCode, isLeagueCode, leagueCreateWrites, leagueJoinWrites, deleteRequestWrites, randomId, PredictError,
     mapError, mapAuthError, refreshFailure, googleLinkRequest, safeStorage, createClient, SESSION_KEY, sessionKey,
     STATIC_DOCS, reviveDates,
   };

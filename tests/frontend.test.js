@@ -2313,7 +2313,7 @@ test('all classic scripts in HTML and Predict parse cleanly and have no duplicat
 });
 
 test('all stylesheets linked from HTML pages exist and have balanced braces', () => {
-  for (const htmlName of ['index.html', 'model.html', '404.html', 'personvern.html']) {
+  for (const htmlName of ['index.html', 'model.html', '404.html', 'personvern.html', 'kontakt.html']) {
     const html = fs.readFileSync(path.join(PUBLIC_DIR, htmlName), 'utf8');
     const sheets = [...html.matchAll(/<link\s+rel="stylesheet"\s+href="\/([^"]+)">/g)].map((m) => m[1]);
     assert.ok(sheets.length > 0, `no stylesheets in ${htmlName}`);
