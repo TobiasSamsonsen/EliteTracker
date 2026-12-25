@@ -1174,8 +1174,8 @@ missing. The NIFS shot-count excitement commit is already on main (dae54b0).
 (`public_ids.py`: club slugs from `TEAM_SLUGS`, matches as 8 base32 characters of a salted SHA-256), and
 fotmob's stay inside. No model number moved (all 117 current-season files identical to a HEAD build once
 mapped), so no version bump.
-- [ ] Before the deploy that ships it: run `past-seasons.yml` so the archive carries the new ids (the old
-      archive's past seasons would show fotmob ids and miss their crests).
+- [x] Before the deploy that ships it: run `past-seasons.yml` so the archive carries the new ids (the old
+      archive's past seasons would show fotmob ids and miss their crests). Rebuilt since, last on 2026-12-24.
 - [x] Predict writes the site's ids (2026-12-17): `predict/sync.py` swaps them in at the write (fixtures,
       reveals, table games, `meta/standings`) and keys by fotmob's inside; its first run rewrites the stored
       `fixtures/` (their digests change) and every season's `reveal/` docs once, static files included. Table
@@ -1207,7 +1207,7 @@ mapped), so no version bump.
 site in 6.6 to 12.2 minutes (average 8.8): 6.0 of it was the wait for the next 15-minute ping, which always fell at
 kick-off +105 (before full time, +111 to +117) and +120. Now `refresh.yml` polls about once a minute in the full-time
 window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/operations.md, step 5).
-- [ ] Add the secrets `CRONJOB_API_KEY` and `CRONJOB_JOB_ID` (until then the fixed 15-minute schedule stays).
+- [x] Add the secrets `CRONJOB_API_KEY` and `CRONJOB_JOB_ID` (added 2026-12-18; the runs book the next one).
 - [ ] On the first 2027 matchdays: measure whistle to site again (FotMob's `halfs.gameEnded` against the deploy), and
       PitchAPI's own delay from the polling runs' logs; check the PitchAPI daily quota against the polling.
 - [ ] The Predict job's own cron-job.org ping (every 30 minutes) could follow the same booking.
@@ -1282,14 +1282,13 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
       provider — shipped in `44c7b3c` and `45a8174` (2026-11-28/29): switched to Umami
       Cloud Hobby (EU, cookieless), removed Google Analytics and the consent banner,
       updated `personvern.html`, and documented in `docs/analytics.md`.
-- [ ] **UI refresh (in progress on branch `ui/editorial-overview`)**: continue
+- [x] **UI refresh** (`ui/editorial-overview`, merged 2026-12-02 in `af46a1f`):
       fronting the most important features (live standings, open races, club pages),
       making Explore tools and Predict easy to reach on desktop and mobile so
       visitors discover them and spend more time on the site, and removing
       AI-dashboard cues (neon glows, topographic backdrop, cards-within-cards)
       while keeping the dark navy palette, rounded corners, and pill controls.
-      **All UI work must stay on a separate branch** with reviewable artifacts /
-      local server preview before merging to `main`. See "UI refresh" at the bottom.
+      See "UI refresh" at the bottom.
 - [ ] Left over from the frontend audit (batch 1, 2026-11-21), parked for later.
       Since completed: summary bundles (`bundles.py`), route pages (`pages.py`),
       Back button, copy links, tool links, footer date, grid two-tap, i18n, Compare URL,
@@ -5477,7 +5476,7 @@ Asked whether the referee view should show rating change against the expected ra
 - The club page's History tab shows the same measure as the referee view (actual rating change minus the change the published model expected) for every match of the club's last three seasons up to the season shown: a faint bar per match, a trailing 5-match average line over the club's whole history (so the first match shown has one), season dividers (OBOS-ligaen seasons labelled), and the last 5 matches, this season and last season per match above it.
 - `pipeline.match_performance` now computes the measure once for every scored match (both divisions, 2015 on; the xG calibration line is fitted over every match with xG, not only the referee matches) and feeds both `referees.json` and the new `performance.json` (5,736 matches, ~280 KB, fetched only by a club's history; stamped with the careers inputs). Display only: `MODEL_VERSION` unchanged.
 
-## 🎨 UI refresh: fronting key features & cleaner visual hierarchy (2026-12-01) — in progress on branch `ui/editorial-overview`
+## 🎨 UI refresh: fronting key features & cleaner visual hierarchy (2026-12-01) — merged 2026-12-02
 
 - **Main purpose:** Make it effortless for visitors to find the most important football data immediately (live standings, open races, club pages — club pages drove 75 % of early Umami interactions while overall bounce was 50 % and average visit duration 14 s), surface Explore tools and Predict on both desktop and mobile so readers actually discover them and spend more time on the site, and remove "AI-dashboard" visual cues (neon glows, topographic contour backdrop, cards nested inside cards) while keeping the dark navy palette, rounded corners (`14px`/`8px`), and pill controls.
 - **Branch & review rule:** All UI work stays on a separate branch (`ui/editorial-overview`), with reviewable artifacts and a local server preview (`python -m elitetracker.api.server --port 8000`) before merging to `main`. Display/UX only: `MODEL_VERSION` unchanged.
