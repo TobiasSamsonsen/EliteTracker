@@ -411,7 +411,7 @@ const EXPLORE_SLUGS = {
   best: 'beste-kamper', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
-  table: 'tabell', matches: 'kamper', compare: 'sammenlign',
+  table: 'tabell', grid: 'sluttabell', ladder: 'stige', matches: 'kamper', compare: 'sammenlign',
 };
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
 // Slugs of the referees that have a page (pages.py: 10+ Eliteserien matches), set when referees.json lands
@@ -1451,9 +1451,6 @@ function switchView(view, { dir, origin, card } = {}) {
 }
 
 function wire() {
-  for (const button of document.querySelectorAll('[data-view-jump]')) {
-    button.addEventListener('click', () => switchView(button.dataset.viewJump));
-  }
 
   for (const button of document.querySelectorAll('[data-league]')) {
     button.addEventListener('click', () => {
@@ -1613,11 +1610,8 @@ function wire() {
   }
 
   // Bind table view toggle buttons.
-  for (const button of document.querySelectorAll('[data-table-mode]')) {
-    button.addEventListener('click', () => {
-      toggleTableView(button.dataset.tableMode);
-      track('set_table_view', { table_view: button.dataset.tableMode });
-    });
+  for (const button of document.querySelectorAll('[data-table-tab]')) {
+    button.addEventListener('click', () => openTableTab(button.dataset.tableTab));
   }
 
   $('#season-select').addEventListener('change', async (event) => {
@@ -1857,7 +1851,7 @@ function applyTeamParameter() {
    whole strip for its bottom bar. */
 /* The views in the navigation's order: the five the masthead always shows,
    then the three under More. A slide between views moves this way. */
-const VIEW_ORDER = ['overview', 'table', 'matches', 'predict', 'explore', 'grid', 'ladder', 'compare', 'model'];
+const VIEW_ORDER = ['overview', 'table', 'grid', 'ladder', 'matches', 'predict', 'explore', 'compare', 'model'];
 
 /* The masthead's right-hand group keeps the width it has with every picker
    on show, so the views that hide the division picker (the overview, the
@@ -1904,9 +1898,36 @@ function fitViews() {
   more.setAttribute('aria-pressed', String(inMenu));
 }
 
+/* The views that share the table's tabs. */
+const TABLE_VIEWS = new Set(['table', 'grid', 'ladder']);
+
+function markTableTabs() {
+  const tabs = $('#table-tabs');
+  tabs.hidden = !TABLE_VIEWS.has(state.activeView);
+  const open = state.activeView === 'table' ? state.tableView : state.activeView;
+  for (const button of tabs.querySelectorAll('[data-table-tab]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.tableTab === open));
+  }
+}
+
+/* A tab of the table's: a view of its own (grid, ladder), or one of the table's sets of columns. */
+function openTableTab(tab) {
+  if (TABLE_VIEWS.has(tab)) {
+    if (tab !== state.activeView) switchView(tab);
+  } else if (state.activeView === 'table') {
+    toggleTableView(tab);
+  } else {
+    setTableView(tab);
+    switchView('table');
+  }
+  track('set_table_view', { table_view: tab });
+}
+
 function markActiveView() {
   // A referee's page belongs to Explore, as the referees' list does.
-  const shown = state.activeView === 'referee' ? 'explore' : state.activeView === 'page' ? OWN_PAGE.tab : state.activeView;
+  // The finish grid and the ladder are tabs of the table's (markTableTabs).
+  const shown = state.activeView === 'referee' ? 'explore' : state.activeView === 'page' ? OWN_PAGE.tab
+    : TABLE_VIEWS.has(state.activeView) ? 'table' : state.activeView;
   for (const button of document.querySelectorAll('[data-view]')) {
     const active = button.dataset.view === shown;
     button.setAttribute('aria-pressed', String(active));
@@ -1917,8 +1938,8 @@ function markActiveView() {
   // The mobile bar shows four views; when the current one lives in the sheet,
   // More carries the mark so the bar is never blank.
   // A single match is opened from Kamper; a club keeps its originating primary tab.
-  if (['overview', 'table', 'matches', 'predict'].includes(state.activeView)) {
-    state.lastPrimaryView = state.activeView;
+  if (['overview', 'table', 'matches', 'predict', 'explore'].includes(shown)) {
+    state.lastPrimaryView = shown;
   }
   const barView = state.activeView === 'match' ? 'matches'
     : state.activeView === 'team' ? (state.lastPrimaryView || 'table')
@@ -1930,6 +1951,7 @@ function markActiveView() {
   const inBar = barItems.some((button) => button.dataset.view === barView);
   const moreBtn = $('#more-button');
   if (moreBtn) moreBtn.setAttribute('aria-pressed', String(!inBar));
+  markTableTabs();
   fitViews();
 }
 

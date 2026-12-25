@@ -12,9 +12,7 @@ const translationsEn = {
 
   // Mobile bar
   'mob.overview': 'Overview',
-  'mob.grid': 'Grid',
   'mob.table': 'Table',
-  'mob.ladder': 'Ladder',
   'mob.compare': 'Compare',
   'mob.explore': 'Explore',
   'mob.model': 'Model',
@@ -817,15 +815,13 @@ const translationsEn = {
 
   // Table
   'table.title': 'Table',
-  'table.openGrid': 'Finish grid',
   'table.desc': 'Pick a club to open its page.',
   'table.col.club': 'Club',
   'table.col.rating': 'Rating',
   'table.col.ratingShort': 'Elo',
   'table.col.form': 'Form',
-  'table.view.current': 'Current',
+  'table.view.current': 'Table',
   'table.view.prediction': 'Prediction',
-  'table.view.currentShort': 'Table',
   'table.view.strength': 'Strength',
   'table.col.projGoalDiff': 'GD',
   'table.col.projGoalDiff.desc': ', projected final goal difference',

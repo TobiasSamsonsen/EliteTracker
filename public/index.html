@@ -121,6 +121,7 @@
     <button type="button" class="mobilebar__item" data-view="table" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="2.5" width="13" height="2.2" rx=".6"/><rect x="1.5" y="6.9" width="13" height="2.2" rx=".6"/><rect x="1.5" y="11.3" width="13" height="2.2" rx=".6"/></svg><span data-i18n="mob.table">Tabell</span></button>
     <button type="button" class="mobilebar__item" data-view="matches" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.8" y="3" width="12.4" height="11.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 6.6h12.4" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 1.6v2.6M10.8 1.6v2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-i18n="mob.matches">Kamper</span></button>
     <button type="button" class="mobilebar__item" data-view="predict" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="9" width="3.2" height="5.5" rx=".7"/><rect x="6.4" y="5" width="3.2" height="9.5" rx=".7"/><rect x="11.3" y="1.5" width="3.2" height="13" rx=".7"/></svg><span data-i18n="mob.predict">Predict</span></button>
+    <button type="button" class="mobilebar__item" data-view="explore" aria-pressed="false"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Utforsk</span></button>
     <button type="button" class="mobilebar__item mobilebar__more" id="more-button"
             aria-expanded="false" aria-controls="more-sheet"><svg class="mobilebar__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="3" cy="8" r="1.6"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="8" r="1.6"/></svg><span data-i18n="mob.more">Mer</span></button>
 </nav>
@@ -129,9 +130,6 @@
   <div class="sheet__scrim" data-close-sheet></div>
   <div class="sheet__panel" role="dialog" aria-modal="true" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="Flere visninger">
     <div class="sheet__grip" aria-hidden="true"></div>
-      <button type="button" class="sheet__item" data-view="explore" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Utforsk</span></button>
-      <button type="button" class="sheet__item" data-view="grid" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><rect x="1.5" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="1.5" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="6.2" width="3.6" height="3.6" rx=".5"/><rect x="1.5" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="6.2" y="10.9" width="3.6" height="3.6" rx=".5"/><rect x="10.9" y="10.9" width="3.6" height="3.6" rx=".5"/></svg><span data-i18n="mob.grid">Sluttabell</span></button>
-      <button type="button" class="sheet__item" data-view="ladder" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M3 1.5v13M13 1.5v13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/><circle cx="10" cy="4.5" r="1.7"/><circle cx="6" cy="8" r="1.7"/><circle cx="8.5" cy="11.5" r="1.7"/></svg><span data-i18n="mob.ladder">Stige</span></button>
       <button type="button" class="sheet__item" data-view="compare" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="mob.compare">Sammenlign</span></button>
       <button type="button" class="sheet__item" data-view="model" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 14.5V9.5M6 14.5V5.5M10 14.5V7.5M14 14.5V2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span data-i18n="mob.model">Modell</span></button>
       <div class="sheet__divider" aria-hidden="true"></div>
@@ -156,15 +154,13 @@
   </div>
 </div>
 
-<!-- More: Grid, Ladder, Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
+<!-- More: Compare and the model card always; a primary view only when the masthead has no room for it (fitViews). -->
 <div id="views-more-menu" class="popover-menu" role="group" data-i18n="aria.moreViews" data-i18n-attr="aria-label" aria-label="Flere visninger" hidden>
   <button type="button" class="popover-menu__btn" data-view="overview" aria-pressed="false" hidden><span data-i18n="tab.overview">Oversikt</span></button>
   <button type="button" class="popover-menu__btn" data-view="table" aria-pressed="false" hidden><span data-i18n="tab.table">Tabell</span></button>
   <button type="button" class="popover-menu__btn" data-view="matches" aria-pressed="false" hidden><span data-i18n="tab.matches">Kamper</span></button>
   <button type="button" class="popover-menu__btn" data-view="predict" aria-pressed="false" hidden><span data-i18n="tab.predict">Predict</span></button>
   <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Utforsk</span></button>
-  <button type="button" class="popover-menu__btn" data-view="grid" aria-pressed="false"><span data-i18n="tab.grid">Sluttabell</span></button>
-  <button type="button" class="popover-menu__btn" data-view="ladder" aria-pressed="false"><span data-i18n="tab.ladder">Stige</span></button>
   <button type="button" class="popover-menu__btn" data-view="compare" aria-pressed="false"><span data-i18n="tab.compare">Sammenlign</span></button>
   <button type="button" class="popover-menu__btn" data-view="model" aria-pressed="false"><span data-i18n="tab.model">Modell</span></button>
 </div>
@@ -233,6 +229,16 @@
   </script>
 
   <div id="content" hidden>
+
+    <!-- One home for the table: as it stands, the clubs' strength, the forecast, the chance of every place and
+         the rating ladder (markTableTabs). Above the hero, so it stays put from tab to tab. -->
+    <div class="table-controls table-tabs" id="table-tabs" role="group" data-i18n="tab.table" data-i18n-attr="aria-label" aria-label="Tabell" hidden>
+      <button type="button" class="table-control-btn" data-table-tab="current" aria-pressed="false"><span data-i18n="table.view.current">Tabell</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="strength" aria-pressed="false"><span data-i18n="table.view.strength">Styrke</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prognose</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="grid" aria-pressed="false"><span data-i18n="tab.grid">Sluttabell</span></button>
+      <button type="button" class="table-control-btn" data-table-tab="ladder" aria-pressed="false"><span data-i18n="tab.ladder">Stige</span></button>
+    </div>
 
     <section class="hero">
       <h1 class="visually-hidden" id="hero-title"></h1>
@@ -320,13 +326,6 @@
               <p data-i18n="table.desc">Velg en klubb for å åpne klubbsiden.</p>
             </div>
             <div class="panel__tools">
-              <div class="table-controls">
-                <button type="button" class="table-control-btn" data-table-mode="current" aria-pressed="true"><span class="table-control-btn__long" data-i18n="table.view.current">Nåværende</span><span class="table-control-btn__short" data-i18n="table.view.currentShort">Tabell</span></button>
-                <!-- A phone's: rating, attack and defence (a wider screen shows them in Current). -->
-                <button type="button" class="table-control-btn table-control-btn--phone" data-table-mode="strength" aria-pressed="false"><span data-i18n="table.view.strength">Styrke</span></button>
-                <button type="button" class="table-control-btn" data-table-mode="prediction" aria-pressed="false"><span data-i18n="table.view.prediction">Prognose</span></button>
-              </div>
-              <button type="button" class="table-grid-btn" id="table-grid-shortcut" data-view-jump="grid"><span data-i18n="table.openGrid">Sluttabell</span><span class="table-grid-btn__arrow" aria-hidden="true"><svg class="ui-ico ui-ico--arrow-right" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></button>
             </div>
           </div>
           <div class="scroller">

@@ -12,9 +12,7 @@ const translationsNo = {
 
   // Mobile bar
   'mob.overview': 'Oversikt',
-  'mob.grid': 'Sluttabell',
   'mob.table': 'Tabell',
-  'mob.ladder': 'Stige',
   'mob.compare': 'Sammenlign',
   'mob.explore': 'Utforsk',
   'mob.model': 'Modell',
@@ -806,15 +804,13 @@ const translationsNo = {
 
   // Table
   'table.title': 'Tabell',
-  'table.openGrid': 'Sluttabell',
   'table.desc': 'Velg en klubb for å åpne klubbsiden.',
   'table.col.club': 'Lag',
   'table.col.rating': 'Rating',
   'table.col.ratingShort': 'Elo',
   'table.col.form': 'Form',
-  'table.view.current': 'Nåværende',
+  'table.view.current': 'Tabell',
   'table.view.prediction': 'Prognose',
-  'table.view.currentShort': 'Tabell',
   'table.view.strength': 'Styrke',
   'table.col.projGoalDiff': 'MF',
   'table.col.projGoalDiff.desc': ', forventet målforskjell ved sesongslutt',

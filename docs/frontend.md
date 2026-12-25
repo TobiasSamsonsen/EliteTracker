@@ -43,9 +43,14 @@ elements ship with the Norwegian words. A match card holds a real, visually hidd
 ## Navigation
 
 Five primary views in one order everywhere (`VIEW_ORDER`): Oversikt, Tabell,
-Kamper, Sluttabell, Utforsk; then **Mer** (Stige, Sammenlign, Modell), always
-shown on a desktop. The phone bar has the first four and More (the sheet:
-Utforsk, Stige, Sammenlign, Modell). The masthead never moves between views:
+Kamper, Predict, Utforsk; then **Mer** (Sammenlign, Modell), always shown on a
+desktop. The phone bar has all five and More (a sheet with the rest and the
+settings). Everything about the table has one home: Tabell, Styrke, Prognose,
+Sluttabell (the finish grid) and Stige (the rating ladder) are tabs in one row
+over the content (`#table-tabs`, `openTableTab`, `markTableTabs`). The last two
+are still views of their own (`grid`, `ladder`) with their own address
+(`/sluttabell/`, `/stige/`); the navigation marks Tabell for all five.
+The masthead never moves between views:
 its right-hand group keeps the width it has with every picker on show
 (`reserveMastheadEnd`), and the scrollbar's room is always kept
 (`scrollbar-gutter: stable`), so `fitViews` folds a primary view into More

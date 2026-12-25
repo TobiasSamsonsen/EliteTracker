@@ -214,6 +214,13 @@ def table(body: dict[str, Any], team_id: Any = None) -> str:
     return f'<table class="static-table"><thead><tr>{head}</tr></thead><tbody>{"".join(out)}</tbody></table>'
 
 
+def ratings(rows: list[dict[str, Any]]) -> str:
+    """Clubs by rating, whatever division they are in."""
+    body = "".join(f'<tr><td>{place}</td><th scope="row"><a href="/klubb/{club_slug(short_name(row["team"]))}/">{crest(row.get("team_id"))}'
+                   f'{esc(short_name(row["team"]))}</a></th><td><b>{row["rating"]:.0f}</b></td></tr>' for place, row in enumerate(rows, 1))
+    return f'<table class="static-table"><thead><tr><th scope="col">#</th><th scope="col">{bi("Lag", "Team")}</th><th scope="col">Elo</th></tr></thead><tbody>{body}</tbody></table>'
+
+
 def paragraphs(items: Iterable[str]) -> str:
     """The plain lines a page has always had for a reader without scripts."""
     rows = "".join(f"<li>{esc(item)}</li>" for item in items)

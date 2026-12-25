@@ -67,6 +67,8 @@ EXPLORE = {
 
 VIEWS = {
     "table": "tabell",
+    "grid": "sluttabell",
+    "ladder": "stige",
     "matches": "kamper",
     "compare": "sammenlign",
 }
@@ -627,6 +629,19 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         route={"view": "table"}, block=sh.article(f"Tabell {first_name} {season}", description, sh.card("Tabell", "Table", sh.table(first))),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell")])])
 
+    description = (f"Hvor ender lagene i {first_name} {season}? Sjansen for hver plass på tabellen, fra gull til nedrykk, "
+                   f"regnet ut fra 50 000 simulerte sesonger.")
+    put(f"/{VIEWS['grid']}/", card=_league_card(first, first_name),
+        title=f"Sluttabell {first_name} {season}: sjansen for hver plass — EliteTracker", description=description,
+        route={"view": "grid"}, block=sh.article(f"Sluttabell {first_name} {season}", description, sh.card("Tabell", "Table", sh.table(first))),
+        jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['grid']}/", "Sluttabell")])])
+    description = f"Alle klubbene i Eliteserien og OBOS-ligaen {season} på én ratingskala, fra best til svakest."
+    ranked = sorted((row for body in report.values() for row in body["table"]), key=lambda row: -row["rating"])
+    put(f"/{VIEWS['ladder']}/", card={"kind": "page", "title": "Stigen", "line": description},
+        title=f"Rating for alle klubbene i Eliteserien og OBOS-ligaen {season} — EliteTracker", description=description,
+        route={"view": "ladder"}, block=sh.article(f"Rating {season}: Eliteserien og OBOS-ligaen", description, sh.card("Stigen", "The ladder", sh.ratings(ranked))),
+        jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['ladder']}/", "Stige")])])
+
     description = f"Kommende kamper, modellens kampodds, forventede mål (xG) og spilte resultater i {first_name} {season}."
     ahead, source = (first, first) if first.get("fixtures") else (first_after, first_after)
     lists = []
@@ -670,6 +685,8 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
 
     view_links = [
         (f"/{VIEWS['table']}/", "Tabell", "tab.table"),
+        (f"/{VIEWS['grid']}/", "Sluttabell", "tab.grid"),
+        (f"/{VIEWS['ladder']}/", "Stige", "tab.ladder"),
         (f"/{VIEWS['matches']}/", "Kamper", "tab.matches"),
         (sh.fixtures_path(), "Terminliste", "footer.fixtures"),
         (sh.fixtures_path("obosligaen"), "Terminliste OBOS-ligaen", "footer.fixturesObos"),
