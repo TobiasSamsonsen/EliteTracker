@@ -3293,6 +3293,7 @@
       if (shownLang !== null && shownLang !== lang()) followLanguage(lang());
       shownLang = lang();
       if (!booted) { booted = true; boot(); return; }
+      if (!S.index && !S.indexError) return;      // the rounds are on their way: boot draws the page with them
       S.tab = tabFromHash();
       render();                 // takeFocus() in render puts a match picked on the Match View in view
     },
