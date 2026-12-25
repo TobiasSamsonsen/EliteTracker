@@ -388,7 +388,7 @@ const SHIPPED_HEAD = {
   title: document.title,
   desc: document.querySelector('meta[name=description]')?.content || '',
 };
-/* A page whose content is its own HTML (a fixture list, a round, the track record; pages.py): the tab it
+/* A page whose content is its own HTML (a fixture list, a round; pages.py): the tab it
    belongs under and its English title, else null. The app draws only its header there (the view `page`),
    and leaving it for another view is the app's; every way back to one is a page load. */
 const OWN_PAGE = (() => {
@@ -432,7 +432,7 @@ function routeOfPath(pathname) {
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
-  if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+|treffsikkerhet)\/?$/.test(pathname)) return { view: 'page' };
+  if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+)\/?$/.test(pathname)) return { view: 'page' };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };

@@ -32,8 +32,7 @@ the scripts have run. Two uses:
 - **Under the app**: the script beside the block turns it off (`html[data-static="off"]`, the skeleton instead)
   when the query, the language or a path without a page asks for something else, and `render()` does once the app
   has drawn the view. Changing what a view leads with means looking at its block too.
-- **Pages of their own** (fixture lists, rounds, the track record `/treffsikkerhet/`, whose figures are
-  `research.track_record` in `calibration.json`): `et-route` says `view: 'page'` and the `tab` it belongs under.
+- **Pages of their own** (fixture lists, rounds): `et-route` says `view: 'page'` and the `tab` it belongs under.
   The app adds its header and draws nothing else; links to them are plain links (`fixtureListPath`, `roundPath`
   in `match.js`), and `OWN_PAGE` in `app.js` is null everywhere else.
 
@@ -46,7 +45,9 @@ elements ship with the Norwegian words. A match card holds a real, visually hidd
 Five primary views in one order everywhere (`VIEW_ORDER`): Oversikt, Tabell,
 Kamper, Predict, Utforsk; then **Mer** (Sammenlign, Modell), always shown on a
 desktop. The phone bar has all five and More (a sheet with the rest and the
-settings). Everything about the table has one home: Tabell, Styrke, Prognose,
+settings). Back to five buttons, with Explore under More: in `index.html`, move the bar's `data-view="explore"`
+line into `#more-sheet` above `compare`, with `sheet__item` and `sheet__icon` for `mobilebar__item` and
+`mobilebar__icon`. Nothing else counts the buttons. Everything about the table has one home: Tabell, Styrke, Prognose,
 Sluttabell (the finish grid) and Stige (the rating ladder) are tabs in one row
 over the content (`#table-tabs`, `openTableTab`, `markTableTabs`). The last two
 are still views of their own (`grid`, `ladder`) with their own address

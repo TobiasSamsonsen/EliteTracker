@@ -254,7 +254,7 @@ def test_the_track_record_scores_each_side_on_all_its_matches_and_keeps_the_miss
     book = card({"b": (0.5, 0.3, 0.2), "c": (0.3, 0.4, 0.3)})
     record = research.track_record(model, close, book, {m.match_id: m for m in games}, card({"c": (0.4, 0.3, 0.3)}), "2026-04-01")
     assert [row["season"] for row in record["seasons"]] == [2025]                    # a season needs a closing line
-    assert record["all"]["n"] == 2 and record["all"]["model"]["chance"] == round((0.6 * 0.1) ** 0.5, 4)
+    assert record["all"]["n"] == 2 and record["all"]["model"]["chance"] == round((0.6 * 0.1) ** 0.5, 5)
     assert record["all"]["book"]["n"] == 2 and record["all"]["model_book"]["n"] == 2  # b and c: c is not lost with its closing odds
     assert [row["match_id"] for row in record["better"]] == ["a", "b"] and record["worse"][0]["match_id"] == "b"
     assert record["misses"][0]["match_id"] == "b" and record["misses"][0]["model"] == 0.1

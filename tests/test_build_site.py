@@ -102,13 +102,6 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
     assert not any(name.startswith(("report-2024", "report-2025")) for name in stubbed)
 
 
-def test_the_accuracy_data_is_written_before_the_pages_made_from_it(stubbed, monkeypatch, tmp_path):
-    seen = []
-    monkeypatch.setattr(build_site, "build_pages", lambda *a: seen.extend(stubbed))
-    build_site.build_site(out_dir=tmp_path, only_season=2026)
-    assert "calibration.json" in seen
-
-
 def test_default_build_covers_every_season(stubbed, tmp_path):
     build_site.build_site(out_dir=tmp_path)
 

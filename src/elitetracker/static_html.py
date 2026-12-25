@@ -5,7 +5,7 @@ Two uses of the same pieces:
 - **Under the app.** A club, table or match page arrives with its table, odds and links already
   in it, so a reader (and a crawler) has something before the scripts have run. The app hides the
   block on its first draw (`.static`, styles/static.css).
-- **Pages of their own**: the fixture lists, the rounds and the track record. The app
+- **Pages of their own**: the fixture lists and the rounds. The app
   draws nothing there but its own header; the block is the page (the view `page` in app.js).
 
 Every text is Norwegian with its English beside it in `data-en`; `applyTranslations` (i18n.js)
@@ -355,97 +355,6 @@ def round_page(body: dict[str, Any], number: int, rounds: dict[int, list[dict[st
                        heading_en=heading_en, lead_en=lead_en))
     return {"title": f"{title} — EliteTracker", "description": description, "heading": heading, "block": block,
             "title_en": f"{heading_en} — EliteTracker", "when": when_no, "done": done}
-
-
-def track_record_page(record: dict[str, Any]) -> dict[str, Any]:
-    """The model against the bookmakers (`research.track_record`): the seasons it lost and its worst misses too."""
-    span = f"{record['from']}–{record['to']}"
-    whole = record["all"]
-    # Counted as the table shows them, to one decimal: a season level there is nobody's.
-    gaps = [round(100 * row["model"]["chance"], 1) - round(100 * row["close"]["chance"], 1) for row in record["seasons"]]
-    won, lost = sum(gap > 0 for gap in gaps), sum(gap < 0 for gap in gaps)
-    level = len(gaps) - won - lost
-    tally = f"Modellen var best i {won} av {len(gaps)} sesonger, bookmakerne i {lost}" + (f", og {level} endte likt" if level else "")
-    tally_en = f"The model was better in {won} of {len(gaps)} seasons, the bookmakers in {lost}" + (f", and {level} was level" if level == 1 else f", and {level} were level" if level else "")
-    close_call = abs(record["t"]) < 2
-    heading, heading_en = "Hvor god er modellen?", "How good is the model?"
-    lead = (f"{whole['n']} kamper i Eliteserien {span}, mot bookmakernes sluttodds. {tally}."
-            + (" Samlet er forskjellen så liten at den kan være tilfeldig." if close_call else "")
-            + " Prosenten er sjansen hver av dem typisk ga resultatet som kom: høyere er bedre.")
-    lead_en = (f"{whole['n']:,} Eliteserien matches {span}, against the bookmakers' closing odds. {tally_en}."
-               + (" Overall the difference is small enough to be chance." if close_call else "")
-               + " The percentage is the chance each typically gave the result that came: higher is better.")
-
-    def pair(ours: dict[str, Any], theirs: dict[str, Any] | None) -> str:
-        if not theirs:
-            return "<td>–</td><td>–</td>"
-        ahead = round(100 * ours["chance"], 1) - round(100 * theirs["chance"], 1)
-        mark = lambda figure, best: f"<b>{percent(figure, 1)}</b>" if best else percent(figure, 1)  # noqa: E731
-        return f"<td>{mark(ours['chance'], ahead > 0)}</td><td>{mark(theirs['chance'], ahead < 0)}</td>"
-
-    def seasons_table(ours: str, theirs: str, name_no: str, name_en: str) -> str:
-        rows = [(str(row["season"]), row) for row in record["seasons"]] + [("", whole)]
-        body = "".join(
-            f'<tr{"" if label else f" class={chr(34)}is-total{chr(34)}"}><th scope="row">{label or bi("Alle", "All")}</th>'
-            f'<td>{row[theirs]["n"]}</td>{pair(row[ours], row[theirs])}</tr>'
-            for label, row in rows if row.get(theirs))
-        return (f'<table class="static-table static-table--plain"><thead><tr><th scope="col">{bi("Sesong", "Season")}</th>'
-                f'<th scope="col">{bi("Kamper", "Matches")}</th><th scope="col">{bi("Modellen", "Model")}</th>'
-                f'<th scope="col">{bi(name_no, name_en)}</th></tr></thead><tbody>{body}</tbody></table>') if body else ""
-
-    def rows(matches: list[dict[str, Any]]) -> str:
-        said = {"home_win": ("hjemmeseier", "home win"), "draw": ("uavgjort", "draw"), "away_win": ("borteseier", "away win")}
-        items = "".join(
-            f'<li><div class="static-call"><span class="static-call__match">{crest(m["home_id"])}<b>{esc(short_name(m["home"]))} '
-            f'{m["home_goals"]}–{m["away_goals"]} {esc(short_name(m["away"]))}</b>{crest(m["away_id"])}</span>'
-            f'<small>{bi(day(m["date"]), day_en(m["date"]))} · {bi(*said[m["outcome"]])}</small>'
-            f'<span class="static-call__odds">{bi("Modellen", "Model")} <b>{percent(m["model"])}</b> · '
-            f'{bi("sluttodds", "closing odds")} <b>{percent(m["close"])}</b></span></div></li>' for m in matches)
-        return f'<ul class="static-matches">{items}</ul>'
-
-    tiles = facts([
-        ("Modellen", "Model", percent(whole["model"]["chance"], 1)),
-        ("Sluttoddsen", "Closing odds", percent(whole["close"]["chance"], 1)),
-        ("Modellens favoritt vant", "The model's favourite won", percent(whole["model"]["hits"] / whole["n"], 1)),
-        ("Sluttoddsens favoritt vant", "The closing favourite won", percent(whole["close"]["hits"] / whole["n"], 1)),
-    ])
-    live = record.get("published")
-    live_card = ""
-    if live:
-        since, since_en, n = day(live["since"]), day_en(live["since"]), live["model"]["n"]
-        behind = live["model"]["chance"] < live["book"]["chance"]
-        so_far = ("Så langt er Norsk Tipping foran." if behind else "Så langt er modellen foran.",
-                  "So far Norsk Tipping is ahead." if behind else "So far the model is ahead.")
-        live_card = card("Oddsen slik den ble publisert", "The odds as published",
-                         f'<p>{bi(f"Siden {since} lagres oddsen siden viste ved avspark, så ingen senere endring kan pynte på den. {so_far[0]} Det er {n} kamper.", f"Since {since_en} the odds the site showed at kick-off are kept, so no later change can flatter them. {so_far[1]} That is {n} matches.")}</p>'
-                         + facts([("Modellen", "Model", percent(live["model"]["chance"], 1)), ("Norsk Tipping", "Norsk Tipping", percent(live["book"]["chance"], 1))]))
-    how = "".join(f"<p>{bi(no, en)}</p>" for no, en in (
-        ("Hver kamp er regnet ut med dagens modell, bare med det som var kjent før avspark. Men innstillingene i modellen er valgt på de samme sesongene, så tallene bakover er trolig litt penere enn de ville vært den gangen.",
-         "Every match is worked out with today's model, from only what was known before kick-off. But the model's settings were chosen on the same seasons, so the past figures are probably a little better than they would have been at the time."),
-        ("Bookmakernes margin er tatt ut av oddsen før den sammenlignes. Sluttoddsen er den siste før avspark: Pinnacles til og med oktober 2025, og et snitt av markedet etter det. Norsk Tippings odds er de siste før avspark.",
-         "The bookmakers' margin is taken out of the odds before they are compared. The closing odds are the last before kick-off: Pinnacle's through October 2025, and a market average after that. Norsk Tipping's odds are the last before kick-off."),
-        ("Å være like god som sluttoddsen er ikke det samme som å tjene penger på å spille. Dette er ikke spilleråd.",
-         "Being as good as the closing odds is not the same as making money by betting. This is not betting advice."),
-    ))
-    last = record["seasons"][-1]
-    newest = last["season"]
-    late = (last.get("book") or {}).get("n", 0) - last["n"]
-    if late > 5:
-        how += f'<p>{bi(f"Sluttoddsen for {late} av kampene i {newest} er ikke hentet ennå, så de er bare med mot Norsk Tipping.", f"The closing odds of {late} matches in {newest} are not in yet, so those are only in the Norsk Tipping comparison.")}</p>'
-    more = link("/model.html", "Slik virker modellen", "How the model works")
-    block = article(
-        heading, lead, tiles,
-        card("Sesong for sesong", "Season by season", seasons_table("model", "close", "Sluttodds", "Closing odds")),
-        card("Mot Norsk Tipping", "Against Norsk Tipping", seasons_table("model_book", "book", "Norsk Tipping", "Norsk Tipping")),
-        live_card,
-        card("Her så modellen det bedre", "Where the model saw it better", rows(record["better"])),
-        card("Her så markedet det bedre", "Where the market saw it better", rows(record["worse"])),
-        card("Modellens største bommer", "The model's worst misses", rows(record["misses"])),
-        card("Slik er det målt", "How it is measured", f'<div class="static-prose">{how}</div>', more),
-        heading_en=heading_en, lead_en=lead_en)
-    return {"title": f"Hvor god er modellen? EliteTracker mot bookmakerne {span}", "title_en": f"{heading_en} — EliteTracker",
-            "description": f"Modellens odds mot bookmakernes sluttodds i {whole['n']} kamper i Eliteserien {span}, sesong for sesong, med de største bommene.",
-            "heading": heading, "block": block}
 
 
 def fixtures_page(body: dict[str, Any], team: dict[str, Any] | None = None) -> dict[str, Any]:

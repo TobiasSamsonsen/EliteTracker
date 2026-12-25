@@ -3794,12 +3794,14 @@ Display only, so no model version.
 - **Faster first visit (5):** one minified script and stylesheet a page on deploy (esbuild). Front page on simulated slow 4G:
   largest paint 4.95 -> 2.4 s, 58 -> 27 requests, first paint 1.8 -> 2.3 s (local HTTP/1.1 server).
 - **Predict (6)** opens on next season's table tip between seasons.
-- **Navigation (11, 12):** the table's five views are tabs in one place, and Explore is in the phone bar.
+- **Navigation (11, 12):** the table's five views are tabs in one place, and Explore is in the phone bar: six buttons, no label
+  cut from 320 px up (53 px a button there). The owner chose six; the way back to five is in `docs/frontend.md`.
 - **Search (13)**, **contact form and the model page at v9.1 (17)**, **phone clean-up (18)**.
-- **Track record (16):** `/treffsikkerhet/`, the model against the closing odds (1376 matches, 2021-2026) and Norsk Tipping
+- **Track record (16):** a section of the model view (`/?view=model#accuracy-record`), the model against the closing odds (1376 matches, 2021-2026) and Norsk Tipping
   (955, 2023-2026) by season, the odds as published since 26 November 2026, and the worst misses. It shows no betting
   returns on purpose, and says that the model's settings were chosen on the same seasons. The score is the typical
-  (geometric mean) chance given to what happened, exp(-log loss): 38.2 % against the closing odds' 38.0 %, t -0.89.
+  (geometric mean) chance given to what happened, exp(-log loss): 38.2 % against the closing odds' 38.1 %, t -0.89.
+  It was a page of its own first; the owner wanted it beside the other accuracy figures.
 
 ## Contact form - built 25 December 2026, not live yet
 
@@ -3810,6 +3812,9 @@ a fixed shape and nobody read, list, change or delete any; a hidden field stops 
 The owner reads them with `python -m elitetracker.predict_sync --feedback`; the job's weekly sweep
 deletes them after 12 months, as `personvern.html` says. Checked in the emulators (rules tests and a
 real submission from a browser).
+
+A new message is announced by a GitHub issue assigned to the owner (the last step of `predict.yml`), with the
+number of messages only.
 
 Before it works live: `firebase deploy --only firestore:rules`. Until then every message is refused
 and the form says it was not sent. Nothing limits how many messages one sender can leave, and they

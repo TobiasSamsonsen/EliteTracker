@@ -581,7 +581,7 @@ def _base_rate_log_loss(card: Scorecard) -> float | None:
 
 def track_record(model: Scorecard, close: Scorecard, book: Scorecard, matches: dict, published: Scorecard | None = None,
                  published_since: str | None = None, extremes: int = 5) -> dict | None:
-    """The track record page (`/treffsikkerhet/`): the model against the closing line, and against Norsk Tipping
+    """The model view's section "Against the bookmakers": the model against the closing line, and against Norsk Tipping
     where its odds are known, season by season, with the matches each side read best. `chance` is the typical
     (geometric mean) chance given to what happened, exp(-log loss): the score the model is judged by, as a
     percentage a reader can take in."""
@@ -593,7 +593,7 @@ def track_record(model: Scorecard, close: Scorecard, book: Scorecard, matches: d
         part = restrict(card, keep)
         # Two results level at the top count as a hit when either comes, for every card alike.
         hits = sum(p.of(outcome) >= max(p.home_win, p.draw, p.away_win) for p, outcome in part.predictions.values())
-        return {"n": part.matches, "chance": round(math.exp(-part.log_loss), 4), "hits": hits}
+        return {"n": part.matches, "chance": round(math.exp(-part.log_loss), 5), "hits": hits}
 
     # Each comparison on every match its side has odds for: the closing odds of a season's last rounds come in
     # late, and the Norsk Tipping table must not lose those matches with them.

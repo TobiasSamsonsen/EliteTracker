@@ -127,7 +127,7 @@ function searchTools(query) {
     { title: t('footer.fixturesObos'), desc: '', href: '/terminliste/obos-ligaen/' },
     { title: t('tab.predict'), desc: '', href: '/predict/', open: () => switchView('predict') },
     { title: t('tab.model'), desc: '', href: '/model.html' },
-    { title: t('footer.record'), desc: '', href: '/treffsikkerhet/' },
+    { title: t('accuracy.record'), desc: '', href: '/?view=model#accuracy-record' },
     { title: t('footer.contact'), desc: '', href: '/kontakt.html' },
   ];
   const all = [...tools, ...views, ...pages];
