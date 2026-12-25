@@ -1,96 +1,43 @@
-# Handoff: the Explore views, one branch each
+# Handoff: the Explore views still on branches
 
-The model work is on `main` and deployed: elo-v16.0 (commit b571718,
-2026-10-17; PROJECT_STATUS.md, "Model versions"). What is left is the Explore
-views the owner kept that are not on the site yet. Each waits on a branch of
-its own, to be improved there and released alone when it is finished. The
-owner decides what each one needs next.
+Most of the Explore views the owner kept are on the site. Two are not, and
+three more are stored as code only. The owner decides what each one needs next.
 
 ## The branches
 
 ```
-main                       the site: Explore shows attack vs defence, the season mountain and the luck table;
-                           the model card has the model accuracy panel
-└─ explore/base            what the views share (on main since the luck table's release)
-   ├─ explore/accuracy     model accuracy, a panel of the model card (no longer an Explore view):
-   │   the version history, the calibration and the scorecard
-   │   (merges explore/scorecard and explore/calibration, which it replaces) -- released 2026-10-17 (merged into main)
-   ├─ explore/luck         luck table -- released 2026-10-16 (merged into main)
-   ├─ explore/runin        run-in heatmap
-   ├─ explore/races        race lines -- released as part of ui/season-bar-and-race-lines (rebuilt on the round layers the season mountain uses; this branch can go)
-   ├─ explore/stakes       stakes calendar
-   ├─ explore/h2h          head to head
-   └─ explore/later        the lift, rating river and scorelines: stored code, not wired in
+main                    the site
+├─ explore/stakes       stakes calendar: not released, on the owner's computer only
+├─ explore/h2h          the league-wide head-to-head grid: not released, on the owner's computer only
+│                       (head to head between two clubs shipped in Compare clubs, f73c54f)
+└─ explore/later        the lift, rating river and scorelines: stored code, not wired in; also on GitHub
 ```
 
-`explore/base` is one commit on `main`:
-
-- the hero's title pickers (division and season) for every Explore view of one
-  division and season (`public/styles.css`, beside the other views' hero rules);
-- `EXPLORE_REWIND`, the views that follow the rewind slider (`attack`; the luck
-  branch adds `luck`);
-- `fetchedReport`, one fetch per report file, which the mountain uses too;
-- `renderTimeAxis` and `runInStart`: the views with a time axis (races, run-in,
-  stakes) take no rewind and read the season's latest report; the run-in and
-  stakes calendar show a finished season as it stood with ten rounds left, with
-  a line above saying so (`explore.runInFrom`);
-- `.explore-note`;
-- the two browser checks, `experiments/improvements/explore_smoke.py` and
-  `explore_seasons.py`, which open only the views in the branch's `EXPLORE_ITEMS`.
-
-Each view branch is `explore/base` plus one commit that touches only the view's
-own places: its section in `public/app.js` (render function and helpers), its
-thumbnail branch in `exploreThumb`, its route in `renderExplore`, its id in
-`EXPLORE_ITEMS`, its block at the end of `public/styles.css` with class names of
-its own, its strings in both languages of `public/i18n.js`, its tests at the
-end of `tests/frontend.test.js`, and its bullet in README.md's Explore list. The
-data they read is already on `main` (`careers.json`, the report's `history` and
-`high_stakes`, `calibration.json` from `build_site`).
-
-## Working on a view
-
-```bash
-git switch explore/luck
-# ... edit ...
-.venv/Scripts/python -m pytest -q && node --test tests/frontend.test.js
-.venv/Scripts/python experiments/improvements/explore_smoke.py <out-dir>
-.venv/Scripts/python experiments/improvements/explore_seasons.py <out-dir>
-git commit -am "Explore luck: ..." && git push
-```
-
-- `public/data/` is untracked, so every branch shows the same locally built
-  data (whatever version you last built). A full rebuild is `.venv/Scripts/python -m
-  elitetracker.build_site --jobs 8`, 10+ minutes.
-- `python -m http.server --directory public 8000` serves whatever branch is
-  checked out.
-- Keep a view's code in its own places, so it can still be released alone. Two
-  shared class names were split off for that: the stakes calendar had borrowed
-  `runin__scroll`, the scorecard `calibration__diagonal`.
-- A change several views need goes on `explore/base` first; then
-  `git merge explore/base` into each view branch that wants it.
-- Model or data changes belong on `main` (and follow AGENTS.md's versioning),
-  not on these branches. A view-only change needs no version bump.
+Released, and their branches deleted (2026-12-25): the shared groundwork
+(`explore/base`), model accuracy (with the calibration and the scorecard), the
+luck table, the race lines (rebuilt on the round layers the season mountain
+uses) and the run-in heatmap.
 
 ## Releasing a view
 
-1. On its branch, take in `main`: `git switch explore/<id> && git merge main`.
-   The luck table went first (2026-10-16), so every later one conflicts where
-   each view adds a line at the same spot. A dry run (race lines released, then the
-   luck table) gave 10 conflicts in 5 files: `EXPLORE_ITEMS`, the
-   `exploreThumb` branches, the `renderExplore` routes and the view sections in
-   `app.js`; the strings in `i18n.js` (both languages); the end of
-   `styles.css`; the end of `frontend.test.js`; README's Explore list. Keep
-   both sides in each. In `EXPLORE_ITEMS`, list both ids, in the gallery order
-   you want.
-2. Run the tests and both browser checks on the branch.
-3. Open a pull request, `gh pr create --base main --head explore/<id>`.
-   `deploy.yml` builds a Firebase preview channel for pull requests from this
-   repo, so the view can be checked live before it goes out.
-4. Merge it. A push to `main` deploys.
+`explore/stakes` and `explore/h2h` are one commit each on `explore/base` from
+2026-10-16, before the frontend was split into modules. They touch
+`public/app.js`, `public/i18n.js` and `public/styles.css`, whose Explore parts have
+moved since, so carry the view over by hand instead of merging the branch:
+
+1. Start a branch from `main` and read the view with
+   `git diff main...explore/<id>`.
+2. Put each part where it lives now: the view in a file of its own,
+   `public/app/explore-<id>.js`, loaded like the other Explore views; its id in
+   `EXPLORE_ITEMS`, its thumbnail in `exploreThumb` and its route in
+   `renderExplore` (`public/app/explore.js`); its strings in both languages under
+   `public/i18n/`; its styles under `public/styles/`; its tests at the end of
+   `tests/frontend.test.js`. docs/frontend.md describes the modules.
+3. Run the tests (AGENTS.md, "Verification") and look at the view in a browser.
+4. Merge to `main`; a push deploys. A view-only change needs no version bump.
 5. In PROJECT_STATUS.md, mark the view as released: the "Explore: which views
-   stay" section and the view's line in "Explore / Utforsk". README's bullet
-   came with the branch.
-6. Delete the branch if you like: `git push origin --delete explore/<id>`.
+   stay" section and the view's line in "Explore / Utforsk". Then delete the
+   old branch.
 
 ## Where each view stands
 
@@ -98,8 +45,8 @@ git commit -am "Explore luck: ..." && git push
 |---|---|---|
 | accuracy (model card, released) | season (hero), division (its own switch) | the scorecard: every finished season at once, archives before the pre-season view fall back to the first season-shape snapshot; the calibration pools both divisions and every season since 2016 |
 | luck (released) | division, season, rewind | xG only from 2020 (Eliteserien) and 2023 (OBOS-ligaen); earlier seasons say so; keeping only where there is xG on target (Eliteserien) |
-| runin | division, season | a finished season shows the run-in as it stood with ten rounds left |
-| races | division, season | the snapshots count places only, so promotion and relegation leave out the play-offs (the note says so) |
+| runin (released) | division, season | a finished season shows the run-in as it stood with ten rounds left |
+| races (released) | division, season | the snapshots count places only, so promotion and relegation leave out the play-offs (the note says so) |
 | stakes | division, season | decisive matches are marked only in the last ten rounds |
 | h2h | division, season | the record runs from 2015 to the end of the season shown |
 
@@ -214,7 +161,6 @@ blue across the site.
 - Next season: `research market-values --season 2027` once 2027 is over, and a
   line in `normalize/surfaces.py` for any club changing surface or a grass club
   coming up.
-- The old `explore-view` branch has nothing that is not on `main`; it can go.
 
 ## Working notes
 
