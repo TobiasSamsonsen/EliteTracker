@@ -190,6 +190,8 @@ Left, all the owner's:
 
 `public/kontakt.html` writes to `feedback` in the same Firestore project; read the messages with
 `python -m elitetracker.predict_sync --feedback` on your own machine (never in CI: its log is public).
+The Predict job (every half hour) opens a GitHub issue assigned to the owner when there is a new one, with the
+number of messages and nothing of what they say. Close it when they are read: the next message opens another.
 The weekly sweep deletes them after 12 months.
 
 ## Not in this build
