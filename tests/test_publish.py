@@ -82,7 +82,11 @@ def test_hosting_keeps_the_bundles_for_good_and_the_deploy_makes_them():
     sources = [rule.get("source") for rule in headers]
     # A route page holds odds and names its bundles: a browser must ask for it again, as for the front page.
     pages = next(rule for rule in headers if "regex" in rule)
-    assert pages["headers"][0]["value"] == "no-cache"
+    # Firebase's own servers keep it until the next deploy, which clears them.
+    asked_again = "public, max-age=0, s-maxage=31536000, must-revalidate"
+    assert pages["headers"][0]["value"] == asked_again
+    data = next(rule for rule in headers if rule.get("source") == "/data/**")
+    assert {"key": "Cache-Control", "value": asked_again} in data["headers"]
     assert all(re.search(pages["regex"], path) for path in ("/", "/tabell/", "/kamp/2026/2qb3ksxh/"))
     assert not any(re.search(pages["regex"], path) for path in ("/assets/ab12.js", "/logos/viking.webp", "/og/forside.jpg"))
     # The last rule that matches wins, so the bundles come after the general one for scripts.

@@ -238,8 +238,10 @@ The frontend falls back to the per-date and per-season reports wherever a
 bundle is missing (an older archive, the local server, which does not serve
 them), so none of these is required to run.
 
-Firebase caches `/vendor/**` for 30 days; `/data/**`, `.js`, `.css` and
-`.html` stay `no-cache` (they revalidate, mostly as 304s). A rewound report
+Firebase caches `/vendor/**` for 30 days. A browser asks again for `/data/**`, `.js`, `.css` and the pages
+at every visit (`max-age=0, must-revalidate`; mostly 304s), but Firebase's edge servers keep them until the next
+deploy, which clears them (`s-maxage`): as `no-cache` every one of those requests went to the origin, 75 to 300 ms
+instead of about 13 from Oslo (measured 2026-12-25). A rewound report
 must not be marked immutable: a model release re-rates old reports under the
 same file name. After changing a vendored file, check the header on a preview
 channel (`curl -I`), since `/vendor/**` also matches the `.js` rule above it.

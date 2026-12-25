@@ -6,11 +6,11 @@
     "headers": [
       {
         "regex": "^/(.*/)?$",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, s-maxage=31536000, must-revalidate" }]
       },
       {
         "source": "**/*.@(html|js|css)",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, s-maxage=31536000, must-revalidate" }]
       },
       {
         "source": "/assets/**",
@@ -32,7 +32,7 @@
         "source": "/data/**",
         "headers": [
           { "key": "X-Robots-Tag", "value": "noindex" },
-          { "key": "Cache-Control", "value": "no-cache" }
+          { "key": "Cache-Control", "value": "public, max-age=0, s-maxage=31536000, must-revalidate" }
         ]
       }
     ]
