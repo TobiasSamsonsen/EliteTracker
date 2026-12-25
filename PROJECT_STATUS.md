@@ -3803,7 +3803,7 @@ Display only, so no model version.
   (geometric mean) chance given to what happened, exp(-log loss): 38.2 % against the closing odds' 38.1 %, t -0.89.
   It was a page of its own first; the owner wanted it beside the other accuracy figures.
 
-## Contact form - built 25 December 2026, not live yet
+## Contact form - live since 25 December 2026
 
 `public/kontakt.html` (`contact.js`), linked from the footer, the More sheet and the model page. A
 message is written straight to Firestore's `feedback` collection over REST: no form service, no
@@ -3816,8 +3816,8 @@ real submission from a browser).
 A new message is announced by a GitHub issue assigned to the owner (the last step of `predict.yml`), with the
 number of messages only.
 
-Before it works live: `firebase deploy --only firestore:rules`. Until then every message is refused
-and the form says it was not sent. Nothing limits how many messages one sender can leave, and they
+The rules were deployed the same day (`firebase deploy --only firestore:rules`; pushing does not do it).
+Nothing limits how many messages one sender can leave, and they
 share the free plan's daily writes with Predict; if it is ever abused, close it in the rules.
 
 ## Explore / Utforsk: other ways to look at the data (October 2026) - shipped
