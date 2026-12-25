@@ -985,7 +985,7 @@ function viewKey() {
 }
 
 /* These draw their own loading line and bring their code themselves; they wait for their styles only. */
-const LOADS_ITSELF = new Set(['explore', 'model', 'referee', 'predict']);
+const LOADS_ITSELF = new Set(['explore', 'referee', 'predict']);
 const viewReady = (key = viewKey()) => (LOADS_ITSELF.has(state.activeView) ? stylesReady(key) : codeReady(key));
 
 /* A view opened before its code is in (a tap in the first moments, before warmViews has been): the page
@@ -1017,7 +1017,7 @@ function drawWhenReady() {
 
 /* The other views' code, fetched and run a view at a time while the page is idle, so opening one is
    instant. Not on a connection that asks to save data: there a view brings its own when it opens. */
-const WARM = ['overview', 'table', 'team', 'match', 'grid', 'scenario', 'compare', 'ladder', 'share', 'explore:whatif'];
+const WARM = ['overview', 'table', 'matches', 'team', 'match', 'grid', 'scenario', 'compare', 'ladder', 'share', 'explore:whatif'];
 function warmViews() {
   if (navigator.connection?.saveData) return;
   const idle = window.requestIdleCallback ? (run) => window.requestIdleCallback(run, { timeout: 4000 }) : (run) => setTimeout(run, 300);

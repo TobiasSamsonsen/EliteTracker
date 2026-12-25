@@ -57,9 +57,7 @@ def test_every_slice_is_written_beside_the_files(tmp_path):
         assert (tmp_path / name).exists(), name
 
 
-def test_a_split_report_loses_nothing_and_keeps_the_backdrops_numbers():
-    history = {"teams": [{"positions": [[0.004, 0.996], [0.0, 1.0]]}, {"positions": [[0.996, 0.004], [1.0, 0.0]]}]}
-    report = {"eliteserien": {"table": [1], "history": history, "rerate": None}}
+def test_a_split_report_loses_nothing():
+    report = {"eliteserien": {"table": [1], "history": {"teams": []}, "rerate": None}}
     lite, more = slices.split_report(report)
-    assert lite == {"eliteserien": {"table": [1], "backdrop": [[2, 0], [0, 2]]}}   # by expected finish
-    assert more == {"eliteserien": {"rerate": None, "history": history}}
+    assert lite == {"eliteserien": {"table": [1]}} and more == {"eliteserien": {"rerate": None, "history": {"teams": []}}}

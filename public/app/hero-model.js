@@ -133,11 +133,7 @@ function divisionOnDay(report, day) {
         if (state.activeView === 'matches') {
           const rep = state.reports[state.league];
           renderRace(rep);
-          if (rep && typeof renderMatches === 'function') {
-            renderMatches(rep);
-          } else if (rep && typeof renderMatchesSidebar === 'function') {
-            renderMatchesSidebar(rep, Boolean(rep.fixtures?.length), state.matchesWeek);
-          }
+          if (rep && codeReady('matches')) renderMatches(rep);
         }
         if (state.activeView === 'overview' && codeReady('overview')) renderOverview();
         if (state.activeView === 'match' && typeof renderMatchView === 'function') renderMatchView();
@@ -951,67 +947,6 @@ function renderHero(report) {
 
 }
 
-function modelSpecGroup(title, rows) {
-  const group = el('section', 'model-spec__group');
-  group.appendChild(el('h3', 'model-spec__title', title));
-  const list = el('dl', 'model-spec__list');
-  for (const [name, value] of rows) {
-    const row = el('div', 'model-spec__row');
-    row.appendChild(el('dt', '', name));
-    row.appendChild(el('dd', '', String(value)));
-    list.appendChild(row);
-  }
-  group.appendChild(list);
-  return group;
-}
-
-function renderModelKpis(container, data) {
-  if (!container) return;
-  const items = [];
-  const market = data?.market;
-  const history = data?.versions;
-  if (market?.model && market?.power && market?.base_rate_log_loss) {
-    const modelSkill = versionSkill(market.model.log_loss, market.base_rate_log_loss);
-    const marketSkill = versionSkill(market.power.log_loss, market.base_rate_log_loss);
-    items.push({
-      value: `${num(modelSkill, 1)}${percentSign()}`,
-      label: t('model.kpi.skill'),
-      sub: t('model.kpi.skillSub', { market: num(marketSkill, 1), n: num(market.model.n) }),
-    });
-    items.push({
-      value: signed(market.model.log_loss - market.power.log_loss, 3),
-      label: t('model.kpi.gap'),
-      sub: t('model.kpi.gapSub', { t: num(market.power.paired_t, 1), from: market.first_season }),
-    });
-  }
-  if (data?.scores?.all) {
-    const all = data.scores.all;
-    items.push({
-      value: pct(all.calibration, 1),
-      label: t('model.kpi.calib'),
-      sub: t('model.kpi.calibSub', { n: num(all.n), from: data.first_season, to: data.last_season }),
-    });
-  }
-  if (history?.versions?.length >= 2 && history.market_log_loss_eliteserien_xg != null) {
-    const first = history.versions[0];
-    const last = history.versions[history.versions.length - 1];
-    const closed = (first.log_loss_eliteserien_xg - last.log_loss_eliteserien_xg)
-      / (first.log_loss_eliteserien_xg - history.market_log_loss_eliteserien_xg);
-    items.push({
-      value: pct(closed, 0),
-      label: t('model.kpi.closed'),
-      sub: t('model.kpi.closedSub', { first: first.version, last: last.version, n: num(history.n_eliteserien_xg) }),
-    });
-  }
-  if (!items.length) return;
-  container.replaceChildren(...items.map((item) => {
-    const card = el('div', 'model-kpi');
-    card.appendChild(el('div', 'model-kpi__value', item.value));
-    card.appendChild(el('div', 'model-kpi__label', item.label));
-    card.appendChild(el('p', 'model-kpi__sub', item.sub));
-    return card;
-  }));
-}
 
 /* The version where room is short: "v8.1" -> "MOD-v8.1" (archived reports
    carry the old "elo-v20.0", shown as it is). */
@@ -1019,87 +954,6 @@ function versionTag(version) {
   return /^v\d/.test(version) ? `MOD-${version}` : version;
 }
 
-function renderModelCard(report) {
-  const model = report.model;
-  const pill = $('#model-version-pill');
-  if (pill) pill.textContent = versionTag(model.version);
-  const s1 = $('#model-step1-spec');
-  if (s1) s1.textContent = `K = ${model.k_factor} · ${pct(model.xg_alpha, 0)} xG`;
-  const s2 = $('#model-step2-spec');
-  if (s2) s2.textContent = t('model.step2.spec');
-  const s3 = $('#model-step3-spec');
-  if (s3) s3.textContent = model.strength_sd ? `${num(model.simulations)} · ±${model.strength_sd}` : num(model.simulations);
-
-  const eloRows = [
-    [t('model.version'), model.version],
-    [t('model.kfactor'), model.k_factor],
-    [t('model.homeAdvantage'), `${model.home_advantage} ${t('model.pts')}`],
-  ];
-  if (model.home_advantage_beta) eloRows.push([t('model.homeAdvantageBeta'), model.home_advantage_beta]);
-  if (model.surface) eloRows.push([t('model.surfaceEdge'), `${model.surface.edge} ${t('model.pts')}`]);
-  eloRows.push(
-    [t('model.xgAlpha'), pct(model.xg_alpha, 0)],
-    [t('model.crossRegression'), `${pct(1 - model.season_regression, 0)} ${t('model.towardMean')}`],
-  );
-
-  const goalsRows = [
-    [t('model.outcomeOdds'), t('model.outcomeOddsValue')],
-    [t('model.scorelines'), t('model.scorelinesValue')],
-    [t('model.peakDraw'), pct(model.draw_base, 0)],
-  ];
-  if (model.attack_defence.keeping_window) {
-    goalsRows.push([t('model.keeping'), t('model.keepingValue', { n: model.attack_defence.keeping_window })]);
-  }
-  if (model.attack_defence.blend_gamma) {
-    goalsRows.push([t('model.blendGamma'), model.attack_defence.blend_gamma]);
-  }
-  if (model.stakes) {
-    goalsRows.push([t('model.stakes'), t('model.stakesValue', { elo: model.stakes.elo, from: model.stakes.from })]);
-    goalsRows.push([t('model.stakesScope'), t('model.stakesScopeValue')]);
-  }
-  if (model.lineup) {
-    goalsRows.push([t('model.lineup'), t('model.lineupValue', { elo: model.lineup.per_regular })]);
-    goalsRows.push([t('model.lineupScope'), t('model.lineupScopeValue')]);
-  }
-
-  const simRows = [
-    [t('model.simulations'), num(model.simulations)],
-  ];
-  if (model.strength_sd) simRows.push([t('model.strengthSd'), `±${model.strength_sd}`]);
-  simRows.push(
-    [t('model.expectedPoints'), t('model.expectedPointsValue')],
-    [t('model.tiebreak'), t('model.tiebreakValue')],
-    [t('model.seed'), model.seed],
-  );
-
-  const grid = $('#model-grid');
-  grid.replaceChildren(
-    modelSpecGroup(t('model.group.elo'), eloRows),
-    modelSpecGroup(t('model.group.goals'), goalsRows),
-    modelSpecGroup(t('model.group.sim'), simRows),
-  );
-
-  const kpis = $('#model-kpis');
-  const accuracy = $('#model-accuracy');
-  const drawAccuracy = () => {
-    if (state.activeView !== 'model') return;
-    if (kpis) {
-      loadCalibration().then(
-        (data) => { if (state.activeView === 'model') renderModelKpis(kpis, data); },
-        () => { kpis.hidden = true; },
-      );
-    }
-    if (accuracy) renderAccuracy(report, accuracy);
-  };
-  if (typeof renderAccuracy === 'function') drawAccuracy();
-  else {
-    if (accuracy) accuracy.replaceChildren(el('p', 'explore-empty', t('status.loading')));
-    needCode('model').then(drawAccuracy, (error) => {
-      console.warn('[Model] accuracy module could not load', error);
-      track('load_error', { file: 'model-accuracy', message: error.message });
-    });
-  }
-}
 
 if (typeof module !== 'undefined') {
   module.exports = {

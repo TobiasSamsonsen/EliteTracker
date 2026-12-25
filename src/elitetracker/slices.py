@@ -26,35 +26,16 @@ from pathlib import Path
 from typing import Any
 
 # What-if's re-rating and the season so far by club: two thirds of a report, read by What if, the scenario
-# popup and nothing else (and, for the history, by the page's backdrop: see `backdrop_rows`).
+# popup and a few fallbacks (reportMore in shared.js).
 REPORT_MORE = ("rerate", "history")
-# rewind-backdrop.js's BACKDROP.cut: a place counts as open to a club at this chance or more.
-BACKDROP_CUT = 0.005
 
 _SEASON = re.compile(r"-(\d{4})\.json$")
 
 
-def backdrop_rows(history: dict[str, Any] | None) -> list[list[int]] | None:
-    """The page backdrop's height field: per club, in finishing order, how many of the season's snapshots
-    kept each place open (rewind-backdrop.js `backdropRows` does the same from a whole history)."""
-    teams = (history or {}).get("teams") or []
-    if not teams or not teams[0].get("positions"):
-        return None
-    ordered = sorted(teams, key=lambda team: sum(p * (place + 1) for place, p in enumerate(team["positions"][-1])))
-    return [[sum(snapshot[place] >= BACKDROP_CUT for snapshot in team["positions"]) for place in range(len(team["positions"][0]))]
-            for team in ordered]
-
-
 def split_report(reports: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-    """A view's report without `REPORT_MORE` (the backdrop's few numbers in their place), and those parts."""
-    lite, more = {}, {}
-    for slug, report in reports.items():
-        lite[slug] = {key: value for key, value in report.items() if key not in REPORT_MORE}
-        rows = backdrop_rows(report.get("history"))
-        if rows:
-            lite[slug]["backdrop"] = rows
-        more[slug] = {key: report[key] for key in REPORT_MORE if key in report}
-    return lite, more
+    """A view's report without `REPORT_MORE`, and those parts."""
+    return ({slug: {key: value for key, value in report.items() if key not in REPORT_MORE} for slug, report in reports.items()},
+            {slug: {key: report[key] for key in REPORT_MORE if key in report} for slug, report in reports.items()})
 
 
 def _styles(extras: dict[str, Any]) -> dict[str, Any]:

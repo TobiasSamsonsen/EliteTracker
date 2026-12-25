@@ -28,7 +28,7 @@ Object.assign(globalThis, sharedMod);
 
 const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
-  formByTeam, formPoints, weekStart, whatIfStages, favMatchesPage, excitingScoreLookup, excitingScoreFor,
+  formByTeam, formPoints, weekStart, whatIfStages, excitingScoreLookup, excitingScoreFor,
   timelineRoundLabel,
 } = require('../public/app/matches.js');
 globalThis.excitingScoreLookup = excitingScoreLookup;
@@ -37,6 +37,7 @@ const {
   matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
   bandChance, bandWithPlayoff, seasonOutcomes, predictInviteRound, rowIn, parseLocks, lockParam,
 } = sharedMod;
+const { favMatchesPage } = require('../public/app/matches-view.js');
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { isUmamiDisabled, handleInternalFlag } = require('../public/app/gestures-analytics.js');
 const {
@@ -2362,10 +2363,10 @@ test('no script calls into one that may not be loaded', () => {
   };
   assert.deepEqual(uses(indexScripts), [
     'animFrame', 'animSetSpeed', 'animStart', 'animStop', 'animView', 'applyScenarioParameter', 'closeSearch',
-    'drawCompareHistory', 'drawTeamChart', 'drawTeamShape', 'loadCalibration', 'openShareSheet', 'populateCompare',
-    'renderBest', 'renderCompare', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMountain', 'renderOverview',
+    'drawCompareHistory', 'drawTeamChart', 'drawTeamShape', 'openShareSheet', 'populateCompare',
+    'renderAttackMap', 'renderBest', 'renderCompare', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMatches', 'renderModelCard', 'renderMountain', 'renderOverview',
     'renderPlayoff', 'renderPoints', 'renderReferees', 'renderReview', 'renderStandings', 'renderTeamView', 'renderWhatIf',
-    'shareFinishGrid', 'showSearch', 'versionSkill',
+    'shareFinishGrid', 'showSearch',
   ]);
   const referee = ['cardScale', 'expectedCards', 'expectedCardsReach', 'pointsResidualSd', 'refereeOverview'];
   const allowed = {

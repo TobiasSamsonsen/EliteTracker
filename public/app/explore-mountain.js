@@ -42,10 +42,10 @@ async function mountainLayers(report) {
     .then((timeline) => timelineReports(timeline, date, new Map()) || fetchedReport(reportUrl(season, date)));
   const layers = [];
   const preseason = report.league.preseason;
-  const history = report.history || {};
   const pre = preseason
     ? await reportOn(preseason).then((r) => ({ kind: 'pre', date: preseason, p: probs(r[report.league.slug]) }), () => null)
     : null;
+  const history = (!pre && (await reportMore(report)).history) || {};
   if (pre) layers.push(pre);
   else if (history.teams && history.latest_rounds && history.latest_rounds[0] == null) {
     layers.push({ kind: 'pre', date: history.dates[0], p: new Map(history.teams.map((h) => [h.team_id, h.positions[0]])) });
