@@ -2412,11 +2412,11 @@ def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_D
 
 
 def h2h_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
-    """All-time head-to-head results (`h2h.json`, which only the Compare page
-    reads, so it is fetched when that page wants it, not with the careers).
+    """All-time head-to-head results (`h2h.json`, which the Compare page, a match page
+    and the search read, so it is fetched when one of them wants it, not with the careers).
 
     `matches` is keyed by the sorted pair of team ids, each meeting
-    [date, season, home_id, away_id, home_goals, away_goals, home_name, away_name],
+    [date, season, home_id, away_id, home_goals, away_goals, home_name, away_name, match_id, round],
     the names as indexes into `names` (each club's name as the source spelled it
     that season): the same meetings as ever, without the repeated strings."""
     names: list[str] = []
@@ -2439,7 +2439,7 @@ def h2h_payload(root: Path = NORMALIZED_DIR) -> dict[str, Any]:
                 continue
             key = tuple(sorted((m.home_id, m.away_id)))
             matches.setdefault(f"{key[0]}\t{key[1]}", []).append(
-                [m.date, season, m.home_id, m.away_id, m.home_goals, m.away_goals, name_of(m.home), name_of(m.away)])
+                [m.date, season, m.home_id, m.away_id, m.home_goals, m.away_goals, name_of(m.home), name_of(m.away), m.match_id, m.round])
     return {"names": names, "matches": matches}
 
 

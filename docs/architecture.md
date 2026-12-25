@@ -94,8 +94,8 @@ shadow computation: `pricing.py` has no crowd term.
   `fixtures`, `results`, `rerate` (the season's start state and played matches,
   for the what-if page's re-rating), `high_stakes`, `next_stakes`, each fixture's `swing` (how far the match is expected to move the clubs' band chances, for every match left; the excitement rating's tension), `race_stakes` (each club's next match on its weightiest race; read by the excitement rating only), `medal_stakes` (its silver or bronze race, Eliteserien, where no band line sits there; the excitement rating and the match page), `rival_watch` (other clubs' matches that move a club's
   race, from the simulation's per-fixture band tally), `history`. The
-  frontend reads only this, `careers.json`, `h2h.json` (the Compare page's head-to-head
-  meetings, fetched when it asks) and `calibration.json`.
+  frontend reads only this, `careers.json`, `h2h.json` (every played match by
+  pair of clubs, fetched when Compare, a match page or the search asks) and `calibration.json`.
 - **Two hosts, one URL scheme.** `build_site` writes `report.json`,
   `report-<season>.json`, `report-<season>-<date>.json`, `careers.json`, `h2h.json` and
   `calibration.json`; `api/server.data_payload` answers the same names live

@@ -424,8 +424,8 @@ def build_site(
     if previous.get("careers.json") != careers_digest or not (out_dir / "careers.json").exists():
         write_payload(out_dir / "careers.json", careers_payload(careers, root=root), root)
     stamps["careers.json"] = careers_digest
-    # The all-time meetings, which only Compare reads: a file of their own, fetched
-    # when Compare wants it, so they stay off the careers every page loads.
+    # The all-time meetings, which Compare, a match page and the search read: a file of
+    # their own, fetched when one of them wants it, so they stay off the careers every page loads.
     if previous.get("h2h.json") != careers_digest or not (out_dir / "h2h.json").exists():
         write_payload(out_dir / "h2h.json", h2h_payload(root), root)
     stamps["h2h.json"] = careers_digest

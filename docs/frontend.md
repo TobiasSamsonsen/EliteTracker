@@ -54,8 +54,10 @@ are still views of their own (`grid`, `ladder`) with their own address
 (`/sluttabell/`, `/stige/`); the navigation marks Tabell for all five.
 Search (`app/search.js`, fetched on first use) opens from the masthead, the More
 sheet, the top of the Explore gallery on a phone, `/` and Ctrl/Cmd+K. It looks
-through the latest two seasons' reports, `referees.json` and the tools in the
-browser; what is typed is never sent, and the analytics events carry only the kind
+through the latest two seasons' reports, every older season's results (`h2h.json`),
+`referees.json` and the tools in the browser. Older matches come lower; a season written
+in the query ("brann 2019") comes first, then the seasons on either side of it. Clubs come
+from the latest two seasons only, the ones with a page; what is typed is never sent, and the analytics events carry only the kind
 of result opened.
 
 The masthead never moves between views:

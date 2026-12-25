@@ -32,7 +32,7 @@ function openMatchView(id, origin = null, from = null) {
 }
 
 /* Clicking a card (not a button or link inside it) opens its match. */
-/* An earlier meeting (h2h.json carries no match id): the result with that
+/* An earlier meeting: the result with that
    date and those two clubs, in the loaded season or, for an older one, after
    loading its season -- the season picker then shows that season, as it
    would if the reader had picked it. */

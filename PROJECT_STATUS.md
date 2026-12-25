@@ -3796,7 +3796,7 @@ Display only, so no model version.
 - **Predict (6)** opens on next season's table tip between seasons.
 - **Navigation (11, 12):** the table's five views are tabs in one place, and Explore is in the phone bar: six buttons, no label
   cut from 320 px up (53 px a button there). The owner chose six; the way back to five is in `docs/frontend.md`.
-- **Search (13)**, **contact form and the model page at v9.1 (17)**, **phone clean-up (18)**.
+- **Search (13)**, all seasons since 2015 (match id and round added to `h2h.json`; no season rebuilt), **contact form and the model page at v9.1 (17)**, **phone clean-up (18)**.
 - **Track record (16):** a section of the model view (`/?view=model#accuracy-record`), the model against the closing odds (1376 matches, 2021-2026) and Norsk Tipping
   (955, 2023-2026) by season, the odds as published since 26 November 2026, and the worst misses. It shows no betting
   returns on purpose, and says that the model's settings were chosen on the same seasons. The score is the typical

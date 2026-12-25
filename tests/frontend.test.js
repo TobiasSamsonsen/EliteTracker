@@ -1532,13 +1532,41 @@ test('head-to-head meetings expand to what the Compare page reads', () => {
   const short = (name) => name.replace('Fotballklubb', 'FK');
   const meetings = expandH2h({
     names: ['A Fotballklubb', 'B'],
-    matches: { 'a\tb': [['2020-05-01', 2020, 'a', 'b', 2, 1, 0, 1], ['2021-05-01', 2021, 'b', 'a', 0, 0, 1, 0]] },
+    matches: { 'a\tb': [['2020-05-01', 2020, 'a', 'b', 2, 1, 0, 1, 'm1', 5], ['2021-05-01', 2021, 'b', 'a', 0, 0, 1, 0, 'm2', 6]] },
   }, short);
   assert.deepEqual(meetings['a\tb'][0], {
-    date: '2020-05-01', season: 2020, home_id: 'a', away_id: 'b', home_goals: 2, away_goals: 1, home: 'A FK', away: 'B',
+    date: '2020-05-01', season: 2020, home_id: 'a', away_id: 'b', home_goals: 2, away_goals: 1, home: 'A FK', away: 'B', match_id: 'm1', round: 5,
   });
   assert.equal(meetings['a\tb'][1].home, 'B');
   assert.deepEqual(expandH2h({}, short), {});
+});
+
+test('the search finds every season: older ones lower, a season written first and its neighbours after', () => {
+  const { searchData, searchMatches, searchRounds, searchWords } = require('../public/app/search.js');
+  const kept = { state: globalThis.state, findMatch: globalThis.findMatch, localeDate: globalThis.localeDate, clubCode: globalThis.clubCode, roundPath: globalThis.roundPath };
+  const game = (year, id, home, away) => ({ match_id: id, season: year, date: `${year}-05-16`, round: 5, home, away, home_id: home, away_id: away, home_goals: 1, away_goals: 0 });
+  const past = [];
+  for (let year = 2015; year <= 2026; year += 1) past.push(game(year, `h${year}`, 'Brann', 'Viking'), game(year, `o${year}`, 'Molde', 'Brann'));
+  Object.assign(globalThis, {
+    state: { h2h: { a: past } }, findMatch: () => null, localeDate: () => 'en-GB', clubCode: (name) => name.slice(0, 3), roundPath: (league, season, round) => `${league}/${season}/${round}`,
+  });
+  const coming = { ...game(2027, 'n2027', 'Viking', 'Brann'), home_goals: null, away_goals: null };
+  searchData.reports.set(2027, { eliteserien: { fixtures: [coming], results: [] } });
+  searchData.reports.set(2026, { eliteserien: { fixtures: [], results: [past.at(-2), past.at(-1)] } });
+  const ids = (text) => searchMatches(searchWords(text)).map((row) => row.href.split('/')[3]);
+  try {
+    assert.deepEqual(ids('brann viking'), ['n2027', 'h2026', 'h2025', 'h2024', 'h2023', 'h2022', 'h2021', 'h2020']);   // 2026 once, though both files have it
+    assert.deepEqual(ids('brann viking 2019'), ['h2019', 'h2020', 'h2018']);
+    assert.deepEqual(ids('2019 molde'), ['o2019', 'o2020', 'o2018']);
+    assert.deepEqual(ids('viking 2027'), ['n2027', 'h2026']);
+    assert.deepEqual(ids('viking 16 may 2016 round 5'), ['h2016', 'h2017', 'h2015']);
+    assert.deepEqual(ids('viking 2001'), []);
+    assert.deepEqual(searchRounds(searchWords('round 5')).map((row) => row.href), ['eliteserien/2027/5', 'eliteserien/2026/5']);
+    assert.deepEqual(searchRounds(searchWords('round 5 2026')).map((row) => row.href), ['eliteserien/2026/5']);
+    assert.deepEqual(searchRounds(searchWords('2026')), []);
+  } finally {
+    Object.assign(globalThis, kept);
+  }
 });
 
 test('a rival match draws its three results as the decisive matches do', () => {

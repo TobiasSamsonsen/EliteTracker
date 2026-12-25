@@ -1,4 +1,4 @@
-"""The head-to-head meetings are a file of their own (h2h.json), read by Compare."""
+"""The head-to-head meetings are a file of their own (h2h.json), read by Compare, a match page and the search."""
 
 import json
 from dataclasses import asdict
@@ -26,7 +26,8 @@ def test_the_meetings_are_compact_and_keyed_by_the_pair(tmp_path):
     first, second = payload["matches"]["a\tb"]
     assert first[:6] == ["2020-05-01", 2020, "a", "b", 2, 1] and second[:6] == ["2021-05-01", 2021, "b", "a", 3, 3]
     # The names are indexes into one list, each spelling once.
-    assert [payload["names"][i] for i in first[6:]] == ["A", "B"]
+    assert [payload["names"][i] for i in first[6:8]] == ["A", "B"]
+    assert first[8:] == ["1", None] and second[8] == "4"     # the search links to the match and knows its round
     assert len(payload["names"]) == len(set(payload["names"])) == 3
 
 

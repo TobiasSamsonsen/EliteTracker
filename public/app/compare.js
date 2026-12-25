@@ -1438,29 +1438,27 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all'
   svg.appendChild(surface);
 }
 
-/* The all-time meetings between clubs (/data/h2h.json): the Compare page's
-   alone, and most of what careers.json used to hold, so they are fetched when
-   Compare first asks and it is drawn again when they land. Compact on the wire
-   ([date, season, home_id, away_id, goals, goals, home_name, away_name], the
-   names as indexes), expanded here to what the page reads. */
+/* The all-time meetings between clubs (/data/h2h.json): read by Compare, a match
+   page and the search, and most of what careers.json used to hold, so they are fetched
+   when one of them first asks and it is drawn again when they land. Compact on the wire
+   ([date, season, home_id, away_id, goals, goals, home_name, away_name, match_id, round],
+   the names as indexes), expanded here to what the page reads. */
 function expandH2h(data, shortener = shortName) {
   const names = (data.names || []).map(shortener);
   const meetings = {};
   for (const [key, rows] of Object.entries(data.matches || {})) {
     const normKey = key.split('\t').sort().join('\t');
-    meetings[normKey] = rows.map(([date, season, homeId, awayId, homeGoals, awayGoals, home, away]) => ({
+    meetings[normKey] = rows.map(([date, season, homeId, awayId, homeGoals, awayGoals, home, away, matchId, round]) => ({
       date, season, home_id: homeId, away_id: awayId, home_goals: homeGoals, away_goals: awayGoals,
-      home: names[home], away: names[away],
+      home: names[home], away: names[away], match_id: matchId, round,
     }));
   }
   return meetings;
 }
 
-let h2hRequested = false;
+let h2hRequest = null;
 function requestH2h() {
-  if (state.h2h || h2hRequested) return;
-  h2hRequested = true;
-  fetch('/data/h2h.json')
+  h2hRequest ??= fetch('/data/h2h.json')
     .then((response) => {
       if (!response.ok) throw new Error(`/data/h2h.json ${response.status}`);
       return response.json();
@@ -1473,6 +1471,7 @@ function requestH2h() {
       console.warn('[Boot] h2h.json unavailable', error);
       track('load_error', { file: 'h2h', message: error.message });
     });
+  return h2hRequest;
 }
 
 if (typeof module !== 'undefined') {

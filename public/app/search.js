@@ -3,7 +3,7 @@
    go nowhere. Each result is a real link, so it opens in a new tab as any link does. */
 
 const SEARCH_LIMIT = { clubs: 6, rounds: 4, matches: 8, referees: 6, tools: 8 };
-const searchData = { reports: new Map(), loading: null };   // season -> report by division
+const searchData = { reports: new Map(), loading: null, rows: null, rowsOf: '' };   // reports: season -> report by division
 let searchDialog = null;
 
 /* A text as the words a query is held against: lower case, æ ø å and accents folded. */
@@ -45,40 +45,69 @@ function searchClubs(query) {
     }));
 }
 
+/* A season written in the query, "2019", and the words beside it. */
+function splitYear(query) {
+  const at = query.findIndex((word) => /^20\d\d$/.test(word));
+  return at < 0 ? { year: null, rest: query } : { year: Number(query[at]), rest: query.filter((_, i) => i !== at) };
+}
+
 /* A query's round, "runde 5" or "round 5" anywhere in it, and the words beside it. */
 function splitRound(query) {
   const at = query.findIndex((word, i) => word.length > 2 && ('runde'.startsWith(word) || 'round'.startsWith(word)) && /^\d+$/.test(query[i + 1] || ''));
   return at < 0 ? { round: null, rest: query } : { round: Number(query[at + 1]), rest: query.filter((_, i) => i !== at && i !== at + 1) };
 }
 
-/* The coming matches first, soonest first, then the played, latest first: half the places each while both have some. */
-function searchMatches(query) {
-  const { round, rest } = splitRound(query);
-  const coming = [];
-  const played = [];
+/* Every match there is to find: the loaded seasons' from their reports, the older ones' from h2h.json
+   (played matches back to 2015). Their words are made once, not at every key pressed. */
+function searchRows() {
+  const past = Object.values(state.h2h || {});
+  const of = [localeDate(), past.length, ...searchData.reports.keys()].join();
+  if (searchData.rows && searchData.rowsOf === of) return searchData.rows;
+  const dayText = new Intl.DateTimeFormat(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const names = new Map();
+  const words = (name) => names.get(name) || names.set(name, clubWords(name)).get(name);
+  const rows = [];
+  const add = (match, season, coming) => {
+    if (!match.match_id) return;
+    const day = dayText.format(new Date(`${match.date}T12:00:00Z`));
+    rows.push({ match, season: Number(season), coming, day, words: [...words(match.home), ...words(match.away), ...searchWords(day)] });
+  };
   for (const [season, reports] of searchData.reports) {
-    for (const [league, report] of Object.entries(reports)) {
-      for (const [list, into] of [[report.fixtures, coming], [report.results, played]]) {
-        for (const match of list || []) {
-          if (!match.match_id || (round !== null && match.round !== round)) continue;
-          const day = new Date(`${match.date}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-          const words = [...clubWords(match.home), ...clubWords(match.away), ...searchWords(day)];
-          if (searchHit(rest, words)) into.push({ match, season, league, day });
-        }
-      }
+    for (const report of Object.values(reports)) {
+      for (const match of report.fixtures || []) add(match, season, true);
+      for (const match of report.results || []) add(match, season, false);
     }
   }
-  coming.sort((a, b) => a.match.date.localeCompare(b.match.date));
-  played.sort((a, b) => b.match.date.localeCompare(a.match.date));
-  const half = SEARCH_LIMIT.matches / 2;
-  const first = coming.slice(0, Math.max(half, SEARCH_LIMIT.matches - played.length));
-  return [...first, ...played.slice(0, SEARCH_LIMIT.matches - first.length)].map(({ match, season, day }) => {
+  for (const match of past.flat()) if (!searchData.reports.has(match.season)) add(match, match.season, false);
+  searchData.rows = rows;
+  searchData.rowsOf = of;
+  return rows;
+}
+
+/* The coming matches first, soonest first, then the played, latest first: half the places each while both have some. */
+function pickMatches(rows, places) {
+  const coming = rows.filter((row) => row.coming).sort((a, b) => a.match.date.localeCompare(b.match.date));
+  const played = rows.filter((row) => !row.coming).sort((a, b) => b.match.date.localeCompare(a.match.date));
+  const first = coming.slice(0, Math.max(Math.floor(places / 2), places - played.length));
+  return [...first, ...played.slice(0, places - first.length)];
+}
+
+/* The older a season, the lower its matches. A season written in the query goes first, then the ones
+   beside it; no others. */
+function searchMatches(query) {
+  const { year, rest: asked } = splitYear(query);
+  const { round, rest } = splitRound(asked);
+  const found = searchRows().filter((row) => (round === null || row.match.round === round)
+    && (year === null || Math.abs(row.season - year) <= 1) && searchHit(rest, row.words));
+  const first = pickMatches(year === null ? found : found.filter((row) => row.season === year), SEARCH_LIMIT.matches);
+  const beside = year === null ? [] : pickMatches(found.filter((row) => row.season !== year), SEARCH_LIMIT.matches - first.length);
+  return [...first, ...beside].map(({ match, season, day }) => {
     const scored = match.home_goals != null && match.away_goals != null;
     return {
       type: 'match', href: `/kamp/${season}/${match.match_id}/`,
       crests: [[match.home_id, match.home], [match.away_id, match.away]],
       text: scored ? `${match.home} ${match.home_goals}–${match.away_goals} ${match.away}` : `${match.home} – ${match.away}`,
-      note: `${day} · ${t('search.round').toLowerCase()} ${match.round}`,
+      note: match.round ? `${day} · ${t('search.round').toLowerCase()} ${match.round}` : day,
       open: findMatch(match.match_id) ? () => openMatchView(match.match_id, null, 'search') : null,
     };
   });
@@ -86,11 +115,13 @@ function searchMatches(query) {
 
 /* "Runde 5", "round 5" or just "5": the round's own page, in both divisions. */
 function searchRounds(query) {
-  const { round, rest } = splitRound(query);
-  const number = round !== null && !rest.length ? round : query.length === 1 && /^\d+$/.test(query[0]) ? Number(query[0]) : null;
+  const { year, rest: asked } = splitYear(query);
+  const { round, rest } = splitRound(asked);
+  const number = round !== null && !rest.length ? round : asked.length === 1 && /^\d+$/.test(asked[0]) ? Number(asked[0]) : null;
   if (number === null) return [];
   const found = [];
-  for (const season of [...searchData.reports.keys()].sort((a, b) => b - a).filter((year) => year >= searchLatest() - 1)) {
+  for (const season of [...searchData.reports.keys()].sort((a, b) => b - a)
+    .filter((season) => season >= searchLatest() - 1 && (year === null || season === year))) {
     for (const [league, report] of Object.entries(searchData.reports.get(season))) {
       if (![...(report.fixtures || []), ...(report.results || [])].some((match) => match.round === number)) continue;
       found.push({
@@ -248,8 +279,13 @@ function showSearch() {
   pushOverlay('search');
   syncSheetLock();
   loadSearchSeasons().then(() => { if (searchDialog.open) drawSearch(); });
+  requestH2h().then(() => { if (searchDialog.open) drawSearch(); });           // the seasons before them (compare.js)
   matchReferees();                                   // referees.json, fetched once for the whole site (match.js)
   matchRefsPromise?.then(() => { if (searchDialog.open) drawSearch(); });
   drawSearch();
   input.focus();
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { searchData, searchMatches, searchRounds, searchWords };
 }
