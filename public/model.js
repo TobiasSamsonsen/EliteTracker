@@ -240,9 +240,13 @@ const locale = () => (lang() === 'en' ? 'en-GB' : 'nb-NO');
 
 /* As on the front page: a decimal point in both languages (AGENTS.md), and
    each language's grouping, none at four digits so ratings read "1563". */
+const formats = new Map();       // one per language and number of digits: making one is the slow part
 function fmt(value, digits = 0) {
-  return new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: 'min2' })
-    .formatToParts(value).map((part) => (part.type === 'decimal' ? '.' : part.value)).join('');
+  const key = `${locale()}${digits}`;
+  if (!formats.has(key)) {
+    formats.set(key, new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: 'min2' }));
+  }
+  return formats.get(key).formatToParts(value).map((part) => (part.type === 'decimal' ? '.' : part.value)).join('');
 }
 
 function pct(value, digits = 0) {
@@ -802,11 +806,24 @@ function setupSeason(root) {
 
 /* ---------- page ---------------------------------------------------- */
 
+/* Runs `then` once `node` is within a screen of the reader. */
+function whenNear(node, then) {
+  const near = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    near.disconnect();
+    then();
+  }, { rootMargin: '100% 0px' });
+  near.observe(node);
+}
+
 const figures = [];
 
 function addFigure(id, setup) {
   const root = document.getElementById(id);
-  if (!root) return;
+  if (root) whenNear(root, () => startFigure(root, setup));
+}
+
+function startFigure(root, setup) {
   const draw = setup(root);
   figures.push(draw);
   const chart = root.querySelector('.fig__chart');
@@ -887,11 +904,13 @@ function markClippedEquations() {
     else box.removeAttribute('tabindex');
   };
   for (const box of boxes) {
-    box.addEventListener('scroll', () => mark(box), { passive: true });
-    new ResizeObserver(() => mark(box)).observe(box);
+    whenNear(box, () => {
+      box.addEventListener('scroll', () => mark(box), { passive: true });
+      new ResizeObserver(() => mark(box)).observe(box);
+      // The maths font can arrive after the first layout and change the widths.
+      document.fonts?.ready.then(() => mark(box));
+    });
   }
-  // The maths font can arrive after the first layout and change the widths.
-  document.fonts?.ready.then(() => boxes.forEach(mark));
 }
 
 function init() {

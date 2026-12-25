@@ -17,6 +17,7 @@
   document.documentElement.dataset.lang = language;
   document.documentElement.lang = language === 'en' ? 'en' : 'nb';
 </script>
+<link rel="preload" href="/fonts/archivo-core.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles/base.css">
 <link rel="stylesheet" href="/styles/views.css">
 <link rel="stylesheet" href="/styles/shell.css">
@@ -40,6 +41,9 @@
   .doc__head { margin-top: 2rem; }
   .doc h1 { font-size: clamp(2rem, 6vw, 2.75rem); margin: 0.5rem 0 1rem; }
   .doc > section { margin-block: 0; }
+  /* Laid out as the reader nears it: a page this long, with its formulas, cost a phone half a second at once. */
+  .doc > section > * { content-visibility: auto; contain-intrinsic-block-size: auto 5rem; overflow-clip-margin: 0.5rem; }
+  .doc > section > .fig { contain-intrinsic-block-size: auto 28rem; }
   .doc h2 { font-size: 1.5rem; margin: 3rem 0 0.75rem; padding-top: 1.5rem; border-top: 1px solid var(--rule); }
   .doc h3 { font-size: 1.25rem; margin: 2.5rem 0 0.5rem; scroll-margin-top: 1rem; }
   .doc p, .doc li { max-width: var(--measure); }

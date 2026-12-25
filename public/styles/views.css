@@ -2433,7 +2433,7 @@ section[data-section="model"] > .panel.model-card > .panel__head {
   padding: 0;
   border-bottom: 0;
 }
-.model-kpis:empty { display: none; }
+.model-kpis:empty { min-height: 107px; }   /* the figures' place, until calibration.json is in */
 .model-kpi {
   display: grid;
   align-content: start;
@@ -2569,6 +2569,7 @@ section[data-section="model"] > .panel.model-card > .panel__head {
 
 @media (max-width: 1000px) {
   .model-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .model-kpis:empty { min-height: 226px; }
   .model-flow .steps, .model-spec { grid-template-columns: 1fr; }
 }
 

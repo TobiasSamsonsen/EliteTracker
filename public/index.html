@@ -46,7 +46,7 @@
 </script>
 <!-- Archivo is served from here (styles.css @font-face) rather than Google
      Fonts: one origin, no render-blocking third-party stylesheet. -->
-<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/archivo-core.woff2" as="font" type="font/woff2" crossorigin>
 <!-- boot() renders on the report: it starts with the CSS. careers.json, which fills in club history
      after that, waits for the scripts, so it does not hold the first paint back on a slow line. -->
 <link rel="preload" href="/data/report.json" as="fetch" crossorigin fetchpriority="low">
@@ -88,7 +88,7 @@
     'explore:runin': ['words:tools', '/app/explore-runin.js'],
     'explore:playoff': ['words:tools', '/app/explore-playoff.js'],
     'explore:best': ['words:tools', '/app/explore-best.js'],
-    'explore:review': ['words:review', '/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
+    'explore:review': ['/styles/review.css', 'words:review', '/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
   };
   var OPENING_VIEW = (function () {
     var q = new URLSearchParams(location.search), route = {}, lang = 'no';

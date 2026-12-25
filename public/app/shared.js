@@ -284,7 +284,7 @@ function teamMatchSeries(teamName, report) {
 /* The matches behind a trend or form figure, newest first: date, opponent,
    home or away, and the score from the club's side. */
 function matchesTip(entries, digits) {
-  const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short' });
+  const day = (iso) => dateText(new Date(`${iso}T12:00:00Z`), { day: 'numeric', month: 'short' });
   const rows = [...entries].reverse().map((entry) => `<tr><td>${day(entry.date)}</td>`
     + `<td>${entry.opponent} (${t(entry.home ? 'trend.home' : 'trend.away')})</td>`
     + `<td>${entry.goals[0]}–${entry.goals[1]}</td><td>${signed(entry.value, digits)}</td></tr>`).join('');
@@ -962,7 +962,7 @@ function predictSpanLong(ms) {
 
 /* A date written out: "lørdag 28. november". */
 function predictLongDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { weekday: 'long', day: 'numeric', month: 'long' });
+  return dateText(new Date(`${iso}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 /* The card's pill: its words and an arrow drawn as an icon (a text arrow sits off the line in Archivo). */

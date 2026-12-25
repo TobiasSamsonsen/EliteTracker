@@ -8,26 +8,46 @@ Run on CI's checkout only (deploy.yml): it rewrites the committed files in place
    site: about 450 KB of compressed code on a first visit becomes 260 KB, which Python's standard
    library has no safe way to do (template literals and regexes). Without it on the PATH the step
    warns and goes on with the files as written.
-3. Each page's run of stylesheets, and its run of deferred scripts, becomes one file under `/assets/`
-   with its content's hash in the name. firebase.json caches those for good, so a return visit asks
-   for the page and its data alone. Files the app fetches when it needs them keep their own address.
+3. A script or stylesheet that another names (a view's code, index.html's VIEW_CODE) gets a copy under
+   `/assets/` with its content's hash in the name, and is asked for by it. The plain address stays, for
+   a page read before the deploy (i18n.js `plainAddress`).
+4. Each page's run of deferred scripts becomes one file under `/assets/`, named the same way.
+5. Stylesheets do not hold up the first paint. A page has the rules its own HTML needs in it, and the
+   app's pages name a sheet per view with the rules that view's scripts can ask for, and one with all
+   of them for the views after it (css_split.py; i18n.js `needStyles`).
+
+firebase.json caches `/assets/` for good, so a return visit asks for the page and its data alone.
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import re
 import shutil
 import subprocess
+from functools import cache
 from pathlib import Path
 
+from elitetracker.css_split import font_faces, page_words, script_words, usable
 from elitetracker.pages import front_block, with_block
 
 _STYLES = re.compile(r'(?:<link rel="stylesheet" href="/(?!assets/)[\w./-]+\.css">\s*)+')
 _SCRIPTS = re.compile(r'(?:<script src="/(?!assets/)[\w./-]+\.js" defer></script>\s*)+')
 _ADDRESS = re.compile(r'(?:href|src)="/([^"]+)"')
+_QUOTED = re.compile(r"""(["'`])(/[\w./-]+\.(?:js|css))\1""")
+_INLINE = re.compile(r"<script>.*?</script>", re.S)
+# The view this address opens gets its own sheet (OPENING_VIEW and needStyles: index.html, i18n.js).
+_SHEETS = """<script>
+  var SHEETS = NAMES;
+  SHEETS.landing = OPENING_VIEW;
+  SHEETS.own = SHEETS.views[OPENING_VIEW] || SHEETS.views.core;
+  document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'style', href: SHEETS.own }));
+</script>
+<noscript data-sheets></noscript>
+"""
 # A page read just before a deploy may ask for a bundle the deploy took away: read the page again, once a minute at most.
 _AGAIN = "if(!(Date.now()-sessionStorage.assetRetry<6e4)){sessionStorage.assetRetry=Date.now();location.reload()}"
 
@@ -53,34 +73,110 @@ def minify(site: Path) -> bool:
     return True
 
 
-def bundle(site: Path) -> int:
-    """Point every page at one stylesheet and one script; returns the number of bundles written."""
-    assets = site / "assets"
-    made: dict[tuple[str, ...], str] = {}
+def _write_asset(site: Path, name: str, text: str) -> str:
+    """`text` as `/assets/<name>.<hash>.<ext>`; returns that address."""
+    data = text.encode("utf-8")
+    stem, _, kind = name.rpartition(".")
+    address = f"/assets/{stem}.{hashlib.sha256(data).hexdigest()[:8]}.{kind}"
+    path = site / address.strip("/")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    path.write_bytes(data)
+    return address
 
-    def address(names: tuple[str, ...], kind: str) -> str:
-        if names not in made:
-            # A script's last line may be a comment or lack its semicolon.
-            joined = ("\n;\n" if kind == "js" else "\n").join((site / name).read_text(encoding="utf-8") for name in names)
-            data = joined.encode("utf-8")
-            made[names] = f"/assets/{hashlib.sha256(data).hexdigest()[:12]}.{kind}"
-            assets.mkdir(exist_ok=True)
-            (site / made[names].strip("/")).write_bytes(data)
-        return made[names]
 
-    def styles(match: re.Match[str]) -> str:
-        return f'<link rel="stylesheet" href="{address(tuple(_ADDRESS.findall(match[0])), "css")}" onerror="{_AGAIN}">\n'
+def name_by_content(site: Path) -> dict[str, str]:
+    """Every code file that a script or a page's inline script names, as a file under `/assets/`, and the
+    scripts that name them rewritten; returns the new address of each."""
+    files = {f"/{path.relative_to(site).as_posix()}": path for path in code_files(site)}
+    named: dict[str, str] = {}
+    done: set[str] = set()
 
-    def scripts(match: re.Match[str]) -> str:
-        return f'<script src="{address(tuple(_ADDRESS.findall(match[0])), "js")}" defer onerror="{_AGAIN}"></script>\n'
+    def settle(address: str) -> None:
+        # What a file names comes first: its own hash covers their names.
+        if address in done:
+            return
+        done.add(address)
+        text = files[address].read_text(encoding="utf-8")
+        new = _QUOTED.sub(point, text) if address.endswith(".js") else text
+        if new != text:
+            files[address].write_text(new, encoding="utf-8")
 
-    for page in site.rglob("*.html"):
-        if "data" in page.relative_to(site).parts[:1]:
-            continue
+    def point(match: re.Match[str]) -> str:
+        address = match[2]
+        if address not in files:
+            return match[0]
+        settle(address)
+        if address not in named:
+            named[address] = _write_asset(site, address.strip("/"), files[address].read_text(encoding="utf-8"))
+        return f"{match[1]}{named[address]}{match[1]}"
+
+    for address in files:
+        settle(address)
+    for page in _pages(site):
         text = page.read_text(encoding="utf-8")
-        new = _SCRIPTS.sub(scripts, _STYLES.sub(styles, text))
+        new = _INLINE.sub(lambda script: _QUOTED.sub(point, script[0]), text)
         if new != text:
             page.write_text(new, encoding="utf-8")
+    return named
+
+
+def _pages(site: Path) -> list[Path]:
+    return [page for page in sorted(site.rglob("*.html")) if page.relative_to(site).parts[0] != "data"]
+
+
+def view_files(page: str) -> dict[str, list[str]]:
+    """index.html's VIEW_CODE: the scripts each view brings (none for the views the core draws)."""
+    found = re.search(r"VIEW_CODE = \{(.*?)\n  \};", page, re.S)
+    if not found:
+        return {}
+    return {key: re.findall(r"'/([^']+\.js)'", files) for key, files in re.findall(r"^ *'?([\w:]+)'?: \[(.*?)\]", found[1], re.M)}
+
+
+def bundle(site: Path) -> int:
+    """Join each page's scripts into one file, and put its styles in it or behind it; returns the number
+    of files written."""
+    read = cache(lambda name: (site / name).read_text(encoding="utf-8"))
+    front = read("index.html")
+    made: set[str] = set()
+
+    def asset(name: str, text: str) -> str:
+        made.add(address := _write_asset(site, name, text))
+        return address
+
+    @cache
+    def script(names: tuple[str, ...]) -> str:
+        # A script's last line may be a comment or lack its semicolon.
+        return f'<script src="{asset("page.js", chr(10).join(f"{read(name)}{chr(10)};" for name in names))}" defer onerror="{_AGAIN}"></script>\n'
+
+    @cache
+    def fonts_and_rules(names: tuple[str, ...]) -> tuple[str, str]:
+        return font_faces("\n".join(map(read, names)))
+
+    @cache
+    def sheets(css: str, scripts: tuple[str, ...]) -> str:
+        """The inline script that names the app's sheets: every rule, and those of each view."""
+        core = [front, *map(read, scripts)]
+        views = {key: asset(f"styles/{key.replace(':', '-')}.css", usable(css, script_words(*core, *map(read, files))))
+                 for key, files in {"core": [], **view_files(front)}.items()}
+        # The plain copy is what a page read before the next deploy falls back on.
+        (site / "styles" / "all.css").write_text(css, encoding="utf-8")
+        return _SHEETS.replace("NAMES", json.dumps({"all": asset("styles/all.css", css), "views": views}, separators=(",", ":")))
+
+    for page in _pages(site):
+        text = page.read_text(encoding="utf-8")
+        run, styles = _SCRIPTS.search(text), _STYLES.search(text)
+        scripts = tuple(_ADDRESS.findall(run[0])) if run else ()
+        if run:
+            text = text.replace(run[0], script(scripts))
+        if styles:
+            fonts, css = fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))
+            if view_files(text):
+                block = f"<style>{fonts}</style>\n<style data-early>{usable(css, page_words(text))}</style>\n{sheets(css, scripts)}"
+            else:
+                block = f"<style>{fonts}{usable(css, script_words(text, *map(read, scripts)))}</style>\n"
+            text = text.replace(styles[0], block)
+        if run or styles:
+            page.write_text(text, encoding="utf-8")
     return len(made)
 
 
@@ -89,7 +185,8 @@ def publish(site: Path) -> None:
     if (site / "data" / "report.json").exists():
         front.write_text(with_block(front.read_text(encoding="utf-8"), front_block(site / "data")), encoding="utf-8")
     minified = minify(site)
-    print(f"{bundle(site)} bundles, {'minified' if minified else 'as written'}")
+    name_by_content(site)
+    print(f"{bundle(site)} files for the pages, {'minified' if minified else 'as written'}")
 
 
 def main(argv: list[str] | None = None) -> int:

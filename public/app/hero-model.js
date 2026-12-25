@@ -1082,7 +1082,7 @@ function renderModelCard(report) {
     if (kpis) {
       loadCalibration().then(
         (data) => { if (state.activeView === 'model') renderModelKpis(kpis, data); },
-        () => {},
+        () => { kpis.hidden = true; },
       );
     }
     if (accuracy) renderAccuracy(report, accuracy);

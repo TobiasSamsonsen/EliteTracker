@@ -1031,7 +1031,8 @@ function warmViews() {
 }
 
 function render() {
-  const scrolled = window.scrollY;         // before the sections change: a page that shortens clamps it
+  // Before the sections change: a page that shortens clamps it. (The first draw leaves no page behind.)
+  const scrolled = lastPageKey === null ? 0 : window.scrollY;
   // The same page drawn again (a club followed, a step in time, more data in) leaves the reader where they were.
   const subject = [state.activeView, state.exploreItem, state.teamFocusId, state.matchId, state.refereeFocus, state.league].join('|');
   const putBack = subject === state._drawnSubject ? holdPlace($('#content')) : null;
@@ -1224,7 +1225,7 @@ function render() {
   // The newest result the numbers rest on (the report holds no build time).
   const through = report.league.matchdays?.at(-1)?.date;
   $('#footer-data').textContent = through
-    ? t('footer.data', { date: new Date(`${through}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric' }) })
+    ? t('footer.data', { date: dateText(new Date(`${through}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric' }) })
     : '';
   let canonical = document.querySelector('link[rel=canonical]');
   if (!canonical) {
@@ -1612,9 +1613,9 @@ function wire() {
   });
   window.addEventListener('resize', () => {
     if (!viewsMenu.hidden) closeAllMenus();
-    fitViews();
+    refitViews();
   });
-  document.fonts?.ready.then(fitViews);
+  document.fonts?.ready.then(refitViews);
 
   // Sync --masthead-h so sticky sub-bars (.team-tabs, etc.) never tuck under the masthead.
   const mastheadEl = $('.masthead');
@@ -1900,13 +1901,18 @@ function applyLeagueParameter() {
 
 /* Team is matched on name so a shared link stays readable. Applied after the
    first render, once the club list exists. */
-function applyTeamParameter() {
+function applyTeamParameter({ draw = true } = {}) {
   const wanted = pageParams().get('team');
   if (!wanted) return;
   const pool = state.careers?.teams || Object.values(state.reports).flatMap((r) => r.table);
   const club = pool.find((team) => team.team.toLowerCase() === wanted.toLowerCase())
     || pool.find((team) => clubSlug(team.team) === clubSlug(wanted));
-  if (club) openTeamView(club.team_id, club.team);
+  if (!club) return;
+  if (draw) { openTeamView(club.team_id, club.team); return; }
+  followTeamLeague(club.team_id);
+  state.teamFocusId = club.team_id;
+  state.activeView = 'team';
+  markActiveView();
 }
 
 /* The tab strip, mobile bar, and any other data-view buttons are marked from
@@ -1945,11 +1951,25 @@ function reserveMastheadEnd() {
    ladder, the compare tool and the model card). Only when the window is too
    narrow for all five does one fold into More, from the end; what folds
    depends on the window's width alone, never on the view open. */
+let viewsFitFor = null;       // the words the tabs were last measured with; null when the window or the font changed
 function fitViews() {
   const holder = $('.masthead__views');
   const more = $('#views-more');
   if (!holder || !more) return;
+  const words = PHONE_SHEETS.matches ? 'phone' : `${holder.textContent}|${$('.wordmark')?.textContent}|${$('.masthead__end')?.textContent}`;
+  if (words !== viewsFitFor) measureViews(holder);
+  viewsFitFor = words;
+  const inMenu = !!document.querySelector(`#views-more-menu [data-view="${state.activeView}"]:not([hidden])`);
+  more.setAttribute('aria-pressed', String(inMenu));
+}
+function refitViews() {
+  viewsFitFor = null;
+  fitViews();
+}
+
+function measureViews(holder) {
   reserveMastheadEnd();
+  if (PHONE_SHEETS.matches) return;
   const tabs = [...holder.querySelectorAll('.switch [data-view]')];
   const items = new Map([...document.querySelectorAll('#views-more-menu [data-view]')].map((item) => [item.dataset.view, item]));
   for (const tab of tabs) {
@@ -1964,8 +1984,6 @@ function fitViews() {
       items.get(tab.dataset.view).hidden = false;
     }
   }
-  const inMenu = [...items.values()].some((item) => !item.hidden && item.dataset.view === state.activeView);
-  more.setAttribute('aria-pressed', String(inMenu));
 }
 
 /* The views that share the table's tabs. */
@@ -2001,7 +2019,7 @@ function markActiveView() {
   for (const button of document.querySelectorAll('[data-view]')) {
     const active = button.dataset.view === shown;
     button.setAttribute('aria-pressed', String(active));
-    if (active && button.closest('.masthead__views')) {
+    if (active && !PHONE_SHEETS.matches && button.closest('.masthead__views')) {
       button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
   }
@@ -2257,10 +2275,13 @@ async function boot() {
   // the rating each result moved) is several times its size, so it follows
   // behind and the views that read it are drawn again when it lands.
   try {
-    // The club histories come behind the report, not beside it: they would only slow what draws the page.
-    // (A page of its own reads none: it waits until the reader opens a view.)
-    if (!OWN_PAGE) reportLoad.then(() => loadCareers(/^(team|compare)$/.test(OPENING_VIEW) ? 'careers' : 'careers-recent'), () => {});
-    const [reports] = await Promise.all([reportLoad, viewCode]);
+    // The season's ratings are a few KB and come beside it for the views that show them, which then draw once.
+    // The clubs' whole histories come behind it: they would only slow what draws the page. (A page of its own
+    // reads none: it waits until the reader opens a view.)
+    const recent = ['overview', 'table', 'matches', 'match'].includes(OPENING_VIEW) ? loadCareers('careers-recent').catch(() => null) : null;
+    if (/^(team|compare)$/.test(OPENING_VIEW)) reportLoad.then(() => loadCareers(), () => {});
+    const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode]);
+    if (ratings) state.careers = applyShortNamesToCareers(ratings);
 
     state.reports = applyShortNames(reports);
     rememberLiveMatchdays(state.reports);
@@ -2284,7 +2305,7 @@ async function boot() {
     const wantedClub = params.get('team')?.toLowerCase();
     const inTables = Object.values(state.reports).some((r) => wantedClub && r.table.some((row) => row.team.toLowerCase() === wantedClub || clubSlug(row.team) === clubSlug(wantedClub)));
     if (wantedClub && !inTables) await attachCareers(loadCareers());
-    applyTeamParameter();
+    applyTeamParameter({ draw: false });
 
     render();
 

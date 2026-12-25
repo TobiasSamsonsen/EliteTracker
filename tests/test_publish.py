@@ -6,35 +6,62 @@ from pathlib import Path
 
 import pytest
 
-from elitetracker import publish
+from elitetracker import css_split, publish
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
 def _site(tmp_path):
-    for name, text in {"styles/a.css": "a{color:red}", "styles/b.css": "b{color:blue}", "app/one.js": "const one = 1; // last line",
-                       "app.js": "const two = one + 1;", "app/lazy.js": "lazy()"}.items():
+    for name, text in {"styles/a.css": "@font-face{font-family:F;src:url(/f.woff2)}\n.om{color:red}.one-3{top:0}.lazy .x{left:0}", "styles/b.css": ".b{color:blue}",
+                       "app/one.js": "const one = 1; load('/app/lazy.js') // last line", "app.js": "const two = one + `one-${one}`;", "app/lazy.js": "add('lazy x')"}.items():
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(text, encoding="utf-8")
-    page = ('<head><link rel="stylesheet" href="/styles/a.css">\n<link rel="stylesheet" href="/styles/b.css">\n<link rel="icon" href="/i.svg"></head>'
-            '<body><script>inline()</script><script src="/app/one.js" defer></script>\n<script src="/app.js" defer></script>\n</body>')
+    page = ('<head><script>var VIEW_CODE = {\n    late: [\'/app/lazy.js\'],\n  };</script>'
+            '<link rel="stylesheet" href="/styles/a.css">\n<link rel="stylesheet" href="/styles/b.css">\n<link rel="icon" href="/i.svg"></head>'
+            '<body><p class="b">Hei</p><script>inline()</script><script src="/app/one.js" defer></script>\n<script src="/app.js" defer></script>\n</body>')
     for name in ("index.html", "klubb/viking/index.html"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / name).write_text(page, encoding="utf-8")
+    (tmp_path / "about.html").write_text('<link rel="stylesheet" href="/styles/a.css"><p class="om">Om</p>', encoding="utf-8")
     return tmp_path
 
 
-def test_each_page_gets_one_script_and_one_stylesheet_with_the_contents_hash(tmp_path):
+def _at(site, address):
+    return (site / address.strip("/")).read_text(encoding="utf-8")
+
+
+def test_each_page_gets_one_script_and_its_own_rules_with_the_contents_hash(tmp_path):
     site = _site(tmp_path)
-    assert publish.bundle(site) == 2
+    publish.name_by_content(site)
+    publish.bundle(site)
     front = (site / "index.html").read_text(encoding="utf-8")
     assert front == (site / "klubb" / "viking" / "index.html").read_text(encoding="utf-8")
-    css, js = re.findall(r'"(/assets/[0-9a-f]{12}\.(?:css|js))"', front)
-    assert (site / css.strip("/")).read_text(encoding="utf-8") == "a{color:red}\nb{color:blue}"
-    assert (site / js.strip("/")).read_text(encoding="utf-8") == "const one = 1; // last line\n;\nconst two = one + 1;"
-    assert "/app/one.js" not in front and "/styles/" not in front and "<script>inline()</script>" in front
-    assert (site / "app" / "lazy.js").exists()   # fetched by name when it is needed
-    assert publish.bundle(site) == 0             # a second run finds nothing left to join
+    [lazy] = re.findall(r"late: \['(/assets/app/lazy\.[0-9a-f]{8}\.js)'\]", front)
+    assert _at(site, lazy) == _at(site, "app/lazy.js") == "add('lazy x')"    # and at its plain address, for a page from before
+    [script] = re.findall(r'<script src="(/assets/page\.[0-9a-f]{8}\.js)" defer', front)
+    assert _at(site, script) == f"const one = 1; load('{lazy}') // last line\n;\nconst two = one + `one-${{one}}`;\n;"
+    # The first paint has the fonts and what the page's own HTML needs in it; no stylesheet holds it up.
+    assert "<style>@font-face{font-family:F;src:url(/f.woff2)}</style>" in front and "<style data-early>.b{color:blue}</style>" in front
+    assert 'rel="stylesheet"' not in front and "<script>inline()</script>" in front
+    sheets = json.loads(re.search(r"var SHEETS = (.*?);\n", front)[1])
+    # `.one-3` may come of the scripts' `one-${one}`; `.lazy .x` only of the late view's.
+    assert _at(site, sheets["views"]["core"]) == ".one-3{top:0}.b{color:blue}"
+    assert _at(site, sheets["views"]["late"]) == ".one-3{top:0}.lazy .x{left:0}.b{color:blue}"
+    assert re.sub(r"\s", "", _at(site, sheets["all"])) == ".om{color:red}.one-3{top:0}.lazy.x{left:0}.b{color:blue}"
+    # A page without the app holds all it needs.
+    assert (site / "about.html").read_text(encoding="utf-8") == '<style>@font-face{font-family:F;src:url(/f.woff2)}.om{color:red}</style>\n<p class="om">Om</p>'
+
+
+def test_a_rule_is_left_out_only_when_nothing_writes_its_class():
+    css = ("a{top:0}.open:not(.shut),.gone{top:1px}@media (width<9px){.gone{top:2px}.open .x-9{top:3px}}@media print{.gone{top:4px}}"
+           "@keyframes spin{to{top:0}}@keyframes stop{to{top:0}}.open{animation:spin 1s}")
+    assert css_split.usable(css, css_split.script_words("el('open', `x-long-${n}`, 'x-' + n)")) == (
+        "a{top:0}.open:not(.shut){top:1px}@keyframes spin{to{top:0}}.open{animation:spin 1s}")
+    assert ".open .item-9{top:3px}" in css_split.usable(css.replace("x-9", "item-9"), css_split.script_words("open item-${n}"))
+    assert css_split.usable(".row-name{a:b}.row--t2{a:b}.far-name{a:b}", css_split.script_words("team('row'); `${cls}-name row--t${tier}`")) == ".row-name{a:b}.row--t2{a:b}"
+    # A page's HTML has only the elements in it, and what is hidden shows nothing.
+    words = css_split.page_words('<main class="shell"><p id="lead">x</p><div hidden><b class="later">y</b></div><dialog><i class="box"></i></dialog></main>')
+    assert css_split.usable(".shell>p{a:b}.later{a:b}.box{a:b}table{a:b}#lead,.shell b{a:b}", words) == ".shell>p{a:b}#lead{a:b}"
 
 
 def test_the_real_pages_scripts_and_styles_are_runs_the_step_can_join():

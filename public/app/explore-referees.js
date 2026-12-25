@@ -1,7 +1,7 @@
 /* A match date in a list across seasons: day, month and year, no weekday
    ("29. mai 2025"), short enough for a phone's row. */
 function refDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  return dateText(new Date(`${iso}T12:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 /* ---------- explore: referees (viz=referees) -------------------------- */
@@ -607,7 +607,7 @@ function refStyleKey(row, avg) {
 }
 
 function refFixtureWhen(date, time) {
-  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString(localeDate(), {
+  const day = dateText(new Date(`${date}T12:00:00Z`), {
     weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC',
   });
   return time ? `${day} ${time}` : day;
@@ -692,7 +692,7 @@ function refAppointRow({ match, name, stats, avg, verdict, expected = null, got 
 
 /* A day's heading in the slate: "Søndag 6. desember". */
 function refSlateDay(date) {
-  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString(localeDate(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const day = dateText(new Date(`${date}T12:00:00Z`), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
   return day.charAt(0).toUpperCase() + day.slice(1);
 }
 

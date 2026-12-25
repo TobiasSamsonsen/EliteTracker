@@ -217,9 +217,18 @@ written by the `build_site` run:
   picture's address carries its content's hash, so a chat fetches a changed
   one; the front page's, `/og/forside.jpg`, does not, as `index.html` names it.
 
+- the slices (`slices.py`): the part of a season's file one page reads, cut last from the whole files:
+  `match/<season>/<id>.json`, `club/<id>.json`, `h2h/<id>.json`, `styles-<season>.json`,
+  `lineups-<season>-brief.json`, `exciting-<season>.json` and `careers-recent.json`; and `more/<report name>`,
+  the two thirds of a report that only What if reads. The dev server cuts them on demand.
+
 After the build the deploy runs `python -m elitetracker.publish public` on its own checkout: the front page gets
-its table and matches in the HTML, esbuild minifies every script and stylesheet, and each page's stylesheets and
-deferred scripts become one file each under `/assets/`, named by content and cached for good. The pages themselves
+its table and matches in the HTML, esbuild minifies every script and stylesheet, each page's deferred scripts become
+one file under `/assets/`, and the scripts a view brings itself get a copy there too, all named by content and cached
+for good. No stylesheet holds up the first paint: a page has the rules its own HTML needs in it, and names a sheet per
+view with the rules that view's scripts can ask for and one with all of them, which follows when the page is idle
+(`css_split.py`; a rule is left out only when its class is written nowhere in those scripts, so a class put together
+from parts needs a written beginning of three letters or more). The pages themselves
 are never kept by a browser without asking (`firebase.json`; route pages had an hour until December 2026): they hold
 the odds, and name bundles that the next deploy takes away. On a simulated slow
 4G phone the front page's main content came at 2.4 s instead of 4.9 s, with 27 requests instead of 58

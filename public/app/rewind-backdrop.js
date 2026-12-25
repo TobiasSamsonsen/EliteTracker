@@ -101,7 +101,7 @@ function renderTimeline(report) {
   scale.replaceChildren();
   const first = new Date(`${days[0].date}T12:00:00Z`);
   const last = new Date(`${days[days.length - 1].date}T12:00:00Z`);
-  const month = (d) => d.toLocaleDateString(localeDate(), { month: 'short', year: 'numeric' });
+  const month = (d) => dateText(d, { month: 'short', year: 'numeric' });
   scale.appendChild(el('span', '', month(first)));
   scale.appendChild(el('span', '', t('timeline.matchdays', { n: days.filter((day) => !day.preseason).length })));
   scale.appendChild(el('span', '', month(last)));

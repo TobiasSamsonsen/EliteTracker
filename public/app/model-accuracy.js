@@ -625,7 +625,7 @@ function recordMatches(titleKey, matches) {
     const a = el('a', 'record__match');
     a.href = `/kamp/${match.season}/${match.match_id}/`;
     a.append(el('b', '', `${shortName(match.home)} ${match.home_goals}–${match.away_goals} ${shortName(match.away)}`),
-      el('span', '', new Date(`${match.date}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
+      el('span', '', dateText(new Date(`${match.date}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
       el('span', '', t('record.odds', { model: pct(match.model, 0), close: pct(match.close, 0) })));
     box.appendChild(a);
   }
@@ -646,7 +646,7 @@ function renderRecord(record, body) {
   wrap.appendChild(tables);
   const live = record.published;
   if (live) {
-    const since = new Date(`${live.since}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const since = dateText(new Date(`${live.since}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     wrap.append(el('h4', '', t('record.published')),
       el('p', 'explore-note', t('record.publishedText', { date: since, n: num(live.model.n), model: pct(live.model.chance, 1), book: pct(live.book.chance, 1) })));
   }
@@ -803,7 +803,7 @@ function renderVersionHistory(report, body, data) {
     }
   }
 
-  const date = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = (iso) => dateText(new Date(`${iso}T12:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric' });
   const showReadout = (i) => {
     const row = rows[i];
     const previous = rows[i - 1];

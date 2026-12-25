@@ -581,7 +581,7 @@ function injuryText(raw) {
   const m = /^(early|mid|late)\s+([a-z]+)\s+(\d{4})$/i.exec(s);
   const month = m ? _MONTHS_EN.indexOf(m[2].toLowerCase()) : -1;
   if (month >= 0) {
-    const name = new Date(Date.UTC(Number(m[3]), month, 15)).toLocaleDateString(localeDate(), { month: 'long', timeZone: 'UTC' });
+    const name = dateText(new Date(Date.UTC(Number(m[3]), month, 15)), { month: 'long', timeZone: 'UTC' });
     return t(`team.injury.${m[1].toLowerCase()}`, { month: name });
   }
   const key = { doubtful: 'doubtful', 'out for season': 'season', 'a few weeks': 'weeks', 'a few days': 'days', unknown: 'unknown' }[s.toLowerCase()];
@@ -1027,7 +1027,7 @@ function renderTeamEleven(teamId, sides, byId, open, gone, injured = new Map()) 
       const ga = home ? match.away_goals : match.home_goals;
       const res = gf > ga ? 'w' : gf < ga ? 'l' : 'd';
       const score = el('span', `team-last__score team-eleven__score form__chip--${res}`, `${gf}–${ga}`);
-      const when = new Date(`${match.date}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short' });
+      const when = dateText(new Date(`${match.date}T12:00:00Z`), { day: 'numeric', month: 'short' });
       meta.replaceChildren(
         el('strong', 'team-eleven__shape', side.formation || '–'),
         el('span', 'team-eleven__match', `${t(home ? 'team.xi.home' : 'team.xi.away', { opponent: opp })} · ${when}`),

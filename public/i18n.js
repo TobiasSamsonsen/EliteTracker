@@ -33,7 +33,8 @@ function loadTag(make, src) {
         loadedScripts.delete(src);
         reject(new Error(`${src} did not load`));
       };
-      document.head.appendChild(tag);
+      // The page's own sheets go where its stylesheets are written, before those a view adds (predict.css).
+      document.head.insertBefore(tag, typeof SHEETS !== 'undefined' && [SHEETS.own, SHEETS.all].includes(src) ? document.querySelector('[data-sheets]') : null);
     };
     add(src);
   });
@@ -79,7 +80,9 @@ function needStyles(key) {
   if (stylesReady(key)) return null;
   if (key === SHEETS.landing) return loadStyle(SHEETS.own);
   return loadStyle(SHEETS.all).then(() => {
-    document.querySelectorAll(`style[data-early], link[rel="stylesheet"][href="${SHEETS.own}"]`).forEach((sheet) => sheet.remove());
+    document.querySelectorAll('style[data-early], head > link[rel="stylesheet"]').forEach((sheet) => {
+      if (sheet.dataset.early !== undefined || sheet.getAttribute('href') === SHEETS.own) sheet.remove();
+    });
   });
 }
 

@@ -191,6 +191,14 @@ function clubSlug(name) {
     .normalize('NFD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/* A date in the reader's language. The formatter is kept: making one costs more than using it a hundred times. */
+const dateFormats = new Map();
+function dateText(date, options) {
+  const key = localeDate() + JSON.stringify(options);
+  if (!dateFormats.has(key)) dateFormats.set(key, new Intl.DateTimeFormat(localeDate(), options));
+  return dateFormats.get(key).format(date);
+}
+
 /* This page's address with another query (none leaves no bare "?"). */
 function addressWith(params) {
   const query = params.toString();

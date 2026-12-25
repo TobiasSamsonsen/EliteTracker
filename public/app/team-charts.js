@@ -523,7 +523,7 @@ function drawTeamChart(career) {
       crosshair.setAttribute('x1', x(times[index]));
       crosshair.setAttribute('x2', x(times[index]));
       crosshair.style.opacity = '1';
-      const when = new Date(times[index]).toLocaleDateString(localeDate(), {
+      const when = dateText(new Date(times[index]), {
         day: 'numeric', month: 'short', year: 'numeric',
       });
       showTooltip(event, `<b>${esc(career.team)}</b><br>${when}<br>${t('chart.rating', { n: points[index][1] })}`, surface);
@@ -729,8 +729,7 @@ function drawTeamShape(report, team, chart, boxWidth) {
   for (let m = 0; m < totalMonths; m += 1) {
     const monthIdx = (firstMonthIdx + m) % 12;
     const year = firstMonthYear + Math.floor((firstMonthIdx + m) / 12);
-    const monthName = new Date(Date.UTC(year, monthIdx, 1))
-      .toLocaleDateString(localeDate(), { month: 'short' });
+    const monthName = dateText(new Date(Date.UTC(year, monthIdx, 1)), { month: 'short' });
 
     // 1st of this month as a timestamp
     const firstOfMonth = Date.UTC(year, monthIdx, 1);
@@ -787,7 +786,7 @@ function attachTeamShapeCrosshair(chart, report, team, geometry) {
       const probabilities = team.positions[index];
       const best = probabilities.indexOf(Math.max(...probabilities));
       const sum = (band) => (band ? probabilities.slice(band.first - 1, band.last).reduce((a, b) => a + b, 0) : 0);
-      const when = new Date(`${history.dates[index]}T12:00:00Z`).toLocaleDateString(localeDate(), {
+      const when = dateText(new Date(`${history.dates[index]}T12:00:00Z`), {
         day: 'numeric', month: 'short', year: 'numeric',
       });
       const played = history.matches_played[index];
@@ -925,7 +924,7 @@ async function renderTeamExcitingMatches(teamId, teamName, content, report) {
       const rowEl = el('div', `team-match team-exciting__row is-match-link${isRecord ? ' team-exciting__row--record' : ''}`);
       rowEl.tabIndex = 0;
       rowEl.setAttribute('role', 'button');
-      const dateStr = new Date(`${r.date}T12:00:00Z`).toLocaleDateString(localeDate(), {
+      const dateStr = dateText(new Date(`${r.date}T12:00:00Z`), {
         day: 'numeric', month: 'short', year: 'numeric',
       });
       rowEl.appendChild(el('span', 'team-match__date', dateStr));

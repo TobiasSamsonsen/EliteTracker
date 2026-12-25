@@ -204,7 +204,7 @@ const bestName = (data, id) => {
 };
 /* A text with its own wording when the worst come first (`<key>.worst`). */
 const bestText = (f, key, vars) => t(f.order === 'worst' ? `${key}.worst` : key, vars);
-const bestDate = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short', year: 'numeric' });
+const bestDate = (iso) => dateText(new Date(`${iso}T12:00:00Z`), { day: 'numeric', month: 'short', year: 'numeric' });
 const BEST_CHEVRON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 
 function bestPill(m, size = '') {
@@ -373,7 +373,7 @@ function bestBar(data, f, set) {
 
 function bestTeam(data, id, away, cls) {
   const name = bestName(data, id);
-  const side = el('span', `${cls} ${cls}--${away ? 'away' : 'home'}`);
+  const side = el('span', `${cls} ${cls}${away ? '--away' : '--home'}`);
   const crest = teamLogo(id, name, true);
   const label = el('span', `${cls}-name`, name);
   side.append(...(away ? [crest, label] : [label, crest]).filter(Boolean));

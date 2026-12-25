@@ -807,14 +807,6 @@ function reviewSvgIcon(name, size = 18) {
   return span;
 }
 
-function reviewEnsureCss() {
-  if (document.querySelector('link[rel="stylesheet"][href="/styles/review.css"]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = '/styles/review.css';
-  document.head.appendChild(link);
-}
-
 function reviewSfx(kind, durMs = 1200) {
   if (!reviewSoundOn) return;
   try {
@@ -1252,7 +1244,6 @@ function reviewBuildClubMountainSvg(club, accent, activeIdx = null, animateLines
 }
 
 function renderReview(report, body) {
-  reviewEnsureCss();
   reviewStop();
 
   const lang = typeof currentLang !== 'undefined' ? currentLang : 'no';

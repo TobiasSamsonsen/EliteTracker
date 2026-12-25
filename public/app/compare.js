@@ -1192,7 +1192,7 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all'
     line.setAttribute('x2', px);
     line.style.opacity = '1';
     const refPoint = pa || pb;
-    const when = new Date(pointTime(refPoint)).toLocaleDateString(localeDate(), { month: 'short', year: 'numeric' });
+    const when = dateText(new Date(pointTime(refPoint)), { month: 'short', year: 'numeric' });
     const parts = [];
     if (pa) parts.push(`<b>${esc(labelA)}</b> ${Math.round(pa[1])}`);
     if (pb) parts.push(`<b>${esc(labelB)}</b> ${Math.round(pb[1])}`);

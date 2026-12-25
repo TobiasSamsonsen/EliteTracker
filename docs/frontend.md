@@ -5,7 +5,7 @@ Scripts load with `<script defer>`.
 
 | File | What |
 |---|---|
-| `index.html` + `app.js` + `app/*.js` + `i18n.js` + `i18n/*.js` + `styles/*.css` | the site; `app/*.js` holds classic `<script defer>` modules split out of `app.js` (`explore-{races,referees-data,referees,luck,runin,playoff,mountain}.js` and `model-accuracy.js` load lazily on demand via `loadScript`/`loadScriptsInOrder`); `i18n/en.js` and `i18n/no.js` hold the language tables (only the active language is preloaded and fetched at boot; the other loads on demand on switch); `styles/*.css` holds the stylesheets in cascade order |
+| `index.html` + `app.js` + `app/*.js` + `i18n.js` + `i18n/*.js` + `styles/*.css` | the site; `app/*.js` holds classic `<script defer>` modules split out of `app.js` (the core ones on every page, the rest when their view opens: `VIEW_CODE` in `index.html`'s head says which, `needCode`/`withCode` in `i18n.js` load them, and `warmViews` brings the other views' while the page is idle); `i18n/en.js` and `i18n/no.js` hold the words every page uses and `-club`, `-tools`, `-review` and `-predict` beside them those of some views (`WORDS`; only the active language is fetched, the other on a switch); `styles/*.css` holds the stylesheets in cascade order |
 | `model.html` + `model.js` | the model page (`/model.html`) |
 | `elo-curve.js` | the model's price curve (`expectedScore`, `eloOdds`: `model/probabilities.py` in JavaScript), shared by the model page and the Predict game's slider; loaded before `model.js`, required by the node tests |
 | `predict.js`, `predict.css` | the prediction game, the Predict view of `index.html` (`?view=predict`; `/predict/` is its route page, written by `pages.py`). `app.js` fetches them, with `elo-curve.js` and the three files below, the first time the view opens (`loadPredict`) ([predict.md](predict.md)) |
@@ -528,7 +528,7 @@ builder and error mapping are unit-tested; the sign-in itself needs the live OAu
   thirds left the place a wide empty column and pressed the points against their hairline); from 380px down the invite's question is set narrower to keep to one line.
   At 390px the cards are 95 to 163px tall (the invite 252px).
   The whole card opens the game. `app.js` loads the game's first four scripts through the shared
-  `predictScript` (once each, so opening the game later does not run them twice), reads `meta/rounds`,
+  `loadScript` (once each, so opening the game later does not run them twice), reads `meta/rounds`,
   `stats/{uid}`, your entry for the next round and (with a scored round this season)
   `boards/season_{season}_{league}`, and keeps the answer for ten minutes in the tab's session storage under
   the player's id (saving a pick clears it). A browser without a session fetches nothing.

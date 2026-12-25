@@ -24,11 +24,6 @@
   const watched = new WeakSet();
   let frame = 0;
 
-  function keyOf(group, groups) {
-    const base = `${group.className}|${group.getAttribute('aria-label') || ''}`;
-    return `${base}|${groups.filter((other) => `${other.className}|${other.getAttribute('aria-label') || ''}` === base).indexOf(group)}`;
-  }
-
   function thumbOf(group) {
     let thumb = [...group.children].find((child) => child.matches('.switch__thumb, .mobilebar__thumb'));
     if (!thumb) {
@@ -46,12 +41,16 @@
     return thumb;
   }
 
+  /* Everything is read before anything is written, so a frame lays the page out once however many groups it has. */
   function slide() {
     frame = 0;
-    const groups = [...document.querySelectorAll(GROUPS)];
-    for (const group of groups) {
+    const seen = new Map(); // how many groups of a kind so far, for their keys
+    const shown = [];
+    for (const group of document.querySelectorAll(GROUPS)) {
       const thumb = thumbOf(group);
-      const key = keyOf(group, groups);
+      const base = `${group.className}|${group.getAttribute('aria-label') || ''}`;
+      const order = seen.get(base) || 0;
+      seen.set(base, order + 1);
       const target = [...group.querySelectorAll('[aria-pressed="true"]')].find((button) => !button.hidden);
       // Only on a change: this file watches the hidden attribute too.
       if (!target) {
@@ -59,61 +58,69 @@
         placed.delete(thumb);
         continue;
       }
+      const fit = !thumb.classList.contains('mobilebar__thumb');
+      if (!fit && thumb.hidden) thumb.hidden = false; // its own width is read below
+      shown.push({ group, thumb, target, fit, key: `${base}|${order}` });
+    }
+    for (const item of shown) {
+      const { group, thumb, target, fit } = item;
       const box = target.getBoundingClientRect();
-      if (!box.width) {
-        placed.delete(thumb); // not on screen: a closed menu, the strip on a phone
+      if (!box.width) continue; // not on screen: a closed menu, the strip on a phone
+      const rect = group.getBoundingClientRect();
+      item.width = fit ? box.width : thumb.offsetWidth;
+      item.height = box.height;
+      // The pill lives inside the group, so in a group that scrolls (the club strip on a
+      // phone) its place is the button's place in the scrolled content, not on screen.
+      item.x = box.left - rect.left - group.clientLeft + group.scrollLeft + (box.width - item.width) / 2;
+      item.y = box.top - rect.top - group.clientTop;
+    }
+    const now = performance.now();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const started = [];
+    for (const { group, thumb, target, fit, key, x, y, width, height } of shown) {
+      if (width == null) {
+        placed.delete(thumb);
         continue;
       }
       if (thumb.hidden) thumb.hidden = false;
-      const fit = !thumb.classList.contains('mobilebar__thumb');
-      const underline = group.matches(UNDERLINE);
-      const rect = group.getBoundingClientRect();
-      const width = fit ? box.width : thumb.offsetWidth;
-      // The pill lives inside the group, so in a group that scrolls (the club strip on a
-      // phone) its place is the button's place in the scrolled content, not on screen.
-      const x = box.left - rect.left - group.clientLeft + group.scrollLeft + (box.width - width) / 2;
-      const y = box.top - rect.top - group.clientTop;
       const last = placed.get(thumb);
       if (last && last.target === target && Math.abs(last.x - x) < 0.5 && Math.abs(last.width - width) < 0.5
-        && Math.abs(last.y - y) < 0.5 && Math.abs(last.height - box.height) < 0.5) continue;
-      const now = performance.now();
+        && Math.abs(last.y - y) < 0.5 && Math.abs(last.height - height) < 0.5) continue;
+      const underline = group.matches(UNDERLINE);
       const fitTo = () => {
-        if (underline) {
-          thumb.style.top = '';
-          thumb.style.height = '';
-        } else {
-          thumb.style.top = `${y}px`;
-          thumb.style.height = `${box.height}px`;
-        }
+        thumb.style.top = underline ? '' : `${y}px`;
+        thumb.style.height = underline ? '' : `${height}px`;
       };
+      const before = lastByKey.get(key);
+      lastByKey.set(key, { x, width });
       if (last && last.target === target && now < last.until) {
         if (fit) {
           thumb.style.width = `${width}px`;
           fitTo();
         }
         thumb.style.transform = `translateX(${x}px)`;
-        placed.set(thumb, { ...last, x, y, width, height: box.height });
-        lastByKey.set(key, { x, width });
+        placed.set(thumb, { ...last, x, y, width, height });
         continue;
       }
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      const from = !reduced && (last ? (last.target !== target ? last : null) : lastByKey.get(key));
-      const moves = from != null && from !== false && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
+      const from = !reduced && (last ? (last.target !== target ? last : null) : before);
+      const moves = Boolean(from) && (Math.abs(from.x - x) >= 0.5 || Math.abs(from.width - width) >= 0.5);
       thumb.style.transition = 'none';
       if (fit) {
         thumb.style.width = `${moves ? from.width : width}px`;
         fitTo();
       }
       thumb.style.transform = `translateX(${moves ? from.x : x}px)`;
-      void thumb.offsetWidth;
-      thumb.style.transition = '';
-      if (moves) {
+      started.push(() => {
+        thumb.style.transition = '';
+        if (!moves) return;
         thumb.style.transform = `translateX(${x}px)`;
         if (fit) thumb.style.width = `${width}px`;
-      }
-      placed.set(thumb, { target, x, y, width, height: box.height, until: moves ? now + SLIDE_MS : 0 });
-      lastByKey.set(key, { x, width });
+      });
+      placed.set(thumb, { target, x, y, width, height, until: moves ? now + SLIDE_MS : 0 });
     }
+    // Each pill's starting place takes hold with no transition before its slide begins.
+    if (started.length) void document.body.offsetWidth;
+    for (const start of started) start();
   }
 
   function schedule() {

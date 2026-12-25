@@ -57,13 +57,17 @@ async function main() {
   // Subresources are not loaded by default; run the app's own scripts as
   // inline classic scripts so their top-level bindings are shared with eval.
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  // What the opening page and a club's page bring themselves (index.html's VIEW_CODE) goes in before app.js, marked as loaded.
+  const lazy = JSON.parse(ev(`JSON.stringify([...VIEW_CODE.overview, ...VIEW_CODE.team].map((name) => name.startsWith('words:') ? WORDS.no[name.slice(6)] : name))`));
   const scriptFiles = [
     'i18n/no.js',
     ...[...indexHtml.matchAll(/<script\s+src="\/([^"]+)"\s+defer><\/script>/g)]
       .map((m) => m[1])
       .filter((file) => file !== 'thumbs.js'),
   ];
+  scriptFiles.splice(-1, 0, ...lazy.map((name) => name.slice(1)));
   for (const file of scriptFiles) { // index.html's order
+    if (file === 'app.js') ev(`for (const name of ${JSON.stringify(['/i18n/no.js', ...lazy])}) { codeRun.add(name); loadedScripts.set(name, Promise.resolve()); }`);
     const script = w.document.createElement('script');
     script.textContent = fs.readFileSync(path.join(ROOT, file), 'utf8');
     w.document.head.appendChild(script);
@@ -73,13 +77,14 @@ async function main() {
     if (ev("!!(state && state.reports && state.careers && !document.getElementById('content').hidden)")) break;
     await sleep(50);
   }
+  await ev('attachCareers(loadCareers())'); // the clubs' whole histories, which a real page brings when idle
   check('boot: reports + careers loaded',
     ev("!!(state && state.reports && state.careers && state.reports[state.league])"));
 
   const pick = JSON.parse(ev(`(() => {
     const slug = state.reports[state.league].league.slug;
     const t = state.careers.teams
-      .filter((t) => t.seasons[t.seasons.length - 1].league === slug)
+      .filter((t) => t.seasons.at(-1)?.league === slug)
       .sort((a, b) => b.seasons.length - a.seasons.length)[0];
     return JSON.stringify({ id: t.team_id, name: t.team, seasons: t.seasons.length });
   })()`));
@@ -88,7 +93,7 @@ async function main() {
 
   // The season section is on the club page's History tab (the team view's
   // tabs came after this test).
-  ev(`state.teamTab = 'history'; openTeamView(${pick.id}, ${JSON.stringify(pick.name)}, { push: false })`);
+  ev(`state.teamTab = 'history'; openTeamView(${JSON.stringify(pick.id)}, ${JSON.stringify(pick.name)}, { push: false })`);
   await sleep(300);
 
   check('season section rendered', ev("!!document.querySelector('#team-content .team-seasons')"));
@@ -277,7 +282,7 @@ async function main() {
 
   // --- stale season from another club falls back --------------------
   ev(`state.activeSeasonShape = { season: 1999, league: 'eliteserien' };
-      openTeamView(${pick.id}, ${JSON.stringify(pick.name)}, { push: false })`);
+      openTeamView(${JSON.stringify(pick.id)}, ${JSON.stringify(pick.name)}, { push: false })`);
   await sleep(400);
   const fallback = JSON.parse(ev(`(() => {
     const box = document.getElementById('team-shape-container');

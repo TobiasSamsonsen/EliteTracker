@@ -847,7 +847,7 @@ function isoWeek(dateStr) {
 
 function formatDate(iso) {
   const date = new Date(`${iso}T12:00:00Z`);
-  return date.toLocaleDateString(localeDate(), { weekday: 'short', day: 'numeric', month: 'short' });
+  return dateText(date, { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
 /* The rewind status's date: in full on a wide screen; on a phone without the
@@ -857,7 +857,7 @@ function whenDate(iso) {
 }
 
 function longDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), {
+  return dateText(new Date(`${iso}T12:00:00Z`), {
     weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
   });
 }

@@ -21,7 +21,7 @@ html.review-fullscreen-open body {
   --review-cyan: #22d3ee;
   --review-violet: #a855f7;
   color: var(--review-ink);
-  font-family: 'Archivo', system-ui, -apple-system, sans-serif;
+  font-family: 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, -apple-system, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
@@ -164,7 +164,7 @@ html.review-fullscreen-open body {
   border: 1px solid var(--review-border);
   background: rgb(255 255 255 / 0.07);
   color: var(--review-ink);
-  font: 700 0.85rem/1 'Archivo', system-ui, sans-serif;
+  font: 700 0.85rem/1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
   backdrop-filter: blur(8px);
   transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
@@ -763,7 +763,7 @@ html.review-fullscreen-open body {
   border: 1px solid var(--review-border);
   background: rgb(255 255 255 / 0.08);
   color: var(--review-ink);
-  font: 700 0.72rem/1 'Archivo', system-ui, sans-serif;
+  font: 700 0.72rem/1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
 }
 
@@ -1234,7 +1234,7 @@ html.review-fullscreen-open body {
   border: 1px solid rgb(255 255 255 / 0.18);
   background: rgb(255 255 255 / 0.08);
   color: var(--review-ink);
-  font: 700 0.78rem/1 'Archivo', system-ui, sans-serif;
+  font: 700 0.78rem/1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
   backdrop-filter: blur(8px);
   transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
@@ -1398,7 +1398,7 @@ html.review-fullscreen-open body {
   border: 1px solid var(--review-border);
   background: var(--review-card);
   color: #ffffff;
-  font: 700 0.94rem/1.2 'Archivo', system-ui, sans-serif;
+  font: 700 0.94rem/1.2 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   text-align: left;
   cursor: pointer;
   backdrop-filter: blur(10px);
@@ -2231,7 +2231,7 @@ html.review-fullscreen-open body {
   border: 1px solid var(--review-border);
   background: rgb(255 255 255 / 0.06);
   color: var(--review-muted);
-  font: 700 0.78rem/1.1 'Archivo', system-ui, sans-serif;
+  font: 700 0.78rem/1.1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
 }
 
@@ -2333,7 +2333,7 @@ html.review-fullscreen-open body {
   border: 1px solid var(--review-border);
   background: rgb(255 255 255 / 0.06);
   color: var(--review-ink);
-  font: 700 0.74rem/1 'Archivo', system-ui, sans-serif;
+  font: 700 0.74rem/1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
 }
 
@@ -2360,7 +2360,7 @@ html.review-fullscreen-open body {
   border: 0;
   background: var(--review-accent);
   color: var(--review-on-accent);
-  font: 800 0.88rem/1 'Archivo', system-ui, sans-serif;
+  font: 800 0.88rem/1 'Archivo', 'Archivo Arial', 'Archivo Roboto', system-ui, sans-serif;
   cursor: pointer;
 }
 
