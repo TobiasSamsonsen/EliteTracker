@@ -833,6 +833,17 @@ function renderRace(report) {
   if (hero.note) box.appendChild(el('p', 'race__note', hero.note));
 }
 
+function holdRace(report) {
+  const race = $('#hero-race');
+  if (!race.offsetHeight) return;
+  const hold = `${state.league}|${report.league.season}|${state.activeView}|${currentLang}|${window.innerWidth}`;
+  if (race.dataset.hold !== hold) {
+    race.dataset.hold = hold;
+    race.style.minHeight = '';
+  }
+  race.style.minHeight = `${race.offsetHeight}px`;
+}
+
 function renderHero(report) {
   const model = report.model;
 
@@ -934,16 +945,9 @@ function renderHero(report) {
   // Scrubbing the rewind slider redraws the race for every date. More clubs
   // may take more room, but fewer never give it back, so the slider below
   // does not bob up and down under the thumb. The hold starts over with the
-  // league, season, view, language or width.
-  const race = $('#hero-race');
-  if (race.offsetHeight) {
-    const hold = `${state.league}|${report.league.season}|${state.activeView}|${currentLang}|${window.innerWidth}`;
-    if (race.dataset.hold !== hold) {
-      race.dataset.hold = hold;
-      race.style.minHeight = '';
-    }
-    race.style.minHeight = `${race.offsetHeight}px`;
-  }
+  // league, season, view, language or width. Measuring lays the page out, so a page that is not rewound does it with the frame's own layout.
+  if (state.asof) holdRace(report);
+  else requestAnimationFrame(() => holdRace(report));
 
 }
 
