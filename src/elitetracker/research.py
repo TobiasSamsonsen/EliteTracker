@@ -6,6 +6,7 @@ pulls a candidate model would need (closing odds, fotmob xG).
     python -m elitetracker.research referees --seasons 2020-2026  # fotmob referees, cards, fouls -> data/referees.json (manual backfill)
     python -m elitetracker.research xg-obos                  # sofascore xG for OBOS-ligaen (2023+)
     python -m elitetracker.research run --score-from 2019    # Elo, the shipped blend and the market, paired
+    python -m elitetracker.research norsk-tipping-odds --seasons 2023-2026  # past Norsk Tipping odds (manual backfill)
     python -m elitetracker.research norsk-tipping            # the model against Norsk Tipping's logged odds
     python -m elitetracker.research market-values --season 2027 [--dry-run]  # Transfermarkt squad values
 
@@ -30,7 +31,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, prediction_shifts, red_table,
     seed_ratings, shot_table, threat_table,
 )
-from elitetracker.sources import pitchapi
+from elitetracker.sources import fotmob, pitchapi
 from elitetracker.sources.fotmob import (
     REFEREES_PATH, SHOTS_PATH, FetchError, fetch_match_referee, fetch_match_shots, fetch_match_xg,
     load_referees, load_shots, load_xg, save_referees, save_shots, save_xg,
@@ -462,6 +463,63 @@ def market_comparison(score_from: int) -> int:
     return 0
 
 
+ODDS_MISSES = 10  # answers in a row without odds: fotmob has none of the matches before them either
+
+
+def backfill_match_odds(matches: list, path: Path, *, delay: float = 4.0, limit: int | None = None,
+                        fetch=None) -> int:
+    """Norsk Tipping's odds of past matches into `odds_norsktipping.json`, newest first. By the scraping
+    rules (docs/data.md): one request at a time, `delay` to twice that between them, the file saved after
+    every match, a stop at the first refusal or other bookmaker's odds. fotmob answers `{}` for matches it
+    has no odds of (2021 and mid-2022, checked December 2026), so ODDS_MISSES misses in a row end it too.
+    Safe to run again: stored matches are not asked for. Returns the matches added."""
+    import random
+
+    fetch = fetch or fotmob.fetch_match_odds
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    todo = sorted((m for m in matches if m.played and m.match_id not in data),
+                  key=lambda m: (m.date, m.match_id), reverse=True)[:limit]
+    print(f"{len(todo)} matches to ask for, {len(data)} stored", flush=True)
+    added = misses = 0
+    for index, match in enumerate(todo, 1):
+        if index > 1 and delay:
+            time.sleep(random.uniform(delay, 2 * delay))
+        prices, why = None, "no odds"
+        try:
+            answer = fetch(match.match_id)
+            if answer:
+                why = "not settled on our result"
+                prices = fotmob.parse_match_odds(answer, match.home_goals, match.away_goals)
+        except fotmob.OddsRefused as exc:
+            print(f"stopped at {match.match_id} ({match.date}): {exc}", flush=True)
+            break
+        except FetchError as exc:
+            why = str(exc)
+        if prices is None:
+            misses += 1
+            print(f"  {match.match_id} ({match.date}) left out: {why}", flush=True)
+            if misses == ODDS_MISSES:
+                print(f"stopped: {misses} matches in a row without odds", flush=True)
+                break
+            continue
+        misses = 0
+        data[match.match_id] = prices
+        fotmob.save_match_odds(data, path)
+        added += 1
+        if added % 25 == 0:
+            print(f"  {index}/{len(todo)}: {added} added, at {match.date}", flush=True)
+    print(f"done: {added} added, {len(data)} stored", flush=True)
+    return added
+
+
+def cmd_norsk_tipping_odds(args: argparse.Namespace) -> int:
+    """The manual, opt-in backfill; the refresh logs new matches on its own. Never in CI."""
+    first, last = (int(part) for part in args.seasons.split("-"))
+    backfill_match_odds([m for s in load_slices() if s.league == args.league and first <= s.season <= last
+                         for m in s.matches], benchmark.NORSK_TIPPING_PATH, delay=args.delay, limit=args.limit)
+    return 0
+
+
 def cmd_norsk_tipping(args: argparse.Namespace) -> int:
     """The model against Norsk Tipping's odds before kick-off (`odds_norsktipping.json`, logged by the
     refresh), per division, and the value test's bets at those prices. Twice: today's model replayed
@@ -796,6 +854,11 @@ def main(argv: list[str] | None = None) -> int:
     run = sub.add_parser("run"); run.add_argument("--score-from", type=int, default=2022); run.set_defaults(func=cmd_run)
     nt = sub.add_parser("norsk-tipping", help="the model against Norsk Tipping's logged odds")
     nt.add_argument("--score-from", type=int, default=BETTING_FROM); nt.set_defaults(func=cmd_norsk_tipping)
+    nto = sub.add_parser("norsk-tipping-odds", help="Norsk Tipping's odds of past matches (manual backfill)")
+    nto.add_argument("--seasons", default="2023-2026")
+    nto.add_argument("--league", default="eliteserien", choices=["eliteserien", "obosligaen"])
+    nto.add_argument("--delay", type=float, default=4.0); nto.add_argument("--limit", type=int)
+    nto.set_defaults(func=cmd_norsk_tipping_odds)
     values = sub.add_parser("market-values"); values.add_argument("--season", required=True, help="YYYY or YYYY-YYYY")
     values.add_argument("--dry-run", action="store_true"); values.set_defaults(func=cmd_market_values)
     pa = sub.add_parser("pitchapi"); pa.add_argument("--seasons", default="2025-2026")

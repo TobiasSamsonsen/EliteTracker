@@ -928,6 +928,12 @@ def parse_match_odds(data: dict[str, Any], home_goals: int, away_goals: int) -> 
     return out if all(price > 1.0 for price in out) else None
 
 
+def save_match_odds(data: dict[str, list[float]], path: Path) -> None:
+    temp = path.with_suffix(".json.tmp")
+    temp.write_text(json.dumps(data, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
+    os.replace(temp, path)
+
+
 def update_match_odds(matches: list, path: Path, *, now: datetime | None = None, fetch=None,
                       delay: float = 1.0) -> int:
     """Norsk Tipping's odds before kick-off for each newly played match (`odds_norsktipping.json`:
@@ -962,7 +968,5 @@ def update_match_odds(matches: list, path: Path, *, now: datetime | None = None,
         data[match.match_id] = prices
         added += 1
     if added:
-        temp = path.with_suffix(".json.tmp")
-        temp.write_text(json.dumps(data, indent=0, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
-        os.replace(temp, path)
+        save_match_odds(data, path)
     return added

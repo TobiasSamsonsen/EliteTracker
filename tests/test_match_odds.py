@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from elitetracker import research
 from elitetracker.sources import fotmob
 
 NOW = datetime(2027, 4, 4, 18, 0, tzinfo=timezone.utc)
@@ -96,3 +97,38 @@ def test_a_refusal_is_told_apart_from_other_errors(monkeypatch, code):
     monkeypatch.setattr(fotmob, "_download", refuse)
     with pytest.raises(fotmob.OddsRefused):
         fotmob.fetch_match_odds("1")
+
+
+def test_the_backfill_goes_newest_first_and_saves_after_every_match(tmp_path):
+    path, asked = tmp_path / "odds.json", []
+    path.write_text(json.dumps({"3": [2.0, 3.5, 3.5]}), encoding="utf-8")
+    rows = [match(str(n), kickoff=f"2025-04-0{n}T15:00:00Z") for n in range(1, 6)]
+
+    def fetch(match_id):
+        stored = set(json.loads(path.read_text(encoding="utf-8")))
+        assert stored == {"3", *asked} - {"4"}
+        asked.append(match_id)
+        return {} if match_id == "4" else answer()
+
+    assert research.backfill_match_odds(rows, path, delay=0, fetch=fetch) == 3
+    assert asked == ["5", "4", "2", "1"]
+
+
+def test_the_backfill_stops_where_the_odds_end_or_at_a_refusal(tmp_path):
+    path, asked = tmp_path / "odds.json", []
+    rows = [match(str(n)) for n in range(100, 150)]
+
+    def empty(match_id):
+        asked.append(match_id)
+        return {}
+
+    assert research.backfill_match_odds(rows, path, delay=0, fetch=empty) == 0
+    assert len(asked) == research.ODDS_MISSES and not path.exists()
+    asked.clear()
+
+    def refuse(match_id):
+        asked.append(match_id)
+        raise fotmob.OddsRefused("HTTP 403")
+
+    assert research.backfill_match_odds(rows, path, delay=0, fetch=refuse) == 0
+    assert asked == ["149"]

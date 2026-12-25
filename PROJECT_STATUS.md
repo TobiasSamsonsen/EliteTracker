@@ -1121,18 +1121,32 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
-**Past Norsk Tipping odds (planned 2026-12-24, not started):** the refresh logs them for new matches only (see "Norsk
-Tipping's odds logged after every match"). FotMob still has the odds of at least some older matches, so the real prices
-can replace the fitted ones in the betting tests now instead of after several seasons.
-- [ ] 1. A manual, opt-in command, `research norsk-tipping-odds --seasons 2021-2026`, never in CI: `fotmob.fetch_match_odds`
-      for each played match not in `data/odds_norsktipping.json`, one request at a time, a jittered 4-8 s apart, saved
-      after every match, a stop at the first 401, 403 or 429 (docs/data.md, "Scraping rules"). Eliteserien 2021-2026 is
-      about 1,320 matches, 2-2.5 hours. Look at a few 2021 matches first: how far back FotMob has them is not known.
-- [ ] 2. Read it back: `research norsk-tipping`, and the rules of `nt_strategy.py` at real prices, by season, with the
-      past-only refits beside the shipped model. The 6 % edge was picked on fitted prices of the same seasons, so 2027's
-      logged odds stay the real test.
-- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches) only if step 2 is worth following up: there is no closing
-      line for it, so Norsk Tipping's odds would be its first full market benchmark.
+**Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
+`data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
+from November 2022 back, so that is all there is. The margins are steady (mean 6.9 %, 6.2-7.6 %), none of the 119 stored by hand
+changed, and the fair chances are within 2 points of the closing line on average.
+- [x] 1. The command, and the fetch.
+- [x] 2. Read back. **Accuracy:** today's model replayed against Norsk Tipping on all 955: log loss 0.9513 against 0.9508
+      (+0.0005, t +0.12): level. **The odds as published** (26 November on, 24 matches): 0.7997 against 0.7297 (t +3.95),
+      Norsk Tipping clearly better. Not a logging fault: the replay on the same 24 gives 0.7843 (t +3.25), and the gap is spread
+      over the last three rounds. About 1 % of the 24-match windows since 2023 are this bad. Worth a look at late-season
+      information if it repeats in 2027.
+      **The betting rules at the real prices** (891 matches with a closing price too, 2023-2026, flat units):
+
+      | rule | bets | real prices | t | fitted prices | 2023 / 24 / 25 / 26, real |
+      |---|---|---|---|---|---|
+      | edge 6 % or more (shipped) | 364 | +14.7 % | +1.49 | +15.7 % | +29.6 / +9.2 / +8.8 / +6.0 |
+      | 6-15 % | 243 | -4.8 % | -0.45 | -12.9 % | +0.0 / -9.7 / -4.1 / +2.2 |
+      | 15 % or more | 143 | +36.8 % | +2.03 | +45.3 % | +23.6 / +20.2 / +6.9 / +1.9 |
+      | 10 % or more | 241 | +21.7 % | +1.69 | +28.6 % | +21.1 / +24.1 / +6.3 / +1.0 |
+
+      The fitted prices were a fair stand-in, a little kind to the larger edges. The 6 % rule's profit all comes from the edges
+      of 15 % or more, and it falls every year (2023 is more than half of it). On all 955 matches, the last 64 of 2026
+      included, the shipped rule has 357 bets at +16.1 % flat. The rule was picked on these seasons and the model's
+      constants are fitted on them, so 2027's logged odds stay the real test. No rule changed. The past-only refits
+      beside the shipped model were not run.
+- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches): there is no closing line for it, so Norsk Tipping's odds would be
+      its first full market benchmark. Check a few matches of each season first: FotMob may have none.
 
 **Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
 each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
