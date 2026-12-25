@@ -1934,7 +1934,6 @@ const translationsEn = {
   'aria.gridCell': '{team}, {position}: {pct}',
   'hero.changeDivision': 'change division',
   'hero.changeSeason': 'change season',
-  'table.threshold': 'Expected {band} threshold: {points} pts',
   'grid.legend.hintTouch': 'Tap a square for decimals.',
   'grid.descOpen': 'Each club’s chance of every place, likeliest first. Press a place for what it takes.',
   'aria.odds': '{home} win {hw}, draw {d}, {away} win {aw}',

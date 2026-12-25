@@ -608,12 +608,6 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   .scroller { -webkit-overflow-scrolling: touch; scroll-behavior: auto; overscroll-behavior-x: contain; }
   #content > section { margin-block: 0; }
 
-  /* The divider row spans the whole scrolling table, so a label centred in it
-     sits off-screen. Size the label to the visible scrollport (cqi) and stick
-     it to the left edge, so it stays centred in view as the table scrolls. */
-  .scroller:has(> table.standings) { container-type: inline-size; }
-  table.standings .zone-divider__wrap { position: sticky; left: 0; width: 100cqi; }
-
   /* A tighter masthead on small screens. Theme and language are in the More
      sheet on a phone, so the settings button goes: the mark, the name and the
      division and season pill get the bar to themselves. */

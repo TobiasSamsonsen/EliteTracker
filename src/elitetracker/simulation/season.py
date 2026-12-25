@@ -492,8 +492,7 @@ def simulate_season(
     # (side 1) club finished there *given* that fixture came out that way (the
     # high-stakes swings; a fixture moves only its own two clubs' tallies, so
     # the other clubs take no cells); position_hist
-    # [position][points] gives the median points per finishing position, which
-    # the frontend states as a band's threshold.
+    # [position][points] gives the median points per finishing position.
     counts = np.zeros(count * count, dtype=np.int64)
     points_total = np.zeros(count, dtype=np.int64)
     goals_for_total = np.zeros(count, dtype=np.int64)

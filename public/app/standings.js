@@ -292,47 +292,6 @@ function renderStandings(report) {
     if (!topRiser || t.diff > topRiser.diff) topRiser = { team, diff: t.diff };
   }
 
-  const positionPoints = report.model.position_points || [];
-
-  // Threshold dividers only for position and xPTS sorts.
-  // They attach to visual position (1st, 6th, etc.) in the sorted output,
-  // not to the team's live table position.
-  const showDividers = state.sort.key === 'position' || state.sort.key === 'expected_points';
-
-  // Pre-calculate divider boundaries: after each band's threshold position.
-  // User wants thresholds one team further down:
-  // Good bands: divider after (thresholdPos + 1)
-  // Bad bands: divider after thresholdPos (since threshold was at band.first - 1, now band.first)
-  const dividerBoundaries = new Map(); // visual position (1-based) -> {zone, cut, label}
-  if (showDividers) {
-    for (const band of bands) {
-      const thresholdPos = thresholdPosition(band, count);
-      const cut = positionPoints[thresholdPos - 1];
-      if (cut !== undefined) {
-        const good = band.first < (count + 1) / 2;
-        const afterPos = good ? thresholdPos + 1 : thresholdPos;
-        if (afterPos >= 1 && afterPos < count) {
-          dividerBoundaries.set(afterPos, { band, cut, label: shortBandLabel(band, report) });
-        }
-      }
-    }
-  }
-
-// Build a divider row for a boundary
-function dividerRow(boundary) {
-      const tr = el('tr', 'zone-divider');
-      tr.style.setProperty('--band-color', bandColor(boundary.band, count));
-      const td = el('td');
-      td.colSpan = $('#standings thead tr').children.length;  // the full table width
-     // Format: "======== Expected CL Threshold: 67p ========"
-     const label = el('span', 'zone-divider__wrap');
-     label.appendChild(el('span', 'zone-divider__label',
-       t('table.threshold', { band: boundary.label, points: boundary.cut })));
-     td.appendChild(label);
-     tr.appendChild(td);
-     return tr;
-   }
-
   const sorted = sortedStandings(rows);
   const preseason = sorted.length > 0 && sorted.every((r) => r.played === 0);
   for (let visualIndex = 0; visualIndex < sorted.length; visualIndex++) {
@@ -340,7 +299,6 @@ function dividerRow(boundary) {
     // Before the first match the plain table has no order yet: no places, no bands.
     const unranked = preseason && state.sort.key === 'position';
     const displayPos = unranked ? null : preseason ? visualIndex + 1 : row.position;
-    const zone = unranked ? null : zoneFor(bands, displayPos);
     const tr = el('tr');
     if (typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id)) tr.classList.add('is-fav');
     const band = unranked ? null : bandFor(bands, displayPos);
@@ -520,13 +478,6 @@ function dividerRow(boundary) {
       tr.after(peekTr);
       fitSeasonBars(peekTr);
     });
-
-    // A boundary keyed N sits above the row shown N-th (the key is already
-    // shifted one place down, see dividerBoundaries), so the divider goes in
-    // before that row.
-    if (dividerBoundaries.has(visualIndex + 1)) {
-      body.appendChild(dividerRow(dividerBoundaries.get(visualIndex + 1)));
-    }
 
 body.appendChild(tr);
    }

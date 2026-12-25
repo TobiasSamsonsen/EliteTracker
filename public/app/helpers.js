@@ -152,28 +152,6 @@ function bandFor(bands, position) {
   );
 }
 
-/* The widest band covering `position`, or null for the mid-table stretch.
-   Complement to bandFor: where bandFor names the tightest block (the title sits
-   inside the CL slot), zoneFor names the whole region, so the table can draw
-   one divider where a zone starts instead of one per nested band. */
-function zoneFor(bands, position) {
-  const matches = bands.filter((band) => position >= band.first && position <= band.last);
-  if (!matches.length) return null;
-  return matches.reduce((best, band) =>
-    band.last - band.first > best.last - best.first ? band : best
-  );
-}
-
-/* The position whose median points set a band's threshold: the cut a club must
-   reach. A band worth reaching (title, qualification, promotion play-off) is
-   entered at its last place; a band worth avoiding (relegation) at its first.
-   Mirrors outcomeClass: good bands are reached from below, bad ones left
-   above. */
-function thresholdPosition(band, count) {
-  const good = band.first < (count + 1) / 2;
-  return good ? band.last : band.first;
-}
-
 /* A band's full name in the reader's language; the report carries English. */
 function bandName(band) {
   const key = `band.${band.label}`;
@@ -565,7 +543,7 @@ function isDerby(a, b) {
 if (typeof module !== 'undefined') {
   module.exports = {
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,
-    esc, bandFor, zoneFor, thresholdPosition, bandName, bandEdgeName, shortBandLabel,
+    esc, bandFor, bandName, bandEdgeName, shortBandLabel,
     clubSlug, pageKeyOf, historyDepth, goBackOr,
     refNiceStep, venueIcon, shareText, raceColour,
     clubAccent, matchKits,

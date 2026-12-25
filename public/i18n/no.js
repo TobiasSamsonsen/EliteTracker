@@ -1931,7 +1931,6 @@ const translationsNo = {
   'aria.gridCell': '{team}, {position}: {pct}',
   'hero.changeDivision': 'bytt divisjon',
   'hero.changeSeason': 'bytt sesong',
-  'table.threshold': 'Forventet grense for {band}: {points} p',
   'grid.legend.hintTouch': 'Trykk på en rute for desimaler.',
   'grid.descOpen': 'Hvert lags sjanse for hver plass, mest sannsynlig først. Trykk på en plass for å se hva som skal til.',
   'aria.odds': '{home} seier {hw}, uavgjort {d}, {away} seier {aw}',

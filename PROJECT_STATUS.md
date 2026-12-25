@@ -1655,6 +1655,10 @@ within 0.0001 across the tested ranges. No change warranted.
 
 ## 🎨 Threshold dividers in standings table
 
+**Removed 2026-12-25 (owner's call):** "Poengkravet" (`explore-points.js`) now says what a place takes, and says it
+better: the total that was enough in three simulated seasons of four, not the median. The zone is still the stripe at
+the left of each row. What follows is how the lines were.
+
 The standings table now shows clear zone-separator rows with the expected points
 threshold for each band (Champion, CL, EQ, Rel playoff, Relegation). Each
 divider sits **one team below the threshold position** so the gap reads as

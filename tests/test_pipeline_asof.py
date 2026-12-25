@@ -229,8 +229,7 @@ class TestRewind:
         assert first["table"] == second["table"]
 
     def test_position_points_are_exposed(self, tiny_league):
-        """The table turns the band thresholds into per-position expected points,
-        so the report must carry median points for every finishing position."""
+        """The report carries median points for every finishing position."""
         report = build(tiny_league)
         points = report["model"]["position_points"]
         assert len(points) == len(report["table"])

@@ -1441,8 +1441,6 @@ body[data-viz="mountain"] > footer { display: none; }
   table.standings th, table.standings td { padding-inline: 0.25rem; }
   #standings .sort-btn { padding-inline: 0.25rem; }
   .standings .rating-trend { margin-left: 0.125rem; font-size: 0.9375rem; }
-  /* A band's threshold line may wrap rather than run past the panel's edge. */
-  table.standings .zone-divider__wrap { white-space: normal; text-align: center; line-height: 1.25; }
   #standings .sort-btn { min-width: 0; }
   .standings th:first-child, .standings td:first-child { padding-left: 0.375rem; }
   .standings th:last-child, .standings td:last-child { padding-right: 0.5rem; }
@@ -1550,36 +1548,17 @@ body[data-viz="mountain"] > footer { display: none; }
 .standings .gd--up { color: var(--outcome-good-ink); }
 .standings .gd--down { color: var(--outcome-bad-ink); }
 
-/* Points lead through typography alone (no vertical stripe cutting across zone dividers). */
+/* Points lead through typography alone. */
 .standings td.pts { color: var(--ink); font-weight: 700; }
-
-/* Zone dividers: crisp 1.5px colored hairline in Current/Strength; quiet right-aligned threshold in Prediction. */
-#standings:is([data-view="current"], [data-view="strength"]) tr.zone-divider td { padding: 0; }
-#standings:is([data-view="current"], [data-view="strength"]) .zone-divider__label { display: none; }
-#standings:is([data-view="current"], [data-view="strength"]) .zone-divider__wrap::before,
-#standings:is([data-view="current"], [data-view="strength"]) .zone-divider__wrap::after { height: 1.5px; opacity: 0.55; }
-#standings[data-view="prediction"] tr.zone-divider td { padding: 0.25rem 0; }
-#standings[data-view="prediction"] .zone-divider__wrap { text-transform: none; letter-spacing: 0.01em; font-weight: 600; }
-#standings[data-view="prediction"] .zone-divider__label {
-  padding: 0 0.5rem;
-  border: 0;
-  border-radius: 0;
-  background: var(--panel);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-#standings[data-view="prediction"] .zone-divider__wrap::before { opacity: 0.45; }
-#standings[data-view="prediction"] .zone-divider__wrap::after { flex: 0 0 0.75rem; opacity: 0.45; }
 
 /* On a desktop the rows have room to breathe. */
 @media (min-width: 1024px) {
-  table.standings tbody tr:not(.zone-divider) td { padding-block: 0.625rem; }
+  table.standings tbody tr td { padding-block: 0.625rem; }
   .standings .team-logo { width: 20px; height: 20px; }
 }
 
 /* Quieter row lines: a rule is there to guide the eye, not to be the loudest thing on the row. */
-table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(in srgb, var(--rule) 55%, transparent); }
+table.standings tbody tr td { border-bottom-color: color-mix(in srgb, var(--rule) 55%, transparent); }
 
 /* The table on a phone: three column sets rather than columns dropped one
    width at a time, each fitting a 360px screen with no sideways scroll, the
@@ -1588,7 +1567,7 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
      Strength: #, club, rating with its trend, attack, defence.
      Prediction: #, club, xPts, fixture difficulty, how the season ends. */
 @media (max-width: 760px) {
-  #standings tbody tr:not(.zone-divider) > :is(td, th) { height: 44px; }
+  #standings tbody tr > :is(td, th) { height: 44px; }
   #standings[data-view="current"] .form:not([hidden]),
   #standings[data-view="strength"] .col--extra:not([hidden]) { display: table-cell; }
   /* Strength: each figure centred under its heading (the headings centre),
@@ -1615,9 +1594,8 @@ table.standings tbody tr:not(.zone-divider) td { border-bottom-color: color-mix(
    width. No lines between rows or zones -- the zone is the stripe at the
    left -- the goal difference in ink, and larger form chips with room
    between them, the latest underlined. A phone shows the last three. */
-#standings tbody tr:not(.zone-divider) td { border-bottom-color: transparent; }
+#standings tbody tr td { border-bottom-color: transparent; }
 #standings thead th { border-bottom-color: var(--rule); }
-#standings:is([data-view="current"], [data-view="strength"]) tr.zone-divider { display: none; }
 #standings[data-view="current"] .form__chips { gap: 5px; justify-content: center; }
 #standings[data-view="current"] .form__chip {
   position: relative;

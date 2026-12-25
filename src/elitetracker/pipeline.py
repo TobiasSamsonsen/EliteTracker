@@ -885,8 +885,8 @@ def build_report(
                            "from": lineup_model.MIN_MATCHES + 1}} if slug == "eliteserien" else {}),
             "matches_played": projection.matches_played,
             "matches_remaining": projection.matches_remaining,
-            # Median points per finishing position: the expected points threshold
-            # most clubs need to reach a band, shown on the table's separators.
+            # Median points per finishing position. Not shown on the site since the
+            # table's threshold lines went (December 2026): "Poengkravet" reads place_points.
             "position_points": projection.position_points,
             # The share of runs each finishing position (row) ended on each points total, the first
             # column `from` points: what a place takes. Only while there are matches left.
