@@ -28,8 +28,8 @@ from elitetracker.pages import front_block, with_block
 _STYLES = re.compile(r'(?:<link rel="stylesheet" href="/(?!assets/)[\w./-]+\.css">\s*)+')
 _SCRIPTS = re.compile(r'(?:<script src="/(?!assets/)[\w./-]+\.js" defer></script>\s*)+')
 _ADDRESS = re.compile(r'(?:href|src)="/([^"]+)"')
-# A page read just before a deploy may ask for a bundle the deploy took away: read the page again, once.
-_AGAIN = "if(!sessionStorage.assetRetry){sessionStorage.assetRetry=1;location.reload()}"
+# A page read just before a deploy may ask for a bundle the deploy took away: read the page again, once a minute at most.
+_AGAIN = "if(!(Date.now()-sessionStorage.assetRetry<6e4)){sessionStorage.assetRetry=Date.now();location.reload()}"
 
 
 def code_files(site: Path) -> list[Path]:
@@ -69,7 +69,7 @@ def bundle(site: Path) -> int:
         return made[names]
 
     def styles(match: re.Match[str]) -> str:
-        return f'<link rel="stylesheet" href="{address(tuple(_ADDRESS.findall(match[0])), "css")}">\n'
+        return f'<link rel="stylesheet" href="{address(tuple(_ADDRESS.findall(match[0])), "css")}" onerror="{_AGAIN}">\n'
 
     def scripts(match: re.Match[str]) -> str:
         return f'<script src="{address(tuple(_ADDRESS.findall(match[0])), "js")}" defer onerror="{_AGAIN}"></script>\n'

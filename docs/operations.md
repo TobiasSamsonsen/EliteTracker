@@ -219,7 +219,9 @@ written by the `build_site` run:
 
 After the build the deploy runs `python -m elitetracker.publish public` on its own checkout: the front page gets
 its table and matches in the HTML, esbuild minifies every script and stylesheet, and each page's stylesheets and
-deferred scripts become one file each under `/assets/`, named by content and cached for good. On a simulated slow
+deferred scripts become one file each under `/assets/`, named by content and cached for good. The pages themselves
+are never kept by a browser without asking (`firebase.json`; route pages had an hour until December 2026): they hold
+the odds, and name bundles that the next deploy takes away. On a simulated slow
 4G phone the front page's main content came at 2.4 s instead of 4.9 s, with 27 requests instead of 58
 (2026-12-25). Nothing of this happens locally; to try it, run it with `--yes` on a copy of `public/`.
 

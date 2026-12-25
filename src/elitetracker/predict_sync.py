@@ -74,11 +74,16 @@ def load_report_or_local(
         return load_report(str(local)), f"the odds come from {local} ({str(error)[:80]}): the live report.json could not be read"
 
 
+def plain_text(text: object) -> str:
+    """A stranger's text without the control characters a terminal would act on."""
+    return "".join(char if char.isprintable() or char == "\n" else " " for char in str(text))
+
+
 def print_feedback(store: Firestore) -> None:
     """The contact form's messages, newest first. For the owner's own terminal: never run it in CI, whose log is public."""
     messages = sorted((message for _, message in store.list("feedback")), key=lambda message: message["at"], reverse=True)
     for message in messages:
-        print(f"{message['at']:%Y-%m-%d %H:%M}  {message.get('page', '')}  {message.get('reply', '')}\n  {message['text']}\n")
+        print(f"{message['at']:%Y-%m-%d %H:%M}  {plain_text(message.get('page', ''))}  {plain_text(message.get('reply', ''))}\n  {plain_text(message['text'])}\n")
     print(f"{len(messages)} messages")
 
 
@@ -95,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--feedback", action="store_true", help="print the contact form's messages and stop")
     args = parser.parse_args(argv)
     if args.feedback:
+        sys.stdout.reconfigure(errors="replace")     # an emoji in a Windows pipe
         print_feedback(Firestore(args.project))
         return 0
 

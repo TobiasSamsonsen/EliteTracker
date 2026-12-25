@@ -5,7 +5,7 @@
     "rewrites": [{ "source": "/kamp/**", "destination": "/index.html" }],
     "headers": [
       {
-        "source": "/",
+        "regex": "^/(.*/)?$",
         "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
       },
       {

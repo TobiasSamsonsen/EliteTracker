@@ -731,3 +731,9 @@ def test_a_table_pick_in_the_sites_ids_is_scored(tmp_path):
                        season=SEASON, report={}, data_dir=data, purge=False)
     assert summary["tables"] == [key]
     assert store.docs["stats/u1"]["tables"][key]["accuracy"] > store.docs["stats/u2"]["tables"][key]["accuracy"]
+
+
+def test_a_message_cannot_steer_the_owners_terminal():
+    from elitetracker.predict_sync import plain_text
+
+    assert plain_text("Hei\x1b[2J på deg\r\nBodø 🙂\u202e") == "Hei [2J på deg \nBodø 🙂 "

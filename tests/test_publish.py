@@ -52,7 +52,12 @@ def test_it_will_not_rewrite_a_working_copy(tmp_path, monkeypatch):
 
 def test_hosting_keeps_the_bundles_for_good_and_the_deploy_makes_them():
     headers = json.loads((ROOT / "firebase.json").read_text(encoding="utf-8"))["hosting"]["headers"]
-    sources = [rule["source"] for rule in headers]
+    sources = [rule.get("source") for rule in headers]
+    # A route page holds odds and names its bundles: a browser must ask for it again, as for the front page.
+    pages = next(rule for rule in headers if "regex" in rule)
+    assert pages["headers"][0]["value"] == "no-cache"
+    assert all(re.search(pages["regex"], path) for path in ("/", "/tabell/", "/kamp/2026/2qb3ksxh/"))
+    assert not any(re.search(pages["regex"], path) for path in ("/assets/ab12.js", "/logos/viking.webp", "/og/forside.jpg"))
     # The last rule that matches wins, so the bundles come after the general one for scripts.
     assert sources.index("/assets/**") > sources.index("**/*.@(html|js|css)")
     assert "immutable" in headers[sources.index("/assets/**")]["headers"][0]["value"]

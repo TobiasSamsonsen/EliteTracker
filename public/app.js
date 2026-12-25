@@ -1660,7 +1660,8 @@ function wire() {
 
   document.addEventListener('keydown', (event) => {
     const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
-    if ((event.key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))) {
+    const key = event.key?.toLowerCase();      // none when the browser fills a field in
+    if ((key === '/' && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) || (key === 'k' && (event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey)) {
       event.preventDefault();
       if (!searchOpen()) openSearch();
       return;

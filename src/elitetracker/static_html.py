@@ -5,10 +5,10 @@ Two uses of the same pieces:
 - **Under the app.** A club, table or match page arrives with its table, odds and links already
   in it, so a reader (and a crawler) has something before the scripts have run. The app hides the
   block on its first draw (`.static`, styles/static.css).
-- **Pages of their own** (`page()`): the fixture lists, the rounds and the track record. The app
+- **Pages of their own**: the fixture lists, the rounds and the track record. The app
   draws nothing there but its own header; the block is the page (the view `page` in app.js).
 
-Every text is Norwegian with its English beside it in `data-en`; `localiseStatic` (helpers.js)
+Every text is Norwegian with its English beside it in `data-en`; `applyTranslations` (i18n.js)
 swaps them for a reader in English. Numbers take a decimal point in both.
 """
 
@@ -422,8 +422,8 @@ def track_record_page(record: dict[str, Any]) -> dict[str, Any]:
     how = "".join(f"<p>{bi(no, en)}</p>" for no, en in (
         ("Hver kamp er regnet ut med dagens modell, bare med det som var kjent før avspark. Men innstillingene i modellen er valgt på de samme sesongene, så tallene bakover er trolig litt penere enn de ville vært den gangen.",
          "Every match is worked out with today's model, from only what was known before kick-off. But the model's settings were chosen on the same seasons, so the past figures are probably a little better than they would have been at the time."),
-        ("Bookmakernes margin er tatt ut av oddsen før den sammenlignes. Sluttoddsen er Pinnacles i de fleste kampene, ellers et snitt av markedet, og er satt rett før avspark. Norsk Tippings odds er de siste før avspark.",
-         "The bookmakers' margin is taken out of the odds before they are compared. The closing odds are Pinnacle's in most matches, otherwise a market average, and are set just before kick-off. Norsk Tipping's odds are the last before kick-off."),
+        ("Bookmakernes margin er tatt ut av oddsen før den sammenlignes. Sluttoddsen er den siste før avspark: Pinnacles til og med oktober 2025, og et snitt av markedet etter det. Norsk Tippings odds er de siste før avspark.",
+         "The bookmakers' margin is taken out of the odds before they are compared. The closing odds are the last before kick-off: Pinnacle's through October 2025, and a market average after that. Norsk Tipping's odds are the last before kick-off."),
         ("Å være like god som sluttoddsen er ikke det samme som å tjene penger på å spille. Dette er ikke spilleråd.",
          "Being as good as the closing odds is not the same as making money by betting. This is not betting advice."),
     ))
@@ -539,7 +539,7 @@ def match_block(match: dict[str, Any], body: dict[str, Any], heading: str, lead:
     for row in (home, away):
         if row:
             name = short_name(row["team"])
-            note = (f"{row['position']}. plass, {row['points']} p", f"{row['position']}. place, {row['points']} pts") if row.get("played") else None
+            note = (f"{row['position']}. plass, {row['points']} p", f"no. {row['position']}, {row['points']} pts") if row.get("played") else None
             tiles.append((name, name, f"{row['rating']:.0f}<small>{bi('Elo' + (', ' + note[0] if note else ''), 'Elo' + (', ' + note[1] if note else ''))}</small>"))
     likely = (match.get("scorelines") or [])[:1]
     if likely:
