@@ -3511,6 +3511,38 @@ test('a club is answered with its own race and the points it is likely to end on
   assert.equal(answersMod.clubAnswer(gone, report).main, 'Going down.');   // never "relegation secured"
 });
 
+test('a redraw puts sideways rows, the page and the pressed control back where they were', () => {
+  const { holdRows, holdPlace, holdSpot } = helpers;
+  const row = (name, left) => ({ classList: [name], scrollLeft: left, scrollTo({ left: to }) { this.scrollLeft = to; } });
+  const rootOf = (rows) => ({
+    rows, style: { minHeight: '' }, offsetHeight: 900,
+    querySelectorAll() { return this.rows; },
+    getElementsByClassName(name) { return this.rows.filter((r) => r.classList[0] === name); },
+  });
+  const root = rootOf([row('bar', 0), row('bar', 120), row('strip', 40)]);
+  const back = holdRows(root);
+  root.rows = [row('bar', 0), row('bar', 0)];               // built anew, and one row is gone
+  back();
+  assert.deepEqual(root.rows.map((r) => r.scrollLeft), [0, 120]);
+
+  const before = global.window;
+  global.window = { scrollY: 700, scrollTo({ top }) { this.scrollY = top; }, scrollBy({ top }) { this.scrollY += top; } };
+  try {
+    const done = holdPlace(root);
+    assert.equal(root.style.minHeight, '900px');
+    global.window.scrollY = 300;                            // the browser pulled the page up
+    done();
+    assert.equal(root.style.minHeight, '');
+    assert.equal(global.window.scrollY, 700);
+    let top = 200;
+    const button = { isConnected: true, getBoundingClientRect: () => ({ top }) };
+    holdSpot(button, () => { top = 248; });
+    assert.equal(global.window.scrollY, 748);
+    holdSpot(button, () => { top = 0; }, () => null);       // nothing to follow: the page stays
+    assert.equal(global.window.scrollY, 748);
+  } finally { global.window = before; }
+});
+
 test('points needed: the chance per total, and the lowest total that is usually enough', () => {
   // Two places, totals 10 to 13: the share of runs each place ended on each.
   const placePoints = { from: 10, rows: [[0, 0.1, 0.32, 0.6], [0.4, 0.4, 0.08, 0.1]] };

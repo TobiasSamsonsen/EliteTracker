@@ -540,8 +540,48 @@ function isDerby(a, b) {
   return DERBIES.has(`${x}|${y}`);
 }
 
+/* Picking something must not move the reader. Three helpers for the code that redraws a part of the page:
+
+   holdRows(root): a row that scrolls sideways (a filter bar, a table) starts at its left end when it is built anew.
+   Call it before the redraw, and what it returns after it, to put each row back where it was. A row is known by its
+   first class and its place among the rows of that class.
+   holdPlace(root): the same, and the page's own scroll. The root keeps its height while it is rebuilt, or the browser
+   pulls the page up as soon as it is, for a moment, shorter than the scroll.
+   holdSpot(node, paint, find): runs `paint`, then scrolls the page by what the pressed control moved, so it stays
+   under the finger when something above it grew or shrank. `find` gives its successor when it is built anew. */
+function holdRows(root) {
+  const held = [];
+  for (const node of root.querySelectorAll('[class]')) {
+    if (!(node.scrollLeft > 0)) continue;
+    const name = node.classList[0];
+    held.push([name, [...root.getElementsByClassName(name)].indexOf(node), node.scrollLeft]);
+  }
+  return () => {
+    for (const [name, at, left] of held) root.getElementsByClassName(name)[at]?.scrollTo({ left, behavior: 'instant' });
+  };
+}
+function holdPlace(root) {
+  const y = window.scrollY;
+  const height = root.style.minHeight;
+  const putRowsBack = holdRows(root);
+  root.style.minHeight = `${root.offsetHeight}px`;
+  return () => {
+    root.style.minHeight = height;
+    putRowsBack();
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
+  };
+}
+function holdSpot(node, paint, find = () => node) {
+  const top = node.getBoundingClientRect().top;
+  paint();
+  const now = find();
+  const moved = now?.isConnected ? now.getBoundingClientRect().top - top : 0;
+  if (Math.abs(moved) > 1) window.scrollBy({ top: moved, behavior: 'instant' });
+}
+
 if (typeof module !== 'undefined') {
   module.exports = {
+    holdRows, holdPlace, holdSpot,
     smallestShown, localeNumber, num, signed, gdTone, percentSign, pct, pctShort,
     esc, bandFor, bandName, bandEdgeName, shortBandLabel,
     clubSlug, pageKeyOf, historyDepth, goBackOr,

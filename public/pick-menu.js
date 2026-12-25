@@ -22,7 +22,7 @@ function closePickMenu(options = {}) {
   pickMenuOff = null;
   anchor.setAttribute('aria-expanded', 'false');
   if (typeof hideMenuScrim === 'function') hideMenuScrim();
-  if (options.refocus && anchor.offsetParent !== null) anchor.focus();
+  if (options.refocus && anchor.offsetParent !== null) anchor.focus({ preventScroll: true });
 }
 
 function openPickMenu(anchor, { label, options, value, onPick }) {

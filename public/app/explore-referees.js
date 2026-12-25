@@ -422,9 +422,7 @@ async function renderReferees(report, body, opts = {}) {
   const payload = state.referees || await fetchReferees();
   if (token !== refereesToken || state.activeView !== 'explore' || state.exploreItem !== 'referees') return;
 
-  const prevHeight = body.offsetHeight;
-  const prevScroll = window.scrollY;
-  if (prevHeight > 0) body.style.minHeight = `${prevHeight}px`;
+  const putBack = holdPlace(body);
 
   const wrap = el('div', 'referees');
   body.replaceChildren(wrap);
@@ -504,14 +502,12 @@ async function renderReferees(report, body, opts = {}) {
     }
     renderRefOverviewSection(report, wrap, filtered, rerender, payload);
   } finally {
-    body.style.minHeight = '';
+    putBack();
     if (opts.scrollToDrawer) {
       const drawer = wrap.querySelector('.ref-drawer');
       if (drawer) drawer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } else if (opts.scrollTop) {
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (Math.abs(window.scrollY - prevScroll) > 2) {
-      window.scrollTo({ top: prevScroll, behavior: 'instant' });
     }
   }
 }

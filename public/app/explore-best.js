@@ -233,9 +233,12 @@ function drawBest(body, data) {
 
   const keep = document.activeElement?.dataset?.bestKey || null;
   const rows = bestFilter(data, f);
-  const set = (patch) => {
+  // `from` is the button pressed, for the ones under the list, which gets longer or shorter above them.
+  const set = (patch, from = null) => {
     Object.assign(state.best, { shown: bestPage(), focus: null }, patch);
-    drawBest(body, data);
+    const draw = () => drawBest(body, data);
+    if (from) holdSpot(from, draw, () => body.querySelector(`[data-best-key="${CSS.escape(from.dataset.bestKey)}"]`));
+    else draw();
   };
 
   const wrap = el('div', 'best');
@@ -263,7 +266,9 @@ function drawBest(body, data) {
   side.append(bestDistSection(data, rows, f), bestSeasonsSection(data, f, set), bestClubsSection(data, f, set));
   layout.append(main, side);
   wrap.appendChild(layout);
+  const putBack = holdPlace(body);         // the filter bar scrolls sideways on a phone
   body.replaceChildren(wrap);
+  putBack();
 
   if (keep) body.querySelector(`[data-best-key="${keep}"]`)?.focus({ preventScroll: true });
   if (f.focus) {
@@ -570,7 +575,7 @@ function bestSeasonsSection(data, f, set) {
     const label = t('best.seasons.tip', { season, parts: parts.join(', ') });
     col.setAttribute('aria-label', label);
     col.title = label;
-    col.addEventListener('click', () => set({ season: f.season === season ? null : season }));
+    col.addEventListener('click', () => set({ season: f.season === season ? null : season }, col));
     chart.appendChild(col);
     axis.appendChild(el('span', '', String(season).slice(2)));
   }
@@ -602,7 +607,7 @@ function bestClubsSection(data, f, set) {
     track.appendChild(fill);
     btn.append(el('span', 'best-club__rank', String(i + 1)), teamLogo(club.id, name, true) || el('span', ''),
       el('span', 'best-club__name', name), track, el('span', 'best-club__n', num(club.n)));
-    btn.addEventListener('click', () => set(String(f.club) === club.id ? { club: null, view: 'neutral' } : { club: club.id, view: 'neutral' }));
+    btn.addEventListener('click', () => set(String(f.club) === club.id ? { club: null, view: 'neutral' } : { club: club.id, view: 'neutral' }, btn));
     li.appendChild(btn);
     list.appendChild(li);
   });

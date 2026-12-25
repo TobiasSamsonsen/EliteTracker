@@ -3160,6 +3160,8 @@
     const root = document.getElementById('predict-view');
     const tutorial = tutorialOn();
     const prevTipHeight = !tutorial && S.tab === 'tip' && root.dataset.tab === 'tip' ? root.offsetHeight : 0;
+    // The same tab drawn again (another mini-league, another board): its sideways rows are put back after.
+    const putBack = typeof holdRows === 'function' && root.dataset.tab === (tutorial ? 'how' : S.tab) ? holdRows(root) : null;
     root.style.minHeight = prevTipHeight > 0 ? `${prevTipHeight}px` : '';
     root.replaceChildren();
     root.dataset.tab = tutorial ? 'how' : S.tab;
@@ -3171,6 +3173,7 @@
     else if (S.tab === 'leagues') renderLeagues(root);
     else if (S.tab === 'how') renderHow(root);
     else renderMe(root);
+    putBack?.();
     renderSide();
     markStuck();
     markFocus(root);

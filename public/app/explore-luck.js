@@ -862,14 +862,17 @@ function drawLuckSeasons(report, section, { counted, rows }, trend) {
         if (svg.dataset.selectedDot !== key) {
           event.preventDefault();
           svg.dataset.selectedDot = key;
-          if (!svg._readout && typeof chartReadoutBar === 'function') {
-            const bar = chartReadoutBar();
-            svg.before(bar.el);
-            svg._readout = bar;
-          }
-          svg._readout?.set(tipHtml, {
-            actionLabel: t('chart.openClub'),
-            onAction: () => openTeamView(row.team_id, row.team),
+          // The readout stands above the chart: the dot stays under the finger when it comes or grows.
+          holdSpot(g, () => {
+            if (!svg._readout && typeof chartReadoutBar === 'function') {
+              const bar = chartReadoutBar();
+              svg.before(bar.el);
+              svg._readout = bar;
+            }
+            svg._readout?.set(tipHtml, {
+              actionLabel: t('chart.openClub'),
+              onAction: () => openTeamView(row.team_id, row.team),
+            });
           });
           return;
         }

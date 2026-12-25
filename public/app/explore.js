@@ -331,7 +331,10 @@ function renderExplore(report) {
     }
     const activeBtn = switcher.querySelector('[aria-pressed="true"]');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (activeBtn) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduceMotion ? 'instant' : 'smooth' }));
+    // Only when the tool changes: a redraw of the same one (a step in time, another season) leaves the row alone.
+    const moved = switcher.dataset.at !== item;
+    switcher.dataset.at = item;
+    if (activeBtn && moved) requestAnimationFrame(() => activeBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: reduceMotion ? 'instant' : 'smooth' }));
   } else if (switcher) {
     switcher.remove();
   }

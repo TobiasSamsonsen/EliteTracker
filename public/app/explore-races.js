@@ -354,6 +354,7 @@ async function renderRaces(report, body) {
   chartWrap.appendChild(svg);
   wrap.appendChild(chartWrap);
   if (series.length) wrap.appendChild(el('p', 'races__hint', t('races.focusHint')));
+  const putBack = holdPlace(body);
   body.replaceChildren(wrap);
 
   const box = chartWrap.getBoundingClientRect().width || 940;
@@ -835,6 +836,7 @@ async function renderRaces(report, body) {
       applyFocus(null);
     }
   });
+  putBack();
 }
 
 if (typeof module !== 'undefined') {

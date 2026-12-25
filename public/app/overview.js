@@ -810,7 +810,8 @@ function overviewClubStrip(report, { activeTeamId = null } = {}) {
   if (activeId) {
     requestAnimationFrame(() => {
       const current = nav.querySelector('.is-current');
-      if (!current || nav.scrollWidth <= nav.clientWidth) return;
+      // A strip already scrolled was put back where the reader had it (render, holdRows).
+      if (!current || nav.scrollWidth <= nav.clientWidth || nav.scrollLeft > 0) return;
       const box = current.getBoundingClientRect();
       const strip = nav.getBoundingClientRect();
       nav.scrollLeft += box.left - strip.left - (strip.width - box.width) / 2;

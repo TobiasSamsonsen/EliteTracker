@@ -288,6 +288,7 @@
   .whatif-step__value { font-size: 1.25rem; }
   .whatif-step__btn { width: 2.75rem; height: 2.75rem; }
   .whatif-flag, .whatif-chip, .whatif-tool, .whatif-reset, .whatif-impact__meta { min-height: 44px; }
+  .whatif-flag { margin-block: -0.75rem; }   /* 44px out of the date line, so a set score does not push the card down */
   .whatif-impact__actions .share-btn { width: 44px; height: 44px; }
   .whatif-table .whatif-table__club { min-width: 6.75rem; }
   .whatif-table__wrap {

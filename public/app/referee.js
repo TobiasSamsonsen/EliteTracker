@@ -148,7 +148,9 @@ function refPageHeader(box, ctx) {
       const tile = refTile(label, value, avgValue, digits, showStat ? key : null);
       if (showStat) {
         tile.addEventListener('click', () => {
-          if (!showStat(key)) return;
+          let shown = false;
+          holdSpot(tile, () => { shown = showStat(key); });        // the strip above has its own height for each stat
+          if (!shown) return;
           refStat = key;
           for (const b of tiles.children) b.setAttribute('aria-pressed', String(b === tile));
         });

@@ -810,12 +810,9 @@ function renderWhatIf(report, body) {
   // scroll). Both hold their height while they are rebuilt and the scroll is
   // put back after, so changing a result leaves the reader where they were.
   const keepPlace = (node, paint) => {
-    const y = window.scrollY;
-    const held = node.style.minHeight;
-    node.style.minHeight = `${node.offsetHeight}px`;
+    const putBack = holdPlace(node);
     paint();
-    node.style.minHeight = held;
-    if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
+    putBack();
   };
 
   const paintMatches = () => keepPlace(list, paintMatchesNow);

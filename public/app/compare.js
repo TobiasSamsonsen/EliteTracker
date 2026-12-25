@@ -933,8 +933,12 @@ function compareCardsCard(report, aId, bId, aName, bName, venue, priced) {
         options: refOptions,
         value: chosenRef,
         onPick: (val) => {
+          // Only this card reads the referee: the rest of the page stays as it is.
           state.compareRef = val;
-          renderCompare(report);
+          const next = compareCardsCard(report, aId, bId, aName, bName, venue, priced);
+          if (!next || !card.isConnected) { renderCompare(report); return; }
+          card.replaceWith(next);
+          next.querySelector('.compare-ref-pick').focus({ preventScroll: true });
         },
       });
     }

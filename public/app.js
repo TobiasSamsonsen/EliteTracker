@@ -988,6 +988,10 @@ function clearSkeleton(view) {
 
 function render() {
   const scrolled = window.scrollY;         // before the sections change: a page that shortens clamps it
+  // The same page drawn again (a club followed, a step in time, more data in) leaves the reader where they were.
+  const subject = [state.activeView, state.exploreItem, state.teamFocusId, state.matchId, state.refereeFocus, state.league].join('|');
+  const putBack = subject === state._drawnSubject ? holdPlace($('#content')) : null;
+  state._drawnSubject = subject;
   const report = state.reports[state.league];
   // A readout raised on the old view would float over the new one: a tap on
   // a club name both raises the stake readout and opens the club.
@@ -1106,6 +1110,8 @@ function render() {
       renderPredict();
       break;
   }
+
+  putBack?.();
 
   // Persist active view to URL for linkability
   const params = new URLSearchParams(window.location.search);
