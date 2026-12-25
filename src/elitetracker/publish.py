@@ -132,6 +132,16 @@ def view_files(page: str) -> dict[str, list[str]]:
     return {key: re.findall(r"'/([^']+\.js)'", files) for key, files in re.findall(r"^ *'?([\w:]+)'?: \[(.*?)\]", found[1], re.M)}
 
 
+def _of_view(page: str, key: str) -> str:
+    """index.html without the sections of other views than `key`, which stay hidden until one of them opens
+    (and the whole stylesheet with it). An overlay's key, or `core`, keeps them all."""
+    view = key.partition(":")[0]
+    sections = re.compile(r'<section data-section="([^"]*)".*?\n    </section>', re.S)
+    if not any(view in found[1].split() for found in sections.finditer(page)):
+        return page
+    return sections.sub(lambda found: found[0] if view in found[1].split() else "", page)
+
+
 def bundle(site: Path) -> int:
     """Join each page's scripts into one file, and put its styles in it or behind it; returns the number
     of files written."""
@@ -155,8 +165,8 @@ def bundle(site: Path) -> int:
     @cache
     def sheets(css: str, scripts: tuple[str, ...]) -> str:
         """The inline script that names the app's sheets: every rule, and those of each view."""
-        core = [front, *map(read, scripts)]
-        views = {key: asset(f"styles/{key.replace(':', '-')}.css", usable(css, script_words(*core, *map(read, files))))
+        core = [*map(read, scripts)]
+        views = {key: asset(f"styles/{key.replace(':', '-')}.css", usable(css, script_words(_of_view(front, key), *core, *map(read, files))))
                  for key, files in {"core": [], **view_files(front)}.items()}
         # The plain copy is what a page read before the next deploy falls back on.
         (site / "styles" / "all.css").write_text(css, encoding="utf-8")
