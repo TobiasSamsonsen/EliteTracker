@@ -148,7 +148,9 @@ function applyShortNames(reports) {
 function applyShortNamesToCareers(careers) {
   for (const team of careers?.teams || []) {
     team.team = shortName(team.team);
-    // Next season is in the file before its first match, with an alphabetical place: no history yet.
+    // Next season is in the file before its first match, with an alphabetical place: no history yet,
+    // only that the club plays in it.
+    team.next_season = (team.seasons || []).find((season) => season.played === 0)?.season;
     team.seasons = (team.seasons || []).filter((season) => season.played !== 0);
   }
   return careers;
@@ -386,6 +388,17 @@ const SHIPPED_HEAD = {
   title: document.title,
   desc: document.querySelector('meta[name=description]')?.content || '',
 };
+/* A page whose content is its own HTML (a fixture list, a round, the track record; pages.py): the tab it
+   belongs under and its English title, else null. The app draws only its header there (the view `page`),
+   and leaving it for another view is the app's; every way back to one is a page load. */
+const OWN_PAGE = (() => {
+  try {
+    const route = JSON.parse(document.querySelector('meta[name="et-route"]')?.content || '{}');
+    return route.view === 'page' ? route : null;
+  } catch {
+    return null;
+  }
+})();
 
 /* Address of the page on show. build_site writes a static page for each
    club of the current season and each Explore tool (pages.py); the app keeps
@@ -419,6 +432,7 @@ function routeOfPath(pathname) {
   const item = tool && Object.keys(EXPLORE_SLUGS).find((key) => EXPLORE_SLUGS[key] === tool[1]);
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
+  if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+|treffsikkerhet)\/?$/.test(pathname)) return { view: 'page' };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };
@@ -448,6 +462,8 @@ function routePath() {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {
     return '/predict/';
+  } else if (state.activeView === 'page') {
+    return SHIPPED_HEAD.path;
   } else if (VIEW_SLUGS[state.activeView]) {
     return `/${VIEW_SLUGS[state.activeView]}/`;
   }
@@ -947,6 +963,7 @@ function renderWithoutReport() {
 function bootPredict() {
   if (pageParams().get('view') !== 'predict') return;
   state.activeView = 'predict';
+  document.documentElement.dataset.static = 'off';
   markActiveView();
   $('#status').hidden = true;
   $('#content').hidden = false;
@@ -993,10 +1010,12 @@ function render() {
     section.hidden = !views.includes(state.activeView);
   }
 
+  document.documentElement.dataset.static = state.activeView === 'page' ? 'on' : 'off';
+
   renderToolLinks(report);
 
   // Hide the rewind timeline on views where it isn't relevant
-  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee']);
+  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee', 'page']);
   // In explore only the views of one rewound report follow it (EXPLORE_REWIND);
   // the mountain has its own build-up.
   placeTimeline(!noRewind.has(state.activeView)
@@ -1109,7 +1128,7 @@ function render() {
   else params.delete('season');
   if (state.asof) params.set('asof', state.asof);
   else params.delete('asof');
-  if (state.league !== 'eliteserien') params.set('league', state.league);
+  if (state.league !== 'eliteserien' && state.activeView !== 'page') params.set('league', state.league);
   else params.delete('league');
 
   // One search result per division: the canonical keeps only the league, so
@@ -1133,7 +1152,10 @@ function render() {
   if (state.activeView === 'referee' && state.refereeFocus) document.title = t('meta.referee.title', { name: state.refereeFocus });
   document.querySelector('meta[name=description]').content = state.activeView === 'predict' ? t('predict.tagline')
     : state.activeView === 'referee' ? t('meta.referee.desc', { name: state.refereeFocus }) : t('meta.desc', meta);
-  if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
+  if (state.activeView === 'page') {
+    document.title = currentLang === 'no' ? SHIPPED_HEAD.title : OWN_PAGE.title_en;
+    document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
+  } else if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
       && report.league.season === report.league.current_season && state.activeView !== 'match') {
     document.title = SHIPPED_HEAD.title;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
@@ -1883,7 +1905,7 @@ function fitViews() {
 
 function markActiveView() {
   // A referee's page belongs to Explore, as the referees' list does.
-  const shown = state.activeView === 'referee' ? 'explore' : state.activeView;
+  const shown = state.activeView === 'referee' ? 'explore' : state.activeView === 'page' ? OWN_PAGE.tab : state.activeView;
   for (const button of document.querySelectorAll('[data-view]')) {
     const active = button.dataset.view === shown;
     button.setAttribute('aria-pressed', String(active));
@@ -2019,6 +2041,7 @@ function applyViewParameter() {
   // Next Up and Played Results were merged into Matches; old links still land.
   const view = asked === 'next-up' || asked === 'played' ? 'matches' : asked;
   const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match', 'referee']);
+  if (OWN_PAGE) validViews.add('page');
   if (view && validViews.has(view)) {
     state.activeView = view;
     if (view === 'match') state.matchId = params.get('match');
@@ -2219,6 +2242,7 @@ async function attachCareers(load) {
 function showStatusError(message, retry) {
   const status = $('#status');
   status.hidden = false;
+  status.dataset.error = '';
   status.replaceChildren(message);
   const button = el('button', 'status__retry', t('status.retry'));
   button.type = 'button';

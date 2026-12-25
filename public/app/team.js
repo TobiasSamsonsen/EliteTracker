@@ -1397,9 +1397,20 @@ function renderTeamSquadList(entries, matches, open) {
 function renderTeamNext(teamId, report, container, toAll = null) {
   const mine = teamFixtures(report, teamId);
   const upcoming = mine.slice(0, 3);
-  if (!upcoming.length) return;
   const card = el('div', 'team-section team-next');
   const head = el('div', 'team-section__header');
+  // The season is over: the next one's fixture list, when the club is in it (careers.json says so).
+  const next = careerById(teamId)?.next_season;
+  if (!upcoming.length) {
+    if (!next || report.league.season !== report.league.current_season) return;
+    head.appendChild(el('div', 'label', t('team.nextMatches')));
+    const list = el('a', 'team-next__list', t('team.nextSeason', { season: next }));
+    list.href = fixtureListPath(null, teamNameById(teamId));
+    head.appendChild(list);
+    card.appendChild(head);
+    container.appendChild(card);
+    return;
+  }
   const several = upcoming.length > 1 && !window.matchMedia('(max-width: 760px)').matches;
   head.appendChild(el('div', 'label', t(several ? 'team.nextMatches' : 'team.nextMatch')));
   if (toAll && mine.length > 1) {

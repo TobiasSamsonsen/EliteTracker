@@ -37,7 +37,7 @@
 }
 /* While it stands in for the page it is a screen tall, so the footer starts
    below the fold rather than jumping down past the arriving content. */
-.status:has(+ #content[hidden]) { min-height: 100vh; min-height: 100dvh; }
+.status:has(~ #content[hidden]) { min-height: 100vh; min-height: 100dvh; }
 /* The skeleton under the loading line (index.html): a panel's head, then
    cards (the overview, a club), rows (the table, the matches) or a block of
    squares (the finish grid), whichever view the address opens on

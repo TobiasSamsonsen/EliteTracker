@@ -1186,7 +1186,7 @@ body[data-view="model"] .hero-title-part[data-role="division"] { display: none; 
    pickers of its own: no hero there, and no masthead pickers. */
 body[data-view="explore"]:is([data-viz=""], [data-viz="mountain"]) :is(.hero, .league-picker) { display: none; }
 /* Predict: the game picks its own division and plays only the current season. */
-body[data-view="predict"] :is(.hero, .league-picker) { display: none; }
+body:is([data-view="predict"], [data-view="page"]) :is(.hero, .league-picker) { display: none; }
 /* ---------- panels ------------------------------------------------ */
 
 section { margin-block: clamp(1.5rem, 3vw, 2rem); }

@@ -201,12 +201,17 @@ written by the `build_site` run:
   report the *Luck table* and the prediction scorecard read. Rewritten on every
   build, since the current season's part moves with each result.
 - the route pages and `sitemap.xml` (`pages.py`), beside `index.html`:
-  `/obos-ligaen/`, `/klubb/<slug>/` for every club in the current season and
-  `/utforsk/<slug>/` for each Explore tool, each a copy of `index.html` with its
-  own title, description, canonical address and social card. All git-ignored;
-  CI writes them. Every match of the current season and the next has one too,
-  `/kamp/<season>/<id>/`, left out of the sitemap; an older match has no file,
-  and the `/kamp/**` rewrite in `firebase.json` gives it the app.
+  `/obos-ligaen/`, `/klubb/<slug>/` for every club in the current season,
+  `/utforsk/<slug>/` for each Explore tool, `/dommer/<slug>/`, the fixture lists
+  (`/terminliste/`, `/terminliste/obos-ligaen/`, `/terminliste/<club>/`), every
+  round (`/eliteserien/2027/runde-1/`) and every match (`/kamp/<season>/<id>/`)
+  of last season, this one and the next: about 1700 pages in 15 seconds. Each is a
+  copy of `index.html` with its own title, description, canonical address, social
+  card and HTML content (`static_html.py`), and all of them are in the sitemap.
+  All git-ignored; CI writes them. A match older than that has no file, and the
+  `/kamp/**` rewrite in `firebase.json` gives it the app. The fixture lists move on
+  to the next season once this one has no matches left. A played round shows the odds
+  as they stood the evening before, read from the rewound reports.
 - the pictures in `public/og/` (`share_cards.py`), one per route page, about
   50 KB each: 800 pictures and 720 match pages take some five seconds. A
   picture's address carries its content's hash, so a chat fetches a changed
