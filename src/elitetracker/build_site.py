@@ -478,15 +478,16 @@ def build_site(
     if review_written:
         print(f"wrote {len(review_written)} review(s)", flush=True)
 
+    # The Explore view's match-odds calibration: one walk-forward over every
+    # season (about a second), so it is simply rewritten each build.
+    # Before the pages: the track record page is made from it.
+    write_payload(out_dir / "calibration.json", calibration_payload(root=root), root)
+
     # One entry page per club, tool and division, and the sitemap, next to
     # index.html (skipped where there is none, e.g. a build into a scratch dir).
     pages = build_pages(out_dir.parent, out_dir)
     if pages:
         print(f"wrote {len(pages)} route page(s)", flush=True)
-
-    # The Explore view's match-odds calibration: one walk-forward over every
-    # season (about a second), so it is simply rewritten each build.
-    write_payload(out_dir / "calibration.json", calibration_payload(root=root), root)
 
     # Only written once the build succeeded: a manifest that claimed a view was
     # written when it was not would let the next run skip a missing file.

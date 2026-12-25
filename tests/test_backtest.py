@@ -241,3 +241,22 @@ def test_calibration_payload_restricts_to_xg_matches_and_falls_back(monkeypatch)
     assert fallback["xg_only"] is False
     assert fallback["first_season"] == 2019
     assert fallback["scores"]["all"]["n"] == 3
+
+
+def test_the_track_record_scores_each_side_on_all_its_matches_and_keeps_the_misses():
+    from elitetracker import research
+    from elitetracker.model import benchmark
+
+    games = [_match("a", "A", "B", 2, 0, "2025-04-01"), _match("b", "A", "B", 0, 1, "2025-05-01"), _match("c", "A", "B", 1, 1, "2026-04-01")]
+    card = lambda odds: benchmark.benchmark_card(odds, games)  # noqa: E731
+    model = card({"a": (0.6, 0.2, 0.2), "b": (0.7, 0.2, 0.1), "c": (0.4, 0.3, 0.3)})
+    close = card({"a": (0.5, 0.3, 0.2), "b": (0.5, 0.3, 0.2)})                       # none for c yet
+    book = card({"b": (0.5, 0.3, 0.2), "c": (0.3, 0.4, 0.3)})
+    record = research.track_record(model, close, book, {m.match_id: m for m in games}, card({"c": (0.4, 0.3, 0.3)}), "2026-04-01")
+    assert [row["season"] for row in record["seasons"]] == [2025]                    # a season needs a closing line
+    assert record["all"]["n"] == 2 and record["all"]["model"]["chance"] == round((0.6 * 0.1) ** 0.5, 4)
+    assert record["all"]["book"]["n"] == 2 and record["all"]["model_book"]["n"] == 2  # b and c: c is not lost with its closing odds
+    assert [row["match_id"] for row in record["better"]] == ["a", "b"] and record["worse"][0]["match_id"] == "b"
+    assert record["misses"][0]["match_id"] == "b" and record["misses"][0]["model"] == 0.1
+    assert record["published"]["book"]["chance"] == 0.4 and record["published"]["model"]["chance"] == 0.3
+    assert research.track_record(model, card({}), book, {}) is None

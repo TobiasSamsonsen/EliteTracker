@@ -318,3 +318,21 @@ def test_the_own_pages_paths_are_ones_the_app_knows():
     for path in (sh.fixtures_path(), sh.fixtures_path("obosligaen"), sh.fixtures_path(team="Bodø/Glimt"),
                  sh.round_path("eliteserien", 2027, 1), sh.round_path("obosligaen", 2026, 30)):
         assert re.match(pattern, path), path
+
+
+def test_the_track_record_says_which_seasons_were_lost_and_who_is_ahead():
+    from elitetracker import static_html as sh
+
+    score = lambda n, chance: {"n": n, "chance": chance, "hits": n // 2}  # noqa: E731
+    row = {"match_id": "x", "season": 2026, "date": "2026-05-01", "home": "Brann", "away": "Viking", "home_id": "brann", "away_id": "viking",
+           "home_goals": 0, "away_goals": 1, "outcome": "away_win", "model": 0.1, "close": 0.2}
+    year = lambda season, ours, theirs: {"season": season, "n": 10, "model": score(10, ours), "close": score(10, theirs)}  # noqa: E731
+    record = {"from": 2024, "to": 2026, "t": -0.9, "all": year(None, 0.382, 0.381),
+              "seasons": [year(2024, 0.39, 0.38), year(2025, 0.3801, 0.3799), {**year(2026, 0.37, 0.38), "book": score(30, 0.39), "model_book": score(30, 0.38)}],
+              "better": [row], "worse": [row], "misses": [row],
+              "published": {"since": "2026-11-26", "model": score(24, 0.45), "book": score(24, 0.482)}}
+    page = sh.track_record_page(record)
+    assert "best i 1 av 3 sesonger, bookmakerne i 1, og 1 endte likt" in page["block"]
+    assert "kan være tilfeldig" in page["block"] and "Så langt er Norsk Tipping foran." in page["block"]
+    assert "Sluttoddsen for 20 av kampene i 2026" in page["block"]
+    assert "Brann 0–1 Viking" in page["block"] and "Dette er ikke spilleråd." in page["block"]

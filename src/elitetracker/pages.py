@@ -527,6 +527,9 @@ def _fixture_list_pages(report: dict[str, Any]) -> list[tuple[str, dict[str, Any
 _ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|eliteserien|obos-ligaen)/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
 
 
+TRACK_RECORD = "/treffsikkerhet/"
+
+
 def _live_links(block: str, known: set[str]) -> str:
     """`block` without the links to pages this build does not write (a club that has left the divisions)."""
     return _ANCHOR.sub(lambda m: m[0] if m[1] in known else f"<span>{m[2]}</span>", block)
@@ -683,6 +686,16 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     listed = {slug: body if body.get("fixtures") or not (following or {}).get(slug) else following[slug] for slug, body in report.items()}
     pending += _fixture_list_pages(listed)
 
+    # The model against the bookmakers, from the accuracy data the model view reads.
+    accuracy_path = data_dir / "calibration.json"
+    record = json.loads(accuracy_path.read_text(encoding="utf-8")).get("track_record") if accuracy_path.exists() else None
+    if record:
+        page = sh.track_record_page(record)
+        put(TRACK_RECORD, title=page["title"], description=page["description"], block=page["block"],
+            card={"kind": "page", "title": page["heading"], "line": "Modellen mot bookmakerne, sesong for sesong"},
+            route={"view": "page", "tab": "model", "title_en": page["title_en"]},
+            jsonld=[breadcrumbs([home, ("/model.html", "Modellen"), (TRACK_RECORD, "Treffsikkerhet")])])
+
     view_links = [
         (f"/{VIEWS['table']}/", "Tabell", "tab.table"),
         (f"/{VIEWS['grid']}/", "Sluttabell", "tab.grid"),
@@ -692,6 +705,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         (sh.fixtures_path("obosligaen"), "Terminliste OBOS-ligaen", "footer.fixturesObos"),
         (f"/{VIEWS['compare']}/", "Sammenlign", "tab.compare"),
         ("/predict/", "Predict", "tab.predict"),
+        (TRACK_RECORD, "Treffsikkerhet", "footer.record"),
     ]
     paths = {path for path, _ in pending}
     links_html = links_block(league_groups + [

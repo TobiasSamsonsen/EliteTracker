@@ -82,6 +82,19 @@ html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty
 .static-table tbody th a { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-weight: 600; }
 .static-table tbody th a:hover { text-decoration: underline; }
 .static-table tr:last-child > * { border-bottom: 0; }
+.static-table--plain :is(th, td):nth-child(2) { text-align: right; }
+.static-table--plain :is(th, td):first-child { width: auto; }
+.static-table .is-total > * { font-weight: 600; background: var(--panel-sunk); }
+.static-table b { color: var(--accent-ink); }
+
+/* A match in the track record: what happened, and the chance each gave it. */
+.static-call { display: grid; gap: 0.125rem; padding-block: 0.625rem; }
+.static-call__match { display: flex; align-items: center; gap: 0.5rem; }
+.static-call small, .static-call__odds { font-size: 0.8125rem; color: var(--ink-muted); }
+.static-call__odds b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.static-prose { max-width: 65ch; color: var(--ink-muted); }
+.static-prose p { margin: 0 0 0.75rem; }
+
 .static-table .is-here > * { background: var(--panel-sunk); }
 .static-tone--champion { box-shadow: inset 3px 0 0 var(--band-champion); }
 .static-tone--top { box-shadow: inset 3px 0 0 var(--outcome-good); }

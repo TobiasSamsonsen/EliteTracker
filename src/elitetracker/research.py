@@ -579,6 +579,53 @@ def _base_rate_log_loss(card: Scorecard) -> float | None:
     return sum(-math.log(freqs[outcome]) for outcome in outcomes) / n
 
 
+def track_record(model: Scorecard, close: Scorecard, book: Scorecard, matches: dict, published: Scorecard | None = None,
+                 published_since: str | None = None, extremes: int = 5) -> dict | None:
+    """The track record page (`/treffsikkerhet/`): the model against the closing line, and against Norsk Tipping
+    where its odds are known, season by season, with the matches each side read best. `chance` is the typical
+    (geometric mean) chance given to what happened, exp(-log loss): the score the model is judged by, as a
+    percentage a reader can take in."""
+    ids = model.losses.keys() & close.losses.keys()
+    if not ids:
+        return None
+
+    def score(card: Scorecard, keep: set[str]) -> dict:
+        part = restrict(card, keep)
+        # Two results level at the top count as a hit when either comes, for every card alike.
+        hits = sum(p.of(outcome) >= max(p.home_win, p.draw, p.away_win) for p, outcome in part.predictions.values())
+        return {"n": part.matches, "chance": round(math.exp(-part.log_loss), 4), "hits": hits}
+
+    # Each comparison on every match its side has odds for: the closing odds of a season's last rounds come in
+    # late, and the Norsk Tipping table must not lose those matches with them.
+    with_book = model.losses.keys() & book.losses.keys()
+
+    def against(year: int | None = None) -> dict:
+        priced, booked = ({mid for mid in pool if year in (None, int(matches[mid].date[:4]))} for pool in (ids, with_book))
+        out = {"n": len(priced), "model": score(model, priced), "close": score(close, priced)}
+        if booked:
+            out["book"], out["model_book"] = score(book, booked), score(model, booked)
+        return out
+
+    def row(mid: str) -> dict:
+        match, (odds, outcome) = matches[mid], model.predictions[mid]
+        return {"match_id": mid, "season": int(match.date[:4]), "date": match.date, "home": match.home, "away": match.away,
+                "home_id": match.home_id, "away_id": match.away_id, "home_goals": match.home_goals, "away_goals": match.away_goals,
+                "outcome": outcome, "model": round(odds.of(outcome), 4), "close": round(close.predictions[mid][0].of(outcome), 4)}
+
+    order = sorted(ids, key=lambda mid: (model.losses[mid] - close.losses[mid], mid))      # the model's best against the close first
+    years = sorted({int(matches[mid].date[:4]) for mid in ids})
+    out = {
+        "from": years[0], "to": years[-1], "t": round(paired(model, close)[2], 2), "all": against(),
+        "seasons": [{"season": year, **against(year)} for year in years],
+        "better": [row(mid) for mid in order[:extremes]], "worse": [row(mid) for mid in order[::-1][:extremes]],
+        "misses": [row(mid) for mid in sorted(ids, key=lambda mid: (-model.losses[mid], mid))[:extremes]],
+    }
+    both = set(published.losses.keys() & book.losses.keys()) if published else set()
+    if both:
+        out["published"] = {"since": published_since, "model": score(published, both), "book": score(book, both)}
+    return out
+
+
 def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
     """The Model view's accuracy & calibration (`calibration.json`): ratings
     warm up from 2015 walk-forward, and reliability, scores, scorelines, and
@@ -650,6 +697,13 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
         "n": shape["n"], "margin": round(shape["margin"], 4), "pinnacle_margin": round(shape["pinnacle_margin"], 4),
         **staking(benchmark.reprice({mid: prices[mid] for mid in bet_order}, shape["fit"])),
     } if shape else None
+    # The track record: Norsk Tipping's odds where they are known, and the odds the site itself had out at kick-off.
+    locked = json.loads(LOCKED_ODDS_PATH.read_text(encoding="utf-8")) if LOCKED_ODDS_PATH.exists() else {}
+    book = benchmark.benchmark_card({mid: benchmark.devig(p, "power") for mid, p in benchmark.load_norsk_tipping().items()}, es)
+    published = benchmark.benchmark_card({mid: (o["h"], o["d"], o["a"]) for mid, o in locked.items()}, es)
+    eliteserien = {m.match_id for m in es if int(m.date[:4]) >= BETTING_FROM and m.match_id in shots}
+    record = track_record(restrict(shipped, eliteserien, "model"), markets["power"], book, {m.match_id: m for m in es}, published,
+                          min((o["at"][:10] for mid, o in locked.items() if mid in published.losses), default=None)) if with_xg else None
     first_seasons = {
         lg: min(int(dates[mid][:4]) for mid in shipped_xg.losses if league[mid] == lg)
         for lg in ("eliteserien", "obosligaen")
@@ -678,6 +732,7 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
         "market": market,
         "kelly": kelly,
         "norsk_tipping": norsk_tipping,
+        "track_record": record,
         # Every model version's odds on the same matches, from each release's own
         # code (experiments/improvements/version_history.py, rerun per release).
         "versions": json.loads(VERSIONS_PATH.read_text(encoding="utf-8")) if VERSIONS_PATH.exists() else None,

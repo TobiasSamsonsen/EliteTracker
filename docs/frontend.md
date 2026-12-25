@@ -32,7 +32,8 @@ the scripts have run. Two uses:
 - **Under the app**: the script beside the block turns it off (`html[data-static="off"]`, the skeleton instead)
   when the query, the language or a path without a page asks for something else, and `render()` does once the app
   has drawn the view. Changing what a view leads with means looking at its block too.
-- **Pages of their own** (fixture lists, rounds): `et-route` says `view: 'page'` and the `tab` it belongs under.
+- **Pages of their own** (fixture lists, rounds, the track record `/treffsikkerhet/`, whose figures are
+  `research.track_record` in `calibration.json`): `et-route` says `view: 'page'` and the `tab` it belongs under.
   The app adds its header and draws nothing else; links to them are plain links (`fixtureListPath`, `roundPath`
   in `match.js`), and `OWN_PAGE` in `app.js` is null everywhere else.
 

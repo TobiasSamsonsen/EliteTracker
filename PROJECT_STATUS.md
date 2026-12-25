@@ -3785,6 +3785,22 @@ the race lines ignoring a rewind, 2019's run-in and stakes from ten rounds out
 and 2026's run-in from today, the hero and slider where the table says, and a season change through the hero's own picker re-drawing the
 luck table (2024: Viking, Fredrikstad, Brann; 2021: Viking, Bodø/Glimt, Molde).
 
+## Site pass before 2027 (branch `ui/reach-2027`, 25 December 2026) - built, not deployed
+
+From a full audit of the site; the owner picked items 2-6, 11-13 and 16-18, a commit each (2-4 and 11-12 together).
+Display only, so no model version.
+
+- **Pages with their own HTML (2, 3, 4):** a fixture list per division and club, a page per round, and match pages open to Google.
+- **Faster first visit (5):** one minified script and stylesheet a page on deploy (esbuild). Front page on simulated slow 4G:
+  largest paint 4.95 -> 2.4 s, 58 -> 27 requests, first paint 1.8 -> 2.3 s (local HTTP/1.1 server).
+- **Predict (6)** opens on next season's table tip between seasons.
+- **Navigation (11, 12):** the table's five views are tabs in one place, and Explore is in the phone bar.
+- **Search (13)**, **contact form and the model page at v9.1 (17)**, **phone clean-up (18)**.
+- **Track record (16):** `/treffsikkerhet/`, the model against the closing odds (1376 matches, 2021-2026) and Norsk Tipping
+  (955, 2023-2026) by season, the odds as published since 26 November 2026, and the worst misses. It shows no betting
+  returns on purpose, and says that the model's settings were chosen on the same seasons. The score is the typical
+  (geometric mean) chance given to what happened, exp(-log loss): 38.2 % against the closing odds' 38.0 %, t -0.89.
+
 ## Contact form - built 25 December 2026, not live yet
 
 `public/kontakt.html` (`contact.js`), linked from the footer, the More sheet and the model page. A

@@ -22,7 +22,13 @@ async function renderAccuracy(report, body) {
     const titleWrap = el('div');
     titleWrap.appendChild(el('div', 'accuracy__eyebrow', numTag));
     titleWrap.appendChild(el('h3', 'accuracy__title', t(`accuracy.${key}`)));
-    titleWrap.appendChild(el('p', 'accuracy__lead', t(`accuracy.${key}Lead`)));
+    const lead = el('p', 'accuracy__lead', t(`accuracy.${key}Lead`));
+    if (key === 'matches') {
+      const more = el('a', '', t('accuracy.recordLink'));
+      more.href = '/treffsikkerhet/';
+      lead.append(' ', more);
+    }
+    titleWrap.appendChild(lead);
     head.appendChild(titleWrap);
     section.appendChild(head);
     const content = el('div');
