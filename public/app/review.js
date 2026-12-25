@@ -1,5 +1,5 @@
 /* Season Review ("Wrapped") V2 — Cinematic Multi-World Interactive Story Engine.
-   Lazy-loaded via EXPLORE_SCRIPTS when opening /utforsk/sesongoppsummering/.
+   Loaded (VIEW_CODE in index.html) when opening /utforsk/sesongoppsummering/.
    All top-level identifiers are prefixed with review / REVIEW_ (plus renderReview
    and openSeasonReview) so classic-script checks never collide. */
 

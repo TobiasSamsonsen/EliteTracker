@@ -268,17 +268,6 @@ function openBest(origin = null, { club = null, view = 'neutral', focus = null }
   openTool('best', origin);
 }
 
-const EXPLORE_SCRIPTS = {
-  mountain: ['/app/explore-mountain.js'],
-  luck: ['/app/explore-luck.js'],
-  referees: ['/app/explore-referees-data.js', '/app/explore-referees.js'],
-  races: ['/app/explore-mountain.js', '/app/explore-races.js'],
-  points: ['/app/explore-points.js'],
-  runin: ['/app/explore-runin.js'],
-  playoff: ['/app/explore-playoff.js'],
-  best: ['/app/explore-best.js'],
-  review: ['/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
-};
 let exploreLoadToken = 0;
 
 function renderExplore(report) {
@@ -292,7 +281,7 @@ function renderExplore(report) {
   exploreDrawn = Promise.resolve();
   if (item !== 'mountain' && typeof mountainStop === 'function') mountainStop();
   if (item !== 'review' && typeof reviewStop === 'function') reviewStop();
-  if (item !== 'whatif') whatIfLeave();
+  if (item !== 'whatif' && typeof whatIfLeave === 'function') whatIfLeave();
 
   // Horizontal quick-switcher bar when an Explore tool is open (1-click hop between tools).
   if (item && (item !== 'mountain' || exploreUnplayed()) && typeof PHONE_SHEETS !== 'undefined' && PHONE_SHEETS.matches && typeof setMobileDrillBar === 'function') {
@@ -356,26 +345,15 @@ function renderExplore(report) {
     if (which === 'playoff') return renderPlayoff(report, body);
     if (which === 'best') return renderBest(report, body);
     if (which === 'review') return renderReview(report, body);
+    if (which === 'whatif') return renderWhatIf(report, body);
   };
-  const ready = {
-    mountain: () => typeof renderMountain === 'function',
-    luck: () => typeof renderLuck === 'function',
-    referees: () => typeof renderReferees === 'function',
-    races: () => typeof renderRaces === 'function',
-    points: () => typeof renderPoints === 'function',
-    runin: () => typeof renderRunIn === 'function',
-    playoff: () => typeof renderPlayoff === 'function',
-    best: () => typeof renderBest === 'function',
-    review: () => typeof renderReview === 'function',
-  };
-
   if (item === 'attack') return renderAttackMap(report, body);
-  if (item === 'whatif') return renderWhatIf(report, body);
-  if (item && EXPLORE_SCRIPTS[item]) {
-    if (ready[item]()) return (exploreDrawn = Promise.resolve(drawItem(item)));
+  if (item) {
+    const code = `explore:${item}`;
+    if (codeReady(code)) return (exploreDrawn = Promise.resolve(drawItem(item)));
     const token = ++exploreLoadToken;
     body.replaceChildren(el('p', 'explore-empty', t('status.loading')));
-    exploreDrawn = loadScriptsInOrder(EXPLORE_SCRIPTS[item]).then(() => {
+    exploreDrawn = needCode(code).then(() => {
       if (token === exploreLoadToken && state.activeView === 'explore' && state.exploreItem === item) return drawItem(item);
     }).catch((error) => {
       if (token !== exploreLoadToken) return;

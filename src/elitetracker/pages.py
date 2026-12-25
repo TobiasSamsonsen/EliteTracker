@@ -75,7 +75,7 @@ VIEWS = {
 
 
 def norwegian_copy(i18n_source: str, key: str) -> str:
-    """One Norwegian string out of `public/i18n/no.js` (or combined `i18n.js`)."""
+    """One Norwegian string out of `public/i18n/no.js` (the words every page has)."""
     table = i18n_source.split("\n  no: {", 1)[1] if "\n  no: {" in i18n_source else i18n_source
     found = re.search(rf"'{re.escape(key)}':\s*'((?:[^'\\]|\\.)*)'", table)
     if not found:
@@ -177,8 +177,10 @@ def render_page(template: str, *, path: str, title: str, description: str, route
         f'<meta property="og:url" content="{SITE}{path}">\n'
         f'<meta name="twitter:title" content="{esc(title, quote=True)}">\n'
         f'<meta name="twitter:description" content="{esc(description, quote=True)}">\n'
-        f"<meta name=\"et-route\" content='{html.escape(json.dumps(route, ensure_ascii=False), quote=True)}'>\n"
     )
+    # Above the head's scripts: they read which view the page opens on (index.html).
+    route_meta = f"<meta name=\"et-route\" content='{html.escape(json.dumps(route, ensure_ascii=False), quote=True)}'>\n"
+    page = page.replace('<meta name="description"', route_meta + '<meta name="description"', 1)
     if jsonld:
         graph = json.dumps({"@context": "https://schema.org", "@graph": jsonld}, ensure_ascii=False)
         head_extra += '<script type="application/ld+json">' + graph.replace("</", "<\\/") + "</script>\n"

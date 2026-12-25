@@ -1,42 +1,5 @@
 /* ---------- team: one club's focus view ----------------------------- */
 
-/* Show the division the club plays in this season. Clubs move between the
-   two, so this runs on opening a club and again whenever a season loads. */
-function followTeamLeague(teamId) {
-  const currentReport = state.reports?.[state.league];
-  if (!currentReport || currentReport.table.some((t) => String(t.team_id) === String(teamId))) return;
-  for (const [league, report] of Object.entries(state.reports)) {
-    if (report.table.some((t) => String(t.team_id) === String(teamId))) {
-      state.league = league;
-      for (const button of document.querySelectorAll('[data-league]')) {
-        button.setAttribute('aria-pressed', String(button.dataset.league === league));
-      }
-      return;
-    }
-  }
-}
-
-function openTeamView(teamId, fallbackName) {
-  if (anim.playing) animStop();
-  const alreadyTeam = state.activeView === 'team';
-  const update = () => {
-    followTeamLeague(teamId);
-    state.teamFocusId = teamId;
-    state.teamFixturesPage = 0;
-    state.teamResultsPage = 0;
-    state.teamResultsOpen = false;
-    state.teamSeasonsPage = 0;
-    state.activeView = 'team';
-    markActiveView();
-    render();
-    if (!alreadyTeam) window.scrollTo({ top: 0, behavior: 'instant' });
-  };
-  if (alreadyTeam || typeof runTeamTransition !== 'function') {
-    update();
-    return;
-  }
-  runTeamTransition('team-in', update);
-}
 
 function closeTeamView() {
   goBackOr(() => switchView('overview'));
@@ -268,21 +231,6 @@ function fallbackNameById(teamId) {
   return allTeams().find((t) => String(t.team_id) === String(teamId))?.team;
 }
 
-/* Numbered pages in the shared control. `reversed` lists run newest first,
-   so going back in time (Prev) is the next page up. */
-function paginator(page, totalPages, go, reversed = false) {
-  const earlier = reversed ? page + 1 : page - 1;
-  const later = reversed ? page - 1 : page + 1;
-  const valid = (p) => p >= 0 && p < totalPages;
-  // Named for time rather than page order: on a newest-first list, page 1
-  // with "Prev" live and "Next" dead read as the last page.
-  return pageNav(
-    t('page.of', { n: page + 1, total: totalPages }),
-    valid(earlier) ? () => go(earlier) : null,
-    valid(later) ? () => go(later) : null,
-    reversed ? [t('page.older'), t('page.newer')] : [t('page.earlier'), t('page.later')],
-  );
-}
 
 function renderTeamSummary(teamId, row, career, report, container) {
   const card = el('div', 'team-summary');
@@ -350,41 +298,6 @@ function renderTeamSummary(teamId, row, career, report, container) {
   container.appendChild(card);
 }
 
-function buildCompareThumb(teamId, teamName, rival, row, report) {
-  const thumb = el('div', 'team-hub__compare-thumb');
-  thumb.setAttribute('aria-hidden', 'true');
-  const crests = el('div', 'team-hub__compare-crests');
-  const c1 = teamLogo(teamId, teamName, true);
-  const c2 = teamLogo(rival.team_id, rival.team, true);
-  if (c1) crests.appendChild(c1);
-  crests.appendChild(el('span', 'team-hub__compare-vs', 'vs'));
-  if (c2) crests.appendChild(c2);
-  thumb.appendChild(crests);
-
-  let hw = 0.4;
-  let dr = 0.25;
-  let aw = 0.35;
-  if (row && report?.model && typeof matchOdds === 'function' && typeof blendOdds === 'function') {
-    try {
-      const base = matchOdds(report.model, row.rating + (typeof surfaceEdge === 'function' ? surfaceEdge(report.model, teamId, rival.team_id) : 0), rival.rating);
-      const blended = blendOdds(report.model, base, teamId, rival.team_id);
-      if (blended && Number.isFinite(blended.home_win)) {
-        hw = blended.home_win;
-        dr = blended.draw;
-        aw = blended.away_win;
-      }
-    } catch { /* fallback to neutral preview bar */ }
-  }
-  const bar = el('div', 'team-hub__compare-bar');
-  const seg = (cls, flex) => {
-    const s = el('span', `team-hub__compare-seg team-hub__compare-seg--${cls}`);
-    s.style.flexGrow = String(Math.max(0.08, flex));
-    return s;
-  };
-  bar.append(seg('home', hw), seg('draw', dr), seg('away', aw));
-  thumb.appendChild(bar);
-  return thumb;
-}
 
 /* The tools that go on from what a tab shows, at its foot: `ids` in order, three at most, those the
    season has. Only the overview and the forecast have them. */
@@ -1682,15 +1595,6 @@ function renderTeamStrength(row, report, container) {
   container.appendChild(section);
 }
 
-/* The arrow beside a rating: how far the rating moved over the club's last
-   five matches -- the five the table's form column shows, which it tracks
-   best (r 0.85 against the points in them; 3 matches 0.65, 8 matches 0.73).
-   A plain total reads at once ("+12 over the last 5") and swings between
-   rising and falling from one match to the next only 2.5 % of the time.
-   Cut-offs from every club-season since 2015: steady within ±8 (about 30 %
-   of matches), fast beyond ±20 (about 30 %). */
-const TREND_MATCHES = 5;
-const TREND_CUTS = { mild: 8, strong: 20 };
 
 /* xG form, the team view's second line: per match, K * (xG-implied score -
    expected score), the rating change the chances alone would have produced
@@ -1702,60 +1606,6 @@ const TREND_CUTS = { mild: 8, strong: 20 };
 const FORM_WEIGHTS = [0.2, 0.3, 0.4, 0.5, 0.6];
 const FORM_CUTS = { mild: 1, strong: 4 };
 
-function teamMatchSeries(teamName, report) {
-  const results = [...(report.results || [])].sort((a, b) => a.date.localeCompare(b.date));
-  const ratingChanges = buildRatingChanges(state.careers);
-  const xgForm = [];
-  const changes = [];
-  for (const r of results) {
-    if (r.home_goals == null) continue;
-    const isHome = r.home === teamName;
-    if (!isHome && r.away !== teamName) continue;
-    // Each value with its match, so a tooltip can say which match it was.
-    const match = {
-      date: r.date,
-      opponent: isHome ? r.away : r.home,
-      home: isHome,
-      goals: isHome ? [r.home_goals, r.away_goals] : [r.away_goals, r.home_goals],
-    };
-    if (r.xg_form) xgForm.push({ ...match, value: r.xg_form[isHome ? 0 : 1] });
-    const info = ratingChanges.get(`${isHome ? r.home_id : r.away_id}|${r.date}`);
-    if (info) changes.push({ ...match, value: info.change });
-  }
-  return { xgForm, changes };
-}
-
-/* The matches behind a trend or form figure, newest first: date, opponent,
-   home or away, and the score from the club's side. */
-function matchesTip(entries, digits) {
-  const day = (iso) => new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { day: 'numeric', month: 'short' });
-  const rows = [...entries].reverse().map((entry) => `<tr><td>${day(entry.date)}</td>`
-    + `<td>${entry.opponent} (${t(entry.home ? 'trend.home' : 'trend.away')})</td>`
-    + `<td>${entry.goals[0]}–${entry.goals[1]}</td><td>${signed(entry.value, digits)}</td></tr>`).join('');
-  return `<br><span class="tooltip__muted">${t('trend.tipLast', { count: entries.length })}</span>`
-    + `<table class="tooltip__matches">${rows}</table>`;
-}
-
-/* Five degrees: strong rise, rise, steady, fall, strong fall. */
-function trendDegree(value, { mild, strong }) {
-  const key = value > strong ? 'strongRise' : value > mild ? 'rise' : value >= -mild ? 'steady' : value >= -strong ? 'fall' : 'strongFall';
-  return { key, direction: key.replace('strongR', 'strong-r').replace('strongF', 'strong-f') };
-}
-
-function computeRatingTrend(teamName, report) {
-  if (!teamName) return null;
-  const entries = teamMatchSeries(teamName, report).changes.slice(-TREND_MATCHES);
-  if (entries.length < TREND_MATCHES) return null;
-  const diff = entries.reduce((sum, entry) => sum + entry.value, 0);
-  const { key, direction } = trendDegree(diff, TREND_CUTS);
-  const label = t(`trend.${key}`);
-  const total = signed(diff, 0);
-  // One line for the table's arrow and for screen readers; the team view
-  // shows `tip`, which adds the matches behind the number.
-  const detail = t('trend.detail', { label, n: total });
-  const tip = `<b>${label}</b> ${total}${matchesTip(entries, 0)}`;
-  return { direction, svg: trendArrowSVG(direction), detail, tip, diff };
-}
 
 function computeXgForm(teamName, report) {
   if (!teamName) return null;
@@ -1770,17 +1620,6 @@ function computeXgForm(teamName, report) {
   return { direction, svg: trendArrowSVG(direction), label, detail: t('form.detail', { label, n: perMatch }), tip };
 }
 
-function trendArrowSVG(direction) {
-  const rotation = {
-    'strong-rise': '0',
-    'rise': '45',
-    'steady': '90',
-    'fall': '135',
-    'strong-fall': '180',
-  }[direction];
-
-  return `<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="transform:rotate(${rotation}deg)"><path d="M12 19V5"/><polyline points="5 12 12 5 19 12"/></svg>`;
-}
 
 /* The club's own high-stakes entries: one compact line each, the band carried
    by a dot in its palette colour and the consequence in words ("Win vs Brann
@@ -2090,7 +1929,7 @@ async function renderTeamReferees(teamId, teamName, report, content) {
 
   if (typeof fetchReferees !== 'function') {
     try {
-      await loadScriptsInOrder(['/app/explore-referees-data.js', '/app/explore-referees.js']);
+      await needCode('explore:referees');
     } catch (error) {
       if (token !== teamRefereesToken) return;
       console.warn('[Team] referees module could not load', error);
@@ -2415,95 +2254,6 @@ function renderTeamOutlook(card, row, report, teamId) {
   card.appendChild(box);
 }
 
-/* Like the season shape, a narrow container gets a viewBox of its own width:
-   the 940-wide desktop box read at a phone's ~0.35 scale left 4px text. The
-   narrow box ticks every 100 points and labels seasons as '16, skipping one
-   that would crowd the last. */
-/* The team view's fixtures and results, one compact row each from the club's
-   side: date, home or away, the opponent, then the three-way odds as win /
-   draw / loss, or the result with its score the club's way round, the xG and
-   what it did to the rating. The league-wide cards, centred on both clubs,
-   repeated this club's own name and rating in every row. The likeliest scores
-   and the match's value are a tap away, on the match page. */
-function teamMatchRow(match, teamId, report, ratingChanges) {
-  const home = String(match.home_id) === String(teamId);
-  const row = el('div', 'team-match');
-  row.appendChild(el('span', 'team-match__date', formatDate(match.date)));
-  row.appendChild(venueIcon(home, { className: 'team-match__venue' }));
-  const opponent = sideBlock(home ? match.away : match.home, home ? match.away_id : match.home_id, true, 'team-match__name', { toTeam: !match.match_id });
-  opponent.classList.add('team-match__opponent');
-  // The name and any stake dot share a box, so a narrow screen can stand the
-  // crest beside both lines while the dot stays with the name.
-  const label = el('span', 'team-match__label');
-  const name = opponent.querySelector('.team-match__name');
-  name.replaceWith(label);
-  label.appendChild(name);
-  row.appendChild(opponent);
-
-  if (match.home_goals != null) {
-    const [scored, conceded] = home ? [match.home_goals, match.away_goals] : [match.away_goals, match.home_goals];
-    const letter = scored > conceded ? 'W' : scored < conceded ? 'L' : 'D';
-    const result = el('span', 'team-match__result');
-    result.appendChild(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)));
-    result.appendChild(el('span', 'team-match__score', `${scored}–${conceded}`));
-    if (match.xg) {
-      const [xgFor, xgAgainst] = home ? match.xg : [match.xg[1], match.xg[0]];
-      const xg = el('span', 'team-match__xg', `xG ${num(xgFor, 1)}–${num(xgAgainst, 1)}`);
-      xg.title = t('played.xgHint');
-      result.appendChild(xg);
-    }
-    const info = ratingChanges.get(`${teamId}|${match.date}`);
-    if (info) {
-      const delta = el('span', `team-match__delta${info.change > 0 ? ' up' : info.change < 0 ? ' down' : ''}`, info.change ? changeText(info.change) : '0');
-      delta.title = t('team.ratingAfter', { n: info.rating });
-      result.appendChild(delta);
-    }
-    if (match.match_id) {
-      const chev = el('span', 'team-match__chev');
-      chev.setAttribute('aria-hidden', 'true');
-      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-      result.appendChild(chev);
-    }
-    row.appendChild(result);
-  } else {
-    const [win, loss] = home ? [match.home_win, match.away_win] : [match.away_win, match.home_win];
-    // The three chances in figures above a slim bar of the same, each figure in
-    // its outcome's colour, so no segment has to be wide enough to hold one.
-    const odds = el('div', 'team-match__odds');
-    odds.setAttribute('role', 'img');
-    odds.setAttribute('aria-label', t('aria.teamOdds', { w: pct(win), d: pct(match.draw), l: pct(loss) }));
-    const figures = el('div', 'team-match__pcts');
-    // Columns in the bar's own proportions, so each figure stands over its
-    // segment; a narrow one keeps room for its text rather than overlapping.
-    // Percent, not fractions: fr factors that sum below 1 leave part of the
-    // row unused once a column holds at its minimum, and the last figure
-    // would stop short of the bar's end.
-    figures.style.gridTemplateColumns = [win, match.draw, loss]
-      .map((value) => `minmax(min-content, ${Math.max(value, 0.001) * 100}fr)`).join(' ');
-    const bar = el('div', 'odds');
-    for (const [outcome, value, key, tone] of [['home', win, 'team.oddsWin', 'win'], ['draw', match.draw, 'next.draw', 'draw'], ['away', loss, 'team.oddsLoss', 'loss']]) {
-      figures.appendChild(el('span', `team-match__pct team-match__pct--${tone}`, pct(value, 0)));
-      const segment = el('div', 'odds__seg');
-      segment.dataset.outcome = outcome;
-      segment.style.flex = `${Math.max(value, 0.001)}`;
-      attachTip(segment, `<b>${t(key)}</b><br>${pct(value, 1)}`);
-      bar.appendChild(segment);
-    }
-    odds.append(figures, bar);
-    row.appendChild(odds);
-    const stake = (report.high_stakes || []).find((entry) =>
-      String(entry.match_id) === String(match.match_id) && String(entry.team_id) === String(teamId));
-    if (stake) label.appendChild(stakeDot(stake, report.table.length));
-    if (match.match_id) {
-      const chev = el('span', 'team-match__chev');
-      chev.setAttribute('aria-hidden', 'true');
-      chev.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>';
-      label.appendChild(chev);
-    }
-  }
-  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
-  return row;
-}
 
 /* Win, draw and loss in the odds bars' colours, said once above the rows. */
 function teamOddsLegend() {
@@ -2597,7 +2347,7 @@ function renderTeamResults(teamId, teamName, report, container) {
    crosses that width. */
 if (typeof module !== 'undefined') {
   module.exports = {
-    trendDegree, rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamSquadRoles,
+    rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamSquadRoles,
     teamCurrentSquad, roleOfPos, assignMin, teamDepth, leagueDepth,
   };
 }

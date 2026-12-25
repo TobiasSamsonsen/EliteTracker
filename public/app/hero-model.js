@@ -139,7 +139,7 @@ function divisionOnDay(report, day) {
             renderMatchesSidebar(rep, Boolean(rep.fixtures?.length), state.matchesWeek);
           }
         }
-        if (state.activeView === 'overview') renderOverview();
+        if (state.activeView === 'overview' && codeReady('overview')) renderOverview();
         if (state.activeView === 'match' && typeof renderMatchView === 'function') renderMatchView();
       });
   }
@@ -1073,7 +1073,7 @@ function renderModelCard(report) {
   if (typeof renderAccuracy === 'function') drawAccuracy();
   else {
     if (accuracy) accuracy.replaceChildren(el('p', 'explore-empty', t('status.loading')));
-    loadScript('/app/model-accuracy.js').then(drawAccuracy, (error) => {
+    needCode('model').then(drawAccuracy, (error) => {
       console.warn('[Model] accuracy module could not load', error);
       track('load_error', { file: 'model-accuracy', message: error.message });
     });

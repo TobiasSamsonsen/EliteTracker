@@ -1,182 +1,5 @@
 /* ---------- compare clubs ----------------------------------------- */
 
-function allTeams() {
-  const seen = new Set();
-  const teams = [];
-  for (const report of Object.values(state.reports || {})) {
-    for (const row of report.table || []) {
-      const id = String(row.team_id);
-      if (seen.has(id)) continue;
-      seen.add(id);
-      teams.push(row);
-    }
-  }
-  teams.sort((a, b) => a.team.localeCompare(b.team, 'nb'));
-  return teams;
-}
-
-function teamNameById(id) {
-  return allTeams().find((team) => String(team.team_id) === String(id))?.team || careerById(id)?.team || id;
-}
-
-function careerById(id) {
-  return (state.careers?.teams || []).find((team) => String(team.team_id) === String(id));
-}
-
-function ratingById(id) {
-  return allTeams().find((team) => String(team.team_id) === String(id))?.rating ?? 0;
-}
-
-/* Three-way odds for a fictional match, ported from model/probabilities.py.
-   Both divisions share one rating scale, so any two clubs can meet. Working it
-   out here costs a few lines and saves shipping a 32x31 matrix of every
-   possible pairing in every report file. */
-/* Eliteserien only (report.model.surface): a home side whose visitor plays on
-   the other surface gets `edge` rating points on the prediction, as
-   normalize/surfaces.py does on the server. */
-function surfaceEdge(model, homeId, awayId) {
-  const surface = model.surface;
-  if (!surface) return 0;
-  const grass = new Set(surface.grass.map(String));
-  return grass.has(String(homeId)) !== grass.has(String(awayId)) ? surface.edge : 0;
-}
-
-function matchOdds(model, homeRating, awayRating) {
-  const gap = (homeRating - awayRating) / 400;
-  const beta = model.home_advantage_beta || 0;
-  const effective_ha = model.home_advantage * (1 + beta * gap);
-  const effectiveGap = homeRating + effective_ha - awayRating;
-  // The ELO expectation of that gap against an even 1500 baseline. Half the
-  // draw mass comes off each side, so home_win + 0.5*draw reproduces it exactly.
-  const expected = 1 / (1 + 10 ** (-effectiveGap / 400));
-  const draw = Math.min(
-    model.draw_base * Math.exp(-((effectiveGap / model.draw_scale) ** 2)),
-    2 * Math.min(expected, 1 - expected)
-  );
-  return { gap: effectiveGap, home_win: expected - draw / 2, draw, away_win: 1 - expected - draw / 2 };
-}
-
-/* Most likely scorelines, ported from display/fixtures.py: each outcome's
-   empirical frequencies for the gap's bin, weighted by that outcome's odds. */
-/* Scoreline grid ported from model/attack_defence.py: Poisson goals at each
-   side's expected rate with the Dixon-Coles low-score correction, 0-8 goals
-   each way, renormalised. */
-function scoreGrid(model, homeId, awayId, eloGap, forOdds = false) {
-  const ad = model.attack_defence;
-  // [attack, defence, finishing, keeping]; reports before elo-v14.0 carry no keeping.
-  const [homeAttack, homeDefence, homeFinishing, homeKeeping] = ad.teams[homeId] || [0, 0, 0, 0];
-  const [awayAttack, awayDefence, awayFinishing, awayKeeping] = ad.teams[awayId] || [0, 0, 0, 0];
-  const gap = eloGap || 0;
-  const effective_home = ad.home * (1 + (ad.home_beta || 0) * gap);
-  const spread = ad.spread ?? 1;
-  let lam = Math.exp(ad.base + effective_home + spread * (homeAttack - awayDefence + (homeFinishing || 0) - (awayKeeping || 0)));
-  let mu = Math.exp(ad.base + spread * (awayAttack - homeDefence + (awayFinishing || 0) - (homeKeeping || 0)));
-  // The scorelines' grid stretches the match's level by total_spread instead
-  // (model/attack_defence.py scoreline_rates, elo-v19.1); the odds' grid
-  // (`forOdds`) keeps spread. Reports before it carry no total_spread.
-  const totalSpread = ad.total_spread ?? spread;
-  if (!forOdds && totalSpread !== spread) {
-    const level = (Math.log(lam) + Math.log(mu)) / 2 - ad.base - effective_home / 2;
-    const shift = Math.exp((totalSpread / spread - 1) * level);
-    lam *= shift;
-    mu *= shift;
-  }
-  const fact = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
-  const pois = (k, rate) => Math.exp(-rate) * rate ** k / fact[k];
-  const tau = (i, j) => (i === 0 && j === 0 ? 1 - lam * mu * ad.rho
-    : i === 0 && j === 1 ? 1 + lam * ad.rho
-    : i === 1 && j === 0 ? 1 + mu * ad.rho
-    : i === 1 && j === 1 ? 1 - ad.rho : 1);
-  const grid = fact.map((_, i) => fact.map((__, j) => pois(i, lam) * pois(j, mu) * Math.max(tau(i, j), 0)));
-  const total = grid.reduce((sum, row) => sum + row.reduce((s, v) => s + v, 0), 0);
-  return grid.map((row) => row.map((v) => v / total));
-}
-
-/* The shipped outcome odds: a geometric blend of the Elo odds and the grid's
-   own win/draw/loss sums, weight on Elo from the report. Ported from
-   model/attack_defence.py blend_outcomes. */
-function blendOdds(model, odds, homeId, awayId) {
-  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400, true);
-  const own = { home_win: 0, draw: 0, away_win: 0 };
-  grid.forEach((row, i) => row.forEach((p, j) => { own[i > j ? 'home_win' : i === j ? 'draw' : 'away_win'] += p; }));
-  const gamma = model.attack_defence.blend_gamma || 0;
-  const gap = Math.abs(odds.gap) / 400;
-  const w = gamma ? Math.max(0.05, Math.min(0.50, model.attack_defence.outcome_blend - gamma * gap)) : model.attack_defence.outcome_blend;
-  const raw = ['home_win', 'draw', 'away_win'].map((o) => odds[o] ** w * own[o] ** (1 - w));
-  const total = raw[0] + raw[1] + raw[2];
-  return { gap: odds.gap, home_win: raw[0] / total, draw: raw[1] / total, away_win: raw[2] / total };
-}
-
-/* Most likely scorelines: who wins comes from the blended odds, how many goals
-   from the grid -- each outcome's cells are rescaled to that outcome's odds. */
-function topScorelines(model, odds, homeId, awayId, n = 5) {
-  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400);
-  const outcome = (i, j) => (i > j ? 'home_win' : i === j ? 'draw' : 'away_win');
-  const own = { home_win: 0, draw: 0, away_win: 0 };
-  grid.forEach((row, i) => row.forEach((p, j) => { own[outcome(i, j)] += p; }));
-  const cells = [];
-  grid.forEach((row, i) => row.forEach((p, j) => {
-    const o = outcome(i, j);
-    cells.push({ home_goals: i, away_goals: j, probability: own[o] > 0 ? p * (odds[o] / own[o]) : 0 });
-  }));
-  return cells.sort((a, b) => b.probability - a.probability).slice(0, n);
-}
-
-/* Price an imagined match between Club A (left) and Club B (right) at the
-   chosen venue ('home' = A hosts, 'neutral' = neutral ground, 'away' = B hosts).
-   Always returns odds, 9x9 rescaled Poisson grid, and expected goals oriented
-   Left = A (rows, home_win), Right = B (cols, away_win). */
-function priceCompare(model, aId, bId, aRating, bRating, venue = 'home') {
-  const mode = venue === 'neutral' || venue === 'away' ? venue : 'home';
-  let odds;
-  let raw;
-  let edge = 0;
-  let surfaceTeamId = null;
-  let hostId = null;
-
-  if (mode === 'away') {
-    edge = surfaceEdge(model, bId, aId);
-    const elo = matchOdds(model, bRating + edge, aRating);
-    const blended = blendOdds(model, elo, bId, aId);
-    const rawBA = scoreGrid(model, bId, aId, blended.gap / 400);
-    raw = rawBA.map((_, i) => rawBA.map((__, j) => rawBA[j][i]));
-    odds = { gap: -blended.gap, home_win: blended.away_win, draw: blended.draw, away_win: blended.home_win };
-    surfaceTeamId = edge > 0 ? String(bId) : null;
-    hostId = String(bId);
-  } else if (mode === 'neutral') {
-    const neutralModel = {
-      ...model,
-      home_advantage: 0,
-      attack_defence: model.attack_defence ? { ...model.attack_defence, home: 0 } : model.attack_defence,
-    };
-    const elo = matchOdds(neutralModel, aRating, bRating);
-    const blended = blendOdds(neutralModel, elo, aId, bId);
-    raw = scoreGrid(neutralModel, aId, bId, blended.gap / 400);
-    odds = blended;
-  } else {
-    edge = surfaceEdge(model, aId, bId);
-    const elo = matchOdds(model, aRating + edge, bRating);
-    const blended = blendOdds(model, elo, aId, bId);
-    raw = scoreGrid(model, aId, bId, blended.gap / 400);
-    odds = blended;
-    surfaceTeamId = edge > 0 ? String(aId) : null;
-    hostId = String(aId);
-  }
-
-  const outcome = (i, j) => (i > j ? 'home_win' : i === j ? 'draw' : 'away_win');
-  const own = { home_win: 0, draw: 0, away_win: 0 };
-  raw.forEach((row, i) => row.forEach((p, j) => { own[outcome(i, j)] += p; }));
-  const grid = raw.map((row, i) => row.map((p, j) => {
-    const o = outcome(i, j);
-    return own[o] > 0 ? p * (odds[o] / own[o]) : 0;
-  }));
-  const expected = [0, 0];
-  grid.forEach((row, i) => row.forEach((p, j) => {
-    expected[0] += i * p;
-    expected[1] += j * p;
-  }));
-  return { odds, grid, expected, surfaceTeamId, surfaceEdge: edge, hostId, venue: mode };
-}
 
 function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   const block = el('div', `compare__team${isHome === true ? ' compare__team--home' : isHome === false ? ' compare__team--away' : ''}`);
@@ -208,27 +31,6 @@ function compareTeamBlock(id, name, rating, crest, side, isHome = null) {
   return block;
 }
 
-function oddsBar(homeName, awayName, entry, { labels = true } = {}) {
-  const odds = el('div', 'odds');
-  odds.setAttribute('role', 'img');
-  odds.setAttribute(
-    'aria-label',
-    t('aria.odds', { home: homeName, hw: pct(entry.home_win), d: pct(entry.draw), away: awayName, aw: pct(entry.away_win) })
-  );
-  for (const [outcome, value, who] of [
-    ['home', entry.home_win, homeName],
-    ['draw', entry.draw, t('next.draw')],
-    ['away', entry.away_win, awayName],
-  ]) {
-    const segment = el('div', 'odds__seg');
-    segment.dataset.outcome = outcome;
-    segment.style.flex = `${Math.max(value, 0.001)}`;
-    segment.textContent = labels && value >= 0.12 ? pct(value, 0) : '';
-    attachTip(segment, `<b>${esc(who)}</b><br>${pct(value, 1)}`);
-    odds.appendChild(segment);
-  }
-  return odds;
-}
 
 function populateCompare(report) {
   // The picker spans both divisions, so the team list is the same every season
@@ -267,39 +69,6 @@ function populateCompare(report) {
   }
 }
 
-/* Pick a club's closest neighbour in the table (1 place above, or 1 below if 1st),
-   falling back to the nearest Elo rating across both divisions. */
-function closestRivalFor(teamId, report) {
-  const id = String(teamId);
-  const table = [...(report?.table || [])].sort((a, b) => a.position - b.position);
-  const idx = table.findIndex((r) => String(r.team_id) === id);
-  if (idx >= 0 && table.length >= 2) {
-    return table[idx > 0 ? idx - 1 : 1];
-  }
-  const clubs = allTeams();
-  const me = clubs.find((c) => String(c.team_id) === id);
-  const others = clubs.filter((c) => String(c.team_id) !== id);
-  if (!others.length) return null;
-  if (!me) return others[0];
-  return others.reduce((best, cur) => (Math.abs(cur.rating - me.rating) < Math.abs(best.rating - me.rating) ? cur : best));
-}
-
-/* Open Compare pre-loaded with `teamId` vs `rivalId` (or its closest rival). */
-function openCompareWith(teamId, rivalId) {
-  const report = state.reports?.[state.league];
-  if (!report) return;
-  populateCompare(report);
-  const a = $('#compare-a');
-  const b = $('#compare-b');
-  if (!a || !b) return;
-  const targetA = String(teamId);
-  const rival = rivalId ? { team_id: rivalId } : closestRivalFor(teamId, report);
-  const targetB = rival ? String(rival.team_id) : b.value;
-  if ([...a.options].some((o) => o.value === targetA)) a.value = targetA;
-  if (targetB && targetB !== targetA && [...b.options].some((o) => o.value === targetB)) b.value = targetB;
-  state.compareVenue = 'home';
-  switchView('compare');
-}
 
 let compareMenuEl = null;
 let compareMenuFocusCleanup = null;
@@ -1226,10 +995,6 @@ function renderCompare(report) {
   }
 }
 
-/* Like the club chart, a narrow container gets a viewBox of its own width:
-   the 900-wide box read at a phone's ~0.36 scale left 4px text. The narrow
-   box labels seasons as '16 and skips those that would crowd. */
-let lastCompareChart = null;
 
 function filterComparePoints(points, minYear) {
   if (!minYear) return points || [];
@@ -1440,44 +1205,4 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all'
     hideTooltip();
   });
   svg.appendChild(surface);
-}
-
-/* The all-time meetings between clubs (/data/h2h.json): read by Compare, a match
-   page and the search, and most of what careers.json used to hold, so they are fetched
-   when one of them first asks and it is drawn again when they land. Compact on the wire
-   ([date, season, home_id, away_id, goals, goals, home_name, away_name, match_id, round],
-   the names as indexes), expanded here to what the page reads. */
-function expandH2h(data, shortener = shortName) {
-  const names = (data.names || []).map(shortener);
-  const meetings = {};
-  for (const [key, rows] of Object.entries(data.matches || {})) {
-    const normKey = key.split('\t').sort().join('\t');
-    meetings[normKey] = rows.map(([date, season, homeId, awayId, homeGoals, awayGoals, home, away, matchId, round]) => ({
-      date, season, home_id: homeId, away_id: awayId, home_goals: homeGoals, away_goals: awayGoals,
-      home: names[home], away: names[away], match_id: matchId, round,
-    }));
-  }
-  return meetings;
-}
-
-let h2hRequest = null;
-function requestH2h() {
-  h2hRequest ??= fetch('/data/h2h.json')
-    .then((response) => {
-      if (!response.ok) throw new Error(`/data/h2h.json ${response.status}`);
-      return response.json();
-    })
-    .then((data) => {
-      state.h2h = expandH2h(data);
-      if (state.activeView === 'compare' || state.activeView === 'match') render();
-    })
-    .catch((error) => {
-      console.warn('[Boot] h2h.json unavailable', error);
-      track('load_error', { file: 'h2h', message: error.message });
-    });
-  return h2hRequest;
-}
-
-if (typeof module !== 'undefined') {
-  module.exports = { surfaceEdge, matchOdds, scoreGrid, blendOdds, topScorelines, priceCompare, expandH2h };
 }

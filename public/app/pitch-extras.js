@@ -646,15 +646,6 @@ function _buildLineupPitchSvg(vertical) {
   return svg;
 }
 
-function lineupRatingClass(r) {
-  if (r == null) return '';
-  if (r >= 9.0) return 'is-elite';
-  if (r >= 8.0) return 'is-great';
-  if (r >= 7.0) return 'is-good';
-  if (r >= 6.0) return 'is-mid';
-  return 'is-low';
-}
-
 function pitchMetricPill(player, mode = 'rating', isMotm = false) {
   if (!Array.isArray(player)) return null;
   const [, , , , rating, , , , xg, , vaep] = player;

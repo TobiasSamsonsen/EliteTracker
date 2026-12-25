@@ -1,73 +1,5 @@
 /* ---------- standings --------------------------------------------- */
 
-/* One club's chance of a band. Promotion (OBOS-ligaen's top band) and
-   relegation count the play-offs where the report has them: the places that
-   go straight up or down, plus the runs in which the club goes through the
-   final or out through the survival tie (pipeline._table_payload). Older
-   reports fall back to the places alone. */
-function bandChance(row, band, slug) {
-  if (band.tone === 'relegation' && row.relegation_probability != null) return row.relegation_probability;
-  if (band.tone === 'top' && slug === 'obosligaen' && row.promotion_probability != null) return row.promotion_probability;
-  return row.position_probabilities.slice(band.first - 1, band.last).reduce((a, b) => a + b, 0);
-}
-
-/* Whether bandChance counted the play-offs for this band. */
-function bandWithPlayoff(row, band, slug) {
-  return (band.tone === 'relegation' && row.relegation_probability != null)
-    || (band.tone === 'top' && slug === 'obosligaen' && row.promotion_probability != null);
-}
-
-/* How one club's season can end, as consecutive segments from the top of the
-   table to the bottom that sum to 1: each place's chance goes to the tightest
-   band holding it (so the title, then the rest of the Champions League
-   places), places in no band are mid-table, and a play-off band is split by
-   what the table's own columns say. Where the report has the play-offs'
-   outcomes (`bandChance`), the part of the play-off place that ends in
-   promotion or relegation becomes its own segment and the rest joins
-   mid-table, so the bar's ends are the figures in the Title / Promotion and
-   Relegation columns of the same row. Each segment is {key, band, p, hatch}:
-   `band` is null for mid-table, `hatch` marks a result won or lost through a
-   play-off. */
-function seasonOutcomes(row, bands, slug) {
-  const probs = row.position_probabilities;
-  const count = probs.length;
-  const segments = [];
-  for (let place = 1; place <= count; place += 1) {
-    const band = bandFor(bands, place);
-    const key = band ? band.label : 'mid';
-    const prev = segments[segments.length - 1];
-    if (prev && prev.key === key) prev.p += probs[place - 1];
-    else segments.push({ key, band, p: probs[place - 1], hatch: false });
-  }
-  const places = (band) => probs.slice(band.first - 1, band.last).reduce((a, b) => a + b, 0);
-  const out = [];
-  for (const segment of segments) {
-    const { band } = segment;
-    const top = band && band.first < (count + 1) / 2;
-    const promotionKnown = band && band.tone === 'playoff' && top && slug === 'obosligaen' && row.promotion_probability != null;
-    const relegationKnown = band && band.tone === 'playoff' && !top && row.relegation_probability != null;
-    if (!promotionKnown && !relegationKnown) {
-      out.push(segment);
-      continue;
-    }
-    // The chance the play-off place's runs end in promotion (or relegation):
-    // the report's total less the places that go straight there.
-    const direct = bands.filter((b) => (promotionKnown ? b.tone === 'top' : b.tone === 'relegation'))
-      .reduce((sum, b) => sum + places(b), 0);
-    const total = promotionKnown ? row.promotion_probability : row.relegation_probability;
-    const through = Math.max(0, Math.min(total - direct, segment.p));
-    const stay = { key: 'mid', band: null, p: segment.p - through, hatch: false };
-    const won = { key: `${segment.key}:through`, band, p: through, hatch: true };
-    out.push(...(promotionKnown ? [won, stay] : [stay, won]));
-  }
-  // Mid-table runs that now touch are one stretch.
-  return out.reduce((merged, segment) => {
-    const prev = merged[merged.length - 1];
-    if (prev && prev.key === 'mid' && segment.key === 'mid') prev.p += segment.p;
-    else merged.push({ ...segment });
-    return merged;
-  }, []).filter((segment) => segment.p > 0);
-}
 
 /* Rows with the two derived probability columns folded in, so sorting can see
    the same values the table shows. */
@@ -109,9 +41,6 @@ function standingsRows(report) {
   });
 }
 
-/* Position and club read naturally smallest-first; every other column is a
-   "more is notable" number, so it opens on the largest. */
-const SORT_ASCENDING_FIRST = new Set(['position', 'team']);
 
 /* The goals columns carry two figures, so a tie on the first falls to the second. */
 const SORT_THEN = { goals_for: 'goals_against', expected_goals_for: 'expected_goals_against' };
@@ -136,54 +65,6 @@ function sortedStandings(rows, sort = state.sort) {
   return [...rows].sort(compare);
 }
 
-function toggleSort(key) {
-  if (!state.reports) return; // headers are bound at boot, before the first fetch lands
-  const opening = SORT_ASCENDING_FIRST.has(key) ? 1 : -1;
-  state.sort =
-    state.sort.key === key ? { key, dir: -state.sort.dir } : { key, dir: opening };
-  renderStandings(state.reports[state.league]);
-}
-
-/* Each view opens on its natural order: the table as it stands, or the
-   projection by expected points. A sort picked within a view is kept for it. */
-const DEFAULT_SORT = {
-  current: { key: 'position', dir: 1 },
-  prediction: { key: 'expected_points', dir: -1 },
-  strength: { key: 'rating', dir: -1 },
-};
-
-/* The phone has a third view, Strength (rating, attack, defence), which a
-   wider screen shows within Current; a Strength kept from a phone opens as
-   Current there. */
-function effectiveTableView() {
-  // Strength is a tab of its own at every width now that Current keeps to
-  // the plain counts (rating, attack and defence moved there).
-  return state.tableView;
-}
-
-function setTableView(view) {
-  state.sortByView[state.tableView] = state.sort;
-  state.tableView = view;
-  state.sort = state.sortByView[view] || DEFAULT_SORT[view];
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('elitetracker-table-view', view);
-  }
-}
-
-function toggleTableView(view) {
-  setTableView(view);
-  state.activeView = 'table';
-  if (state.reports) renderStandings(state.reports[state.league]);
-  else applyTableView();
-  const tbody = $('#standings tbody');
-  if (tbody) {
-    tbody.classList.remove('is-mode-swap');
-    void tbody.offsetWidth;
-    tbody.classList.add('is-mode-swap');
-    clearTimeout(tbody._modeTimer);
-    tbody._modeTimer = setTimeout(() => tbody.classList.remove('is-mode-swap'), 190);
-  }
-}
 
 /* Crossing 760px changes which views the table has (Strength is a phone's):
    the table is drawn again for the width it now has, so a Strength picked on a
@@ -194,39 +75,6 @@ if (typeof window !== 'undefined' && window.matchMedia) {
   });
 }
 
-/* Visibility only: renderStandings calls this after building the rows. */
-function applyTableView() {
-  const view = effectiveTableView();
-  // Lets the phone layout drop columns per view (see the CSS).
-  $('#standings').dataset.view = view;
-  markTableTabs();
-  // Update column visibility based on table view mode.
-  // Show fixture difficulty column only in prediction mode.
-  for (const header of document.querySelectorAll('#standings th[data-table-view]')) {
-    const views = header.dataset.tableView.split(' ');
-    header.hidden = !views.includes(view);
-  }
-  for (const cell of document.querySelectorAll('#standings td[data-table-view]')) {
-    const views = cell.dataset.tableView.split(' ');
-    cell.hidden = !views.includes(view);
-  }
-  // Update section visibility to ensure table is shown.
-  for (const section of document.querySelectorAll('[data-section]')) {
-    const views = section.dataset.section.split(' ');
-    section.hidden = !views.includes(state.activeView);
-  }
-  renderSortHeaders();
-}
-
-function renderSortHeaders() {
-  for (const header of document.querySelectorAll('#standings th[data-sort-col]')) {
-    const active = header.dataset.sortCol === state.sort.key;
-    header.setAttribute('aria-sort', active ? (state.sort.dir === 1 ? 'ascending' : 'descending') : 'none');
-    header.classList.toggle('is-sorted', active);
-    const caret = header.querySelector('.sort-btn__caret');
-    if (caret) caret.textContent = active ? (state.sort.dir === 1 ? '\u25b2' : '\u25bc') : '';
-  }
-}
 
 let standingsHeaderTipsBound = false;
 
@@ -652,5 +500,5 @@ function seasonBarCell(row, report) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings };
+  module.exports = { sortedStandings };
 }

@@ -1,46 +1,113 @@
 /* Internationalisation (i18n) support — English (en) and Norwegian Bokmål (no).
-   Language tables live in public/i18n/en.js and public/i18n/no.js. */
+   Language tables live in public/i18n/en.js and public/i18n/no.js, with the words only some views use in
+   sets beside them (-club, -tools, -review, -predict); and the loader of what a view brings (below). */
 
+/* A table is its own words and the sets the views bring (no-club.js, ...); the tests read them all. */
+const allWords = (code) => (typeof require === 'undefined' ? null
+  : Object.assign({}, ...['', '-club', '-tools', '-review', '-predict'].map((set) => require(`./i18n/${code}${set}.js`))));
 const translations = {
-  en: typeof translationsEn !== 'undefined' ? translationsEn : (typeof require !== 'undefined' ? require('./i18n/en.js') : null),
-  no: typeof translationsNo !== 'undefined' ? translationsNo : (typeof require !== 'undefined' ? require('./i18n/no.js') : null),
+  en: typeof translationsEn !== 'undefined' ? translationsEn : allWords('en'),
+  no: typeof translationsNo !== 'undefined' ? translationsNo : allWords('no'),
 };
 
+/* ---------- code on demand ---------------------------------------------
+
+   index.html loads the scripts every page needs and names the rest view by view (VIEW_CODE, in its head,
+   where the address's own view is asked for at once). `needCode('team')` brings a view's files, `codeReady`
+   says whether they have run, and `withCode` runs a call that needs them: now when they are in, else as soon
+   as they are. After the first draw app.js brings the other views' while the page is idle (warmViews). */
 const loadedScripts = new Map();
-function loadScript(src) {
-  if (!loadedScripts.has(src)) {
-    loadedScripts.set(src, new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.src = src;
-      script.async = false;
-      script.onload = resolve;
-      script.onerror = () => {
+const codeRun = new Set();                  // the files that have run
+/* A deploy names a file by its content (/assets/app/team.1a2b3c4d.js) and takes the old names away: a page
+   from before it falls back on the plain address, which always holds the latest. */
+const plainAddress = (src) => src.replace(/^\/assets\/(.+)\.[0-9a-f]{8}\.(js|css)$/, '/$1.$2');
+
+function loadTag(make, src) {
+  return new Promise((resolve, reject) => {
+    const add = (from) => {
+      const tag = make(from);
+      tag.onload = () => { codeRun.add(src); resolve(); };
+      tag.onerror = () => {
+        tag.remove();
+        if (from !== plainAddress(from)) { add(plainAddress(from)); return; }
         loadedScripts.delete(src);
-        script.remove();
         reject(new Error(`${src} did not load`));
       };
-      document.head.appendChild(script);
-    }));
+      document.head.appendChild(tag);
+    };
+    add(src);
+  });
+}
+
+function loadScript(src) {
+  if (!loadedScripts.has(src)) {
+    loadedScripts.set(src, loadTag((from) => Object.assign(document.createElement('script'), { src: from, async: false }), src));
   }
   return loadedScripts.get(src);
 }
 
-function loadScriptsInOrder(files) {
-  for (const src of files) {
-    if (loadedScripts.has(src) || document.querySelector(`link[rel="preload"][href="${src}"]`)) continue;
-    const hint = document.createElement('link');
-    hint.rel = 'preload';
-    hint.as = 'script';
-    hint.href = src;
-    document.head.appendChild(hint);
+function loadStyle(href) {
+  if (!loadedScripts.has(href)) {
+    loadedScripts.set(href, loadTag((from) => Object.assign(document.createElement('link'), { rel: 'stylesheet', href: from }), href));
   }
+  return loadedScripts.get(href);
+}
+
+function preloadFile(href) {
+  if (loadedScripts.has(href) || document.querySelector(`link[rel="preload"][href="${href}"]`)) return;
+  document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: href.endsWith('.css') ? 'style' : 'script', href }));
+}
+
+function loadScriptsInOrder(files) {
+  files.forEach(preloadFile);
   return files.reduce((chain, src) => chain.then(() => loadScript(src)), Promise.resolve());
 }
 
+/* The word sets asked for so far; a change of language brings the same ones. */
+const wordSets = new Set(['core']);
+const langCode = (lang) => (lang === 'en' ? 'en' : 'no');
+const wordFile = (set) => WORDS[langCode(currentLang)][set];
+const codeFile = (name) => (name.startsWith('words:') ? wordFile(name.slice(6)) : name);
+
+/* A deployed page carries the rules its view needs in a sheet of its own (SHEETS, publish.py); any other
+   view waits for the whole stylesheet, which then takes that sheet's place. A local site has no SHEETS:
+   its stylesheets are in the page. */
+function stylesReady(key) {
+  return typeof SHEETS === 'undefined' || codeRun.has(SHEETS.all) || (key === SHEETS.landing && codeRun.has(SHEETS.own));
+}
+function needStyles(key) {
+  if (stylesReady(key)) return null;
+  if (key === SHEETS.landing) return loadStyle(SHEETS.own);
+  return loadStyle(SHEETS.all).then(() => {
+    document.querySelectorAll(`style[data-early], link[rel="stylesheet"][href="${SHEETS.own}"]`).forEach((sheet) => sheet.remove());
+  });
+}
+
+function codeReady(key) {
+  return stylesReady(key) && (VIEW_CODE[key] || []).every((name) => codeRun.has(codeFile(name)));
+}
+
+function needCode(key) {
+  const names = VIEW_CODE[key] || [];
+  for (const name of names) if (name.startsWith('words:')) wordSets.add(name.slice(6));
+  // A word set adds to the language's own table, so that comes first.
+  const files = [...(names.some((name) => name.startsWith('words:')) ? [wordFile('core')] : []), ...names.map(codeFile)];
+  files.forEach(preloadFile);
+  return Promise.all([
+    needStyles(key),
+    ...files.filter((file) => file.endsWith('.css')).map(loadStyle),
+    loadScriptsInOrder(files.filter((file) => file.endsWith('.js'))),
+  ]);
+}
+
+function withCode(key, run) {
+  if (codeReady(key)) return run();
+  return needCode(key).then(run, (error) => console.warn(`[Code] ${key} did not load`, error));
+}
+
 async function ensureLang(lang) {
-  const code = lang === 'en' ? 'en' : 'no';
-  if (translations[code]) return;
-  await loadScript(`/i18n/${code}.js`);
+  const code = langCode(lang);
+  await loadScriptsInOrder([...wordSets].map((set) => WORDS[code][set]));
   translations[code] = code === 'en' ? translationsEn : translationsNo;
 }
 

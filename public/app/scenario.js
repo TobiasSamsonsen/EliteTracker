@@ -1,17 +1,5 @@
 /* ---------- how a finish happens ----------------------------------- */
 
-/* A click (or Enter) on a grid cell opens how that finish happens. The
-   evidence is the browser's own simulation, the one the What if page runs
-   (`season-sim.js`, in its worker): the season is played 50,000 times with
-   every score kept, and `scenarioAnalysis` reads them. It shows the likeliest
-   of the seasons that end this way, table and all: the club's own matches, the
-   other clubs' results in it that are clearly more common here than usually,
-   and every result behind a fold. The key matches can be locked into What if in
-   one click.
-   Pointing at any cell starts the worker's season (`scenarioWarm`), so the
-   click finds it played; with no run-in stakes and no play-offs, as What if
-   states, its figures sit a little off the grid's. */
-const scenarioState = { token: 0, root: null, trigger: null, untrap: null, onKey: null };
 // Whether the season shown avoids a finish decided on goal difference (the default; see `scenarioAnalysis`).
 let scenarioAvoidTie = false;           // allowing goal difference is the default: the single likeliest run of results
 const scenarioResults = new Map();
@@ -19,12 +7,6 @@ const SCENARIOS_KEPT = 60;
 const scenarioWarmed = new WeakSet();
 let scenarioLocal = null;
 
-/* The what-if page's own condition: the report carries the goals model, and
-   there is a season left to play. */
-function scenarioAvailable(report) {
-  return !!report.model?.attack_defence?.teams && (report.fixtures || []).length > 0
-    && report.fixtures.every((game) => game.home_rating != null);
-}
 
 /* The analysis for one club and place; no club only plays the season, so a click
    later finds it done. A worker that cannot start falls back to this thread. */
@@ -50,34 +32,6 @@ function scenarioWarm(report) {
   scenarioRequest(report, null, null).catch(() => {});
 }
 
-function scenarioUrl(value) {
-  const params = new URLSearchParams(window.location.search);
-  if (value) params.set('scenario', value);
-  else params.delete('scenario');
-  window.history.replaceState(entryState(), '', `${window.location.pathname}?${params.toString()}${window.location.hash}`);
-}
-
-function closeScenario({ restore = true } = {}) {
-  const { root, trigger, untrap, onKey } = scenarioState;
-  if (!root) return;
-  scenarioState.token += 1;
-  document.removeEventListener('keydown', onKey);
-  untrap?.();
-  Object.assign(scenarioState, { root: null, trigger: null, untrap: null, onKey: null });
-  scenarioUrl(null);
-  const finish = () => {
-    root.remove();
-    if (!scenarioState.root) document.body.classList.remove('has-scenario');
-    if (restore && trigger?.isConnected) trigger.focus({ preventScroll: true });
-  };
-  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  if (!restore || reduced || root.querySelector('.scenario__panel.is-dismissed')) {
-    finish();
-    return;
-  }
-  root.classList.add('is-closing');
-  setTimeout(finish, 160);
-}
 
 function openScenario(report, teamId, position, trigger = null) {
   const club = report.table.findIndex((row) => String(row.team_id) === String(teamId));

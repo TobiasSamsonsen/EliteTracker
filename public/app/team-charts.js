@@ -424,7 +424,6 @@ async function loadSeasonShape(season, league, teamId, container, currentReport)
   await renderSeasonShapeInContainer(season, league, teamId, shapeContainer, currentReport);
 }
 
-let lastTeamChart = null;
 
 function drawTeamChart(career) {
   const chart = $('#team-chart');
@@ -541,10 +540,6 @@ function drawTeamChart(career) {
     t('chart.ratingMoved', { team: career.team, from: points[0][1], to: career.current_rating, seasons: career.seasons.length });
 }
 
-const SHAPE_NARROW = 640;
-/* Below this the chart is a phone's: a shorter plot and larger position numbers. */
-const SHAPE_COMPACT = 460;
-let lastShape = null;
 
 /* Season-shape fills: a gradient down the places, the best the brightest, the
    same ramp as the finish grid and the season mountain. */

@@ -1,23 +1,5 @@
 /* ---------- the finish grid --------------------------------------- */
 
-/* Where the model expects a club to finish: the mean of its distribution.
-
-   The grid is ordered by this rather than by the current table, so the heavy
-   cells lie on the diagonal. Ordering by the live standings falls apart as
-   soon as you rewind -- on 11 April 2026 it leaves only 2.00 of the 16.0
-   probability mass on the diagonal against 3.86 for this ordering, which is
-   what made the grid look like noise.
-
-   The obvious alternative, walking the columns and taking whichever club is
-   likeliest to land in each place, actually scores worse (3.26): it spends the
-   strong clubs early and strands the rest. This is within 0.4% of the best
-   ordering an exhaustive pairwise search can find. */
-function expectedFinish(row) {
-  return row.position_probabilities.reduce(
-    (total, probability, index) => total + probability * (index + 1),
-    0,
-  );
-}
 
 function paintCell(cell, probability) {
   const step = heatStep(probability);
@@ -192,7 +174,7 @@ function buildGrid(report, tableData, record = null) {
       // under it. Squares that open nothing still show their decimals.
       const opens = () => !anim.gridTableData && probability >= 0.005 && probability <= 0.9995 && scenarioAvailable(report);
       cell.addEventListener('pointerenter', (event) => {
-        scenarioWarm(report);
+        withCode('scenario', () => scenarioWarm(report));
         if (event.pointerType !== 'touch') scheduleEnter(rowIndex, index);
         if (event.pointerType === 'touch' && opens()) return;
         showTooltip(event, cell.tip(), cell);
@@ -201,7 +183,7 @@ function buildGrid(report, tableData, record = null) {
       cell.addEventListener('click', () => {
         // Not while the season replays (the cells then show another day), and not on a cell that is nothing or certain.
         if (!opens()) return;
-        openScenario(report, row.team_id, position, cell);
+        withCode('scenario', () => openScenario(report, row.team_id, position, cell));
       });
       cell.addEventListener('pointerleave', (event) => {
         if (event.pointerType !== 'touch') {
@@ -210,7 +192,7 @@ function buildGrid(report, tableData, record = null) {
         }
       });
       cell.addEventListener('focus', () => {
-        scenarioWarm(report);
+        withCode('scenario', () => scenarioWarm(report));
         scheduleEnter(rowIndex, index);
         table.querySelectorAll('[role="gridcell"]').forEach((c) => { c.tabIndex = -1; });
         cell.tabIndex = 0;
@@ -453,7 +435,7 @@ function openFinishSheet(report, row, trigger = null) {
       const go = el('button', 'finish-sheet__go', t('grid.zone.whatItTakes'));
       go.type = 'button';
       go.setAttribute('aria-label', t('grid.zone.whatItTakesFor', { team: row.team, place: ordinal(position) }));
-      go.addEventListener('click', () => openScenario(report, row.team_id, position, trigger));
+      go.addEventListener('click', () => withCode('scenario', () => openScenario(report, row.team_id, position, trigger)));
       item.appendChild(go);
     } else item.classList.add('is-quiet');
     list.appendChild(item);
@@ -493,51 +475,6 @@ function renderGrid(report) {
 
 /* ---------- finish-grid animation ---------------------------------- */
 
-/* One file per season holds every matchday's club rows (bundles.py), in place
-   of a full report per day. A season published before that file existed has
-   none; its callers then fall back to the per-day reports. */
-const timelines = new Map();
-function fetchTimeline(season) {
-  if (!timelines.has(season)) {
-    timelines.set(season, fetch(`/data/timeline-${season}.json`)
-      .then((response) => (response.ok ? response.json() : null))
-      .catch(() => null));
-  }
-  return timelines.get(season);
-}
-
-/* One timeline date as report-shaped tables: just the fields the animation and
-   the mountain read. Names come from `names` (team id to name, as the loaded
-   report spells them), since the file holds ids only. Null for a date it lacks. */
-function timelineReports(timeline, date, names) {
-  const day = timeline?.dates?.[date];
-  if (!day) return null;
-  const reports = {};
-  for (const [slug, rows] of Object.entries(day)) {
-    reports[slug] = {
-      table: rows.map(([teamId, position, rating, probabilities]) => ({
-        team_id: teamId, team: names.get(String(teamId)), position, rating, position_probabilities: probabilities,
-      })),
-    };
-  }
-  return reports;
-}
-
-/* The Luck table and the scorecard read the same few fields from every
-   season's report; seasons-summary.json (bundles.py) holds just those, shaped
-   like the reports, so one fetch replaces one per season. Null where the file
-   is missing, and each season then falls back to its own report. */
-let seasonsSummary = null;
-function fetchSummary() {
-  seasonsSummary = seasonsSummary || fetch('/data/seasons-summary.json')
-    .then((response) => (response.ok ? response.json() : null))
-    .then((data) => {
-      for (const season of Object.values(data?.seasons || {})) applyShortNames(season);
-      return data;
-    })
-    .catch(() => null);
-  return seasonsSummary;
-}
 
 /* Run `task` over `items` with at most `limit` in flight, reporting each one
    done (`onDone(count, total)`); results keep the items' order. A failed
@@ -779,8 +716,4 @@ function initLadderAnimDOM(allReports) {
 /* Move every crest to its interpolated rating in place. */
 function updateLadderAnimFrame(reports) {
   updateLadderAnimationFrame(anim.ladder, reports);
-}
-
-if (typeof module !== 'undefined') {
-  module.exports = { expectedFinish, timelineReports };
 }

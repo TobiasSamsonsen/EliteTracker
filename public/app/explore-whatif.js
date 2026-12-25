@@ -21,21 +21,6 @@ let simWorker = null;
 let simCall = 0;
 const simPending = new Map();
 
-/* ?lock= carries the scores as match_id:home-away, comma separated. */
-function parseLocks(text) {
-  const locks = new Map();
-  for (const part of String(text || '').split(',')) {
-    const found = /^(\w+):(\d{1,2})-(\d{1,2})$/.exec(part);
-    if (found) locks.set(found[1], [Number(found[2]), Number(found[3])]);
-  }
-  return locks;
-}
-
-/* The locks that belong to this report's matches, as the ?lock= text. */
-function lockParam(locks, report) {
-  const present = new Set([...(report.results || []), ...(report.fixtures || [])].map((match) => String(match.match_id)));
-  return [...locks].filter(([id]) => present.has(id)).map(([id, [home, away]]) => `${id}:${home}-${away}`).join(',');
-}
 
 /* A report's side of the simulation, built once: the fixtures to price by the
    clubs' places in the table, each played match's real score, and the season
@@ -835,5 +820,5 @@ function renderWhatIf(report, body) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { parseLocks, lockParam, whatIfShown, whatIfRows, whatIfSwing };
+  module.exports = { whatIfShown, whatIfRows, whatIfSwing };
 }

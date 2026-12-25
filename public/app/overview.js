@@ -56,25 +56,6 @@ function overviewRound(report) {
   return played ? { n: played, total: (report.table.length - 1) * 2 } : null;
 }
 
-/* The match of the round most worth watching by the live report alone: the
-   fallback while the match of the week's eve loads (`weekMatch`), aligned to
-   `matchesTimeline` so the settled card does not swap on load. */
-function overviewKeyMatch(report) {
-  if (typeof matchesTimeline === 'function') {
-    const { timeline, weeks, byWeek, index } = matchesTimeline(report, null);
-    if (timeline.length) {
-      const items = byWeek.get(weeks[index]) || [];
-      const upcoming = items.filter((item) => !item.played).map((item) => item.match);
-      if (upcoming.length) return pickFixture(report, upcoming);
-    }
-  }
-  const upcoming = [...(report.fixtures || [])]
-    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`));
-  if (!upcoming.length) return null;
-  const week = isoWeek(upcoming[0].date);
-  const round = upcoming.filter((fixture) => isoWeek(fixture.date) === week);
-  return pickFixture(report, round);
-}
 
 /* The division as it stood before the round now being played (the latest
    round with a result): the report of the last matchday before that round's
@@ -91,10 +72,6 @@ function overviewBefore(report) {
   return divisionOnDay(report, day);
 }
 
-/* A club's row in an earlier report of its division, or null. */
-function rowIn(before, row) {
-  return before?.table?.find((other) => String(other.team_id) === String(row.team_id)) || null;
-}
 
 /* A chance's move since the last round, drawn as the table draws a rating's
    (`trendArrowSVG`: upright past CHANCE_CUTS.strong, leaning below it) with
@@ -118,20 +95,6 @@ function chanceChange(now, before, { bad = false, digits = 0, say = 'overview.ch
   return change;
 }
 
-/* Show a view of the division a link or card sits under. */
-function showDivision(slug) {
-  if (state.league === slug) return;
-  state.league = slug;
-  for (const button of document.querySelectorAll('[data-league]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.league === slug));
-  }
-}
-
-function openDivisionView(slug, view, tableView) {
-  showDivision(slug);
-  if (tableView) toggleTableView(tableView);
-  switchView(view);
-}
 
 /* A race card opens the race lines of its division, on that race. */
 function openRaceLines(slug, band, origin = null) {
@@ -155,21 +118,6 @@ function clubButton(row, className) {
   return button;
 }
 
-/* The head of a block that opens a page: its name as the button (stretched
-   over the whole block in CSS, so a click anywhere on it that is not a club
-   opens the page) and a caption saying what the figures are, as one line of
-   text that may wrap. No arrow: the whole card lifts on hover. */
-function overviewCardHead(title, caption, go) {
-  const head = el('div', 'overview-card__head');
-  const button = el('button', 'overview-card__open', title);
-  button.type = 'button';
-  button.addEventListener('click', go);
-  const label = el('span', 'overview-card__label');
-  label.append(button);
-  if (caption) label.append(el('span', 'overview-card__caption', caption));
-  head.append(label);
-  return head;
-}
 
 /* A place in a final table, marked in its band's colour as the table marks it. */
 function placeBadge(report, position) {
@@ -395,140 +343,6 @@ function overviewTitleCard(report, { band, ranked }) {
   return card;
 }
 
-/* What a fixture decides, one line per club with a stake in it: its biggest
-   band, and its chance of that with a win and with a defeat; the home side
-   first. */
-function stakeSentences(report, fixture) {
-  const best = new Map();
-  for (const stake of stakesForFixture([...(report.next_stakes || []), ...(report.high_stakes || [])], fixture.match_id)) {
-    const id = String(stake.team_id);
-    if (!best.has(id) || stake.swing > best.get(id).swing) best.set(id, stake);
-  }
-  return [fixture.home_id, fixture.away_id].map((id) => best.get(String(id))).filter(Boolean).map((stake) => {
-    const band = { label: stake.band_label, first: stake.band_first, last: stake.band_last, tone: stake.band_tone };
-    const relegation = stake.band_tone === 'relegation';
-    return {
-      band,
-      teamId: String(stake.team_id),
-      team: stake.team,
-      win: pct(relegation ? stake.p_unfavourable : stake.p_favourable, 0),
-      loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable, 0),
-      text: t('overview.stake', {
-        band: bandEdgeName(band),
-        win: pct(relegation ? stake.p_unfavourable : stake.p_favourable, 0),
-        loss: pct(relegation ? stake.p_favourable : stake.p_unfavourable, 0),
-      }),
-    };
-  });
-}
-
-/* One side of the match of the week's board: the club's crest large over its
-   name (one button, opening the club), and a line under it. */
-function matchSide(row, sub, className) {
-  const side = el('div', `overview-match__side ${className}`);
-  const button = el('button', 'overview-match__club');
-  button.type = 'button';
-  const crest = teamLogo(row.team_id, row.team, true);
-  if (crest) button.appendChild(crest);
-  button.appendChild(el('span', 'overview-match__name', row.team));
-  button.addEventListener('click', () => openTeamView(row.team_id, row.team));
-  side.appendChild(button);
-  if (sub) side.appendChild(el('span', 'overview-match__sub', sub));
-  return side;
-}
-
-/* The match of the week, the one Kamper's hero shows (`weekMatch`, the week
-   the matches view opens on), as a scoreboard: each club's crest large over
-   its name, the kick-off time between them before the match and the score
-   after (the loser then steps back), the odds bar under the board before it
-   and each side's chance as it stood before the match under it after; then what the match decides, a line per club beside its
-   crest, or what it did, marked in the band's colour. While the week's eve loads, the live report's pick. */
-function overviewMatch(report, week = null, { onOpen } = {}) {
-  let pick = weekMatch(report, week);
-  if (week != null && pick === undefined) {
-    // While the selected week's eve snapshot loads, pick synchronously from
-    // that week's own matches so switching weeks updates immediately.
-    const { timeline, weeks, byWeek, index } = matchesTimeline(report, week);
-    if (timeline.length) {
-      const items = byWeek.get(weeks[index]) || [];
-      const wFixtures = items.filter((item) => !item.played).map((item) => item.match);
-      const wResults = items.filter((item) => item.played).map((item) => item.match);
-      if (wFixtures.length) pick = { fixture: pickFixture(report, wFixtures) };
-      else if (wResults.length) pick = { result: wResults.map((m) => scoreResult(report, m, null)).reduce((a, b) => (b.score > a.score ? b : a)) };
-    }
-  }
-  const fixture = pick?.fixture || (pick === undefined ? overviewKeyMatch(report) : null);
-  const result = pick?.result || null;
-  const match = fixture || result?.match;
-  if (!match) return null;
-  const block = el('div', `overview-card overview-match${result ? ' is-played' : ''}`);
-  if (typeof matchKits === 'function') {
-    const kits = matchKits(match.home_id, match.away_id);
-    if (kits.home) block.style.setProperty('--home-tint', kits.home);
-    if (kits.away) block.style.setProperty('--away-tint', kits.away);
-  }
-  const openAction = onOpen === undefined
-    ? () => (typeof openMatchView === 'function' && match.match_id ? openMatchView(match.match_id, block) : openDivisionView(report.league.slug, 'matches'))
-    : onOpen;
-  if (typeof linkToMatch === 'function') linkToMatch(block, match.match_id);
-  const head = overviewCardHead(t('hero.match.title'), formatDate(match.date), openAction);
-  const chevron = el('span', 'overview-match__chevron');
-  chevron.appendChild(uiIcon('chevron-right', 15));
-  chevron.setAttribute('aria-hidden', 'true');
-  head.appendChild(chevron);
-  block.appendChild(head);
-  const home = { team_id: match.home_id, team: match.home };
-  const away = { team_id: match.away_id, team: match.away };
-  const body = el('div', 'overview-match__body');
-  const board = el('div', 'overview-match__board');
-  const notes = [];
-  if (fixture) {
-    board.append(
-      matchSide(home, null, 'is-home'),
-      el('b', 'overview-match__time', fixture.time || '–'),
-      matchSide(away, null, 'is-away'));
-    body.append(board, oddsBar(fixture.home, fixture.away, fixture));
-    notes.push(...stakeSentences(report, fixture));
-  } else {
-    const hero = resultHero(report, result);
-    const diff = match.home_goals - match.away_goals;
-    if (diff > 0) block.classList.add('is-home-win');
-    else if (diff < 0) block.classList.add('is-away-win');
-    // The dash in a span of its own: the figure type's tight tracking pressed it against the goals.
-    const center = el('div', 'overview-match__center');
-    const score = el('b', 'overview-match__score', String(match.home_goals));
-    score.append(el('span', 'overview-match__dash', '–'), String(match.away_goals));
-    center.appendChild(score);
-    if (match.xg) {
-      const xg = el('span', 'overview-match__xg', `xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}`);
-      xg.title = t('played.xgHint');
-      center.appendChild(xg);
-    }
-    board.append(
-      matchSide(home, hero.items[0].sub, `is-home${diff < 0 ? ' is-lost' : ''}`),
-      center,
-      matchSide(away, hero.items[2].sub, `is-away${diff > 0 ? ' is-lost' : ''}`));
-    body.append(board);
-    if (hero.note) notes.push({ band: result.shift?.move >= 0.02 ? result.shift.band : null, text: hero.note });
-  }
-  block.appendChild(body);
-  if (notes.length) {
-    const list = el('ul', 'overview-match__notes');
-    for (const { band, text, team, teamId } of notes) {
-      const item = el('li', 'overview-match__note', text);
-      // What is at stake for a club stands beside its crest, which names it.
-      const crest = teamId ? teamLogo(teamId, team, true) : null;
-      if (crest) {
-        crest.alt = team;
-        item.classList.add('has-crest');
-        item.prepend(crest);
-      } else if (band) item.style.setProperty('--mark', bandColor(band, report.table.length));
-      list.appendChild(item);
-    }
-    block.appendChild(list);
-  }
-  return block;
-}
 
 /* The climber and the faller over the last five matches, each with its rating change in the table's arrow (`trendArrowSVG`, the table's
    cuts and colours) and its rating before and after. It opens the ladder. */
@@ -777,48 +591,6 @@ function fillMyClubNext(node, favId, report) {
   });
 }
 
-/* The division's clubs as a strip of crests, alphabetical, at the top of the
-   Overview and of a club page: one press to any club's. */
-function overviewClubStrip(report, { activeTeamId = null } = {}) {
-  if (!report?.table?.length) return null;
-  const nav = el('nav', 'overview-clubs');
-  nav.setAttribute('aria-label', t('overview.clubStripLabel'));
-  const activeId = activeTeamId != null ? String(activeTeamId) : null;
-  const clubs = [...report.table].sort((a, b) => a.team.localeCompare(b.team, localeDate()));
-  for (const row of clubs) {
-    const isCurrent = activeId && String(row.team_id) === activeId;
-    const isFav = typeof isFavoriteClub === 'function' && isFavoriteClub(row.team_id);
-    const btn = el('button', `overview-clubs__btn${isCurrent ? ' is-current' : ''}${isFav ? ' is-fav' : ''}`);
-    btn.type = 'button';
-    btn.setAttribute('aria-label', row.team);
-    btn.setAttribute('aria-pressed', String(Boolean(isCurrent)));
-    if (isCurrent) btn.setAttribute('aria-current', 'page');
-    const crest = teamLogo(row.team_id, row.team, true);
-    if (crest) {
-      crest.alt = '';
-      crest.setAttribute('aria-hidden', 'true');
-      btn.appendChild(crest);
-    }
-    attachTip(btn, row.played > 0
-      ? `<b>${esc(row.team)}</b> · ${rankText(row.position)} · ${num(Math.round(row.rating))}`
-      : `<b>${esc(row.team)}</b> · ${t('table.col.ratingShort')} ${num(Math.round(row.rating))}`);
-    btn.addEventListener('click', () => openTeamView(row.team_id, row.team));
-    nav.appendChild(btn);
-  }
-  // On a phone the strip scrolls: bring the club whose page this is into the middle
-  // of it once it is on the page, or Viking's crest is marked out of sight.
-  if (activeId) {
-    requestAnimationFrame(() => {
-      const current = nav.querySelector('.is-current');
-      // A strip already scrolled was put back where the reader had it (render, holdRows).
-      if (!current || nav.scrollWidth <= nav.clientWidth || nav.scrollLeft > 0) return;
-      const box = current.getBoundingClientRect();
-      const strip = nav.getBoundingClientRect();
-      nav.scrollLeft += box.left - strip.left - (strip.width - box.width) / 2;
-    });
-  }
-  return nav;
-}
 
 /* A division under way: the title race beside the other open races, then the table
    beside Predict (a player's own round first, the invite last), the match of the week and the movers. */
@@ -972,62 +744,6 @@ async function loadOverviewPredict() {
 const PREDICT_INVITE_REST_KEY = 'predict.invite.rest';
 const PREDICT_INVITE_REST_MS = 14 * 86400000;
 
-/* The round a newcomer would tip next, from a division's unplayed fixtures: the earliest round with a
-   kick-off still ahead (a lone match or two put off from an earlier round gives way to a full round
-   after it), how many of its matches are ahead, when the first is and the round opens (a week before),
-   and the closest call among them (the smallest top chance). Kick-offs are Norwegian time, read as
-   CET: an hour out in summer, which no line here shows. */
-function predictInviteRound(fixtures, nowMs) {
-  const kick = (f) => Date.parse(`${f.date}T${f.time || '12:00'}:00+01:00`);
-  const ahead = (fixtures || []).filter((f) => Number.isFinite(f.round) && kick(f) > nowMs);
-  if (!ahead.length) return null;
-  const rounds = new Map();
-  for (const f of ahead) rounds.set(f.round, [...(rounds.get(f.round) || []), f]);
-  const first = (list) => Math.min(...list.map(kick));
-  const ordered = [...rounds.values()].sort((a, b) => first(a) - first(b));
-  const matches = ordered.find((list) => list.length >= 3) || ordered[0];
-  const top = (f) => Math.max(f.home_win, f.draw, f.away_win);
-  const pick = [...matches].sort((a, b) => top(a) - top(b) || kick(a) - kick(b))[0];
-  const start = first(matches);
-  const date = matches.map((f) => f.date).sort()[0];
-  return { round: matches[0].round, n: matches.length, date, start, opens: start - 7 * 86400000, pick };
-}
-
-/* spanParts' rule (predict-util.js), for the pages that have not loaded the game. */
-function predictSpanParts(ms) {
-  const minutes = Math.floor(Math.abs(ms) / 60000);
-  if (minutes < 1) return { unit: 'now', n: 0 };
-  if (minutes < 60) return { unit: 'minute', n: minutes };
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return { unit: 'hour', n: hours };
-  const days = Math.floor(hours / 24);
-  if (days < 14) return { unit: 'day', n: days };
-  return { unit: 'week', n: Math.floor(days / 7) };
-}
-
-/* A span in full words, never "2 d": "2 dager og 4 timer" under three days, else one unit. */
-function predictSpanLong(ms) {
-  // predict-util.js (spanParts) loads with the game; the invite and the Matches sidebar run without it.
-  const { unit, n } = typeof spanParts === 'function' ? spanParts(ms) : predictSpanParts(ms);
-  if (unit === 'now') return t('overview.predict.span.now');
-  const words = (u, k) => t(`overview.predict.span.${u}${k === 1 ? '1' : ''}`, { n: k });
-  const hours = Math.floor(Math.abs(ms) / 3600000) - n * 24;
-  return unit === 'day' && n < 3 && hours > 0 ? t('overview.predict.span.and', { a: words('day', n), b: words('hour', hours) }) : words(unit, n);
-}
-
-/* A date written out: "lørdag 28. november". */
-function predictLongDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(localeDate(), { weekday: 'long', day: 'numeric', month: 'long' });
-}
-
-/* The card's pill: its words and an arrow drawn as an icon (a text arrow sits off the line in Archivo). */
-function predictPill(text) {
-  const pill = el('span', 'overview-predict__cta');
-  const icon = svgEl('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
-  icon.append(svgEl('path', { d: 'M3 8h10M9 4l4 4-4 4' }));
-  pill.append(el('span', '', text), icon);
-  return pill;
-}
 
 function predictInviteResting() {
   try { return Date.now() - Number(localStorage.getItem(PREDICT_INVITE_REST_KEY) || 0) < PREDICT_INVITE_REST_MS; } catch { return false; }
@@ -1381,69 +1097,11 @@ function overviewTools(report) {
   return tools;
 }
 
-/* Where a view's Explore tools stand (placeToolLinks): where the markup has
-   them on a desktop or a tablet (beside the panel, or under it), and at the
-   panel's foot on a phone, under its legend, so the view's own content comes
-   first. data-place-wide="foot" keeps them at the foot on every width (the
-   ladder). A marker keeps each one's place, and crossing 760px moves them
-   back and forth. */
-function placeToolLinks() {
-  const phone = PHONE_SHEETS.matches;
-  for (const nav of document.querySelectorAll('.tool-links[data-tools]')) {
-    if (!nav.toolHome) {
-      nav.toolHome = document.createComment(' tool links ');
-      nav.before(nav.toolHome);
-    }
-    const panel = nav.toolHome.parentElement.closest('.panel')
-      || nav.toolHome.parentElement.closest('section')?.querySelector('.panel');
-    if (!panel) continue;
-    const foot = phone || nav.dataset.placeWide === 'foot';
-    if (foot) {
-      if (nav.parentElement !== panel || nav !== panel.lastElementChild) panel.appendChild(nav);
-    } else if (nav.previousSibling !== nav.toolHome) nav.toolHome.after(nav);
-    nav.classList.toggle('tool-links--foot', foot);
-  }
-}
 if (typeof window !== 'undefined' && window.matchMedia) {
   window.matchMedia('(max-width: 760px)').addEventListener('change', placeToolLinks);
 }
 
-/* The Explore tools (and the ladder) a view leads on to (data-tools), each
-   its thumbnail, name and what it shows, as on the overview; placed by
-   placeToolLinks. Rebuilt only when the language changes. What if goes once
-   the season is played, and a strip with nothing left in it goes with it. */
-function renderToolLinks(report) {
-  placeToolLinks();
-  const open = report.model?.matches_remaining > 0;
-  for (const foot of document.querySelectorAll('.tool-links[data-tools]')) {
-    if (foot.dataset.lang !== currentLang) {
-      foot.dataset.lang = currentLang;
-      const list = el('div', 'tool-links__list');
-      for (const id of foot.dataset.tools.split(' ')) {
-        // A view of its own (the ladder) opens as that view.
-        const view = !EXPLORE_ITEMS.includes(id);
-        const copy = view ? id : `explore.${id}`;
-        const tool = el('button', 'overview-tool');
-        tool.type = 'button';
-        if (view) tool.addEventListener('click', (event) => openCardView(id, event.currentTarget));
-        else tool.dataset.openTool = id;
-        const text = el('span', 'overview-tool__text');
-        // The rows show the short line in place of the description.
-        text.append(el('span', 'overview-tool__title', t(`${copy}.title`)), el('span', 'overview-tool__desc', t(`${copy}.desc`)),
-          el('span', 'overview-tool__short', t(`${copy}.short`)));
-        tool.append(exploreThumb(id), text);
-        list.appendChild(tool);
-      }
-      foot.replaceChildren(el('div', 'label', t('toollink.heading')), list);
-    }
-    const whatIf = foot.querySelector('[data-open-tool="whatif"]');
-    if (whatIf) whatIf.hidden = !open;
-    const shown = [...foot.querySelectorAll('.overview-tool')].filter((tool) => !tool.hidden).length;
-    foot.dataset.count = String(shown);
-    foot.hidden = !shown;
-  }
-}
 
 if (typeof module !== 'undefined') {
-  module.exports = { predictInviteRound, overviewOutcomes, rowIn };
+  module.exports = { overviewOutcomes };
 }

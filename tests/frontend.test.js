@@ -12,6 +12,9 @@ globalThis.document = globalThis.document || { querySelectorAll: () => [], getEl
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const indexHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'), 'utf8');
+// The inline script in the head that names what each view brings (VIEW_CODE) and the word sets (WORDS).
+const headData = vm.runInNewContext(`${indexHtml.slice(indexHtml.indexOf('  var WORDS = {'), indexHtml.indexOf('  var OPENING_VIEW'))}; ({ WORDS, VIEW_CODE })`);
+const viewFiles = (key) => headData.VIEW_CODE[key].flatMap((name) => (name.startsWith('words:') ? Object.values(headData.WORDS).map((sets) => sets[name.slice(6)]) : [name])).map((name) => name.slice(1));
 const indexScripts = [...indexHtml.matchAll(/<script\s+src="\/([^"]+)"\s+defer><\/script>/g)].map((m) => m[1]);
 
 const i18n = require('../public/i18n.js');
@@ -20,10 +23,8 @@ const helpers = require('../public/app/helpers.js');
 Object.assign(globalThis, helpers);
 const sim = require('../public/season-sim.js');
 Object.assign(globalThis, sim);
-const gridMod = require('../public/app/grid.js');
-Object.assign(globalThis, gridMod);
-const compareMod = require('../public/app/compare.js');
-Object.assign(globalThis, compareMod);
+const sharedMod = require('../public/app/shared.js');
+Object.assign(globalThis, sharedMod);
 
 const {
   stakePct, teamStakes, nextStake, stakesForFixture, stakeLegs, stakeCopy, stakeTip, fixtureModifiers,
@@ -32,12 +33,14 @@ const {
 } = require('../public/app/matches.js');
 globalThis.excitingScoreLookup = excitingScoreLookup;
 globalThis.excitingScoreFor = excitingScoreFor;
-const { matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h } = compareMod;
+const {
+  matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
+  bandChance, bandWithPlayoff, seasonOutcomes, predictInviteRound, rowIn, parseLocks, lockParam,
+} = sharedMod;
 const { matchdayIndex } = require('../public/app/rewind-backdrop.js');
 const { isUmamiDisabled, handleInternalFlag } = require('../public/app/gestures-analytics.js');
-const { expectedFinish, timelineReports } = gridMod;
 const {
-  trendDegree, rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
+  rivalCopy, rivalResults, teamFixtures, teamUsualEleven, teamStandIns, depthCurve, teamTopPlayers, teamCurrentSquad, roleOfPos, assignMin, teamDepth,
 } = require('../public/app/team.js');
 const { PERF_WINDOW, teamPerformanceRows, teamExcitingRows } = require('../public/app/team-charts.js');
 globalThis.stakesForFixture = stakesForFixture;
@@ -47,10 +50,9 @@ const {
   matchStakes, matchesLeft, tensionScore, clubQuality, cardDramaScore, momentScore, screamerScore,
   scoreFixtures, scoreResult,
 } = heroModelMod;
-const { bandChance, bandWithPlayoff, seasonOutcomes, sortedStandings } = require('../public/app/standings.js');
+const { sortedStandings } = require('../public/app/standings.js');
 const { RUN_IN_ROUNDS, runInStart } = require('../public/app/explore.js');
-const { predictInviteRound, overviewOutcomes, rowIn } = require('../public/app/overview.js');
-Object.assign(globalThis, { bandChance, rowIn });
+const { overviewOutcomes } = require('../public/app/overview.js');
 const answersMod = require('../public/app/answers.js');
 const pointsMod = require('../public/app/explore-points.js');
 const {
@@ -61,7 +63,7 @@ const {
   scorecardRows, scorecardLastSeason, scorecardHits, calibrationPool, calibrationInterval, calibrationRange,
   versionSkill, versionShort,
 } = require('../public/app/model-accuracy.js');
-const { parseLocks, lockParam, whatIfRows, whatIfSwing, whatIfShown } = require('../public/app/explore-whatif.js');
+const { whatIfRows, whatIfSwing, whatIfShown } = require('../public/app/explore-whatif.js');
 const {
   PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
   playoffFixtures, playoffNextMatch, playoffLeg2State, playoffBracketWinner, playoffSpotOdds,
@@ -1673,8 +1675,8 @@ test('every run-in string exists in both languages', () => {
 /* A repeated key in an object literal is silently won by the later copy, so
    the parsed table cannot show it; the source can. */
 test('i18n.js has no repeated key within a language, and the two languages share every key', () => {
-  const enSrc = fs.readFileSync(path.join(PUBLIC_DIR, 'i18n', 'en.js'), 'utf8');
-  const noSrc = fs.readFileSync(path.join(PUBLIC_DIR, 'i18n', 'no.js'), 'utf8');
+  const source = (code) => Object.values(headData.WORDS[code]).map((file) => fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8')).join('\n');
+  const [enSrc, noSrc] = [source('en'), source('no')];
   const keysOf = (block) => [...block.matchAll(/^\s+'([^']+)':/gm)].map((m) => m[1]);
   const [en, no] = [keysOf(enSrc), keysOf(noSrc)];
   const repeats = (keys) => keys.filter((key, i) => keys.indexOf(key) !== i);
@@ -2308,9 +2310,8 @@ test('referee i18n keys exist in both English and Norwegian', () => {
 
 test('all classic scripts in HTML and Predict parse cleanly and have no duplicate top-level declarations', () => {
   assert.ok(indexScripts.includes('app.js'));
-  const exploreCode = fs.readFileSync(path.join(PUBLIC_DIR, 'app', 'explore.js'), 'utf8');
-  const exploreScripts = [...exploreCode.match(/const EXPLORE_SCRIPTS = \{([\s\S]*?)\};/)[1].matchAll(/'\/([^']+)'/g)].map((m) => m[1]);
-  const allAppScripts = [...new Set([...indexScripts, 'i18n/en.js', 'i18n/no.js', ...exploreScripts, 'app/model-accuracy.js'])];
+  const lazy = Object.keys(headData.VIEW_CODE).flatMap(viewFiles).filter((file) => file.endsWith('.js'));
+  const allAppScripts = [...new Set([...indexScripts, 'i18n/en.js', 'i18n/no.js', ...lazy, 'app/search.js'])];
   const seen = new Map();
   const dupes = [];
   for (const rel of allAppScripts) {
@@ -2328,16 +2329,80 @@ test('all classic scripts in HTML and Predict parse cleanly and have no duplicat
   }
   assert.deepEqual(dupes, []);
 
-  // Also check model.html scripts and lazy-loaded Predict scripts parse cleanly.
+  // Also check model.html scripts parse cleanly.
   const modelHtml = fs.readFileSync(path.join(PUBLIC_DIR, 'model.html'), 'utf8');
   const modelScripts = [...modelHtml.matchAll(/<script\s+src="\/([^"]+)"\s+defer><\/script>/g)].map((m) => m[1]);
-  const appCode = fs.readFileSync(path.join(PUBLIC_DIR, 'app.js'), 'utf8');
-  const predictFiles = [...appCode.match(/const PREDICT_FILES = \[([^\]]+)\]/)[1].matchAll(/'\/([^']+)'/g)].map((m) => m[1]);
-  for (const rel of [...modelScripts, ...predictFiles]) {
+  for (const rel of modelScripts) {
     const filePath = path.join(PUBLIC_DIR, rel);
     assert.ok(fs.existsSync(filePath), `missing script: ${rel}`);
     new vm.Script(fs.readFileSync(filePath, 'utf8'), { filename: rel });
   }
+});
+
+/* A script that is not in the page yet cannot be called: what the page's own scripts use of a view's is
+   behind a gate (withCode, needCode, a typeof, or a view that is only drawn once its code is in), and a view's
+   files find everything they use among themselves and the page's own. New uses must join the list knowingly. */
+test('no script calls into one that may not be loaded', () => {
+  const read = (rel) => fs.readFileSync(path.join(PUBLIC_DIR, rel), 'utf8');
+  const strip = (code) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '').replace(/if \(typeof module[\s\S]*$/, '');
+  const app = [...new Set([...indexScripts, ...Object.keys(headData.VIEW_CODE).flatMap(viewFiles).filter((f) => f.endsWith('.js') && !f.startsWith('i18n/')), 'app/search.js'])];
+  const declared = new Map();
+  for (const file of app) for (const [, name] of strip(read(file)).matchAll(/^(?:async\s+)?(?:function|const|let)\s+([A-Za-z_$][\w$]*)/gm)) declared.set(name, file);
+  const uses = (files) => {
+    const found = new Set();
+    for (const file of files) {
+      const code = strip(read(file));
+      for (const [, name] of code.matchAll(/(?<![\w$.'-])([A-Za-z_$][\w$]*)\s*(?=\()/g)) {
+        const home = declared.get(name);
+        if (home && !files.includes(home) && !indexScripts.includes(home) && !code.includes(`typeof ${name}`)
+          && !new RegExp(`(?:const|let|function) ${name}\\b`).test(code)) found.add(name);
+      }
+    }
+    return [...found].sort();
+  };
+  assert.deepEqual(uses(indexScripts), [
+    'animFrame', 'animSetSpeed', 'animStart', 'animStop', 'animView', 'applyScenarioParameter', 'closeSearch',
+    'drawCompareHistory', 'drawTeamChart', 'drawTeamShape', 'loadCalibration', 'openShareSheet', 'populateCompare',
+    'renderBest', 'renderCompare', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMountain', 'renderOverview',
+    'renderPlayoff', 'renderPoints', 'renderReferees', 'renderReview', 'renderStandings', 'renderTeamView', 'renderWhatIf',
+    'shareFinishGrid', 'showSearch', 'versionSkill',
+  ]);
+  const referee = ['cardScale', 'expectedCards', 'expectedCardsReach', 'pointsResidualSd', 'refereeOverview'];
+  const allowed = {
+    overview: ['beatShare', 'createClient', 'currentRoundIndex', 'fixed', 'humanRanks', 'percentText', 'predictConfig', 'roundStatus',
+      'seasonHighlights', 'seasonSeries', 'shareRace', 'shareTitleRace', 'uidHash'],
+    grid: ['initLadderAnimation', 'openScenario', 'scenarioWarm', 'updateLadderAnimationFrame'],
+    ladder: ['openScenario', 'scenarioWarm'],
+    team: ['clubDisciplineBenchmarks', 'clubDisciplineRows', 'refereeFilter', 'refereeSwitchGroup', 'shareClub'],
+    match: referee, compare: [...referee, 'shareMatch'], scenario: ['shareFinish'],
+    share: ['overviewRound', 'overviewTitleRace', 'scenarioAvoidTie', 'scenarioByDate', 'scenarioDeciders', 'scenarioOutcome', 'scenarioOwner', 'scenarioRequest', 'whatIfPrepare'],
+  };
+  for (const key of Object.keys(headData.VIEW_CODE)) {
+    const files = viewFiles(key).filter((f) => f.endsWith('.js') && !f.startsWith('i18n/'));
+    const extra = uses(files).filter((name) => !(allowed[key] || (key === 'predict' ? allowed.share : [])).includes(name));
+    assert.deepEqual(extra, [], `the ${key} view calls into files it does not bring`);
+  }
+});
+
+/* A view shows a word's key when its set is missing: every key written out in a file is in the page's own
+   words or in a set the view brings. */
+test('each view brings the words it uses', () => {
+  const keysOf = (file) => [...fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8').matchAll(/^\s+'([^']+)':|(?<=', )'([a-z][\w.]+)':/gm)].map((m) => m[1] || m[2]);
+  const home = new Map(Object.entries(headData.WORDS.no).flatMap(([set, file]) => keysOf(file).map((key) => [key, set])));
+  const missing = [];
+  const check = (what, files, sets) => {
+    for (const file of files) {
+      const code = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
+      for (const [, key] of code.matchAll(/\bt\(\s*'([^']+)'/g)) if (home.has(key) && !sets.has(home.get(key))) missing.push(`${what}: ${key} (${file})`);
+    }
+  };
+  check('every page', [...indexScripts, 'app/search.js'], new Set(['core']));
+  for (const [key, names] of Object.entries(headData.VIEW_CODE)) {
+    const sets = new Set(['core', ...names.filter((name) => name.startsWith('words:')).map((name) => name.slice(6))]);
+    check(key, viewFiles(key).filter((f) => f.endsWith('.js') && !f.startsWith('i18n/')), sets);
+  }
+  const marked = [...indexHtml.matchAll(/data-i18n="([^"]+)"/g)].map((m) => m[1]).filter((key) => home.get(key) !== 'core');
+  assert.deepEqual([...missing, ...marked], []);
 });
 
 test('all stylesheets linked from HTML pages exist and have balanced braces', () => {

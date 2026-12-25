@@ -57,14 +57,58 @@
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.querySelector('meta[name=theme-color]').content =
     document.documentElement.dataset.resolvedTheme === 'dark' ? '#0c0e12' : '#f2f4f7';
-  try {
-    var initLang = localStorage.getItem('lang') === 'en' ? 'en' : 'no';
-    var langHint = document.createElement('link');
-    langHint.rel = 'preload';
-    langHint.as = 'script';
-    langHint.href = initLang === 'en' ? '/i18n/en.js' : '/i18n/no.js';
-    document.head.appendChild(langHint);
-  } catch (e) {}
+</script>
+<script>
+  /* What a view needs beyond the scripts every page runs (the list at the foot of the page): i18n.js brings
+     it (needCode) before the view draws, and app.js the other views' once the page is idle (warmViews).
+     'words:club' is that word set in the reader's language. The view this address opens is asked for here. */
+  var WORDS = {
+    no: { core: '/i18n/no.js', club: '/i18n/no-club.js', tools: '/i18n/no-tools.js', review: '/i18n/no-review.js', predict: '/i18n/no-predict.js' },
+    en: { core: '/i18n/en.js', club: '/i18n/en-club.js', tools: '/i18n/en-tools.js', review: '/i18n/en-review.js', predict: '/i18n/en-predict.js' },
+  };
+  var VIEW_CODE = {
+    overview: ['/app/answers.js', '/app/overview.js'],
+    table: ['/app/standings.js'],
+    grid: ['/app/grid.js'],
+    ladder: ['/app/grid.js', '/app/ladder.js'],
+    team: ['words:club', '/app/pitch-extras.js', '/app/team-charts.js', '/app/team.js'],
+    match: ['words:club', '/app/pitch-extras.js', '/app/match.js'],
+    compare: ['words:club', '/app/pitch-extras.js', '/app/match.js', '/app/compare.js'],
+    model: ['words:tools', '/app/model-accuracy.js'],
+    referee: ['words:tools', '/app/explore-referees-data.js', '/app/explore-referees.js', '/app/referee.js'],
+    predict: ['/predict.css', 'words:predict', '/share.js', '/elo-curve.js', '/predict-core.js', '/predict-util.js', '/predict-api.js', '/predict.js'],
+    scenario: ['words:tools', '/season-sim.js', '/app/explore-whatif.js', '/app/scenario.js'],
+    share: ['/share.js'],
+    'explore:whatif': ['words:tools', '/season-sim.js', '/app/explore-whatif.js'],
+    'explore:mountain': ['words:tools', '/app/explore-mountain.js'],
+    'explore:luck': ['words:tools', '/app/explore-luck.js'],
+    'explore:referees': ['words:tools', '/app/explore-referees-data.js', '/app/explore-referees.js'],
+    'explore:races': ['words:tools', '/app/explore-mountain.js', '/app/explore-races.js'],
+    'explore:points': ['words:tools', '/app/explore-points.js'],
+    'explore:runin': ['words:tools', '/app/explore-runin.js'],
+    'explore:playoff': ['words:tools', '/app/explore-playoff.js'],
+    'explore:best': ['words:tools', '/app/explore-best.js'],
+    'explore:review': ['words:review', '/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
+  };
+  var OPENING_VIEW = (function () {
+    var q = new URLSearchParams(location.search), route = {}, lang = 'no';
+    try { route = JSON.parse((document.querySelector('meta[name="et-route"]') || {}).content || '{}'); } catch (e) {}
+    try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch (e) {}
+    /* A match without a page of its own arrives as the front page (firebase.json's rewrite). */
+    var view = q.get('view') || (q.get('team') || route.team ? 'team' : route.view) || (/^\/kamp\//.test(location.pathname) ? 'match' : 'overview');
+    var tool = q.get('viz') || route.viz;
+    /* Which skeleton to show while the season loads, decided before the first paint. */
+    document.documentElement.dataset.bootView = view === 'table' || view === 'matches' ? 'table' : view === 'grid' ? 'grid' : 'cards';
+    var key = view === 'explore' && tool ? 'explore:' + tool : view;
+    ['words:core'].concat(VIEW_CODE[key] || []).forEach(function (name) {
+      var hint = document.createElement('link');
+      hint.rel = 'preload';
+      hint.href = name.indexOf('words:') ? name : WORDS[lang][name.slice(6)];
+      hint.as = /\.css$/.test(hint.href) ? 'style' : 'script';
+      document.head.appendChild(hint);
+    });
+    return key;
+  })();
 </script>
 <link rel="stylesheet" href="/styles/base.css">
 <link rel="stylesheet" href="/styles/views.css">
@@ -197,17 +241,6 @@
 </div>
 
 
-<script>
-  /* Which skeleton to show while the season loads: the view the address (or
-     a route page's et-route) opens on, decided before the first paint. */
-  (function () {
-    var q = new URLSearchParams(location.search), route = {};
-    try { route = JSON.parse((document.querySelector('meta[name="et-route"]') || {}).content || '{}'); } catch (e) {}
-    var view = q.get('view') || (q.get('team') || route.team ? 'team' : route.view) || 'overview';
-    document.documentElement.dataset.bootView = view === 'table' ? 'table' : view === 'grid' ? 'grid'
-      : view === 'matches' ? 'table' : 'cards';
-  })();
-</script>
 <main class="shell" id="app" tabindex="-1">
   <!-- The loading line, over a skeleton of the view on its way (the first
        render hides it; a failure replaces it with the reason and a retry). -->
@@ -628,27 +661,14 @@
 
 <script src="/thumbs.js" defer></script>
 <script src="/i18n.js" defer></script>
-<script src="/season-sim.js" defer></script>
-<script src="/share.js" defer></script>
 <script src="/pick-menu.js" defer></script>
 <script src="/app/helpers.js" defer></script>
-<script src="/app/grid.js" defer></script>
-<script src="/app/scenario.js" defer></script>
-<script src="/app/standings.js" defer></script>
-<script src="/app/ladder.js" defer></script>
-<script src="/app/matches.js" defer></script>
+<script src="/app/shared.js" defer></script>
 <script src="/app/hero-model.js" defer></script>
-<script src="/app/answers.js" defer></script>
-<script src="/app/overview.js" defer></script>
-<script src="/app/explore.js" defer></script>
-<script src="/app/explore-whatif.js" defer></script>
-<script src="/app/team.js" defer></script>
-<script src="/app/pitch-extras.js" defer></script>
-<script src="/app/team-charts.js" defer></script>
 <script src="/app/rewind-backdrop.js" defer></script>
-<script src="/app/compare.js" defer></script>
-<script src="/app/match.js" defer></script>
 <script src="/app/gestures-analytics.js" defer></script>
+<script src="/app/matches.js" defer></script>
+<script src="/app/explore.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

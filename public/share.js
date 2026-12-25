@@ -51,11 +51,6 @@ const SHARE_BAND = {
 };
 const shareBandColor = (band, count) => SHARE_BAND[bandColor(band, count)] || SC.faint;
 
-/* The share icon: three circles joined by two lines, an angle. Its box is
-   centred, but two of its three circles sit right of centre, so it looked
-   shifted right in its round button: the drawing moves 1.25 units left
-   (the viewBox), where its weight is centred. */
-const SHARE_ICON = '<svg viewBox="1.25 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4"/><path d="m15.4 6.5-6.8 4"/></svg>';
 
 /* Draws a picture in a format and a theme. Pictures are drawn one at a time
    (the size and palette are shared), so a second request waits its turn. */
@@ -76,37 +71,6 @@ function renderShare(draw, { format = 'wide', theme = 'dark' } = {}) {
 
 /* ---------- the button and the sheet --------------------------------- */
 
-/* A share button: the share icon, its name for screen readers and as a tip.
-   `image` (optional) draws the view as a picture and resolves to a PNG blob;
-   `title` names what is shared. Without a picture the browser's share sheet
-   opens straight away (the link), and our own sheet where it has none; with
-   one, our sheet opens first, with the picture, to choose between the two.
-   `url` shares another address than the page's own (a mini-league's invite). */
-/* The 'share' event, with how the reader shared. */
-function shareTrack(method) {
-  if (typeof track === 'function') track('share', { method });
-}
-
-function shareButton({ title, image = null, className = '', url = null, label = null } = {}) {
-  const button = el('button', `share-btn ${className}`.trim());
-  button.type = 'button';
-  button.innerHTML = SHARE_ICON;
-  button.title = label || t('share.button');
-  button.setAttribute('aria-label', label || t('share.button'));
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    const what = { url: url || window.location.href, title: (typeof title === 'function' ? title() : title) || document.title };
-    shareTrack(image ? 'image_sheet' : (navigator.share ? 'native' : 'sheet'));
-    if (!image && navigator.share) {
-      navigator.share({ title: what.title, url: what.url }).catch(() => {});
-      return;
-    }
-    openShareSheet({ ...what, image }, button);
-  });
-  return button;
-}
-
-let shareClose = null;
 
 const shareStored = (key, fallback, allowed) => {
   try {

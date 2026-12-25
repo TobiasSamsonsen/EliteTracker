@@ -657,7 +657,7 @@ async function renderRefereePage(report) {
   if (typeof renderRefereeView !== 'function') {
     box.replaceChildren(el('p', 'explore-empty', t('referees.loading')));
     try {
-      await loadScriptsInOrder(['/app/explore-referees-data.js', '/app/explore-referees.js', '/app/referee.js']);
+      await needCode('referee');
     } catch (error) {
       console.warn('[Referee] page module could not load', error);
       track('load_error', { file: 'referee', message: error.message });
@@ -903,28 +903,18 @@ function showSkeleton(view) {
    none of the season report, so a link to /predict/ draws the game at once
    instead of waiting for the report (bootPredict). */
 const PREDICT_HASHES = new Set(['table', 'boards', 'leagues', 'me', 'how']);
-const PREDICT_FILES = ['/elo-curve.js', '/predict-core.js', '/predict-util.js', '/predict-api.js', '/predict.js'];
 let predictLoad = null;
 
 /* One script, once: the game and the Overview's Predict card share the first four, and a classic
    script run twice is a redeclaration error. Scripts added in order run in order. */
-const predictScript = (src) => loadScript(src);
 const predictScriptsInOrder = (files) => loadScriptsInOrder(files);
 
 function loadPredict() {
   if (window.PredictGame) return Promise.resolve();
   if (!predictLoad) {
-    const css = document.querySelector('link[rel="stylesheet"][href="/predict.css"]') ? Promise.resolve() : new Promise((resolve) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = '/predict.css';
-      link.onload = resolve;
-      link.onerror = resolve; // the game still works unstyled
-      document.head.appendChild(link);
-    });
     // One after the other: each needs the one before. A failure leaves the files that did load alone, so
     // the retry runs only the rest (running a loaded file again is a redeclaration error).
-    predictLoad = Promise.all([css, predictScriptsInOrder(PREDICT_FILES)]).catch((error) => {
+    predictLoad = needCode('predict').catch((error) => {
       predictLoad = null;
       throw error;
     });
@@ -986,6 +976,58 @@ function clearSkeleton(view) {
 
 /* ---------- wiring -------------------------------------------------- */
 
+/* The open view's name in VIEW_CODE: an Explore tool is one of its own, and a club or referee page without
+   its subject falls back on another (render). */
+function viewKey() {
+  if (state.activeView === 'explore') return state.exploreItem ? `explore:${state.exploreItem}` : 'explore';
+  if (state.activeView === 'team' && !state.teamFocusId) return 'table';
+  return state.activeView;
+}
+
+/* These draw their own loading line and bring their code themselves; they wait for their styles only. */
+const LOADS_ITSELF = new Set(['explore', 'model', 'referee', 'predict']);
+const viewReady = (key = viewKey()) => (LOADS_ITSELF.has(state.activeView) ? stylesReady(key) : codeReady(key));
+
+/* A view opened before its code is in (a tap in the first moments, before warmViews has been): the page
+   being left stays up, dimmed as a rewind's is, until it can be drawn. */
+let waitingFor = null;
+function drawWhenReady() {
+  const key = viewKey();
+  if (waitingFor === key) return;
+  waitingFor = key;
+  const content = $('#content');
+  content.classList.add('is-rewinding');
+  content.setAttribute('aria-busy', 'true');
+  const settle = () => {
+    if (waitingFor !== key) return false;      // another view was opened meanwhile
+    waitingFor = null;
+    if (!seasonLoading) {
+      content.classList.remove('is-rewinding');
+      content.removeAttribute('aria-busy');
+    }
+    return true;
+  };
+  needCode(key).then(() => { if (settle()) render(); }, (error) => {
+    if (!settle()) return;
+    console.warn(`[Code] ${key} did not load`, error);
+    track('load_error', { file: key, message: error.message });
+    showStatusError(t('status.couldNotLoadSeason'), () => { $('#status').hidden = true; render(); });
+  });
+}
+
+/* The other views' code, fetched and run a view at a time while the page is idle, so opening one is
+   instant. Not on a connection that asks to save data: there a view brings its own when it opens. */
+const WARM = ['overview', 'table', 'team', 'match', 'grid', 'scenario', 'compare', 'ladder', 'share', 'explore:whatif'];
+function warmViews() {
+  if (navigator.connection?.saveData) return;
+  const idle = window.requestIdleCallback ? (run) => window.requestIdleCallback(run, { timeout: 4000 }) : (run) => setTimeout(run, 300);
+  const next = () => {
+    const key = WARM.shift();
+    if (key) idle(() => needCode(key).catch(() => { /* it is asked for again when it opens */ }).then(next));
+  };
+  next();
+}
+
 function render() {
   const scrolled = window.scrollY;         // before the sections change: a page that shortens clamps it
   // The same page drawn again (a club followed, a step in time, more data in) leaves the reader where they were.
@@ -996,6 +1038,10 @@ function render() {
   // A readout raised on the old view would float over the new one: a tap on
   // a club name both raises the stake readout and opens the club.
   hideTooltip();
+  if (!viewReady()) {
+    drawWhenReady();
+    return;
+  }
   if (state.activeView !== 'predict') {
     window.PredictGame?.hide();
   }
@@ -1605,7 +1651,7 @@ function wire() {
   $('#timeline-back').addEventListener('click', () => stepMatchday(-1));
   $('#timeline-forward').addEventListener('click', () => stepMatchday(1));
 
-  $('#grid-anim-play').addEventListener('click', animStart);
+  $('#grid-anim-play').addEventListener('click', () => animStart());
   // The finish grid as a picture (share.js), or its link.
   $('[data-section="grid"] .panel__tools').append(shareButton({
     title: () => `${t('grid.title')} · ${state.reports[state.league]?.league.name || ''}`,
@@ -1615,7 +1661,7 @@ function wire() {
   // the pointer was moved or replaced mid-animation and fires no leave itself.
   $('#grid').addEventListener('pointerleave', hideTooltip);
 
-  $('#ladder-anim-play').addEventListener('click', animStart);
+  $('#ladder-anim-play').addEventListener('click', () => animStart());
   for (const button of document.querySelectorAll('.grid-anim-speed [data-speed]')) {
     button.addEventListener('click', () => animSetSpeed(Number(button.dataset.speed)));
   }
@@ -2199,6 +2245,9 @@ async function boot() {
   });
   // A page of its own reads no club history: it waits until the reader opens a view (render).
   if (!OWN_PAGE) loadCareers();
+  // The opening view's own code, asked for in the page's head, comes in beside the words; a view that needs
+  // its code to draw waits for it below, or asks again (render).
+  const viewCode = needCode(OPENING_VIEW).catch((error) => console.warn('[Boot] view code unavailable', error));
   await ensureLang(currentLang);
   applyTranslations();
   wire();
@@ -2208,7 +2257,7 @@ async function boot() {
   // the rating each result moved) is several times its size, so it follows
   // behind and the views that read it are drawn again when it lands.
   try {
-    const reports = await reportLoad;
+    const [reports] = await Promise.all([reportLoad, viewCode]);
 
     state.reports = applyShortNames(reports);
     rememberLiveMatchdays(state.reports);
@@ -2241,7 +2290,7 @@ async function boot() {
 
     const wantedAsof = params.get('asof');
     if (wantedAsof) await rewindTo(wantedAsof);
-    applyScenarioParameter();
+    if (params.has('scenario')) withCode('scenario', () => applyScenarioParameter());
     // The browser resolved any #fragment while the content was still hidden,
     // so re-run it now that the sections exist.
     if (window.location.hash) {
@@ -2254,6 +2303,7 @@ async function boot() {
   }
   booted = true;
   pageView();
+  warmViews();
 }
 
 /* The views that read careers.json, drawn again when it lands: the rating

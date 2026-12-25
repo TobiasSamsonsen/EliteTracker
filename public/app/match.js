@@ -8,115 +8,6 @@
    odds rebuilt from both ratings going into it (as `scoreResult` does), and
    the stakes from the report of the evening before. */
 
-/* The match and its division's report, looked up in every loaded division. */
-function findMatch(id) {
-  for (const [slug, report] of Object.entries(state.reports || {})) {
-    const fixture = (report.fixtures || []).find((m) => String(m.match_id) === String(id));
-    if (fixture) return { slug, report, match: fixture, played: false };
-    const result = (report.results || []).find((m) => String(m.match_id) === String(id));
-    if (result) return { slug, report, match: result, played: true };
-  }
-  return null;
-}
-
-/* `origin`: the card pressed, which the view grows out of (runMatchTransition). */
-function openMatchView(id, origin = null, from = null) {
-  const found = findMatch(id);
-  if (!found) return;
-  const source = from || state.activeView || 'unknown';
-  if (typeof track === 'function') track('match_open', { from: source });
-  state.matchId = String(id);
-  state.matchTab = 'overview';
-  if (found.slug !== state.league) state.league = found.slug;
-  switchView('match', { origin });
-}
-
-/* Clicking a card (not a button or link inside it) opens its match. */
-/* An earlier meeting: the result with that
-   date and those two clubs, in the loaded season or, for an older one, after
-   loading its season -- the season picker then shows that season, as it
-   would if the reader had picked it. */
-function findMeeting(m) {
-  for (const report of Object.values(state.reports || {})) {
-    const hit = (report.results || []).find((r) => r.date === m.date
-      && String(r.home_id) === String(m.home_id) && String(r.away_id) === String(m.away_id));
-    if (hit) return hit;
-  }
-  return null;
-}
-
-async function openMeeting(m, from = null) {
-  const source = from || state.activeView || 'h2h';
-  const hit = findMeeting(m);
-  if (hit) { openMatchView(hit.match_id, null, source); return; }
-  if (Number(m.season) === Number(state.season) || typeof loadSeason !== 'function') return;
-  // Find the match id in that season's report first (the fetch is cached, so
-  // loadSeason reuses it), then load the season with the new match already
-  // set: its draw then writes a new history entry instead of rewriting the
-  // match the reader came from (Back must find that one in its own season).
-  let id = null;
-  try {
-    const all = await fetchedReport(reportUrl(Number(m.season)));
-    for (const report of Object.values(all || {})) {
-      const r = (report.results || []).find((x) => x.date === m.date
-        && String(x.home_id) === String(m.home_id) && String(x.away_id) === String(m.away_id));
-      if (r) { id = String(r.match_id); break; }
-    }
-  } catch { /* the season load below reports a failure itself */ }
-  if (!id) return;
-  // The new entry is pushed here, before anything draws: a draw while the old
-  // season is still up then only rewrites this entry (the season load's own
-  // draw gives it its ?season=), never the match the reader came from.
-  const params = new URLSearchParams(window.location.search);
-  params.set('view', 'match');
-  params.set('match', id);
-  params.set('season', String(m.season));
-  window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
-  window.history.pushState({ n: historyDepth() + 1 }, '', `${window.location.pathname}?${params.toString()}`);
-  lastPageKey = pageKeyOf(params);
-  state.matchId = id;
-  state.activeView = 'match';
-  if (typeof track === 'function') track('match_open', { from: source });
-  await loadSeason(Number(m.season));
-  window.scrollTo({ top: 0, behavior: 'instant' });
-  const found = findMatch(id);
-  if (found && found.slug !== state.league) { state.league = found.slug; render(); }
-}
-
-function linkToMatch(node, id) {
-  if (!id) return;
-  node.classList.add('is-match-link');
-  // The card the match view shrinks back into when it closes (matchCardOnPage).
-  node.dataset.matchOpen = String(id);
-  node.title = t('match.open');
-  // A real link for a crawler, a screen reader and the keyboard; it takes no room, and the whole card
-  // is the target for a pointer (a new tab with Ctrl, Cmd or the middle button, as on any link).
-  const found = typeof findMatch === 'function' ? findMatch(id) : null;
-  const a = el('a', 'visually-hidden match-link', found ? `${found.match.home}–${found.match.away}` : t('match.open'));
-  a.href = `/kamp/${found?.report.league.season || state.season}/${id}/`;
-  const newTab = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
-  a.addEventListener('click', (event) => {
-    if (newTab(event)) return;
-    event.preventDefault();
-    openMatchView(id, node);
-  });
-  node.appendChild(a);
-  node.addEventListener('click', (event) => {
-    if (event.target.closest('button, a, input, select')) return;
-    if (newTab(event)) window.open(a.href, '_blank', 'noopener');
-    else openMatchView(id, node);
-  });
-  node.addEventListener('auxclick', (event) => {
-    if (event.button === 1 && !event.target.closest('button, a, input, select')) window.open(a.href, '_blank', 'noopener');
-  });
-}
-
-/* A division's fixture list or one club's, and a round: pages of their own (pages.py), so plain links. */
-function fixtureListPath(league, team = null) {
-  if (team) return `/terminliste/${clubSlug(team)}/`;
-  return league === 'obosligaen' ? '/terminliste/obos-ligaen/' : '/terminliste/';
-}
-const roundPath = (league, season, round) => `/${league === 'obosligaen' ? 'obos-ligaen' : 'eliteserien'}/${season}/runde-${round}/`;
 
 /* The odds and the scoreline grid. A fixture carries its own odds; a result
    gets them again from both ratings as they stood before it. The grid is
@@ -150,14 +41,6 @@ function priceMatch(report, match, played) {
   return { odds, grid, homeRating, awayRating, expected };
 }
 
-function matchCard(title, note) {
-  const card = el('div', 'match-card');
-  const head = el('div', 'match-card__head');
-  head.appendChild(el('h2', 'match-card__title', title));
-  if (note) head.appendChild(el('span', 'match-card__note', note));
-  card.appendChild(head);
-  return card;
-}
 
 function matchHeader(report, match, played, priced) {
   const head = el('div', 'match-card match-head');
@@ -952,45 +835,11 @@ function matchWhoCard(report, match, played) {
 
 /* ---- the referee ------------------------------------------------------------------- */
 
-/* referees.json (about 190 KB: referee, cards and fouls per match since 2020) and its row helper,
-   loaded once when a Match View first asks; the card is drawn again when they arrive, as the earlier
-   meetings are. Nothing of the Dommere tool itself is loaded. */
-let matchRefsPromise = null;
-function matchReferees() {
-  if (state.referees) return state.referees;
-  if (!matchRefsPromise) {
-    // Through loadScript, so the referee page's loader (renderRefereePage) knows it is in and does not load it twice.
-    const helper = typeof expandReferees === 'function' ? Promise.resolve() : loadScript('/app/explore-referees-data.js');
-    matchRefsPromise = Promise.all([helper, fetch('/data/referees.json').then((r) => (r.ok ? r.json() : null))])
-      .then(([, data]) => {
-        if (data && !state.referees) state.referees = { ...data, rows: expandReferees(data) };
-      })
-      .catch(() => { /* no card; nothing else on the page waits for it */ })
-      .then(() => {
-        if (state.activeView === 'match') renderMatchView();
-        else if (state.activeView === 'compare' && state.reports?.[state.league]) renderCompare(state.reports[state.league]);
-      });
-  }
-  return null;
-}
 
-/* Who refereed (played matches; an appointed referee before kick-off needs the scraper to fetch it),
-   his style in the Dommere scatter's own words against his division's average, and the expected
-   referee bias for this match: the card tilt every referee shares, from home advantage and strength. */
-const REF_STYLE_FROM = 10;
 /* The shared tilt, fitted on Eliteserien 2020-2026 (1,599 matches; a Poisson regression of a side's cards
    on being away and on the expected-points gap): base cards for an evenly matched home side, and the two
    effects in log cards (away x1.087, z 2.8; underdog x1.115 per expected point, z 7.9). */
 const REF_BIAS = { base: 1.538, away: 0.0834, underdog: 0.1087 };      // the Dommere tool's "Alle (10+)": fewer matches say little about a style
-/* A referee's name as a key: first and last name, lower case, æ ø å and accents folded. FotMob's match
-   page and our data spell some names differently ("Mohammad Aslam" / "Mohammad Usman Aslam",
-   "Joergen" / "Jørgen"). */
-function refereeKey(name) {
-  const folded = String(name).toLowerCase().replace(/ø/g, 'oe').replace(/æ/g, 'ae').replace(/å/g, 'aa')
-    .normalize('NFD').replace(/[̀-ͯ]/g, '');
-  const parts = folded.split(/[\s-]+/).filter(Boolean);
-  return parts.length ? `${parts[0]} ${parts[parts.length - 1]}` : folded;
-}
 
 /* The referee card, built to be read at a glance: who and his style on top with his two rates against
    the division; then the match's expected cards as one big figure on a gauge against the league (and,
@@ -1727,5 +1576,5 @@ function renderMatchView() {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { findMatch, priceMatch, matchExcitementScores, matchStakeEntries, goalOrderEvents };
+  module.exports = { priceMatch, matchExcitementScores, matchStakeEntries, goalOrderEvents };
 }
