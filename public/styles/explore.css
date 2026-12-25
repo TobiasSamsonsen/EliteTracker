@@ -840,6 +840,16 @@ body[data-viz="mountain"] > footer { display: none; }
 .ref-empty-wrap, .ref-obos-notice { display: grid; justify-items: start; gap: 0.625rem; padding: 0.375rem 0; }
 .ref-inline-btn { padding: 0.375rem 0.75rem; font: inherit; cursor: pointer; }
 .ref-inline-btn:hover, .ref-inline-btn:focus-visible { border-color: var(--accent); color: var(--accent-ink); outline: none; }
+/* The clubs' bar rows, drawn by explore-referees.js (the club x referee and net charts); the luck table no longer draws them. */
+.chart .luck__row { cursor: pointer; }
+.chart .luck__row:focus-visible { outline: none; }
+.chart .luck__row:hover .luck__name, .chart .luck__row:focus-visible .luck__name { text-decoration: underline; }
+.chart .luck__bar--up { fill: var(--outcome-good); }
+.chart .luck__bar--down { fill: var(--outcome-bad); }
+.chart .luck__name { fill: var(--ink); font-size: 12px; }
+.chart .luck__value { fill: var(--ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .luck__side { fill: var(--ink-faint); font-size: 11px; font-weight: 600; }
+.chart .luck__place { fill: var(--ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .chart .ref-bar__hit { fill: transparent; }
 .chart .ref-chance { fill: var(--ink-faint); opacity: 0.14; pointer-events: none; }
 .chart .luck__bar.ref-bar--chance { opacity: 0.38; }
