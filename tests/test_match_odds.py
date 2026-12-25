@@ -70,6 +70,13 @@ def test_an_unsettled_match_is_asked_again_and_an_error_skips_only_itself(tmp_pa
     assert set(json.loads(path.read_text(encoding="utf-8"))) == {"1", "3"}
 
 
+def test_a_match_without_odds_does_not_hold_up_the_next(tmp_path):
+    path = tmp_path / "odds.json"
+    fetch = {"1": {}, "2": answer()}.get
+    assert fotmob.update_match_odds([match("1"), match("2")], path, now=NOW, fetch=fetch, delay=0) == 1
+    assert set(json.loads(path.read_text(encoding="utf-8"))) == {"2"}
+
+
 def test_another_bookmaker_ends_the_round_and_stores_nothing(tmp_path):
     path, asked = tmp_path / "odds.json", []
 

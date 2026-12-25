@@ -945,7 +945,11 @@ def update_match_odds(matches: list, path: Path, *, now: datetime | None = None,
         if n and delay:
             time.sleep(delay)
         try:
-            prices = parse_match_odds(fetch(match.match_id), match.home_goals, match.away_goals)
+            answer = fetch(match.match_id)
+            if not answer:  # `{}`: fotmob has no odds for this match, which says nothing about the next
+                print(f"  Norsk Tipping odds for {match.match_id}: none on fotmob")
+                continue
+            prices = parse_match_odds(answer, match.home_goals, match.away_goals)
         except OddsRefused as exc:
             print(f"  Norsk Tipping odds stopped at {match.match_id}: {exc}")
             break

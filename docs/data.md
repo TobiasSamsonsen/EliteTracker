@@ -87,7 +87,7 @@ onto paid APIs and break the site. So:
   Norsk Tipping's odds before kick-off (`fotmob.update_match_odds`), asked for in December 2026, are the fifth:
   one small request (3.5 kB, `api/data/matchOdds`, the address the match page loads them from) per played match
   of either division, about 1 s apart, asked again on later runs only while FotMob has not settled the odds and
-  at most 3 days after kick-off; a 401, 403 or 429, or another bookmaker's odds, ends the round. They are not in
+  at most 3 days after kick-off; a match FotMob has no odds for is skipped, a 401, 403 or 429, or another bookmaker's odds, ends the round. They are not in
   the match page's own data, and PitchAPI has none.
   OBOS-ligaen's results (fotmob alone) are asked for at fixed minutes after kick-off: +114, +117, +120 and +130,
   then once an hour (`refresh.OBOS_PROBES`), one league page each, however many matches share the kick-off and
