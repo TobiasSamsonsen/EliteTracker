@@ -2263,6 +2263,7 @@ async function boot() {
     if (!r.ok) throw new Error(`server returned ${r.status}`);
     return r.json();
   });
+  reportLoad.catch(() => {}); // it can fail while the words still load; the try below says so, not an unhandled rejection
   // The opening view's own code, asked for in the page's head, comes in beside the words; a view that needs
   // its code to draw waits for it below, or asks again (render).
   const viewCode = needCode(OPENING_VIEW).catch((error) => console.warn('[Boot] view code unavailable', error));
