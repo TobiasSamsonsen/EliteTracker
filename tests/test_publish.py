@@ -96,12 +96,20 @@ def test_hosting_keeps_the_bundles_for_good_and_the_deploy_makes_them():
     assert deploy.index("elitetracker.build_site") < deploy.index("elitetracker.publish public") < deploy.index("action-hosting-deploy")
 
 
-def test_a_whole_sites_pages_are_read_side_by_side_with_the_same_result(tmp_path):
-    pages = []
-    for n in range(210):
-        pages.append(tmp_path / f"{n}.html")
-        pages[-1].write_text(f'<p class="c{n}">x</p><i hidden class="no"></i>', encoding="utf-8")
-    shown = publish.shown_words(pages)
-    assert list(shown) == pages
-    assert all(shown[page] == css_split.page_words(page.read_text(encoding="utf-8")) for page in pages)
-    assert shown[pages[7]].whole == {"c7"}
+def test_a_whole_sites_pages_are_finished_side_by_side_with_the_same_result(tmp_path):
+    sites = [tmp_path / "few", tmp_path / "many"]
+    for site, pages in zip(sites, (3, 230)):
+        site.mkdir()
+        _site(site)
+        page = (site / "index.html").read_text(encoding="utf-8")
+        for n in range(pages):
+            (site / "kamp").mkdir(exist_ok=True)
+            (site / "kamp" / f"{n}.html").write_text(page.replace('class="b"', 'class="om"') if n % 2 else page, encoding="utf-8")
+        publish.name_by_content(site)
+    few, many = (publish.bundle(site) for site in sites)
+    assert few == many
+    for name in ("index.html", "about.html", "styles/all.css"):
+        assert _at(sites[0], name) == _at(sites[1], name)
+    for n in range(230):
+        assert _at(sites[1], f"kamp/{n}.html") == _at(sites[0], f"kamp/{n % 2}.html")
+    assert {p.name for p in sites[0].rglob("assets/**/*")} == {p.name for p in sites[1].rglob("assets/**/*")}

@@ -33,7 +33,7 @@ from functools import cache
 from multiprocessing import Pool
 from pathlib import Path
 
-from elitetracker.css_split import Words, font_faces, page_words, script_words, usable
+from elitetracker.css_split import font_faces, page_words, script_words, usable
 from elitetracker.pages import front_block, with_block
 
 _STYLES = re.compile(r'(?:<link rel="stylesheet" href="/(?!assets/)[\w./-]+\.css">\s*)+')
@@ -126,20 +126,6 @@ def _pages(site: Path) -> list[Path]:
     return [page for page in sorted(site.rglob("*.html")) if page.relative_to(site).parts[0] != "data"]
 
 
-def _shown(page: Path) -> Words:
-    return page_words(page.read_text(encoding="utf-8"))
-
-
-def shown_words(pages: list[Path]) -> dict[Path, Words]:
-    """`page_words` of every page. Parsing the HTML of some 2,000 pages is most of this step's work, so a
-    whole site's are shared out over the cores; a few are not worth starting processes for."""
-    jobs = min(os.cpu_count() or 1, 8)
-    if jobs == 1 or len(pages) < 200:
-        return {page: _shown(page) for page in pages}
-    with Pool(jobs) as pool:
-        return dict(zip(pages, pool.map(_shown, pages, chunksize=25)))
-
-
 def view_files(page: str) -> dict[str, list[str]]:
     """index.html's VIEW_CODE: the scripts each view brings (none for the views the core draws)."""
     found = re.search(r"VIEW_CODE = \{(.*?)\n  \};", page, re.S)
@@ -158,55 +144,93 @@ def _of_view(page: str, key: str) -> str:
     return sections.sub(lambda found: found[0] if view in found[1].split() else "", page)
 
 
-def bundle(site: Path) -> int:
-    """Join each page's scripts into one file, and put its styles in it or behind it; returns the number
-    of files written."""
-    read = cache(lambda name: (site / name).read_text(encoding="utf-8"))
-    front = read("index.html")
-    made: set[str] = set()
+class _Bundler:
+    """Joins the pages' scripts and styles; what pages share is worked out once. All of it follows from the
+    files alone, so several processes can each do a part of the pages and write the same assets."""
 
-    def asset(name: str, text: str) -> str:
-        made.add(address := _write_asset(site, name, text))
+    def __init__(self, site: Path):
+        self.site = site
+        self.made: set[str] = set()
+        # One instance a process, so each may keep what it has worked out.
+        self.read = cache(lambda name: (site / name).read_text(encoding="utf-8"))
+        self.script, self.fonts_and_rules, self.sheets = cache(self._script), cache(self._fonts_and_rules), cache(self._sheets)
+
+    def asset(self, name: str, text: str) -> str:
+        self.made.add(address := _write_asset(self.site, name, text))
         return address
 
-    @cache
-    def script(names: tuple[str, ...]) -> str:
+    def _script(self, names: tuple[str, ...]) -> str:
         # A script's last line may be a comment or lack its semicolon.
-        return f'<script src="{asset("page.js", chr(10).join(f"{read(name)}{chr(10)};" for name in names))}" defer onerror="{_AGAIN}"></script>\n'
+        text = "\n".join(f"{self.read(name)}\n;" for name in names)
+        return f'<script src="{self.asset("page.js", text)}" defer onerror="{_AGAIN}"></script>\n'
 
-    @cache
-    def fonts_and_rules(names: tuple[str, ...]) -> tuple[str, str]:
-        return font_faces("\n".join(map(read, names)))
+    def _fonts_and_rules(self, names: tuple[str, ...]) -> tuple[str, str]:
+        return font_faces("\n".join(map(self.read, names)))
 
-    @cache
-    def sheets(css: str, scripts: tuple[str, ...]) -> str:
+    def _sheets(self, css: str, scripts: tuple[str, ...], front: str) -> str:
         """The inline script that names the app's sheets: every rule, and those of each view."""
-        core = [*map(read, scripts)]
-        views = {key: asset(f"styles/{key.replace(':', '-')}.css", usable(css, script_words(_of_view(front, key), *core, *map(read, files))))
+        core = [*map(self.read, scripts)]
+        views = {key: self.asset(f"styles/{key.replace(':', '-')}.css",
+                                 usable(css, script_words(_of_view(front, key), *core, *map(self.read, files))))
                  for key, files in {"core": [], **view_files(front)}.items()}
-        # The plain copy is what a page read before the next deploy falls back on.
-        (site / "styles" / "all.css").write_text(css, encoding="utf-8")
-        return _SHEETS.replace("NAMES", json.dumps({"all": asset("styles/all.css", css), "views": views}, separators=(",", ":")))
+        return _SHEETS.replace("NAMES", json.dumps({"all": self.asset("styles/all.css", css), "views": views}, separators=(",", ":")))
 
-    pages = _pages(site)
-    started = time.perf_counter()
-    shown = shown_words(pages)
-    print(f"  read {len(pages)} pages: {time.perf_counter() - started:.1f} s", flush=True)
-    for page in pages:
+    def finish(self, page: Path, front: str) -> None:
+        """Rewrite one page. `front`: index.html as it was before any page was rewritten."""
         text = page.read_text(encoding="utf-8")
         run, styles = _SCRIPTS.search(text), _STYLES.search(text)
         scripts = tuple(_ADDRESS.findall(run[0])) if run else ()
         if run:
-            text = text.replace(run[0], script(scripts))
+            text = text.replace(run[0], self.script(scripts))
         if styles:
-            fonts, css = fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))
+            fonts, css = self.fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))
             if view_files(text):
-                block = f"<style>{fonts}</style>\n<style data-early>{usable(css, shown[page])}</style>\n{sheets(css, scripts)}"
+                block = (f"<style>{fonts}</style>\n<style data-early>{usable(css, page_words(text))}</style>\n"
+                         f"{self.sheets(css, scripts, front)}")
             else:
-                block = f"<style>{fonts}{usable(css, script_words(text, *map(read, scripts)))}</style>\n"
+                block = f"<style>{fonts}{usable(css, script_words(text, *map(self.read, scripts)))}</style>\n"
             text = text.replace(styles[0], block)
         if run or styles:
             page.write_text(text, encoding="utf-8")
+
+
+_BUNDLER: _Bundler | None = None    # a worker process's own
+_FRONT = ""
+
+
+def _start_worker(site: Path, front: str) -> None:
+    global _BUNDLER, _FRONT
+    _BUNDLER, _FRONT = _Bundler(site), front
+
+
+def _finish_some(pages: list[Path]) -> set[str]:
+    for page in pages:
+        _BUNDLER.finish(page, _FRONT)
+    return _BUNDLER.made
+
+
+def bundle(site: Path) -> int:
+    """Join each page's scripts into one file, and put its styles in it or behind it; returns the number
+    of files written. A whole site has some 2,000 pages, whose HTML takes a while to read, so they are
+    shared out over the cores; a few are not worth starting processes for."""
+    front = (site / "index.html").read_text(encoding="utf-8")
+    # The page with every rule first, here, so that the assets all pages share are there before the workers start.
+    first, pages = site / "index.html", [page for page in _pages(site) if page != site / "index.html"]
+    own = _Bundler(site)
+    styles = _STYLES.search(front)
+    own.finish(first, front)
+    if styles and view_files(front):
+        # The plain copy is what a page read before the next deploy falls back on.
+        (site / "styles" / "all.css").write_text(own.fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))[1], encoding="utf-8")
+    jobs = min(os.cpu_count() or 1, 8)
+    if jobs == 1 or len(pages) < 200:
+        for page in pages:
+            own.finish(page, front)
+        return len(own.made)
+    made = set(own.made)
+    with Pool(jobs, initializer=_start_worker, initargs=(site, front)) as pool:
+        for some in pool.imap_unordered(_finish_some, [pages[at:at + 25] for at in range(0, len(pages), 25)]):
+            made |= some
     return len(made)
 
 
