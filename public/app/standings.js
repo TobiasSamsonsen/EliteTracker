@@ -203,7 +203,7 @@ function renderStandings(report) {
     formTd.appendChild(formChipsEl(formByTeamName[row.team]));
     tr.appendChild(formTd);
     const ratingCell = el('td', 'num sep col--rating');
-    ratingCell.dataset.tableView = 'prediction strength';
+    ratingCell.dataset.tableView = 'strength';
     // The figure is what the heading centres over; the arrow hangs off its
     // left side (see .rating-value in the CSS), so it takes no room of its own.
     const ratingValue = el('span', 'rating-value', num(row.rating));

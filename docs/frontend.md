@@ -104,8 +104,9 @@ same query):
 - *Table.* Three column sets instead of columns dropped by width: Table
   (#, club, played, GD, points, form), Strength (rating, attack, defence; a
   phone's own mode, shown as Current on a wider screen, `effectiveTableView`)
-  and Prediction (xPts, fixture difficulty, how it ends). Each fits 360px,
-  rows 44px tall; from 375px Table adds W/D/L and Prediction the projected
+  and Prediction (xPts, fixture difficulty, how it ends; no rating at any
+  width, so the bar has room for its figures). Each fits 360px,
+  rows 44px tall; from 375px Table adds W/D/L, from 358px Prediction the projected
   goal difference, from 430px Table adds goals for and against.
 - *Matches and What if.* Cards show the clubs as crests, the name button
   stretched invisibly over each (the reader asked for the crest-only cards

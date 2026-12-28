@@ -1480,8 +1480,13 @@ body[data-viz="mountain"] > footer { display: none; }
   #standings th:not([hidden]):not(:has(~ :not([hidden]))) { padding-right: calc(var(--card-x) - 0.5rem); }
 }
 @container standings-box (max-width: 819px) {
-  .standings th.season-end, .standings td.season-end { min-width: 9rem; width: 9rem; }
+  .standings th.season-end, .standings td.season-end { min-width: 13rem; width: 13rem; }
   .season-bar { min-width: 0; }
+}
+@container standings-box (max-width: 719px) {
+  /* Also a small desktop window's, the panel squeezed by the rail beside it. */
+  table.standings { min-width: 0; }
+  .standings th.season-end, .standings td.season-end { min-width: 9rem; width: 9rem; }
 }
 @container standings-box (max-width: 640px) {
   #standings .num { width: auto; }
@@ -1490,7 +1495,7 @@ body[data-viz="mountain"] > footer { display: none; }
   #standings .sort-btn { padding-inline: 0.25rem; min-width: 0; }
   #standings td.col--rating { padding-left: 1rem; padding-right: 0.375rem; }
   #standings th.col--rating .sort-btn { padding-left: 1rem; padding-right: 0.375rem; }
-  .standings th.season-end, .standings td.season-end { min-width: 6.5rem; width: 6.5rem; }
+  .standings th.season-end, .standings td.season-end { min-width: 9rem; width: 9rem; }
   .season-bar { min-width: 0; height: 1rem; }
   #standings[data-view="current"] .form__chips { gap: 3px; }
   #standings[data-view="current"] .form__chip { width: 1.12rem; height: 1.12rem; border-radius: var(--radius-xs); font-size: 0.625rem; }
@@ -1503,7 +1508,6 @@ body[data-viz="mountain"] > footer { display: none; }
 }
 @container standings-box (max-width: 459px) {
   #standings[data-view="prediction"] .col--xg { display: none; }
-  .standings th.season-end, .standings td.season-end { min-width: 5.2rem; width: 5.2rem; }
 }
 @container standings-box (max-width: 429px) {
   #standings[data-view="current"] .form__chip:nth-last-child(n+4) { display: none; }
@@ -1517,16 +1521,13 @@ body[data-viz="mountain"] > footer { display: none; }
 @container standings-box (max-width: 389px) {
   #standings[data-view="current"] .col--goals { display: none; }
 }
-@container standings-box (max-width: 384px) {
-  #standings[data-view="prediction"] .col--rating { display: none; }
-}
 @container standings-box (max-width: 374px) {
-  .standings th.season-end, .standings td.season-end { min-width: 4.8rem; width: 4.8rem; }
+  .standings th.season-end, .standings td.season-end { min-width: 7.5rem; width: 7.5rem; }
 }
 @container standings-box (max-width: 459px) {
   #standings[data-view="current"] .col--wdl { display: none; }
 }
-@container standings-box (max-width: 344px) {
+@container standings-box (max-width: 357px) {
   #standings[data-view="prediction"] .col--xgd { display: none; }
 }
 
