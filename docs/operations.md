@@ -68,8 +68,8 @@ before pushing.
   deploy: a matchday adds a few MB, but a model release changes every report
   (~330 MB), and the copies reached 9.7 of the project's 10 GB.
 - **`predict.yml`**: the Predict job, with a keyless Workload Identity login as `predict-sync`.
-  It runs after every successful deploy of a push to `main` (new results arrive that way), on a schedule
-  as the net, and by hand: a manual run is a dry run unless "live" is ticked. `deploy.yml` ignores pushes
+  It runs after every successful deploy of a refresh's commit (new results arrive that way; a deploy of code
+  starts nothing), at the times it books itself (step 6 below), on a schedule as the net, and by hand: a manual run is a dry run unless "live" is ticked. `deploy.yml` ignores pushes
   that touch only `data/predict/**`. See [predict.md](predict.md), "When the job runs".
 
 GitHub's `schedule` is best effort: `refresh.yml`'s "hourly" cron ran about 4 times a day in November
@@ -126,7 +126,8 @@ Save, then "Test run": the history shows `204` and a refresh run appears in Acti
 at cron-job.org, so use a password of its own there and turn on two-factor sign-in.
 
 **4. A second job for the Predict job itself** (titled `EliteTracker predict job`; a clone of the first, same token): the same,
-with the URL ending `.../workflows/predict.yml/dispatches` and the body `{"ref":"main","inputs":{"live":"true"}}`, every 30 minutes.
+with the URL ending `.../workflows/predict.yml/dispatches` and the body `{"ref":"main","inputs":{"live":"true"}}`, every 30 minutes
+(until step 6 hands it to the job itself).
 A deploy starts the Predict job only when new results changed the data; this one keeps the reveal after kick-off, the odds
 snapshots, deletions and new mini-league boards on time when nothing did. (Without `live` the run is a dry run that writes nothing.)
 
@@ -151,6 +152,15 @@ schedule names month, day, hour and minute). A booking that fails is retried twi
 the chain would then wait for the next start from elsewhere; so keep **a second job** (a clone of the first, titled
 `EliteTracker refresh net`) on a fixed schedule every 3 hours. It costs no API requests and bounds a lost chain to
 3 hours; GitHub's daily cron at 06:07 UTC is the last net.
+
+**6. Let the Predict job book its own runs.** The same way (`predict/schedule.py`): 5 minutes before each kick-off (the
+last odds, and the crowd for the shadow test), 1 minute after it (the reveal), and otherwise an hour on from a week
+before the season's first match until it is over, three hours on outside that, which is the longest a deletion, a
+notice of a contact message or a new mini-league's board waits. It needs `CRONJOB_API_KEY` from step 5 and the job's
+own id as the repository secret `CRONJOB_PREDICT_JOB_ID`; until that is there, the job keeps its 30 minutes. A run a
+deploy started books nothing, since the time booked before it still stands: with the refresh's bookings that keeps a
+busy matchday at about 80 of the 100 API requests. **Before adding the secret, make a net**: a clone of the Predict job
+titled `EliteTracker predict net`, every 6 hours (GitHub's cron at 06:37 UTC is the last one).
 
 **Upkeep.**
 

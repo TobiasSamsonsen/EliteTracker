@@ -2,9 +2,10 @@
 # at kick-off, scores settled rounds, builds the leaderboards, erases deletion requests.
 #
 # Runs once this file is on main (the rules and indexes are deployed), on two triggers:
-#   - after every Deploy that a push to main made (new results come in through refresh.yml, which pushes,
-#     which deploys), so scores follow the results by minutes, not by whenever the next schedule fires;
-#   - from cron-job.org every 30 minutes through workflow_dispatch (docs/operations.md), which is what keeps the
+#   - after every Deploy of a commit by refresh.yml (new results: it pushes, which deploys), so scores follow
+#     the results by minutes, not by whenever the next schedule fires. A deploy of code is no news;
+#   - from cron-job.org through workflow_dispatch (docs/operations.md), at the time the run before booked
+#     (elitetracker.predict.schedule: around each kick-off, else every hour or three), which is what keeps the
 #     reveal after kick-off, the odds snapshots and deletions on time when no result has changed the data;
 #   - on a schedule once a day, as the net under those two. GitHub's schedule is best effort: refresh.yml's "hourly" cron ran
 #     about 4 times a day in November 2026 (median gap 6.5 hours, longest 12; one 41-hour gap was probably a GitHub account suspension), and Predict's is no better.
@@ -37,14 +38,14 @@ permissions:
   id-token: write   # the OIDC token for Workload Identity
   issues: write     # the notice of a new contact message
 
-concurrency:
-  group: predict
-  cancel-in-progress: false
-
 jobs:
   sync:
-    # a deploy of a pull request preview, or one that failed, is no news
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success') }}
+    # a deploy of a pull request preview, of code, or one that failed, is no news
+    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_commit.message, 'Scheduled refresh')) }}
+    # on the job, not the workflow: a run skipped above must not push a waiting one out of the queue
+    concurrency:
+      group: predict
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -147,6 +148,14 @@ jobs:
             gh release create predict predict.tar.gz --title predict --notes "Public Predict JSON snapshot"
           fi
           gh workflow run deploy.yml --ref main
+
+      - name: Book the next run on cron-job.org
+        # Not after a deploy: the time booked before it still stands, and the API allows 100 requests a day.
+        if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.live)) }}
+        env:
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+          CRONJOB_PREDICT_JOB_ID: ${{ secrets.CRONJOB_PREDICT_JOB_ID }}
+        run: python -m elitetracker.predict.schedule
 
       - name: Say that the contact form has new messages
         # An issue assigned to the owner, which GitHub mails: it says how many, never what (the repository and
