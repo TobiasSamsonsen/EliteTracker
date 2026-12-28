@@ -594,6 +594,31 @@ def reload_inputs() -> None:
         loader.cache_clear()
 
 
+# `inputs_digest` runs once per view, over the same files: each file is read every time, so a changed one
+# is always seen, but parsed and written out once per content. A record is kept as the JSON it is hashed as.
+def _record_json(record: dict[str, Any]) -> str:
+    return json.dumps(record, sort_keys=True, ensure_ascii=False, default=str)
+
+
+@functools.lru_cache(maxsize=256)
+def _match_records(blob: bytes) -> tuple[tuple[str, str, bool, str, str], ...]:
+    """(match id, date, played, record, the record with its result taken out) per match of a matches file."""
+    rows = []
+    for record in json.loads(blob):
+        match = Match(**record)
+        full = asdict(match)
+        hidden = {**full, "played": False, "home_goals": None, "away_goals": None}
+        rows.append((match.match_id, match.date, match.played, _record_json(full), _record_json(hidden)))
+    return tuple(rows)
+
+
+@functools.lru_cache(maxsize=4)
+def _xg_records(blob: bytes) -> tuple[tuple[str, str], ...]:
+    """(match id, record) per match of xg.json."""
+    return tuple((match_id, _record_json({"match_id": match_id, "xg": values}))
+                 for match_id, values in sorted(json.loads(blob).get("matches", {}).items()))
+
+
 def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: str | None = None) -> str:
     """A digest of every input a view of (`season`, `asof`) reads, taken from
     the files as they are now; with no `season`, of every input of every
@@ -619,23 +644,20 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
 
     shot_dates: dict[str, str] = {}
     unplayed: set[str] = set()
-    records: list[dict[str, Any]] = []
+    records: list[str] = []
     for path in sorted(root.glob("*_matches.json")):
         found = _MATCH_FILE.match(path.name)
         if season is not None and found and int(found["season"]) > season:
             continue
-        for match in load_matches(path):
-            shot_dates[match.match_id] = match.date
-            if not match.played:
-                unplayed.add(match.match_id)
-            record = asdict(match)
-            if asof and match.played and match.date > asof:
-                # A rewound view shows every match after its date as unplayed,
-                # whether or not it has since been played -- the result is not
-                # knowable back then. Both states must therefore hash the same,
-                # or every fixture would churn the stamp of every earlier rewind.
-                record.update(played=False, home_goals=None, away_goals=None)
-            records.append(record)
+        for match_id, day, played, record, hidden in _match_records(path.read_bytes()):
+            shot_dates[match_id] = day
+            if not played:
+                unplayed.add(match_id)
+            # A rewound view shows every match after its date as unplayed,
+            # whether or not it has since been played -- the result is not
+            # knowable back then. Both states must therefore hash the same,
+            # or every fixture would churn the stamp of every earlier rewind.
+            records.append(hidden if asof and played and day > asof else record)
 
     # The play-off matches move the ratings and the play-off's chances: as the
     # match files, a later season's left out and a result after `asof` unplayed.
@@ -646,19 +668,20 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
             record = {"playoff": year, **fixture}
             if asof and fixture["played"] and fixture["date"] > asof:
                 record.update(played=False, home_goals=None, away_goals=None, eliminated=None)
-            records.append(record)
+            records.append(_record_json(record))
 
     # Only xG for matches this view knows about. xG arriving for a later match
     # (a later date, or a later season) must not invalidate an earlier view.
     scoped = season is not None
+    xg_path = _xg_path(root)
     records += [
-        {"match_id": match_id, "xg": values}
-        for match_id, values in sorted(load_xg(_xg_path(root)).get("matches", {}).items())
+        record
+        for match_id, record in (_xg_records(xg_path.read_bytes()) if xg_path.exists() else ())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
     # xT (elo-v20.0) the same way: it can land after the match's xG.
     records += [
-        {"match_id": match_id, "xt": values}
+        _record_json({"match_id": match_id, "xt": values})
         for match_id, values in sorted(threat_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
@@ -668,7 +691,7 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
 
         crowds = {mid: match_crowd(mid, season) for mid, day in sorted(shot_dates.items())
                   if day[:4] == str(season) and (asof is None or day <= asof)}
-        records.append({"crowds": {mid: crowd for mid, crowd in crowds.items() if crowd is not None}})
+        records.append(_record_json({"crowds": {mid: crowd for mid, crowd in crowds.items() if crowd is not None}}))
     seasons = available_seasons(root)
     extras.append(repr(seasons))
     extras.append(repr(current_season(root) if seasons else None))
@@ -688,20 +711,20 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         coming = {mid: {side: entry.get(side) for side in ("home", "away")}
                   for mid, entry in sorted(confirmed.items()) if mid in unplayed}
         if coming:
-            records.append({"confirmed_lineups": coming})
+            records.append(_record_json({"confirmed_lineups": coming}))
             extras += lineup_files
 
     # The goals model's offseason pull reads each season's squad values from
     # the season before, so only the pages before this season count.
     records += [
-        {"values": year, "clubs": clubs}
+        _record_json({"values": year, "clubs": clubs})
         for year, clubs in sorted(_read_values(_values_path(root)).items()) if season is None or year < season
     ]
 
     # The European places come from Norway's UEFA rank, which the refresh
     # updates in a data file rather than in code; a new rank must rebuild.
     extras.append(repr(bands_for(LEAGUE_SPECS["eliteserien"], season, root)) if season else repr(uefa_ranks(root)))
-    blob = json.dumps(records, sort_keys=True, ensure_ascii=False, default=str)
+    blob = f"[{', '.join(records)}]"
     return hashlib.sha256("\n".join(extras + [blob]).encode("utf-8")).hexdigest()
 
 
