@@ -29,9 +29,11 @@ import re
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from functools import cache
 from multiprocessing import Pool
 from pathlib import Path
+from typing import Any
 
 from elitetracker.css_split import font_faces, page_words, script_words, usable
 from elitetracker.pages import front_block, with_block
@@ -148,12 +150,19 @@ class _Bundler:
     """Joins the pages' scripts and styles; what pages share is worked out once. All of it follows from the
     files alone, so several processes can each do a part of the pages and write the same assets."""
 
-    def __init__(self, site: Path):
+    def __init__(self, site: Path, known: dict[tuple, Any] | None = None):
         self.site = site
         self.made: set[str] = set()
-        # One instance a process, so each may keep what it has worked out.
+        # What was worked out so far; a worker process starts with what the first page needed, which is
+        # nearly all there is (the sheets of the views alone take seconds).
+        self.known = dict(known or {})
         self.read = cache(lambda name: (site / name).read_text(encoding="utf-8"))
-        self.script, self.fonts_and_rules, self.sheets = cache(self._script), cache(self._fonts_and_rules), cache(self._sheets)
+
+    def once(self, work: Callable[..., Any], *of: Any) -> Any:
+        key = (work.__name__, *of)
+        if key not in self.known:
+            self.known[key] = work(*of)
+        return self.known[key]
 
     def asset(self, name: str, text: str) -> str:
         self.made.add(address := _write_asset(self.site, name, text))
@@ -181,12 +190,12 @@ class _Bundler:
         run, styles = _SCRIPTS.search(text), _STYLES.search(text)
         scripts = tuple(_ADDRESS.findall(run[0])) if run else ()
         if run:
-            text = text.replace(run[0], self.script(scripts))
+            text = text.replace(run[0], self.once(self._script, scripts))
         if styles:
-            fonts, css = self.fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))
+            fonts, css = self.once(self._fonts_and_rules, tuple(_ADDRESS.findall(styles[0])))
             if view_files(text):
                 block = (f"<style>{fonts}</style>\n<style data-early>{usable(css, page_words(text))}</style>\n"
-                         f"{self.sheets(css, scripts, front)}")
+                         f"{self.once(self._sheets, css, scripts, front)}")
             else:
                 block = f"<style>{fonts}{usable(css, script_words(text, *map(self.read, scripts)))}</style>\n"
             text = text.replace(styles[0], block)
@@ -198,9 +207,9 @@ _BUNDLER: _Bundler | None = None    # a worker process's own
 _FRONT = ""
 
 
-def _start_worker(site: Path, front: str) -> None:
+def _start_worker(site: Path, front: str, known: dict[tuple, Any]) -> None:
     global _BUNDLER, _FRONT
-    _BUNDLER, _FRONT = _Bundler(site), front
+    _BUNDLER, _FRONT = _Bundler(site, known), front
 
 
 def _finish_some(pages: list[Path]) -> set[str]:
@@ -221,14 +230,14 @@ def bundle(site: Path) -> int:
     own.finish(first, front)
     if styles and view_files(front):
         # The plain copy is what a page read before the next deploy falls back on.
-        (site / "styles" / "all.css").write_text(own.fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))[1], encoding="utf-8")
+        (site / "styles" / "all.css").write_text(own.once(own._fonts_and_rules, tuple(_ADDRESS.findall(styles[0])))[1], encoding="utf-8")
     jobs = min(os.cpu_count() or 1, 8)
     if jobs == 1 or len(pages) < 200:
         for page in pages:
             own.finish(page, front)
         return len(own.made)
     made = set(own.made)
-    with Pool(jobs, initializer=_start_worker, initargs=(site, front)) as pool:
+    with Pool(jobs, initializer=_start_worker, initargs=(site, front, own.known)) as pool:
         for some in pool.imap_unordered(_finish_some, [pages[at:at + 25] for at in range(0, len(pages), 25)]):
             made |= some
     return len(made)

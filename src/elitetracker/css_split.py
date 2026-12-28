@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Set
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from html.parser import HTMLParser
 
 _WORD = re.compile(r"[A-Za-z_][\w-]*")
@@ -36,17 +36,21 @@ class Words:
                 or any(name.endswith(end) and name.removesuffix(end) in self.whole for end in self.ends))
 
 
+@lru_cache(maxsize=128)
+def _written(source: str) -> tuple[frozenset[str], frozenset[str], frozenset[str]]:
+    """The whole words of one source, and the beginnings and the endings of put-together ones. Every view's
+    sheet asks about the same shared scripts, so each is read once."""
+    # `name--${...}` and 'name--' + ...: a beginning (`is-` too, not a bare letter).
+    starts = re.findall(r"([A-Za-z_][\w-]*[-_]\w*)(?:\$\{|['\"`]\s*\+)", source)
+    # `${...}-name`, ... + '-name' and any quoted '--name': an ending, put on some other word.
+    ends = re.findall(r"(?:\}|\+\s*['\"`])([-_][\w-]*\w)|['\"`]((?:--|__)[\w-]*\w)", source)
+    return (frozenset(_WORD.findall(source)), frozenset(start for start in starts if len(start) > 2),
+            frozenset(a or b for a, b in ends))
+
+
 def script_words(*sources: str) -> Words:
-    whole: set[str] = set()
-    starts: set[str] = set()
-    ends: set[str] = set()
-    for source in sources:
-        whole.update(_WORD.findall(source))
-        # `name--${...}` and 'name--' + ...: a beginning (`is-` too, not a bare letter).
-        starts.update(re.findall(r"([A-Za-z_][\w-]*[-_]\w*)(?:\$\{|['\"`]\s*\+)", source))
-        # `${...}-name`, ... + '-name' and any quoted '--name': an ending, put on some other word.
-        ends.update(a or b for a, b in re.findall(r"(?:\}|\+\s*['\"`])([-_][\w-]*\w)|['\"`]((?:--|__)[\w-]*\w)", source))
-    return Words(whole, tuple(start for start in starts if len(start) > 2), tuple(ends))
+    whole, starts, ends = (frozenset().union(*sets) for sets in zip(*map(_written, sources)))
+    return Words(whole, tuple(starts), tuple(ends))
 
 
 class _Shown(HTMLParser):
