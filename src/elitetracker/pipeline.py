@@ -685,6 +685,12 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         for match_id, values in sorted(threat_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
+    # The red cards (elo-v19.0) the same way: one can land, or be corrected, on its own.
+    records += [
+        _record_json({"match_id": match_id, "reds": reds})
+        for match_id, reds in sorted(load_red_cards(Path(root).parent / RED_CARDS_PATH.name).items())
+        if reds and (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
+    ]
     # The attendance of the season's own results (NIFS), which can land after them.
     if scoped:
         from elitetracker.model.excitement import match_crowd

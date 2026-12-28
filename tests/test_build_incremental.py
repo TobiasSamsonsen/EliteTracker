@@ -147,6 +147,18 @@ class TestPrefixStamping:
         write_xg(two_matches, {"2": [1.9, 0.8]})
         assert stamp(two_matches, "2026-05-08") != before
 
+    def test_a_red_card_restamps_the_views_from_its_match_on(self, two_matches):
+        """The goals model reads them (elo-v19.0); one can arrive or be corrected after the result."""
+        cards = two_matches.parent / "red_cards.json"
+        views = lambda: (stamp(two_matches, "2026-05-01"), stamp(two_matches, "2026-05-08"), stamp(two_matches))
+        before = views()
+        cards.write_text(json.dumps({"2": [[30, 0]]}), encoding="utf-8")
+        added = views()
+        cards.write_text(json.dumps({"2": [[31, 0]]}), encoding="utf-8")
+        corrected = views()
+        assert before[0] == added[0] == corrected[0]            # the match is a week later
+        assert len({before[1], added[1], corrected[1]}) == len({before[2], added[2], corrected[2]}) == 3
+
     def test_squad_values_before_the_season_invalidate_it(self, two_matches):
         """The goals model's offseason pull reads the season before's values."""
         before = stamp(two_matches, "2026-05-08")
