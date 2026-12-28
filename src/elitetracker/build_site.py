@@ -31,6 +31,8 @@ time.
 from __future__ import annotations
 
 import argparse
+import ast
+import functools
 import hashlib
 import json
 import os
@@ -87,10 +89,14 @@ from elitetracker.simulation.history import (
 
 MANIFEST_NAME = "build-manifest.json"
 
-# The package's own source. Hashing it means any change to the model, the
-# pipeline or the simulation invalidates every view; a frontend-only push
-# touches none of it, so nothing is invalidated.
+# The package's own source. Hashing what the reports are built from means any
+# change to the model, the pipeline or the simulation invalidates every view; a
+# push that touches the frontend, the route pages, the scrapers' schedule or the
+# prediction game does not.
 _PACKAGE_DIR = Path(__file__).resolve().parent
+# Where the reports and the stamped payloads are made. What these import, directly
+# or not, counts with them (`report_sources`).
+_REPORT_ROOTS = ("pipeline.py", "public_ids.py", "slices.py", "model/excitement.py", "model/luck.py")
 
 
 def matchday_dates(root: Path, season: int) -> list[str]:
@@ -140,9 +146,57 @@ def _digest(extras: list[str]) -> str:
     return hashlib.sha256("\n".join(extras).encode("utf-8")).hexdigest()
 
 
-def _source_hashes() -> list[str]:
-    """The model source. A frontend-only push changes none of this."""
-    return [hashlib.sha256(source.read_bytes()).hexdigest() for source in sorted(_PACKAGE_DIR.rglob("*.py"))]
+def _imported(source: Path, package: Path) -> set[Path]:
+    """The package's own files that `source` imports, anywhere in it (a function's own imports too)."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(source.read_bytes())):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                raise ValueError(f"{source}: a relative import, which report_sources does not follow")
+            names.add(node.module or "")
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    found: set[Path] = set()
+    for name in names:
+        first, *parts = name.split(".")
+        if first != package.name:
+            continue
+        # Importing a.b.c runs a/__init__.py and a/b/__init__.py too.
+        steps = [package.joinpath(*parts[:n], "__init__.py") for n in range(len(parts) + 1)]
+        found.update(path for path in (*steps, package.joinpath(*parts).with_suffix(".py")) if path.is_file())
+    return found
+
+
+def report_sources(package: Path = _PACKAGE_DIR) -> list[Path]:
+    """Every source file that can change a report: this one, `_REPORT_ROOTS`, all they import, and the
+    package's own data files (model/*.json)."""
+    seen: set[Path] = set()
+    todo = [package / name for name in _REPORT_ROOTS]
+    while todo:
+        source = todo.pop()
+        if source not in seen:
+            seen.add(source)
+            todo += _imported(source, package)
+    return sorted({*seen, package / "build_site.py", *package.rglob("*.json")})
+
+
+@functools.cache
+def _source_hashes() -> tuple[str, ...]:
+    """The source the reports are built from, read once a build."""
+    return tuple(hashlib.sha256(source.read_bytes()).hexdigest() for source in report_sources())
+
+
+def _files_digest(paths: list[Path]) -> str:
+    """The names and contents of `paths`."""
+    return _digest([f"{path.name}:{hashlib.sha256(path.read_bytes()).hexdigest()}" for path in paths])
+
+
+def data_digest(root: Path) -> str:
+    """Every data file there is, whether a payload reads it or not. The payloads below are kept from one
+    deploy to the next, so a file left out here would leave one of them out of date."""
+    root = Path(root)
+    return _files_digest([path for folder in (root, root.parent, root.parent / "raw") for path in sorted(folder.glob("*.json"))])
 
 
 def view_stamp(
@@ -164,7 +218,7 @@ def view_stamp(
 
 def careers_stamp(root: Path, *, season_regression: float) -> str:
     """Digest for careers.json, which spans every season and every input."""
-    return _digest([MODEL_VERSION, str(season_regression), *_source_hashes(), inputs_digest(root)])
+    return _digest([MODEL_VERSION, str(season_regression), *_source_hashes(), inputs_digest(root), data_digest(root)])
 
 
 def referees_stamp(root: Path, *, season_regression: float) -> str:
@@ -183,9 +237,10 @@ def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
     return _digest([careers_stamp(root, season_regression=season_regression), shots_hash])
 
 
-def exciting_matches_stamp(root: Path, *, season_regression: float) -> str:
+def exciting_matches_stamp(root: Path, *, season_regression: float, reports_dir: Path | None = None) -> str:
     """Digest for exciting-matches.json, combining careers, referees, shots, PitchAPI extras,
-    the goal order and cards of the matches without shots (match_events.json) and the crowds."""
+    the goal order and cards of the matches without shots (match_events.json), the crowds, and the
+    rewound reports in `reports_dir`, whose stakes it reads (a new past-seasons archive changes them)."""
     from elitetracker.model.excitement import CAPACITY_PATH, CROWDS_PATH, EXCITING_FORMAT
 
     hashes = [hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
@@ -196,6 +251,7 @@ def exciting_matches_stamp(root: Path, *, season_regression: float) -> str:
         referees_stamp(root, season_regression=season_regression),
         luck_shots_stamp(root, season_regression=season_regression),
         *hashes,
+        _files_digest(sorted(reports_dir.glob("report-*-*.json"))) if reports_dir else "",
         f"format-{EXCITING_FORMAT}",
     ])
 
@@ -320,6 +376,28 @@ def _build_view(spec: tuple[int, str | None, bool]) -> str:
     return name
 
 
+def _build_payload(task: tuple[str, str, str]) -> tuple[str, int]:
+    """One of the slow files that need the finished reports but not each other. Runs in a worker
+    process; returns the task's name and, for the route pages, how many."""
+    name, root_name, out_name = task
+    root, out_dir = Path(root_name), Path(out_name)
+    if name == "pages":
+        # One entry page per club, tool and division, and the sitemap, next to
+        # index.html (skipped where there is none, e.g. a build into a scratch dir).
+        return name, len(build_pages(out_dir.parent, out_dir))
+    payload = {
+        # Every match's rating change against expectation, which only a club's history reads.
+        "performance.json": lambda: performance_payload(root),
+        "luck-shots.json": lambda: luck_shots_payload(root),
+        "exciting-matches.json": lambda: exciting_matches_payload(root, reports_dir=out_dir),
+        # The Explore view's match-odds calibration: one walk-forward over every
+        # season (about a second), so it is simply rewritten each build.
+        "calibration.json": lambda: calibration_payload(root=root),
+    }[name]()
+    write_payload(out_dir / name, payload, root)
+    return name, 1
+
+
 def build_site(
     root: Path = NORMALIZED_DIR,
     out_dir: Path = Path("public/data"),
@@ -417,87 +495,83 @@ def build_site(
     # simulation tasks. Each worker is replaced after 2 views at high concurrency
     # (>=16) to keep memory bounded; 5 at lower counts.
     max_tasks = 2 if jobs >= 16 else 5
-    with Pool(
-        processes=jobs,
-        initializer=_init_worker,
-        initargs=(str(root), str(out_dir), season_regression, careers, history_cache),
-        maxtasksperchild=max_tasks,
-    ) as pool:
-        for done, name in enumerate(pool.imap_unordered(_build_view, specs), 1):
-            print(f"  {done}/{len(specs)} {name}", flush=True)
+    if specs:
+        with Pool(
+            processes=jobs,
+            initializer=_init_worker,
+            initargs=(str(root), str(out_dir), season_regression, careers, history_cache),
+            maxtasksperchild=max_tasks,
+        ) as pool:
+            for done, name in enumerate(pool.imap_unordered(_build_view, specs), 1):
+                print(f"  {done}/{len(specs)} {name}", flush=True)
 
-    # careers.json spans every season and every result, so it is stamped on its
-    # own inputs rather than on any view's date prefix.
+    # The files over every season are stamped on their own inputs rather than on any
+    # view's date prefix, and kept while those have not moved.
+    def outdated(name: str, stamp: str) -> bool:
+        stamps[name] = stamp
+        return not reusable([name], stamp, previous, out_dir)
+
     careers_digest = careers_stamp(root, season_regression=season_regression)
-    if previous.get("careers.json") != careers_digest or not (out_dir / "careers.json").exists():
+    if outdated("careers.json", careers_digest):
         write_payload(out_dir / "careers.json", careers_payload(careers, root=root), root)
-    stamps["careers.json"] = careers_digest
     # The all-time meetings, which Compare, a match page and the search read: a file of
     # their own, fetched when one of them wants it, so they stay off the careers every page loads.
-    if previous.get("h2h.json") != careers_digest or not (out_dir / "h2h.json").exists():
+    if outdated("h2h.json", careers_digest):
         write_payload(out_dir / "h2h.json", h2h_payload(root), root)
-    stamps["h2h.json"] = careers_digest
-    # Every match's rating change against expectation, which only a club's
-    # history reads: the same inputs as the careers.
-    if previous.get("performance.json") != careers_digest or not (out_dir / "performance.json").exists():
-        write_payload(out_dir / "performance.json", performance_payload(root), root)
-    stamps["performance.json"] = careers_digest
-
-    ref_digest = referees_stamp(root, season_regression=season_regression)
-    if previous.get("referees.json") != ref_digest or not (out_dir / "referees.json").exists():
+    if outdated("referees.json", referees_stamp(root, season_regression=season_regression)):
         write_payload(out_dir / "referees.json", referees_payload(root), root)
-    stamps["referees.json"] = ref_digest
 
-    luck_digest = luck_shots_stamp(root, season_regression=season_regression)
-    if previous.get("luck-shots.json") != luck_digest or not (out_dir / "luck-shots.json").exists():
-        write_payload(out_dir / "luck-shots.json", luck_shots_payload(root), root)
-    stamps["luck-shots.json"] = luck_digest
+    # The slow ones side by side, the longest first; meanwhile this process writes the
+    # small files none of them reads. (The route pages read referees.json, above.)
+    tasks = [name for name, stamp in (
+        ("exciting-matches.json", exciting_matches_stamp(root, season_regression=season_regression, reports_dir=out_dir)),
+        ("performance.json", careers_digest),
+        ("luck-shots.json", luck_shots_stamp(root, season_regression=season_regression)),
+    ) if outdated(name, stamp)]
+    tasks[1:1] = ["pages"]
+    tasks.append("calibration.json")
+    # The timelines and reviews are written again when their own code has moved, too.
+    bundles_digest = _digest([*_source_hashes(), _files_digest([_PACKAGE_DIR / "bundles.py", _PACKAGE_DIR / "review.py"])])
+    rebuilt = {spec[0] for spec in specs} | (set() if previous.get("bundles") == bundles_digest else set(seasons))
+    stamps["bundles"] = bundles_digest
+    with Pool(processes=min(jobs, len(tasks))) as pool:
+        running = pool.imap_unordered(_build_payload, [(name, str(root), str(out_dir)) for name in tasks])
 
-    exciting_digest = exciting_matches_stamp(root, season_regression=season_regression)
-    if previous.get("exciting-matches.json") != exciting_digest or not (out_dir / "exciting-matches.json").exists():
-        write_payload(out_dir / "exciting-matches.json", exciting_matches_payload(root, reports_dir=out_dir), root)
-    stamps["exciting-matches.json"] = exciting_digest
+        # Per-season PitchAPI lazy payloads (Eliteserien 2025+): match extras + play styles,
+        # lineups, and player impact leaderboards.
+        target_seasons = seasons if only_season is not None else available_seasons(root)
+        for season in target_seasons:
+            for prefix, builder in (
+                ("match-extras", match_extras_payload),
+                ("lineups", lineups_payload),
+                ("players", players_payload),
+                ("squads", squads_payload),
+            ):
+                payload = builder(season, root)
+                if payload is not None:
+                    write_payload(out_dir / f"{prefix}-{season}.json", payload, root)
 
-    # Per-season PitchAPI lazy payloads (Eliteserien 2025+): match extras + play styles,
-    # lineups, and player impact leaderboards.
-    target_seasons = seasons if only_season is not None else available_seasons(root)
-    for season in target_seasons:
-        for prefix, builder in (
-            ("match-extras", match_extras_payload),
-            ("lineups", lineups_payload),
-            ("players", players_payload),
-            ("squads", squads_payload),
-        ):
-            payload = builder(season, root)
-            if payload is not None:
-                write_payload(out_dir / f"{prefix}-{season}.json", payload, root)
+        # The compact per-season timelines the animation and the mountain read.
+        # Built from the report files on disk, for the seasons just rebuilt and for
+        # any season (a past one from the archive) that has none yet.
+        written = write_timelines(out_dir, rebuilt, root)
+        if written:
+            print(f"wrote {len(written)} timeline(s)", flush=True)
+        # The Luck table's and the scorecard's slice of every season, rewritten each
+        # build: the current season's part changes with every result.
+        write_summary(out_dir, root)
 
-    # The compact per-season timelines the animation and the mountain read.
-    # Built from the report files on disk, for the seasons just rebuilt and for
-    # any season (a past one from the archive) that has none yet.
-    written = write_timelines(out_dir, {spec[0] for spec in specs}, root)
-    if written:
-        print(f"wrote {len(written)} timeline(s)", flush=True)
-    # The Luck table's and the scorecard's slice of every season, rewritten each
-    # build: the current season's part changes with every result.
-    write_summary(out_dir, root)
-    # Compact per-season "Wrapped" review bundles built from the reports on disk.
-    review_written = write_reviews(out_dir, {spec[0] for spec in specs}, root)
+        for name, count in running:
+            if name == "pages" and count:
+                print(f"wrote {count} route page(s)", flush=True)
+
+    # Compact per-season "Wrapped" review bundles, built from the reports and the files above.
+    review_written = write_reviews(out_dir, rebuilt, root)
     if review_written:
         print(f"wrote {len(review_written)} review(s)", flush=True)
 
     # What one page reads of the files above, cut last.
     print(f"wrote {write_slices(out_dir)} slice(s)", flush=True)
-
-    # One entry page per club, tool and division, and the sitemap, next to
-    # index.html (skipped where there is none, e.g. a build into a scratch dir).
-    pages = build_pages(out_dir.parent, out_dir)
-    if pages:
-        print(f"wrote {len(pages)} route page(s)", flush=True)
-
-    # The Explore view's match-odds calibration: one walk-forward over every
-    # season (about a second), so it is simply rewritten each build.
-    write_payload(out_dir / "calibration.json", calibration_payload(root=root), root)
 
     # Only written once the build succeeded: a manifest that claimed a view was
     # written when it was not would let the next run skip a missing file.

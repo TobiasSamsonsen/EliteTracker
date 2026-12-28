@@ -9,7 +9,10 @@ file on disk is never enough to skip.
 
 import json
 import shutil
+import subprocess
+import sys
 from dataclasses import asdict
+from pathlib import Path
 
 import pytest
 
@@ -316,3 +319,55 @@ class TestRewriteInvariance:
             build_site.view_stamp(live, 2026, "2026-05-08", season_regression=0.88)
             == build_site.view_stamp(truncated, 2026, "2026-05-08", season_regression=0.88)
         )
+
+
+class TestReportSources:
+    """Only the code behind the reports restamps them: a missed file would leave stale reports online."""
+
+    def test_the_model_counts_and_the_pages_do_not(self):
+        names = {path.relative_to(build_site._PACKAGE_DIR).as_posix() for path in build_site.report_sources()}
+        assert {"__init__.py", "build_site.py", "pipeline.py", "public_ids.py", "slices.py", "model/elo.py", "model/luck.py",
+                "model/excitement.py", "model/excitement_fill.json", "simulation/season.py", "normalize/matches.py"} <= names
+        assert not names & {"pages.py", "publish.py", "share_cards.py", "refresh.py", "predict_sync.py", "predict/sync.py"}
+
+    def test_everything_a_report_loads_is_counted(self):
+        """What Python really loads for the report modules, against what the reading of their imports found."""
+        code = ("import sys, elitetracker.pipeline, elitetracker.public_ids, elitetracker.slices, "
+                "elitetracker.model.excitement, elitetracker.model.luck\n"
+                "print(*(m.__file__ for n, m in sys.modules.items() if n.split('.')[0] == 'elitetracker' and m.__file__), sep='\\n')")
+        loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.split("\n")
+        assert {Path(name).resolve() for name in loaded if name} <= set(build_site.report_sources())
+
+    def test_imports_are_followed_inside_functions_and_packages(self, tmp_path):
+        package = tmp_path / "pkg"
+        for name, text in {"__init__.py": "", "a.py": "def f():\n    from pkg.sub import b\n", "sub/__init__.py": "import pkg.c",
+                           "sub/b.py": "import json", "c.py": "", "alone.py": ""}.items():
+            (package / name).parent.mkdir(parents=True, exist_ok=True)
+            (package / name).write_text(text, encoding="utf-8")
+        first = build_site._imported(package / "a.py", package)
+        assert {path.relative_to(package).as_posix() for path in first} == {"__init__.py", "sub/__init__.py", "sub/b.py"}
+        assert package / "c.py" in build_site._imported(package / "sub" / "__init__.py", package)
+
+
+class TestKeptPayloads:
+    """careers.json and the like are kept from deploy to deploy, so all they read has to be in their stamps."""
+
+    def test_any_data_file_restamps_them(self, two_matches):
+        before = build_site.careers_stamp(two_matches, season_regression=0.88)
+        (two_matches.parent / "raw").mkdir()
+        for name in ("red_cards.json", "raw/nifs_shots.json"):
+            (two_matches.parent / name).write_text("{}", encoding="utf-8")
+            after = build_site.careers_stamp(two_matches, season_regression=0.88)
+            assert after != before
+            before = after
+
+    def test_the_match_ratings_follow_the_rewound_reports(self, two_matches, tmp_path):
+        """A rebuilt past-seasons archive changes the stakes they read, and nothing else."""
+        out = tmp_path / "out"
+        out.mkdir()
+        stamp_of = lambda: build_site.exciting_matches_stamp(two_matches, season_regression=0.88, reports_dir=out)
+        before = stamp_of()
+        (out / "report-2018-2018-05-01.json").write_text("{}", encoding="utf-8")
+        added = stamp_of()
+        (out / "report-2018-2018-05-01.json").write_text("[]", encoding="utf-8")
+        assert len({before, added, stamp_of()}) == 3

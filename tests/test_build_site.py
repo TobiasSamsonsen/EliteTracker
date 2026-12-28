@@ -93,14 +93,14 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "more/report-2026-2026-05-08.json",
         "careers.json",
         "h2h.json",
-        "performance.json",
-        "referees.json",
-        "luck-shots.json",
-        "exciting-matches.json",
+        "referees.json",           # the route pages read it
         "match-extras-2026.json",
         "lineups-2026.json",
         "players-2026.json",
         "squads-2026.json",
+        "exciting-matches.json",   # the slow ones, side by side in a real pool
+        "performance.json",
+        "luck-shots.json",
         "calibration.json",
     ]
     # No past-season files are written.
