@@ -29,9 +29,10 @@ import re
 import shutil
 import subprocess
 from functools import cache
+from multiprocessing import Pool
 from pathlib import Path
 
-from elitetracker.css_split import font_faces, page_words, script_words, usable
+from elitetracker.css_split import Words, font_faces, page_words, script_words, usable
 from elitetracker.pages import front_block, with_block
 
 _STYLES = re.compile(r'(?:<link rel="stylesheet" href="/(?!assets/)[\w./-]+\.css">\s*)+')
@@ -124,6 +125,20 @@ def _pages(site: Path) -> list[Path]:
     return [page for page in sorted(site.rglob("*.html")) if page.relative_to(site).parts[0] != "data"]
 
 
+def _shown(page: Path) -> Words:
+    return page_words(page.read_text(encoding="utf-8"))
+
+
+def shown_words(pages: list[Path]) -> dict[Path, Words]:
+    """`page_words` of every page. Parsing the HTML of some 2,000 pages is most of this step's work, so a
+    whole site's are shared out over the cores; a few are not worth starting processes for."""
+    jobs = min(os.cpu_count() or 1, 8)
+    if jobs == 1 or len(pages) < 200:
+        return {page: _shown(page) for page in pages}
+    with Pool(jobs) as pool:
+        return dict(zip(pages, pool.map(_shown, pages, chunksize=25)))
+
+
 def view_files(page: str) -> dict[str, list[str]]:
     """index.html's VIEW_CODE: the scripts each view brings (none for the views the core draws)."""
     found = re.search(r"VIEW_CODE = \{(.*?)\n  \};", page, re.S)
@@ -172,7 +187,9 @@ def bundle(site: Path) -> int:
         (site / "styles" / "all.css").write_text(css, encoding="utf-8")
         return _SHEETS.replace("NAMES", json.dumps({"all": asset("styles/all.css", css), "views": views}, separators=(",", ":")))
 
-    for page in _pages(site):
+    pages = _pages(site)
+    shown = shown_words(pages)
+    for page in pages:
         text = page.read_text(encoding="utf-8")
         run, styles = _SCRIPTS.search(text), _STYLES.search(text)
         scripts = tuple(_ADDRESS.findall(run[0])) if run else ()
@@ -181,7 +198,7 @@ def bundle(site: Path) -> int:
         if styles:
             fonts, css = fonts_and_rules(tuple(_ADDRESS.findall(styles[0])))
             if view_files(text):
-                block = f"<style>{fonts}</style>\n<style data-early>{usable(css, page_words(text))}</style>\n{sheets(css, scripts)}"
+                block = f"<style>{fonts}</style>\n<style data-early>{usable(css, shown[page])}</style>\n{sheets(css, scripts)}"
             else:
                 block = f"<style>{fonts}{usable(css, script_words(text, *map(read, scripts)))}</style>\n"
             text = text.replace(styles[0], block)

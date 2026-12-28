@@ -94,3 +94,14 @@ def test_hosting_keeps_the_bundles_for_good_and_the_deploy_makes_them():
     assert "immutable" in headers[sources.index("/assets/**")]["headers"][0]["value"]
     deploy = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
     assert deploy.index("elitetracker.build_site") < deploy.index("elitetracker.publish public") < deploy.index("action-hosting-deploy")
+
+
+def test_a_whole_sites_pages_are_read_side_by_side_with_the_same_result(tmp_path):
+    pages = []
+    for n in range(210):
+        pages.append(tmp_path / f"{n}.html")
+        pages[-1].write_text(f'<p class="c{n}">x</p><i hidden class="no"></i>', encoding="utf-8")
+    shown = publish.shown_words(pages)
+    assert list(shown) == pages
+    assert all(shown[page] == css_split.page_words(page.read_text(encoding="utf-8")) for page in pages)
+    assert shown[pages[7]].whole == {"c7"}
