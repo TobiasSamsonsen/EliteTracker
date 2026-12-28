@@ -589,3 +589,40 @@ def test_obos_late_and_long_overdue(tmp_path, monkeypatch):
     assert not asked(100) and not asked(140) and asked(190) and not asked(200) and asked(250)
     assert refresh._needs_refresh("obosligaen", 2026, tmp_path, datetime(2027, 4, 5, 6, 5, tzinfo=timezone.utc),
                                   fixture_check=False)                 # 17 hours on, at the 06 UTC check
+
+
+class TestSquadsComeLast:
+    """The squad pages take two minutes, so a scheduled run pushes its results before it asks for them."""
+
+    NOON = datetime(2026, 10, 3, 12, 0, tzinfo=timezone.utc)
+
+    def _root(self, tmp_path, kickoff):
+        root = tmp_path / "normalized"
+        root.mkdir()
+        row = {"match_id": "1", "date": "2026-10-03", "time": "18:00", "home": "A", "away": "B", "home_goals": None,
+               "away_goals": None, "played": False, "home_id": "1", "away_id": "2",
+               "kickoff_utc": kickoff.strftime("%Y-%m-%dT%H:%M:%SZ")}
+        (root / "eliteserien_2026_matches.json").write_text(json.dumps([row]), encoding="utf-8")
+        return root
+
+    def _asked(self, monkeypatch):
+        asked = []
+        monkeypatch.setattr(refresh, "update_squads", lambda matches, path: asked.append(path) or 0)
+        return asked
+
+    def test_asked_for_when_nothing_else_is_due(self, monkeypatch, tmp_path):
+        asked = self._asked(monkeypatch)
+        root = self._root(tmp_path, self.NOON + timedelta(hours=9))
+        assert refresh._squads_only(root, 2026, now=self.NOON) == 0
+        assert asked == [tmp_path / "squads.json"]
+
+    @pytest.mark.parametrize("since_kickoff", [98, 110])      # full time is near; a result is being waited for
+    def test_left_for_later_around_full_time(self, monkeypatch, tmp_path, since_kickoff):
+        asked = self._asked(monkeypatch)
+        root = self._root(tmp_path, self.NOON - timedelta(minutes=since_kickoff))
+        assert refresh._squads_only(root, 2026, now=self.NOON) == 0
+        assert asked == []
+
+    def test_the_two_flags_exclude_each_other(self):
+        with pytest.raises(SystemExit):
+            refresh.main(["--no-squads", "--squads-only"])

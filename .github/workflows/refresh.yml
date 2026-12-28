@@ -84,15 +84,16 @@ jobs:
           # that lands gets the full refresh (its xG, lineups, extras) and is pushed at once (each push
           # deploys). The loop ends when nothing is left to wait for, or after 13 minutes; the booking
           # below then starts the next run at once.
+          # The clubs' squad pages (two minutes of pauses, once a day) come last, so no result waits for them.
           deadline=$(( $(date +%s) + 780 ))
-          python -m elitetracker.refresh
+          python -m elitetracker.refresh --no-squads
           push
           while python -m elitetracker.refresh_schedule poll && [ "$(date +%s)" -lt "$deadline" ]; do
             sleep 30
             code=0
             python -m elitetracker.refresh --results-only || code=$?
             if [ "$code" -eq 0 ]; then
-              python -m elitetracker.refresh
+              python -m elitetracker.refresh --no-squads
               push
             elif [ "$code" -eq 2 ]; then
               break                     # what is left in the window is postponed or the like
@@ -100,6 +101,8 @@ jobs:
               exit "$code"
             fi
           done
+          python -m elitetracker.refresh --squads-only
+          push
 
       - name: Book the next run on cron-job.org
         if: always()          # a failed refresh must not break the chain

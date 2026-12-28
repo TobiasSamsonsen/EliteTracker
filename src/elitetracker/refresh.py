@@ -84,6 +84,9 @@ PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this l
 FOTMOB_ONLY = ("obosligaen",)
 
 
+SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes (`_squads_only`)
+
+
 def _probe_minutes(stale_after: timedelta = STALE_AFTER) -> list[int]:
     late = range(OBOS_PROBES[-1] + OBOS_LATE_EVERY, int(stale_after.total_seconds() // 60), OBOS_LATE_EVERY)
     return [*OBOS_PROBES, *late]
@@ -507,9 +510,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--results-only", action="store_true",
                         help="the polling runs: results only, Eliteserien from PitchAPI alone; exit 0 when one "
                              "landed, 1 when none, 2 when no match in its full-time window is still being played")
+    squads = parser.add_mutually_exclusive_group()
+    squads.add_argument("--no-squads", action="store_true",
+                        help="leave the clubs' squad pages for a --squads-only run: they take about two minutes once "
+                             "a day, which a new result should not wait for")
+    squads.add_argument("--squads-only", action="store_true",
+                        help="only the squad pages, and not even those when the next refresh is about to be due")
     args = parser.parse_args(argv)
     if args.results_only:
         return _results_only(args.root, args.season)
+    if args.squads_only:
+        return _squads_only(args.root, args.season)
     refresh_matches(args.root, season=args.season, refresh_guard=not args.force)
     refresh_uefa_rank(args.root, args.season)
     refresh_playoffs(args.root, args.season)
@@ -601,7 +612,8 @@ def main(argv: list[str] | None = None) -> int:
                              fetch=upcoming_fetch)
     # Each Eliteserien club's squad and injuries from its fotmob team page, at most once a day a club
     # (display only: the squad tab). Asked for in December 2026; see docs/data.md, scraping rules.
-    update_squads(eliteserien_matches, args.root.parent / SQUADS_PATH.name)
+    if not args.no_squads:
+        update_squads(eliteserien_matches, args.root.parent / SQUADS_PATH.name)
     # Norsk Tipping's odds before kick-off for every newly played match of both divisions, from fotmob: one
     # request a match (measurement only, the model never reads them). Asked for in December 2026.
     played_now = [m for slug in LEAGUES if (args.root / f"{slug}_{season}_matches.json").exists()
@@ -652,6 +664,23 @@ def _results_only(root: Path, season: int | None) -> int:
     path = root / f"eliteserien_{season}_matches.json"
     matches = load_matches(path) if path.exists() else []
     return 1 if refresh_schedule.polling_due(matches, datetime.now(timezone.utc), off=off) else 2
+
+
+def _squads_only(root: Path, season: int | None, now: datetime | None = None) -> int:
+    """The squad pages, unless another refresh (a result, an XI) is due within SQUADS_ROOM: the scheduled
+    runs queue one behind the other, and these pages can wait for a later one."""
+    from elitetracker import refresh_schedule
+
+    now = now or datetime.now(timezone.utc)
+    season = season or current_season(root)
+    by_league = {slug: load_matches(path) if (path := root / f"{slug}_{season}_matches.json").exists() else []
+                 for slug in ("eliteserien", "obosligaen")}
+    due = refresh_schedule.next_run(by_league["eliteserien"], now, obos=by_league["obosligaen"])
+    if due - now < SQUADS_ROOM:
+        print(f"squads: left for later, the next refresh is due at {due:%H:%M} UTC")
+        return 0
+    update_squads(by_league["eliteserien"], root.parent / SQUADS_PATH.name)
+    return 0
 
 
 if __name__ == "__main__":
