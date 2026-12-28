@@ -47,7 +47,10 @@ before pushing.
   kick-off (`KICKOFF_GRACE`), so the pings of a match's first hour and a half
   cost fotmob nothing, and from then on at every run until the result is in. A
   match still without one 12 hours later was most likely put off and is asked
-  about only at 06 and 18 UTC. Quiet hours cost nothing.
+  about only at 06 and 18 UTC. Quiet hours cost nothing. The clubs' squad pages,
+  about two minutes once a day, are asked for after the results are pushed
+  (`--no-squads`, then `--squads-only`), and left for a later run when the next
+  refresh is due within five minutes.
   PitchAPI's speed was measured on round 30 of 2026 with temporary `[latency]` log lines, since removed
   (results and match-end stats in the first run after full time; `PROJECT_STATUS.md`, Open items).
   `data/raw/nifs_crowds.json` is committed too: the current season's attendance from NIFS.
@@ -55,7 +58,10 @@ before pushing.
   on pull requests (a preview channel): unpacks the `past-seasons` and
   `current` release assets into `public/data`, builds the current season
   only, deploys to Firebase, and on a push re-uploads the current season as
-  the `current` asset. The same build writes the route pages and the
+  the `current` asset. The Firebase CLI is pinned (`FIREBASE_TOOLS` in the
+  workflow; raise it by hand) and cached, with the file hashes it keeps in
+  `.firebase/`: it knows an unchanged file by its modification time, so whatever
+  packs the assets must keep those (`cp -p`). The same build writes the route pages and the
   sitemap, and fills in any `timeline-<season>.json` the archive lacks (see
   below). Firebase Hosting keeps only the latest releases (Hosting, Release
   history, Release storage settings; set 2026-11-21). Unlimited, it kept every
@@ -160,8 +166,16 @@ the chain would then wait for the next start from elsewhere; so keep **a second 
 `build_site` stamps every view with a digest of the code, its settings and
 the data it reads (`build-manifest.json`), and reuses a view whose stamp has
 not moved. A rewound view counts only the results up to its date, so later
-results never rebuild it. Any change to a `.py` file in the package rebuilds
-every view.
+results never rebuild it. A change to the code behind the reports rebuilds every
+view: `report_sources` follows the imports from the pipeline, so a new module
+counts by being imported, and a change to the route pages, the refresh or Predict
+rebuilds nothing.
+
+The files over every season (`careers.json`, `h2h.json`, `performance.json`,
+`referees.json`, `luck-shots.json`, `exciting-matches.json`) are kept in the
+`current` asset too. Their stamps count every data file, and for the match ratings
+the rewound reports they read, so only a push that moves neither data nor report
+code reuses them. The slow ones and the route pages are written side by side.
 
 ## Publishing past seasons
 

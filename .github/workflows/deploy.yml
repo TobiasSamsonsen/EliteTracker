@@ -34,6 +34,10 @@ permissions:
   contents: write   # re-upload the current-season release asset
   pull-requests: write
 
+env:
+  # Pinned, not `latest`: a new major version is taken when someone picks it, and the cached install is found again.
+  FIREBASE_TOOLS: 16.0.1
+
 jobs:
   build_and_deploy:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
@@ -91,11 +95,27 @@ jobs:
         run: |
           npm install --global esbuild@0.25.12 || echo "::warning::esbuild could not be installed"
           python -m elitetracker.publish public
+      # Two things the Firebase CLI would otherwise do from scratch on every deploy: install itself, and
+      # compress every file (~560 MB) to learn its hash. It keeps the hashes by path and modification time
+      # in .firebase/, and the files out of the release archives keep their times from deploy to deploy.
+      # actions/cache is GitHub's own; with an empty cache the deploy is only slower.
+      - name: Firebase CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm/_npx
+          key: npx-firebase-tools-${{ env.FIREBASE_TOOLS }}
+      - name: Firebase file hashes
+        uses: actions/cache@v4
+        with:
+          path: .firebase
+          key: firebase-hashes-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: firebase-hashes-
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_ELITETRACKERNO }}
           projectId: elitetrackerno
+          firebaseToolsVersion: ${{ env.FIREBASE_TOOLS }}
           # Empty on a pull request, which makes the action create a preview channel.
           channelId: ${{ github.event_name != 'pull_request' && 'live' || '' }}
       - name: Publish prebuilt current-season reports
@@ -112,15 +132,20 @@ jobs:
           # the one extracted from the asset. Every file here is optional for
           # that reason: this step must not fail the deploy just because the
           # build had nothing to do.
-          cp -n public/data/report-"$CURRENT"*.json public/data/report.json public/data/build-manifest.json "$RUNNER_TEMP/current-asset/" || true
+          # -p keeps the modification times, which the Firebase CLI's file hashes go by.
+          cp -np public/data/report-"$CURRENT"*.json public/data/report.json public/data/build-manifest.json "$RUNNER_TEMP/current-asset/" || true
+          # The files over every season that build_site stamps: a push that moves none of their inputs reuses them.
+          for f in careers h2h performance referees luck-shots exciting-matches; do
+            cp -np "public/data/$f.json" "$RUNNER_TEMP/current-asset/" || true
+          done
           # Also keep any upcoming-season preview reports (e.g. 2027 while 2026 is still fronted).
           for s in $(python -c 'from elitetracker.pipeline import available_seasons, current_season; c = current_season(); print(" ".join(str(s) for s in available_seasons() if s > c))'); do
-            cp -n public/data/report-"$s"*.json "$RUNNER_TEMP/current-asset/" || true
+            cp -np public/data/report-"$s"*.json "$RUNNER_TEMP/current-asset/" || true
           done
           # The parts of those reports only What if reads (build_site._build_view).
           mkdir -p "$RUNNER_TEMP/current-asset/more"
           for f in "$RUNNER_TEMP"/current-asset/report*.json; do
-            cp -n "public/data/more/$(basename "$f")" "$RUNNER_TEMP/current-asset/more/" 2> /dev/null || true
+            cp -np "public/data/more/$(basename "$f")" "$RUNNER_TEMP/current-asset/more/" 2> /dev/null || true
           done
           tar -czf current.tar.gz -C "$RUNNER_TEMP/current-asset" .
           ls -lh current.tar.gz
