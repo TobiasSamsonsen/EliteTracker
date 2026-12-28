@@ -2954,15 +2954,19 @@ test('teamExcitingRows supports neutral and positive team perspectives', () => {
 
 const { matchExcitementScores, matchStakeEntries, goalOrderEvents } = require('../public/app/match.js');
 
-test('the match page lists the medal races after the places, each race once per club', () => {
+test('the match page shows one race per club, the one that weighs most', () => {
   const entry = (team, tone, swing) => ({ match_id: 'm1', team_id: team, band_label: tone, band_tone: tone, swing });
-  const report = {
+  const shown = (report) => matchStakeEntries(report, 'm1').map((e) => `${e.team_id} ${e.band_tone}`);
+  // Europe before a bronze that moves more; a medal only where the club has no other race.
+  assert.deepEqual(shown({
     next_stakes: [entry('a', 'europe', 0.18)],
     high_stakes: [entry('b', 'europe', 0.30), entry('a', 'europe', 0.18)],
     medal_stakes: [entry('b', 'bronze', 0.17), entry('a', 'bronze', 0.33), { ...entry('c', 'bronze', 0.4), match_id: 'm2' }],
-  };
-  assert.deepEqual(matchStakeEntries(report, 'm1').map((e) => `${e.team_id} ${e.band_tone}`),
-    ['b europe', 'a europe', 'a bronze', 'b bronze']);
+  }), ['b europe', 'a europe']);
+  assert.deepEqual(shown({ next_stakes: [entry('a', 'top', 0.14)], medal_stakes: [entry('b', 'bronze', 0.07)] }), ['a top', 'b bronze']);
+  // The title before a promotion place that moves a little more, but not before one that moves far more.
+  assert.deepEqual(shown({ next_stakes: [entry('a', 'top', 0.29)], race_stakes: [entry('a', 'champion', 0.28)] }), ['a champion']);
+  assert.deepEqual(shown({ high_stakes: [entry('a', 'champion', 0.10), entry('a', 'top', 0.40)] }), ['a top']);
   assert.deepEqual(matchStakeEntries(null, 'm1'), []);
   assert.deepEqual(matchStakeEntries({ next_stakes: [] }, 'm1'), []);
   assertBothLanguages(['table.zone.good.silver', 'table.zone.good.bronze']);

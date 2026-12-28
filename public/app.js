@@ -127,7 +127,7 @@ function applyShortNames(reports) {
         match.away = shortName(match.away);
       }
     }
-    for (const list of [report.high_stakes, report.next_stakes, report.medal_stakes]) {
+    for (const list of [report.high_stakes, report.next_stakes, report.race_stakes, report.medal_stakes]) {
       for (const stake of list || []) {
         stake.team = shortName(stake.team);
         stake.opponent = shortName(stake.opponent);

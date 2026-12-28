@@ -939,7 +939,7 @@ def build_report(
         "next_stakes": _next_stakes(*stakes_inputs),
         # What the excitement rating reads beside them: each club's next match on the race that
         # weighs most, where next_stakes takes the biggest swing, and on its medal race. The
-        # match page shows the medal races too.
+        # match page shows each club's one weightiest race among all of these.
         "race_stakes": _next_stakes(*stakes_inputs, weights=STAKE_TONE_WEIGHT),
         **({"medal_stakes": _next_stakes(*stakes_inputs[:4], medals, simulation, weights=STAKE_TONE_WEIGHT)}
            if medals else {}),

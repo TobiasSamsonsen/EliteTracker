@@ -593,19 +593,22 @@ function matchCompareCard(report, match, played) {
   return card;
 }
 
-/* What is at stake in one match: each club's races, the biggest swing first, a race once per club,
-   and the medals (Eliteserien's silver and bronze, `medal_stakes`) after the places. */
+/* What is at stake in one match: one race per club, the one that weighs most: its swing between a win
+   and a loss times the race's weight (STAKE_TONE_WEIGHT, as the match value has it), so the title or
+   a place in Europe goes before a medal that moves about as much. The biggest swing first. */
 function matchStakeEntries(report, matchId) {
-  const bySwing = (entries) => stakesForFixture(entries, matchId).sort((x, y) => y.swing - x.swing);
-  const seen = new Set();
-  return [...bySwing([...(report?.next_stakes || []), ...(report?.high_stakes || [])]), ...bySwing(report?.medal_stakes)]
-    .filter((entry) => {
-      const key = `${entry.team_id}|${entry.band_label}`;
-      return !seen.has(key) && seen.add(key);
-    });
+  const weight = (entry) => entry.swing * (STAKE_TONE_WEIGHT[entry.band_tone] ?? 0.70);
+  const best = new Map();
+  for (const list of [report?.race_stakes, report?.next_stakes, report?.high_stakes, report?.medal_stakes]) {
+    for (const entry of stakesForFixture(list, matchId)) {
+      const id = String(entry.team_id);
+      if (!best.has(id) || weight(entry) > weight(best.get(id))) best.set(id, entry);
+    }
+  }
+  return [...best.values()].sort((x, y) => y.swing - x.swing);
 }
 
-/* What the match decides: for a fixture, each club's race and its chance
+/* What the match decides: for a fixture, each club's one race and its chance
    after a win, a draw and a loss (the live report); for a result, the
    chance before and after, from the report of the evening before. */
 function matchStakesCard(report, match, played) {
