@@ -44,10 +44,9 @@ elements ship with the Norwegian words. A match card holds a real, visually hidd
 
 Five primary views in one order everywhere (`VIEW_ORDER`): Oversikt, Tabell,
 Kamper, Predict, Utforsk; then **Mer** (Sammenlign, Modell), always shown on a
-desktop. The phone bar has all five and More (a sheet with the rest and the
-settings). Back to five buttons, with Explore under More: in `index.html`, move the bar's `data-view="explore"`
-line into `#more-sheet` above `compare`, with `sheet__item` and `sheet__icon` for `mobilebar__item` and
-`mobilebar__icon`. Nothing else counts the buttons. Everything about the table has one home: Tabell, Styrke, Prognose,
+desktop. The phone bar has five buttons: the first
+four and More (a sheet with Utforsk, the rest and the settings); Utforsk is also
+reached from the tools on the pages themselves. Nothing counts the buttons. Everything about the table has one home: Tabell, Styrke, Prognose,
 Sluttabell (the finish grid) and Stige (the rating ladder) are tabs in one row
 over the content (`#table-tabs`, `openTableTab`, `markTableTabs`). The last two
 are still views of their own (`grid`, `ladder`) with their own address
