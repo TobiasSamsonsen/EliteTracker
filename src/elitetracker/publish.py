@@ -28,6 +28,7 @@ import os
 import re
 import shutil
 import subprocess
+import time
 from functools import cache
 from multiprocessing import Pool
 from pathlib import Path
@@ -188,7 +189,9 @@ def bundle(site: Path) -> int:
         return _SHEETS.replace("NAMES", json.dumps({"all": asset("styles/all.css", css), "views": views}, separators=(",", ":")))
 
     pages = _pages(site)
+    started = time.perf_counter()
     shown = shown_words(pages)
+    print(f"  read {len(pages)} pages: {time.perf_counter() - started:.1f} s", flush=True)
     for page in pages:
         text = page.read_text(encoding="utf-8")
         run, styles = _SCRIPTS.search(text), _STYLES.search(text)
@@ -211,9 +214,19 @@ def publish(site: Path) -> None:
     front = site / "index.html"
     if (site / "data" / "report.json").exists():
         front.write_text(with_block(front.read_text(encoding="utf-8"), front_block(site / "data")), encoding="utf-8")
+    clock = [time.perf_counter()]
+
+    def took(step: str) -> None:
+        clock.append(time.perf_counter())
+        print(f"  {step}: {clock[-1] - clock[-2]:.1f} s", flush=True)
+
     minified = minify(site)
+    took("minify")
     name_by_content(site)
-    print(f"{bundle(site)} files for the pages, {'minified' if minified else 'as written'}")
+    took("name by content")
+    made = bundle(site)
+    took("bundle")
+    print(f"{made} files for the pages, {'minified' if minified else 'as written'}")
 
 
 def main(argv: list[str] | None = None) -> int:
