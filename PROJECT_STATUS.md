@@ -5973,3 +5973,27 @@ that change, the refresh log says "Norsk Tipping odds stopped" and a local `refr
 `python -m elitetracker.research norsk-tipping` reads it back: log loss against Norsk Tipping and the value
 test's bets at the real prices, for today's model replayed and for the odds published at kick-off
 (`predict/locked_odds.json`).
+
+
+## xG form against the expected chances (2026-12-28): display only, no version
+
+The team view's xG form was K x (xG-implied score - Elo's expected score). The owner asked whether it should
+use the History tab's measure (rating change minus the change the model expected). Tested on 4,008 windows
+(176 club-seasons, 5 matches with xG inside a season, weights 0.2..0.6), against the mean of the next 3;
+95 % ranges from a bootstrap over club-seasons:
+
+| signal | mean per match, favourites by more than 1 expected point | r, next rating changes | r, next points - expected points | window SD |
+|---|---|---|---|---|
+| xG form before | **-1.21** (underdogs +1.21) | +0.115 (+0.058, +0.168) | +0.021 (-0.034, +0.076) | 3.08 |
+| History measure, result included | +0.03 | +0.040 (-0.014, +0.086) | +0.017 (-0.035, +0.062) | 4.68 |
+| **xG part - expected xG part (shipped)** | -0.03 | +0.100 (+0.042, +0.150) | +0.032 (-0.022, +0.082) | 1.59 |
+
+- The old baseline marked favourites down: a side that created exactly what the model expected of a strong
+  favourite passed the -1 cut-off. The new one removes that and keeps nearly all of the link to the next rating changes.
+- The History measure holds the result, so it would not be xG form, and it repeats that tab's last-5 figure.
+- None of the three says anything about the next matches beyond the published odds (last r column), so the
+  site no longer calls xG form the signal that looks ahead.
+- The expected xG part goes through a fixed line (`XG_FORM_LINE`, 0.042 + 0.777x, 2,620 matches) where
+  `match_performance` refits its own each build: a rewound report may not move with later results. The fit by
+  season end was 0.76-0.79 in slope from 2022 on.
+- Cut-offs +-0.5 / +-2 (were +-1 / +-4): 23 % steady and 22 % strong, against 26 % and 19 % before.

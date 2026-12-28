@@ -171,20 +171,26 @@ class TestRewind:
         assert result["xg"] == [1.4, 0.7]
         assert "xgot" not in result
 
-    def test_xg_form_is_the_rating_change_the_chances_alone_would_give(self):
-        """The trend arrow's signal: K * (xG-implied score - expected score), and
-        the away side's is the negative. Even ratings, even xG: the home side
-        only matched what home advantage expected of it, so it comes out below."""
+    def test_xg_form_reads_the_chances_against_the_expected_ones(self):
+        """xG form: the match's xG against the xG the model expected, not
+        against the rating alone, so a favourite creating what a favourite
+        should comes out about even."""
         from elitetracker.model.elo import EloConfig
-        config = EloConfig(k_factor=30, home_advantage=60)
-        even = pipeline.xg_form(1500, 1500, 1.4, 1.4, config)
-        assert even < 0
-        assert pipeline.xg_form(1500, 1500, 3.0, 0.5, config) > 5
-        (result,) = pipeline._results_payload(
-            [match(1, "A", "B", "2026-03-01")], {"1": (1500.0, 1500.0)}, config, shots={"1": (3.0, 0.5)}
+        config = EloConfig()
+        assert abs(pipeline._xg_form(config, (1.4, 1.4), (1.4, 1.4))) < 0.5
+        better = pipeline._xg_form(config, (3.0, 0.5), (1.4, 1.4))
+        assert better > 2
+        # The same chances from a side expected to dominate say less.
+        assert pipeline._xg_form(config, (3.0, 0.5), (2.5, 0.8)) < better
+        assert pipeline._xg_form(config, (0.5, 3.0), (1.4, 1.4)) < -2
+
+    def test_results_carry_xg_form_where_known(self):
+        with_form, without = pipeline._results_payload(
+            [match(1, "A", "B", "2026-03-01"), match(2, "C", "D", "2026-03-01")],
+            shots={"1": (3.0, 0.5), "2": (1.0, 1.0)}, xg_forms={"1": 2.345},
         )
-        home, away = result["xg_form"]
-        assert home == pytest.approx(-away) and home > 5
+        assert with_form["xg_form"] == [pytest.approx(2.35, abs=0.011), pytest.approx(-2.35, abs=0.011)]
+        assert "xg_form" not in without
 
     def test_rewinding_hides_later_results(self, tiny_league):
         report = build(tiny_league, asof="2016-03-01")

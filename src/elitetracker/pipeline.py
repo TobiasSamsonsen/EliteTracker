@@ -24,8 +24,7 @@ import numpy as np
 from elitetracker.model.attack_defence import ADConfig, AttackDefence, KEEPING_LEAGUE_ROWS, OUTCOME_BLEND, man_advantage
 from elitetracker.model.career import SeasonSlice, TeamCareer, build_careers, replay, team_ids
 from elitetracker.model.elo import (
-    MODEL_VERSION, EloConfig, effective_home_advantage, era_config, expected_score, model_xg, xg_implied_score,
-    xg_score_part,
+    MODEL_VERSION, EloConfig, effective_home_advantage, era_config, expected_score, model_xg, xg_score_part,
 )
 from elitetracker.model.initial_ratings import SeedingConfig, TeamRating, initial_ratings, rating_for_unseeded_team
 from elitetracker.model.pricing import SURFACE_LEAGUE, elo_odds, match_odds
@@ -793,12 +792,11 @@ def build_report(
     matches = by_league[slug]
 
     era = era_config(season, elo_config)
-    pre_match: dict[str, tuple[float, float]] = {}
     shots = shot_table(root)
     # The play-off matches played by then move the ratings too (elo-v18.0), so a
     # finished one reprices the matches after it; the goals model leaves them out.
     ratings = build_rating_table(seeds, all_matches + playoff_played(root, asof).get(season, []),
-                                 config=elo_config, shots=shots, before=pre_match)
+                                 config=elo_config, shots=shots)
     prior = prior_attack_defence(root, season)
     start = prior.copy()
     start.start_season(season)
@@ -928,7 +926,7 @@ def build_report(
         # The attack map's trend, pooled over the division's earlier seasons.
         "attack_trend": attack_trend(spec.slug, season, root),
         "fixtures": fixtures,
-        "results": _results_payload(matches, pre_match, era, shots=shots,
+        "results": _results_payload(matches, shots=shots, xg_forms=_xg_forms(matches, shots, root),
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
                                     match_extras=match_extras_table(root), match_events=match_events_table(root)),
         "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
@@ -1913,19 +1911,6 @@ def _fixtures_payload(
     return payload
 
 
-def xg_form(home_rating: float, away_rating: float, home_xg: float, away_xg: float, config: EloConfig) -> float:
-    """How far the home side played above its rating, by the chances alone.
-
-    The rating change the match would have produced had only its xG counted:
-    K * (xG-implied score - expected score). The away side's is the negative.
-    Measured over 3,738 club-season windows, a recent average of this tracks
-    the next few matches (r ~0.17) where an average of actual rating changes
-    does not (~0.05), which is why the trend arrow is built on it.
-    """
-    expected = expected_score(home_rating + effective_home_advantage(config, home_rating, away_rating), away_rating)
-    return config.k_factor * (xg_implied_score(home_xg, away_xg) - expected)
-
-
 def rerate_payload(
     slug: str, matches: list[Match], seeds: dict[str, TeamRating], shots: dict[str, tuple[float, ...]],
     start: AttackDefence, era: EloConfig,
@@ -1992,15 +1977,27 @@ def rerate_payload(
     }
 
 
+def _xg_forms(matches: list[Match], shots: dict[str, tuple[float, ...]], root: Path) -> dict[str, float]:
+    """match_id -> `MatchPerformance.xg_form` for the played matches with xG.
+    A division without any skips the replay behind it."""
+    with_xg = [m.match_id for m in matches if m.played and m.match_id in shots]
+    if not with_xg:
+        return {}
+    perf = match_performance(root)
+    return {mid: perf[mid].xg_form for mid in with_xg if mid in perf and perf[mid].xg_form is not None}
+
+
 def _results_payload(
-    matches: list[Match], pre_match: dict[str, tuple[float, float]] | None = None, config: EloConfig | None = None,
+    matches: list[Match],
     *, shots: dict[str, tuple[float, ...]] | None = None,
+    xg_forms: dict[str, float] | None = None,
     refs: dict[str, dict[str, Any]] | None = None,
     raw_shots: dict[str, list[list[Any]]] | None = None,
     match_extras: dict[str, dict[str, Any]] | None = None,
     match_events: dict[str, dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     """Played results; `shots` (`shot_table`) adds each match's xG where known,
+    `xg_forms` (`_xg_forms`) how each side's chances compared with the expected ones,
     `refs` adds card counts, `raw_shots` adds WPA `shot_swing` and `low_xg_goals`,
     `match_extras` adds `momentum_drama`, and `match_events` the cards and the
     comeback of a match without shots. `fill` carries the expected value of each
@@ -2011,14 +2008,13 @@ def _results_payload(
     from elitetracker.model.excitement import (events_inputs, goal_moment, match_crowd, match_shot_drama, missing_fill,
                                                momentum_drama_score, nifs_shot_counts)
 
-    pre_match = pre_match or {}
     shots_of = shots or {}
     refs_of = refs or {}
     raw_shots_of = raw_shots or {}
     extras_of = match_extras or {}
     events_of = match_events or {}
     shot_counts = nifs_shot_counts([matches])
-    config = config or EloConfig()
+    forms_of = xg_forms or {}
     payload = []
     for match in matches:
         if not match.played:
@@ -2049,8 +2045,8 @@ def _results_payload(
         match_xg = shots_of.get(match.match_id)
         if match_xg:
             result["xg"] = [round(match_xg[0], 2), round(match_xg[1], 2)]
-            if match.match_id in pre_match:
-                form = xg_form(*pre_match[match.match_id], match_xg[0], match_xg[1], config)
+            form = forms_of.get(match.match_id)
+            if form is not None:
                 result["xg_form"] = [round(form, 2), round(-form, 2)]
             shot_drama = match_shot_drama(raw_shots_of.get(match.match_id), (match_xg[0], match_xg[1]))
             if shot_drama is not None:
@@ -2463,6 +2459,22 @@ def _expected_rating_change(
     return config.k_factor * (observed - expected)
 
 
+# The xG part a match produced against the xG part at the grid's expected goals
+# (intercept, slope), over the 2,620 matches with xG to the end of 2026. The line
+# `match_performance` refits each build, held fixed here: xG form is part of the
+# season reports, and a rewound report may not move with later results.
+XG_FORM_LINE = (0.042, 0.777)
+
+
+def _xg_form(config: EloConfig, xg: tuple[float, float], goals: tuple[float, float]) -> float:
+    """How much better the home side's chances were than the model expected, in
+    rating points: K x (the match's xG part - the expected xG part). The result
+    is left out, and so is the strength gap: a favourite is expected to create
+    more. The away side's is the negative."""
+    a, b = XG_FORM_LINE
+    return config.k_factor * (xg_score_part(*xg, config) - (a + b * xg_score_part(*goals, config)))
+
+
 def _fit_line(xs: list[float], ys: list[float]) -> tuple[float, float]:
     """Least-squares (intercept, slope); (0, 1) when there is too little to fit."""
     n = len(xs)
@@ -2480,13 +2492,15 @@ def _fit_line(xs: list[float], ys: list[float]) -> tuple[float, float]:
 class MatchPerformance:
     """One scored match, from the home side: the rating change the shipped
     replay gave it, the change the published model expected before kickoff
-    (`_expected_rating_change`) and the published expected points. The away
-    side's changes are the negatives (the update is zero-sum)."""
+    (`_expected_rating_change`), the published expected points and the xG form
+    (`_xg_form`; None without xG). The away side's changes and form are the
+    negatives (the update is zero-sum)."""
 
     change: float
     expected: float
     home_xpts: float
     away_xpts: float
+    xg_form: float | None = None
 
     @property
     def performance(self) -> float:
@@ -2547,6 +2561,7 @@ def match_performance(root: Path = NORMALIZED_DIR) -> dict[str, MatchPerformance
             ),
             home_xpts=3.0 * probs.home_win + probs.draw,
             away_xpts=3.0 * probs.away_win + probs.draw,
+            xg_form=_xg_form(config, model_xg(shots[mid]), goals[mid]) if mid in shots and mid in goals else None,
         )
     return out
 

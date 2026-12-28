@@ -288,8 +288,9 @@ baseline.
 **Rating trend** is the total rating change over the last 5 matches, the
 same five as the table's form column: steady within ±8 points, rising or
 falling beyond, fast beyond ±20. **xG form** (team view) is a weighted average
-of the last 6 matches (weights 0.1..0.6) of how far the side played above its
-rating by the chances alone; it is the one that looks ahead.
+of the last 5 matches (weights 0.2..0.6) of how much better the side's chances
+were than the model expected before kickoff, in rating points: steady within
+±0.5 a match, strong beyond ±2. It describes recent play; it does not predict.
 
 **Table order** follows the league: points, goal difference, goals scored,
 then the head-to-head record between the clubs still level.

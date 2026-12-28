@@ -1596,15 +1596,15 @@ function renderTeamStrength(row, report, container) {
 }
 
 
-/* xG form, the team view's second line: per match, K * (xG-implied score -
-   expected score), the rating change the chances alone would have produced
-   (`xg_form` in the results, from pipeline.xg_form). It is the signal that
-   looks ahead -- a recent average tracks the next few matches (r ~0.17) where
-   rating changes, mostly result luck, do not (~0.05; both measured over six
-   matches). Weights 0.2..0.6 over the last 5 matches, the window of the
-   rating trend and the form column, so the latest three carry 75 %. */
+/* xG form, the team view's second line: per match, how much better the club's
+   chances were than the model expected before kickoff, in rating points
+   (`xg_form` in the results, from pipeline._xg_form). The result is left out,
+   and a favourite is expected to create more. It says how the club has played
+   lately, not what comes next. Weights 0.2..0.6 over the last 5 matches, the
+   window of the rating trend and the form column, so the latest three carry
+   75 %. Cut-offs from 4,008 such windows: 23 % steady, 22 % strong. */
 const FORM_WEIGHTS = [0.2, 0.3, 0.4, 0.5, 0.6];
-const FORM_CUTS = { mild: 1, strong: 4 };
+const FORM_CUTS = { mild: 0.5, strong: 2 };
 
 
 function computeXgForm(teamName, report) {
