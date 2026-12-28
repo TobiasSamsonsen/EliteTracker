@@ -3577,22 +3577,17 @@ const answerReport = (over = {}) => ({
   ...over,
 });
 
-test('a finished season is answered by where the club ended', () => {
-  const done = answerReport({ model: { matches_remaining: 0 } });
-  // A club's own answer stands under its name, and says when the place took it down.
-  assert.match(answersMod.clubAnswer(done.table[1], done).main, /2.*17/);
-  assert.doesNotMatch(answersMod.clubAnswer(done.table[1], done).main, /Beta|down/);
-  assert.match(answersMod.clubAnswer(done.table[3], done).main, /went down/);
-});
-
-test('a club is answered with its own race and the points it is likely to end on', () => {
+test('the followed club stands by its own race, with the chance before the last round', () => {
   const report = answerReport();
   assert.equal(answersMod.clubRace(report.table[1], report).band.tone, 'champion');     // a real title chance leads
   assert.equal(answersMod.clubRace(report.table[3], report).band.tone, 'relegation');
-  assert.match(answersMod.clubAnswer(report.table[3], report).more, /9\W+15/);
-  assert.match(answersMod.clubAnswer(report.table[3], report).main, /risk of relegation/);
+  const before = answerReport();
+  before.table[3] = { ...before.table[3], position_probabilities: [0, 0, 0.5, 0.5], relegation_probability: 0.5 };
+  const stands = answersMod.clubStanding(report.table[3], report, before);
+  assert.deepEqual([stands.chance, stands.was, stands.bad, stands.race], [0.7, 0.5, true, 'relegation']);
+  assert.equal(answersMod.clubStanding(report.table[3], report).was, null);
   const gone = { ...report.table[3], position_probabilities: [0, 0, 0, 1], relegation_probability: 1 };
-  assert.equal(answersMod.clubAnswer(gone, report).main, 'Going down.');   // never "relegation secured"
+  assert.deepEqual(answersMod.clubStanding(gone, report), { text: 'Going down.' });   // never "relegation secured"
 });
 
 test('a redraw puts sideways rows, the page and the pressed control back where they were', () => {

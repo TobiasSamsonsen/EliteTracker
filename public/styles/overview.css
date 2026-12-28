@@ -22,18 +22,22 @@ section[data-section="overview"] > .panel {
 /* The crests share the switch's line where they fit, else take one of their own, always in one row. */
 .overview__top-head > .overview-clubs { flex: 1 1 34rem; min-width: 0; grid-template-columns: repeat(16, minmax(0, 1fr)); }
 
-/* The club the reader follows: its name, its sentence, then its next match beside the results that help it. */
+/* The club the reader follows: one row with its name, place and chance. While the season runs, its next
+   match beside it and the result to cheer for under it; on a narrow card the three stack. */
 .overview-mine {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-3) 2rem;
   padding: var(--card-y) var(--card-x);
   border: 1px solid var(--rule);
   background: linear-gradient(100deg, color-mix(in oklab, var(--club-tint, transparent) var(--mine-tint, 9%), transparent), transparent 45%), var(--panel);
 }
 :root[data-resolved-theme="dark"] .overview-mine { --mine-tint: 16%; }
 .overview-mine > * { margin: 0; min-width: 0; }
+.overview-mine__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .overview-mine__club {
   display: flex;
+  flex: 1 1 16rem;
+  min-width: 0;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
@@ -47,16 +51,16 @@ section[data-section="overview"] > .panel {
   cursor: pointer;
 }
 .overview-mine__club .team-logo { width: 40px; height: 40px; }
-.overview-mine__club svg { margin-left: auto; color: var(--ink-faint); }
+.overview-mine__club > svg { flex: none; color: var(--ink-faint); }
 .overview-mine__names { display: grid; }
+.overview-mine__standing { display: grid; justify-items: end; gap: 0.125rem; margin-left: auto; text-align: right; }
+.overview-mine__standing .overview-race__figure { font-family: var(--display); font-size: 1.5rem; font-stretch: 125%; }
+/* The move steps onto a line of its own beside a long club name. */
+.overview-mine__race { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 0.375rem; font-size: 0.8125rem; color: var(--ink-muted); }
+.overview-mine__said { max-width: 14rem; font-size: 0.875rem; font-weight: 600; }
 .overview-mine__name { font-family: var(--display); font-size: 1.25rem; font-weight: 700; font-stretch: 125%; line-height: 1.2; }
 .overview-mine__club:hover .overview-mine__name { text-decoration: underline; }
 .overview-mine__place, .overview-mine__effect { font-size: 0.8125rem; color: var(--ink-muted); }
-.overview-mine__cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-4) 2rem; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
-.overview-mine__col { min-width: 0; }
-.overview-mine__label { margin: 0 0 var(--space-1); font-size: 0.8125rem; font-weight: 600; color: var(--ink-muted); }
-.overview-mine .overview-mine__points { display: inline; padding: 0; font-size: 0.9375rem; }
-.overview-mine__points svg { margin-left: 0.25rem; vertical-align: -0.125em; }
 /* Its next match: who, where and when on one line, the odds the column's width under it. */
 .overview-mine .team-match {
   grid-template-columns: 1.25rem 2.25rem minmax(0, 1fr);
@@ -72,9 +76,7 @@ section[data-section="overview"] > .panel {
 .overview-mine .team-match__date { grid-area: date; font-size: 0.75rem; }
 .overview-mine .team-match__odds { grid-area: result; width: 100%; margin-top: var(--space-2); }
 .overview-mine__note { margin: var(--space-2) 0 0; font-size: 0.875rem; color: var(--ink-muted); }
-.overview-mine__cheer { margin: 0; padding: 0; list-style: none; }
-.overview-mine__cheer li + li { border-top: 1px solid var(--rule); }
-.overview-mine__result {
+.overview-mine__cheer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -82,18 +84,30 @@ section[data-section="overview"] > .panel {
   gap: 0 var(--space-3);
   width: 100%;
   min-height: 44px;
-  padding: var(--space-1) 0;
+  padding: var(--space-1) 0 0;
   border: 0;
+  border-top: 1px solid var(--rule);
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   text-align: left;
   cursor: pointer;
 }
-.overview-mine__result:hover .overview-mine__want { text-decoration: underline; }
+.overview-mine__cheer:hover .overview-mine__want { text-decoration: underline; }
 .overview-mine__want { font-weight: 600; }
 .overview-mine__effect { display: inline-flex; align-items: center; gap: 0.5rem; }
+@media (max-width: 760px) {
+  .overview-mine__name { font-size: 1.125rem; }
+}
+@media (max-width: 380px) {
+  .overview-mine__club > svg { display: none; }
+}
+@media (min-width: 761px) {
+  .overview-mine:has(> .overview-mine__match) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; }
+  .overview-mine__match { grid-area: 1 / 2 / span 2; }
+  .overview-mine__cheer { grid-column: 1; align-self: end; }
+}
 .overview-clubs {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
@@ -356,7 +370,77 @@ section[data-section="overview"] > .panel {
   font-size: 0.75rem;
 }
 
-/* A finished season: the champion, who went down and who came up, the review. */
+/* The season review's panel in the finished season's card: its own night-blue in both themes, so it stands
+   out. Over the card's own press area. */
+.overview-review-banner {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-sm);
+  background: radial-gradient(circle at 14% 20%, rgb(31 94 255 / 0.38), transparent 60%),
+              radial-gradient(circle at 90% 80%, rgb(245 197 24 / 0.24), transparent 55%),
+              #081124;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  color: #f4f7fc;
+}
+
+.overview-review-banner__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-stretch: 125%;
+  line-height: 1.2;
+  color: #ffffff;
+}
+
+.overview-review-banner__sub {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: #a9b6ce;
+}
+
+.overview-review-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.overview-review-banner__btn {
+  min-height: 36px;
+  padding: 0 1rem;
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: #1f5eff;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.overview-review-banner__btn:hover {
+  transform: translateY(-1px);
+  background: #3370ff;
+}
+
+.overview-review-banner__btn--club {
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.22);
+}
+
+.overview-review-banner__btn--club:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+/* A finished season: the champion, who went down and who came up. */
 .overview-season {
   display: grid;
   gap: var(--space-4);
@@ -396,8 +480,6 @@ section[data-section="overview"] > .panel {
 .overview-season__fates dd { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; min-width: 0; }
 .overview-season__fates .overview-race__name { line-height: 1.5rem; }
 .overview-season__chance { margin-left: 0.375rem; font-weight: 500; color: var(--ink-muted); }
-.overview-season__actions { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-.overview-season__actions .overview-predict__cta { border: 0; font-family: inherit; cursor: pointer; }
 
 /* A division: its name (with its identity hue, as on the ladder), the round it
    has reached and buttons to its table and matches on one line; then the
@@ -980,7 +1062,7 @@ section[data-section="overview"] > .panel {
   .overview-div-switch__btn::before { --dot: 0.4375rem; }
   .overview-div-switch__name { font-weight: 600; }
   .overview-div-switch__sub { display: none; }
-  .overview-next-season__cta, .overview-next-season__secondary, .overview-season__actions .overview-predict__cta { min-height: 44px; }
+  .overview-next-season__cta, .overview-next-season__secondary, .overview-review-banner__btn { min-height: 44px; }
   .overview__top-head > .overview-div-switch { flex: 1 0 100%; }
   .overview__top-head > .overview-clubs { flex: 1 1 0; }
   .overview-clubs {

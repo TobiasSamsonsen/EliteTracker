@@ -131,8 +131,8 @@ function placeBadge(report, position) {
 }
 
 /* A finished season on one card: the champion with its points and how far ahead it finished, who went
-   down and who came up (`overviewOutcomes`, a play-off still open with its chances), and the way into
-   the season review where there is one. Opens the final table. */
+   down and who came up (`overviewOutcomes`, a play-off still open with its chances), and the season
+   review where there is one. Opens the final table. */
 function overviewSeasonCard(report) {
   const { slug, name, season } = report.league;
   const [first, second] = [...report.table].sort((a, b) => a.position - b.position);
@@ -172,26 +172,34 @@ function overviewSeasonCard(report) {
     if (open) fate(t('overview.inPlayoff'), band, ranked.filter(({ chance }) => chance < 0.999));
   }
   if (fates.children.length) card.appendChild(fates);
+  const review = overviewReviewBanner(report);
+  if (review) card.appendChild(review);
 
-  if (hasSeasonReview(report)) {
-    const actions = el('div', 'overview-season__actions');
-    const go = (teamId) => () => { state.reviewTeam = teamId; openTool('review'); };
-    const all = el('button', 'overview-predict__cta');
-    all.type = 'button';
-    all.append(el('span', '', t('overview.season.review')), overviewArrow());
-    all.addEventListener('click', go(null));
-    actions.appendChild(all);
-    const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
-    const mine = favId && report.table.find((row) => String(row.team_id) === String(favId));
-    if (mine) {
-      const own = el('button', 'overview-next-season__secondary', t('overview.season.club', { team: mine.team, season }));
-      own.type = 'button';
-      own.addEventListener('click', go(String(favId)));
-      actions.appendChild(own);
-    }
-    card.appendChild(actions);
-  }
   return card;
+}
+
+/* The season review's panel in the finished season's card: the whole season, and the followed club's own
+   review where it plays there. */
+function overviewReviewBanner(report) {
+  if (!hasSeasonReview(report)) return null;
+  const banner = el('div', 'overview-review-banner');
+  const copy = el('div');
+  copy.append(
+    el('h3', 'overview-review-banner__title', t('review.banner.title')),
+    el('p', 'overview-review-banner__sub', t('review.banner.sub')));
+  const actions = el('div', 'overview-review-banner__actions');
+  const action = (label, teamId, className = '') => {
+    const button = el('button', `overview-review-banner__btn ${className}`.trim(), label);
+    button.type = 'button';
+    button.addEventListener('click', () => { state.reviewTeam = teamId; openTool('review'); });
+    actions.appendChild(button);
+  };
+  action(t('review.banner.cta'), null);
+  const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
+  const mine = favId && report.table.find((row) => String(row.team_id) === String(favId));
+  if (mine) action(mine.team, String(favId), 'overview-review-banner__btn--club');
+  banner.append(copy, actions);
+  return banner;
 }
 
 /* The season review is drawn up for 2026 only, from the season's last weeks on. */
@@ -512,34 +520,29 @@ function overviewMyClub() {
   if (crest) club.appendChild(crest);
   const names = el('span', 'overview-mine__names');
   const slug = report.league.slug;
+  // The division is named where the switch above does not already say it.
+  const place = t('mine.place', { pos: num(row.position), points: num(row.points) });
   names.append(el('span', 'overview-mine__name', row.team), el('span', 'overview-mine__place', isPreseason(report)
-    ? report.league.name : t('mine.place', { pos: num(row.position), points: num(row.points), league: report.league.name })));
-  club.append(names, uiIcon('chevron-right', 16));
-  club.addEventListener('click', () => { showDivision(report.league.slug); openTeamView(row.team_id, row.team); });
+    ? report.league.name : slug === state.league ? place : `${report.league.name} · ${place}`));
+  const standing = el('span', 'overview-mine__standing');
+  club.append(names, standing, uiIcon('chevron-right', 16));
+  club.addEventListener('click', () => { showDivision(slug); openTeamView(row.team_id, row.team); });
   head.appendChild(club);
   card.appendChild(head);
-  // A finished season's place and points stand in the head: what is left to say is the rating, and next season.
-  const said = clubAnswer(row, report, live ? overviewBefore(report) : null);
-  const answer = live ? answerNode(said) : el('p', 'answer', said?.more || '');
-  if (answer) card.appendChild(answer);
-  if (live && report.model.place_points) {
-    const link = setArrowLabel(el('button', 'overview-card__action overview-mine__points'), `${t('mine.points')} →`, 14);
-    link.type = 'button';
-    link.addEventListener('click', () => { state.pointsClub = null; showDivision(slug); openTool('points'); });
-    answer.append(' ', link);
+  const stands = live ? clubStanding(row, report, overviewBefore(report)) : null;
+  if (live) fillMyClubStanding(standing, stands);
+  else {
+    if (!state.asof) fillMyClubNext(standing, favId, report);
+    return card;
   }
 
-  const cols = el('div', 'overview-mine__cols');
-  const column = (title) => {
-    const box = el('div', 'overview-mine__col');
-    box.appendChild(el('h3', 'overview-mine__label', title));
-    cols.appendChild(box);
-    return box;
-  };
   const mine = (match) => String(match.home_id) === String(favId) || String(match.away_id) === String(favId);
   const next = [...(report.fixtures || [])].filter(mine).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
   if (next) {
-    const box = column(t('team.nextMatch'));
+    const box = el('div', 'overview-mine__match');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', t('team.nextMatch'));
+    card.appendChild(box);
     box.appendChild(teamMatchRow(next, favId, report, buildRatingChanges(state.careers)));
     const stake = stakeSentences(report, next).find(({ teamId }) => teamId === String(favId));
     if (stake) {
@@ -547,34 +550,49 @@ function overviewMyClub() {
         { win: stake.win, loss: stake.loss, race: slug === 'obosligaen' && stake.band.tone === 'top' ? t('mine.straightUp') : answerBandWord(stake.band, slug) })));
     }
   }
-  // Only what the reader would notice, and never a better chance of the relegation play-off as good news.
-  const watch = (report.round_watch || []).filter((entry) => String(entry.team_id) === String(favId)
-    && !(entry.band_tone === 'playoff' && entry.band_first > report.table.length / 2)
-    && Math.abs(entry.p_helps - entry.p_baseline) >= MINE_NOTICE);
-  if (watch.length) {
-    const box = column(t('mine.cheer'));
-    const list = el('ul', 'overview-mine__cheer');
-    for (const entry of watch) {
-      const item = el('li');
-      const button = el('button', 'overview-mine__result');
-      button.type = 'button';
-      const band = { label: entry.band_label, first: entry.band_first, last: entry.band_last, tone: entry.band_tone };
-      const side = entry.helps === 'home' ? entry.home : entry.helps === 'away' ? entry.away : null;
-      const race = bandEdgeName(band);
-      const effect = el('span', 'overview-mine__effect', race);
-      effect.append(chanceChange(entry.p_helps, entry.p_baseline, { bad: entry.band_tone === 'relegation', say: 'mine.effect', words: { race } }));
-      button.append(
-        el('span', 'overview-mine__want', side ? t('mine.win', { team: side, other: entry.helps === 'home' ? entry.away : entry.home }) : t('mine.draw', { home: entry.home, away: entry.away })),
-        effect);
-      button.addEventListener('click', () => { showDivision(report.league.slug); openMatchView(entry.match_id, card); });
-      item.appendChild(button);
-      list.appendChild(item);
-    }
-    box.appendChild(list);
+  const cheer = overviewCheer(report, favId);
+  if (cheer) {
+    const band = { label: cheer.band_label, first: cheer.band_first, last: cheer.band_last, tone: cheer.band_tone };
+    const race = bandEdgeName(band);
+    const button = el('button', 'overview-mine__cheer');
+    button.type = 'button';
+    const side = cheer.helps === 'home' ? cheer.home : cheer.helps === 'away' ? cheer.away : null;
+    const effect = el('span', 'overview-mine__effect');
+    // The race is named only when it is another than the one the card leads with.
+    if (stands?.band?.label !== cheer.band_label) effect.append(race);
+    effect.append(chanceChange(cheer.p_helps, cheer.p_baseline, { bad: cheer.band_tone === 'relegation', say: 'mine.effect', words: { race } }));
+    button.append(
+      el('span', 'overview-mine__want', side ? t('mine.win', { team: side, other: cheer.helps === 'home' ? cheer.away : cheer.home }) : t('mine.draw', { home: cheer.home, away: cheer.away })),
+      effect);
+    button.addEventListener('click', () => { showDivision(slug); openMatchView(cheer.match_id, card); });
+    card.appendChild(button);
   }
-  if (!live && !state.asof) fillMyClubNext(answer, favId, report);
-  if (cols.childNodes.length) card.appendChild(cols);
   return card;
+}
+
+/* The one result elsewhere in the coming round that helps the club most: only what the reader would
+   notice, and never a better chance of the relegation play-off as good news. */
+function overviewCheer(report, favId) {
+  const gain = (entry) => Math.abs(entry.p_helps - entry.p_baseline);
+  return (report.round_watch || []).filter((entry) => String(entry.team_id) === String(favId)
+    && !(entry.band_tone === 'playoff' && entry.band_first > report.table.length / 2)
+    && gain(entry) >= MINE_NOTICE).sort((a, b) => gain(b) - gain(a))[0] || null;
+}
+
+/* The card's one figure: the chance, over its move since the last round and the race's name (after its
+   season, for the one to come), or the words for a race that is settled. */
+function fillMyClubStanding(node, stands, season = null) {
+  if (!stands) return;
+  if (stands.text) {
+    node.replaceChildren(el('span', 'overview-mine__said', season ? `${season}: ${stands.text}` : stands.text));
+    return;
+  }
+  const race = season ? `${season}: ${stands.race}` : stands.race.charAt(0).toUpperCase() + stands.race.slice(1);
+  const under = el('span', 'overview-mine__race');
+  const change = chanceChange(stands.chance, stands.was, { bad: stands.bad });
+  if (change) under.append(change);
+  under.append(el('span', '', race));
+  node.replaceChildren(el('b', 'overview-race__figure', pct(stands.chance, 0)), under);
 }
 
 /* After the season: the club's next one as the model sees it, once its report is in. */
@@ -583,11 +601,7 @@ function fillMyClubNext(node, favId, report) {
   if (!following || Number(report.league.season) !== Number(report.league.current_season)) return;
   nextSeasonReport(following).then((next) => {
     const row = next?.table.find((one) => String(one.team_id) === String(favId));
-    const answer = row ? clubAnswer(row, next) : null;
-    if (!answer) return;
-    // The sentence goes on after "Next season:", so a word it opens on is not capitalised.
-    const says = answer.main.charAt(0).toLowerCase() + answer.main.slice(1);
-    node.prepend(el('b', 'answer__main', t('mine.next', { answer: says })), ` ${answer.more} `);
+    if (row) fillMyClubStanding(node, clubStanding(row, next), following);
   });
 }
 

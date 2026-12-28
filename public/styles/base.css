@@ -416,9 +416,6 @@ h1, h2, h3 {
 .more-fold__what { font-size: 0.8125rem; color: var(--ink-muted); }
 .more-fold__body { margin-top: var(--stack); }
 
-/* How the followed club stands, in a sentence (answers.js): the answer in full ink, the rest after it. */
-.answer { margin: 0; font-size: 1rem; line-height: 1.45; color: var(--ink-muted); text-wrap: pretty; }
-.answer__main { font-weight: 600; color: var(--ink); }
 /* On a phone the table opens on its rows, without the leader, climber and faller cards. */
 @media (max-width: 760px) { body[data-view="table"] .hero { display: none; } }
 
