@@ -6037,3 +6037,43 @@ SWE, SUI and TUR; xG from PitchAPI (2,601 matches). The clubs are joined through
   (t +1.5), away 0.43 and 0.40. Bodø/Glimt said 0.52, were 0.61 (n 54).
 - Home Elo K 10 to 40 is flat (0.9251 to 0.9258). xG in the domestic Elo not tested. No bookmaker odds to compare with.
 - Extra-time matches (292) are left out: the page has no score after 90 minutes. All in as draws: 0.9550, Norway t -0.44.
+
+
+## European matches, round two (2026-12-30): eleven seasons, our own ratings, turf, one scale - research, nothing published
+
+Round one (above) had 160 Norwegian matches and could not tell its odds from the same odds for all. The data now goes back
+to 2015 (nine more past leagues from PitchAPI, the rest from fotmob, coefficients from 2015): 8,559 matches after extra time
+and penalties are left out, 6,619 tested walk-forward from 2018/19, 315 of them Norwegian. Rule set beforehand: beat the simple version over all
+European matches, clearly beat the same odds for all on the Norwegian ones, and no longer price Norwegian home sides too low.
+
+| `europe_odds2.py`, `europe_odds2_checks.py` | all 6,619 | against simple (t) | Norway 315 | against the same odds for all (t) | against simple (t) |
+|---|---|---|---|---|---|
+| the same odds for all | 1.0429 | | 1.0142 | | |
+| simple home Elo (round one's best) | 0.9365 | | 0.9563 | -0.0579 (-2.7) | |
+| the site's own ratings for Norway | 0.9367 | +0.0002 (+1.8) | 0.9601 | -0.0541 (-2.5) | +0.0038 (+1.9) |
+| every league scaled to the same width | 0.9362 | -0.0003 (-0.5) | 0.9537 | -0.0605 (-2.8) | -0.0025 (-1.1) |
+| simple + Norwegian artificial turf | 0.9359 | -0.0007 (-2.3) | 0.9430 | -0.0712 (-3.3) | -0.0133 (-2.3) |
+| **width + turf** | **0.9358** | -0.0007 (-1.2) | **0.9397** | **-0.0745 (-3.4)** | -0.0165 (-2.8) |
+
+- **Our ratings (step 2): no gain.** They are no better than a plain Elo on Norwegian results here, and a slope of their own for
+  Norway changes nothing (0.9602).
+- **One scale (the owner's idea): right, and it is a shift and a squeeze.** 100 points between two Norwegian clubs are worth 46 against
+  Europe. With the average Eliteserien club at the site's 1650: England 1854, Spain 1808, Italy 1804, Germany 1802, France 1775, Portugal
+  1749, Belgium 1733, Netherlands 1714, Denmark 1662, Sweden 1576. OBOS-ligaen's mean is 268 below at home and lands on 1526,
+  by arithmetic only: its clubs hardly play in Europe.
+- **Home advantage (step 3): turf, and only turf.** On artificial turf Norwegian home sides took 0.722 of the points (n 108) and were
+  given 0.598, now 0.652; on grass 0.559 (n 51) against 0.585. It holds without Bodø/Glimt (0.669 against 0.583, n 62; log loss t -1.4) and in both
+  halves (t -2.5 to 2021, -1.2 after). A bonus for every Norwegian home match is worse (0.9503). Rejected: the league's own home edge
+  (+0.0002, t +1.7), distance (0.0), how much further north the ground is (+0.0002, t +2.1; November to March t +0.3), a home advantage
+  learnt per country (+0.0005, t +2.1).
+- **Breaks (step 4): rejected.** After a break +0.0002 (t +0.8), the rating counting for less after one +0.0003 (t +0.6), league matches
+  in the last 60 days -0.0001 (t -0.3).
+- **The page's odds** (`europe_goals.py`): two Poissons from the strength gap, refitted before each season, beat the ordered logit: 0.9335
+  against 0.9349 over all; on Norway they are level (0.9435 and 0.9428). Stage chances of the six competitions of 2024/25 and 2025/26 from 5 January, said/was:
+  0.17/0.15, 0.37/0.40, 0.61/0.59, 0.83/0.84, 0.94/0.94. A shock to the strengths of 0 to 0.6 moves their log loss little (the last 16
+  0.338-0.341); 0.2 stands.
+- **Against the rule:** the first two parts are met, the third in part (Norwegian home sides said 0.629, were 0.670).
+  From 2022 on Norway beats the same odds for all by 0.033 at t -1.2 only, and Bodø/Glimt's own matches by 0.021 (t -0.4): much of the
+  Norwegian gain is from before 2022 and from the others. Turf was one of 13 variants tried, so its t is flattering.
+- **Known fault, not fixed:** strong home favourites are priced too low (said 0.65, were 0.69; said 0.75, were 0.80; said 0.84, were 0.90)
+  and draws too high (0.228, were 0.206). First thing to try next, before bookmakers' odds as the last test.
