@@ -6008,3 +6008,32 @@ use the History tab's measure (rating change minus the change the model expected
   `match_performance` refits its own each build: a rewound report may not move with later results. The fit by
   season end was 0.76-0.79 in slope from 2022 on.
 - Cut-offs +-0.5 / +-2 (were +-1 / +-4): 23 % steady and 22 % strong, against 26 % and 19 % before.
+
+
+## European matches: can they be priced? (2026-12-29) - research, nothing shipped, no version
+
+The owner's idea: a club's strength from how dominant it is in its league plus the league's UEFA coefficient. Tested on
+the UEFA club matches (qualifying included), walk-forward: each season 2023/24 to 2026/27 priced with weights fitted on
+the seasons before it. Ordered logit on the difference in ln association coefficient, home Elo (an Elo on league matches
+only, every league's mean 1500, K 20) and what earlier European results showed beyond those (club and country terms).
+Scripts `fetch_europe*.py`, `europe_odds.py`, `europe_odds_checks.py`. Results from fotmob, and from PitchAPI for RUS, SCO,
+SWE, SUI and TUR; xG from PitchAPI (2,601 matches). The clubs are joined through the European matches both hold.
+
+| 3,012 matches | log loss | against coefficient + European results |
+|---|---|---|
+| the same odds for every match | 1.0371 | +0.0892 (t +12.3) |
+| coefficient | 0.9629 | +0.0149 (t +4.0) |
+| coefficient + European results | 0.9479 | |
+| coefficient + table (goal difference) | 0.9522 | +0.0043 (t +1.1) |
+| coefficient + home Elo | 0.9477 | -0.0002 (t -0.1) |
+| **coefficient + home Elo + European results** | **0.9383** | **-0.0097 (t -4.7)** |
+| the same, European results half xG | 0.9371 | -0.0108 (t -4.6) |
+
+- The first three European matches of a club: 0.9336 against 0.9632 without its league (t -4.1). No worse than the rest.
+  A club's very first (n 132): 1.0201, 0.073 better than the same odds for all (t -1.9; the rest 0.10 to 0.16).
+- Uncovered leagues: 0.9160 against 0.9261 (t -2.9). Countries with no league data take the coefficient alone.
+- **Norway's clubs: not shown to work.** 1.0105 (n 160), 0.014 better than the same odds for all (t -0.45), where the other
+  countries with 120 or more matches gain 0.06 to 0.15. Points said 0.505, were 0.525; at home said 0.58, were 0.66
+  (t +1.5), away 0.43 and 0.40. Bodø/Glimt said 0.52, were 0.61 (n 54).
+- Home Elo K 10 to 40 is flat (0.9251 to 0.9258). xG in the domestic Elo not tested. No bookmaker odds to compare with.
+- Extra-time matches (292) are left out: the page has no score after 90 minutes. All in as draws: 0.9550, Norway t -0.44.
