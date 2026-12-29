@@ -373,7 +373,8 @@ h1, h2, h3 {
 .whatif-impact__title,
 .playoff__heading,
 .best-list__title,
-.best-sec__title {
+.best-sec__title,
+.eu-card__title {
   font-family: var(--display);
   font-variation-settings: "wdth" 118;
   font-size: 1rem;
@@ -422,7 +423,7 @@ h1, h2, h3 {
 /* A fold: its title in the accent's ink and a chevron that turns, the same
    mark as on a menu button, never the browser's triangle. */
 :is(.style-numbers, .lineup-bench, .player-modal__more, .playoff__all, .playoff__how, .races__method,
-  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table) > summary {
+  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table, .eu-how) > summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -435,9 +436,9 @@ h1, h2, h3 {
   cursor: pointer;
 }
 :is(.style-numbers, .lineup-bench, .player-modal__more, .playoff__all, .playoff__how, .races__method,
-  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table) > summary::-webkit-details-marker { display: none; }
+  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table, .eu-how) > summary::-webkit-details-marker { display: none; }
 :is(.style-numbers, .lineup-bench, .player-modal__more, .playoff__all, .playoff__how, .races__method,
-  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table) > summary::after {
+  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table, .eu-how) > summary::after {
   content: "";
   flex: none;
   width: 0.4em;
@@ -448,10 +449,10 @@ h1, h2, h3 {
   transition: transform 0.15s var(--ease);
 }
 :is(.style-numbers, .lineup-bench, .player-modal__more, .playoff__all, .playoff__how, .races__method,
-  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table)[open] > summary::after { transform: translateY(0.12em) rotate(-135deg); }
+  .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table, .eu-how)[open] > summary::after { transform: translateY(0.12em) rotate(-135deg); }
 @media (pointer: coarse), (max-width: 760px) {
   :is(.style-numbers, .lineup-bench, .player-modal__more, .playoff__all, .playoff__how, .races__method,
-    .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table) > summary { min-height: 44px; }
+    .ref-page__raw, .ref-explain, .scenario-all, .scenario__about, .whatif-auto, .fig__table, .eu-how) > summary { min-height: 44px; }
 }
 
 .label {

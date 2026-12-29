@@ -141,13 +141,18 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
     ground = np.array([(edge or {}).get(c, 0.0) for c in names])
     row = np.arange(runs)
     pts, gd, gf, agf = (np.zeros((runs, len(names)), int) for _ in range(4))
-    for m in state["league"]:
+    ahead = {}                          # a followed club's next league match: its place in the list, and who won it in each run
+    for i, m in enumerate(state["league"]):
         h, a = at[m["home"]], at[m["away"]]
         if m["hg"] is None:
             la, lb = rates(s[:, h] - s[:, a] + ground[h], 1, model)
             x, y = rng.poisson(la), rng.poisson(lb)
         else:
             x, y = np.full(runs, m["hg"]), np.full(runs, m["ag"])
+        if m["hg"] is None:
+            for club, side in ((m["home"], 1), (m["away"], -1)):
+                if club in follow and club not in ahead:
+                    ahead[club] = (i, side * np.sign(x - y))
         pts[:, h] += 3 * (x > y) + (x == y)
         pts[:, a] += 3 * (y > x) + (x == y)
         gd[:, h] += x - y
@@ -164,14 +169,21 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
 
     reach = {k: np.zeros(len(names)) for k in REACH}
     reach["top8"], reach["top24"] = (place <= 8).mean(0), (place <= 24).mean(0)
+    swing = {}
+    for c, (i, won) in ahead.items():
+        swing[c] = {"match": i}
+        for key, sign in (("win", 1), ("draw", 0), ("loss", -1)):
+            seen = place[won == sign, at[c]]
+            swing[c][key] = [float((seen <= 24).mean()), float((seen <= 8).mean())] if len(seen) >= 100 else None
     met = {st: {c: Counter() for c in follow} for st in STAGES}
+    beat = {st: {c: Counter() for c in follow} for st in STAGES}
     spots = {st: [] for st in STAGES}
 
     def count(stage, clubs):
         reach[stage] += np.bincount(clubs.ravel(), minlength=len(names)) / runs
 
-    def note(stage, high, low):
-        """Both sides of one tie, by the part of the bracket each comes from."""
+    def note(stage, high, low, won):
+        """Both sides of one tie, by the part of the bracket each comes from, and who went through."""
         spots[stage].append([np.bincount(high, minlength=len(names)) / runs, np.bincount(low, minlength=len(names)) / runs])
         for c in follow:
             i = at[c]
@@ -179,6 +191,9 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
                 for k, n in enumerate(np.bincount(other[mine == i], minlength=len(names))):
                     if n:
                         met[stage][c][k] += int(n) / runs
+                for k, n in enumerate(np.bincount(other[(mine == i) & (won == i)], minlength=len(names))):
+                    if n:
+                        beat[stage][c][k] += int(n) / runs
 
     known = {st: [[at[c] for c in tie["clubs"]] for tie in state["ties"][st]] for st in STAGES}
     legs = {st: {frozenset(at[c] for c in tie["clubs"]): tie for tie in state["ties"][st]} for st in STAGES}
@@ -225,15 +240,15 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
         lo = np.where(flip[:, None], lo[:, ::-1], lo)
         won = np.stack([play("playoff", hi[:, k], lo[:, k]) for k in (0, 1)], 1)
         for k in (0, 1):
-            note("playoff", hi[:, k], lo[:, k])
+            note("playoff", hi[:, k], lo[:, k], won[:, k])
         direct = np.stack([order[:, p - 1] for p in top], 1)
         flip = swap("r16", direct, won)
         won = np.where(flip[:, None], won[:, ::-1], won)
         count("r16", direct)
         count("r16", won)
-        for k in (0, 1):
-            note("r16", direct[:, k], won[:, k])
         r16w.append(np.stack([play("r16", direct[:, k], won[:, k]) for k in (0, 1)], 1))
+        for k in (0, 1):
+            note("r16", direct[:, k], won[:, k], r16w[-1][:, k])
         seeds16.append(np.tile(np.array(top), (runs, 1)))
 
     def meet(stage, a, sa, b, sb, flip):
@@ -244,8 +259,8 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
             high, low = np.where(ahead, a[:, k], b[:, k]), np.where(ahead, b[:, k], a[:, k])
             count(stage, high)
             count(stage, low)
-            note(stage, a[:, k], b[:, k])
             out.append(play(stage, high, low))
+            note(stage, a[:, k], b[:, k], out[-1])
             seed_out.append(np.minimum(sa[:, k], sb[:, k]))
         return np.stack(out, 1), np.stack(seed_out, 1)
 
@@ -255,8 +270,9 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
     first = seeds[:, 0] < seeds[:, 1]
     high, low = np.where(first, semi[:, 0], semi[:, 1]), np.where(first, semi[:, 1], semi[:, 0])
     count("final", semi)
-    note("final", high, low)
-    count("win", play("final", high, low))
+    champions = play("final", high, low)
+    note("final", high, low, champions)
+    count("win", champions)
 
     enough = {}
     for cut in (8, 24):
@@ -271,7 +287,9 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
         "places": {c: [float(v) for v in np.bincount(place[:, i], minlength=len(names) + 1)[1:] / runs] for c, i in at.items()},
         "points": {c: float(pts[:, i].mean()) for c, i in at.items()},
         "enough": enough,
-        "met": {st: {c: sorted(((names[k], p) for k, p in v.items()), key=lambda q: -q[1]) for c, v in by.items()} for st, by in met.items()},
+        "swing": swing,
+        # Per stage and followed club: (opponent, chance of meeting it, chance of going through when they meet).
+        "met": {st: {c: sorted(((names[k], p, beat[st][c][k] / p) for k, p in v.items()), key=lambda q: -q[1]) for c, v in by.items()} for st, by in met.items()},
         "spots": {st: [[{names[k]: float(p) for k, p in enumerate(side) if p >= 0.005} for side in spot] for spot in v] for st, v in spots.items()},
         "runs": runs,
     }

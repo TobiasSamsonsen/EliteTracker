@@ -43,16 +43,20 @@ VIEWPORTS = [
     ("1280x800", 1280, 800, False),
 ]
 EXPLORE = ["mountain", "attack", "luck", "referees", "races", "whatif", "points", "runin", "playoff", "best", "review"]
+# "europe:<competition>[/<stage>]": the league phase and the bracket are two pages in one.
+EUROPE = ["europe", "europe:cl/r16", "europe:el", "europe:ecl"]
 # The Predict view, its five tabs and the guide, with Firestore answered from a small fixture (see predict_fixture).
 # "predict:tutorial" is the first visit (the guide stands in front of the round); the others are a returning visitor's.
 PREDICT = ["predict:tutorial", "predict", "predict:table", "predict:boards", "predict:leagues", "predict:me", "predict:how"]
 VIEWS = (["overview", "grid", "table", "matches", "ladder", "compare", "explore"]
-         + [f"explore:{item}" for item in EXPLORE] + ["model", "team", "match", "referee"] + PREDICT)
+         + [f"explore:{item}" for item in EXPLORE] + ["model", "team", "match", "referee"] + EUROPE + PREDICT)
 
 READY_PREDICT_JS = """() => {
   const view = document.getElementById('predict-view');
   return !!view && view.children.length > 0 && !view.querySelector('.pload, .pskeleton');
 }"""
+
+READY_EUROPE_JS = "() => !!document.querySelector('#europe-body .eu-road')"
 
 READY_JS = """() => {
   const content = document.getElementById('content');
@@ -262,6 +266,9 @@ def url_for(base: str, view: str, team: str | None, match_id: str | None = None,
         tab = view.split(":", 1)[1] if ":" in view else ""
         tab = "" if tab == "tutorial" else tab
         return f"{base}/?view=predict" + (f"#{tab}" if tab else "")
+    if view.startswith("europe:"):
+        comp, _, stage = view.split(":", 1)[1].partition("/")
+        return f"{base}/?view=europe&comp={comp}" + (f"&stage={stage}" if stage else "")
     if view == "team":
         return f"{base}/?team={team}"
     if view == "match":
@@ -273,10 +280,10 @@ def url_for(base: str, view: str, team: str | None, match_id: str | None = None,
     return f"{base}/?view={view}"
 
 
-def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bool) -> list[dict]:
+def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bool, running: str | None = None) -> list[dict]:
     from playwright.sync_api import sync_playwright
 
-    base, server = serve()
+    base, server = (running, None) if running else serve()
     findings: list[dict] = []
     try:
         with sync_playwright() as pw:
@@ -314,7 +321,7 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                                       view != "predict:tutorial")
                     page.goto(url_for(base, view, team, match_id, ref_slug), wait_until="load")
                     try:
-                        page.wait_for_function(READY_PREDICT_JS if view.startswith("predict") else READY_JS, timeout=20000)
+                        page.wait_for_function(READY_PREDICT_JS if view.startswith("predict") else READY_EUROPE_JS if view.startswith("europe") else READY_JS, timeout=20000)
                     except Exception as exc:  # noqa: BLE001
                         findings.append({"viewport": name, "view": view, "check": "load", "detail": str(exc)[:200]})
                         continue
@@ -322,7 +329,7 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                     result = page.evaluate(CHECK_JS, phone)
                     if shots:
                         (shots / name).mkdir(parents=True, exist_ok=True)
-                        page.screenshot(path=str(shots / name / f"{view.replace(':', '-')}.png"))
+                        page.screenshot(path=str(shots / name / f"{view.replace(':', '-').replace('/', '-')}.png"))
                     for check, detail in (("overflow", result["overflow"]), ("overlap", result["overlaps"]),
                                           ("offscreen", result["offscreen"]), ("clipped", result["clipped"]),
                                           ("tap-target", result["small"]), ("console", list(errors))):
@@ -331,7 +338,8 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                 ctx.close()
             browser.close()
     finally:
-        server.shutdown()
+        if server:
+            server.shutdown()
     return findings
 
 
@@ -343,15 +351,16 @@ def main() -> int:
     ap.add_argument("--shots", nargs="?", const="experiments/mobile-audit/shots-check",
                     help="save a first-screen screenshot per view into this folder")
     ap.add_argument("--consent", action="store_true", help="leave the consent banner up (a first visit)")
+    ap.add_argument("--base", help="check a server that is already up (http://127.0.0.1:8000) instead of the built public/")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    if not (PUBLIC / "data").exists():
+    if not args.base and not (PUBLIC / "data").exists():
         print("public/data is missing: build the site first", file=sys.stderr)
         return 2
     only = set(args.only.split(",")) if args.only else None
     views = args.views.split(",") if args.views else VIEWS
     shots = (ROOT / args.shots) if args.shots else None
-    findings = run(only, views, shots, args.consent)
+    findings = run(only, views, shots, args.consent, args.base)
     if args.json:
         print(json.dumps(findings, indent=1, ensure_ascii=False))
     else:

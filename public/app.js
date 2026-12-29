@@ -1183,7 +1183,7 @@ function render() {
   else params.delete('viz');
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
   if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf', 'bo']) params.delete(key); // renderBest writes them
-  if (state.activeView === 'europe' && state.europeComp && state.europeComp !== 'cl') params.set('comp', state.europeComp);
+  if (state.activeView === 'europe' && state.europeComp && (state.europeComp !== 'cl' || getFavoriteClub())) params.set('comp', state.europeComp);
   else params.delete('comp');
   if (state.activeView === 'europe' && state.europeStage) params.set('stage', state.europeStage);
   else params.delete('stage');

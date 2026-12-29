@@ -765,12 +765,12 @@ function europeShown(data, report) {
   return !!data && !state.asof && (season === data.season || season === data.season + 1);
 }
 
-/* The way to a competition's own page: a club's, or the Champions League. */
-function europeLink(comp = 'cl') {
+/* The way to a competition's own page: a club's, or the one the page picks. */
+function europeLink(comp = null) {
   const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
   link.type = 'button';
   link.addEventListener('click', () => {
-    state.europeComp = comp.replace(/q$/, '');
+    state.europeComp = comp?.replace(/q$/, '') || null;
     state.europeStage = null;
     switchView('europe');
   });

@@ -2473,6 +2473,44 @@ test('the European page: where a competition is, and what is settled for a club'
   assert.deepEqual(eu.europeWindow(curve).map(([points]) => points), [6, 7, 8, 9]);
 });
 
+test('the European page: what a club waits for, its form and its distance to the line', () => {
+  const eu = require('../public/app/europe.js');
+  const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
+  const table = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, points: 36 - i }));
+  const open = { done: false, table, ties: none, matches: [{ h: 0, a: 1, score: [2, 1] }, { h: 1, a: 2, score: [0, 0] }, { h: 2, a: 1, score: [0, 3] }, { h: 1, a: 3 }] };
+  assert.equal(eu.europeNext(open, 1).match, open.matches[3]);
+  assert.equal(eu.europeNext(open, 0).kind, 'wait');
+  assert.deepEqual(eu.europeForm(open, 1), ['L', 'D', 'W']);
+  assert.deepEqual(eu.europeLine(open, 23), { in: true, by: 1 });
+  assert.deepEqual(eu.europeLine(open, 26), { in: false, by: 3 });
+  const done = { ...open, done: true, matches: [] };
+  assert.deepEqual(eu.europeNext(done, 7), { kind: 'draw', stage: 'r16' });
+  assert.deepEqual(eu.europeNext(done, 8), { kind: 'draw', stage: 'playoff' });
+  assert.deepEqual(eu.europeNext(done, 24), { kind: 'out', stage: 'league' });
+  const tie = { c: [8, 23], won: null, legs: [{ score: [1, 0] }, { h: 8, a: 23 }] };
+  const drawn = { ...done, ties: { ...none, playoff: [tie] } };
+  assert.equal(eu.europeNext(drawn, 23).match, tie.legs[1]);
+  tie.won = 8;
+  assert.equal(eu.europeNext(drawn, 23).kind, 'out');
+  assert.deepEqual(eu.europeNext(drawn, 8), { kind: 'draw', stage: 'r16' });
+  // A followed club opens its own competition; the rounds of qualifying do not count.
+  const all = { matches: [{ comp: 'clq', home_id: 7 }, { comp: 'el', away_id: 7 }, { comp: 'ecl', home_id: 9 }] };
+  assert.equal(eu.europeHome(all, '7'), 'el');
+  assert.equal(eu.europeHome(all, '8'), 'cl');
+});
+
+test('every country with a club in Europe has a flag and a name', () => {
+  const { FLAGS, FLAG_REGION, flagSvg } = require('../public/app/flags.js');
+  const { names } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'europe.json'), 'utf8'));
+  const codes = [...new Set(Object.values(names).map(([, code]) => code).filter(Boolean))];
+  assert.ok(codes.length > 30);
+  assert.deepEqual(codes.filter((code) => !FLAGS[code]), []);
+  for (const code of Object.keys(FLAGS)) {
+    assert.ok(FLAG_REGION[code] || ['ENG', 'SCO', 'WAL', 'NIR'].includes(code), code);
+    assert.match(flagSvg(code), /^<svg viewBox="0 0 16 12"/);
+  }
+});
+
 test('type and spacing in the stylesheets stay on the scale', () => {
   const TYPE_PX = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48];
   const SPACE_PX = [0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 72, 80, 96];

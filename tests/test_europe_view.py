@@ -60,6 +60,19 @@ def test_the_projection_keeps_to_the_places_and_to_what_is_settled():
     assert out["reach"]["Bodø/Glimt"]["qf"] > 0.85                       # 3-0 up after the first leg
 
 
+def test_what_the_next_match_and_each_opponent_mean():
+    state = sim.bracket("cl", as_matches(season("2026-01-05", "2026-01-30")))
+    flat = dict.fromkeys((r["club"] for r in state["table"]), 0.0)
+    out = sim.project(state, flat, MODEL, runs=4000, follow=("Bodø/Glimt",))
+    swing = out["swing"]["Bodø/Glimt"]
+    match = state["league"][swing["match"]]
+    assert "Bodø/Glimt" in (match["home"], match["away"]) and match["hg"] is None
+    assert swing["win"][0] > swing["draw"][0] >= swing["loss"][0]
+    # Meeting each opponent and beating it adds up to the next round.
+    through = sum(p * won for _, p, won in out["met"]["r16"]["Bodø/Glimt"])
+    assert through == pytest.approx(out["reach"]["Bodø/Glimt"]["qf"], abs=1e-6)
+
+
 def test_match_odds_add_up_and_home_counts():
     home, draw, away = sim.match_odds(0.0, 1, MODEL)
     assert home + draw + away == pytest.approx(1) and home > away

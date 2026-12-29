@@ -215,7 +215,8 @@ html { scroll-behavior: smooth; }
 .compare-ref-pick,
 .luck-drawer__link,
 .ref-inline-btn,
-.best-more {
+.best-more,
+.eu-more {
   min-height: 36px;
   padding-block: 0;
   white-space: nowrap;
@@ -229,7 +230,7 @@ html { scroll-behavior: smooth; }
 }
 @media (pointer: coarse), (max-width: 760px) {
   .grid-anim-btn, .played-nav__btn, .timeline__now, .timeline__step, .compare__swap-center,
-  .compare-ref-pick, .luck-drawer__link, .ref-inline-btn, .best-more { min-height: 44px; }
+  .compare-ref-pick, .luck-drawer__link, .ref-inline-btn, .best-more, .eu-more { min-height: 44px; }
 }
 .grid-anim-btn:not(:disabled):active,
 .played-nav__btn:not(:disabled):active,

@@ -95,8 +95,9 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
             for c, p in side.items():
                 total[c] = total.get(c, 0) + p
         out["spots"]["final"] = [[likely(total)]]
-        out["met"] = {st: {str(at[c]): [[at[o], _round(p, 3)] for o, p in rows[:TOP]] for c, rows in by.items() if rows}
+        out["met"] = {st: {str(at[c]): [[at[o], _round(p, 3), _round(won, 3)] for o, p, won in rows[:TOP]] for c, rows in by.items() if rows}
                       for st, by in runs["met"].items()}
+        out["swing"] = {str(at[c]): {k: v if k == "match" or v is None else [_round(p, 3) for p in v] for k, v in row.items()} for c, row in runs["swing"].items()}
         out["enough"] = {str(cut): [[p, _round(v, 3)] for p, v in curve] for cut, curve in runs["enough"].items()}
         out["runs"] = runs["runs"]
     return out
