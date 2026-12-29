@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from elitetracker import pages
+from elitetracker.public_ids import team_public_id
 
 ROOT = Path(__file__).resolve().parent.parent
 APP = (ROOT / "public" / "app.js").read_text(encoding="utf-8")
@@ -240,6 +241,9 @@ def test_a_match_has_a_page_with_its_own_picture_in_the_sitemap(tmp_path):
     ld = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', ahead)[1])
     event = next(node for node in ld["@graph"] if node["@type"] == "SportsEvent")
     assert event["startDate"] == "2026-10-09T19:00:00+02:00" and event["awayTeam"]["name"] == "HamKam"
+    assert event["location"]["name"] == "Lyse Arena" and event["location"]["address"]["addressLocality"] == "Stavanger"
+    assert [team["name"] for team in event["performer"]] == ["Viking", "HamKam"] and event["organizer"]["name"] == "Viking"
+    assert event["description"] and "superEvent" not in event      # Google wants a nested event complete too
     # Its odds are in the page, with the round, the clubs and the earlier meeting to go on to.
     block = re.search(r'<article class="static".*?</article>', ahead, re.DOTALL)[0]
     assert "Hjemmeseier 54 %, uavgjort 22 %, borteseier 23 %" in block
@@ -248,6 +252,26 @@ def test_a_match_has_a_page_with_its_own_picture_in_the_sitemap(tmp_path):
 
     pages.build_pages(site, site / "data")          # the same numbers: the same address, so nothing is fetched again
     assert (site / "kamp" / "2026" / "abc" / "index.html").read_text(encoding="utf-8") == ahead
+
+
+def test_every_club_has_a_home_ground_and_a_match_without_one_is_no_event():
+    stadiums, clubs, _ = pages._venues()
+    assert set(clubs.values()) <= set(stadiums) and all(s["name"] and s["town"] for s in stadiums.values())
+    for league in ("eliteserien", "obosligaen"):
+        newest = sorted((ROOT / "data" / "normalized").glob(f"{league}_*_matches.json"))[-1]
+        data = json.loads(newest.read_text(encoding="utf-8"))
+        ids = {str(m["home_id"]) for m in (data["matches"] if isinstance(data, dict) else data)}
+        missing = {team_public_id(i) for i in ids} - set(clubs)
+        assert not missing, f"add to data/venues.json: {sorted(missing)}"
+    match = {"match_id": "x", "home_id": "nowhere", "home": "A", "away": "B", "date": "2026-10-09"}
+    assert pages._event_ld(match, "/kamp/2026/x/", "A–B") is None
+
+
+def test_a_played_match_is_at_the_ground_it_was_played_at(monkeypatch):
+    stadiums, clubs, _ = pages._venues()
+    monkeypatch.setattr(pages, "_venues", lambda: (stadiums, clubs, {"x": "10895"}))
+    assert pages._place_ld({"match_id": "x", "home_id": "lyn"})["name"] == "KFUM Arena"
+    assert pages._place_ld({"match_id": "y", "home_id": "lyn"})["name"] == "Bislett"
 
 
 def test_the_front_page_names_the_picture_the_build_writes_and_hosting_answers_old_matches():

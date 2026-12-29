@@ -35,6 +35,7 @@ Pages also carry JSON-LD (SportsTeam, SportsEvent, BreadcrumbList).
 
 from __future__ import annotations
 
+import functools
 import html
 import json
 import re
@@ -44,10 +45,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from elitetracker import static_html as sh
+from elitetracker.model.excitement import CROWDS_PATH
+from elitetracker.public_ids import match_public_id
 from elitetracker.share_cards import ShareCards
 from elitetracker.static_html import LEAGUE_NAMES, SHORT_NAMES, club_slug, day, short_name  # noqa: F401 - SHORT_NAMES for the tests
 
 SITE = "https://elitetracker.no"
+VENUES_PATH = CROWDS_PATH.parent.parent / "venues.json"
 
 # Explore item -> (path slug, i18n id): the Norwegian title and description come
 # from i18n.js, so the page and the app say the same words.
@@ -395,15 +399,40 @@ def _league_card(body: dict[str, Any], league_name: str) -> dict[str, Any]:
 _OSLO = ZoneInfo("Europe/Oslo")
 
 
-def _event_ld(match: dict[str, Any], path: str, league_name: str) -> dict[str, Any]:
-    """A match as a schema.org SportsEvent."""
+@functools.cache
+def _venues() -> tuple[dict[str, Any], dict[str, str], dict[str, str]]:
+    """The grounds by NIFS id, each club's home ground, and the ground each played match was at (public match id)."""
+    venues = json.loads(VENUES_PATH.read_text(encoding="utf-8"))
+    crowds = json.loads(CROWDS_PATH.read_text(encoding="utf-8")) if CROWDS_PATH.exists() else {}
+    played_at = {match_public_id(mid): row[1] for mid, row in (crowds.get("matches") or {}).items() if row[1]}
+    return venues["stadiums"], venues["clubs"], played_at
+
+
+def _place_ld(match: dict[str, Any]) -> dict[str, Any] | None:
+    """Where a match is played, or None for a ground not in data/venues.json."""
+    stadiums, clubs, played_at = _venues()
+    ground = stadiums.get(played_at.get(str(match.get("match_id"))) or clubs.get(str(match.get("home_id"))))
+    if not ground:
+        return None
+    address = {"@type": "PostalAddress", "streetAddress": ground.get("street"), "postalCode": ground.get("postal"),
+               "addressLocality": ground["town"], "addressCountry": "NO"}
+    return {"@type": "Place", "name": ground["name"], "address": {k: v for k, v in address.items() if v}}
+
+
+def _event_ld(match: dict[str, Any], path: str, description: str) -> dict[str, Any] | None:
+    """A match as a schema.org SportsEvent, or None without a ground: Google rejects an event with no
+    `location` or `startDate`, a nested one (`superEvent`) too, so the league is only in the description."""
+    place = _place_ld(match)
+    if not place:
+        return None
     start = match["date"]
     if match.get("time"):
         start = datetime.fromisoformat(f"{match['date']}T{match['time']}").replace(tzinfo=_OSLO).isoformat()
     teams = [{"@type": "SportsTeam", "name": short_name(match[side]), "sport": "Soccer"} for side in ("home", "away")]
-    return {"@type": "SportsEvent", "name": f"{teams[0]['name']}–{teams[1]['name']}", "startDate": start, "url": f"{SITE}{path}",
-            "sport": "Soccer", "eventStatus": "https://schema.org/EventScheduled",
-            "superEvent": {"@type": "SportsEvent", "name": league_name}, "homeTeam": teams[0], "awayTeam": teams[1]}
+    return {"@type": "SportsEvent", "name": f"{teams[0]['name']}–{teams[1]['name']}", "description": description, "startDate": start,
+            "url": f"{SITE}{path}", "sport": "Soccer", "eventStatus": "https://schema.org/EventScheduled", "location": place,
+            "organizer": teams[0] | {"url": f"{SITE}/klubb/{club_slug(teams[0]['name'])}/"},
+            "performer": teams, "homeTeam": teams[0], "awayTeam": teams[1]}
 
 
 class _Matches:
@@ -464,7 +493,8 @@ def _match_pages(report: dict[str, Any], around: _Matches | None = None) -> list
                 trail.append((sh.round_path(slug, season, match["round"]), f"Runde {match['round']}"))
             pages.append((path, {
                 "title": title, "description": description, "block": block, "card": card,
-                "jsonld": [_event_ld(match, path, f"{league_name} {season}"), breadcrumbs([*trail, (path, f"{home}–{away}")])],
+                "jsonld": [node for node in (_event_ld(match, path, description),
+                                             breadcrumbs([*trail, (path, f"{home}–{away}")])) if node],
                 "lastmod": match["date"] if sh.played(match) else None,
                 "route": {"view": "match", "match": str(match["match_id"]), "season": str(season), "league": slug}}))
     return pages
