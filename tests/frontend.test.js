@@ -3671,3 +3671,13 @@ test('a cache past its limit drops its oldest entries', () => {
   helpers.cacheSet(cache, 'b', undefined, 2);            // a stored key takes no room
   assert.deepStrictEqual([...cache.keys()], ['b', 'c']);
 });
+
+test('European matches: a club sees its own, the soonest first, and a match called off drops out', () => {
+  const m = (date, home, away, goals = null) => ({ comp: 'cl', date, time: '21:00', home_id: home, away_id: away, home_goals: goals, away_goals: goals });
+  const data = { matches: [m('2026-12-08', 'viking', null, 3), m('2026-12-09', null, 'glimt', 0), m('2027-01-20', 'viking', null), m('2027-01-19', 'glimt', null), m('2026-07-23', 'glimt', null)] };
+  const dates = (part) => part.map((one) => one.date);
+  assert.deepEqual(dates(sharedMod.europeSplit(data, null, '2026-12-29').next), ['2027-01-19', '2027-01-20']);
+  assert.deepEqual(dates(sharedMod.europeSplit(data, null, '2026-12-29').played), ['2026-12-09', '2026-12-08']);
+  assert.deepEqual(dates(sharedMod.europeSplit(data, 'viking', '2026-12-29').next), ['2027-01-20']);
+  assert.deepEqual(sharedMod.europeSplit(null).next, []);
+});

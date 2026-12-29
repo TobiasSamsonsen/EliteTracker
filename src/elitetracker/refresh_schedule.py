@@ -38,6 +38,7 @@ from typing import Callable, Iterable
 from elitetracker.normalize.matches import Match
 from elitetracker.pipeline import NORMALIZED_DIR, current_season, load_matches
 from elitetracker.refresh import KICKOFF_GRACE, STALE_AFTER, STALE_CHECK_HOURS, _off_ids, _probe_minutes
+from elitetracker.sources.europe import EUROPE_PATH, PROBES as EUROPE_PROBES, load_europe, open_kickoffs
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import MATCH_HOURS, REFETCH_HOURS
 
@@ -76,14 +77,19 @@ def _fixture_checks(now: datetime) -> list[datetime]:
 
 
 def next_run(matches: Iterable[Match], now: datetime, confirmed: Iterable[str] = (),
-             off: Iterable[str] = (), obos: Iterable[Match] = ()) -> datetime:
+             off: Iterable[str] = (), obos: Iterable[Match] = (), europe: Iterable[datetime] = ()) -> datetime:
     """The next moment a refresh is needed, at most MAX_GAP ahead and at least MIN_GAP, to the minute.
     `matches`: Eliteserien's; `confirmed`: matches whose XIs are stored; `off`: matches PitchAPI marks
     postponed or the like; `obos`: OBOS-ligaen's, which are not polled but asked about at fixed minutes after
-    kick-off (refresh.OBOS_PROBES, then hourly), one fotmob page each."""
+    kick-off (refresh.OBOS_PROBES, then hourly), one fotmob page each; `europe`: the kick-offs of the clubs'
+    European matches without a result, asked about at europe.PROBES minutes, then hourly."""
     confirmed, off = set(confirmed), set(off)
     earliest = now + MIN_GAP
     wanted = [now + MAX_GAP, *_fixture_checks(now)]
+    for kickoff in europe:
+        wanted += [kickoff + timedelta(minutes=m) for m in EUROPE_PROBES]
+        if timedelta(minutes=EUROPE_PROBES[-1]) <= now - kickoff < STALE_AFTER:
+            wanted.append(now + LATE_STEP)
     for match in obos:
         kickoff = _kickoff(match)
         if kickoff is not None and not match.played:
@@ -185,7 +191,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         matches = current_matches()
         moment = next_run(matches, now, confirmed=stored_xis(), off=off_matches(matches, now),
-                          obos=current_matches("obosligaen"))
+                          obos=current_matches("obosligaen"),
+                          europe=open_kickoffs(load_europe(NORMALIZED_DIR.parent / EUROPE_PATH.name)))
     except Exception as error:                      # whatever went wrong, the chain must not stop here
         moment = (now + FALLBACK).replace(second=0, microsecond=0)
         print(f"working out the next refresh failed ({error!r}); booking {moment:%H:%M} UTC instead", file=sys.stderr)

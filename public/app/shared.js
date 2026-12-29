@@ -739,6 +739,65 @@ function overviewCardHead(title, caption, go) {
   return head;
 }
 
+/* The Norwegian clubs' European matches (europe.json; no odds: the model does not price them), read once. */
+let europeMatches = null;
+function fetchEurope() {
+  europeMatches ||= fetch('/data/europe.json').then((response) => (response.ok ? response.json() : null))
+    .catch(() => { europeMatches = null; return null; });
+  return europeMatches;
+}
+
+/* One club's matches, or all of them: those to come, the soonest first, and those played, the latest first.
+   One without a result two days after its date was called off. */
+function europeSplit(data, clubId = null, today = new Date().toISOString().slice(0, 10)) {
+  const mine = (data?.matches || []).filter((m) => clubId == null || String(m.home_id) === String(clubId) || String(m.away_id) === String(clubId));
+  const oldest = new Date(Date.parse(`${today}T12:00:00Z`) - 2 * 864e5).toISOString().slice(0, 10);
+  const when = (m) => `${m.date} ${m.time}`;
+  return {
+    next: mine.filter((m) => m.home_goals == null && m.date >= oldest).sort((a, b) => when(a).localeCompare(when(b))),
+    played: mine.filter((m) => m.home_goals != null).sort((a, b) => when(b).localeCompare(when(a))),
+  };
+}
+
+/* A European season runs over the turn of the year: its matches stand on both seasons it touches. */
+function europeShown(data, report) {
+  const season = Number(report.league.season);
+  return !!data && !state.asof && (season === data.season || season === data.season + 1);
+}
+
+/* A match in the order it is played, the Norwegian club with its crest and a way to its page, the other by
+   name alone. On a club's own page (`clubId`) a result carries that club's W, D or L. */
+function europeRow(match, clubId = null) {
+  const row = el('div', 'europe-match');
+  const teams = el('span', 'europe-match__teams');
+  for (const side of ['home', 'away']) {
+    const id = match[`${side}_id`];
+    if (side === 'away') teams.append(el('span', 'europe-match__dash', '–'));
+    if (!id || String(id) === String(clubId)) {
+      teams.append(el('span', `europe-match__name${id ? ' is-ours' : ''}`, match[side]));
+      continue;
+    }
+    const button = el('button', 'europe-match__name is-ours');
+    button.type = 'button';
+    const crest = teamLogo(id, match[side], true);
+    if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); button.append(crest); }
+    button.append(match[side]);
+    button.addEventListener('click', () => openTeamView(id, match[side]));
+    teams.append(button);
+  }
+  const end = el('span', 'europe-match__end');
+  if (match.home_goals != null) {
+    if (clubId != null) {
+      const gap = (match.home_goals - match.away_goals) * (String(match.home_id) === String(clubId) ? 1 : -1);
+      const letter = gap > 0 ? 'W' : gap < 0 ? 'L' : 'D';
+      end.append(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)));
+    }
+    end.append(el('b', '', `${match.home_goals}–${match.away_goals}`));
+  } else end.append(el('b', '', match.time));
+  row.append(el('span', 'europe-match__date', formatDate(match.date)), teams, el('span', 'europe-match__comp', t(`europe.${match.comp}`)), end);
+  return row;
+}
+
 /* What a fixture decides, one line per club with a stake in it: its biggest
    band, and its chance of that with a win and with a defeat; the home side
    first. */
@@ -1427,6 +1486,6 @@ function lineupRatingClass(r) {
 if (typeof module !== 'undefined') {
   module.exports = {
     surfaceEdge, matchOdds, scoreGrid, blendOdds, topScorelines, priceCompare, expandH2h, findMatch, trendDegree,
-    bandChance, bandWithPlayoff, seasonOutcomes, parseLocks, lockParam, predictInviteRound, rowIn, expectedFinish, timelineReports, lineupRatingClass,
+    bandChance, bandWithPlayoff, seasonOutcomes, parseLocks, lockParam, predictInviteRound, rowIn, expectedFinish, timelineReports, lineupRatingClass, europeSplit,
   };
 }

@@ -22,6 +22,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from elitetracker.sources.europe import EUROPE_PATH, europe_payload
 from elitetracker.model.elo import MODEL_VERSION
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
@@ -118,6 +119,9 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return luck_shots(root), 200
     if name == "exciting-matches.json":
         return exciting_matches(root), 200
+    if name == "europe.json":
+        payload = europe_payload(root.parent / EUROPE_PATH.name)
+        return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name == "calibration.json":
         return calibration(root), 200
     if name.startswith("review-") and name.endswith(".json"):

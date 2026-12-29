@@ -1079,7 +1079,10 @@ function renderOverview() {
       blocks.push(divisionNode);
       if (predict && !invite) divisionNode.firstElementChild.after(predict);
     }
-    blocks.push(overviewTools(activeReport));
+    const europe = el('div', 'overview-card overview-europe');
+    europe.hidden = true;
+    fillOverviewEurope(europe, activeReport);
+    blocks.push(europe, overviewTools(activeReport));
   }
   body.replaceChildren(...blocks);
   if (overviewSwapDir && divisionNode) {
@@ -1088,6 +1091,21 @@ function renderOverview() {
     divisionNode.addEventListener('animationend', () => divisionNode.classList.remove('is-swap-in'), { once: true });
   }
   overviewSwapDir = 0;
+}
+
+/* The Norwegian clubs in Europe: the last week's results over the next matches. Under the division, so the
+   file landing late moves nothing the reader is looking at. */
+const EUROPE_NEXT = 6;
+function fillOverviewEurope(card, report) {
+  fetchEurope().then((data) => {
+    if (!europeShown(data, report)) return;
+    const { next, played } = europeSplit(data);
+    const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const rows = [...played.filter((match) => match.date >= week).reverse(), ...next.slice(0, EUROPE_NEXT)];
+    if (!rows.length) return;
+    card.replaceChildren(el('h2', 'label', t('europe.title')), ...rows.map((match) => europeRow(match)));
+    card.hidden = false;
+  });
 }
 
 /* Five Explore tools for this point of the season (OVERVIEW_TOOLS), one row; the review leads them in the

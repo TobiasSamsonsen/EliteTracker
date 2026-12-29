@@ -1121,6 +1121,11 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**The Norwegian clubs' European matches (2026-12-29, branch `feat/europe-fixtures`, not deployed):** fixtures and results on the
+Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
+2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone; the odds
+wait for the test on `research/europe-odds` to hold for the Norwegian clubs.
+
 **Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
 `data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
 from November 2022 back, so that is all there is. The margins are steady (mean 6.9 %, 6.2-7.6 %), none of the 119 stored by hand

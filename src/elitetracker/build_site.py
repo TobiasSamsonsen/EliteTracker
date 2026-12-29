@@ -55,6 +55,7 @@ from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
 from elitetracker.pages import build_pages
+from elitetracker.sources.europe import EUROPE_PATH, europe_payload
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
     NORMALIZED_DIR,
@@ -550,6 +551,10 @@ def build_site(
                 payload = builder(season, root)
                 if payload is not None:
                     write_payload(out_dir / f"{prefix}-{season}.json", payload, root)
+
+        europe = europe_payload(root.parent / EUROPE_PATH.name)
+        if europe is not None:
+            write_payload(out_dir / "europe.json", europe, root)
 
         # The compact per-season timelines the animation and the mountain read.
         # Built from the report files on disk, for the seasons just rebuilt and for

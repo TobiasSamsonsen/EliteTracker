@@ -117,6 +117,7 @@ function renderTeamView(report) {
       if (row && !(report.model?.matches_remaining > 0)) safeRender(() => renderTeamReviewCard(teamId, report, tint, colMain), 'review');
       safeRender(() => renderTeamNext(teamId, report, colMain, hasForecast ? () => toTab('forecast') : null), 'next');
       safeRender(() => renderTeamResults(teamId, teamName, report, colMain), 'results');
+      safeRender(() => renderTeamEurope(teamId, report, colMain), 'europe');
       safeRender(() => renderTeamPlayStyle(teamId, teamName, report, colMain), 'playStyle');
       safeRender(() => renderTeamStrength(row, report, colSide), 'strength');
       safeRender(() => renderTeamMiniTable(row, report, colSide), 'miniTable');
@@ -2339,6 +2340,38 @@ function renderTeamResults(teamId, teamName, report, container) {
   paint();
   section.append(header, teamLastFive(sorted.slice(0, 5).reverse(), teamId), body);
   container.appendChild(section);
+}
+
+/* The club's European season: the matches to come, then the last three results and the rest on request. */
+function renderTeamEurope(teamId, report, container) {
+  const section = el('div', 'team-section team-europe');
+  section.hidden = true;
+  container.appendChild(section);
+  fetchEurope().then((data) => {
+    if (!europeShown(data, report)) return;
+    const { next, played } = europeSplit(data, teamId);
+    if (!next.length && !played.length) return;
+    const header = el('div', 'team-section__header');
+    header.appendChild(el('div', 'label', t('europe.club', { season: `${data.season}/${String(data.season + 1).slice(2)}` })));
+    const list = el('div', '');
+    const LATEST = 3;
+    const draw = (all) => list.replaceChildren(...[...next, ...(all ? played : played.slice(0, LATEST))].map((match) => europeRow(match, teamId)));
+    draw(false);
+    if (played.length > LATEST) {
+      const toggle = el('button', 'team-mini__full', t('team.allResults'));
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('click', () => {
+        const open = toggle.getAttribute('aria-expanded') !== 'true';
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.textContent = t(open ? 'team.hideResults' : 'team.allResults');
+        draw(open);
+      });
+      header.appendChild(toggle);
+    }
+    section.append(header, list);
+    section.hidden = false;
+  });
 }
 
 /* Below this container width the chart gets a viewBox of its own width: a
