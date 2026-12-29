@@ -2364,7 +2364,7 @@ test('no script calls into one that may not be loaded', () => {
   assert.deepEqual(uses(indexScripts), [
     'animFrame', 'animSetSpeed', 'animStart', 'animStop', 'animView', 'applyScenarioParameter', 'closeSearch',
     'drawCompareHistory', 'drawTeamChart', 'drawTeamShape', 'openShareSheet', 'populateCompare',
-    'renderAttackMap', 'renderBest', 'renderCompare', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMatches', 'renderModelCard', 'renderMountain', 'renderOverview',
+    'renderAttackMap', 'renderBest', 'renderCompare', 'renderEurope', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMatches', 'renderModelCard', 'renderMountain', 'renderOverview',
     'renderPlayoff', 'renderPoints', 'renderReferees', 'renderReview', 'renderStandings', 'renderTeamView', 'renderWhatIf',
     'shareFinishGrid', 'showSearch',
   ]);
@@ -2373,6 +2373,7 @@ test('no script calls into one that may not be loaded', () => {
     overview: ['beatShare', 'createClient', 'currentRoundIndex', 'fixed', 'humanRanks', 'percentText', 'predictConfig', 'roundStatus',
       'seasonHighlights', 'seasonSeries', 'shareRace', 'shareTitleRace', 'uidHash'],
     grid: ['initLadderAnimation', 'openScenario', 'scenarioWarm', 'updateLadderAnimationFrame'],
+    europe: ['initLadderAnimation', 'openScenario', 'scenarioWarm', 'updateLadderAnimationFrame'],      // grid.js, for paintCell
     ladder: ['openScenario', 'scenarioWarm'],
     team: ['clubDisciplineBenchmarks', 'clubDisciplineRows', 'refereeFilter', 'refereeSwitchGroup', 'shareClub'],
     match: referee, compare: [...referee, 'shareMatch'], scenario: ['shareFinish'],
@@ -2446,6 +2447,32 @@ test('all stylesheets linked from HTML pages exist and have balanced braces', ()
 
 /* The design system's scale (docs/frontend.md, "Design system"): a font size, a gap, a padding or a
    margin written in rem is a step of it. review.css is the season story, a design of its own. */
+test('the European page: where a competition is, and what is settled for a club', () => {
+  const eu = require('../public/app/europe.js');
+  const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
+  const club = (place, reach) => ({ place, reach });
+  const data = { rounds: 8, done: false, table: [club(3, { top24: 1, r16: 0.9, qf: 0.4, sf: 0, final: 0 }), club(20, { top24: 0.5 }), club(30)],
+    matches: [{ r: 1, score: [1, 0] }, { r: 2 }], ties: none };
+  assert.equal(eu.europeStage(data), 'league');
+  assert.equal(eu.europeRound(data), 2);
+  assert.deepEqual(eu.europeCell(data, 0, 'playoff'), { state: 'in', p: 1 });
+  assert.deepEqual(eu.europeCell(data, 1, 'playoff'), { state: 'open', p: 0.5 });
+  assert.deepEqual(eu.europeCell(data, 2, 'qf'), { state: 'open', p: null });       // no odds: not a zero
+  const done = { ...data, done: true, matches: [{ r: 1, score: [1, 0] }] };
+  assert.equal(eu.europeStage(done), 'playoff');
+  assert.equal(eu.europeCell(done, 0, 'playoff').state, 'skip');
+  assert.equal(eu.europeCell(done, 0, 'r16').state, 'in');
+  assert.equal(eu.europeCell(done, 2, 'playoff').state, 'out');
+  const played = { ...done, ties: { ...none, playoff: [{ c: [1, 5], won: 5 }] } };
+  assert.equal(eu.europeStage(played), 'r16');
+  assert.equal(eu.europeCell(played, 1, 'playoff').state, 'in');
+  assert.equal(eu.europeCell(played, 1, 'r16').state, 'out');
+  const curve = [[5, 0], [6, 0], [7, 0.2], [8, 0.95], [9, 1], [10, 1]];
+  assert.equal(eu.europeEnough(curve), 8);
+  assert.equal(eu.europeEnough([[5, 0.1]]), null);
+  assert.deepEqual(eu.europeWindow(curve).map(([points]) => points), [6, 7, 8, 9]);
+});
+
 test('type and spacing in the stylesheets stay on the scale', () => {
   const TYPE_PX = [8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32, 36, 40, 44, 48];
   const SPACE_PX = [0, 1, 2, 4, 6, 8, 10, 12, 16, 20, 24, 28, 32, 40, 48, 56, 64, 72, 80, 96];

@@ -99,6 +99,9 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "players-2026.json",
         "squads-2026.json",
         "europe.json",
+        "europe-cl.json",
+        "europe-el.json",
+        "europe-ecl.json",
         "exciting-matches.json",   # the slow ones, side by side in a real pool
         "performance.json",
         "luck-shots.json",

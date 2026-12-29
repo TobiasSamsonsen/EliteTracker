@@ -75,6 +75,7 @@
     match: ['words:club', '/app/pitch-extras.js', '/app/match.js'],
     compare: ['words:club', '/app/pitch-extras.js', '/app/match.js', '/app/compare.js'],
     model: ['words:tools', '/app/model-accuracy.js'],
+    europe: ['/styles/europe.css', 'words:tools', '/app/grid.js', '/app/europe.js'],
     referee: ['words:tools', '/app/explore-referees-data.js', '/app/explore-referees.js', '/app/referee.js'],
     predict: ['/predict.css', 'words:predict', '/share.js', '/elo-curve.js', '/predict-core.js', '/predict-util.js', '/predict-api.js', '/predict.js'],
     scenario: ['words:tools', '/season-sim.js', '/app/explore-whatif.js', '/app/scenario.js'],
@@ -180,6 +181,7 @@
     <div class="sheet__grip" aria-hidden="true"></div>
       <button type="button" class="sheet__item" data-search aria-haspopup="dialog"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M7 2a5 5 0 1 0 3 9l3.3 3.3 1.1-1.1L11 10a5 5 0 0 0-4-8zm0 1.6a3.4 3.4 0 1 1 0 6.8 3.4 3.4 0 0 1 0-6.8z"/></svg><span data-i18n="search.title">Søk</span></button>
       <button type="button" class="sheet__item" data-view="explore" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M1 14.5 5.6 6l2.6 4 2.2-3 4.6 7.5z"/><circle cx="11.5" cy="3.2" r="1.6"/></svg><span data-i18n="mob.explore">Utforsk</span></button>
+      <button type="button" class="sheet__item" data-view="europe" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2h7v4a3.5 3.5 0 0 1-7 0zM4.5 3H2v1a2.5 2.5 0 0 0 2.5 2.5M11.5 3H14v1a2.5 2.5 0 0 1-2.5 2.5M8 9.5V12M5 14h6"/></svg><span data-i18n="tab.europe">Europa</span></button>
       <button type="button" class="sheet__item" data-view="compare" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 5h10M9 2l3 3-3 3M14 11H4M7 8l-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-i18n="mob.compare">Sammenlign</span></button>
       <button type="button" class="sheet__item" data-view="model" aria-pressed="false"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="currentColor"><path d="M2 14.5V9.5M6 14.5V5.5M10 14.5V7.5M14 14.5V2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span data-i18n="mob.model">Modell</span></button>
       <a class="sheet__item" href="/kontakt.html"><svg class="sheet__icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M2 3.5h12v9H2zM2 4l6 5 6-5"/></svg><span data-i18n="footer.contact">Kontakt</span></a>
@@ -212,6 +214,7 @@
   <button type="button" class="popover-menu__btn" data-view="matches" aria-pressed="false" hidden><span data-i18n="tab.matches">Kamper</span></button>
   <button type="button" class="popover-menu__btn" data-view="predict" aria-pressed="false" hidden><span data-i18n="tab.predict">Predict</span></button>
   <button type="button" class="popover-menu__btn" data-view="explore" aria-pressed="false" hidden><span data-i18n="tab.explore">Utforsk</span></button>
+  <button type="button" class="popover-menu__btn" data-view="europe" aria-pressed="false"><span data-i18n="tab.europe">Europa</span></button>
   <button type="button" class="popover-menu__btn" data-view="compare" aria-pressed="false"><span data-i18n="tab.compare">Sammenlign</span></button>
   <button type="button" class="popover-menu__btn" data-view="model" aria-pressed="false"><span data-i18n="tab.model">Modell</span></button>
 </div>
@@ -494,6 +497,14 @@
           <div class="legend" id="odds-legend"></div>
         </div>
         <aside class="matches-aside" id="matches-aside"></aside>
+      </div>
+    </section>
+
+    <!-- The Champions League, the Europa League and the Conference League (renderEurope). -->
+    <section data-section="europe" hidden>
+      <div class="panel">
+        <h1 class="visually-hidden" data-i18n="europe.heading">Europa: Champions League, Europaligaen og Conference League</h1>
+        <div id="europe-body"></div>
       </div>
     </section>
 

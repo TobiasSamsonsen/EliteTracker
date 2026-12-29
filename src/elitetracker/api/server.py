@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from elitetracker.sources.europe import EUROPE_PATH, europe_payload
+from elitetracker.europe_view import COMPS, competition_payload
 from elitetracker.model.elo import MODEL_VERSION
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
@@ -105,6 +106,11 @@ def exciting_matches(root: Path) -> Any:
     return exciting_matches_payload(root, reports_dir=WEB_DIR / "data")
 
 
+@functools.cache
+def european_competition(root: Path, comp: str) -> Any:
+    return competition_payload(comp, root.parent)
+
+
 def data_payload(root: Path, name: str) -> tuple[Any, int]:
     """What the static build would have written under /data/<name>, plus a status."""
     if name == "careers.json":
@@ -121,6 +127,9 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return exciting_matches(root), 200
     if name == "europe.json":
         payload = europe_payload(root.parent / EUROPE_PATH.name)
+        return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
+    if name.startswith("europe-") and name[len("europe-"):-len(".json")] in COMPS:
+        payload = european_competition(root, name[len("europe-"):-len(".json")])
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name == "calibration.json":
         return calibration(root), 200
@@ -190,6 +199,7 @@ class Handler(SimpleHTTPRequestHandler):
             performance.cache_clear()
             luck_shots.cache_clear()
             exciting_matches.cache_clear()
+            european_competition.cache_clear()
             reports.cache_clear()
             id_map.cache_clear()
         try:

@@ -4,7 +4,9 @@ PitchAPI's match list of each competition is one request; it holds the league ph
 not the qualifying, which was read once from fotmob for 2026/27 and is kept. The model reads none of this.
 
 ``{"season": 2026, "checked": ..., "clubs": {PitchAPI id: our club id}, "matches": [{comp, utc, home, away,
-home_id, away_id, home_goals, away_goals}]}``; an opponent's id is null, ``season`` the year it starts in.
+home_id, away_id, home_goals, away_goals}]}``; an opponent's id is null, ``season`` the year it starts in. Beside them ``all``: every
+match of each competition from the same lists, ``[utc, home, away, home goals, away goals]`` with PitchAPI's club ids, and
+``names``: id -> [name, country code or null]. ``europe_view.py`` makes the competitions' own pages of those.
 """
 
 from __future__ import annotations
@@ -44,8 +46,9 @@ def _kickoff(match: dict[str, Any]) -> datetime:
 
 
 def open_kickoffs(data: dict[str, Any]) -> list[datetime]:
-    """The kick-offs of the matches without a result."""
-    return [_kickoff(m) for m in data["matches"] if m["home_goals"] is None and m.get("utc")]
+    """The kick-offs of the matches without a result, the other clubs' among them."""
+    ours = {_kickoff(m) for m in data["matches"] if m["home_goals"] is None and m.get("utc")}
+    return sorted(ours | {_kickoff({"utc": m[0]}) for rows in data.get("all", {}).values() for m in rows if m[3] is None})
 
 
 def result_due(data: dict[str, Any], now: datetime) -> bool:
@@ -79,6 +82,21 @@ def parse_matches(raw: list[dict[str, Any]], comp: str, clubs: dict[str, str]) -
     return out
 
 
+def every_match(raw: list[dict[str, Any]]) -> tuple[list[list[Any]], dict[str, str]]:
+    """One competition's list as rows, a score only once it is final, and its clubs' names."""
+    rows, names = [], {}
+    for pm in raw:
+        status = str(pm.get("status") or "").lower()
+        if not pm.get("time_utc") or status in pitchapi.OFF_STATUSES:
+            continue
+        for side in (pm["home_team"], pm["away_team"]):
+            names[side["id"]] = side["name"]
+        done = status in ("finished", "awarded")
+        rows.append([pm["time_utc"], pm["home_team"]["id"], pm["away_team"]["id"],
+                     pm.get("score_home") if done else None, pm.get("score_away") if done else None])
+    return sorted(rows), names
+
+
 def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | None = None, fixture_check: bool = False,
                   clubs: dict[str, str] | None = None,
                   fetch: Callable[[str, str], list[dict[str, Any]]] | None = None) -> int:
@@ -96,10 +114,17 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
     label = f"{year}/{year + 1}"
     get = fetch or (lambda league, season: pitchapi.fetch_season_matches(season, key=key or "", league_id=league))
     stored = data["matches"] if data["season"] == year else []
+    every = dict(data.get("all", {})) if data["season"] == year else {}
+    names = dict(data.get("names", {}))
     fresh = []
     for comp, league in COMPETITIONS.items():
         try:
-            rows = parse_matches(get(league, label), comp, known)
+            raw = get(league, label)
+            rows = parse_matches(raw, comp, known)
+            listed, called = every_match(raw)
+            if listed:
+                every[comp] = listed
+                names.update({c: [name, (names.get(c) or [None, None])[1]] for c, name in called.items()})
         except (FetchError, KeyError, TypeError) as exc:
             print(f"Europe: {comp} skipped: {exc}")
             rows = []
@@ -110,13 +135,26 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
     fresh.sort(key=lambda m: (m["utc"], m["home"]))
     before = {json.dumps(m, sort_keys=True) for m in data["matches"]}
     changed = sum(json.dumps(m, sort_keys=True) not in before for m in fresh)
-    if fresh == data["matches"] and known == data["clubs"]:
+    old = {json.dumps(m) for rows in data.get("all", {}).values() for m in rows}
+    changed = max(changed, sum(json.dumps(m) not in old for rows in every.values() for m in rows))   # ours are in both
+    if fresh == data["matches"] and known == data["clubs"] and every == data.get("all", {}):
         return 0                                    # nothing to write: a commit for the time alone would deploy the site
-    data = {"season": year, "checked": now.strftime("%Y-%m-%dT%H:%MZ"), "clubs": known, "matches": fresh}
+    data = {"season": year, "checked": now.strftime("%Y-%m-%dT%H:%MZ"), "clubs": known, "matches": fresh,
+            "all": every, "names": {c: names[c] for c in sorted(names) if any(c in m[1:3] for rows in every.values() for m in rows)},
+            **({k: data[k] for k in ("draw", "champion") if k in data} if data["season"] == year else {})}
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+    temp.write_text(_text(data), encoding="utf-8", newline="\n")
     os.replace(temp, path)
     return changed
+
+
+def _text(data: dict[str, Any]) -> str:
+    """Indented, but a match or a club of the long lists on a line of its own."""
+    short = lambda v: json.dumps(v, ensure_ascii=False)
+    long = {"all": "{\n" + ",\n".join(f'  "{c}": [\n' + ",\n".join("   " + short(m) for m in rows) + "\n  ]" for c, rows in data["all"].items()) + "\n }",
+            "names": "{\n" + ",\n".join(f"  {short(c)}: {short(v)}" for c, v in data["names"].items()) + "\n }"}
+    head = json.dumps({k: v for k, v in data.items() if k not in long}, ensure_ascii=False, indent=1)
+    return head[:-2] + "".join(f',\n "{k}": {v}' for k, v in long.items()) + "\n}\n"
 
 
 def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:

@@ -411,7 +411,7 @@ const EXPLORE_SLUGS = {
   best: 'beste-kamper', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
-  table: 'tabell', grid: 'sluttabell', ladder: 'stige', matches: 'kamper', compare: 'sammenlign',
+  table: 'tabell', grid: 'sluttabell', ladder: 'stige', matches: 'kamper', compare: 'sammenlign', europe: 'europa',
 };
 const routeClubs = new Set(); // slugs of the clubs that have a page, set at boot
 // Slugs of the referees that have a page (pages.py: 10+ Eliteserien matches), set when referees.json lands
@@ -1075,7 +1075,7 @@ function render() {
   renderToolLinks(report);
 
   // Hide the rewind timeline on views where it isn't relevant
-  const noRewind = new Set(['matches', 'compare', 'model', 'team', 'predict', 'match', 'referee', 'page']);
+  const noRewind = new Set(['matches', 'europe', 'compare', 'model', 'team', 'predict', 'match', 'referee', 'page']);
   // In explore only the views of one rewound report follow it (EXPLORE_REWIND);
   // the mountain has its own build-up.
   placeTimeline(!noRewind.has(state.activeView)
@@ -1136,6 +1136,9 @@ function render() {
       renderMatches(report);
       renderOddsLegend(report);
       break;
+    case 'europe':
+      renderEurope();
+      break;
     case 'compare':
       populateCompare(report);
       renderCompare(report);
@@ -1180,6 +1183,10 @@ function render() {
   else params.delete('viz');
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
   if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf', 'bo']) params.delete(key); // renderBest writes them
+  if (state.activeView === 'europe' && state.europeComp && state.europeComp !== 'cl') params.set('comp', state.europeComp);
+  else params.delete('comp');
+  if (state.activeView === 'europe' && state.europeStage) params.set('stage', state.europeStage);
+  else params.delete('stage');
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);
@@ -1206,6 +1213,7 @@ function render() {
     document.title = t(seo) !== seo ? t(seo, meta)
       : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
+  if (state.activeView === 'europe') document.title = t('meta.europe.title');
   if (state.activeView === 'match' && typeof findMatch === 'function') {
     const found = state.matchId ? findMatch(state.matchId) : null;
     if (found) document.title = t('match.meta.title', { home: found.match.home, away: found.match.away, date: formatDate(found.match.date) });
@@ -1927,7 +1935,7 @@ function applyTeamParameter({ draw = true } = {}) {
    whole strip for its bottom bar. */
 /* The views in the navigation's order: the five the masthead always shows,
    then the three under More. A slide between views moves this way. */
-const VIEW_ORDER = ['overview', 'table', 'grid', 'ladder', 'matches', 'predict', 'explore', 'compare', 'model'];
+const VIEW_ORDER = ['overview', 'table', 'grid', 'ladder', 'matches', 'predict', 'explore', 'europe', 'compare', 'model'];
 
 /* The masthead's right-hand group keeps the width it has with every picker
    on show, so the views that hide the division picker (the overview, the
@@ -2153,12 +2161,13 @@ function applyViewParameter() {
   const asked = params.get('view');
   // Next Up and Played Results were merged into Matches; old links still land.
   const view = asked === 'next-up' || asked === 'played' ? 'matches' : asked;
-  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'compare', 'explore', 'team', 'model', 'predict', 'match', 'referee']);
+  const validViews = new Set(['overview', 'table', 'grid', 'ladder', 'matches', 'europe', 'compare', 'explore', 'team', 'model', 'predict', 'match', 'referee']);
   if (OWN_PAGE) validViews.add('page');
   if (view && validViews.has(view)) {
     state.activeView = view;
     if (view === 'match') state.matchId = params.get('match');
     if (view === 'referee') state.refereeFocus = params.get('ref');
+    if (view === 'europe') { state.europeComp = params.get('comp'); state.europeStage = params.get('stage'); }
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
     markActiveView();

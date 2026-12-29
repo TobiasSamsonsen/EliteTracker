@@ -1121,6 +1121,14 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
+**The European competitions' page (2026-12-30, branch `feat/europe-view`, not deployed):** `/europa/`, the Champions League, Europa League
+and Conference League from the league phase to the final (`simulation/europe.py`, `europe_view.py`, `europe.js`). Odds only when
+`data/europe_strength.json` is there, and it is not committed.
+
+- [ ] Odds: the owner's yes first (numbers in "European matches, round two", branch `research/europe-odds`). Then the strengths need a home in
+  the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
+- [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
+
 **The Norwegian clubs' European matches (2026-12-29, branch `feat/europe-fixtures`, not deployed):** fixtures and results on the
 Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
 2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone; the odds

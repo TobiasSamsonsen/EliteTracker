@@ -1103,7 +1103,9 @@ function fillOverviewEurope(card, report) {
     const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
     const rows = [...played.filter((match) => match.date >= week).reverse(), ...next.slice(0, EUROPE_NEXT)];
     if (!rows.length) return;
-    card.replaceChildren(el('h2', 'label', t('europe.title')), ...rows.map((match) => europeRow(match)));
+    const head = el('div', 'overview-europe__head');
+    head.append(el('h2', 'label', t('europe.title')), europeLink());
+    card.replaceChildren(head, ...rows.map((match) => europeRow(match)));
     card.hidden = false;
   });
 }

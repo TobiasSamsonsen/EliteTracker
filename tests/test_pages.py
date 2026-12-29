@@ -95,7 +95,7 @@ def test_build_pages_writes_a_page_per_club_tool_and_division(tmp_path):
     written = pages.build_pages(site, data)
 
     assert "/obos-ligaen/" in written
-    assert "/tabell/" in written and "/kamper/" in written and "/sammenlign/" in written
+    assert "/tabell/" in written and "/kamper/" in written and "/sammenlign/" in written and "/europa/" in written
     assert "/klubb/bodo-glimt/" in written and "/klubb/hamkam/" in written and "/klubb/aalesund/" in written
     assert "/utforsk/hva-om/" in written
     glimt = (site / "klubb" / "bodo-glimt" / "index.html").read_text(encoding="utf-8")

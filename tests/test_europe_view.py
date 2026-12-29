@@ -1,0 +1,91 @@
+"""The bracket and the odds of UEFA's competitions, on the Champions League of 2025/26 (club names in place of ids)."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from elitetracker import europe_view
+from elitetracker.simulation import europe as sim
+
+ROWS = json.loads((Path(__file__).parent / "fixtures" / "champions-league-2025.json").read_text(encoding="utf-8"))
+MODEL = {"goals": 0.29, "slope": 0.4, "home": 0.3, "shock": 0.2}
+
+
+def season(until="9999", listed="9999"):
+    """The matches listed by one date, with the results known by another."""
+    return [[u, h, a, *((hg, ag) if u < until else (None, None))] for u, h, a, hg, ag in ROWS if u < max(until, listed)]
+
+
+def as_matches(rows):
+    return [dict(zip(("utc", "home", "away", "hg", "ag"), r)) for r in rows]
+
+
+def write(folder, rows, strengths=True, **extra):
+    names = {c: [c, "NOR" if c == "Bodø/Glimt" else None] for r in rows for c in r[1:3]}
+    data = {"season": 2025, "checked": "x", "clubs": {"Bodø/Glimt": "8402"}, "matches": [], "all": {"cl": rows}, "names": names, **extra}
+    (folder / "europe.json").write_text(json.dumps(data), encoding="utf-8")
+    if strengths:
+        clubs = {c: {"s": 0.0, "nat": None} for c in names}
+        (folder / "europe_strength.json").write_text(json.dumps({"model": MODEL, "clubs": clubs}), encoding="utf-8")
+
+
+def test_the_bracket_is_read_from_the_matches_alone():
+    state = sim.bracket("cl", as_matches(season()))
+    assert [r["club"] for r in state["table"][:8]] == ["Arsenal", "Bayern München", "Liverpool", "Tottenham Hotspur", "Barcelona", "Chelsea",
+                                                      "Sporting CP", "Manchester City"]
+    assert next(r["place"] for r in state["table"] if r["club"] == "Bodø/Glimt") == 23
+    assert {st: len(t) for st, t in state["ties"].items()} == sim.TIES
+    tie = next(t for t in state["ties"]["playoff"] if "Bodø/Glimt" in t["clubs"])
+    assert (tie["clubs"], tie["goals"], tie["winner"]) == (["Inter", "Bodø/Glimt"], [2, 5], "Bodø/Glimt")
+    # Level after extra time: only the round after says who went on, and after the final nothing does.
+    assert state["ties"]["final"][0]["winner"] is None
+    assert sim.bracket("cl", as_matches(season()), "Paris Saint-Germain")["ties"]["final"][0]["winner"] == "Paris Saint-Germain"
+
+
+def test_the_projection_keeps_to_the_places_and_to_what_is_settled():
+    state = sim.bracket("cl", as_matches(season("2026-01-05", "2026-01-30")))
+    flat = dict.fromkeys((r["club"] for r in state["table"]), 0.0)
+    out = sim.project(state, flat, MODEL, runs=2000, follow=("Bodø/Glimt",))
+    total = {k: round(sum(r[k] for r in out["reach"].values()), 6) for k in sim.REACH}
+    assert total == {"top24": 24, "top8": 8, "r16": 16, "qf": 8, "sf": 4, "final": 2, "win": 1}
+    strong = sim.project(state, {**flat, "Bodø/Glimt": 2.0}, MODEL, runs=2000)
+    assert strong["reach"]["Bodø/Glimt"]["top24"] > out["reach"]["Bodø/Glimt"]["top24"] + 0.2
+    turf = sim.project(state, flat, MODEL, runs=2000, edge={"Bodø/Glimt": 1.0})
+    assert turf["reach"]["Bodø/Glimt"]["top24"] > out["reach"]["Bodø/Glimt"]["top24"]
+
+    drawn = sim.bracket("cl", as_matches(season("2026-03-13", "2026-03-20")))
+    out = sim.project(drawn, flat, MODEL, runs=2000)
+    assert out["reach"]["Inter"]["r16"] == 0 and out["reach"]["Bodø/Glimt"]["r16"] == 1
+    assert out["reach"]["Bodø/Glimt"]["qf"] > 0.85                       # 3-0 up after the first leg
+
+
+def test_match_odds_add_up_and_home_counts():
+    home, draw, away = sim.match_odds(0.0, 1, MODEL)
+    assert home + draw + away == pytest.approx(1) and home > away
+    assert sim.match_odds(0.0, 0, MODEL)[0] == pytest.approx(sim.match_odds(0.0, 0, MODEL)[2])
+
+
+def test_the_page_without_strengths_has_no_odds(tmp_path):
+    write(tmp_path, season("2026-03-13", "2026-03-20"), strengths=False)
+    page = europe_view.competition_payload("cl", tmp_path)
+    assert "met" not in page and "spots" not in page and "enough" not in page
+    assert not any("p" in m for m in page["matches"]) and "reach" not in page["table"][0]
+    assert not any("p" in t or "p" in leg for t in page["ties"]["r16"] for leg in t["legs"])
+    assert len(page["ties"]["playoff"]) == 8 and all("won" in t for t in page["ties"]["playoff"])
+    assert europe_view.competition_payload("el", tmp_path) is None
+
+
+def test_the_page_with_strengths(tmp_path):
+    write(tmp_path, season("2026-01-05", "2026-01-30"))
+    page = europe_view.competition_payload("cl", tmp_path)
+    ours = next(i for i, c in enumerate(page["clubs"]) if c["id"])
+    todo = [m for m in page["matches"] if "score" not in m]
+    assert len(todo) == 36 and all(abs(sum(m["p"]) - 1) < 0.003 for m in todo)
+    assert {len(v) for v in page["spots"].values()} == {4, 2, 1}
+    assert str(ours) in page["met"]["playoff"] and [p for p, _ in page["enough"]["24"]] == sorted(p for p, _ in page["enough"]["24"])
+    # One club without a strength: no odds at all, not a guess for the one.
+    held = json.loads((tmp_path / "europe_strength.json").read_text(encoding="utf-8"))
+    held["clubs"].pop("Inter")
+    (tmp_path / "europe_strength.json").write_text(json.dumps(held), encoding="utf-8")
+    assert "met" not in europe_view.competition_payload("cl", tmp_path)

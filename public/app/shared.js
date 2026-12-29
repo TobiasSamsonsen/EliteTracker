@@ -765,6 +765,18 @@ function europeShown(data, report) {
   return !!data && !state.asof && (season === data.season || season === data.season + 1);
 }
 
+/* The way to a competition's own page: a club's, or the Champions League. */
+function europeLink(comp = 'cl') {
+  const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
+  link.type = 'button';
+  link.addEventListener('click', () => {
+    state.europeComp = comp.replace(/q$/, '');
+    state.europeStage = null;
+    switchView('europe');
+  });
+  return link;
+}
+
 /* A match in the order it is played, the Norwegian club with its crest and a way to its page, the other by
    name alone. On a club's own page (`clubId`) a result carries that club's W, D or L. */
 function europeRow(match, clubId = null) {

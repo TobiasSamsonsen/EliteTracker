@@ -75,6 +75,7 @@ VIEWS = {
     "ladder": "stige",
     "matches": "kamper",
     "compare": "sammenlign",
+    "europe": "europa",
 }
 
 
@@ -696,6 +697,14 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         route={"view": "compare"}, block=sh.article("Sammenlign klubber", description),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['compare']}/", "Sammenlign")])])
 
+    description = ("Champions League, Europaligaen og Conference League med de norske klubbene: tabellen i ligafasen, "
+                   "kampene og veien videre til finalen.")
+    put(f"/{VIEWS['europe']}/", card={"kind": "page", "title": "Norske klubber i Europa",
+                                        "line": "Ligafasen, sluttspillet og veien til finalen"},
+        title="Norske klubber i Europa: tabell, kamper og sluttspill — EliteTracker", description=description,
+        route={"view": "europe"}, block=sh.article("Norske klubber i Europa", description),
+        jsonld=[breadcrumbs([home, (f"/{VIEWS['europe']}/", "Europa")])])
+
     # A page per referee, under the Dommere tool in the breadcrumbs.
     referee_links: list[tuple[str, str]] = []
     hub = (f"/utforsk/{EXPLORE['referees']}/", norwegian_copy(i18n_source, "explore.referees.title"))
@@ -723,6 +732,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         (sh.fixtures_path(), "Terminliste", "footer.fixtures"),
         (sh.fixtures_path("obosligaen"), "Terminliste OBOS-ligaen", "footer.fixturesObos"),
         (f"/{VIEWS['compare']}/", "Sammenlign", "tab.compare"),
+        (f"/{VIEWS['europe']}/", "Europa", "tab.europe"),
         ("/predict/", "Predict", "tab.predict"),
     ]
     paths = {path for path, _ in pending}
