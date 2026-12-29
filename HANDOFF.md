@@ -1,32 +1,18 @@
-# Handoff: the Explore views still on branches
+# Handoff: the Explore views not on the site
 
-Most of the Explore views the owner kept are on the site. Two are not, and
-three more are stored as code only. The owner decides what each one needs next.
+Most of the Explore views the owner kept are on the site. The stakes calendar
+and the league-wide head-to-head grid are planned, with no code kept: they are
+in PROJECT_STATUS.md, "Open items" (their branches were deleted on 2026-12-29).
+Three more are stored as code only, on `explore/later` (also on GitHub): the
+lift, rating river and scorelines. The owner decides what each one needs next.
 
-## The branches
+## Adding a view
 
-```
-main                    the site
-├─ explore/stakes       stakes calendar: not released, on the owner's computer only
-├─ explore/h2h          the league-wide head-to-head grid: not released, on the owner's computer only
-│                       (head to head between two clubs shipped in Compare clubs, f73c54f)
-└─ explore/later        the lift, rating river and scorelines: stored code, not wired in; also on GitHub
-```
+`explore/later` is from 2026-10-16, before the frontend was split into modules,
+so carry a stored view over by hand instead of merging the branch:
 
-Released, and their branches deleted (2026-12-25): the shared groundwork
-(`explore/base`), model accuracy (with the calibration and the scorecard), the
-luck table, the race lines (rebuilt on the round layers the season mountain
-uses) and the run-in heatmap.
-
-## Releasing a view
-
-`explore/stakes` and `explore/h2h` are one commit each on `explore/base` from
-2026-10-16, before the frontend was split into modules. They touch
-`public/app.js`, `public/i18n.js` and `public/styles.css`, whose Explore parts have
-moved since, so carry the view over by hand instead of merging the branch:
-
-1. Start a branch from `main` and read the view with
-   `git diff main...explore/<id>`.
+1. Start a branch from `main`; read a stored view with
+   `git diff main...explore/later`.
 2. Put each part where it lives now: the view in a file of its own,
    `public/app/explore-<id>.js`, loaded like the other Explore views; its id in
    `EXPLORE_ITEMS`, its thumbnail in `exploreThumb` and its route in
@@ -35,9 +21,8 @@ moved since, so carry the view over by hand instead of merging the branch:
    `tests/frontend.test.js`. docs/frontend.md describes the modules.
 3. Run the tests (AGENTS.md, "Verification") and look at the view in a browser.
 4. Merge to `main`; a push deploys. A view-only change needs no version bump.
-5. In PROJECT_STATUS.md, mark the view as released: the "Explore: which views
-   stay" section and the view's line in "Explore / Utforsk". Then delete the
-   old branch.
+5. In PROJECT_STATUS.md, mark the view as released: its open item, the "Explore:
+   which views stay" section and the view's line in "Explore / Utforsk".
 
 ## Where each view stands
 
@@ -47,8 +32,8 @@ moved since, so carry the view over by hand instead of merging the branch:
 | luck (released) | division, season, rewind | xG only from 2020 (Eliteserien) and 2023 (OBOS-ligaen); earlier seasons say so; keeping only where there is xG on target (Eliteserien) |
 | runin (released) | division, season | a finished season shows the run-in as it stood with ten rounds left |
 | races (released) | division, season | the snapshots count places only, so promotion and relegation leave out the play-offs (the note says so) |
-| stakes | division, season | decisive matches are marked only in the last ten rounds |
-| h2h | division, season | the record runs from 2015 to the end of the season shown |
+| stakes (planned) | division, season | decisive matches are marked only in the last ten rounds |
+| h2h (planned) | division, season | the record runs from 2015 to the end of the season shown |
 
 The three stored views, and what each needs before it comes back, are in
 `experiments/explore-later/README.md` on `explore/later`.

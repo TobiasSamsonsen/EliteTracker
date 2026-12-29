@@ -1290,6 +1290,16 @@ window and each run books the next on cron-job.org (`refresh_schedule.py`; docs/
       now carries `rerate` (about 26 KB), so the site and the past-seasons archive need a
       rebuild before the page can re-rate their seasons (older reports fall back to
       today's ratings, with a note).
+- [ ] Explore: **stakes calendar** (`viz=stakes`). Races down, dates across, each cell the largest swing a decisive match
+      that day carries for that race, from `report.high_stakes` (`swing`, `band_label`, `date`); below it the busiest date,
+      the biggest match and the count. Decisive matches are marked only in the last ten rounds, so a finished season shows
+      its run-in as it stood with ten left (`runInStart`). Built in October 2026, never released; branch deleted 2026-12-29
+      (`55a60d8`), to be built afresh in `public/app/`.
+- [ ] Explore: **league-wide head-to-head grid** (`viz=h2h`). Points a match for the row club in every pairing of the
+      division's clubs, from 2015 to the end of the season shown, shaded either side of 1.5; below it the most played, most
+      one-sided and most drawn pairings (at least 6 matches for the last two). The meetings are in `h2h.json` now, not
+      `careers.json`. Built in October 2026, never released; branch deleted 2026-12-29 (`1d6c824`), to be built afresh in
+      `public/app/`.
 - [ ] What-if follow-ups: a rating nudge ("what if this club were stronger"), and play-off
       chances in the browser run.
 - [x] Switch analytics from Google Analytics (and the consent banner) to a cookieless
@@ -3728,7 +3738,7 @@ about a match twice instead of up to 48 times. The other 1.1 items (a shared
 curl_cffi session for FotMob, browser headers on its requests) are not
 needed: FotMob serves plain requests from both this machine and CI.
 
-## 🔭 Explore: which views stay, and a season in each (October 2026) - most released; stakes, h2h matrix and three shelved views remain on branches
+## 🔭 Explore: which views stay, and a season in each (October 2026) - most released; stakes calendar and h2h grid planned, three shelved views on a branch
 
 The owner kept seven of the ten new views -- race lines, prediction scorecard,
 luck table, run-in heatmap, stakes calendar, head to head, match-odds
@@ -3739,8 +3749,9 @@ rating river and the scorelines are stored in `experiments/explore-later/`
 *Update (November 2026):* `races` (`93ed2cc`) and `runin` (`5b26f80`) have since
 shipped on `main` alongside `whatif` (`afb059a`), `playoff` (`7a01142`), and
 `referees` (`297a4a2`), and cross-season head-to-head shipped inside Compare Clubs
-(`f73c54f`). Only `explore/stakes`, `explore/h2h` (the league-wide matrix), and
-the three shelved views on `explore/later` remain unmerged on branches.
+(`f73c54f`). The three shelved views remain on `explore/later`. The stakes calendar
+and the league-wide head-to-head grid are planned ("Open items"); their branches,
+`explore/stakes` and `explore/h2h`, were deleted unreleased on 2026-12-29.
 
 The prediction scorecard and the match-odds calibration became one view on
 2026-10-17, **Model accuracy** (`viz=accuracy`, branch `explore/accuracy`,
@@ -4245,8 +4256,8 @@ pre-season stop.
 
 ## Explore: candidate visualisations - ideas
 
-(All ten built in October 2026; seven wait on `explore/*` branches and three
-are stored on `explore/later` -- see "Explore: which views stay".)
+(All ten built in October 2026. Most are released; 7 and 9 are planned, see "Open
+items"; three are stored on `explore/later`. See "Explore: which views stay".)
 
 Each is buildable from data the site already ships (a report per matchday,
 `careers.json`), so none needs a pipeline change unless noted. Rough order of

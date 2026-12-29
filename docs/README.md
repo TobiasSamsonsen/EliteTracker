@@ -24,7 +24,7 @@ Elsewhere in the repo:
 - `PROJECT_STATUS.md`: the version table ("Model versions") and every model
   idea ever tested, shipped or rejected, with its numbers. Read it before
   proposing a model change.
-- `HANDOFF.md`: the open Explore branches and other loose ends.
+- `HANDOFF.md`: the Explore views not on the site and other loose ends.
 - `DESIGN_PLAN.md`: the design ideas being tested one by one (from
   2026-10-23), each kept or dropped.
 
