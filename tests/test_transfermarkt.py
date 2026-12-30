@@ -36,6 +36,10 @@ def test_the_parser_reads_each_club_and_its_total():
         ("FK Nordby/Glimt", 79.18e6), ("Sørby Fotball Elite", 850e3), ("HamKam", 1.2e9), ("Ukjent IL", 2e6)]
 
 
+def test_the_parser_reads_the_units_in_either_case():
+    assert transfermarkt.parse_values(PAGE.replace("m</", "M</").replace("k</", "K</")) == transfermarkt.parse_values(PAGE)
+
+
 def test_the_join_folds_club_words_aliases_and_a_unique_containment():
     joined, unmatched = transfermarkt.join(transfermarkt.parse_values(PAGE), MATCHES)
     assert {team: entry["name"] for team, entry in joined.items()} == {"10": "Nordby/Glimt", "20": "Sørby", "30": "Hamarkameratene"}

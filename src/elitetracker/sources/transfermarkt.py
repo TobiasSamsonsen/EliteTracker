@@ -39,8 +39,8 @@ _ALIASES = {"hamkam": "hamarkameratene", "kfumkameratene": "kfum", "lyn1896": "l
 
 _ROW = re.compile(r'<tr class="(?:odd|even)">(.*?)</tr>', re.S)
 _CLUB = re.compile(r'<td class="hauptlink no-border-links"><a title="([^"]+)" href="[^"]*/verein/(\d+)/')
-_MONEY = re.compile(r"€\s*([\d.,]+)\s*(bn|m|k|Th\.)?")
-_UNITS = {"bn": 1e9, "m": 1e6, "k": 1e3, "Th.": 1e3, None: 1.0}
+_MONEY = re.compile(r"€\s*([\d.,]+)\s*(bn|m|k|Th\.)?", re.I)      # "€83.90m", since December 2026 "€83.90M"
+_UNITS = {"bn": 1e9, "m": 1e6, "k": 1e3, "th.": 1e3, None: 1.0}
 
 
 def club_key(name: str) -> str:
@@ -53,7 +53,7 @@ def club_key(name: str) -> str:
 
 def _money(text: str) -> float:
     amount, unit = text
-    return float(amount.replace(",", "")) * _UNITS[unit]
+    return float(amount.replace(",", "")) * _UNITS[unit.lower()]
 
 
 def parse_values(html: str) -> list[tuple[str, float]]:

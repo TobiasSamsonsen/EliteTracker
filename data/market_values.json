@@ -1784,162 +1784,162 @@
  "2026": {
   "8448": {
    "name": "Hamarkameratene",
-   "total": 11350000.0,
+   "total": 11250000.0,
    "league": "eliteserien"
   },
   "8478": {
    "name": "Viking",
-   "total": 56600000.0,
+   "total": 69800000.0,
    "league": "eliteserien"
   },
   "9917": {
    "name": "Molde",
-   "total": 45900000.0,
+   "total": 54650000.0,
    "league": "eliteserien"
   },
   "8422": {
    "name": "Rosenborg",
-   "total": 30750000.0,
+   "total": 49380000.0,
    "league": "eliteserien"
   },
   "8605": {
    "name": "Kristiansund",
-   "total": 14600000.0,
+   "total": 14150000.0,
    "league": "eliteserien"
   },
   "8468": {
    "name": "Brann",
-   "total": 26100000.0,
+   "total": 30800000.0,
    "league": "eliteserien"
   },
   "2305": {
    "name": "KFUM",
-   "total": 9650000.0,
+   "total": 11300000.0,
    "league": "eliteserien"
   },
   "9919": {
    "name": "Start",
-   "total": 9430000.0,
+   "total": 9630000.0,
    "league": "eliteserien"
   },
   "8007": {
    "name": "Vålerenga",
-   "total": 14530000.0,
+   "total": 14780000.0,
    "league": "eliteserien"
   },
   "8609": {
    "name": "Sandefjord",
-   "total": 15400000.0,
+   "total": 17480000.0,
    "league": "eliteserien"
   },
   "8404": {
    "name": "Aalesund",
-   "total": 13700000.0,
+   "total": 19950000.0,
    "league": "eliteserien"
   },
   "8476": {
    "name": "Lillestrøm",
-   "total": 16180000.0,
+   "total": 19680000.0,
    "league": "eliteserien"
   },
   "8608": {
    "name": "Tromsø",
-   "total": 21350000.0,
+   "total": 24800000.0,
    "league": "eliteserien"
   },
   "8417": {
    "name": "Fredrikstad",
-   "total": 14400000.0,
+   "total": 18300000.0,
    "league": "eliteserien"
   },
   "8509": {
    "name": "Sarpsborg 08",
-   "total": 17600000.0,
+   "total": 19400000.0,
    "league": "eliteserien"
   },
   "8402": {
    "name": "Bodø/Glimt",
-   "total": 79180000.0,
+   "total": 83900000.0,
    "league": "eliteserien"
   },
   "8180": {
    "name": "Strømsgodset",
-   "total": 7850000.0,
+   "total": 10150000.0,
    "league": "obosligaen"
   },
   "9918": {
    "name": "Stabæk",
-   "total": 13580000.0,
+   "total": 14280000.0,
    "league": "obosligaen"
   },
   "10224": {
    "name": "Lyn",
-   "total": 4250000.0,
+   "total": 4800000.0,
    "league": "obosligaen"
   },
   "8512": {
    "name": "FK Haugesund",
-   "total": 13000000.0,
+   "total": 14050000.0,
    "league": "obosligaen"
   },
   "7988": {
    "name": "Odds Ballklubb",
-   "total": 9630000.0,
+   "total": 7680000.0,
    "league": "obosligaen"
   },
   "8616": {
    "name": "Sogndal",
-   "total": 4530000.0,
+   "total": 4130000.0,
    "league": "obosligaen"
   },
   "10021": {
    "name": "Åsane",
-   "total": 3780000.0,
+   "total": 2750000.0,
    "league": "obosligaen"
   },
   "8405": {
    "name": "Moss",
-   "total": 4630000.0,
+   "total": 4470000.0,
    "league": "obosligaen"
   },
   "8179": {
    "name": "Kongsvinger",
-   "total": 7030000.0,
+   "total": 8050000.000000001,
    "league": "obosligaen"
   },
   "8531": {
    "name": "Bryne",
-   "total": 5630000.0,
+   "total": 5730000.0,
    "league": "obosligaen"
   },
   "7937": {
    "name": "Hødd",
-   "total": 4250000.0,
+   "total": 3350000.0,
    "league": "obosligaen"
   },
   "8133": {
    "name": "Sandnes Ulf",
-   "total": 3500000.0,
+   "total": 3680000.0,
    "league": "obosligaen"
   },
   "4249": {
    "name": "Strømmen",
-   "total": 1930000.0,
+   "total": 2650000.0,
    "league": "obosligaen"
   },
   "4722": {
    "name": "Egersund",
-   "total": 5050000.0,
+   "total": 5800000.0,
    "league": "obosligaen"
   },
   "6563": {
    "name": "Ranheim",
-   "total": 4950000.0,
+   "total": 6350000.0,
    "league": "obosligaen"
   },
   "9812": {
    "name": "Raufoss",
-   "total": 2630000.0,
+   "total": 2230000.0,
    "league": "obosligaen"
   }
  }
