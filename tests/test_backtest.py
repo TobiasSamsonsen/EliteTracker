@@ -1,5 +1,6 @@
 """Tests for the walk-forward backtest harness and the shared season replay."""
 
+import json
 import math
 
 import pytest
@@ -234,6 +235,14 @@ def test_calibration_payload_restricts_to_xg_matches_and_falls_back(monkeypatch)
     assert "base_rate_log_loss" in payload["scores"]["all"]
     assert sum(b["n"] for b in payload["reliability"]["all"]) == 6
     assert abs(sum(row["observed"] for row in payload["scorelines"]) - 1.0) < 1e-4
+
+    # The file is public: nothing about the bookmakers in it, also where closing odds are known.
+    monkeypatch.setattr(research, "BETTING_FROM", 2020)
+    monkeypatch.setattr(benchmark, "load_prices", lambda: {"m20": (2.0, 3.5, 4.0)})
+    priced = research.calibration_payload(score_from=2019)
+    assert priced["against_elo"]["model"]["n"] == priced["against_elo"]["elo"]["n"] == 1
+    text = json.dumps(priced)
+    assert not [word for word in ("market", "priced", "kelly", "norsk_tipping", "track_record", "bankroll") if word in text]
 
     # When no xG shots are available, falls back to all scored matches cleanly.
     monkeypatch.setattr(research, "shot_table", lambda root=None: {})

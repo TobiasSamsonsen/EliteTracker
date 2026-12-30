@@ -107,7 +107,8 @@ working tree before these rules existed; as one release it is one number.
 own `src` (a git worktree of the commit above) on today's data, walk-forward,
 and scores all of them on the same 4,800 matches 2016-2025 (both divisions);
 the result is `data/model_versions.json`, which `calibration_payload` passes
-to the model accuracy view (rerun it after each release: `predict` once per
+to the model accuracy view without its closing-odds figures
+(rerun it after each release: `predict` once per
 version, then `combine`). v1 is seeded each season from the season before's
 table, v2-v6 run the careers (the production path), v7-v12 the Elo/goals blend
 the way each version's `research.cmd_run` scored it, v13 on `shipped_cards`.

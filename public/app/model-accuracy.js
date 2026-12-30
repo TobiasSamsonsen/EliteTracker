@@ -476,26 +476,26 @@ async function renderCalibration(report, body) {
   wrap.appendChild(panels);
   wrap.appendChild(el('p', 'explore-note calibration__note', t('calib.note', { n: CALIBRATION_MIN_N, dropped: num(dropped) })));
 
-  if (data.market) {
+  if (data.against_elo) {
     const tableWrap = el('div', 'calibration__table-wrap');
     const table = el('table', 'calibration__table');
-    const hasBase = data.market.base_rate_log_loss != null;
+    const hasBase = data.against_elo.model.base_rate_log_loss != null;
     const head = el('tr');
     const cols = ['', ...(hasBase ? [t('calib.skill')] : []), t('calib.ll'), t('calib.brier'), t('calib.rps')];
     for (const label of cols) head.appendChild(el('th', '', label));
     table.appendChild(head);
     for (const [key, labelKey] of [['model', 'calib.model'], ['elo', 'calib.elo']]) {
-      const row = data.market[key];
+      const row = data.against_elo[key];
       if (!row) continue;
       const tr = el('tr', key === 'model' ? 'calibration__ours' : '');
       tr.appendChild(el('th', '', t(labelKey)));
       if (hasBase) {
-        tr.appendChild(el('td', '', `${num(versionSkill(row.log_loss, data.market.base_rate_log_loss), 1)}${percentSign()}`));
+        tr.appendChild(el('td', '', `${num(versionSkill(row.log_loss, data.against_elo.model.base_rate_log_loss), 1)}${percentSign()}`));
       }
       for (const metric of ['log_loss', 'brier', 'rps']) tr.appendChild(el('td', '', num(row[metric], 4)));
       table.appendChild(tr);
     }
-    const caption = el('caption', '', t('calib.tableCaption', { n: num(data.market.model.n), from: data.market.first_season }));
+    const caption = el('caption', '', t('calib.tableCaption', { n: num(data.against_elo.model.n), from: data.against_elo.first_season }));
     table.prepend(caption);
     tableWrap.appendChild(table);
     tableWrap.appendChild(el('p', 'explore-note calibration__glossary', t('calib.glossary')));
@@ -749,13 +749,13 @@ function modelSpecGroup(title, rows) {
 function renderModelKpis(container, data) {
   if (!container) return;
   const items = [];
-  const market = data?.market;
-  if (market?.model && market?.base_rate_log_loss) {
-    const modelSkill = versionSkill(market.model.log_loss, market.base_rate_log_loss);
+  const ours = data?.against_elo?.model;
+  if (ours?.base_rate_log_loss) {
+    const modelSkill = versionSkill(ours.log_loss, ours.base_rate_log_loss);
     items.push({
       value: `${num(modelSkill, 1)}${percentSign()}`,
       label: t('model.kpi.skill'),
-      sub: t('model.kpi.skillSub', { n: num(market.model.n) }),
+      sub: t('model.kpi.skillSub', { n: num(ours.n) }),
     });
   }
   if (data?.scores?.all) {
