@@ -1071,7 +1071,9 @@ function render() {
     section.hidden = !views.includes(state.activeView);
   }
 
-  document.documentElement.dataset.static = state.activeView === 'page' ? 'on' : 'off';
+  // Europe has a file of its own to wait for: what the page arrived with stays up until it is drawn (renderEurope).
+  const arrived = document.documentElement.dataset;
+  arrived.static = state.activeView === 'page' || (state.activeView === 'europe' && arrived.static === 'on') ? 'on' : 'off';
 
   renderToolLinks(report);
 
@@ -2297,7 +2299,7 @@ async function boot() {
     const recent = ['overview', 'table', 'matches', 'match'].includes(OPENING_VIEW) ? loadCareers('careers-recent').catch(() => null) : null;
     if (/^(team|compare)$/.test(OPENING_VIEW)) reportLoad.then(() => loadCareers(), () => {});
     // The overview's card for the clubs in Europe can stand at the top: in with the rest, it moves nothing. A second at most.
-    const europe = OPENING_VIEW === 'overview' ? Promise.race([fetchEurope(), new Promise((done) => { setTimeout(done, 1000); })]) : null;
+    const europe = /^(overview|team)$/.test(OPENING_VIEW) ? Promise.race([fetchEurope(), new Promise((done) => { setTimeout(done, 1000); })]) : null;
     const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode, europe]);
     if (ratings) state.careers = applyShortNamesToCareers(ratings);
 

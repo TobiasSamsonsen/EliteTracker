@@ -336,6 +336,36 @@ def test_the_fixture_list_moves_on_to_the_next_season_and_links_only_to_pages_th
             assert (site / href.strip("/") / "index.html").exists(), (path, href)
 
 
+def test_the_europe_page_arrives_with_the_clubs_their_matches_and_the_tables(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    for name in ("no-tools.js", "en.js", "en-tools.js"):
+        (site / "i18n" / name).write_text((ROOT / "public" / "i18n" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (data / "report.json").write_text(json.dumps(_season(2026, [_match("a", "2026-05-09", 1, home_goals=0, away_goals=2)])), encoding="utf-8")
+    club = {"id": "viking", "name": "Viking", "comp": "cl", "place": 24, "points": 7, "played": 6, "of": 8, "by": 0, "now": "league", "stage": None}
+    gone = club | {"id": "brann", "name": "Brann", "comp": "ecl", "place": 16, "points": 10, "now": "draw", "stage": "playoff", "meets": ["Ajax", "AGF"]}
+    match = {"comp": "cl", "time": "21:00", "home": "Viking", "home_id": "viking", "away_id": None, "crest": "europe/x"}
+    (data / "europe.json").write_text(json.dumps({"season": 2026, "clubs": [club, gone], "matches": [
+        match | {"date": "2026-12-08", "away": "Feyenoord", "home_goals": 3, "away_goals": 2, "id": "f"},
+        match | {"date": "2027-01-20", "away": "PSV Eindhoven", "home_goals": None, "away_goals": None, "id": "p"}]}), encoding="utf-8")
+    clubs = [{"name": f"Klubb {n}", "id": None, "crest": "europe/x"} for n in range(1, 37)]
+    clubs[23] = {"name": "Viking", "id": "viking"}
+    table = [{"place": n, "played": 6, "won": 2, "drawn": 1, "lost": 3, "gf": 8, "ga": 10, "points": 7} for n in range(1, 37)]
+    (data / "europe-cl.json").write_text(json.dumps({"comp": "cl", "clubs": clubs, "table": table, "matches": [{"date": "2026-12-09", "score": [1, 0]}]}), encoding="utf-8")
+
+    pages.build_pages(site, data)
+
+    page = (site / "europa" / "index.html").read_text(encoding="utf-8")
+    block = re.search(r'<article class="static".*?</article>', page, re.DOTALL)[0]
+    assert "Viking i Champions League og Brann i Conference League 2026/27" in page.split("</head>")[0]
+    assert "Champions League: over terskelen på målforskjell" in block
+    assert "Conference League: playoff mot Ajax eller AGF" in block
+    assert "3–2" in block and "PSV Eindhoven" in block and "Onsdag 20. januar" in block
+    assert block.count("static-table__zone") == 3 and "Klubb 36" in block and "−2" in block
+    assert 'href="/klubb/viking/"' in block and 'href="/klubb/brann/"' not in block   # Brann has no page in this build
+    assert "?comp=" not in block                                                      # those addresses are this page again
+    assert "<loc>https://elitetracker.no/europa/</loc><lastmod>2026-12-09</lastmod>" in (site / "sitemap.xml").read_text(encoding="utf-8")
+
+
 def test_the_own_pages_paths_are_ones_the_app_knows():
     pattern = re.search(r"if \(/(.+?)/\.test\(pathname\)\) return \{ view: 'page' \};", APP)[1].replace("\\/", "/")
     from elitetracker import static_html as sh

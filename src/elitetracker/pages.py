@@ -45,6 +45,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from elitetracker import static_html as sh
+from elitetracker.europe_view import COMPS
 from elitetracker.model.excitement import CROWDS_PATH
 from elitetracker.public_ids import match_public_id
 from elitetracker.share_cards import ShareCards
@@ -87,6 +88,27 @@ def norwegian_copy(i18n_source: str, key: str) -> str:
         raise KeyError(key)
     text = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), found[1])
     return text.replace("\\'", "'")
+
+
+def _europe_page(site_dir: Path, data_dir: Path) -> dict[str, Any] | None:
+    """/europa/'s own words and figures (`static_html.europe_page`), said with the app's words; None before the season's files exist."""
+    path = data_dir / "europe.json"
+    if not path.exists():
+        return None
+    europe = json.loads(path.read_text(encoding="utf-8"))
+    if not europe["clubs"]:
+        return None
+    lists = {lang: "\n".join(file.read_text(encoding="utf-8") for name in (f"{lang}.js", f"{lang}-tools.js") if (file := site_dir / "i18n" / name).exists())
+             for lang in ("no", "en")}
+
+    def words(key: str, **values: Any) -> tuple[str, str]:
+        no, en = (norwegian_copy(lists[lang], key) for lang in ("no", "en"))
+        for name, value in values.items():
+            no, en = no.replace(f"{{{name}}}", str(value)), en.replace(f"{{{name}}}", str(value))
+        return no, en
+
+    comps = [json.loads(file.read_text(encoding="utf-8")) for comp in COMPS if (file := data_dir / f"europe-{comp}.json").exists()]
+    return sh.europe_page(europe, comps, words)
 
 
 def _number(value: float, digits: int = 0) -> str:
@@ -699,10 +721,10 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
 
     description = ("Champions League, Europaligaen og Conference League med de norske klubbene: tabellen i ligafasen, "
                    "kampene og veien videre til finalen.")
+    europe = {"description": description, "block": sh.article("Norske klubber i Europa", description)} | (_europe_page(site_dir, data_dir) or {})
     put(f"/{VIEWS['europe']}/", card={"kind": "page", "title": "Norske klubber i Europa",
                                         "line": "Ligafasen, sluttspillet og veien til finalen"},
-        title="Norske klubber i Europa: tabell, kamper og sluttspill — EliteTracker", description=description,
-        route={"view": "europe"}, block=sh.article("Norske klubber i Europa", description),
+        title="Norske klubber i Europa: tabell, kamper og sluttspill — EliteTracker", route={"view": "europe"}, **europe,
         jsonld=[breadcrumbs([home, (f"/{VIEWS['europe']}/", "Europa")])])
 
     # A page per referee, under the Dommere tool in the breadcrumbs.

@@ -235,7 +235,8 @@ written by the `build_site` run:
   All git-ignored; CI writes them. A match older than that has no file, and the
   `/kamp/**` rewrite in `firebase.json` gives it the app. The fixture lists move on
   to the next season once this one has no matches left. A played round shows the odds
-  as they stood the evening before, read from the rewound reports.
+  as they stood the evening before, read from the rewound reports. `/europa/` has the Norwegian clubs, their matches and
+  each competition's table from `europe.json` and `europe-<comp>.json`, which are therefore written before the pages.
 - the pictures in `public/og/` (`share_cards.py`), one per route page, about
   50 KB each: 800 pictures and 720 match pages take some five seconds. A
   picture's address carries its content's hash, so a chat fetches a changed

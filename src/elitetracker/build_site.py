@@ -523,8 +523,18 @@ def build_site(
     if outdated("referees.json", referees_stamp(root, season_regression=season_regression)):
         write_payload(out_dir / "referees.json", referees_payload(root), root)
 
+    europe = europe_payload(root.parent / EUROPE_PATH.name)
+    if europe is not None:
+        write_payload(out_dir / "europe.json", europe, root)
+    for comp in COMPS:                          # one competition's page each
+        page = competition_payload(comp, root.parent)
+        if page is not None:
+            write_payload(out_dir / f"europe-{comp}.json", page, root)
+            for match_id, match in match_payloads(page, root.parent).items():
+                write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
+
     # The slow ones side by side, the longest first; meanwhile this process writes the
-    # small files none of them reads. (The route pages read referees.json, above.)
+    # small files none of them reads. (The route pages read referees.json and Europe's files, above.)
     tasks = [name for name, stamp in (
         ("exciting-matches.json", exciting_matches_stamp(root, season_regression=season_regression, reports_dir=out_dir)),
         ("performance.json", careers_digest),
@@ -552,16 +562,6 @@ def build_site(
                 payload = builder(season, root)
                 if payload is not None:
                     write_payload(out_dir / f"{prefix}-{season}.json", payload, root)
-
-        europe = europe_payload(root.parent / EUROPE_PATH.name)
-        if europe is not None:
-            write_payload(out_dir / "europe.json", europe, root)
-        for comp in COMPS:                          # one competition's page each
-            page = competition_payload(comp, root.parent)
-            if page is not None:
-                write_payload(out_dir / f"europe-{comp}.json", page, root)
-                for match_id, match in match_payloads(page, root.parent).items():
-                    write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
 
         # The compact per-season timelines the animation and the mountain read.
         # Built from the report files on disk, for the seasons just rebuilt and for

@@ -18,7 +18,7 @@ import html
 import re
 import unicodedata
 from datetime import date as Date
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 # The names people use; app.js applies the same table to every payload.
 SHORT_NAMES = {
@@ -146,8 +146,8 @@ def in_order(matches: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def match_list(matches: Iterable[dict[str, Any]], season: int, *, eve: dict[str, tuple] | None = None,
-               newest_first: bool = False, rounds: str | None = None) -> str:
-    """Matches under their dates. `rounds` (a division) names each date's round, with a link to it."""
+               newest_first: bool = False, rounds: str | None = None, row: Callable[[dict[str, Any]], str] | None = None) -> str:
+    """Matches under their dates. `rounds` (a division) names each date's round, with a link to it; `row` draws a match its own way."""
     ordered = in_order(matches)
     if newest_first:
         ordered.reverse()
@@ -163,7 +163,7 @@ def match_list(matches: Iterable[dict[str, Any]], season: int, *, eve: dict[str,
             tag = link(round_path(rounds, season, number), f"Runde {number}", f"Round {number}") if rounds and number else ""
             out.append(f'<h3 class="static-date">{name}{tag}</h3><ul class="static-matches">')
             last = match["date"]
-        out.append(match_row(match, season, eve))
+        out.append(row(match) if row else match_row(match, season, eve))
     return "".join(out) + ("</ul>" if last else "")
 
 
@@ -470,3 +470,98 @@ def match_block(match: dict[str, Any], body: dict[str, Any], heading: str, lead:
         parts.append(f'<p class="static-links">{link(round_path(slug, season, n), f"Hele runde {n}", f"All of round {n}")}'
                      f'{link(fixtures_path(slug), "Terminliste", "Fixtures")}</p>')
     return article(heading, lead, *parts)
+
+
+# ---------- Europe -------------------------------------------------------------
+
+Words = Callable[..., tuple[str, str]]   # the app's own words for a key: (Norwegian, English)
+EUROPE_ZONES = ((1, "direct"), (9, "playoff"), (25, "out"))   # a zone and the place it starts at
+
+
+def _zone(place: int) -> str:
+    return next(name for first, name in reversed(EUROPE_ZONES) if place >= first)
+
+
+def europe_status(club: dict[str, Any], words: Words) -> tuple[str, str]:
+    """What a Norwegian club waits for, in a few words: `europeStatus` in overview.js."""
+    if club["now"] == "league":
+        side = "over" if club["place"] <= 24 else "under"
+        return words(f"europe.{side}" if club["by"] else f"europe.{side}Goals", n=club["by"])
+    if club.get("meets"):
+        return words("europe.meets", a=club["meets"][0], b=club["meets"][1])
+    stage = words(f"europe.in.{club['stage']}") if club.get("stage") else ("", "")
+    both = words(f"europe.now.{club['now']}", stage="{stage}")
+    return both[0].replace("{stage}", stage[0]), both[1].replace("{stage}", stage[1])
+
+
+def _europe_row(match: dict[str, Any], words: Words) -> str:
+    """One match of a Norwegian club. No link: a European match has no address of its own to a crawler (they all lead to /europa/)."""
+    side = lambda key: f'{crest(match.get(f"{key}_id") or match.get("crest"))}<b>{esc(short_name(match[key]))}</b>'  # noqa: E731
+    middle = f"{match['home_goals']}–{match['away_goals']}" if played(match) else esc(match.get("time") or "–")
+    comp = bi(*words(f"europe.{match['comp']}"))
+    return (f'<li><div class="static-match"><span class="static-match__side static-match__side--home">{side("home")}</span>'
+            f'<span class="static-match__mid{"" if played(match) else " static-match__mid--time"}">{middle}</span>'
+            f'<span class="static-match__side">{side("away")}</span>'
+            f'<span class="static-match__comp">{comp}</span></div></li>')
+
+
+def _europe_head(*names: tuple[str, str]) -> str:
+    return "<thead><tr>" + "".join(f'<th scope="col">{bi(no, en)}</th>' for no, en in names) + "</tr></thead>"
+
+
+def _europe_clubs(clubs: list[dict[str, Any]], words: Words) -> str:
+    """The Norwegian clubs: place, competition, what they wait for and their points."""
+    rows = ""
+    for club in clubs:
+        (comp_no, comp_en), (no, en) = words(f"europe.{club['comp']}"), europe_status(club, words)
+        rows += (f'<tr data-comp="{esc(club["comp"])}"><td class="static-zone--{_zone(club["place"])}">{club["place"]}</td>'
+                 f'<th scope="row"><a href="/klubb/{club_slug(short_name(club["name"]))}/">{crest(club["id"])}{esc(short_name(club["name"]))}</a>'
+                 f'<small>{bi(f"{comp_no}: {no[:1].lower()}{no[1:]}", f"{comp_en}: {en[:1].lower()}{en[1:]}")}</small></th>'
+                 f'<td>{club["played"]}</td><td><b>{club["points"]}</b></td></tr>')
+    return f'<table class="static-table">{_europe_head(("#", "#"), ("Lag", "Team"), ("K", "P"), ("P", "Pts"))}<tbody>{rows}</tbody></table>' if rows else ""
+
+
+def _europe_table(page: dict[str, Any], words: Words) -> str:
+    """A competition's league phase, its three zones each under its name; the Norwegian clubs are links."""
+    out = []
+    for row, club in zip(page["table"], page["clubs"]):
+        place, name = row["place"], short_name(club["name"])
+        if zone := dict(EUROPE_ZONES).get(place):
+            out.append(f'<tr class="static-table__zone"><th colspan="5" scope="colgroup">{bi(*words(f"europe.zone.{zone}"))}</th></tr>')
+        label = f'{crest(club.get("id") or club.get("crest"))}{esc(name)}'
+        label = f'<a href="/klubb/{club_slug(name)}/">{label}</a>' if club.get("id") else f"<span>{label}</span>"
+        gd = f'{row["gf"] - row["ga"]:+d}'.replace("-", "−")
+        out.append(f'<tr{" class=" + chr(34) + "is-here" + chr(34) if club.get("id") else ""}><td class="static-zone--{_zone(place)}">{place}</td>'
+                   f'<th scope="row">{label}</th><td>{row["played"]}</td><td>{"0" if gd == "+0" else gd}</td><td><b>{row["points"]}</b></td></tr>')
+    head = _europe_head(("#", "#"), ("Lag", "Team"), ("K", "P"), ("MF", "GD"), ("P", "Pts"))
+    return f'<table class="static-table" data-comp="{esc(page["comp"])}">{head}<tbody>{"".join(out)}</tbody></table>'
+
+
+def _listed(names: list[str], word: str) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {word} {names[-1]}"
+
+
+def europe_page(europe: dict[str, Any], comps: list[dict[str, Any]], words: Words) -> dict[str, Any]:
+    """Description, block and date of /europa/: the Norwegian clubs, their matches and each competition's table."""
+    season = f"{europe['season']}/{(europe['season'] + 1) % 100:02d}"
+    clubs = europe["clubs"]
+    who_no, who_en = [], []                            # "Viking og Bodø/Glimt i Champions League", one a competition
+    for comp in dict.fromkeys(club["comp"] for club in clubs):
+        names = [short_name(club["name"]) for club in clubs if club["comp"] == comp]
+        no, en = words(f"europe.{comp}")
+        who_no.append(f"{_listed(names, 'og')} i {no}")
+        who_en.append(f"{_listed(names, 'and')} in the {en}")
+    lead = f"{_listed(who_no, 'og')} {season}: tabellene, kampene og veien til finalen."
+    lead_en = f"{_listed(who_en, 'and')} {season}: the tables, the matches and the road to the final."
+    matches = [m | {"match_id": m.get("id") or f"{m['date']}-{m['home']}"} for m in europe["matches"]]
+    own = lambda ms, **how: match_list(ms, europe["season"], row=lambda m: _europe_row(m, words), **how)  # noqa: E731
+    done = in_order(m for m in matches if played(m))
+    parts = [card("De norske klubbene", "The Norwegian clubs", _europe_clubs(clubs, words)),
+             card("Neste kamper", "Next matches", own(m for m in matches if not played(m))),
+             card("Siste kamper", "Latest matches", own(done[-8:], newest_first=True))]
+    for page in comps:
+        no, en = words(f"europe.{page['comp']}")
+        parts.append(card(f"{no} {season}: tabell", f"{en} {season}: table", _europe_table(page, words)))
+    dates = [m["date"] for m in done] + [m["date"] for page in comps for m in page["matches"] if m.get("score")]
+    return {"description": lead, "lastmod": max(dates, default=None),
+            "block": article(f"Norske klubber i Europa {season}", lead, *parts, heading_en=f"Norwegian clubs in Europe {season}", lead_en=lead_en)}

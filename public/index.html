@@ -113,8 +113,14 @@
     /* The season's ratings, which these views draw with (boot in app.js). */
     if (/^(overview|table|matches|match)$/.test(key)) document.head.appendChild(Object.assign(document.createElement('link'),
       { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/careers-recent.json' }));
-    /* The Norwegian clubs in Europe stand high on the overview between seasons: in before it is drawn, nothing moves. */
-    if (key === 'overview') document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/europe.json' }));
+    /* The Norwegian clubs in Europe stand high on the overview between seasons, and on their own pages: in before it is drawn, nothing moves. */
+    /* The Europe page arrives with its table (static_html.py): with the competition in too, the view takes over without a skeleton between. */
+    var fav = null;
+    try { fav = localStorage.getItem('elitetracker-favorite-club'); } catch (e) {}
+    var comp = /^(cl|el|ecl)$/.test(q.get('comp')) ? q.get('comp') : fav ? '' : 'cl';   /* a reader's own club picks its own */
+    (/^(overview|team)$/.test(key) ? ['europe'] : key === 'europe' ? ['europe'].concat(comp ? 'europe-' + comp : []) : []).forEach(function (name) {
+      document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/' + name + '.json' }));
+    });
     return key;
   })();
 </script>
@@ -269,7 +275,7 @@
       var route = {}, q = new URLSearchParams(location.search), meta = document.querySelector('meta[name="et-route"]'), en = false;
       try { route = JSON.parse((meta || {}).content || '{}'); en = localStorage.getItem('lang') === 'en'; } catch (e) {}
       var other = en || (!meta && location.pathname !== '/')
-        || ['view', 'team', 'viz', 'ref', 'match', 'season', 'asof', 'league', 'join'].some(function (key) { return q.has(key); });
+        || ['view', 'team', 'viz', 'ref', 'match', 'season', 'asof', 'league', 'join', 'comp', 'tab'].some(function (key) { return q.has(key); });
       document.documentElement.dataset.static = other && route.view !== 'page' ? 'off' : 'on';
     })();
   </script>

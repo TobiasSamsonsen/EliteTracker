@@ -3,7 +3,8 @@
    render); on a fixture list or a round they are the page. */
 
 html[data-static="off"] .static,
-.static:empty { display: none; }
+.static:empty,
+html[data-static="on"] body[data-view="europe"] #content { display: none; }   /* Europe is drawn once its file is in: until then the block stays up */
 /* The loading line gives way to a block with something in it, but not a failure's message. */
 html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty)) { display: none; }
 
@@ -59,12 +60,13 @@ html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty
   margin-inline: -0.5rem;
   border-radius: var(--radius-sm);
 }
-.static-match:hover { background: var(--panel-sunk); }
+a.static-match:hover { background: var(--panel-sunk); }
 .static-match__side { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .static-match__side b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .static-match__side--home { flex-direction: row-reverse; text-align: right; }
 .static-match__mid { text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .static-match__mid--time { font-weight: 500; color: var(--ink-muted); }
+.static-match__comp { font-size: 0.8125rem; color: var(--ink-muted); text-align: right; }
 .static img { flex: none; width: 1.25rem; height: 1.25rem; object-fit: contain; }
 
 /* The chance of a home win, a draw and an away win; after the match the two that did not happen are faded. */
@@ -84,11 +86,19 @@ html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty
 .static-table tbody th a:hover { text-decoration: underline; }
 .static-table tr:last-child > * { border-bottom: 0; }
 .static-table .is-here > * { background: var(--panel-sunk); }
+.static-table tbody th > span { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; }
+.static-table small { display: block; color: var(--ink-muted); font-size: 0.8125rem; }
+.static-table__zone > th:first-child { width: auto; padding: 0.75rem 0.5rem 0.375rem; border-bottom-color: var(--ink-faint); font-size: 0.8125rem; font-weight: 700; }
 .static-tone--champion { box-shadow: inset 3px 0 0 var(--band-champion); }
 .static-tone--top { box-shadow: inset 3px 0 0 var(--outcome-good); }
 .static-tone--europe { box-shadow: inset 3px 0 0 var(--edge-ecl); }
 .static-tone--playoff { box-shadow: inset 3px 0 0 var(--band-relegation-playoff); }
 .static-tone--relegation { box-shadow: inset 3px 0 0 var(--outcome-bad); }
+/* Europe's zones in the competition's own colour, as in its view (europe.css). */
+.static-zone--direct { box-shadow: inset 3px 0 0 var(--comp, var(--edge-cl)); }
+.static-zone--playoff { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--comp, var(--edge-cl)) 38%, var(--panel)); }
+.static [data-comp="el"] { --comp: var(--edge-el); }
+.static [data-comp="ecl"] { --comp: var(--edge-ecl); }
 
 .static-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-3); margin: 0; }
 .static-facts > div { padding: var(--space-3) var(--space-4); background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
@@ -119,7 +129,7 @@ html:not([data-static="off"]) .status:not([data-error]):has(+ .static:not(:empty
   .static > h1 { font-size: 1.5rem; }
   .static-card { padding: var(--space-3); }
   .static-match { grid-template-columns: minmax(0, 1fr) 3rem minmax(0, 1fr); row-gap: 0.375rem; padding-block: 0.625rem; }
-  .static-match .static-odds { grid-column: 1 / -1; }
+  .static-match :is(.static-odds, .static-match__comp) { grid-column: 1 / -1; text-align: center; }
   .static-odds__bar { height: 1rem; }
   .static-facts { grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   .static-facts > div { padding: var(--space-3); }

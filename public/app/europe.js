@@ -1153,9 +1153,13 @@ function renderEurope() {
   show(switcher, before || europeSkeleton());
   fetchEuropeComp(comp).then((data) => {
     if (state.activeView !== 'europe' || state.europeMatch || europeComp() !== comp) return;
+    document.documentElement.dataset.static = 'off';
     show(switcher, europePage(data));
     europeDrawn = { key: europeKey(), file: europeFiles.get(comp) };
-  }, () => root.replaceChildren(switcher, europeMissing()));
+  }, () => {
+    document.documentElement.dataset.static = 'off';
+    show(switcher, europeMissing());
+  });
 }
 
 function europePage(data) {
