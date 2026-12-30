@@ -2413,7 +2413,7 @@ section[data-section="model"] > .panel.model-card > .panel__head {
 
 .model-kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
   padding: 0;
   border-bottom: 0;
@@ -2553,8 +2553,6 @@ section[data-section="model"] > .panel.model-card > .panel__head {
 }
 
 @media (max-width: 1000px) {
-  .model-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .model-kpis:empty { min-height: 226px; }
   .model-flow .steps, .model-spec { grid-template-columns: 1fr; }
 }
 

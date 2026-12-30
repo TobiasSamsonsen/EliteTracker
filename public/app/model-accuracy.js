@@ -11,10 +11,9 @@ function accuracyLeague() {
 
 let accuracyLanded = false;
 
-/* How accurate the model is, under the model card, in four parts: how every
+/* How accurate the model is, under the model card, in three parts: how every
    model version's odds compare on the xG seasons; match by match, its odds
-   against what happened (both divisions, xG seasons); against the
-   bookmakers, season by season (Eliteserien); and before the season,
+   against what happened (both divisions, xG seasons); and before the season,
    the table it called against the one that came (one division, xG seasons). */
 async function renderAccuracy(report, body) {
   body.replaceChildren();
@@ -36,8 +35,7 @@ async function renderAccuracy(report, body) {
   // Newest view of the model first: the versions, then match by match, then the table.
   const versionsSec = part('versions', '01', 'accuracy-versions');
   const matchesSec = part('matches', '02', 'accuracy-matches');
-  const recordSec = part('record', '03', 'accuracy-record');
-  const tableSec = part('table', '04', 'accuracy-table');
+  const tableSec = part('table', '03', 'accuracy-table');
   const divisions = el('div', 'accuracy__divisions');
   divisions.setAttribute('role', 'group');
   divisions.setAttribute('aria-label', t('accuracy.division'));
@@ -62,11 +60,7 @@ async function renderAccuracy(report, body) {
     (data) => { if (state.activeView === 'model') renderVersionHistory(report, versionsSec.content, data); },
     () => renderVersionHistory(report, versionsSec.content, null),
   );
-  const record = loadCalibration().then((data) => data.track_record, () => null).then((found) => {
-    if (found) renderRecord(found, recordSec.content);
-    else recordSec.content.replaceChildren(el('p', 'explore-empty', t('calib.empty')));
-  });
-  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions, record]);
+  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions]);
   // A link to one part (the model page's, search's) lands once the parts above it have their height.
   if (!accuracyLanded && window.location.hash.startsWith('#accuracy-')) document.querySelector(window.location.hash)?.scrollIntoView();
   accuracyLanded = true;
@@ -341,8 +335,7 @@ async function renderScorecard(report, body) {
 /* Match by match: the calibration of the odds. */
 
 /* Written by build_site from a walk-forward backtest (research.calibration_payload):
-   the shipped odds for every match since 2016 against what happened, and
-   against the bookmakers' closing line on the matches it prices. */
+   the shipped odds for every match since 2016 against what happened. */
 let calibrationData = null;
 function loadCalibration() {
   calibrationData = calibrationData || fetch('/data/calibration.json')
@@ -491,14 +484,10 @@ async function renderCalibration(report, body) {
     const cols = ['', ...(hasBase ? [t('calib.skill')] : []), t('calib.ll'), t('calib.brier'), t('calib.rps')];
     for (const label of cols) head.appendChild(el('th', '', label));
     table.appendChild(head);
-    for (const [key, labelKey] of [['model', 'calib.model'], ['elo', 'calib.elo'], ['proportional', 'calib.proportional'], ['power', 'calib.power'], ['shin', 'calib.shin']]) {
+    for (const [key, labelKey] of [['model', 'calib.model'], ['elo', 'calib.elo']]) {
       const row = data.market[key];
       if (!row) continue;
-      const cls = [
-        key === 'model' ? 'calibration__ours' : '',
-        key === 'proportional' ? 'calibration__market-start' : '',
-      ].filter(Boolean).join(' ');
-      const tr = el('tr', cls);
+      const tr = el('tr', key === 'model' ? 'calibration__ours' : '');
       tr.appendChild(el('th', '', t(labelKey)));
       if (hasBase) {
         tr.appendChild(el('td', '', `${num(versionSkill(row.log_loss, data.market.base_rate_log_loss), 1)}${percentSign()}`));
@@ -513,13 +502,6 @@ async function renderCalibration(report, body) {
     wrap.appendChild(tableWrap);
   }
   wrap.appendChild(exploreFacts(calibrationFacts(data)));
-  const staking = calibrationStakingFacts(data);
-  if (staking.length) {
-    const box = exploreFacts(staking);
-    box.classList.add('calibration__staking');
-    box.querySelector('.explore-facts__title').textContent = t('calib.stakingTitle');
-    wrap.appendChild(box);
-  }
 }
 
 function calibrationFacts(data) {
@@ -541,124 +523,7 @@ function calibrationFacts(data) {
       text: t('calib.fact.favouritesText', { n: num(favourites.n) }),
     });
   }
-  const market = data.market;
-  if (market && market.power) {
-    facts.push({
-      value: signed(market.model.log_loss - market.power.log_loss, 3),
-      label: t('calib.fact.market'),
-      text: t('calib.fact.marketText', { n: num(market.model.n), from: market.first_season, t: num(market.power.paired_t, 1) }),
-    });
-  }
   return facts;
-}
-
-function calibrationStakingFacts(data) {
-  const facts = [];
-  const signedPct = (value) => `${signed(value * 100, 1)}${percentSign()}`;
-  // A bankroll can end above where it started: pct() stops at 100 %.
-  const bankroll = (value) => `${num(value * 100, 0)}${percentSign()}`;
-  // The smallest edge backed (6 % from December 2026; 3 % in older files).
-  const minEdge = (block) => pct(block.min_edge ?? 0.03, 0);
-  // What one unit on each bet returned, small edges (up to 15 %) against the bigger ones.
-  const bands = (block) => (block.bands
-    ? t('calib.fact.kellyBands', {
-      min: Math.round((block.min_edge ?? 0.03) * 100), small: signedPct(block.bands.small.flat_roi), large: signedPct(block.bands.large.flat_roi),
-    })
-    : '');
-  if (data.kelly && data.kelly.bets) {
-    // The bankroll, not the return per stake: Kelly staking can earn on what
-    // was staked and still lose the pot.
-    const kelly = data.kelly;
-    facts.push({
-      value: `${signed((kelly.bankroll - 1) * 100, 0)}${percentSign()}`,
-      label: t('calib.fact.kelly'),
-      text: t('calib.fact.kellyText', {
-        from: kelly.first_season, min: minEdge(kelly), bets: num(kelly.bets), roi: signedPct(kelly.roi),
-        end: bankroll(kelly.bankroll), drawdown: pct(kelly.max_drawdown, 0),
-      }) + (kelly.flat_roi != null
-        ? t('calib.fact.kellyFlat', { flat: signedPct(kelly.flat_roi) })
-        : '') + bands(kelly) + (kelly.pinnacle_share != null
-        ? t('calib.fact.kellyBooks', { pinnacle: pct(kelly.pinnacle_share, 0) })
-        : ''),
-    });
-  }
-  const nt = data.norsk_tipping;
-  if (nt && nt.bets) {
-    facts.push({
-      value: `${signed((nt.bankroll - 1) * 100, 0)}${percentSign()}`,
-      label: t('calib.fact.nt'),
-      text: t('calib.fact.ntText', {
-        margin: pct(nt.margin, 1), pinnacle: pct(nt.pinnacle_margin, 1), n: num(nt.n),
-        bets: num(nt.bets), roi: signedPct(nt.roi), end: bankroll(nt.bankroll),
-      }) + bands(nt),
-    });
-  }
-  return facts;
-}
-
-
-/* Against the bookmakers, season by season (research.track_record): the seasons the model lost and its
-   worst misses too. Counted as the tables show them, to 0.1 %: a season level there is nobody's. */
-const recordStep = (score) => Math.round(score.chance * 1000);
-
-function recordTable(record, ours, theirs, caption, name) {
-  const table = el('table', 'calibration__table');
-  table.appendChild(el('caption', '', caption));
-  const head = el('tr');
-  for (const label of [t('record.season'), t('record.matches'), t('record.model'), name]) head.appendChild(el('th', '', label));
-  table.appendChild(head);
-  for (const row of [...record.seasons, { ...record.all, season: t('record.all'), total: true }]) {
-    if (!row[theirs]) continue;
-    const tr = el('tr', row.total ? 'record__total' : '');
-    const ahead = recordStep(row[ours]) - recordStep(row[theirs]);
-    tr.append(el('th', '', String(row.season)), el('td', '', num(row[theirs].n)),
-      el('td', ahead > 0 ? 'record__best' : '', pct(row[ours].chance, 1)), el('td', ahead < 0 ? 'record__best' : '', pct(row[theirs].chance, 1)));
-    table.appendChild(tr);
-  }
-  return table;
-}
-
-function recordMatches(titleKey, matches) {
-  const box = el('div', 'record__matches');
-  box.appendChild(el('h4', '', t(titleKey)));
-  for (const match of matches) {
-    const a = el('a', 'record__match');
-    a.href = `/kamp/${match.season}/${match.match_id}/`;
-    a.append(el('b', '', `${shortName(match.home)} ${match.home_goals}–${match.away_goals} ${shortName(match.away)}`),
-      el('span', '', dateText(new Date(`${match.date}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
-      el('span', '', t('record.odds', { model: pct(match.model, 0), close: pct(match.close, 0) })));
-    box.appendChild(a);
-  }
-  return box;
-}
-
-function renderRecord(record, body) {
-  const gaps = record.seasons.map((row) => recordStep(row.model) - recordStep(row.close));
-  const count = (test) => gaps.filter(test).length;
-  const wrap = el('div', 'calibration record');
-  wrap.appendChild(el('p', 'record__tally', [
-    t('record.tally', { won: count((gap) => gap > 0), lost: count((gap) => gap < 0), level: count((gap) => gap === 0), n: gaps.length }),
-    Math.abs(record.t) < 2 ? t('record.chance') : '',
-  ].filter(Boolean).join(' ')));
-  const tables = el('div', 'record__tables');
-  tables.appendChild(recordTable(record, 'model', 'close', t('record.closeCaption'), t('record.close')));
-  if (record.all.book) tables.appendChild(recordTable(record, 'model_book', 'book', t('record.ntCaption'), 'Norsk Tipping'));
-  wrap.appendChild(tables);
-  const live = record.published;
-  if (live) {
-    const since = dateText(new Date(`${live.since}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-    wrap.append(el('h4', '', t('record.published')),
-      el('p', 'explore-note', t('record.publishedText', { date: since, n: num(live.model.n), model: pct(live.model.chance, 1), book: pct(live.book.chance, 1) })));
-  }
-  const examples = el('details', 'record__examples');
-  const lists = el('div', 'record__lists');
-  for (const key of ['better', 'worse', 'misses']) lists.appendChild(recordMatches(`record.${key}`, record[key]));
-  examples.append(el('summary', '', t('record.examples')), lists);
-  wrap.appendChild(examples);
-  const last = record.seasons[record.seasons.length - 1];
-  const late = (last.book?.n || 0) - last.n;
-  wrap.appendChild(el('p', 'explore-note', [t('record.how'), late > 5 ? t('record.late', { n: late, season: last.season }) : '', t('record.advice')].filter(Boolean).join(' ')));
-  body.replaceChildren(wrap);
 }
 
 /* Over the model versions: every release's odds on the same matches. */
@@ -681,7 +546,7 @@ function renderVersionHistory(report, body, data) {
     return;
   }
   // 100 % xG seasons: both divisions (Eliteserien 2020–2025 + OBOS-ligaen 2023–2025)
-  // and Eliteserien's xG seasons (2020–2025) against the bookmakers' closing odds.
+  // and Eliteserien's own (2020–2025).
   const baseXg = history.base_rate_log_loss_xg;
   const baseEsXg = history.base_rate_log_loss_eliteserien_xg;
   const hasEsXg = baseEsXg != null;
@@ -700,12 +565,6 @@ function renderVersionHistory(report, body, data) {
     { key: 'xgAll', label: t('versions.xgAll'), short: t('versions.xgAllShort'), colour: 'var(--versions-all)' },
     ...(hasEsXg ? [{ key: 'xgEs', label: t('versions.xg'), short: t('versions.xgShort'), colour: 'var(--versions-xg)' }] : []),
   ];
-  const marketXg = hasEsXg && history.market_log_loss_eliteserien_xg != null ? {
-    value: versionSkill(history.market_log_loss_eliteserien_xg, baseEsXg),
-    label: t('versions.marketXg'),
-    short: t('versions.marketXgShort'),
-    colour: 'var(--versions-xg)',
-  } : null;
 
   const wrap = el('div', 'versions');
   const legend = el('div', 'versions__legend');
@@ -714,13 +573,6 @@ function renderVersionHistory(report, body, data) {
     const swatch = el('i', 'versions__swatch');
     swatch.style.background = colour;
     item.append(swatch, label);
-    legend.appendChild(item);
-  }
-  if (marketXg) {
-    const item = el('span', 'versions__key');
-    const swatch = el('i', 'versions__swatch versions__swatch--market');
-    swatch.style.setProperty('--swatch', marketXg.colour);
-    item.append(swatch, marketXg.label);
     legend.appendChild(item);
   }
   wrap.appendChild(legend);
@@ -737,7 +589,7 @@ function renderVersionHistory(report, body, data) {
   const height = narrow ? 250 : 290;
   const pad = { top: 14, right: narrow ? 44 : 156, bottom: 40, left: 40 };
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  const values = rows.flatMap((row) => series.map(({ key }) => row[key])).concat(marketXg ? [marketXg.value] : []);
+  const values = rows.flatMap((row) => series.map(({ key }) => row[key]));
   const top = Math.ceil(Math.max(...values) + 0.5);
   const bottom = Math.min(0, Math.floor(Math.min(...values)));
   const step = (width - pad.left - pad.right) / (rows.length - 1);
@@ -775,11 +627,6 @@ function renderVersionHistory(report, body, data) {
   text('axis-title', t('versions.y'), { x: pad.left, y: pad.top - 3 });
   text('axis-title', t('versions.x'), { x: width - pad.right, y: height - 4, 'text-anchor': 'end' });
 
-  if (marketXg) {
-    svg.appendChild(svgEl('line', {
-      class: 'versions__market', x1: pad.left, x2: width - pad.right, y1: y(marketXg.value), y2: y(marketXg.value), style: `stroke: ${marketXg.colour}`,
-    }));
-  }
   const guide = svgEl('line', { class: 'versions__guide', y1: pad.top, y2: height - pad.bottom, x1: 0, x2: 0 });
   svg.appendChild(guide);
   for (const { key, colour } of series) {
@@ -794,7 +641,6 @@ function renderVersionHistory(report, body, data) {
     class: 'versions__active', r: 6.5, fill: 'none', stroke: colour, 'stroke-width': 2,
   }, svg));
   const ends = series.map(({ key, short }) => ({ label: short, v: rows[rows.length - 1][key] }));
-  if (marketXg) ends.push({ label: marketXg.short, v: marketXg.value });
   const placed = ends.map((end) => ({ ...end, at: y(end.v) })).sort((a, b) => a.at - b.at);
   for (let i = 1; i < placed.length; i += 1) placed[i].at = Math.max(placed[i].at, placed[i - 1].at + 15);
   if (!narrow) {
@@ -870,28 +716,6 @@ function renderVersionHistory(report, body, data) {
     label: t('versions.fact.xg'),
     text: t('versions.fact.xgText', { n: num(history.n_xg), first: first.version, last: last.version }),
   }];
-  if (hasEsXg && marketXg) {
-    facts.push({
-      value: `${num(last.xgEs, 1)}${percentSign()} vs ${num(marketXg.value, 1)}${percentSign()}`,
-      label: t('versions.fact.xgMarketTitle'),
-      text: t('versions.fact.xgMarket', {
-        n: num(history.n_eliteserien_xg), last: last.version,
-        model: num(last.xgEs, 1), market: num(marketXg.value, 1),
-      }),
-    });
-    if (first.log_loss_eliteserien_xg > history.market_log_loss_eliteserien_xg) {
-      const closed = (first.log_loss_eliteserien_xg - last.log_loss_eliteserien_xg)
-        / (first.log_loss_eliteserien_xg - history.market_log_loss_eliteserien_xg);
-      facts.push({
-        value: pct(closed, 0),
-        label: t('versions.fact.gap'),
-        text: t('versions.fact.gapText', {
-          n: num(history.n_eliteserien_xg), first: first.version, last: last.version,
-          market: num(marketXg.value, 1), from: num(first.xgEs, 1), to: num(last.xgEs, 1),
-        }),
-      });
-    }
-  }
   facts.push({
     value: biggest.version,
     label: t('versions.fact.step'),
@@ -926,19 +750,12 @@ function renderModelKpis(container, data) {
   if (!container) return;
   const items = [];
   const market = data?.market;
-  const history = data?.versions;
-  if (market?.model && market?.power && market?.base_rate_log_loss) {
+  if (market?.model && market?.base_rate_log_loss) {
     const modelSkill = versionSkill(market.model.log_loss, market.base_rate_log_loss);
-    const marketSkill = versionSkill(market.power.log_loss, market.base_rate_log_loss);
     items.push({
       value: `${num(modelSkill, 1)}${percentSign()}`,
       label: t('model.kpi.skill'),
-      sub: t('model.kpi.skillSub', { market: num(marketSkill, 1), n: num(market.model.n) }),
-    });
-    items.push({
-      value: signed(market.model.log_loss - market.power.log_loss, 3),
-      label: t('model.kpi.gap'),
-      sub: t('model.kpi.gapSub', { t: num(market.power.paired_t, 1), from: market.first_season }),
+      sub: t('model.kpi.skillSub', { n: num(market.model.n) }),
     });
   }
   if (data?.scores?.all) {
@@ -947,17 +764,6 @@ function renderModelKpis(container, data) {
       value: pct(all.calibration, 1),
       label: t('model.kpi.calib'),
       sub: t('model.kpi.calibSub', { n: num(all.n), from: data.first_season, to: data.last_season }),
-    });
-  }
-  if (history?.versions?.length >= 2 && history.market_log_loss_eliteserien_xg != null) {
-    const first = history.versions[0];
-    const last = history.versions[history.versions.length - 1];
-    const closed = (first.log_loss_eliteserien_xg - last.log_loss_eliteserien_xg)
-      / (first.log_loss_eliteserien_xg - history.market_log_loss_eliteserien_xg);
-    items.push({
-      value: pct(closed, 0),
-      label: t('model.kpi.closed'),
-      sub: t('model.kpi.closedSub', { first: first.version, last: last.version, n: num(history.n_eliteserien_xg) }),
     });
   }
   if (!items.length) return;

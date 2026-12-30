@@ -797,14 +797,13 @@ test('the calibration band is the 95 % Wilson interval, inside 0-1', () => {
 
 test('every calibration string exists in both languages', () => {
   assertBothLanguages(['playoff.fixture.kickoff']);
-  assertBothLanguages(['calib.fact.kellyFlat', 'calib.fact.kellyBooks', 'calib.fact.kellyBands',
-    'calib.fact.nt', 'calib.fact.ntText', 'table.xpMean']);
+  assertBothLanguages(['table.xpMean']);
   assertBothLanguages([
     'calib.loading', 'calib.empty', 'calib.aria',
     'calib.x', 'calib.y', 'calib.tip', 'calib.model', 'calib.elo',
-    'calib.proportional', 'calib.power', 'calib.shin', 'calib.tableCaption', 'calib.fact.error',
-    'calib.fact.errorText', 'calib.fact.favourites', 'calib.fact.favouritesText', 'calib.fact.market', 'calib.fact.marketText',
-    'calib.fact.kelly', 'calib.fact.kellyText', 'calib.note',
+    'calib.tableCaption', 'calib.fact.error',
+    'calib.fact.errorText', 'calib.fact.favourites', 'calib.fact.favouritesText',
+    'calib.note',
   ]);
 });
 
@@ -827,17 +826,17 @@ test('every version-history string exists in both languages', () => {
     // versions.es is 'Eliteserien' in both languages, so it is left out here.
     'accuracy.versions', 'accuracy.versionsLead', 'accuracy.scope', 'accuracy.jumpAria',
     'accuracy.jump.versions', 'accuracy.jump.matches', 'accuracy.jump.table',
-    'model.step2.spec', 'model.kpi.skill', 'model.kpi.skillSub', 'model.kpi.gap', 'model.kpi.gapSub',
-    'model.kpi.calib', 'model.kpi.calibSub', 'model.kpi.closed', 'model.kpi.closedSub',
+    'model.step2.spec', 'model.kpi.skill', 'model.kpi.skillSub',
+    'model.kpi.calib', 'model.kpi.calibSub',
     'model.group.elo', 'model.group.goals', 'model.group.sim',
-    'calib.guide', 'calib.skill', 'calib.glossary', 'calib.stakingTitle',
+    'calib.guide', 'calib.skill', 'calib.glossary',
     'scorecard.legend.band', 'scorecard.legend.exact', 'scorecard.legend.last',
-    'versions.empty', 'versions.all', 'versions.xgAll', 'versions.xgAllShort', 'versions.market',
-    'versions.marketShort', 'versions.marketXg', 'versions.marketXgShort', 'versions.aria', 'versions.y', 'versions.x',
+    'versions.empty', 'versions.all', 'versions.xgAll', 'versions.xgAllShort',
+    'versions.aria', 'versions.y', 'versions.x',
     'versions.tipAll', 'versions.tipXgAll', 'versions.tipEs', 'versions.xg', 'versions.tipXg',
-    'versions.fact.xg', 'versions.fact.xgText', 'versions.fact.xgMarketTitle', 'versions.fact.xgMarket',
+    'versions.fact.xg', 'versions.fact.xgText',
     'versions.tipStep', 'versions.tipStepNoT', 'versions.note', 'versions.fact.skill', 'versions.fact.skillText',
-    'versions.fact.step', 'versions.fact.stepText', 'versions.fact.stepTextNoT', 'versions.fact.gap', 'versions.fact.gapText',
+    'versions.fact.step', 'versions.fact.stepText', 'versions.fact.stepTextNoT',
     ...['v1.0', 'v1.1', 'v1.2', 'v1.3', 'v1.4', 'v2.0', 'v2.1', 'v2.2', 'v2.3', 'v3.0', 'v3.1', 'v3.2',
       'v4.0', 'v5.0', 'v5.1', 'v5.2', 'v5.3', 'v5.4', 'v6.0', 'v7.0', 'v8.0', 'v8.1', 'v9.0'].map((v) => `versions.v.${v}`),
   ]);
