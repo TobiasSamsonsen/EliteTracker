@@ -1166,8 +1166,15 @@ changed, and the fair chances are within 2 points of the closing line on average
       included, the shipped rule has 357 bets at +16.1 % flat. The rule was picked on these seasons and the model's
       constants are fitted on them, so 2027's logged odds stay the real test. No rule changed. The past-only refits
       beside the shipped model were not run.
-- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches): there is no closing line for it, so Norsk Tipping's odds would be
-      its first full market benchmark. Check a few matches of each season first: FotMob may have none.
+- [x] 3. OBOS-ligaen 2023-2026 (30 December 2026, `obos_market.py`): 959 of 960 matches priced, margin 8.8 %, now in the same file
+      (955 -> 1,914). **Accuracy, v9.1 replayed:** log loss 0.9926 against Norsk Tipping's 0.9851 (+0.0074, t +1.49), RPS +0.0027
+      (t +1.65). By season +0.0163 / +0.0032 / +0.0152 / -0.0050 (2023-2026, t between -0.5 and +1.8). Eliteserien on the same
+      footing is level (+0.0005, t +0.12), so OBOS-ligaen is the weaker half, and the best mix there has 0.20 of the model (0.45 in
+      Eliteserien). It is as far behind in rounds 1-8 (+0.0087) as after (+0.0070), so the start of the season is not the reason. Home
+      wins and away wins are 1.2 and 1.4 points out, Norsk Tipping's 1.5 and 0.6.
+      **The betting rule does not carry over:** an edge of 6 % or more, 360 bets, -9.9 % flat (t -1.24; -43 / -7 / -22 / +27 by
+      season); 15 % or more, 172 bets, -21.5 % (t -1.79). In Eliteserien the same rule has +16.1 %. A large edge in OBOS-ligaen is
+      a fault of ours more often than of theirs. The constants are fitted on these seasons too, so this is kind to the model.
 
 **Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
 each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
@@ -6057,3 +6064,143 @@ use the History tab's measure (rating change minus the change the model expected
   `match_performance` refits its own each build: a rewound report may not move with later results. The fit by
   season end was 0.76-0.79 in slope from 2022 on.
 - Cut-offs +-0.5 / +-2 (were +-1 / +-4): 23 % steady and 22 % strong, against 26 % and 19 % before.
+
+
+## European matches: can they be priced? (2026-12-29) - research, nothing shipped, no version
+
+The owner's idea: a club's strength from how dominant it is in its league plus the league's UEFA coefficient. Tested on
+the UEFA club matches (qualifying included), walk-forward: each season 2023/24 to 2026/27 priced with weights fitted on
+the seasons before it. Ordered logit on the difference in ln association coefficient, home Elo (an Elo on league matches
+only, every league's mean 1500, K 20) and what earlier European results showed beyond those (club and country terms).
+Scripts `fetch_europe*.py`, `europe_odds.py`, `europe_odds_checks.py`. Results from fotmob, and from PitchAPI for RUS, SCO,
+SWE, SUI and TUR; xG from PitchAPI (2,601 matches). The clubs are joined through the European matches both hold.
+
+| 3,012 matches | log loss | against coefficient + European results |
+|---|---|---|
+| the same odds for every match | 1.0371 | +0.0892 (t +12.3) |
+| coefficient | 0.9629 | +0.0149 (t +4.0) |
+| coefficient + European results | 0.9479 | |
+| coefficient + table (goal difference) | 0.9522 | +0.0043 (t +1.1) |
+| coefficient + home Elo | 0.9477 | -0.0002 (t -0.1) |
+| **coefficient + home Elo + European results** | **0.9383** | **-0.0097 (t -4.7)** |
+| the same, European results half xG | 0.9371 | -0.0108 (t -4.6) |
+
+- The first three European matches of a club: 0.9336 against 0.9632 without its league (t -4.1). No worse than the rest.
+  A club's very first (n 132): 1.0201, 0.073 better than the same odds for all (t -1.9; the rest 0.10 to 0.16).
+- Uncovered leagues: 0.9160 against 0.9261 (t -2.9). Countries with no league data take the coefficient alone.
+- **Norway's clubs: not shown to work.** 1.0105 (n 160), 0.014 better than the same odds for all (t -0.45), where the other
+  countries with 120 or more matches gain 0.06 to 0.15. Points said 0.505, were 0.525; at home said 0.58, were 0.66
+  (t +1.5), away 0.43 and 0.40. Bodø/Glimt said 0.52, were 0.61 (n 54).
+- Home Elo K 10 to 40 is flat (0.9251 to 0.9258). xG in the domestic Elo not tested. No bookmaker odds to compare with.
+- Extra-time matches (292) are left out: the page has no score after 90 minutes. All in as draws: 0.9550, Norway t -0.44.
+
+
+## European matches, round two (2026-12-30): eleven seasons, our own ratings, turf, one scale - research, nothing published
+
+Round one (above) had 160 Norwegian matches and could not tell its odds from the same odds for all. The data now goes back
+to 2015 (nine more past leagues from PitchAPI, the rest from fotmob, coefficients from 2015): 8,559 matches after extra time
+and penalties are left out, 6,619 tested walk-forward from 2018/19, 315 of them Norwegian. Rule set beforehand: beat the simple version over all
+European matches, clearly beat the same odds for all on the Norwegian ones, and no longer price Norwegian home sides too low.
+
+| `europe_odds2.py`, `europe_odds2_checks.py` | all 6,619 | against simple (t) | Norway 315 | against the same odds for all (t) | against simple (t) |
+|---|---|---|---|---|---|
+| the same odds for all | 1.0429 | | 1.0142 | | |
+| simple home Elo (round one's best) | 0.9365 | | 0.9563 | -0.0579 (-2.7) | |
+| the site's own ratings for Norway | 0.9367 | +0.0002 (+1.8) | 0.9601 | -0.0541 (-2.5) | +0.0038 (+1.9) |
+| every league scaled to the same width | 0.9362 | -0.0003 (-0.5) | 0.9537 | -0.0605 (-2.8) | -0.0025 (-1.1) |
+| simple + Norwegian artificial turf | 0.9359 | -0.0007 (-2.3) | 0.9430 | -0.0712 (-3.3) | -0.0133 (-2.3) |
+| **width + turf** | **0.9358** | -0.0007 (-1.2) | **0.9397** | **-0.0745 (-3.4)** | -0.0165 (-2.8) |
+
+**This season's played matches (2026-12-30, `europe_strengths.py`, `played`):** priced as they stood before kick-off, weights and goals
+model from the seasons before. All 324 league-phase matches to round six: log loss 0.9145 against 1.0356 for flat odds. For the match pages.
+
+- **Our ratings (step 2): no gain.** They are no better than a plain Elo on Norwegian results here, and a slope of their own for
+  Norway changes nothing (0.9602).
+- **One scale (the owner's idea): right, and it is a shift and a squeeze.** 100 points between two Norwegian clubs are worth 46 against
+  Europe. With the average Eliteserien club at the site's 1650: England 1854, Spain 1808, Italy 1804, Germany 1802, France 1775, Portugal
+  1749, Belgium 1733, Netherlands 1714, Denmark 1662, Sweden 1576. OBOS-ligaen's mean is 268 below at home and lands on 1526,
+  by arithmetic only: its clubs hardly play in Europe.
+- **Home advantage (step 3): turf, and only turf.** On artificial turf Norwegian home sides took 0.722 of the points (n 108) and were
+  given 0.598, now 0.652; on grass 0.559 (n 51) against 0.585. It holds without Bodø/Glimt (0.669 against 0.583, n 62; log loss t -1.4) and in both
+  halves (t -2.5 to 2021, -1.2 after). A bonus for every Norwegian home match is worse (0.9503). Rejected: the league's own home edge
+  (+0.0002, t +1.7), distance (0.0), how much further north the ground is (+0.0002, t +2.1; November to March t +0.3), a home advantage
+  learnt per country (+0.0005, t +2.1).
+- **Breaks (step 4): rejected.** After a break +0.0002 (t +0.8), the rating counting for less after one +0.0003 (t +0.6), league matches
+  in the last 60 days -0.0001 (t -0.3).
+- **The page's odds** (`europe_goals.py`): two Poissons from the strength gap, refitted before each season, beat the ordered logit: 0.9335
+  against 0.9349 over all; on Norway they are level (0.9435 and 0.9428). Stage chances of the six competitions of 2024/25 and 2025/26 from 5 January, said/was:
+  0.17/0.15, 0.37/0.40, 0.61/0.59, 0.83/0.84, 0.94/0.94. A shock to the strengths of 0 to 0.6 moves their log loss little (the last 16
+  0.338-0.341); 0.2 stands.
+- **Against the rule:** the first two parts are met, the third in part (Norwegian home sides said 0.629, were 0.670).
+  From 2022 on Norway beats the same odds for all by 0.033 at t -1.2 only, and Bodø/Glimt's own matches by 0.021 (t -0.4): much of the
+  Norwegian gain is from before 2022 and from the others. Turf was one of 13 variants tried, so its t is flattering.
+- **Known fault, not fixed:** strong home favourites are priced too low (said 0.65, were 0.69; said 0.75, were 0.80; said 0.84, were 0.90)
+  and draws too high (0.228, were 0.206). First thing to try next, before bookmakers' odds as the last test.
+
+
+## European matches, round three (2026-12-30): a model tuned for Europe? - research, nothing published
+
+Question: the European odds (round two's width + turf through two Poissons) have a shape of their own, but constants copied
+from the Norwegian model, and are scored mostly on qualifying. `europe_tuning.py`, walk-forward from 2018/19, 6,619 matches,
+3,507 of them in the competitions proper (what the page shows), 1,360 of those in the format from 2024. Log loss of the page's model:
+0.9335 all, 0.9424 proper, 0.9386 proper from 2024, 0.9436 Norway (n 315). Change against it (t):
+
+| | all | proper | proper 2024+ | Norway |
+|---|---|---|---|---|
+| league Elo K 10 / 40 (20) | -0.0006 (-1.8) / +0.0012 (+3.1) | -0.0001 / +0.0005 | +0.0011 / -0.0006 | -0.0016 / +0.0026 |
+| league Elo home edge 40-100, carry-over 0.7-1.0 | within 0.0003 | within 0.0002 | within 0.0003 | within 0.0002 |
+| xG in the update 0 / 0.75 / 1 (0.5) | +0.0017 (+3.1) / -0.0001 / +0.0004 | +0.0023 / +0.0001 / +0.0010 | +0.0023 / +0.0008 / +0.0030 | +0.0022 / -0.0006 / -0.0007 |
+| memory a season 0.55 / 0.85 (0.7) | +0.0003 / +0.0008 | +0.0010 / 0.0000 | +0.0009 / -0.0005 | -0.0012 / +0.0025 |
+| club step 0.15 / 0.28 (0.2) | -0.0005 (-1.4) / +0.0021 (+4.3) | -0.0010 (-1.8) / +0.0029 | -0.0016 (-1.9) / +0.0033 | -0.0044 (-2.5) / +0.0069 |
+| goals steeper with the gap (gap x its size) | -0.0010 (-3.1) | -0.0015 (-3.3) | -0.0015 (-1.5) | +0.0012 (+0.8) |
+| fewer low draws, rho 0.08 | -0.0009 (-1.8) | -0.0013 (-1.9) | -0.0032 (-2.9) | -0.0026 (-1.1) |
+| temperature on the odds, fitted before each season | -0.0012 (-3.0) | -0.0014 (-2.7) | -0.0024 (-1.9) | +0.0027 (+1.3) |
+| goals fitted on the competitions proper alone | -0.0003 (-0.6) | -0.0005 (-0.9) | 0.0000 | -0.0003 |
+| **steeper, club step 0.15** | -0.0017 (-3.6) | -0.0029 (-4.3) | -0.0033 (-2.7) | -0.0032 (-1.5) |
+| **steeper, club step 0.15, rho 0.08** | **-0.0026 (-3.6)** | **-0.0041 (-4.1)** | **-0.0064 (-3.8)** | -0.0057 (-1.7) |
+
+- **The copied constants stand.** None of K, home edge, carry-over, xG share, memory or country step gains when picked walk-forward.
+- **The shape does not.** Favourites want a steeper curve, a club's own European results a smaller step. Both halves gain (the bold last row
+  -0.0022 / -0.0029, t -2.0 / -3.1; seven of nine seasons). Picked each season from 2021 among all 18 joint settings, on the seasons
+  before: all -0.0013 (t -1.3), proper -0.0025 to -0.0037 (t -1.8 to -2.6), proper 2024+ -0.0060 to -0.0063 (t -3.3). So a good part
+  of the in-sample gain survives, not all.
+- Said/was in the competitions proper, before and after: draws 0.231 and 0.212, were 0.205; home sides given 0.65: 0.68 both times; given 0.84:
+  were 0.89, now 0.83 and 0.88. The favourites' fault is smaller, not gone.
+- **Against Norsk Tipping** (`europe_market.py`, `europe_market_shape.py`; all the odds in, 30 December 2026): 3,084 matches from
+  February 2023, margin 9.3 %. Norsk Tipping 0.9042, page 0.9271 (+0.0229, t +5.3), tuned 0.9234 (+0.0193, t +4.5). In the competitions
+  proper (1,822): 0.9146, 0.9420, 0.9365; tuned less page -0.0055 (t -3.8). Norwegian clubs (162): 0.9695, 0.9994, 0.9969
+  (tuned +0.027 on Norsk Tipping, t +1.3); their points said 0.511, Norsk Tipping 0.501, were 0.522. The best mix has 0.15 (page) or
+  0.20 (tuned) of our model. For scale, Eliteserien is level with Norsk Tipping and OBOS-ligaen +0.007 behind.
+- **The rho part holds.** On top of steeper goals and the club step of 0.15, rho 0.08 gives -0.0023 in the competitions proper; by season
+  2022-24 / 2024/25 / 2025/26 / 2026/27: +0.0001 / -0.0026 / -0.0040 / -0.0022. Draws were fewer than Norsk Tipping said too, every
+  season (by 1.9 / 3.9 / 5.5 / 2.9 points; page 1.6 / 3.8 / 5.0 / 3.7, tuned -0.3 / 1.8 / 3.1 / 1.8). 0.12 is a hair better (-0.0004)
+  and worse in the oldest seasons, so 0.08 stands. These matches are among those the shape was picked on.
+- **Verdict:** tune the shape, not the constants, and only for Europe: steeper goals, the club step of 0.15 and rho 0.08. It takes a sixth
+  of the gap to Norsk Tipping, no more. The page's chances of each place (shown since 30 December 2026) would take it as it is; match
+  odds would stand 0.02 behind the bookmaker's, nearly three times OBOS-ligaen's gap, and showing them stays the owner's call.
+
+
+## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
+
+Asked again now that the European matches are on file. `rest_days.py` on v9.1, Eliteserien 2016-2026 (2,640 matches), calendar with
+UEFA matches (qualifying in) to 17 December 2026 and the cup. New since the two tests before (elo-v12.0, 1.9): xG, the closing line's distance
+from the model, and a control for "this club plays in Europe this season", so that a club rated wrongly all year does not read as tired.
+Slope for the side with the feature (t), beside that control:
+
+| | sides | points x100 | goal diff x100 | xG diff x100 | close less model, Elo |
+|---|---|---|---|---|---|
+| UEFA match 1-4 days before | 226 | +0.3 (+0.1) | +3.1 (+0.2) | +0.9 (+0.1) | **-11.9 (-3.5)** |
+| ... an away trip | 110 | -2.1 (-0.6) | +3.4 (+0.2) | +0.2 (0.0) | **-13.4 (-3.3)** |
+| UEFA match 1-4 days after | 193 | +2.6 (+0.9) | +17.0 (+1.2) | -3.5 (-0.4) | -5.7 (-1.6) |
+| 3 days' rest or fewer | 722 | -0.4 (-0.2) | +0.4 (0.0) | +0.3 (0.0) | -7.2 (-3.0) |
+| rest, per day to 10 | all | +0.2 (+0.5) | +0.7 (+0.4) | -1.5 (-1.0) | +1.4 (+3.0) |
+| matches in the last 14 days, each | all | -0.7 (-0.6) | +0.2 (0.0) | +2.1 (+0.6) | -4.3 (-3.8) |
+
+- **The market believes in it, the results do not show it.** The close marks a club down after a European match in ten of eleven
+  seasons; its points, goals and xG are those of its other matches. 226 sides cannot tell 12 Elo from none by results (standard error about 18 Elo).
+- **From 2021 the market's part is the line-up.** Before the XIs the close stands 5.7 Elo below the model (t -1.4), with v9.0's
+  line-up term 1.5 (t -0.4). The rotation is priced already. A club with Europe *ahead* is then 8.9 Elo above the model (t +2.0):
+  one of five looked at, worth a look when the line-up term is next refitted.
+- **As a term, walk-forward from 2019:** worse in all six forms, before and with the line-ups: +0.0001 to +0.0007 log loss (t +0.5 to +3.1). A
+  fixed -6 to -24 Elo on the 218 matches it touches: +0.0004 to +0.0032 (t +0.4 to +0.8).
+- **Verdict:** same as before, with a reason now. Old numbers: residuals |t| < 1.7; 1.9's term +0.0003 (t +1.9). The cup of 2021 is not on file.
