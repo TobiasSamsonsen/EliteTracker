@@ -1133,14 +1133,14 @@ entertainment rating ("Match value: the European matches") are on.
   the Norwegian clubs' matches; its stage chances of 2024/25 and 2025/26 said/was 0.37/0.40, 0.61/0.59, 0.83/0.84). The league phase
   ends on 28 January 2027; the results count until then, the strengths stay.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
-  round two", branch `research/europe-odds`: 0.0229 log loss behind Norsk Tipping on 3,084 matches).
+  round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
 **The Norwegian clubs' European matches (deployed 2026-12-30):** fixtures and results on the
 Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
-2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone; the odds
-wait for the test on `research/europe-odds` to hold for the Norwegian clubs.
+2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone. The odds
+are on the Europe page.
 
 **Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
 `data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
