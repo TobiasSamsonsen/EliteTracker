@@ -1082,7 +1082,10 @@ function renderOverview() {
     const europe = el('div', 'overview-card overview-europe');
     europe.hidden = true;
     fillOverviewEurope(europe, activeReport);
-    blocks.push(europe, overviewTools(activeReport));
+    // No Norwegian league to follow, before or after a season: Europe is what is played, and goes over it.
+    if (!(activeReport.model.matches_remaining > 0) || isPreseason(activeReport)) blocks.splice(blocks.indexOf(divisionNode), 0, europe);
+    else blocks.push(europe);
+    blocks.push(overviewTools(activeReport));
   }
   body.replaceChildren(...blocks);
   if (overviewSwapDir && divisionNode) {
@@ -1093,21 +1096,73 @@ function renderOverview() {
   overviewSwapDir = 0;
 }
 
-/* The Norwegian clubs in Europe: the last week's results over the next matches. Under the division, so the
-   file landing late moves nothing the reader is looking at. */
-const EUROPE_NEXT = 6;
+/* The Norwegian clubs in Europe, a tile each: where it stands, what comes next and how the last one went. Hidden until the
+   file is in (index.html asks for it early, so it is there when the overview is drawn). */
 function fillOverviewEurope(card, report) {
   fetchEurope().then((data) => {
-    if (!europeShown(data, report)) return;
-    const { next, played } = europeSplit(data);
-    const week = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
-    const rows = [...played.filter((match) => match.date >= week).reverse(), ...next.slice(0, EUROPE_NEXT)];
-    if (!rows.length) return;
-    const head = el('div', 'overview-europe__head');
-    head.append(el('h2', 'label', t('europe.title')), europeLink());
-    card.replaceChildren(head, ...rows.map((match) => europeRow(match)));
+    if (!europeShown(data, report) || !data.clubs?.length) return;
+    const { next } = europeSplit(data);
+    const round = next.filter((match) => Date.parse(match.date) - Date.parse(next[0].date) < 4 * 864e5);
+    const [first, last] = [round[0]?.date, round.at(-1)?.date];
+    const caption = first ? t('europe.nextMatches', { dates: first === last ? formatDate(first) : `${formatDate(first)} – ${formatDate(last)}` }) : null;
+    const list = el('ul', 'europe-clubs');
+    // A club knocked out more than a month ago has no news.
+    const month = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+    for (const club of data.clubs) {
+      const mine = europeSplit(data, club.id);
+      if (club.now !== 'out' || mine.played[0]?.date >= month) list.append(europeClubTile(club, mine));
+    }
+    if (!list.children.length) return;
+    card.replaceChildren(overviewCardHead(t('europe.title'), caption, () => openEurope()), list);
     card.hidden = false;
   });
+}
+
+/* What a club waits for, in a few words. */
+function europeStatus(club) {
+  if (club.now === 'league') return t(club.by ? (club.place <= 24 ? 'europe.over' : 'europe.under') : (club.place <= 24 ? 'europe.overGoals' : 'europe.underGoals'), { n: club.by });
+  if (club.meets) return t('europe.meets', { a: club.meets[0], b: club.meets[1] });
+  return t(`europe.now.${club.now}`, { stage: club.stage ? t(`europe.in.${club.stage}`) : '' });
+}
+
+function europeClubTile(club, { next, played }) {
+  const tile = el('li', 'europe-clubs__club');
+  tile.dataset.comp = club.comp;
+  const head = el('button', 'europe-clubs__head');
+  head.type = 'button';
+  head.addEventListener('click', () => openEurope(club.comp));
+  const crest = teamLogo(club.id, club.name, true);
+  crest?.setAttribute('aria-hidden', 'true');
+  const words = el('span', 'europe-clubs__words');
+  words.append(el('b', '', club.name), el('span', 'europe-clubs__comp', t(`europe.${club.comp}`)));
+  const place = el('span', 'europe-clubs__place');
+  place.append(el('b', '', rankText(club.place)), el('span', '', t('europe.points', { n: club.points })));
+  head.append(...[crest, words, place].filter(Boolean));
+  // Where it stands among the 36: the best eight, the play-off, out.
+  const line = el('span', 'europe-clubs__line');
+  line.setAttribute('aria-hidden', 'true');
+  line.style.setProperty('--at', `${((club.place - 0.5) / 36) * 100}%`);
+  tile.append(head, line, el('p', 'europe-clubs__status', europeStatus(club)));
+  const rows = el('div', 'europe-clubs__matches');
+  for (const [label, match] of [['europe.next', next[0]], ['europe.last', played[0]]]) {
+    if (!match) continue;
+    const home = String(match.home_id) === String(club.id);
+    const row = europeMatchLink(match.comp, match.id, 'europe-clubs__match');
+    const other = teamLogo(match.crest || match[home ? 'away_id' : 'home_id'], match[home ? 'away' : 'home'], true);
+    other?.setAttribute('aria-hidden', 'true');
+    const name = el('span', 'europe-clubs__other');
+    name.append(el('span', '', match.short || match[home ? 'away' : 'home']), el('small', '', t(home ? 'europe.home' : 'europe.away')));
+    const end = el('span', 'europe-clubs__end');
+    if (match.home_goals != null) {
+      const goals = home ? [match.home_goals, match.away_goals] : [match.away_goals, match.home_goals];
+      const letter = goals[0] > goals[1] ? 'W' : goals[0] < goals[1] ? 'L' : 'D';
+      end.append(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)), el('b', '', `${goals[0]}–${goals[1]}`));
+    } else end.append(el('span', '', europeDay(match.date)), el('b', '', match.time));
+    row.append(el('span', 'europe-clubs__label', t(label)), ...[other].filter(Boolean), name, end);
+    rows.append(row);
+  }
+  tile.append(rows);
+  return tile;
 }
 
 /* Five Explore tools for this point of the season (OVERVIEW_TOOLS), one row; the review leads them in the
