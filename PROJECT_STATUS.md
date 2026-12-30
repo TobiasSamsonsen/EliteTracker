@@ -1128,6 +1128,8 @@ entertainment rating ("Match value: the European matches") are on.
 
 - [x] The bracket as one two-sided tree, the pages on a phone, and the clubs' card on the Overview, over the division between seasons
   (30 December 2026; no version, display only).
+- [x] The bracket as one half until the last 16 is drawn: before it both sides of the two-sided tree were the same. After the draw the
+  likeliest semi-finalists are each half's own; they were pooled over both (30 December 2026; no version, display only).
 - [x] The chance of each place in the league phase, on the page and the Overview (30 December 2026, the owner's call: it says more than
   the place today). A model of its own, so no `MODEL_VERSION`; strengths as of 30 December, round two's model (log loss 0.9436 on
   the Norwegian clubs' matches; its stage chances of 2024/25 and 2025/26 said/was 0.37/0.40, 0.61/0.59, 0.83/0.84). The league phase

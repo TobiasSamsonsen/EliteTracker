@@ -111,7 +111,8 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     if places:
         out["runs"] = places["runs"]
     if runs:
-        likely = lambda side: [[at[c], _round(p, 3)] for c, p in sorted(side.items(), key=lambda q: -q[1])[:TOP] if p >= 0.005]
+        # Once the halves are drawn the page parts the clubs between them, so all are listed (eight at most).
+        likely = lambda side: [[at[c], _round(p, 3)] for c, p in sorted(side.items(), key=lambda q: -q[1])[:None if half else TOP] if p >= 0.005]
 
         def both(pair: list) -> list:                          # the two ties of one part of the bracket are alike until the draw
             sides = []

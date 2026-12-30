@@ -802,15 +802,23 @@ function europeSeats(data) {
   return seats;
 }
 
+/* Whether the two halves can be told apart. Until the last 16 is drawn they are set up alike, and the tree is drawn as one. */
+const europeHalved = (data) => data.ties.qf.length > 0 || data.ties.r16.some((tie) => tie.half != null);
+
 /* Who can stand on the two sides of a seat without a tie: the clubs on the places that lead to it, those of the tie before it,
-   or the likeliest. -> [{ places, clubs: [index], chances: [[index, p], ...] or null }] */
+   or the likeliest. `half` null: the seat stands for the same one in both halves.
+   -> [{ places, clubs: [index], chances: [[index, p], ...] or null }] */
 function europeSides(data, seats, stage, half, part) {
   const table = (places) => ({ places, clubs: places.map((place) => data.table.findIndex((row) => row.place === place)) });
-  const spot = (k) => data.spots?.[stage]?.[part]?.[k]?.filter(([, p]) => p >= 0.005) || null;
+  // The chances are for both halves together; a club drawn into one of them stands in that one alone.
+  const here = (club) => half == null || seats.r16[half].some((tie) => tie?.c.includes(club));
+  const spot = (k) => data.spots?.[stage]?.[part]?.[k]?.filter(([club, p]) => p >= 0.005 && here(club)) || null;
   const from = (before, seat, k) => {
-    const tie = seats[before][half][seat];
-    if (tie) return { clubs: tie.won != null ? [tie.won] : tie.c, chances: null };
-    return { clubs: (spot(k) || []).slice(0, 2).map(([club]) => club), chances: spot(k), likely: true };
+    const ties = (half == null ? [0, 1] : [half]).map((side) => seats[before][side][seat]).filter(Boolean);
+    const won = ties.map((tie) => tie.won).filter((club) => club != null);
+    if (half != null && ties.length) return { clubs: won.length ? won : ties[0].c, chances: null };
+    if (won.length === 2 || !spot(k)) return { clubs: won, chances: null };
+    return { clubs: spot(k).slice(0, 2).map(([club]) => club), chances: spot(k), likely: true };
   };
   if (stage === 'playoff') return [1, 2].map((k) => ({ ...table(EUROPE_PLACES[part][k]), chances: data.done ? null : spot(k - 1) }));
   if (stage === 'r16') return [{ ...table(EUROPE_PLACES[part][0]), chances: data.done ? null : spot(0) }, from('playoff', part, 1)];
@@ -842,9 +850,11 @@ function europeOpenSeat(data, seats, stage, half, part) {
   });
   for (const side of sides) {
     const box = el('span', `eu-side${side.likely ? ' is-likely' : ''}`);
+    if (half == null && side !== sides[0]) box.append(el('span', 'eu-side__against', t('europe.against')));
     if (side.places) box.append(el('span', 'eu-side__places', `${side.places[0]}/${side.places[1]}`));
     if (side.clubs.length) {
-      side.clubs.forEach((club, k) => box.append(europeLeaf(data, club, { place: side.places?.[k] })));
+      const chance = (club) => (half == null && side.likely ? europePct(side.chances.find(([one]) => one === club)[1]) : null);
+      side.clubs.forEach((club, k) => box.append(europeLeaf(data, club, { place: side.places?.[k], figure: chance(club) })));
     } else {
       const wait = el('span', 'eu-leaf eu-leaf--wait');
       if (stage === 'r16') wait.append(el('span', 'eu-leaf__name', t('europe.winner')));   // from here on the lines say it
@@ -892,7 +902,12 @@ function europeFinal(data, seats) {
   head.append(el('small', '', tie ? europeDate(tie.legs[0].date) : t('europe.when.final')));
   box.append(head);
   if (europeWinner(data)) box.classList.add('is-won');
-  if (tie) { box.append(europeTie(data, tie, 'final')); return box; }
+  box.append(tie ? europeTie(data, tie, 'final') : europeOpenFinal(data, seats));
+  return box;
+}
+
+/* The final before its clubs are known: who can win it all, or without odds the finalists there are. */
+function europeOpenFinal(data, seats) {
   const tile = el('div', 'eu-tile');
   if (europeHasOdds(data)) {
     const list = el('ol', 'eu-final__list');
@@ -908,8 +923,7 @@ function europeFinal(data, seats) {
     }
     if (!tile.querySelector('.team-logo')) tile.classList.add('is-empty');
   }
-  box.append(tile);
-  return box;
+  return tile;
 }
 
 /* What the places mean for each Norwegian club, in words: whom it meets first, and whom the winner meets. */
@@ -936,37 +950,47 @@ function europePaths(data) {
   return list.children.length ? list : null;
 }
 
-/* The whole tree at once: two halves that meet in the final. It lies down on a wide screen and stands on a phone, the same
-   seats throughout, so nothing moves when the draw comes: before it each seat holds everyone who can be drawn there. */
+/* The whole tree at once. Until the last 16 is drawn the two halves are alike, so it is one half that runs to the final, each
+   seat with everyone who can be drawn there (or both ties, once the play-offs are drawn); after it, two halves that meet in
+   the final. It lies down on a wide screen and stands on a phone. */
 function europeBracket(data) {
   const seats = europeSeats(data);
-  const drawn = data.ties.r16.length > 0;
+  const drawn = europeHalved(data);
   const note = [drawn ? '' : t(data.ties.playoff.length ? 'europe.aboutHalves' : data.done ? 'europe.aboutPlaces' : 'europe.aboutNow'),
-    data.spots && !data.ties.final.length ? t('europe.aboutLikely') : ''].filter(Boolean).join(' ');
+    data.spots && !data.ties.final.length ? t(drawn ? 'europe.aboutLikely' : 'europe.aboutLikelyChance') : ''].filter(Boolean).join(' ');
   const card = europeCard(t('europe.road'), note, 'eu-card--bracket');
   const paths = europePaths(data);
   if (paths) card.append(paths);
-  const tree = el('div', `eu-tree${drawn ? ' is-drawn' : ''}`);
-  for (const half of [0, 1]) {
+  const tree = el('div', `eu-tree ${drawn ? 'eu-tree--two' : 'eu-tree--one'}`);
+  for (const half of drawn ? [0, 1] : [null]) {
     const side = el('section', 'eu-half');
     side.dataset.half = half ? 'b' : 'a';
-    side.setAttribute('aria-label', t('europe.half', { n: half + 1 }));
-    for (const stage of ['playoff', 'r16', 'qf', 'sf']) {
+    side.setAttribute('aria-label', drawn ? t('europe.half', { n: half + 1 }) : t('europe.eitherHalf'));
+    for (const stage of ['playoff', 'r16', 'qf', 'sf', ...(drawn ? [] : ['final'])]) {
       const round = el('div', 'eu-round');
       round.dataset.stage = stage;
       const name = el('h3', 'eu-round__name', t(`europe.stage.${stage}`));
       name.append(el('small', '', t(`europe.when.${stage}`)));
       const list = el('ol', 'eu-round__seats');
-      seats[stage][half].forEach((tie, part) => {
+      if (stage === 'final') {
         const seat = el('li', 'eu-seat');
-        seat.append(tie ? europeTie(data, tie, stage) : europeOpenSeat(data, seats, stage, half, part));
+        const box = el('div', 'eu-final');
+        box.append(europeOpenFinal(data, seats), el('p', 'eu-final__other', t('europe.otherHalf')));
+        seat.append(box);
+        list.append(seat);
+      } else seats[stage][half ?? 0].forEach((tie, part) => {
+        const ties = (drawn ? [tie] : [tie, seats[stage][1][part]]).filter(Boolean);
+        const seat = el('li', 'eu-seat');
+        const tiles = ties.map((one) => europeTie(data, one, stage));
+        if (tiles.length > 1) { const pair = el('div', 'eu-pair'); pair.append(...tiles); seat.append(pair); }
+        else seat.append(tiles[0] || europeOpenSeat(data, seats, stage, half, part));
         list.append(seat);
       });
       round.append(name, list);
       side.append(round);
     }
     tree.append(side);
-    if (!half) tree.append(europeFinal(data, seats));
+    if (half === 0) tree.append(europeFinal(data, seats));
   }
   const how = el('details', 'eu-how');
   const rules = el('ul', 'eu-how__list');
@@ -1232,5 +1256,5 @@ function europePage(data) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { europeSeats, europeSides, europeStage, europeStep, europeSteps, europeCell, europeNext, europeLine, europeEnough, europeWindow, europeZone, europeHome };
+  module.exports = { europeHalved, europeSeats, europeSides, europeStage, europeStep, europeSteps, europeCell, europeNext, europeLine, europeEnough, europeWindow, europeZone, europeHome };
 }

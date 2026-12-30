@@ -2500,6 +2500,29 @@ test('the European bracket: every tie in the half its winner comes out of', () =
   assert.deepEqual(next[0].clubs, [0]);
 });
 
+test('the European bracket is one half until the last 16 is drawn, and then each club stands in its own', () => {
+  const eu = require('../public/app/europe.js');
+  const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
+  const table = Array.from({ length: 36 }, (_, k) => ({ place: k + 1 }));
+  const playoff = [{ c: [14, 17], won: 14, path: 0 }, { c: [15, 16], path: 0 }];
+  const r16 = [{ c: [0, 14], path: 0, half: 0 }, { c: [1, 16], path: 0, half: 1 }];
+  const spots = { r16: [[[], [[14, 1], [16, 0.6], [15, 0.4]]]], sf: [[[[1, 0.5], [0, 0.4], [16, 0.2], [14, 0.1]], []]] };
+  assert.equal(eu.europeHalved({ ties: none }), false);
+  assert.equal(eu.europeHalved({ ties: { ...none, playoff } }), false);
+  assert.equal(eu.europeHalved({ ties: { ...none, playoff, r16: r16.map(({ half, ...tie }) => tie) } }), false);   // listed, halves not known
+  assert.equal(eu.europeHalved({ ties: { ...none, playoff, r16 } }), true);
+  // One seat for both halves: the likeliest of both ties, and once both are played their winners.
+  const open = { ties: { ...none, playoff }, table, spots, done: true };
+  assert.deepEqual(eu.europeSides(open, eu.europeSeats(open), 'r16', null, 0)[1].clubs, [14, 16]);
+  const settled = { ...open, ties: { ...none, playoff: [playoff[0], { ...playoff[1], won: 16 }] } };
+  const winners = eu.europeSides(settled, eu.europeSeats(settled), 'r16', null, 0)[1];
+  assert.deepEqual([winners.clubs, winners.chances], [[14, 16], null]);
+  // Drawn: the chances are listed for both halves together, and a half has its own clubs only.
+  const drawn = { ...open, ties: { ...none, playoff, r16 } };
+  const semi = [0, 1].map((half) => eu.europeSides(drawn, eu.europeSeats(drawn), 'sf', half, 0)[0].clubs);
+  assert.deepEqual(semi, [[0, 14], [1, 16]]);
+});
+
 test('the European page: what a club waits for and its distance to the line', () => {
   const eu = require('../public/app/europe.js');
   const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
