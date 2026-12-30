@@ -770,32 +770,55 @@ function europeLink(comp = null) {
   const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
   link.type = 'button';
   link.addEventListener('click', () => {
-    state.europeComp = comp?.replace(/q$/, '') || null;
-    state.europeStage = null;
+    Object.assign(state, { europeComp: comp?.replace(/q$/, '') || null, europeTab: null, europeRound: null, europeStage: null });
     switchView('europe');
   });
   return link;
 }
 
-/* A match in the order it is played, the Norwegian club with its crest and a way to its page, the other by
-   name alone. On a club's own page (`clubId`) a result carries that club's W, D or L. */
+/* What the Europe view's address says: the competition, its tab and the round or stage picked there, or one match. */
+let europeTitle = null;   // the open match's, once it is read
+function europeAddress(params) {
+  const on = state.activeView === 'europe';
+  const own = { comp: state.europeComp && (state.europeMatch || state.europeComp !== 'cl' || getFavoriteClub()) ? state.europeComp : null,
+    tab: state.europeMatch ? null : state.europeTab, round: !state.europeMatch && state.europeTab === 'matches' ? state.europeRound : null,
+    stage: !state.europeMatch && state.europeTab === 'bracket' ? state.europeStage : null };
+  for (const [key, value] of Object.entries(own)) {
+    if (on && value) params.set(key, value);
+    else params.delete(key);
+  }
+  if (on && state.europeMatch) params.set('match', state.europeMatch);
+}
+
+/* A row or a tile that opens one European match's page; a match without one (the qualifying) leads nowhere. */
+function europeMatchLink(comp, id, className, from = state.activeView) {
+  const node = el(id ? 'a' : 'div', className);
+  if (!id) return node;
+  node.href = `/europa/?comp=${comp}&match=${id}`;
+  node.addEventListener('click', (event) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;   // a new tab, as the reader asked
+    event.preventDefault();
+    track('europe_match_open', { from });
+    state.europeComp = comp;
+    europeTitle = null;
+    switchView('europe', { match: id });
+  });
+  return node;
+}
+
+/* A match in the order it is played, both clubs with their crests; the row opens the match. On a club's own page
+   (`clubId`) a result carries that club's W, D or L. */
 function europeRow(match, clubId = null) {
-  const row = el('div', 'europe-match');
+  const row = europeMatchLink(match.comp, match.id, 'europe-match');
   const teams = el('span', 'europe-match__teams');
   for (const side of ['home', 'away']) {
     const id = match[`${side}_id`];
     if (side === 'away') teams.append(el('span', 'europe-match__dash', '–'));
-    if (!id || String(id) === String(clubId)) {
-      teams.append(el('span', `europe-match__name${id ? ' is-ours' : ''}`, match[side]));
-      continue;
-    }
-    const button = el('button', 'europe-match__name is-ours');
-    button.type = 'button';
-    const crest = teamLogo(id, match[side], true);
-    if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); button.append(crest); }
-    button.append(match[side]);
-    button.addEventListener('click', () => openTeamView(id, match[side]));
-    teams.append(button);
+    const name = el('span', `europe-match__name${id ? ' is-ours' : ''}`);
+    const crest = teamLogo(id || match.crest, match[side], true);
+    if (crest) { crest.setAttribute('aria-hidden', 'true'); name.append(crest); }
+    name.append(match[side]);
+    teams.append(name);
   }
   const end = el('span', 'europe-match__end');
   if (match.home_goals != null) {

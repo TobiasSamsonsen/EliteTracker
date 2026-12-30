@@ -2340,9 +2340,9 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.25rem; tex
 .pitch-player__rating.is-good, .lineup-row__rating.is-good, .player-modal__rating.is-good, .season-form__rating.is-good, .motm-hero__rating.is-good { background: var(--rating-good); color: var(--rating-good-ink); }
 .pitch-player__rating.is-great, .lineup-row__rating.is-great, .player-modal__rating.is-great, .season-form__rating.is-great, .motm-hero__rating.is-great { background: var(--rating-great); color: var(--rating-great-ink); }
 .pitch-player__rating.is-elite, .lineup-row__rating.is-elite, .player-modal__rating.is-elite, .season-form__rating.is-elite, .motm-hero__rating.is-elite { background: var(--rating-elite); color: var(--rating-elite-ink); }
-.pitch-player__rating.is-vaep-pos { background: var(--rating-good); color: var(--rating-good-ink); }
-.pitch-player__rating.is-vaep-neg { background: var(--rating-low); color: var(--rating-low-ink); }
-.pitch-player__rating.is-vaep-flat,
+:is(.pitch-player__rating, .lineup-row__rating).is-vaep-pos { background: var(--rating-good); color: var(--rating-good-ink); }
+:is(.pitch-player__rating, .lineup-row__rating).is-vaep-neg { background: var(--rating-low); color: var(--rating-low-ink); }
+:is(.pitch-player__rating, .lineup-row__rating).is-vaep-flat,
 .pitch-player__rating.is-xg { background: var(--rating-mid); color: var(--rating-mid-ink); }
 .pitch-player__rating.is-motm, .lineup-row__rating.is-motm, .player-modal__rating.is-motm {
   box-shadow: 0 0 0 1.5px var(--ink);
@@ -2592,4 +2592,5 @@ a.match-ref__name { display: inline-flex; align-items: center; gap: 0.25rem; tex
   .lineup-players .lineup-players__pane-head { display: flex; }
 }
 .lineup-players__pane-head { display: none; align-items: center; gap: 0.375rem; padding: 0.375rem 0 0.5rem; border-bottom: 1px solid var(--rule); font-size: 0.875rem; font-weight: 700; color: var(--ink); }
+.lineup-players__figure { margin-left: auto; font-size: 0.75rem; font-weight: 500; color: var(--ink-muted); }
 .lineup-players__pane-head img { width: 18px; height: 18px; object-fit: contain; }

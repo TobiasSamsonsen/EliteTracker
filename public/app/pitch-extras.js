@@ -650,6 +650,11 @@ function _buildLineupPitchSvg(vertical) {
   return svg;
 }
 
+/* Whether any player of the match has a rating. */
+function lineupRated(lineup) {
+  return ['home', 'away'].some((side) => [...(lineup?.[side]?.starters || []), ...(lineup?.[side]?.subs || [])].some((row) => row[4] != null));
+}
+
 function pitchMetricPill(player, mode = 'rating', isMotm = false) {
   if (!Array.isArray(player)) return null;
   const [, , , , rating, , , , xg, , vaep] = player;
@@ -962,17 +967,17 @@ function renderLineupPitch(lineup, {
   );
   card.appendChild(head);
 
-  // Overlay mode switcher: Rating | VAEP | xG
-  let activeMode = 'rating';
+  // Overlay mode switcher: Rating | VAEP | xG. A European match has no ratings, so it opens on the impact.
   const modeBar = el('div', 'lineup-pitch__modes');
   modeBar.setAttribute('role', 'group');
   modeBar.setAttribute('aria-label', t('match.lineups.modes'));
   const pillRefs = [];
   const modes = [
-    ['rating', t('match.lineups.modeRating')],
+    ...(lineupRated(lineup) ? [['rating', t('match.lineups.modeRating')]] : []),
     ['vaep', t('match.lineups.modeImpact')],
     ['xg', 'xG'],
   ];
+  let activeMode = modes[0][0];
   for (const [key, label] of modes) {
     const btn = el('button', 'lineup-pitch__mode', label);
     btn.type = 'button';
@@ -1755,7 +1760,9 @@ function renderLineupsPanel(lineup, {
 
   // 3. One list of the players, a team at a time: starters best first, then who came on,
   // then the unused bench folded.
-  const byRatingDesc = (rows) => [...rows].sort((a, b) => (b[4] ?? -Infinity) - (a[4] ?? -Infinity));
+  const rated = lineupRated(lineup);
+  const figure = rated ? 4 : 10;      // the rating, or without any the impact
+  const byRatingDesc = (rows) => [...rows].sort((a, b) => (b[figure] ?? -Infinity) - (a[figure] ?? -Infinity));
   const playerRow = (p, sideKey, { sub = false } = {}) => {
     const [pid, name, , shirt, rating, mins, goals, assists] = p;
     const row = el('button', 'lineup-row is-clickable');
@@ -1785,6 +1792,13 @@ function renderLineupsPanel(lineup, {
       row.appendChild(main);
     }
     const isMotm = Boolean(motmId && pid && pid === motmId);
+    if (!rated) {
+      const pill = pitchMetricPill(p, 'vaep');
+      const impact = el('span', `lineup-row__rating ${pill?.cls || 'is-empty'}`, pill?.text || '–');
+      impact.title = t('match.lineups.modeImpact');
+      row.appendChild(impact);
+      return row;
+    }
     const rEl = el('span', ['lineup-row__rating', rating != null ? lineupRatingClass(rating) : 'is-empty', isMotm ? 'is-motm' : ''].filter(Boolean).join(' '));
     rEl.appendChild(document.createTextNode(rating != null ? Number(rating).toFixed(1) : '–'));
     if (isMotm) rEl.appendChild(_lineupIcon('star'));
@@ -1813,6 +1827,7 @@ function renderLineupsPanel(lineup, {
     const paneCrest = teamId && typeof teamLogo === 'function' ? teamLogo(teamId, sideName, true) : null;
     if (paneCrest) { paneCrest.alt = ''; paneHead.appendChild(paneCrest); }
     paneHead.appendChild(el('span', '', sideName));
+    if (!rated) paneHead.appendChild(el('small', 'lineup-players__figure', t('match.lineups.modeImpact')));
     pane.appendChild(paneHead);
     const list = el('div', 'lineup-list');
     for (const p of byRatingDesc(sd.starters || [])) list.appendChild(playerRow(p, sideKey));

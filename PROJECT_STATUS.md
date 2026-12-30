@@ -1122,7 +1122,8 @@ before shipping, as the rules ask:
 ## 🔧 Open items
 
 **The European competitions' page (2026-12-30, branch `feat/europe-view`, not deployed):** `/europa/`, the Champions League, Europa League
-and Conference League from the league phase to the final (`simulation/europe.py`, `europe_view.py`, `europe.js`). Odds only when
+and Conference League from the league phase to the final (`simulation/europe.py`, `europe_view.py`, `europe.js`), one view per tab, the clubs'
+own crests, and a page for every match (`europe-match.js`, `sources/europe_details.py`). Odds only when
 `data/europe_strength.json` is there, and it is not committed.
 
 - [ ] Odds: the owner's yes first (numbers in "European matches, round two", branch `research/europe-odds`). Then the strengths need a home in

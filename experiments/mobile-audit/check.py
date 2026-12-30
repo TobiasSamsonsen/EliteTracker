@@ -43,8 +43,8 @@ VIEWPORTS = [
     ("1280x800", 1280, 800, False),
 ]
 EXPLORE = ["mountain", "attack", "luck", "referees", "races", "whatif", "points", "runin", "playoff", "best", "review"]
-# "europe:<competition>[/<stage>]": the league phase and the bracket are two pages in one.
-EUROPE = ["europe", "europe:cl/r16", "europe:el", "europe:ecl"]
+# "europe:<competition>/<tab>": one view per tab; "europe:<competition>/match" is its first match with a result.
+EUROPE = ["europe", "europe:el/table", "europe:cl/matches", "europe:ecl/bracket", "europe:cl/forecast", "europe:cl/match"]
 # The Predict view, its five tabs and the guide, with Firestore answered from a small fixture (see predict_fixture).
 # "predict:tutorial" is the first visit (the guide stands in front of the round); the others are a returning visitor's.
 PREDICT = ["predict:tutorial", "predict", "predict:table", "predict:boards", "predict:leagues", "predict:me", "predict:how"]
@@ -56,7 +56,7 @@ READY_PREDICT_JS = """() => {
   return !!view && view.children.length > 0 && !view.querySelector('.pload, .pskeleton');
 }"""
 
-READY_EUROPE_JS = "() => !!document.querySelector('#europe-body .eu-road')"
+READY_EUROPE_JS = "() => !!document.querySelector('#europe-body .eu-page:not(.eu-page--wait)')"
 
 READY_JS = """() => {
   const content = document.getElementById('content');
@@ -267,8 +267,8 @@ def url_for(base: str, view: str, team: str | None, match_id: str | None = None,
         tab = "" if tab == "tutorial" else tab
         return f"{base}/?view=predict" + (f"#{tab}" if tab else "")
     if view.startswith("europe:"):
-        comp, _, stage = view.split(":", 1)[1].partition("/")
-        return f"{base}/?view=europe&comp={comp}" + (f"&stage={stage}" if stage else "")
+        comp, _, tab = view.split(":", 1)[1].partition("/")
+        return f"{base}/?view=europe&comp={comp}" + (f"&match={match_id}" if tab == "match" else f"&tab={tab}")
     if view == "team":
         return f"{base}/?team={team}"
     if view == "match":
@@ -319,7 +319,11 @@ def run(only: set[str] | None, views: list[str], shots: Path | None, consent: bo
                         page.goto(f"{base}/robots.txt", wait_until="load")
                         page.evaluate("(seen) => { try { seen ? localStorage.setItem('predict.intro', 'seen') : localStorage.removeItem('predict.intro'); } catch (e) {} }",
                                       view != "predict:tutorial")
-                    page.goto(url_for(base, view, team, match_id, ref_slug), wait_until="load")
+                    europe_id = None
+                    if view.endswith("/match"):
+                        comp = view.split(":", 1)[1].partition("/")[0]
+                        europe_id = page.evaluate("async (comp) => (await (await fetch(`/data/europe-${comp}.json`)).json()).matches[0].id", comp)
+                    page.goto(url_for(base, view, team, europe_id or match_id, ref_slug), wait_until="load")
                     try:
                         page.wait_for_function(READY_PREDICT_JS if view.startswith("predict") else READY_EUROPE_JS if view.startswith("europe") else READY_JS, timeout=20000)
                     except Exception as exc:  # noqa: BLE001

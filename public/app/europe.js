@@ -1,10 +1,11 @@
 /* ---------- Europe: the Champions League, the Europa League and the Conference League ----------------- */
 
-/* One competition is one road: a league phase of 36 clubs, then play-off, last 16, quarter-finals, semi-finals and
-   the final. The road at the top is both the answer (each Norwegian club's chance of getting that far, and what its next
-   match does to it) and the way round the page: a column opens its stage below, for every club. `europe-<comp>.json`
-   (europe_view.py) may come without strengths; then it has no odds, and everything drawn from them stays out. */
+/* One competition at a time, in its own colour, and one thing at a time: the tabs under its name are the Norwegian clubs, the
+   table, the matches round by round, the bracket and the forecast. `europe-<comp>.json` (europe_view.py) may come without
+   strengths; then it has no odds, no forecast tab, and everything drawn from them stays out. A match opens a page of its
+   own (europe-match.js). */
 const EUROPE_COMPS = ['cl', 'el', 'ecl'];
+const EUROPE_TABS = ['overview', 'table', 'matches', 'bracket', 'forecast'];
 const EUROPE_STAGES = ['league', 'playoff', 'r16', 'qf', 'sf', 'final'];
 /* The figure a stage's column gives: the chance of playing in it. */
 const EUROPE_REACH = { league: null, playoff: 'top24', r16: 'r16', qf: 'qf', sf: 'sf', final: 'final' };
@@ -13,8 +14,7 @@ const EUROPE_PLACES = [
 ];
 const EUROPE_BOXES = { playoff: 4, r16: 4, qf: 2, sf: 1, final: 1 };
 const EUROPE_TIES = { playoff: 8, r16: 8, qf: 4, sf: 2, final: 1 };
-const EUROPE_ROWS = 12;           // clubs in the knockout table before the rest are asked for
-const EUROPE_FAVOURITES = 5;
+const EUROPE_ROWS = 16;           // clubs in the forecast before the rest are asked for
 
 const europeFiles = new Map();
 function fetchEuropeComp(comp) {
@@ -29,7 +29,9 @@ function fetchEuropeComp(comp) {
 /* ---------- what the figures say ---------- */
 
 const europeOurs = (data) => data.clubs.map((club, i) => ({ ...club, i })).filter((club) => club.id);
+
 const europeWinner = (data) => data.clubs[data.ties.final[0]?.won] || null;
+
 const europeHasOdds = (data) => !!data.table[0]?.reach;
 
 /* Where the competition is now: the first stage with something left to play. */
@@ -42,9 +44,18 @@ function europeStage(data) {
   return open || 'final';
 }
 
-/* The round to show first: the next with a match to come, else the last. */
-function europeRound(data) {
-  return data.matches.find((match) => !match.score)?.r ?? data.rounds;
+/* Every match of the competition: the league phase, then the ties' legs in the order of the stages. */
+const europeEvery = (data) => [...data.matches, ...EUROPE_STAGES.slice(1).flatMap((stage) => data.ties[stage].flatMap((tie) => tie.legs))];
+
+/* The rounds the matches can be read by: each league round, then each stage that is drawn. As the address names them. */
+function europeSteps(data) {
+  return [...Array.from({ length: data.rounds }, (_, k) => String(k + 1)), ...EUROPE_STAGES.slice(1).filter((stage) => data.ties[stage].some((tie) => tie.legs.length))];
+}
+
+/* The one to open on: the first with a match to come, else the last. */
+function europeStep(data) {
+  const next = europeEvery(data).find((match) => !match.score);
+  return next ? String(next.r) : europeSteps(data).at(-1);
 }
 
 /* One club at one stage: { state: 'in' | 'skip' | 'out' | 'open', p }. A place is settled when the matches say so, or
@@ -90,15 +101,6 @@ function europeLine(data, i) {
   const other = data.table[inside ? 24 : 23];
   return { in: inside, by: Math.abs(row.points - (other?.points ?? row.points)) };
 }
-
-/* W, D or L of a club's latest league-phase matches, the newest last. */
-function europeForm(data, i, count = 5) {
-  return data.matches.filter((match) => match.score && (match.h === i || match.a === i)).slice(-count).map((match) => {
-    const gap = (match.score[0] - match.score[1]) * (match.h === i ? 1 : -1);
-    return gap > 0 ? 'W' : gap < 0 ? 'L' : 'D';
-  });
-}
-
 /* The smallest points total that is enough in `share` of the runs that ended on it. */
 function europeEnough(curve, share = 0.9) {
   return curve?.find(([, chance]) => chance >= share)?.[0] ?? null;
@@ -132,30 +134,34 @@ function europeHome(all, clubId) {
 
 /* ---------- the pieces ---------- */
 
-/* A club by its crest (ours) or its country's flag (theirs). Ours leads to its page, but in a table, where the row opens. */
-function europeClub(data, i, { link = true, className = '' } = {}) {
+function europeCrest(club) {
+  const crest = teamLogo(club.id || club.crest, club.name, true);
+  crest.setAttribute('aria-hidden', 'true');
+  crest.removeAttribute('title');
+  return crest;
+}
+
+/* A club by its crest and name. Ours leads to its page, but not from a row that leads somewhere itself. */
+function europeClub(data, i, { link = false, className = '' } = {}) {
   const club = data.clubs[i];
   const press = link && club.id;
   const node = el(press ? 'button' : 'span', `eu-club${club.id ? ' is-ours' : ''} ${className}`.trim());
   if (press) {
     node.type = 'button';
-    node.addEventListener('click', (event) => { event.stopPropagation(); openTeamView(club.id, club.name); });
+    node.addEventListener('click', () => openTeamView(club.id, club.name));
   }
-  const crest = club.id ? teamLogo(club.id, club.name, true) : null;
-  if (crest) { crest.alt = ''; crest.setAttribute('aria-hidden', 'true'); node.append(crest); }
-  else if (!club.id) node.append(flagEl(club.nat));
   const name = el('span', 'eu-club__name', club.name);
   name.title = club.name;   // where the room cuts it short
-  node.append(name);
+  node.append(europeCrest(club), name);
   return node;
 }
 
+/* A chance as the competition's colour, stronger the likelier (the root sets it over 0 with the square root's curve,
+   so a tenth is still seen). */
 function europeHeat(p, tag = 'td') {
-  const cell = el(tag);
-  paintCell(cell, p);
-  cell.classList.add('eu-heat');
-  if (p > 0 && p < 0.005) { cell.textContent = '<1'; cell.classList.remove('cell--empty'); cell.classList.add('is-trace'); }
-  else if (p >= 0.995 && p < 0.9995) cell.textContent = '>99';
+  const cell = el(tag, 'eu-heat', p <= 0 ? '' : p < 0.005 ? '<1' : p >= 0.9995 ? '100' : p >= 0.995 ? '>99' : String(Math.round(p * 100)));
+  cell.style.setProperty('--heat', p < 0.005 ? 0 : Math.sqrt(p).toFixed(3));
+  if (p < 0.005) cell.classList.add('is-trace');
   return cell;
 }
 
@@ -172,14 +178,17 @@ function europeOdds(p) {
   return bar;
 }
 
-function europeMatch(data, match, { dated = false, link = true } = {}) {
+/* One match on a line that opens it: the clubs round the score or the time, its chances or expected goals under them. */
+function europeMatch(data, match, under = '') {
   const ours = data.clubs[match.h].id || data.clubs[match.a].id;
-  const row = el('div', `eu-match${match.score ? '' : ' is-open'}${ours ? ' is-ours' : ''}`);
-  const end = el('b', 'eu-match__mid', match.score ? `${match.score[0]}–${match.score[1]}` : match.time);
-  if (dated) end.prepend(el('small', 'eu-match__date', dateText(europeNoon(match.date), { day: 'numeric', month: 'short' })));
-  const sides = [europeClub(data, match.h, { link, className: 'eu-match__home' }), europeClub(data, match.a, { link })];
+  const row = europeMatchLink(data.comp, match.id, `eu-match${match.score ? '' : ' is-open'}${ours ? ' is-ours' : ''}`);
+  const mid = el('span', 'eu-match__mid');
+  mid.append(el('b', '', match.score ? `${match.score[0]}–${match.score[1]}` : match.time));
+  const small = under || (match.xg ? `xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}` : '');
+  if (small) mid.append(el('small', '', small));
+  const sides = [europeClub(data, match.h, { className: 'eu-match__home' }), europeClub(data, match.a)];
   if (match.score && match.score[0] !== match.score[1]) sides[match.score[0] > match.score[1] ? 1 : 0].classList.add('is-beaten');
-  row.append(sides[0], end, sides[1]);
+  row.append(sides[0], mid, sides[1]);
   if (match.p) row.append(europeOdds(match.p));
   return row;
 }
@@ -215,168 +224,241 @@ function europeSwitch(label, items, pressed, pick, className = '') {
   return group;
 }
 
-/* ---------- the road ---------- */
+/* ---------- the head: the competition, how far it has come, and the tabs ---------- */
 
-/* A row per Norwegian club, a column per stage. The column heads are the page's tabs. */
-function europeRoad(data, stage, open) {
+function europeSteppers(data) {
   const now = europeStage(data);
-  const share = shareButton({ title: () => `${t(`europe.${data.comp}`)} ${europeSeason(data)}` });
-  const card = europeCard(t('europe.road'), [europeSeason(data), t(europeHasOdds(data) && !europeWinner(data) ? 'europe.roadOdds' : 'europe.roadNote')].join(' · '), 'eu-card--road', share);
-  const road = el('div', 'eu-road');
-  road.style.setProperty('--stages', EUROPE_STAGES.length);
-  const tabs = el('div', 'eu-road__tabs');
-  tabs.setAttribute('role', 'group');
-  tabs.setAttribute('aria-label', t('europe.stages'));
-  tabs.append(el('span', 'eu-road__corner'));
   const past = EUROPE_STAGES.indexOf(now);
   const played = data.matches.filter((match) => match.score).length / 18;
   const finished = !!europeWinner(data);
+  const list = el('ol', 'eu-steps');
+  list.setAttribute('aria-label', t('europe.stages'));
   EUROPE_STAGES.forEach((key, k) => {
     const gone = k < past || finished;
-    const button = el('button', `eu-road__tab${gone ? ' is-done' : k === past ? ' is-now' : ''}`);
-    button.type = 'button';
-    button.dataset.stage = key;
-    button.setAttribute('aria-pressed', String(key === stage));
-    button.style.setProperty('--gone', gone ? 1 : k === past && key === 'league' ? played / data.rounds : 0);
+    const step = el('li', gone ? 'is-done' : k === past ? 'is-now' : '');
+    if (k === past && !finished) step.setAttribute('aria-current', 'step');
+    step.style.setProperty('--gone', gone ? 1 : k === past && key === 'league' ? played / data.rounds : 0);
     const when = key === 'league' && !gone ? t('europe.roundOf', { n: Math.floor(played), of: data.rounds }) : gone ? t('europe.done') : t(`europe.when.${key}`);
-    button.append(el('span', 'eu-road__stage', t(`europe.stage.${key}`)), el('span', 'eu-road__when', when));
-    button.addEventListener('click', () => open(key));
-    tabs.append(button);
+    step.append(el('b', '', t(`europe.stage.${key}`)), el('span', '', when));
+    list.append(step);
   });
-  road.append(tabs);
-  for (const club of europeOurs(data)) {
-    const row = el('div', 'eu-road__row');
-    row.append(europeClub(data, club.i, { className: 'eu-road__club' }));
-    // With the league phase open and no odds the cells to come would be blank: where the club stands instead.
-    if (!data.done && !europeHasOdds(data)) row.append(europeRoadCell(data, club.i, 'league'), europeStanding(data, club.i));
-    else for (const key of EUROPE_STAGES) row.append(europeRoadCell(data, club.i, key));
-    const block = el('div', 'eu-road__block');
-    block.append(row, europeNextLine(data, club.i));
-    road.append(block);
-  }
-  card.append(road);
-  return card;
+  return list;
 }
 
-function europeRoadCell(data, i, key) {
-  if (key === 'league') {
-    const { place, points } = data.table[i];
-    const cell = el('span', 'eu-road__cell eu-road__cell--place');
-    cell.append(el('b', '', rankText(place)), el('small', '', t('europe.points', { n: points })));
-    cell.setAttribute('aria-label', `${t('europe.place', { n: place })}, ${t('europe.points', { n: points })}`);
-    cell.dataset.zone = europeZone(place);
-    return cell;
+function europeHead(data, tabs, tab, pick) {
+  const head = el('div', 'match-card match-head eu-head');
+  const top = el('div', 'eu-head__top');
+  const words = el('div', 'eu-head__words');
+  const winner = europeWinner(data);
+  words.append(el('h2', 'eu-head__name', t(`europe.${data.comp}`)), el('p', 'eu-head__season', winner ? t('europe.wonBy', { club: winner.name, season: europeSeason(data) }) : europeSeason(data)));
+  if (winner) top.append(europeCrest(winner));
+  top.append(words, shareButton({ title: () => `${t(`europe.${data.comp}`)} ${europeSeason(data)}` }));
+  const bar = el('div', 'team-tabs match-tabs');
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', t('europe.parts'));
+  for (const key of tabs) {
+    const button = el('button', '', t(`europe.part.${key}`));
+    button.type = 'button';
+    button.dataset.tab = key;
+    button.setAttribute('aria-pressed', String(key === tab));
+    button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      for (const other of bar.querySelectorAll('button')) other.setAttribute('aria-pressed', String(other === button));
+      pick(key);
+    });
+    bar.append(button);
   }
-  const { state: how, p } = europeCell(data, i, key);
-  let cell;
-  if (how === 'open' && p != null) {
-    cell = europeHeat(Math.max(p, 1e-6), 'span');   // no run is not no chance
-    if (cell.textContent) cell.append(el('small', '', percentSign()));
-    cell.setAttribute('aria-label', `${t(`europe.stage.${key}`)}: ${europePct(p)}`);
-  } else {
-    cell = el('span', '', how === 'in' ? '✓' : how === 'skip' ? '→' : how === 'out' ? '–' : '·');
-    cell.setAttribute('aria-label', `${t(`europe.stage.${key}`)}: ${t(`europe.state.${how}`)}`);
-    cell.title = t(`europe.state.${how}`);
-  }
-  cell.classList.add('eu-road__cell', `is-${how}`);
-  return cell;
+  const slot = el('div', 'match-tabs-slot');
+  slot.append(bar);
+  head.append(top, europeSteppers(data), slot);
+  return head;
 }
 
-function europeStanding(data, i) {
-  const { in: inside, by } = europeLine(data, i);
-  const cell = el('span', 'eu-road__standing');
-  cell.append(el('b', '', t(by ? (inside ? 'europe.over' : 'europe.under') : (inside ? 'europe.overGoals' : 'europe.underGoals'), { n: by })),
-    ' ', el('span', '', t('europe.lineIs')));
-  return cell;
+/* ---------- the overview: each Norwegian club, then all of them by points ---------- */
+
+/* The table's thirty-six places as a track of the three ways it can end, the club on its place. */
+function europeTrack(data, i) {
+  const { place } = data.table[i];
+  const track = el('div', 'eu-track');
+  track.setAttribute('role', 'img');
+  track.setAttribute('aria-label', `${t('europe.place', { n: place })}: ${t(`europe.zone.${europeZone(place)}`)}`);
+  for (const [zone, size] of [['direct', 8], ['playoff', 16], ['out', 12]]) {
+    const part = el('span', 'eu-track__zone', t(`europe.end.${zone}`));
+    part.dataset.zone = zone;
+    part.style.flexGrow = size;
+    track.append(part);
+  }
+  const mark = el('span', 'eu-track__mark');
+  mark.style.setProperty('--at', `${((place - 0.5) / 36) * 100}%`);
+  mark.append(europeCrest(data.clubs[i]));
+  track.append(mark);
+  return track;
 }
 
-/* A club's league phase match by match: the opponent's flag and the result, its own goals first, or the day. */
+/* A club's matches, one tile each: the other club's crest, the result with its own goals first, or the day. */
 function europeRun(data, i) {
   const list = el('ol', 'eu-run');
-  for (const match of data.matches.filter((one) => one.h === i || one.a === i)) {
+  for (const match of europeEvery(data).filter((one) => one.h === i || one.a === i)) {
     const home = match.h === i;
     const other = data.clubs[home ? match.a : match.h];
     const goals = match.score && (home ? match.score : [match.score[1], match.score[0]]);
-    const tile = el('li', 'eu-run__match');
+    const tile = europeMatchLink(data.comp, match.id, 'eu-run__match');
     if (goals) tile.dataset.result = goals[0] > goals[1] ? 'W' : goals[0] < goals[1] ? 'L' : 'D';
-    const flag = flagEl(other.nat);
-    flag.removeAttribute('title');
-    tile.append(flag, el('b', '', goals ? `${goals[0]}–${goals[1]}` : europeDay(match.date)));
+    tile.append(el('small', '', typeof match.r === 'number' ? t(home ? 'europe.homeShort' : 'europe.awayShort') : t(`europe.short.${match.r}`)),
+      europeCrest(other), el('b', '', goals ? `${goals[0]}–${goals[1]}` : europeDay(match.date)));
     const words = `${europeDate(match.date)}: ${data.clubs[match.h].name} – ${data.clubs[match.a].name}${match.score ? ` ${match.score[0]}–${match.score[1]}` : ` ${match.time}`}`;
     tile.setAttribute('aria-label', words);
     attachTip(tile, () => esc(words));
-    list.append(tile);
+    const item = el('li');
+    item.append(tile);
+    list.append(item);
   }
   return list;
 }
 
-/* Under a club's chances: what comes next, and what each way it can go does to them. */
-function europeNextLine(data, i) {
-  const next = europeNext(data, i);
-  const line = el('div', 'eu-next');
-  const what = el('div', 'eu-next__what');
-  const say = (label, text) => what.append(el('span', 'eu-next__label', label), text);
-  // Both sides in the order the odds bar has them.
-  const sides = (match) => {
-    const words = el('span', 'eu-next__match');
-    words.append(europeClub(data, match.h), el('span', 'eu-next__dash', '–'), europeClub(data, match.a));
-    return words;
-  };
-  const tiles = [];
-  let lead = '';
-  if (next.kind === 'match' || (next.kind === 'tie' && next.match)) {
-    say(`${europeDate(next.match.date)} ${next.match.time}`, sides(next.match));
+/* What each way the next match can go does to the club's chance: tiles, or nothing without odds. */
+function europeWays(lead, tiles) {
+  const ways = el('div', 'eu-ways');
+  if (lead) ways.append(el('span', 'eu-ways__lead', lead));
+  if (tiles.length) {
+    const list = el('ul', 'eu-ways__tiles');
+    for (const [name, p, club] of tiles) {
+      const tile = el('li');
+      const words = el('span', 'eu-ways__way');
+      if (club) words.append(europeCrest(club));
+      words.append(name);
+      tile.append(words, el('b', '', europePct(Math.max(p, 1e-6))));
+      list.append(tile);
+    }
+    ways.append(list);
   }
-  if (next.kind === 'match') {
-    const swing = data.swing?.[i];
-    if (swing) {
-      lead = t('europe.onWith');
-      for (const key of ['win', 'draw', 'loss']) if (swing[key]) tiles.push([t(`europe.${key}`), swing[key][0], key]);
-    }
-  } else if (next.kind === 'tie') {
-    const side = next.tie.c.indexOf(i);
-    if (!next.match) say(t(`europe.long.${next.stage}`), europeClub(data, next.tie.c[1 - side]));
-    if (next.tie.goals) lead = t('europe.aggregate', { score: `${next.tie.goals[side]}–${next.tie.goals[1 - side]}` });
-    if (next.tie.p != null) tiles.push([t('europe.on'), side ? 1 - next.tie.p : next.tie.p, 'win']);
-  } else if (next.kind === 'draw') {
-    const met = data.met?.[next.stage]?.[i] || [];
-    say(t('europe.waits'), el('b', '', t(`europe.long.${next.stage}`)));
-    if (met.length && met.length <= 4) {
-      lead = t('europe.onAgainst');
-      for (const [other, , through] of met) tiles.push([data.clubs[other].name, through, 'win', other]);
-    }
-  } else if (next.kind === 'out') {
-    if (next.stage === 'league') say(t('europe.finished'), el('b', '', t('europe.outLeague', { n: data.table[i].place })));
-    else {
-      const side = next.tie.c.indexOf(i);
-      say(`${t(`europe.long.${next.stage}`)} · ${t('europe.outBy')}`, europeClub(data, next.tie.c[1 - side]));
-      if (next.tie.goals) lead = t('europe.aggregate', { score: `${next.tie.goals[side]}–${next.tie.goals[1 - side]}` });
-    }
-  } else if (next.kind === 'won') say(t('europe.finished'), el('b', '', t('europe.stage.win')));
-  line.append(what);
-  if (next.match?.p) line.append(europeOdds(next.match.p));
-  if (next.kind === 'match' && !next.match.p) line.append(europeRun(data, i));
-  if (lead || tiles.length) {
-    const ways = el('div', 'eu-next__ways');
-    if (lead) ways.append(el('span', 'eu-next__lead', lead));
-    if (tiles.length) {
-      const list = el('ul', 'eu-next__tiles');
-      for (const [name, p, , other] of tiles) {
-        const tile = el('li', 'eu-next__tile');
-        const words = el('span', 'eu-next__way');
-        if (other != null && data.clubs[other].nat) words.append(flagEl(data.clubs[other].nat));
-        words.append(name);
-        tile.append(words, el('b', '', europePct(Math.max(p, 1e-6))));
-        list.append(tile);
-      }
-      ways.append(list);
-    }
-    line.append(ways);
-  }
-  return line;
+  return ways;
 }
 
-/* ---------- the league phase ---------- */
+function europeSwingTiles(swing) {
+  return ['win', 'draw', 'loss'].filter((key) => swing?.[key]).map((key) => [t(`europe.${key}`), swing[key][0]]);
+}
+
+/* What comes next for a club: the match, the draw, or how it ended. */
+function europeComing(data, i) {
+  const next = europeNext(data, i);
+  const box = el('div', 'eu-coming');
+  const title = (words) => box.append(el('h3', 'eu-sub', words));
+  const tie = next.tie;
+  const side = tie?.c.indexOf(i);
+  const total = tie?.goals ? t('europe.aggregate', { score: `${tie.goals[side]}–${tie.goals[1 - side]}` }) : '';
+  if (next.match) {
+    title([t(next.kind === 'tie' ? `europe.long.${next.stage}` : 'europe.nextMatch'), `${europeDate(next.match.date)}`].join(' · '));
+    box.append(europeMatch(data, next.match, europeLegNote(data, next.match)));
+  }
+  if (next.kind === 'match' && data.swing?.[i]) box.append(europeWays(t('europe.onWith'), europeSwingTiles(data.swing[i])));
+  else if (next.kind === 'tie') {
+    if (!next.match) { title(t(`europe.long.${next.stage}`)); box.append(europeClub(data, tie.c[1 - side])); }
+  } else if (next.kind === 'draw') {
+    title(t('europe.waits'));
+    box.append(el('b', '', t(`europe.long.${next.stage}`)));
+    const met = data.met?.[next.stage]?.[i] || [];
+    if (met.length && met.length <= 4) box.append(europeWays(t('europe.onAgainst'), met.map(([other, , through]) => [data.clubs[other].name, through, data.clubs[other]])));
+  } else if (next.kind === 'out') {
+    title(t('europe.finished'));
+    if (next.stage === 'league') box.append(el('b', '', t('europe.outLeague', { n: data.table[i].place })));
+    else {
+      const line = el('p', 'eu-coming__out');
+      line.append(`${t(`europe.long.${next.stage}`)}: ${t('europe.outBy')} `, europeClub(data, tie.c[1 - side]), ` ${total}`);
+      box.append(line);
+    }
+  } else if (next.kind === 'won') { title(t('europe.finished')); box.append(el('b', '', t('europe.stage.win'))); }
+  return box;
+}
+
+/* The chance of each stage, in the order they are played. */
+function europeWay(data, i) {
+  const list = el('ol', 'eu-way');
+  for (const key of EUROPE_STAGES.slice(1)) {
+    const { state: how, p } = europeCell(data, i, key);
+    const item = el('li');
+    let cell;
+    if (how === 'open' && p != null) {
+      cell = europeHeat(Math.max(p, 1e-6), 'b');   // no run is not no chance
+      cell.append(el('small', '', percentSign()));
+    } else {
+      cell = el('b', '', how === 'in' ? '✓' : how === 'skip' ? '→' : how === 'out' ? '–' : '·');
+      cell.setAttribute('aria-label', t(`europe.state.${how}`));
+      cell.title = t(`europe.state.${how}`);
+    }
+    cell.classList.add('eu-way__cell', `is-${how}`);
+    item.append(el('span', '', t(`europe.stage.${key}`)), cell);
+    list.append(item);
+  }
+  return list;
+}
+
+function europeOwn(data, club) {
+  const row = data.table[club.i];
+  const { in: inside, by } = europeLine(data, club.i);
+  const card = el('section', 'eu-card eu-own');
+  const head = el('div', 'eu-own__head');
+  const words = el('div', 'eu-own__words');
+  const name = el('h2', 'eu-own__name');
+  const open = el('button', '', club.name);
+  open.type = 'button';
+  open.addEventListener('click', () => openTeamView(club.id, club.name));
+  name.append(open);
+  const line = data.done ? t(`europe.zone.${europeZone(row.place)}`) : t(by ? (inside ? 'europe.over' : 'europe.under') : (inside ? 'europe.overGoals' : 'europe.underGoals'), { n: by });
+  words.append(name, el('p', 'eu-own__line', line));
+  const figures = el('dl', 'eu-own__figures');
+  for (const [label, value] of [['europe.col.place', rankText(row.place)], ['europe.col.points', num(row.points)]]) {
+    const figure = el('div');
+    figure.append(el('dt', '', t(label)), el('dd', '', value));
+    figures.append(figure);
+  }
+  head.append(europeCrest(club), words, figures);
+  const run = el('div');
+  run.append(el('h3', 'eu-sub', t('europe.matches')), europeRun(data, club.i));
+  card.append(head, europeTrack(data, club.i), europeComing(data, club.i));
+  if (europeHasOdds(data) || data.done) {
+    const way = el('div');
+    way.append(el('h3', 'eu-sub', t(europeHasOdds(data) && !europeWinner(data) ? 'europe.roadOdds' : 'europe.road')), europeWay(data, club.i));
+    card.append(way);
+  }
+  card.append(run);
+  return card;
+}
+
+/* Every club over its points total, so how close it is round the two lines can be seen. */
+function europeSpread(data) {
+  const card = europeCard(t('europe.spread'), t('europe.spreadNote'), 'eu-card--spread', europeLegend());
+  const totals = data.table.map((row) => row.points);
+  const [low, high] = [Math.min(...totals), Math.max(...totals)];
+  const plot = el('ol', 'eu-spread');
+  for (let points = low; points <= high; points += 1) {
+    const stack = el('li', 'eu-spread__stack');
+    const clubs = data.table.map((row, i) => ({ row, i })).filter(({ row }) => row.points === points);
+    stack.setAttribute('aria-label', `${t('europe.points', { n: points })}: ${clubs.map(({ i }) => data.clubs[i].name).join(', ') || '–'}`);
+    const holder = el('span', 'eu-spread__clubs');
+    for (const { row, i } of clubs) {
+      const club = data.clubs[i];
+      const mark = el('span', `eu-spread__club${club.id ? ' is-ours' : ''}`);
+      mark.dataset.zone = europeZone(row.place);
+      mark.append(europeCrest(club));
+      attachTip(mark, () => `<b>${esc(club.name)}</b><br>${esc(`${t('europe.place', { n: row.place })}, ${t('europe.points', { n: points })}`)}`);
+      holder.append(mark);
+    }
+    stack.append(holder, el('span', 'eu-spread__points', num(points)));
+    plot.append(stack);
+  }
+  card.append(plot);
+  return card;
+}
+
+function europeOverview(data) {
+  const ours = europeOurs(data);
+  const own = el('div', `eu-owns${ours.length > 1 ? '' : ' eu-owns--one'}`);
+  own.append(...ours.map((club) => europeOwn(data, club)));
+  return [own, data.done ? null : europeSpread(data)];
+}
+
+/* ---------- the table ---------- */
 
 /* How a club's league phase ends, as one bar: the best eight, the play-off, out. */
 function europeEnds(row) {
@@ -408,23 +490,50 @@ function europeLegend() {
   return list;
 }
 
-function europeChips(form) {
-  const chips = el('span', 'form__chips');
-  for (const letter of form) chips.append(el('span', `form__chip form__chip--${letter.toLowerCase()}`, t(`form.${letter}`)));
-  return chips;
-}
-
 function europeTable(data) {
   const odds = europeHasOdds(data) && !data.done;
   const card = europeCard(t('europe.table'), t('europe.tableNote'), 'eu-card--table', odds ? europeLegend() : null);
+  const form = formByTeam(data.matches.filter((match) => match.score)
+    .map((match) => ({ date: `${match.date} ${match.time}`, home: match.h, away: match.a, home_goals: match.score[0], away_goals: match.score[1] })));
   const table = el('table', 'eu-table');
-  const heads = [['#', 'europe.col.place'], [t('europe.col.club')], [t('europe.col.playedShort'), 'europe.col.played', 'is-wide'],
-    ...(odds ? [] : [[t('europe.col.goalsShort'), 'europe.col.goals', 'is-wide']]),
-    ['+/−', 'europe.col.diff'], [t('europe.col.pointsShort'), 'europe.col.points'],
-    odds ? [t('europe.col.ends'), 'europe.col.endsLong', 'eu-table__ends'] : [t('europe.col.form'), null, 'eu-table__form']];
+  // [heading, its full name, class, cell]
+  const columns = [
+    ['#', 'europe.col.place', '', (row) => el('td', 'eu-table__place', num(row.place))],
+    [t('europe.col.club'), null, '', null],
+    [t('europe.col.playedShort'), 'europe.col.played', 'is-wide', (row) => el('td', 'is-wide', num(row.played))],
+    ...[['wonShort', 'won'], ['drawnShort', 'drawn'], ['lostShort', 'lost']].map(([short, key]) => [t(`europe.col.${short}`), `europe.col.${key}`, 'is-wide', (row) => el('td', 'is-wide', num(row[key]))]),
+    [t('europe.col.goalsShort'), 'europe.col.goals', 'is-wide', (row) => el('td', 'is-wide', `${row.gf}–${row.ga}`)],
+    ['+/−', 'europe.col.diff', '', (row) => el('td', gdTone(row.gf - row.ga).trim(), signed(row.gf - row.ga))],
+    [t('europe.col.pointsShort'), 'europe.col.points', '', (row) => el('td', 'eu-table__points', num(row.points))],
+    [t('europe.col.form'), null, `eu-table__form${odds ? ' is-wide' : ''}`, (row, i) => {
+      const cell = el('td', `eu-table__form${odds ? ' is-wide' : ''}`);
+      cell.append(formChipsEl(form[i]));
+      return cell;
+    }],
+    ...(data.done ? [] : [[t('europe.col.next'), 'europe.col.nextLong', 'eu-table__next is-wide', (row, i) => {
+      const cell = el('td', 'eu-table__next is-wide');
+      const { match } = europeNext(data, i);
+      if (match) {
+        const other = data.clubs[match.h === i ? match.a : match.h];
+        const words = `${europeDate(match.date)}: ${data.clubs[match.h].name} – ${data.clubs[match.a].name}`;
+        const link = europeMatchLink(data.comp, match.id, 'eu-table__opponent');
+        link.setAttribute('aria-label', words);
+        link.append(europeCrest(other));
+        link.addEventListener('click', (event) => event.stopPropagation());
+        attachTip(link, () => esc(words));
+        cell.append(link);
+      }
+      return cell;
+    }]]),
+    ...(odds ? [[t('europe.col.ends'), 'europe.col.endsLong', 'eu-table__ends', (row) => {
+      const cell = el('td', 'eu-table__ends');
+      cell.append(europeEnds(row));
+      return cell;
+    }]] : []),
+  ];
   const tr = el('tr');
-  for (const [text, label, className] of heads) {
-    const th = el('th', className || '', text);
+  for (const [text, label, className] of columns) {
+    const th = el('th', className, text);
     th.scope = 'col';
     if (label) { th.title = t(label); th.setAttribute('aria-label', t(label)); }
     tr.append(th);
@@ -437,7 +546,7 @@ function europeTable(data) {
     if (row.place === 1 || row.place === 9 || row.place === 25) {
       const line = el('tr', 'eu-table__zone');
       const cell = el('td', '', t(`europe.zone.${zone}`));
-      cell.colSpan = heads.length;
+      cell.colSpan = columns.length;
       line.append(cell);
       body.append(line);
     }
@@ -448,18 +557,13 @@ function europeTable(data) {
     const more = el('button', 'eu-table__open');
     more.type = 'button';
     more.setAttribute('aria-expanded', 'false');
-    more.append(europeClub(data, i, { link: false }), uiIcon('chevron-down', 12));
+    more.append(europeClub(data, i), uiIcon('chevron-down', 12));
     club.append(more);
-    line.append(el('td', 'eu-table__place', num(row.place)), club, el('td', 'is-wide', num(row.played)));
-    if (!odds) line.append(el('td', 'is-wide', `${row.gf}–${row.ga}`));
-    line.append(el('td', gdTone(row.gf - row.ga).trim(), signed(row.gf - row.ga)), el('td', 'eu-table__points', num(row.points)));
-    const last = el('td', odds ? 'eu-table__ends' : 'eu-table__form');
-    last.append(odds ? europeEnds(row) : europeChips(europeForm(data, i)));
-    line.append(last);
+    line.append(...columns.map(([, , , cell]) => (cell ? cell(row, i) : club)));
     line.addEventListener('click', () => {
-      const shut = more.getAttribute('aria-expanded') !== 'true';
-      more.setAttribute('aria-expanded', String(shut));
-      if (shut) line.after(europeClubRow(data, i, heads.length));
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      if (open) line.after(europeClubRow(data, i, columns.length));
       else line.nextElementSibling?.remove();
     });
     body.append(line);
@@ -469,13 +573,16 @@ function europeTable(data) {
   return card;
 }
 
-/* A club opened in the table: where it can end, its matches left and its last ones. */
+/* A club opened in the table: its matches, and where it can end. */
 function europeClubRow(data, i, span) {
   const line = el('tr', 'eu-table__detail');
   const cell = el('td');
   cell.colSpan = span;
   const row = data.table[i];
   const box = el('div', 'eu-detail');
+  const run = el('div');
+  run.append(el('h3', 'eu-sub', t('europe.matches')), europeRun(data, i));
+  box.append(run);
   if (row.places && !data.done) {
     const chart = el('div', 'eu-places');
     const top = Math.max(...row.places);
@@ -496,79 +603,259 @@ function europeClubRow(data, i, span) {
       axis.append(mark);
     }
     const left = el('div', 'eu-detail__places');
-    left.append(el('h3', 'eu-detail__title', t('europe.places')), chart, axis,
+    left.append(el('h3', 'eu-sub', t('europe.places')), chart, axis,
       el('p', 'eu-detail__line', t('europe.expects', { n: num(row.xpts, 1), from: likely[0]?.[1], to: likely.at(-1)?.[1] })));
     box.append(left);
   }
-  const mine = data.matches.filter((match) => match.h === i || match.a === i);
-  const list = el('div', 'eu-detail__matches');
-  const todo = mine.filter((match) => !match.score);
-  if (todo.length) list.append(el('h3', 'eu-detail__title', t('europe.left')), ...todo.map((match) => europeMatch(data, match, { dated: true })));
-  const past = mine.filter((match) => match.score).reverse().slice(0, todo.length ? 3 : 8);
-  if (past.length) list.append(el('h3', 'eu-detail__title', t('europe.last')), ...past.map((match) => europeMatch(data, match, { dated: true })));
-  box.append(list);
   cell.append(box);
   line.append(cell);
   return line;
 }
 
-/* On a narrow screen the table, the matches and the forecast take turns. */
-function europeParts(main, data) {
-  const parts = ['table', 'matches', ...(europeHasOdds(data) && !data.done ? ['forecast'] : [])];
-  const pressed = parts.includes(state.europePart) ? state.europePart : 'table';
-  main.dataset.part = pressed;
-  return europeSwitch(t('europe.parts'), parts.map((key) => ({ key, text: t(`europe.part.${key}`) })), pressed,
-    (key) => { state.europePart = key; main.dataset.part = key; }, 'eu-parts');
-}
+/* ---------- the matches, a round at a time ---------- */
 
-/* A round's matches, a day at a time, a day's Norwegian ones first. */
+const europeStepName = (step) => (/^\d+$/.test(step) ? t('europe.round', { n: step }) : t(`europe.long.${step}`));
+
+/* The site's pager over every round, those played and those to come, and the drawn stages after them; its middle names them all. */
 function europeRounds(data) {
-  const card = europeCard(t('europe.matches'), null, 'eu-card--matches');
-  const list = el('div', 'eu-rounds__list');
-  const draw = (round) => {
-    list.replaceChildren();
-    const rows = data.matches.filter((one) => one.r === round);
+  const card = el('section', 'eu-card eu-card--matches');
+  const steps = europeSteps(data);
+  const now = europeStep(data);
+  const draw = (step, focus = null) => {
+    const at = steps.indexOf(step);
+    const go = (to) => (to < 0 || to >= steps.length ? null : () => {
+      state.europeRound = steps[to];
+      europeKeep();
+      draw(steps[to], to < at ? 0 : 1);
+    });
+    const label = (one) => europeStepName(one) + (one === now ? ` · ${t(europeEvery(data).some((match) => !match.score) ? 'europe.nextRound' : 'europe.lastRound')}` : '');
+    const pager = pageNav(label(step), go(at - 1), go(at + 1));
+    const middle = el('button', 'played-nav__label played-nav__pick');
+    middle.type = 'button';
+    middle.setAttribute('aria-label', `${t('europe.pickRound')}: ${label(step)}`);
+    middle.append(el('span', 'played-nav__pick-text', label(step)));
+    middle.addEventListener('click', () => openPickMenu(middle, { label: t('europe.pickRound'), value: step,
+      options: steps.map((one) => ({ value: one, text: label(one) })), onPick: (one) => go(steps.indexOf(one))() }));
+    pager.querySelector('.played-nav__label').replaceWith(middle);
+    const nav = el('div', 'matches-bar__nav eu-pager');
+    nav.append(pager);
+    const rows = europeEvery(data).filter((match) => String(match.r) === step);
     const ours = (match) => (data.clubs[match.h].id || data.clubs[match.a].id ? 0 : 1);
-    for (const day of [...new Set(rows.map((match) => match.date))]) {
-      list.append(el('h3', 'eu-day', europeDate(day)));
-      const matches = rows.filter((match) => match.date === day);
-      list.append(...matches.sort((a, b) => ours(a) - ours(b) || a.time.localeCompare(b.time)).map((match) => europeMatch(data, match)));
+    const days = [...new Set(rows.map((match) => match.date))].sort().map((day) => {
+      const group = el('div', 'eu-day');
+      const list = el('div', 'eu-day__list');
+      const matches = rows.filter((match) => match.date === day).sort((a, b) => ours(a) - ours(b) || a.time.localeCompare(b.time));
+      list.append(...matches.map((match) => europeMatch(data, match, europeLegNote(data, match))));
+      group.append(el('h3', 'eu-sub', europeDate(day)), list);
+      return group;
+    });
+    card.replaceChildren(nav, ...days);
+    // The pager is drawn anew under the reader's finger.
+    if (focus != null) {
+      const buttons = [...pager.querySelectorAll('.played-nav__btn')];
+      (buttons[focus].disabled ? buttons[1 - focus] : buttons[focus]).focus({ preventScroll: true });
     }
   };
-  const first = state.europeRound && state.europeRound <= data.rounds ? state.europeRound : europeRound(data);
-  const pick = europeSwitch(t('europe.pickRound'), Array.from({ length: data.rounds }, (_, k) => ({ key: k + 1, text: num(k + 1), name: t('europe.round', { n: k + 1 }) })),
-    first, (round) => { state.europeRound = round; draw(round); }, `eu-rounds${data.rounds > 6 ? ' is-long' : ''}`);
-  draw(first);
-  card.append(pick, list);
+  draw(steps.includes(state.europeRound) ? state.europeRound : now);
   return card;
 }
 
-/* Every club over its points total, so how close it is round the two lines can be seen. */
-function europeSpread(data) {
-  const card = europeCard(t('europe.spread'), t('europe.spreadNote'), 'eu-card--spread', europeLegend());
-  const totals = data.table.map((row) => row.points);
-  const [low, high] = [Math.min(...totals), Math.max(...totals)];
-  const plot = el('ol', 'eu-spread');
-  for (let points = low; points <= high; points += 1) {
-    const stack = el('li', 'eu-spread__stack');
-    const clubs = data.table.map((row, i) => ({ row, i })).filter(({ row }) => row.points === points);
-    stack.setAttribute('aria-label', `${t('europe.points', { n: points })}: ${clubs.map(({ i }) => data.clubs[i].name).join(', ') || '–'}`);
-    const holder = el('span', 'eu-spread__clubs');
-    for (const { row, i } of clubs) {
-      const club = data.clubs[i];
-      const mark = el('span', `eu-spread__club${club.id ? ' is-ours' : ''}`);
-      mark.dataset.zone = europeZone(row.place);
-      const crest = club.id ? teamLogo(club.id, club.name, true) : null;
-      if (crest) crest.alt = '';
-      mark.append(crest || flagEl(club.nat));
-      mark.firstChild.removeAttribute('title');
-      attachTip(mark, () => `<b>${esc(club.name)}</b><br>${esc(`${t('europe.place', { n: row.place })}, ${t('europe.points', { n: points })}`)}`);
-      holder.append(mark);
+/* Under a knockout match: which leg it is, or under the second the total, its own home side first. */
+function europeLegNote(data, match) {
+  if (typeof match.r === 'number' || match.r === 'final') return '';
+  const tie = data.ties[match.r].find((one) => one.legs.includes(match));
+  const leg = tie.legs.indexOf(match);
+  if (!leg || !tie.goals) return t(`europe.leg${leg + 1}`);
+  const goals = match.h === tie.c[0] ? tie.goals : [tie.goals[1], tie.goals[0]];
+  return t('europe.aggregate', { score: `${goals[0]}–${goals[1]}` });
+}
+
+/* ---------- the bracket ---------- */
+
+/* As UEFA has fixed it, before any draw: four paths that become two halves and a final. A box holds the two ties of its part;
+   until they are known, the clubs likeliest to be in them, or without odds those on its places in the table now. The same
+   boxes throughout, so nothing moves when the draw comes. A narrow screen shows one stage, and the switch picks it. */
+function europeBracket(data) {
+  const at = europeStage(data);
+  const first = EUROPE_STAGES.slice(1).includes(state.europeStage) ? state.europeStage : at === 'league' ? 'playoff' : at;
+  const guessed = EUROPE_STAGES.slice(1).some((key) => europeGuessed(data, key));
+  const winner = europeWinner(data);
+  const note = winner ? t('europe.wonBy', { club: winner.name, season: europeSeason(data) }) : guessed ? t('europe.aboutLikely') : data.ties.playoff.length ? '' : t(data.done ? 'europe.aboutPlaces' : 'europe.aboutNow');
+  const card = europeCard(t('europe.road'), note, 'eu-card--bracket');
+  const wrap = el('div', 'eu-bracket');
+  const about = el('p', 'eu-bracket__about');
+  const show = (stage) => {
+    for (const column of wrap.children) column.classList.toggle('is-open', column.dataset.stage === stage);
+    about.textContent = t(`europe.about.${stage}`);
+  };
+  for (const key of EUROPE_STAGES.slice(1)) {
+    const column = el('div', 'eu-bracket__col');
+    column.dataset.stage = key;
+    const head = el('h3', 'eu-bracket__head', t(`europe.long.${key}`));
+    head.append(el('small', '', t(`europe.when.${key}`)));
+    const slots = el('div', 'eu-bracket__slots');
+    for (let part = 0; part < EUROPE_BOXES[key]; part += 1) {
+      const slot = el('div', 'eu-bracket__slot');
+      slot.append(europeBox(data, key, part));
+      slots.append(slot);
     }
-    stack.append(holder, el('span', 'eu-spread__points', num(points)));
-    plot.append(stack);
+    column.append(head, slots);
+    wrap.append(column);
   }
-  card.append(plot);
+  show(first);
+  const pick = europeSwitch(t('europe.pickStage'), EUROPE_STAGES.slice(1).map((key) => ({ key, text: t(`europe.stage.${key}`) })), first, (key) => {
+    state.europeStage = key;
+    europeKeep();
+    show(key);
+  }, 'eu-bracket__pick');
+  card.append(pick, about, wrap);
+  return card;
+}
+
+/* Whether the open stage still names likely clubs in place of drawn ties. */
+const europeGuessed = (data, stage) => !!data.spots && data.ties[stage].length < EUROPE_TIES[stage];
+
+function europeBoxName(stage, part) {
+  const pair = (places) => `${places[0]}–${places[1]}`;
+  if (stage === 'playoff') return t('europe.box.playoff', { a: pair(EUROPE_PLACES[part][1]), b: pair(EUROPE_PLACES[part][2]) });
+  if (stage === 'r16') return t('europe.box.r16', { a: pair(EUROPE_PLACES[part][0]) });
+  return t(`europe.box.${stage}`);
+}
+
+function europeBox(data, stage, part) {
+  const ties = data.ties[stage].filter((tie) => tie.path === part);
+  const full = ties.length >= (stage === 'final' ? 1 : 2);
+  const box = el('div', 'eu-box');
+  box.append(el('p', 'eu-box__name', europeBoxName(stage, part)));
+  for (const tie of ties) box.append(europeTie(data, tie));
+  const list = (rows) => {
+    const names = el('ul', 'eu-likely');
+    for (const [club, words, more] of rows) {
+      const item = el('li', more ? 'is-more' : '');
+      item.append(europeClub(data, club), el('span', 'eu-likely__p', words));
+      names.append(item);
+    }
+    if (rows.length) box.append(names);
+  };
+  const sides = data.spots?.[stage]?.[part];
+  if (!full && sides) {
+    const seen = new Set(ties.flatMap((tie) => tie.c));
+    for (const side of sides) {
+      const left = side.filter(([one]) => !seen.has(one));
+      // A Norwegian club that can be here is always named, whoever is likelier.
+      list(left.filter(([one], k) => k < 4 || data.clubs[one].id).map(([club, p], k) => [club, p >= 0.9995 ? '✓' : europePct(p), k > 1 && !data.clubs[club].id]));
+    }
+  } else if (!full && !ties.length) {
+    // Who stands on the places that lead here.
+    const places = stage === 'playoff' ? [EUROPE_PLACES[part][1], EUROPE_PLACES[part][2]] : stage === 'r16' ? [EUROPE_PLACES[part][0]] : [];
+    for (const pair of places) list(pair.map((place) => [data.table.findIndex((row) => row.place === place), rankText(place)]));
+    if (!places.length) box.append(el('p', 'eu-box__wait', t('europe.notDrawn')));
+  }
+  if (box.querySelector('.is-ours')) box.classList.add('is-ours');
+  return box;
+}
+
+/* A tie opens its next match, or the one that settled it. */
+function europeTie(data, tie) {
+  const next = tie.legs.find((leg) => !leg.score);
+  const node = europeMatchLink(data.comp, (next || tie.legs.at(-1))?.id, `eu-tie${tie.won != null ? ' is-done' : ''}`);
+  tie.c.forEach((club, k) => {
+    const line = el('span', `eu-tie__side${tie.won === club ? ' is-through' : tie.won != null ? ' is-gone' : ''}`);
+    const chance = tie.won != null || tie.p == null ? null : k ? 1 - tie.p : tie.p;
+    line.append(europeClub(data, club));
+    if (chance != null) line.append(el('span', 'eu-tie__p', europePct(chance)));
+    if (tie.legs.length > 1 && !next) for (const leg of tie.legs) line.append(el('span', 'eu-tie__leg', num(leg.score[leg.h === club ? 0 : 1])));
+    if (tie.goals) line.append(el('b', 'eu-tie__goals', num(tie.goals[k])));
+    node.append(line);
+  });
+  if (next) node.append(el('span', 'eu-tie__note', `${europeDate(next.date)} ${next.time}`));
+  // Level after both legs with a winner: extra time or penalties settled it, and the list does not say which.
+  if (tie.won != null && tie.goals && tie.goals[0] === tie.goals[1]) node.append(el('span', 'eu-tie__note', t('europe.penalties')));
+  return node;
+}
+
+/* ---------- the forecast ---------- */
+
+/* Every club's chance of every stage, the likeliest winner first. */
+function europeChances(data) {
+  const card = europeCard(t('europe.chances'), t('europe.chancesNote', { runs: num(data.runs) }), 'eu-card--chances');
+  const columns = [...(data.done ? [] : ['top24', 'top8']), 'r16', 'qf', 'sf', 'final', 'win'];
+  const table = el('table', 'eu-table eu-table--chances');
+  const tr = el('tr');
+  const first = el('th', '', t('europe.col.club'));
+  first.scope = 'col';
+  const wide = (key) => (key === 'top24' || key === 'top8' ? 'is-wide' : '');
+  tr.append(first, ...columns.map((key) => {
+    const th = el('th', wide(key), t(`europe.short.${key}`));
+    th.scope = 'col';
+    th.title = t(`europe.stage.${key}`);
+    if (key === 'win') th.setAttribute('aria-sort', 'descending');
+    return th;
+  }));
+  const thead = el('thead');
+  thead.append(tr);
+  const body = el('tbody');
+  const order = data.table.map((row, i) => i).sort((a, b) => ['win', 'final', 'sf', 'qf', 'r16'].reduce((gap, key) => gap || data.table[b].reach[key] - data.table[a].reach[key], 0));
+  const draw = (all) => {
+    const shown = all ? order : order.filter((i, k) => k < EUROPE_ROWS || data.clubs[i].id);
+    body.replaceChildren(...shown.map((i) => {
+      const line = el('tr', data.clubs[i].id ? 'is-ours' : '');
+      const club = el('th');
+      club.scope = 'row';
+      club.append(europeClub(data, i, { link: true }));
+      line.append(club, ...columns.map((key) => { const cell = europeHeat(data.table[i].reach[key]); if (wide(key)) cell.classList.add('is-wide'); return cell; }));
+      return line;
+    }));
+  };
+  draw(false);
+  table.append(thead, body);
+  const all = el('button', 'eu-more', t('europe.allClubs'));
+  all.type = 'button';
+  all.setAttribute('aria-expanded', 'false');
+  all.addEventListener('click', () => {
+    const open = all.getAttribute('aria-expanded') !== 'true';
+    all.setAttribute('aria-expanded', String(open));
+    all.textContent = t(open ? 'europe.fewerClubs' : 'europe.allClubs');
+    draw(open);
+  });
+  card.append(table, all);
+  return card;
+}
+
+/* The next stage a Norwegian club can reach: whom it can meet there, and its chance against each. */
+function europeOpponents(data) {
+  const rows = europeOurs(data).map((club) => {
+    const stage = EUROPE_STAGES.slice(1).find((key) => data.met?.[key]?.[club.i] && !data.ties[key].some((tie) => tie.c.includes(club.i)) && europeCell(data, club.i, key).p >= 0.005);
+    return stage ? { club, stage, met: data.met[stage][club.i], total: europeCell(data, club.i, stage).p } : null;
+  }).filter(Boolean);
+  if (!rows.length) return null;
+  const card = europeCard(t('europe.meet'), t('europe.meetNote'), 'eu-card--meet');
+  const table = el('table', 'eu-table eu-table--meet');
+  const tr = el('tr');
+  tr.append(el('th', '', t('europe.col.club')), el('th', '', t('europe.col.meets')), el('th', '', t('europe.on')));
+  for (const th of tr.children) th.scope = 'col';
+  const thead = el('thead');
+  thead.append(tr);
+  table.append(thead);
+  for (const { club, stage, met, total } of rows) {
+    const body = el('tbody');
+    const line = el('tr', 'eu-table__zone');
+    const cell = el('td');
+    cell.colSpan = 3;
+    cell.append(europeClub(data, club.i), el('span', '', t(`europe.long.${stage}`)));
+    line.append(cell);
+    body.append(line);
+    for (const [other, p, through] of met.filter(([, one]) => one / total >= 0.005)) {
+      const row = el('tr');
+      const name = el('th');
+      name.scope = 'row';
+      name.append(europeClub(data, other));
+      row.append(name, el('td', '', europePct(Math.min(1, p / total))), el('td', 'eu-table__points', europePct(through)));
+      body.append(row);
+    }
+    table.append(body);
+  }
+  card.append(table);
   return card;
 }
 
@@ -597,212 +884,20 @@ function europePoints(data) {
   return card;
 }
 
-/* The likeliest winners, and the way to every club's chances. */
-function europeFavourites(data, open) {
-  if (!europeHasOdds(data)) return null;
-  const more = setArrowLabel(el('button', 'eu-link'), t('europe.allChances'), 14);
-  more.type = 'button';
-  more.addEventListener('click', () => open('final'));
-  const card = europeCard(t('europe.favourites'), null, 'eu-card--forecast', more);
-  const order = data.table.map((row, i) => [i, row.reach.win]).sort((a, b) => b[1] - a[1]).slice(0, EUROPE_FAVOURITES);
-  const list = el('ol', 'eu-favourites');
-  for (const [i, p] of order) {
-    const item = el('li');
-    const bar = el('span', 'eu-favourites__bar');
-    bar.style.setProperty('--w', `${(p / order[0][1]) * 100}%`);
-    item.append(europeClub(data, i), bar, el('b', '', europePct(p)));
-    list.append(item);
-  }
-  card.append(list);
-  return card;
-}
-
-/* ---------- the knockouts ---------- */
-
-/* The bracket as UEFA has fixed it, before any draw: four paths that become two halves and a final. A box holds the two
-   ties of its part; until they are known, the clubs likeliest to be in them. The same boxes in both states, so
-   nothing moves when the draw comes. */
-function europeBracket(data, stage, open) {
-  const wrap = el('div', 'eu-bracket');
-  wrap.dataset.stage = stage;
-  for (const key of EUROPE_STAGES.slice(1)) {
-    const column = el('div', `eu-bracket__col${key === stage ? ' is-open' : ''}`);
-    column.dataset.stage = key;
-    const head = el('button', 'eu-bracket__head', t(`europe.stage.${key}`));
-    head.type = 'button';
-    head.setAttribute('aria-pressed', String(key === stage));
-    head.addEventListener('click', () => open(key));
-    const slots = el('div', 'eu-bracket__slots');
-    for (let part = 0; part < EUROPE_BOXES[key]; part += 1) {
-      const slot = el('div', 'eu-bracket__slot');
-      slot.append(europeBox(data, key, part, key === stage));
-      slots.append(slot);
-    }
-    column.append(head, slots);
-    wrap.append(column);
-  }
-  return wrap;
-}
-
-/* Whether the open stage still names likely clubs in place of drawn ties. */
-const europeGuessed = (data, stage) => !!data.spots && data.ties[stage].length < EUROPE_TIES[stage];
-
-function europeBoxName(stage, part) {
-  const pair = (places) => `${places[0]}–${places[1]}`;
-  if (stage === 'playoff') return t('europe.box.playoff', { a: pair(EUROPE_PLACES[part][1]), b: pair(EUROPE_PLACES[part][2]) });
-  if (stage === 'r16') return t('europe.box.r16', { a: pair(EUROPE_PLACES[part][0]) });
-  return t(`europe.box.${stage}`);
-}
-
-function europeBox(data, stage, part, wide) {
-  const ties = data.ties[stage].filter((tie) => tie.path === part);
-  const ours = ties.some((tie) => tie.c.some((club) => data.clubs[club].id));
-  const box = el('div', `eu-box${ours ? ' is-ours' : ''}`);
-  box.append(el('p', 'eu-box__name', europeBoxName(stage, part)));
-  for (const tie of ties) box.append(europeTie(data, tie, wide));
-  if (ties.length >= (stage === 'final' ? 1 : 2)) return box;
-  const sides = data.spots?.[stage]?.[part];
-  if (!sides) {
-    if (!ties.length) box.append(el('p', 'eu-box__wait', t('europe.notDrawn')));
-    return box;
-  }
-  const seen = new Set(ties.flatMap((tie) => tie.c));
-  sides.forEach((side) => {
-    const left = side.filter(([one]) => !seen.has(one));
-    // A Norwegian club that can be here is always named, whoever is likelier.
-    const shown = left.filter(([one], k) => k < (wide ? 4 : 2) || data.clubs[one].id);
-    if (!shown.length) return;
-    const list = el('ul', 'eu-likely');
-    for (const [club, p] of shown) {
-      const item = el('li');
-      item.append(europeClub(data, club), el('span', 'eu-likely__p', p >= 0.9995 ? '✓' : europePct(p)));
-      list.append(item);
-    }
-    box.append(list);
-  });
-  return box;
-}
-
-function europeTie(data, tie, wide) {
-  const node = el('div', `eu-tie${tie.won != null ? ' is-done' : ''}`);
-  tie.c.forEach((club, k) => {
-    const line = el('div', `eu-tie__side${tie.won === club ? ' is-through' : tie.won != null ? ' is-gone' : ''}`);
-    const chance = tie.won != null || tie.p == null ? null : k ? 1 - tie.p : tie.p;
-    line.append(europeClub(data, club));
-    if (chance != null) line.append(el('span', 'eu-tie__p', europePct(chance)));
-    if (tie.goals) line.append(el('b', 'eu-tie__goals', num(tie.goals[k])));
-    node.append(line);
-  });
-  if (wide) {
-    // Each leg by its own home side: the tie names the other one first in one of them.
-    for (const leg of tie.legs) {
-      const row = el('div', 'eu-leg');
-      row.append(el('span', 'eu-leg__date', dateText(europeNoon(leg.date), { day: 'numeric', month: 'short' })), el('span', 'eu-leg__sides', `${data.clubs[leg.h].name} – ${data.clubs[leg.a].name}`),
-        el('b', '', leg.score ? `${leg.score[0]}–${leg.score[1]}` : leg.time));
-      if (leg.p) row.append(europeOdds(leg.p));
-      node.append(row);
-    }
-  }
-  // Level after both legs with a winner: extra time or penalties settled it, and the list does not say which.
-  if (tie.won != null && tie.goals && tie.goals[0] === tie.goals[1]) node.append(el('p', 'eu-tie__note', t('europe.penalties')));
-  return node;
-}
-
-/* Whom a Norwegian club can meet at this stage, given that it gets there, and its chance against each. */
-function europeOpponents(data, stage) {
-  const rows = europeOurs(data).map((club) => {
-    const met = data.met?.[stage]?.[club.i];
-    const total = europeCell(data, club.i, stage).p;
-    return met && total >= 0.005 && !data.ties[stage].some((tie) => tie.c.includes(club.i)) ? { club, met, total } : null;
-  }).filter(Boolean);
-  if (!rows.length) return null;
-  const card = europeCard(t('europe.meet'), t('europe.meetNote'), 'eu-card--meet');
-  const table = el('table', 'eu-table eu-table--meet');
-  const tr = el('tr');
-  tr.append(el('th', '', t('europe.col.club')), el('th', '', t('europe.col.meets')), el('th', '', t('europe.on')));
-  for (const th of tr.children) th.scope = 'col';
-  const thead = el('thead');
-  thead.append(tr);
-  table.append(thead);
-  for (const { club, met, total } of rows) {
-    const body = el('tbody');
-    const line = el('tr', 'eu-table__zone');
-    const cell = el('td');
-    cell.colSpan = 3;
-    cell.append(europeClub(data, club.i));
-    line.append(cell);
-    body.append(line);
-    for (const [other, p, through] of met.filter(([, one]) => one / total >= 0.005)) {
-      const row = el('tr');
-      const name = el('th');
-      name.scope = 'row';
-      name.append(europeClub(data, other));
-      row.append(name, el('td', '', europePct(Math.min(1, p / total))), el('td', 'eu-table__points', europePct(through)));
-      body.append(row);
-    }
-    table.append(body);
-  }
-  card.append(table);
-  return card;
-}
-
-/* Every club's chance of every stage, by the one that is open. */
-function europeChances(data, stage) {
-  if (!europeHasOdds(data) || europeWinner(data)) return null;   // nothing left to have a chance of
-  const card = europeCard(t('europe.chances'), t('europe.chancesNote', { runs: num(data.runs) }), 'eu-card--chances');
-  const columns = ['r16', 'qf', 'sf', 'final', 'win'];
-  const by = stage === 'playoff' ? 'r16' : stage === 'final' ? 'win' : stage;
-  const table = el('table', 'eu-table eu-table--chances');
-  const tr = el('tr');
-  const first = el('th', '', t('europe.col.club'));
-  first.scope = 'col';
-  tr.append(first, ...columns.map((key) => {
-    const th = el('th', key === by ? 'is-sorted' : '', t(`europe.short.${key}`));
-    th.scope = 'col';
-    th.title = t(`europe.stage.${key}`);
-    if (key === by) th.setAttribute('aria-sort', 'descending');
-    return th;
-  }));
-  const thead = el('thead');
-  thead.append(tr);
-  const body = el('tbody');
-  const order = data.table.map((row, i) => i).sort((a, b) => data.table[b].reach[by] - data.table[a].reach[by] || data.table[b].reach.win - data.table[a].reach.win);
-  const draw = (all) => {
-    const shown = all ? order : order.filter((i, k) => k < EUROPE_ROWS || (data.clubs[i].id && data.table[i].reach.r16 > 0));
-    body.replaceChildren(...shown.map((i) => {
-      const line = el('tr', data.clubs[i].id ? 'is-ours' : '');
-      const club = el('th');
-      club.scope = 'row';
-      club.append(europeClub(data, i));
-      line.append(club, ...columns.map((key) => europeHeat(data.table[i].reach[key])));
-      return line;
-    }));
-  };
-  draw(false);
-  table.append(thead, body);
-  const all = el('button', 'eu-more', t('europe.allClubs'));
-  all.type = 'button';
-  all.setAttribute('aria-expanded', 'false');
-  all.addEventListener('click', () => {
-    const open = all.getAttribute('aria-expanded') !== 'true';
-    all.setAttribute('aria-expanded', String(open));
-    all.textContent = t(open ? 'europe.fewerClubs' : 'europe.allClubs');
-    draw(open);
-  });
-  card.append(table, all);
-  return card;
-}
-
-function europeHow(data) {
-  if (!europeHasOdds(data) || europeWinner(data)) return null;
-  const fold = el('details', 'eu-how');
-  fold.append(el('summary', '', t('europe.how')), el('p', '', t('europe.howText', { runs: num(data.runs) })));
-  return fold;
+function europeForecast(data) {
+  const side = el('div', 'eu-column');
+  side.append(...[europePoints(data), europeOpponents(data)].filter(Boolean));
+  const main = el('div', `eu-main${side.children.length ? '' : ' eu-main--one'}`);
+  main.append(europeChances(data));
+  if (side.children.length) main.append(side);
+  const how = el('details', 'eu-how');
+  how.append(el('summary', '', t('europe.how')), el('p', '', t('europe.howText', { runs: num(data.runs) })));
+  return [main, how];
 }
 
 /* ---------- the page ---------- */
 
-/* The competitions, each with the crests of the Norwegian clubs in it, so a reader sees where to look. */
+/* The competitions, each in its colour with the crests of the Norwegian clubs in it, so a reader sees where to look. */
 function europeComps(comp) {
   const items = EUROPE_COMPS.map((key) => {
     const text = el('span', 'eu-comps__item');
@@ -831,7 +926,7 @@ function europeComps(comp) {
       const holder = button.querySelector('.eu-comps__crests');
       for (const [id, name] of clubs) {
         const crest = teamLogo(id, name, true);
-        if (crest) { crest.alt = ''; holder.append(crest); }
+        if (crest) holder.append(crest);
       }
       if (clubs.size) button.setAttribute('aria-label', `${t(`europe.${button.dataset.key}`)}: ${[...clubs.values()].join(', ')}`);
     }
@@ -842,11 +937,32 @@ function europeComps(comp) {
 function europeSkeleton() {
   const page = el('div', 'eu-page eu-page--wait');
   page.setAttribute('aria-busy', 'true');
-  for (const size of ['road', 'table']) page.append(el('div', `eu-wait eu-wait--${size}`));
+  for (const size of ['head', 'body']) page.append(el('div', `eu-wait eu-wait--${size}`));
   return page;
 }
 
-let europeDrawn = null;   // what is on the page: loads in the background draw every view anew, and that must not shut an opened row
+const europeComp = () => (EUROPE_COMPS.includes(state.europeComp) ? state.europeComp : 'cl');
+/* What the page on screen was drawn from: loads in the background draw every view anew, and that must not shut an opened row. */
+let europeDrawn = null;
+const europeKey = () => [europeComp(), state.europeTab, state.europeRound, state.europeStage, state.europeMatch, currentLang].join('|');
+/* A choice inside the page changed what is drawn by itself: the address and the key follow it. */
+function europeKeep() {
+  const params = new URLSearchParams(window.location.search);
+  europeAddress(params);
+  window.history.replaceState(entryState(), '', addressWith(params));
+  if (europeDrawn) europeDrawn.key = europeKey();
+}
+
+/* One failed file, and the way to ask again. */
+function europeMissing() {
+  const note = el('div', 'eu-card eu-missing');
+  const again = el('button', 'eu-more', t('europe.retry'));
+  again.type = 'button';
+  again.addEventListener('click', () => renderEurope());
+  note.append(el('p', '', t('europe.missing')), again);
+  return note;
+}
+
 function renderEurope() {
   const root = $('#europe-body');
   if (!root) return;
@@ -859,70 +975,48 @@ function renderEurope() {
     });
     return;
   }
-  const comp = EUROPE_COMPS.includes(state.europeComp) ? state.europeComp : 'cl';
-  const want = { key: [comp, state.europeStage, currentLang, document.documentElement.dataset.theme, matchMedia('(prefers-color-scheme: dark)').matches].join('|'), file: europeFiles.get(comp) };
-  if (europeDrawn?.key === want.key && europeDrawn.file === want.file && root.querySelector('.eu-page:not(.is-waiting, .eu-page--wait)')) return;
-  const held = root.contains(document.activeElement) ? document.activeElement.dataset : null;
-  const focus = held?.stage ? `.eu-road__tab[data-stage="${held.stage}"]` : held?.key && EUROPE_COMPS.includes(held.key) ? `.eu-comps [data-key="${held.key}"]` : null;
+  const comp = europeComp();
+  root.dataset.comp = comp;
+  if (state.europeMatch) { renderEuropeMatch(root, comp, state.europeMatch); return; }
+  const key = europeKey();
+  if (europeDrawn?.key === key && europeDrawn.file === europeFiles.get(comp) && root.querySelector('.eu-page:not(.is-waiting, .eu-page--wait)')) return;
+  const held = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const show = (...nodes) => {
     root.replaceChildren(...nodes);
-    if (focus) root.querySelector(focus)?.focus({ preventScroll: true });   // the page is drawn anew under the reader's finger
+    if (EUROPE_COMPS.includes(held)) root.querySelector(`.eu-comps [data-key="${held}"]`)?.focus({ preventScroll: true });   // drawn anew under the reader's finger
   };
   const switcher = europeComps(comp);
   // What is up stays, dimmed, until the next competition is in, so nothing jumps.
-  const before = root.querySelector('.eu-page');
+  const before = europeDrawn?.match ? null : root.querySelector('.eu-page');
   before?.classList.add('is-waiting');
   show(switcher, before || europeSkeleton());
   fetchEuropeComp(comp).then((data) => {
-    if (state.activeView !== 'europe' || (EUROPE_COMPS.includes(state.europeComp) ? state.europeComp : 'cl') !== comp) return;
+    if (state.activeView !== 'europe' || state.europeMatch || europeComp() !== comp) return;
     show(switcher, europePage(data));
-    europeDrawn = { ...want, file: europeFiles.get(comp) };
-  }, () => {
-    const note = el('div', 'eu-card eu-missing');
-    const again = el('button', 'eu-more', t('europe.retry'));
-    again.type = 'button';
-    again.addEventListener('click', () => renderEurope());
-    note.append(el('p', '', t('europe.missing')), again);
-    root.replaceChildren(switcher, note);
-  });
+    europeDrawn = { key: europeKey(), file: europeFiles.get(comp) };
+  }, () => root.replaceChildren(switcher, europeMissing()));
 }
 
 function europePage(data) {
   const page = el('div', 'eu-page');
-  const stage = EUROPE_STAGES.includes(state.europeStage) ? state.europeStage : europeStage(data);
-  const open = (key) => {
-    if (key === stage) return;
-    state.europeStage = key;
-    track('select_europe_stage', { comp: data.comp, stage: key });
-    render();
+  const tabs = EUROPE_TABS.filter((key) => key !== 'forecast' || (europeHasOdds(data) && !europeWinner(data)));
+  const body = el('div', 'eu-body');
+  const draw = (tab) => {
+    const views = { overview: europeOverview, table: europeTable, matches: europeRounds, bracket: europeBracket, forecast: europeForecast };
+    body.dataset.part = tab;
+    body.replaceChildren(...[views[tab](data)].flat().filter(Boolean));
   };
-  page.append(europeRoad(data, stage, open));
-  if (stage === 'league') {
-    // Two columns of about the same height; on a narrow screen the switch shows the cards of one part.
-    const left = el('div', 'eu-column');
-    left.append(...[europeTable(data), data.done ? null : europeFavourites(data, open)].filter(Boolean));
-    const right = el('div', 'eu-column');
-    right.append(...[europeRounds(data), europeSpread(data), europePoints(data)].filter(Boolean));
-    const main = el('div', 'eu-main');
-    main.append(europeParts(main, data), left, right);
-    page.append(main);
-  } else {
-    const winner = stage === 'final' && europeWinner(data);
-    const card = europeCard(t(`europe.long.${stage}`), winner ? t('europe.wonBy', { club: winner.name, season: europeSeason(data) }) : [t(`europe.about.${stage}`), europeGuessed(data, stage) ? t('europe.aboutLikely') : ''].join(' ').trim(), 'eu-card--bracket');
-    card.append(europeBracket(data, stage, open));
-    page.append(card);
-    const below = [europeChances(data, stage), europeOpponents(data, stage)].filter(Boolean);
-    if (below.length) {
-      const row = el('div', `eu-main${below.length > 1 ? '' : ' eu-main--one'}`);
-      row.append(...below);
-      page.append(row);
-    }
-  }
-  const how = europeHow(data);
-  if (how) page.append(how);
+  const first = tabs.includes(state.europeTab) ? state.europeTab : 'overview';
+  draw(first);
+  page.append(europeHead(data, tabs, first, (tab) => {
+    state.europeTab = tab === 'overview' ? null : tab;
+    track('select_europe_tab', { comp: data.comp, tab });
+    europeKeep();
+    draw(tab);
+  }), body);
   return page;
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { europeStage, europeRound, europeCell, europeNext, europeLine, europeForm, europeEnough, europeWindow, europeZone, europeHome };
+  module.exports = { europeStage, europeStep, europeSteps, europeCell, europeNext, europeLine, europeEnough, europeWindow, europeZone, europeHome };
 }

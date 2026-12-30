@@ -2373,7 +2373,8 @@ test('no script calls into one that may not be loaded', () => {
     overview: ['beatShare', 'createClient', 'currentRoundIndex', 'fixed', 'humanRanks', 'percentText', 'predictConfig', 'roundStatus',
       'seasonHighlights', 'seasonSeries', 'shareRace', 'shareTitleRace', 'uidHash'],
     grid: ['initLadderAnimation', 'openScenario', 'scenarioWarm', 'updateLadderAnimationFrame'],
-    europe: ['initLadderAnimation', 'openScenario', 'scenarioWarm', 'updateLadderAnimationFrame'],      // grid.js, for paintCell
+    europe: ['renderEuropeMatch'],      // drawn only once 'europe:match' is in (viewKey)
+    'europe:match': referee,
     ladder: ['openScenario', 'scenarioWarm'],
     team: ['clubDisciplineBenchmarks', 'clubDisciplineRows', 'refereeFilter', 'refereeSwitchGroup', 'shareClub'],
     match: referee, compare: [...referee, 'shareMatch'], scenario: ['shareFinish'],
@@ -2454,7 +2455,8 @@ test('the European page: where a competition is, and what is settled for a club'
   const data = { rounds: 8, done: false, table: [club(3, { top24: 1, r16: 0.9, qf: 0.4, sf: 0, final: 0 }), club(20, { top24: 0.5 }), club(30)],
     matches: [{ r: 1, score: [1, 0] }, { r: 2 }], ties: none };
   assert.equal(eu.europeStage(data), 'league');
-  assert.equal(eu.europeRound(data), 2);
+  assert.equal(eu.europeStep(data), '2');
+  assert.deepEqual(eu.europeSteps(data), ['1', '2', '3', '4', '5', '6', '7', '8']);
   assert.deepEqual(eu.europeCell(data, 0, 'playoff'), { state: 'in', p: 1 });
   assert.deepEqual(eu.europeCell(data, 1, 'playoff'), { state: 'open', p: 0.5 });
   assert.deepEqual(eu.europeCell(data, 2, 'qf'), { state: 'open', p: null });       // no odds: not a zero
@@ -2466,6 +2468,11 @@ test('the European page: where a competition is, and what is settled for a club'
   const played = { ...done, ties: { ...none, playoff: [{ c: [1, 5], won: 5 }] } };
   assert.equal(eu.europeStage(played), 'r16');
   assert.equal(eu.europeCell(played, 1, 'playoff').state, 'in');
+  // The rounds go on into the knockouts once they are drawn, and the one to open on is the next to be played.
+  const legs = { ...done, ties: { ...none, playoff: [{ c: [1, 5], legs: [{ r: 'playoff', score: [1, 0] }, { r: 'playoff' }] }] } };
+  assert.equal(eu.europeSteps(legs).at(-1), 'playoff');
+  assert.equal(eu.europeStep(legs), 'playoff');
+  assert.equal(eu.europeStep(done), '8');
   assert.equal(eu.europeCell(played, 1, 'r16').state, 'out');
   const curve = [[5, 0], [6, 0], [7, 0.2], [8, 0.95], [9, 1], [10, 1]];
   assert.equal(eu.europeEnough(curve), 8);
@@ -2473,14 +2480,13 @@ test('the European page: where a competition is, and what is settled for a club'
   assert.deepEqual(eu.europeWindow(curve).map(([points]) => points), [6, 7, 8, 9]);
 });
 
-test('the European page: what a club waits for, its form and its distance to the line', () => {
+test('the European page: what a club waits for and its distance to the line', () => {
   const eu = require('../public/app/europe.js');
   const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
   const table = Array.from({ length: 36 }, (_, i) => ({ place: i + 1, points: 36 - i }));
   const open = { done: false, table, ties: none, matches: [{ h: 0, a: 1, score: [2, 1] }, { h: 1, a: 2, score: [0, 0] }, { h: 2, a: 1, score: [0, 3] }, { h: 1, a: 3 }] };
   assert.equal(eu.europeNext(open, 1).match, open.matches[3]);
   assert.equal(eu.europeNext(open, 0).kind, 'wait');
-  assert.deepEqual(eu.europeForm(open, 1), ['L', 'D', 'W']);
   assert.deepEqual(eu.europeLine(open, 23), { in: true, by: 1 });
   assert.deepEqual(eu.europeLine(open, 26), { in: false, by: 3 });
   const done = { ...open, done: true, matches: [] };
@@ -2499,16 +2505,23 @@ test('the European page: what a club waits for, its form and its distance to the
   assert.equal(eu.europeHome(all, '8'), 'cl');
 });
 
-test('every country with a club in Europe has a flag and a name', () => {
-  const { FLAGS, FLAG_REGION, flagSvg } = require('../public/app/flags.js');
-  const { names } = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'europe.json'), 'utf8'));
-  const codes = [...new Set(Object.values(names).map(([, code]) => code).filter(Boolean))];
-  assert.ok(codes.length > 30);
-  assert.deepEqual(codes.filter((code) => !FLAGS[code]), []);
-  for (const code of Object.keys(FLAGS)) {
-    assert.ok(FLAG_REGION[code] || ['ENG', 'SCO', 'WAL', 'NIR'].includes(code), code);
-    assert.match(flagSvg(code), /^<svg viewBox="0 0 16 12"/);
-  }
+test('every club in Europe has its crest, and every match played its own file', () => {
+  const root = path.join(__dirname, '..');
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'data', 'europe.json'), 'utf8'));
+  const crests = fs.readdirSync(path.join(PUBLIC_DIR, 'logos', 'europe')).filter((name) => name.endsWith('.webp'));
+  const theirs = Object.keys(data.names).filter((club) => !data.clubs[club]);
+  assert.ok(crests.length >= theirs.length, `${crests.length} crests for ${theirs.length} clubs`);
+  const match = JSON.parse(fs.readFileSync(path.join(root, 'data', 'europe', fs.readdirSync(path.join(root, 'data', 'europe'))[0]), 'utf8'));
+  const pitch = require('../public/app/pitch-extras.js');
+  assert.ok(pitch.lineupMatchEvents(match.lineups).every((event) => event.name));
+});
+
+test('a European match: which leg it is, and the two of them together', () => {
+  const { europeAggregate } = require('../public/app/europe-match.js');
+  assert.equal(europeAggregate({ score: [2, 1] }), null);                                         // the league phase
+  assert.deepEqual(europeAggregate({ leg: { n: 2, score: [2, 1] } }), [1, 2]);                     // the other leg had them the other way round
+  assert.deepEqual(europeAggregate({ score: [3, 0], leg: { n: 2, score: [2, 1] } }), [4, 2]);
+  assert.equal(europeAggregate({ leg: { n: 1 } }), null);
 });
 
 test('type and spacing in the stylesheets stay on the scale', () => {

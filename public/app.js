@@ -981,6 +981,7 @@ function clearSkeleton(view) {
 function viewKey() {
   if (state.activeView === 'explore') return state.exploreItem ? `explore:${state.exploreItem}` : 'explore';
   if (state.activeView === 'team' && !state.teamFocusId) return 'table';
+  if (state.activeView === 'europe' && state.europeMatch) return 'europe:match';
   return state.activeView;
 }
 
@@ -1178,15 +1179,12 @@ function render() {
   if (state.activeView === 'referee' && state.refereeFocus) params.set('ref', state.refereeFocus);
   else params.delete('ref');
   if (state.activeView === 'match' && state.matchId) params.set('match', state.matchId);
-  else params.delete('match');
+  else params.delete('match');   // a European match writes its own (europeAddress)
   if (state.activeView === 'explore' && state.exploreItem) params.set('viz', state.exploreItem);
   else params.delete('viz');
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
   if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf', 'bo']) params.delete(key); // renderBest writes them
-  if (state.activeView === 'europe' && state.europeComp && (state.europeComp !== 'cl' || getFavoriteClub())) params.set('comp', state.europeComp);
-  else params.delete('comp');
-  if (state.activeView === 'europe' && state.europeStage) params.set('stage', state.europeStage);
-  else params.delete('stage');
+  europeAddress(params);
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);
@@ -1213,7 +1211,7 @@ function render() {
     document.title = t(seo) !== seo ? t(seo, meta)
       : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
-  if (state.activeView === 'europe') document.title = t('meta.europe.title');
+  if (state.activeView === 'europe') document.title = (state.europeMatch && europeTitle) || t('meta.europe.title');
   if (state.activeView === 'match' && typeof findMatch === 'function') {
     const found = state.matchId ? findMatch(state.matchId) : null;
     if (found) document.title = t('match.meta.title', { home: found.match.home, away: found.match.away, date: formatDate(found.match.date) });
@@ -1472,7 +1470,7 @@ function openPredict(from, focus = null) {
   switchView('predict');
 }
 
-function switchView(view, { dir, origin, card } = {}) {
+function switchView(view, { dir, origin, card, match = null } = {}) {
   closeSheet({ instant: true });
   if (anim.playing && view !== state.activeView) animStop();
   const order = VIEW_ORDER;
@@ -1485,6 +1483,8 @@ function switchView(view, { dir, origin, card } = {}) {
   const update = () => {
     // The Explore tab always opens on its gallery.
     if (view === 'explore') state.exploreItem = null;
+    // The Europe tab always opens on a competition, not on the match last read.
+    if (view === 'europe') state.europeMatch = match;
     state.activeView = view;
     markActiveView();
     render();
@@ -2167,7 +2167,10 @@ function applyViewParameter() {
     state.activeView = view;
     if (view === 'match') state.matchId = params.get('match');
     if (view === 'referee') state.refereeFocus = params.get('ref');
-    if (view === 'europe') { state.europeComp = params.get('comp'); state.europeStage = params.get('stage'); }
+    if (view === 'europe') {
+      Object.assign(state, { europeComp: params.get('comp'), europeTab: params.get('tab'), europeRound: params.get('round'),
+        europeStage: params.get('stage'), europeMatch: params.get('match') });
+    }
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
     markActiveView();
