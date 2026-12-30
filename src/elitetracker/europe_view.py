@@ -1,7 +1,8 @@
 """The pages of the Champions League, the Europa League and the Conference League (``/data/europe-cl.json`` and so on).
 
 From ``data/europe.json`` (every match, `sources/europe.py`) and, when it is there, ``data/europe_strength.json``: a
-strength per club and the goals model. Without the strengths, or with a club missing from them, the page has its table, its
+strength per club and the goals model. With ``"show": "places"`` in it the page has each club's chance of every place in the
+league phase and no other odds. Without the strengths, or with a club missing from them, the page has its table, its
 matches and its bracket, and no odds: nothing is guessed. Clubs are numbered by their place in ``clubs``. `match_payloads`
 makes each match's own file (``/data/europe-match/<id>.json``) from the same page and what was read of the match itself.
 """
@@ -31,6 +32,13 @@ def _round(value: float, digits: int = 4) -> float:
     return round(float(value), digits)
 
 
+def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str, Any]:
+    """``europe.json`` with each of our clubs' chance of every place (``places``), while its league phase is on."""
+    known = {(page["comp"], club["id"]): row["places"] for page in pages if not page["done"]
+             for club, row in zip(page["clubs"], page["table"]) if club["id"] and "places" in row}
+    return europe | {"clubs": [club | ({"places": p} if (p := known.get((club["comp"], club["id"]))) else {}) for club in europe["clubs"]]}
+
+
 def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     data = load_europe(data_dir / EUROPE_PATH.name)
     listed = data.get("all", {}).get(comp)
@@ -42,6 +50,9 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     at = {c: i for i, c in enumerate(clubs)}
     ours = [c for c in clubs if c in data["clubs"]]
     odds = _odds(data_dir / STRENGTH_PATH.name, clubs)
+    places = None
+    if odds and odds["show"] == "places":       # where the league phase can end, and nothing else
+        places, odds = (None if state["done"] else sim.project(state, odds["strength"], odds["model"], edge=odds["edge"])), None
     runs = sim.project(state, odds["strength"], odds["model"], draw=(data.get("draw") or {}).get(comp), follow=tuple(ours), edge=odds["edge"]) if odds else None
 
     def match(m: dict[str, Any], stage: str | int, neutral: bool = False) -> dict[str, Any]:
@@ -63,8 +74,9 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
         row = {k: r[k] for k in ("place", "played", "won", "drawn", "lost", "gf", "ga", "points")}
         if runs:
             row["reach"] = {k: _round(v) for k, v in runs["reach"][r["club"]].items()}
-            row["places"] = [_round(v, 3) for v in runs["places"][r["club"]]]
-            row["xpts"] = _round(runs["points"][r["club"]], 1)
+        if known := runs or places:
+            row["places"] = [_round(v) for v in known["places"][r["club"]]]
+            row["xpts"] = _round(known["points"][r["club"]], 1)
         table.append(row)
 
     league = [match(m, m["round"]) for m in state["league"]]
@@ -94,6 +106,8 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
                       **({"short": short} if (short := SHORT_NAMES.get(data["names"][c][0])) else {}),
                       **({} if c in data["clubs"] else {"crest": f"europe/{crest_key(c)}"})} for c in clubs],
            "table": table, "matches": league, "ties": ties}
+    if places:
+        out["runs"] = places["runs"]
     if runs:
         likely = lambda side: [[at[c], _round(p, 3)] for c, p in sorted(side.items(), key=lambda q: -q[1])[:TOP] if p >= 0.005]
 
@@ -246,6 +260,6 @@ def _odds(path: Path, clubs: list[str]) -> dict[str, Any] | None:
     if any(c not in held["clubs"] for c in clubs):
         print(f"Europe: no odds, no strength for {[c for c in clubs if c not in held['clubs']]}")
         return None
-    return {"model": held["model"], "asof": held.get("asof", "9999"), "played": held.get("played", {}),
+    return {"model": held["model"], "show": held.get("show"), "asof": held.get("asof", "9999"), "played": held.get("played", {}),
             "eve": held.get("eve", {"s": {}}), "floor": float(np.percentile([v["s"] for v in held["clubs"].values()], 5)), "strength": {c: held["clubs"][c]["s"] for c in clubs},
             "edge": {c: held["clubs"][c].get("turf", 0.0) for c in clubs}}

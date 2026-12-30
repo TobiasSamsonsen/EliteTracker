@@ -124,6 +124,29 @@ def test_the_page_with_strengths(tmp_path):
     assert "met" not in europe_view.competition_payload("cl", tmp_path)
 
 
+def test_strengths_for_the_places_alone(tmp_path):
+    write(tmp_path, season("2026-01-05", "2026-01-30"))
+    path = tmp_path / "europe_strength.json"
+    path.write_text(json.dumps(json.loads(path.read_text(encoding="utf-8")) | {"show": "places"}), encoding="utf-8")
+    page = europe_view.competition_payload("cl", tmp_path)
+    assert all(abs(sum(row["places"]) - 1) < 0.003 and "reach" not in row for row in page["table"]) and page["runs"]
+    assert not {"spots", "met", "swing", "enough"} & page.keys()
+    assert not any({"p", "goals", "fun"} & m.keys() for m in page["matches"])
+    # The Overview's file has our club's row of it, and only while the league phase is on.
+    club = {"id": "8402", "comp": "cl"}
+    held = europe_view.with_places({"clubs": [club, club | {"comp": "el"}]}, [page])["clubs"]
+    ours = next(row for c, row in zip(page["clubs"], page["table"]) if c["id"])
+    assert held[0]["places"] == ours["places"] and "places" not in held[1]
+    write(tmp_path, season("2026-02-01", "2026-02-01"), strengths=False)
+    over = europe_view.competition_payload("cl", tmp_path)
+    assert over["done"] and "runs" not in over and not any("places" in row for row in over["table"])
+
+
+def test_the_committed_strengths_show_the_places_alone():
+    held = json.loads((Path(__file__).parents[1] / "data" / "europe_strength.json").read_text(encoding="utf-8"))
+    assert held["show"] == "places" and not {"played", "eve"} & held.keys()      # match odds: the owner's call
+
+
 def test_every_match_has_its_own_page(tmp_path):
     rows = [[*r, f"m{n}"] for n, r in enumerate(season("2026-03-13", "2026-03-20"))]
     write(tmp_path, rows)

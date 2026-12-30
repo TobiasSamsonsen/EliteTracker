@@ -528,8 +528,13 @@ section[data-section="overview"] > .panel {
 @media (hover: hover) { .europe-clubs__head:hover b:first-child, a.europe-clubs__match:hover .europe-clubs__other { text-decoration: underline; text-underline-offset: 3px; } }
 .europe-clubs__stand { display: grid; gap: 0.375rem; }
 .europe-clubs__line { position: relative; display: block; height: 8px; background: linear-gradient(90deg, var(--comp) calc(8 / 36 * 100% - 1px), var(--panel) 0 calc(8 / 36 * 100% + 1px), color-mix(in srgb, var(--comp) 38%, var(--panel)) 0 calc(24 / 36 * 100% - 1px), var(--panel) 0 calc(24 / 36 * 100% + 1px), var(--rule-strong) 0); }
-.europe-clubs__line::after { content: ""; position: absolute; top: 50%; left: var(--at); width: 14px; height: 14px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); transform: translate(-50%, -50%); }
+.europe-clubs__line:not(.is-placed) { height: 4px; }
+.europe-clubs__line.is-placed::after { content: ""; position: absolute; top: 50%; left: var(--at); width: 14px; height: 14px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); transform: translate(-50%, -50%); }
+.europe-clubs__places { display: grid; grid-template-columns: repeat(36, minmax(0, 1fr)); align-items: end; gap: 1px; height: 40px; margin-bottom: -0.375rem; }
+.europe-clubs__places > span { height: var(--h); border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--comp) 45%, var(--panel)); }
+.europe-clubs__places > .is-best { background: var(--comp); }
 .europe-clubs__status { margin: 0; color: var(--ink-muted); font-size: 0.8125rem; line-height: 1.4; }
+.europe-clubs__status b { display: block; color: var(--ink); font-weight: 600; }
 .europe-clubs__next { grid-column: 3; }
 .europe-clubs__last { grid-column: 4; }
 .europe-clubs__match { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.375rem; min-height: 44px; color: inherit; font-size: 0.875rem; text-decoration: none; }

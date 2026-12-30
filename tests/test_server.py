@@ -19,7 +19,7 @@ def test_every_name_the_static_build_writes_is_served(monkeypatch, tmp_path):
     monkeypatch.setattr(build_site, "Pool", _SyncPool)
     build_site.build_site(out_dir=tmp_path)
 
-    for stub in ("build_report", "careers_payload", "h2h_payload", "referees_payload", "performance_payload", "calibration_payload", "match_extras_payload", "lineups_payload", "players_payload", "squads_payload", "europe_payload"):
+    for stub in ("build_report", "careers_payload", "h2h_payload", "referees_payload", "performance_payload", "calibration_payload", "match_extras_payload", "lineups_payload", "players_payload", "squads_payload"):
         monkeypatch.setattr(server, stub, lambda *a, **kw: {"served": True})
     monkeypatch.setattr(server, "build_all_careers", lambda root: {})
     monkeypatch.setattr(server, "available_seasons", lambda root: [2026])
@@ -29,7 +29,7 @@ def test_every_name_the_static_build_writes_is_served(monkeypatch, tmp_path):
     assert written
     # The European pages are the real ones, read beside the repository's own normalized files.
     for name in written:
-        payload, status = server.data_payload(build_site.NORMALIZED_DIR if name.startswith("europe-") else tmp_path, name)
+        payload, status = server.data_payload(build_site.NORMALIZED_DIR if name.startswith("europe") else tmp_path, name)
         assert status == 200, name
     assert server.data_payload(tmp_path, "nope.json")[1] == 404
 

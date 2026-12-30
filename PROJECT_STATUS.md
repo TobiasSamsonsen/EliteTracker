@@ -1121,14 +1121,18 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
-**The European competitions' page (deployed 2026-12-30, without odds):** `/europa/`, the Champions League, Europa League
+**The European competitions' page (deployed 2026-12-30, without match odds):** `/europa/`, the Champions League, Europa League
 and Conference League from the league phase to the final (`simulation/europe.py`, `europe_view.py`, `europe.js`), one view per tab, the clubs'
-own crests, and a page for every match (`europe-match.js`, `sources/europe_details.py`). Odds only when
-`data/europe_strength.json` is there, and it is not committed; the entertainment rating ("Match value: the European matches") follows them.
+own crests, and a page for every match (`europe-match.js`, `sources/europe_details.py`). Match odds, the forecast tab and the
+entertainment rating ("Match value: the European matches") are off: `data/europe_strength.json` says `"show": "places"`.
 
 - [x] The bracket as one two-sided tree, the pages on a phone, and the clubs' card on the Overview, over the division between seasons
   (30 December 2026; no version, display only).
-- [ ] Odds: the owner's yes first (numbers in "European matches, round two", branch `research/europe-odds`). Then the strengths need a home in
+- [x] The chance of each place in the league phase, on the page and the Overview (30 December 2026, the owner's call: it says more than
+  the place today). A model of its own, so no `MODEL_VERSION`; strengths as of 30 December, round two's model (log loss 0.9436 on
+  the Norwegian clubs' matches; its stage chances of 2024/25 and 2025/26 said/was 0.37/0.40, 0.61/0.59, 0.83/0.84). The league phase
+  ends on 28 January 2027; the results count until then, the strengths stay.
+- [ ] Match odds: the owner's yes first (numbers in "European matches, round two", branch `research/europe-odds`). Then the strengths need a home in
   the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 

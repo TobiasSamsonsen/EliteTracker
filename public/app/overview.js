@@ -1095,8 +1095,8 @@ function renderOverview() {
   overviewSwapDir = 0;
 }
 
-/* The Norwegian clubs in Europe, a row each on one scale of the 36 places: where it stands, what comes next and how the last
-   one went. Hidden until the file is in (index.html asks for it early, so it is there when the overview is drawn). */
+/* The Norwegian clubs in Europe, a row each on one scale of the 36 places: where it can end (where it stands, once that is
+   settled or without a forecast), what comes next and how the last one went. Hidden until the file is in (index.html asks for it early, so it is there when the overview is drawn). */
 function fillOverviewEurope(card, report) {
   fetchEurope().then((data) => {
     if (!europeShown(data, report) || !data.clubs?.length) return;
@@ -1139,12 +1139,26 @@ function overviewEuropeRow(club, { next, played }) {
   const place = el('span', 'europe-clubs__place');
   place.append(el('b', '', rankText(club.place)), el('span', '', t('europe.points', { n: club.points })));
   head.append(...[crest, words, place].filter(Boolean));
-  // Where it stands among the 36: the best eight, the play-off, out.
-  const line = el('span', 'europe-clubs__line');
+  // The 36 places: the best eight, the play-off, out. The chance of each stands over them; without one, the club's own place.
+  const line = el('span', `europe-clubs__line${club.places ? '' : ' is-placed'}`);
   line.setAttribute('aria-hidden', 'true');
   line.style.setProperty('--at', `${((club.place - 0.5) / 36) * 100}%`);
   const stand = el('div', 'europe-clubs__stand');
-  stand.append(line, el('p', 'europe-clubs__status', europeStatus(club)));
+  const status = el('p', 'europe-clubs__status', europeStatus(club));
+  if (club.places) {
+    const top = Math.max(...club.places);
+    const best = club.places.indexOf(top);
+    const bars = el('span', 'europe-clubs__places');
+    bars.setAttribute('aria-hidden', 'true');
+    club.places.forEach((p, k) => {
+      const bar = el('span', k === best ? 'is-best' : '');
+      bar.style.setProperty('--h', `${(p / top) * 100}%`);
+      bars.append(bar);
+    });
+    stand.append(bars);
+    status.prepend(el('b', '', t('europe.likeliest', { place: rankText(best + 1) })));
+  }
+  stand.append(line, status);
   row.append(head, stand);
   for (const [key, match] of [['next', next[0]], ['last', played[0]]]) {
     if (!match) continue;

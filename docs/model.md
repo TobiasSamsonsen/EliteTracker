@@ -72,6 +72,14 @@ season's ratings and the career replay, so it carries into the next season;
 the goals model leaves it out), which reprices the matches after it. `simulation/history.py` re-runs the
 projection as it stood on earlier dates for the history charts.
 
+## The European league phases
+
+A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the Norwegian ratings do not
+read it, and `MODEL_VERSION` does not count it. A club's strength comes from its league's UEFA coefficient, how far it
+stands over that league, and its own European results; Norwegian clubs on artificial turf get something at home. The rest
+of the league phase is played 20,000 times by two Poissons on the gap. The site shows the chance of each place and no more
+(`"show": "places"` in `data/europe_strength.json`); the tests are in `PROJECT_STATUS.md` on `research/europe-odds`.
+
 ## Changing the model
 
 1. Check `PROJECT_STATUS.md` for the idea. A logged rejection is a baseline,

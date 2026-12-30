@@ -291,10 +291,11 @@ const EUROPE_ZONES = [['direct', 8], ['playoff', 16], ['out', 12]];
 /* Where the league phase ends for a club: a bar per place, the likeliest named, over the three ways it can end and the
    chance of each. */
 function europeFinish(data, i) {
-  const { places, reach } = data.table[i];
+  const { places } = data.table[i];
   const { from, to, best } = europeLikely(places);
   const top = places[best - 1];
-  const chance = { direct: reach.top8, playoff: reach.top24 - reach.top8, out: 1 - reach.top24 };
+  const within = (from, to) => places.slice(from, to).reduce((sum, p) => sum + p, 0);
+  const chance = { direct: within(0, 8), playoff: within(8, 24), out: within(24) };
   const chart = el('div', 'eu-finish');
   chart.setAttribute('role', 'img');
   chart.setAttribute('aria-label', `${t('europe.placesAria', { from, to, best })} ${EUROPE_ZONES.map(([zone]) => `${t(`europe.end.${zone}`)}: ${europePct(chance[zone])}`).join(', ')}`);
@@ -513,7 +514,8 @@ function europeOverview(data) {
   const ours = europeOurs(data);
   const own = el('div', `eu-owns${ours.length > 1 ? '' : ' eu-owns--one'}`);
   own.append(...ours.map((club) => europeOwn(data, club)));
-  return [own, data.done ? null : europeSpread(data)];
+  // Where the odds have a view of their own, how they are worked out is told there.
+  return [own, data.done ? null : europeSpread(data), data.runs && !europeHasOdds(data) ? europeHow(data) : null];
 }
 
 /* ---------- the table ---------- */
@@ -1052,9 +1054,13 @@ function europeForecast(data) {
   const main = el('div', `eu-main${side.children.length ? '' : ' eu-main--one'}`);
   main.append(europeChances(data));
   if (side.children.length) main.append(side);
+  return [main, europeHow(data)];
+}
+
+function europeHow(data) {
   const how = el('details', 'eu-how');
   how.append(el('summary', '', t('europe.how')), el('p', '', t('europe.howText', { runs: num(data.runs) })));
-  return [main, how];
+  return how;
 }
 
 /* ---------- the page ---------- */

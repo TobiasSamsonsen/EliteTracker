@@ -572,6 +572,7 @@ const translationsNo = {
   'europe.overGoals': 'Over terskelen på målforskjell',
   'europe.under': '{n} poeng under terskelen',
   'europe.over': '{n} poeng over terskelen',
+  'europe.likeliest': 'Mest sannsynlig {place} plass',
   'europe.points': '{n} p',
   'europe.end.direct': 'Topp 8',
   'europe.end.playoff': 'Playoff',

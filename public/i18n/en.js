@@ -578,6 +578,7 @@ const translationsEn = {
   'europe.overGoals': 'Above the line on goal difference',
   'europe.under': '{n} points below the line',
   'europe.over': '{n} points above the line',
+  'europe.likeliest': 'Most likely {place}',
   'europe.points': '{n} pts',
   'europe.end.direct': 'Top 8',
   'europe.end.playoff': 'Play-off',

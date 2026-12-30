@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from elitetracker.sources.europe import EUROPE_PATH, europe_payload
-from elitetracker.europe_view import COMPS, competition_payload, match_payloads
+from elitetracker.europe_view import COMPS, competition_payload, match_payloads, with_places
 from elitetracker.model.elo import MODEL_VERSION
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
@@ -111,10 +111,13 @@ def european_competition(root: Path, comp: str) -> Any:
     return competition_payload(comp, root.parent)
 
 
+def european_pages(root: Path) -> list[dict[str, Any]]:
+    return [page for comp in COMPS if (page := european_competition(root, comp))]
+
+
 @functools.cache
 def european_matches(root: Path) -> dict[str, Any]:
-    pages = [page for comp in COMPS if (page := european_competition(root, comp))]
-    return {match_id: match for page in pages for match_id, match in match_payloads(page, root.parent).items()}
+    return {match_id: match for page in european_pages(root) for match_id, match in match_payloads(page, root.parent).items()}
 
 
 def data_payload(root: Path, name: str) -> tuple[Any, int]:
@@ -133,7 +136,7 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         return exciting_matches(root), 200
     if name == "europe.json":
         payload = europe_payload(root.parent / EUROPE_PATH.name)
-        return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
+        return (with_places(payload, european_pages(root)), 200) if payload is not None else ({"error": "not found"}, 404)
     if name.startswith("europe-") and name[len("europe-"):-len(".json")] in COMPS:
         payload = european_competition(root, name[len("europe-"):-len(".json")])
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)

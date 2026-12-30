@@ -54,7 +54,7 @@ from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
-from elitetracker.europe_view import COMPS, competition_payload, match_payloads
+from elitetracker.europe_view import COMPS, competition_payload, match_payloads, with_places
 from elitetracker.pages import build_pages
 from elitetracker.sources.europe import EUROPE_PATH, europe_payload
 from elitetracker.pipeline import (
@@ -523,15 +523,14 @@ def build_site(
     if outdated("referees.json", referees_stamp(root, season_regression=season_regression)):
         write_payload(out_dir / "referees.json", referees_payload(root), root)
 
+    competitions = [page for comp in COMPS if (page := competition_payload(comp, root.parent))]
     europe = europe_payload(root.parent / EUROPE_PATH.name)
     if europe is not None:
-        write_payload(out_dir / "europe.json", europe, root)
-    for comp in COMPS:                          # one competition's page each
-        page = competition_payload(comp, root.parent)
-        if page is not None:
-            write_payload(out_dir / f"europe-{comp}.json", page, root)
-            for match_id, match in match_payloads(page, root.parent).items():
-                write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
+        write_payload(out_dir / "europe.json", with_places(europe, competitions), root)
+    for page in competitions:
+        write_payload(out_dir / f"europe-{page['comp']}.json", page, root)
+        for match_id, match in match_payloads(page, root.parent).items():
+            write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
 
     # The slow ones side by side, the longest first; meanwhile this process writes the
     # small files none of them reads. (The route pages read referees.json and Europe's files, above.)
