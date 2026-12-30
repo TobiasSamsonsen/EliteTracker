@@ -142,9 +142,10 @@ def test_strengths_for_the_places_alone(tmp_path):
     assert over["done"] and "runs" not in over and not any("places" in row for row in over["table"])
 
 
-def test_the_committed_strengths_show_the_places_alone():
+def test_the_committed_strengths_show_everything():
     held = json.loads((Path(__file__).parents[1] / "data" / "europe_strength.json").read_text(encoding="utf-8"))
-    assert held["show"] == "places" and not {"played", "eve"} & held.keys()      # match odds: the owner's call
+    # The owner wants the match odds, the forecast and the entertainment ratings: ask before taking any of them off.
+    assert "show" not in held and held["played"] and held["eve"]["s"]
 
 
 def test_every_match_has_its_own_page(tmp_path):
