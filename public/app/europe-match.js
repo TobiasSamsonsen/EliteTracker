@@ -28,6 +28,20 @@ function europeAggregate(match) {
   return [0, 1].map((side) => legs.reduce((sum, goals) => sum + goals[side], 0));
 }
 
+/* The odds and the chance of every score from each side's expected goals, two Poissons as in simulation/europe.py; null
+   without them. A played match has them as they stood before it. */
+function europePriced(match) {
+  if (!match.p || !match.goals) return null;
+  const chances = match.goals.map((mean) => {
+    const list = [Math.exp(-mean)];
+    for (let k = 1; k < 10; k += 1) list.push((list[k - 1] * mean) / k);
+    return list;
+  });
+  const total = chances.map((list) => list.reduce((a, b) => a + b, 0)).reduce((a, b) => a * b, 1);
+  const [home, draw, away] = match.p;
+  return { odds: { home_win: home, draw, away_win: away }, expected: match.goals, grid: chances[0].map((p) => chances[1].map((q) => (p * q) / total)) };
+}
+
 const europeToList = (match) => goBackOr(() => { state.europeRound = String(match.r); state.europeTab = 'matches'; switchView('europe'); });
 
 function europeMatchHead(match) {
@@ -192,11 +206,21 @@ function europeMatchPage(match) {
       const side = el('aside', 'match-side');
       const wave = extras.momentum ? renderMomentumWave(extras.momentum, { ...names, ...colours, shots: extras.shots, events }) : null;
       main.append(...[
-        match.p ? oddsCard() : null,
+        priced ? oddsCard() : null,
+        priced && !played ? matchGridCard(sides, false, priced) : null,
         wave || (events.length ? renderEventTimeline(events, { ...names, ...colours }) : null),
         europeMatchForm(match),
       ].filter(Boolean));
       side.append(...[europeMatchLeg(match), europeMatchSwing(match), europeMatchCompare(match), europeMatchFacts(match)].filter(Boolean));
+      const split = el('div', 'match-split');
+      split.append(main, side);
+      return split;
+    },
+    odds: () => {
+      const main = el('div', 'match-main');
+      const side = el('aside', 'match-side');
+      main.append(oddsCard(), matchGridCard(sides, true, priced));
+      side.append(...[matchXgCard(sides, priced), europeMatchLeg(match)].filter(Boolean));
       const split = el('div', 'match-split');
       split.append(main, side);
       return split;
@@ -208,14 +232,15 @@ function europeMatchPage(match) {
       return wrap;
     },
   };
-  // The Norwegian matches' note names a model these odds are not from.
+  // The match in the shape the Norwegian matches' cards read. Their note before kick-off names a model these odds are not from.
+  const sides = { home: match.home.name, away: match.away.name, home_goals: match.score?.[0], away_goals: match.score?.[1], xg: match.xg };
+  const priced = europePriced(match);
   const oddsCard = () => {
-    const [home, draw, away] = match.p;
-    const card = matchOddsCard({ home: match.home.name, away: match.away.name }, false, { odds: { home_win: home, draw, away_win: away } });
-    card.querySelector('.match-card__note')?.remove();
+    const card = matchOddsCard(sides, played, priced);
+    if (!played) card.querySelector('.match-card__note')?.remove();
     return card;
   };
-  const tabs = ['overview', ...(played && match.lineups ? ['lineups'] : []), ...(played && match.extras ? ['stats'] : [])];
+  const tabs = ['overview', ...(played && priced ? ['odds'] : []), ...(played && match.lineups ? ['lineups'] : []), ...(played && match.extras ? ['stats'] : [])];
   const head = europeMatchHead(match);
   const scorers = events.length ? renderScorerLines(events) : null;
   if (scorers) head.append(scorers);
@@ -267,5 +292,5 @@ function renderEuropeMatch(root, comp, id) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { europeAggregate, europeMatchRound };
+  module.exports = { europeAggregate, europePriced, europeMatchRound };
 }

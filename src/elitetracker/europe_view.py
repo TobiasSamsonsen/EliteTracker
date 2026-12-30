@@ -50,10 +50,9 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
             row["score"] = [m["hg"], m["ag"]]
             if m.get("id") and (xg := _xg(load_details(data_dir, m["id"]))):
                 row["xg"] = xg
-        elif odds:
-            gap = odds["strength"][m["home"]] - odds["strength"][m["away"]]
-            gap += 0 if neutral else odds["edge"].get(m["home"], 0)
-            row["p"] = [_round(v, 3) for v in sim.match_odds(gap, 0 if neutral else 1, odds["model"])]
+        if goals := _goals(odds, m, neutral):
+            row["goals"] = [_round(v, 3) for v in goals]
+            row["p"] = [_round(v, 3) for v in sim.score_odds(*goals)]
         return row
 
     table = []
@@ -110,6 +109,20 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     return out
 
 
+def _goals(odds: dict[str, Any] | None, m: dict[str, Any], neutral: bool) -> tuple[float, float] | None:
+    """The two sides' expected goals before kick-off. A match played by the day the strengths are from has them only if they were
+    worked out before it (`played`): the strengths themselves have seen its result."""
+    if not odds:
+        return None
+    if held := odds["played"].get(m.get("id")):
+        return held[0], held[1]
+    if m["hg"] is not None and m["utc"][:10] <= odds["asof"]:
+        return None
+    gap = odds["strength"][m["home"]] - odds["strength"][m["away"]] + (0 if neutral else odds["edge"].get(m["home"], 0))
+    home, away = sim.rates(gap, 0 if neutral else 1, odds["model"])
+    return float(home), float(away)
+
+
 def _xg(details: dict[str, Any] | None) -> list[float] | None:
     """Each side's expected goals, from its shots."""
     shots = ((details or {}).get("extras") or {}).get("shots")
@@ -134,7 +147,7 @@ def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, 
             form = [{"id": o.get("id"), "date": o["date"], "home": o["h"] == i, "score": o["score"], "other": name(o["a"] if o["h"] == i else o["h"])}
                     for o in reversed(past)]
             return {**name(i), **{k: page["table"][i][k] for k in ("place", "played", "won", "drawn", "lost", "gf", "ga", "points")}, "form": form}
-        row = {k: m[k] for k in ("id", "r", "date", "time", "score", "p", "xg") if k in m}
+        row = {k: m[k] for k in ("id", "r", "date", "time", "score", "p", "goals", "xg") if k in m}
         row |= {"comp": page["comp"], "season": page["season"], "rounds": page["rounds"], "home": club(m["h"]), "away": club(m["a"])}
         other = next((o for o in every if o is not m and o["r"] == m["r"] and isinstance(m["r"], str) and {o["h"], o["a"]} == {m["h"], m["a"]}), None)
         if other:
@@ -162,5 +175,5 @@ def _odds(path: Path, clubs: list[str]) -> dict[str, Any] | None:
     if any(c not in held["clubs"] for c in clubs):
         print(f"Europe: no odds, no strength for {[c for c in clubs if c not in held['clubs']]}")
         return None
-    return {"model": held["model"], "strength": {c: held["clubs"][c]["s"] for c in clubs},
+    return {"model": held["model"], "asof": held.get("asof", "9999"), "played": held.get("played", {}), "strength": {c: held["clubs"][c]["s"] for c in clubs},
             "edge": {c: held["clubs"][c].get("turf", 0.0) for c in clubs}}

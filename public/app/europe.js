@@ -189,7 +189,7 @@ function europeMatch(data, match, under = '') {
   const sides = [europeClub(data, match.h, { className: 'eu-match__home' }), europeClub(data, match.a)];
   if (match.score && match.score[0] !== match.score[1]) sides[match.score[0] > match.score[1] ? 1 : 0].classList.add('is-beaten');
   row.append(sides[0], mid, sides[1]);
-  if (match.p) row.append(europeOdds(match.p));
+  if (match.p && !match.score) row.append(europeOdds(match.p));
   return row;
 }
 
@@ -276,13 +276,59 @@ function europeHead(data, tabs, tab, pick) {
 
 /* ---------- the overview: each Norwegian club, then all of them by points ---------- */
 
-/* The table's thirty-six places as a track of the three ways it can end, the club on its place. */
+/* The places a club can end on: the likeliest, and the first and the last with half a per cent or more. */
+function europeLikely(places) {
+  const open = places.map((p, k) => [p, k + 1]).filter(([p]) => p >= 0.005);
+  return { from: open[0]?.[1], to: open.at(-1)?.[1], best: places.indexOf(Math.max(...places)) + 1 };
+}
+
+const EUROPE_ZONES = [['direct', 8], ['playoff', 16], ['out', 12]];
+
+/* Where the league phase ends for a club: a bar per place, the likeliest named, over the three ways it can end and the
+   chance of each. */
+function europeFinish(data, i) {
+  const { places, reach } = data.table[i];
+  const { from, to, best } = europeLikely(places);
+  const top = places[best - 1];
+  const chance = { direct: reach.top8, playoff: reach.top24 - reach.top8, out: 1 - reach.top24 };
+  const chart = el('div', 'eu-finish');
+  chart.setAttribute('role', 'img');
+  chart.setAttribute('aria-label', `${t('europe.placesAria', { from, to, best })} ${EUROPE_ZONES.map(([zone]) => `${t(`europe.end.${zone}`)}: ${europePct(chance[zone])}`).join(', ')}`);
+  let place = 0;
+  for (const [zone, size] of EUROPE_ZONES) {
+    const part = el('div', 'eu-finish__zone');
+    part.dataset.zone = zone;
+    part.style.flexGrow = size;
+    const bars = el('div', 'eu-finish__bars');
+    for (let k = 0; k < size; k += 1) {
+      place += 1;
+      const [at, p] = [place, places[place - 1]];
+      const bar = el('span', `eu-finish__bar${at === best ? ' is-best' : ''}`);
+      bar.style.setProperty('--h', `${top ? (p / top) * 100 : 0}%`);
+      if (at === best) {
+        const name = el('b', 'eu-finish__best', `${rankText(at)} · ${europePct(p)}`);
+        if (at < 4) name.dataset.edge = 'start';
+        if (at > 33) name.dataset.edge = 'end';
+        bar.append(name);
+      }
+      attachTip(bar, () => `<b>${esc(t('europe.place', { n: at }))}</b><br>${esc(europePct(p))}`);
+      bars.append(bar);
+    }
+    const words = el('span', 'eu-finish__words', t(`europe.end.${zone}`));
+    words.append(el('b', '', europePct(chance[zone])));
+    part.append(bars, words);
+    chart.append(part);
+  }
+  return chart;
+}
+
+/* The same places without a forecast (no odds, or the league phase is over): the club on its place. */
 function europeTrack(data, i) {
   const { place } = data.table[i];
   const track = el('div', 'eu-track');
   track.setAttribute('role', 'img');
   track.setAttribute('aria-label', `${t('europe.place', { n: place })}: ${t(`europe.zone.${europeZone(place)}`)}`);
-  for (const [zone, size] of [['direct', 8], ['playoff', 16], ['out', 12]]) {
+  for (const [zone, size] of EUROPE_ZONES) {
     const part = el('span', 'eu-track__zone', t(`europe.end.${zone}`));
     part.dataset.zone = zone;
     part.style.flexGrow = size;
@@ -415,7 +461,12 @@ function europeOwn(data, club) {
   head.append(europeCrest(club), words, figures);
   const run = el('div');
   run.append(el('h3', 'eu-sub', t('europe.matches')), europeRun(data, club.i));
-  card.append(head, europeTrack(data, club.i), europeComing(data, club.i));
+  let track = europeTrack(data, club.i);
+  if (row.places && !data.done) {
+    track = el('div', 'eu-own__finish');
+    track.append(el('h3', 'eu-sub', t('europe.finish')), europeFinish(data, club.i));
+  }
+  card.append(head, track, europeComing(data, club.i));
   if (europeHasOdds(data) || data.done) {
     const way = el('div');
     way.append(el('h3', 'eu-sub', t(europeHasOdds(data) && !europeWinner(data) ? 'europe.roadOdds' : 'europe.road')), europeWay(data, club.i));
@@ -584,27 +635,10 @@ function europeClubRow(data, i, span) {
   run.append(el('h3', 'eu-sub', t('europe.matches')), europeRun(data, i));
   box.append(run);
   if (row.places && !data.done) {
-    const chart = el('div', 'eu-places');
-    const top = Math.max(...row.places);
-    const likely = row.places.map((p, k) => [p, k + 1]).filter(([p]) => p >= 0.005);
-    chart.setAttribute('role', 'img');
-    chart.setAttribute('aria-label', t('europe.placesAria', { from: likely[0]?.[1], to: likely.at(-1)?.[1], best: row.places.indexOf(top) + 1 }));
-    row.places.forEach((p, k) => {
-      const bar = el('span', 'eu-places__bar');
-      bar.dataset.zone = europeZone(k + 1);
-      bar.style.setProperty('--h', `${top ? (p / top) * 100 : 0}%`);
-      attachTip(bar, () => `<b>${esc(t('europe.place', { n: k + 1 }))}</b><br>${esc(europePct(p))}`);
-      chart.append(bar);
-    });
-    const axis = el('div', 'eu-places__axis');
-    for (const n of [1, 8, 24, 36]) {
-      const mark = el('span', '', num(n));
-      mark.style.left = `${((n - 0.5) / 36) * 100}%`;
-      axis.append(mark);
-    }
+    const { from, to } = europeLikely(row.places);
     const left = el('div', 'eu-detail__places');
-    left.append(el('h3', 'eu-sub', t('europe.places')), chart, axis,
-      el('p', 'eu-detail__line', t('europe.expects', { n: num(row.xpts, 1), from: likely[0]?.[1], to: likely.at(-1)?.[1] })));
+    left.append(el('h3', 'eu-sub', t('europe.places')), europeFinish(data, i),
+      el('p', 'eu-detail__line', t('europe.expects', { n: num(row.xpts, 1), from, to })));
     box.append(left);
   }
   cell.append(box);

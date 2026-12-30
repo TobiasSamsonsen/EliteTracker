@@ -1023,6 +1023,7 @@ const translationsNoTools = {
   'europe.col.pointsShort': 'P',
   'europe.col.points': 'Poeng',
   'europe.places': 'Mulige plasser',
+  'europe.finish': 'Sannsynlig sluttplass i ligafasen',
   'europe.placesAria': 'Fra {from}. til {to}. plass, oftest {best}.',
   'europe.matches': 'Kamper',
   'europe.pickRound': 'Velg runde',

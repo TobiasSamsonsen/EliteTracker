@@ -121,7 +121,11 @@ def rates(gap, home, model: dict[str, float]):
 
 def match_odds(gap: float, home: float, model: dict[str, float]) -> list[float]:
     """Home win, draw, away win."""
-    a, b = rates(gap, home, model)
+    return score_odds(*rates(gap, home, model))
+
+
+def score_odds(a: float, b: float) -> list[float]:
+    """Home win, draw, away win from the two sides' expected goals."""
     k = np.arange(GOALS + 1)
     fact = np.array([math.factorial(i) for i in k], float)
     grid = np.outer(np.exp(-a) * a ** k / fact, np.exp(-b) * b ** k / fact)

@@ -95,7 +95,8 @@ def test_the_page_with_strengths(tmp_path):
     page = europe_view.competition_payload("cl", tmp_path)
     ours = next(i for i, c in enumerate(page["clubs"]) if c["id"])
     todo = [m for m in page["matches"] if "score" not in m]
-    assert len(todo) == 36 and all(abs(sum(m["p"]) - 1) < 0.003 for m in todo)
+    assert not any("p" in m for m in page["matches"] if "score" in m)              # the strengths have seen those results
+    assert len(todo) == 36 and all(len(m["goals"]) == 2 for m in todo) and all(abs(sum(m["p"]) - 1) < 0.003 for m in todo)
     assert {len(v) for v in page["spots"].values()} == {4, 2, 1}
     assert str(ours) in page["met"]["playoff"] and [p for p, _ in page["enough"]["24"]] == sorted(p for p, _ in page["enough"]["24"])
     assert all("crest" in c for i, c in enumerate(page["clubs"]) if i != ours) and "crest" not in page["clubs"][ours]
@@ -123,3 +124,18 @@ def test_every_match_has_its_own_page(tmp_path):
     second = next(m for m in matches.values() if m["r"] == "r16" and "score" not in m and m["away"]["id"])
     assert second["leg"]["n"] == 2 and second["leg"]["score"] == [3, 0] and not second["leg"]["home"]
     assert len(second["away"]["form"]) == 5 and second["away"]["form"][0]["score"] == [3, 0] and "p" in second
+
+
+def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):
+    rows = [[*r, f"m{n}"] for n, r in enumerate(season("2026-01-25", "2026-01-30"))]
+    write(tmp_path, rows)
+    path = tmp_path / "europe_strength.json"
+    held = json.loads(path.read_text(encoding="utf-8"))
+    held |= {"asof": "2026-01-05", "played": {"m0": [2.0, 0.5]}}
+    path.write_text(json.dumps(held), encoding="utf-8")
+    matches = {m["id"]: m for m in europe_view.competition_payload("cl", tmp_path)["matches"]}
+    first = matches[europe_details.match_key("m0")]
+    assert first["score"] and first["goals"] == [2.0, 0.5] and first["p"] == [round(v, 3) for v in sim.score_odds(2.0, 0.5)]
+    assert "p" not in matches[europe_details.match_key("m1")]                  # played by then, and not worked out before it
+    after = next(n for n, r in enumerate(rows) if r[0] > "2026-01-06")
+    assert "score" in matches[europe_details.match_key(f"m{after}")] and "p" in matches[europe_details.match_key(f"m{after}")]

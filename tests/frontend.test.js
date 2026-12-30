@@ -2516,6 +2516,17 @@ test('every club in Europe has its crest, and every match played its own file', 
   assert.ok(pitch.lineupMatchEvents(match.lineups).every((event) => event.name));
 });
 
+test('a European match: its goal grid adds up to its odds', () => {
+  const { europePriced } = require('../public/app/europe-match.js');
+  assert.equal(europePriced({ p: [0.5, 0.3, 0.2] }), null);
+  // simulation/europe.py, score_odds(1.8, 0.9)
+  const { grid, odds } = europePriced({ p: [0.586, 0.229, 0.185], goals: [1.8, 0.9] });
+  const sum = (keep) => grid.reduce((all, row, i) => all + row.reduce((a, p, j) => a + (keep(i, j) ? p : 0), 0), 0);
+  assert.ok(Math.abs(sum(() => true) - 1) < 1e-9);
+  assert.ok(Math.abs(sum((i, j) => i > j) - odds.home_win) < 0.001);
+  assert.ok(Math.abs(sum((i, j) => i === j) - odds.draw) < 0.001);
+});
+
 test('a European match: which leg it is, and the two of them together', () => {
   const { europeAggregate } = require('../public/app/europe-match.js');
   assert.equal(europeAggregate({ score: [2, 1] }), null);                                         // the league phase

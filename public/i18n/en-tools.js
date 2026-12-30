@@ -1023,6 +1023,7 @@ const translationsEnTools = {
   'europe.col.pointsShort': 'Pts',
   'europe.col.points': 'Points',
   'europe.places': 'Where it can end up',
+  'europe.finish': 'Likeliest finish in the league phase',
   'europe.placesAria': 'From place {from} to {to}, most often {best}.',
   'europe.matches': 'Matches',
   'europe.pickRound': 'Choose round',
