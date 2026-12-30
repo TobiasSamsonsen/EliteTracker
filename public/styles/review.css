@@ -1654,7 +1654,6 @@ html.review-fullscreen-open body {
   height: 44px;
   display: flex;
   align-items: stretch;
-  gap: 2px;
   padding: 2px 0;
 }
 
@@ -1671,6 +1670,7 @@ html.review-fullscreen-open body {
 .review-momentum__col {
   position: relative;
   flex: 1;
+  border-right: 2px solid transparent; /* not a gap: a gap is rounded to screen pixels per bar, a border is not */
 }
 
 .review-momentum__bar {

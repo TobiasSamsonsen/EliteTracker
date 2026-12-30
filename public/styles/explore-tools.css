@@ -1350,27 +1350,29 @@ body.has-scenario { overflow: hidden; }
 /* Beside the list: spread, seasons, clubs. */
 .best-sec__title { margin: 0; }
 .best-sec__lead { margin: 0.125rem 0 0.75rem; font-size: 0.8125rem; color: var(--ink-muted); }
-.best-axis { display: flex; gap: 2px; margin-top: 0.25rem; font-size: 0.6875rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.best-axis span { flex: 1; text-align: center; white-space: nowrap; }
-.best-dist { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--rule-strong); }
-.best-dist__bar { flex: 1; border-radius: 2px 2px 0 0; background: var(--rule-strong); }
+/* In these charts the space between two bars is a border, not a gap: a border is the same number of screen pixels on every
+   bar, a gap is rounded per bar. */
+.best-axis { display: flex; margin-top: 0.25rem; font-size: 0.6875rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.best-axis span { flex: 1; border-right: 2px solid transparent; text-align: center; white-space: nowrap; }
+.best-dist { display: flex; align-items: flex-end; height: 96px; border-bottom: 1px solid var(--rule-strong); }
+.best-dist__bar { flex: 1; border-right: 2px solid transparent; border-radius: 2px 4px 0 0 / 2px 2px 0 0; background: var(--rule-strong) padding-box; }
 /* Only the matches the page counts (great, or poor when the worst come first) carry the match value
    colours; the rest is the ground they rise from. */
-.best-dist__bar--great.is-counted { background: var(--rating-great); }
-.best-dist__bar--elite.is-counted { background: var(--rating-elite); }
-.best-dist__bar--low.is-counted { background: var(--rating-low); }
+.best-dist__bar--great.is-counted { background-color: var(--rating-great); }
+.best-dist__bar--elite.is-counted { background-color: var(--rating-elite); }
+.best-dist__bar--low.is-counted { background-color: var(--rating-low); }
 .best-legend { display: flex; flex-wrap: wrap; gap: 0.375rem 1rem; margin: -0.25rem 0 0.625rem; font-size: 0.75rem; color: var(--ink-muted); }
 .best-legend__item { display: inline-flex; align-items: center; gap: 0.375rem; }
 .best-legend__key { display: inline-block; width: 0.625rem; height: 0.625rem; border-radius: 2px; }
-.best-seasons { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--rule-strong); }
+.best-seasons { display: flex; align-items: flex-end; height: 96px; border-bottom: 1px solid var(--rule-strong); }
 .best-seasons__col {
-  appearance: none; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 1px;
-  margin: 0; padding: 0; border: 0; border-radius: 4px 4px 0 0; background: transparent; cursor: pointer;
+  appearance: none; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center;
+  margin: 0; padding: 0; border: 0; border-right: 2px solid transparent; border-radius: 4px 6px 0 0 / 4px 4px 0 0; background: transparent padding-box; cursor: pointer;
 }
-.best-seasons__col:hover { background: var(--panel-sunk); }
-.best-seasons__bar { width: 42%; max-width: 9px; border-radius: 2px 2px 0 0; transition: opacity var(--dur-fast) var(--ease); }
-.best-seasons__bar--eliteserien { background: var(--accent); }
-.best-seasons__bar--obosligaen { background: var(--edge-el); }
+.best-seasons__col:hover { background-color: var(--panel-sunk); }
+.best-seasons__bar { width: 46%; max-width: 10px; border-right: 1px solid transparent; border-radius: 2px 3px 0 0 / 2px 2px 0 0; background-clip: padding-box; transition: opacity var(--dur-fast) var(--ease); }
+.best-seasons__bar--eliteserien { background-color: var(--accent); }
+.best-seasons__bar--obosligaen { background-color: var(--edge-el); }
 .best-seasons.has-pick .best-seasons__col:not([aria-pressed="true"]) .best-seasons__bar { opacity: 0.28; }
 .best-clubs { list-style: none; margin: 0; padding: 0; }
 .best-club {
@@ -1489,8 +1491,8 @@ body.has-scenario { overflow: hidden; }
 .points__need { margin: var(--space-1) 0 0; font-size: 0.875rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 .points__need.is-there { color: var(--outcome-good-ink); font-weight: 600; }
 .points__past { margin: var(--space-3) 0 0; font-size: 0.75rem; color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.points__strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
-.points__cell { display: grid; justify-items: center; gap: 2px; font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
+.points__strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.points__cell { display: grid; justify-items: center; gap: 2px; border-right: 2px solid transparent; font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 .points__chance, .points__total { color: var(--ink-muted); }
 .points__cell.is-enough :is(.points__chance, .points__total) { color: var(--ink); font-weight: 700; }
 .points__bar { position: relative; width: 100%; height: 48px; border-radius: 3px; background: var(--rule); overflow: hidden; }
