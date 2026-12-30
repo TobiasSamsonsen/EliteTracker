@@ -350,7 +350,7 @@ section[data-section="overview"] > .panel {
   font-size: 0.875rem;
 }
 .overview-standings__table tr:last-child td { border-bottom: 0; }
-.overview-standings__pos { width: 2.3rem; padding-left: 0 !important; color: var(--ink-muted); }
+.overview-standings__pos { width: 2.3rem; padding-left: 0 !important; }
 .overview-standings__club { overflow: hidden; }
 .overview-standings__club .overview-race__name { max-width: 100%; }
 .overview-standings__pts { font-weight: 800; color: var(--ink); }
@@ -629,6 +629,18 @@ section[data-section="overview"] > .panel {
 .overview-change.is-good { color: var(--outcome-good-ink); }
 .overview-change.is-bad { color: var(--outcome-bad-ink); }
 .overview-change__arrow { display: inline-flex; font-size: 1.05em; line-height: 1; }
+/* The place with the Tabell view's band mark before it (.band-mark: a 3px stripe, 1.15em tall). */
+.overview-top__place {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 1.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+.overview-top__place::before { content: ""; width: 3px; height: 1.15em; flex: none; border-radius: 2px; background: var(--strip, transparent); }
 .overview-race,
 .overview-match {
   display: grid;

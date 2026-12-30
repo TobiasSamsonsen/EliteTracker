@@ -495,13 +495,15 @@
 [data-zone="promotion"] { --zone: var(--accent); }
 [data-zone="relegation"] { --zone: var(--outcome-bad); }
 /* The table game's list is a table, as the Tabell view's: one box, a line between the rows, and a
-   zone shown as there, the place on the zone's colour (`.place`). The rows run edge to edge in the
-   card, between its head and its rules. */
+   zone shown as that view's band mark (a 3px stripe on the row's leading edge, its full height). */
+/* The rows run edge to edge in the card, between its head and its rules, so no rounded corner cuts
+   a stripe. */
 .ptable { list-style: none; padding: 0; margin: 0 auto 0.75rem; display: grid; border-top: 1px solid var(--rule); }
 .ptable__row { position: relative; display: flex; align-items: center; gap: 0.375rem; padding: 0.125rem 0.25rem 0.125rem 0.75rem;
   border-bottom: 1px solid var(--rule); }
-.ptable__row:is(:not([data-zone]), [data-zone=""]) .ptable__pos { color: var(--ink-muted); }
-.ptable__pos { flex: none; margin-right: 0.25rem; transition: background 150ms var(--ease); }
+.ptable__row[data-zone]:not([data-zone=""])::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 0 3px 3px 0;
+  background: var(--zone); transition: background 150ms var(--ease); }
+.ptable__pos { width: 1.6rem; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-muted); font-weight: 800; }
 .ptable__name { flex: 1; display: flex; align-items: center; gap: 0.5rem; min-width: 0; min-height: 2.5rem; font-weight: 700; }
 .ptable__now { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink-muted); }
 .ptable__now[data-tone="good"] { color: var(--outcome-good-ink); }

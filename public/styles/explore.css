@@ -1543,6 +1543,17 @@ body[data-viz="mountain"] > footer { display: none; }
 
 /* ---------- the table, polished ------------------------------------ */
 
+/* A band's stripe runs the whole height of the row, on its leading edge. */
+.standings td.pos { position: relative; }
+.standings .band-mark {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  height: auto;
+  margin: 0;
+  border-radius: 0 3px 3px 0;
+}
+
 /* A goal difference reads at a glance: blue a gain, red a loss. */
 .standings .gd--up { color: var(--outcome-good-ink); }
 .standings .gd--down { color: var(--outcome-bad-ink); }
@@ -1590,8 +1601,8 @@ table.standings tbody tr td { border-bottom-color: color-mix(in srgb, var(--rule
 /* ---------- calm table (2026-12-02) --------------------------------
    As FotMob's: Current keeps to plain counts (#, club, K V U T, goals, GD,
    points, form); rating, attack and defence are the Strength tab's at every
-   width. No lines between rows or zones -- the zone is the place's own
-   colour -- the goal difference in ink, and larger form chips with room
+   width. No lines between rows or zones -- the zone is the stripe at the
+   left -- the goal difference in ink, and larger form chips with room
    between them, the latest underlined. A phone shows the last three. */
 #standings tbody tr td { border-bottom-color: transparent; }
 #standings thead th { border-bottom-color: var(--rule); }

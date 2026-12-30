@@ -702,16 +702,6 @@ function bandColor(band, count) {
     : 'var(--outcome-bad)';
 }
 
-/* A place as every table shows it (`.place`): the number, on its zone's colour where the place is worth something. */
-function placeChip(position, band = null, count = 0) {
-  const chip = el('span', 'place', String(position));
-  if (band) {
-    chip.style.setProperty('--zone', bandColor(band, count));
-    chip.title = bandName(band);
-  }
-  return chip;
-}
-
 function ordinal(n) {
   return currentLang === 'no' ? `${n}. plass` : `${ordinalShort(n)} place`;
 }

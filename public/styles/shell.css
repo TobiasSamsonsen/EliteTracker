@@ -505,6 +505,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   /* Keep sort direction caret visible on phones so active sort direction is legible. */
   .standings .sort-btn__caret { display: inline; font-size: 0.625rem; }
   .standings .pos { min-width: 0; }
+  .standings .band-mark { margin-right: 0.25rem; }
   .standings .club-btn { gap: 0.375rem; }
   .standings .team-logo { width: 17px; height: 17px; }
   .standings th:first-child, .standings td:first-child { padding-left: 0.5rem; }
@@ -638,6 +639,7 @@ html[data-boot-view="grid"] .skeleton-boot__grid { display: block; }
   .panel__head, .timeline { padding: 1rem 1rem; }
 
   .standings .club-btn--crest .team-logo { width: 16px; height: 16px; margin-right: 0; }
+  .standings .band-mark { margin-right: 0.25rem; }
   .legend { padding: 0.75rem 1rem; }
   .fixture { padding: 0.625rem 1rem; }
 

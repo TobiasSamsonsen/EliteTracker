@@ -1403,7 +1403,7 @@
       parts.push(h('section', { class: 'ptable__checkpoint' }, h('h3', {}, t('predict.table.preview.title')),
         h('p', { class: 'pmuted' }, t('predict.table.preview.played', { n: league.played })),
         h('ol', { class: 'ptable ptable--now' }, league.order.map((id, i) => h('li', { class: 'ptable__row', data: { id, zone: zoneOf(i, league.order.length) } },
-          h('span', { class: 'ptable__pos place' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, names[id] || known.get(id) || ''))))),
+          h('span', { class: 'ptable__pos' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, names[id] || known.get(id) || ''))))),
         ));
     }
     parts.push(rules);
@@ -1419,7 +1419,7 @@
       const now_ = league.order.indexOf(id);
       const diff = now_ - i;
       return h('li', { class: 'ptable__row', data: { id } },
-        h('span', { class: 'ptable__pos place' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])),
+        h('span', { class: 'ptable__pos' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])),
         h('span', { class: 'ptable__now', data: { tone: diff === 0 ? 'good' : 'even' }, attrs: { 'aria-label': t('predict.table.now.aria', { club: game.names[id], place: now_ + 1 }) } },
           diff === 0 ? `= ${now_ + 1}` : `${diff > 0 ? '↓' : '↑'} ${now_ + 1}`));
     });
@@ -1448,7 +1448,7 @@
       else {
         parts.push(h('p', { class: 'ptable__status' }, t('predict.table.yoursaved')));
         const frozen = h('ol', { class: 'ptable', data: { state } }, order.map((id, i) => h('li', { class: 'ptable__row', data: { id, zone: zoneOf(i, order.length) } },
-          h('span', { class: 'ptable__pos place' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])))));
+          h('span', { class: 'ptable__pos' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])))));
         parts.push(frozen);
         const checkpoint = !extras.board && extras.standings ? tableCheckpoint(order, game, extras.standings) : null;
         if (checkpoint) parts.push(checkpoint);
@@ -1477,7 +1477,7 @@
     const paint = () => {
       list.replaceChildren(...order.map((id, i) => {
         const row = h('li', { class: 'ptable__row', data: { id, zone: zoneOf(i, order.length) } },
-          h('span', { class: 'ptable__pos place' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])));
+          h('span', { class: 'ptable__pos' }, String(i + 1)), h('span', { class: 'ptable__name' }, crest(id, 22), h('span', {}, game.names[id])));
         if (open) {
           const handle = h('button', { type: 'button', class: 'ptable__grip', attrs: { 'aria-label': label(id, i) } },
             h('span', { attrs: { 'aria-hidden': 'true' } }));

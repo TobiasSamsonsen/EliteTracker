@@ -172,10 +172,10 @@ its own.
   link keeps to it and lets its hover fill reach 8px past, by box shadow.
 - *Nothing that is only decoration* (December 2026, after a read of what makes
   pages look machine-made). No coloured stripe along the edge of a card, a
-  tile or a row: a place in a table stands on its zone's colour (`.place`,
-  the legend's square with the number in it; `placeChip`), a zone in Europe's
-  long table is a heading and a rule, a result is its score in the result's
-  colour, a competition is its name. No box in a card where space or a
+  tile or a row, with one exception: a table marks its zones with a 3px stripe
+  before the place (the league tables, Europe's, the table game), as most
+  football tables do. A result is its score in the result's colour, a
+  competition is its name. No box in a card where space or a
   hairline will do; a box is for what is pressed, or for a seat in a tree.
   Things that are compared stand on one scale with one heading, not in a tile
   each. No gradient, glow, dot or icon that says nothing, and no line under a
@@ -335,11 +335,11 @@ its own key), and a public document (`meta/rounds`, `fixtures/`, `reveal/`, `boa
 never hides the game. Matches are grouped by matchday in kick-off order; the card shows the time,
 the day is its heading.
 
-No Predict card or row carries a coloured edge: a place in the table game stands on its zone's colour as
-Tabell's does (`.place`), and your own leaderboard row is tinted. The table game (Tabelltipp) is a table like Tabell's (square rows on the panel, a line between them) and drag only, with no arrow buttons and no save button: a club is
+No Predict card carries a coloured edge (a thick left or top border), and your own leaderboard row is
+tinted; only the table game's zones have the Tabell view's band mark, a 3px stripe on the row's leading edge. The table game (Tabelltipp) is a table like Tabell's (square rows on the panel, a line between them, no rounded box to cut the stripes) and drag only, with no arrow buttons and no save button: a club is
 picked up (a mouse anywhere on its row; a finger on the six-dot handle at once, or anywhere on the
 row after a 280 ms hold, so a swipe there still scrolls) and moves in its own lane as far as it is
-taken, the others sliding aside while the numbers and their zone colours show where everything lands
+taken, the others sliding aside while the numbers and zone stripes show where everything lands
 (`dropIndex`, `moveItem` in `predict-util.js`); near the top or the bottom of the screen the page
 scrolls along, so a club goes from first to last in one drag. On the handle the keyboard moves it
 (arrows a place, Page Up and Down five, Home and End), the focus stays with the club and its new
