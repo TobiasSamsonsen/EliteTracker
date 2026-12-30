@@ -767,15 +767,16 @@ function europeShown(data, report) {
 
 /* A day where only a few letters fit: 19.1. or 19/1. */
 const europeDay = (date) => { const [, month, day] = date.split('-').map(Number); return currentLang === 'no' ? `${day}.${month}.` : `${day}/${month}`; };
-/* A competition's own page: a club's, or the one the page picks. */
-function openEurope(comp = null) {
+/* A competition's own page: a club's, or the one the page picks. `from` is the door it was opened by, as Predict's is. */
+function openEurope(from, comp = null) {
+  track('europe_open', { from });
   Object.assign(state, { europeComp: comp?.replace(/q$/, '') || null, europeTab: null, europeRound: null });
   switchView('europe');
 }
 function europeLink(comp = null) {
   const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
   link.type = 'button';
-  link.addEventListener('click', () => openEurope(comp));
+  link.addEventListener('click', () => openEurope('club', comp));
   return link;
 }
 

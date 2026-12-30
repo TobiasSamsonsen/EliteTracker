@@ -1114,7 +1114,7 @@ function fillOverviewEurope(card, report) {
     const scale = el('span', 'europe-clubs__zones');
     for (const zone of ['direct', 'playoff', 'out']) scale.append(el('span', '', t(`europe.end.${zone}`)));
     heads.append(scale, el('span', 'europe-clubs__next', t('europe.next')), el('span', 'europe-clubs__last', t('europe.last')));
-    card.replaceChildren(overviewCardHead(t('europe.title'), null, () => openEurope()), heads, list);
+    card.replaceChildren(overviewCardHead(t('europe.title'), null, () => openEurope('overview')), heads, list);
     card.hidden = false;
   });
 }
@@ -1131,7 +1131,7 @@ function overviewEuropeRow(club, { next, played }) {
   row.dataset.comp = club.comp;
   const head = el('button', 'europe-clubs__head');
   head.type = 'button';
-  head.addEventListener('click', () => openEurope(club.comp));
+  head.addEventListener('click', () => openEurope('overview_club', club.comp));
   const crest = teamLogo(club.id, club.name, true);
   crest?.setAttribute('aria-hidden', 'true');
   const words = el('span', 'europe-clubs__words');

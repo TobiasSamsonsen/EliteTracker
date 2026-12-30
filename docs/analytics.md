@@ -19,7 +19,7 @@ Code: `public/app/gestures-analytics.js` (`pageView()`, `track()`).
   across it. Match pages changed id in the same deploy (fotmob's number to our hash).
 - Events: kept `track(name, params)` calls (`load_error`, `match_open`, `referee_open`,
   `predict_open`, `select_team_tab`, `share`, `compare_clubs`, `rewind`, `play_animation`,
-  `grid_mode`, `set_table_view`, and Predict events `sign_up`, `predict_pick`, `predict_table`,
+  `grid_mode`, `set_table_view`, the Europe events (below), and Predict events `sign_up`, `predict_pick`, `predict_table`,
   `league_create`, `league_join`, `link_google`), and `search_open` and `search_open_result` (`type`: the kind of result,
   never what was typed), each with `view` added.
 - Rewind deduplication uses an in-memory boolean (`rewindTrackedOnce` in
@@ -44,6 +44,14 @@ database to run; Umami Cloud is free at this size. Cost: one deferred script
   "Uenig med modellen?" button.
 - `sign_up` (method `anonymous`): a first tip, which makes the account (`predict.js`).
 - `predict_pick`: every save of picks.
+
+## Europa
+
+- `europe_open` with `from`: which door into `/europa/` was used (`overview` the card's heading, `overview_club` a club
+  in it, `club` the club page, `nav`). A landing from a search is a page view only.
+- `select_europe` (`comp`) and `select_europe_tab` (`comp`, `tab`): the competition and the tab picked there.
+- `europe_match_open` with `from`: the view a European match was opened from.
+- A new event here goes in the list on `/personvern.html`, in both languages, in the same change.
 
 ## Dommere
 
@@ -106,6 +114,20 @@ block shows the last round of 2026, and nothing once 2027 has started but has no
 - **Tracked events & routes added (2026-12-06):**
   - Clean static routes `/tabell/`, `/kamper/`, `/sammenlign/` (`pages.py` `VIEWS`, `app.js` `VIEW_SLUGS`) so Table, Matches, and Compare split out of `/` in Umami and have dedicated search entry pages.
   - `match_open` (`{ from }`) in `public/app/match.js`, `compare_clubs` swap/venue tracking in `compare.js` & `app.js`, and `set_favorite_club` (`{ club }`) in `helpers.js` (`set_favorite_club`, `set_theme`, and `set_language` were removed on 2026-12-21 for data minimisation).
+
+## Check-in, 2026-12-30 (Umami & Search Console)
+
+- **Search Console, 28 days (1 to 28 December):** 62 clicks, 3,270 impressions, 1.9 % CTR, position 9.8 (16 / 522 / 17.1 on
+  6 December). Top queries: "hvem rykker opp fra obos ligaen" (3 clicks, 400 impressions), "dommeroppsett eliteserien"
+  (3, 34), "terminliste obos ligaen 2027" (2, 4): the fixture lists are found within days of going out.
+- **Indexing (25 December):** 73 indexed, 4 not, none needs action: `/i18n/` 404, `http://` and `/?league=obosligaen`
+  redirects, `/klubb/haugesund/` (indexed since).
+- **Done:** the sitemap sent again (last read 28 December, before `/europa/` existed) and indexing asked for `/europa/`,
+  which was unknown to Google. "Validate fix" started for the Events report's missing `location` and `startDate`
+  (16 items on 8 match pages crawled 28 December; fixed in 105f42b, checked live). Its other rows are optional fields;
+  `endDate`, `offers` and `image` are still left out.
+- **Umami, 30 days:** 293 visitors, 328 visits, 539 views, 81 % bounce, 18 s. 54 % are from the United States, against 42 %
+  Norway, while Google's readers are looking for Norwegian football: some of the total is probably crawlers.
 
 ## Sesongoppsummering (Season Review)
 

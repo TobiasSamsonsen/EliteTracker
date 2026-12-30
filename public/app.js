@@ -1566,7 +1566,10 @@ function wire() {
   for (const button of document.querySelectorAll('[data-view]')) {
     button.addEventListener('click', () => {
       if (button.dataset.view === 'predict') openPredict(button.closest('.mobilebar') ? 'mobilebar' : 'nav');
-      else switchView(button.dataset.view);
+      else {
+        if (button.dataset.view === 'europe') track('europe_open', { from: 'nav' });   // it keeps the competition last looked at
+        switchView(button.dataset.view);
+      }
     });
   }
   // A plain link to a view (the footer's to the game) stays in the page.
