@@ -1121,7 +1121,7 @@ before shipping, as the rules ask:
 
 ## 🔧 Open items
 
-**The European competitions' page (2026-12-30, branch `feat/europe-view`, not deployed):** `/europa/`, the Champions League, Europa League
+**The European competitions' page (deployed 2026-12-30, without odds):** `/europa/`, the Champions League, Europa League
 and Conference League from the league phase to the final (`simulation/europe.py`, `europe_view.py`, `europe.js`), one view per tab, the clubs'
 own crests, and a page for every match (`europe-match.js`, `sources/europe_details.py`). Odds only when
 `data/europe_strength.json` is there, and it is not committed; the entertainment rating ("Match value: the European matches") follows them.
@@ -1130,7 +1130,7 @@ own crests, and a page for every match (`europe-match.js`, `sources/europe_detai
   the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
-**The Norwegian clubs' European matches (2026-12-29, branch `feat/europe-fixtures`, not deployed):** fixtures and results on the
+**The Norwegian clubs' European matches (deployed 2026-12-30):** fixtures and results on the
 Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
 2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone; the odds
 wait for the test on `research/europe-odds` to hold for the Norwegian clubs.
@@ -5591,7 +5591,7 @@ Asked whether the referee view should show rating change against the expected ra
   - **Excitement fill-ins with NIFS shot counts (2026-12-11).** NIFS (api.nifs.no, one-time backfill, `experiments/improvements/fetch_nifs_shots.py`, 5,752 requests at 0.35-0.7 s, no blocks) has team shots and shots on target for 5,746 Eliteserien and OBOS-ligaen 2015-2026 matches (6 without numbers, 25 with on target above total; `data/raw/nifs_shots.json`). Against FotMob's stats: on target r 0.92 (2,782 team-matches, 56 % exact), shots r 0.83 with NIFS about 3 fewer a side; against FotMob xG, NIFS shots r 0.65, on target 0.66, FotMob shots 0.70. NIFS counts about a third more shots from 2026 (26.6 a match in Eliteserien, 24.6 in OBOS, against 19-21 before), so the counts are scaled to 20 a match per league season. Not turned into an expected xG: the counts are three more inputs to the existing fill-in ridge (total, mutual sqrt(h*a), evenness), giving the tiers without a shot list their own weights. Held out by season on the full-data matches: score + cards + goal order rho 0.926 -> 0.934, score + cards 0.909 -> 0.916, score only 0.898 -> 0.903, xG + cards + goal order 0.956 -> 0.957, xG only 0.924 -> 0.924; spread unchanged (great 16.1 -> 16.6 %, elite 3.6 -> 3.4 % on the main old-match tier). Shots on target on top add nothing (within 0.001 in every tier), so they are left out. On the real matches the count tiers move medians by about 0.001 and p99 by up to 0.01; all-time top 50: 19 Eliteserien with shot list, 7 Eliteserien 2015-19, 24 OBOS. **Shipped:** tiers `cards+count+goals(+xg)`, `count(+xg)` in `excitement_fill.json`; the all-time payload and the season reports pass the scaled counts (`excitement.nifs_shot_counts`) for matches without a shot list (checked: the OBOS 2026 report fills equal the count-aware fill on 240 of 240). New matches after the backfill have no NIFS counts and keep the tiers without them. Display only: no `MODEL_VERSION` bump.
   - **Planned next:** Discover / Explore view for "Most entertaining matches of all time" built on `/data/exciting-matches.json` (`docs/ui-ideas.md` #15), aggregate stats on **most exciting seasons and most exciting teams** (`docs/ui-ideas.md` #17, built on the same payload), and polite FotMob backfill for OBOS-ligaen / pre-2020 cards & shots plus historical match attendance (captured live on new matches via `parse_match_referee` from 2026-12-07) to feed an optional atmosphere signal (`docs/ui-ideas.md` #16).
 
-## Match value: the European matches (2026-12-30): display only, no version, branch `feat/europe-view`
+## Match value: the European matches (2026-12-30): display only, no version
 
 **Why.** The owner's request: the entertainment rating on the Champions League, Europa League and Conference League too, adjusted to
 each. `europe_excitement.py` feeds the Norwegian scorer (`score_historical_match`) and the before-match formula of `hero-model.js`, on
