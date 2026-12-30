@@ -1139,12 +1139,13 @@ function overviewEuropeRow(club, { next, played }) {
   const place = el('span', 'europe-clubs__place');
   place.append(el('b', '', rankText(club.place)), el('span', '', t('europe.points', { n: club.points })));
   head.append(...[crest, words, place].filter(Boolean));
-  // The 36 places: the best eight, the play-off, out. The chance of each stands over them; without one, the club's own place.
-  const line = el('span', `europe-clubs__line${club.places ? '' : ' is-placed'}`);
+  // The 36 places: the best eight, the play-off, out. The chance of each stands over them; without one, and on a phone, the
+  // club's own place is marked.
+  const line = el('span', 'europe-clubs__line');
   line.setAttribute('aria-hidden', 'true');
   line.style.setProperty('--at', `${((club.place - 0.5) / 36) * 100}%`);
   const stand = el('div', 'europe-clubs__stand');
-  const status = el('p', 'europe-clubs__status', europeStatus(club));
+  const status = el('p', `europe-clubs__status${club.now === 'league' ? '' : ' is-settled'}`, europeStatus(club));
   if (club.places) {
     const top = Math.max(...club.places);
     const best = club.places.indexOf(top);
