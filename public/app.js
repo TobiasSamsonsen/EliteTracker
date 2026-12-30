@@ -2293,7 +2293,9 @@ async function boot() {
     // reads none: it waits until the reader opens a view.)
     const recent = ['overview', 'table', 'matches', 'match'].includes(OPENING_VIEW) ? loadCareers('careers-recent').catch(() => null) : null;
     if (/^(team|compare)$/.test(OPENING_VIEW)) reportLoad.then(() => loadCareers(), () => {});
-    const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode]);
+    // The overview's card for the clubs in Europe can stand at the top: in with the rest, it moves nothing. A second at most.
+    const europe = OPENING_VIEW === 'overview' ? Promise.race([fetchEurope(), new Promise((done) => { setTimeout(done, 1000); })]) : null;
+    const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode, europe]);
     if (ratings) state.careers = applyShortNamesToCareers(ratings);
 
     state.reports = applyShortNames(reports);
