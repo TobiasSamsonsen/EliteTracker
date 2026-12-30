@@ -97,11 +97,6 @@ function buildGrid(report, tableData, record = null) {
   table.onpointerleave = () => scheduleLeave(80);
 
   const head = el('thead');
-  // The band strip lives inside the table so it inherits the column geometry
-  // exactly; positioning it separately drifts as soon as the table is centred.
-  const bandRow = el('tr', 'grid__bands');
-  bandRow.setAttribute('aria-hidden', 'true'); // colour strip only, the th row below carries the numbers
-  bandRow.appendChild(el('td', '', ''));
   const headRow = el('tr');
   const preseason = rows.length > 0 && rows.every((r) => r.played === 0);
   // The corner names the small number before each club: where it stands now.
@@ -114,22 +109,13 @@ function buildGrid(report, tableData, record = null) {
   }
   headRow.appendChild(corner);
   for (let position = 1; position <= count; position += 1) {
-    const band = bandFor(bands, position);
-    const cell = el('td');
-    const bar = el('span', 'band-strip__seg');
-    if (band) {
-      bar.style.background = bandColor(band, count);
-      bar.title = bandName(band);
-    }
-    cell.appendChild(bar);
-    bandRow.appendChild(cell);
-    const th = el('th', '', String(position));
+    const th = el('th');
+    th.appendChild(placeChip(position, bandFor(bands, position), count));
     th.scope = 'col';
     th.dataset.col = String(position - 1);
     colHeads.push(th);
     headRow.appendChild(th);
   }
-  head.appendChild(bandRow);
   head.appendChild(headRow);
   table.appendChild(head);
 
@@ -353,7 +339,6 @@ function renderGridZones(report) {
   for (const col of cols) {
     const th = el('th', '', col.label);
     th.scope = 'col';
-    th.style.setProperty('--band-color', bandColor(col.band, rows.length));
     headRow.appendChild(th);
   }
   head.appendChild(headRow);

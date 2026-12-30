@@ -174,7 +174,7 @@
      WCAG AA as label text on chart surface (paper) in BOTH themes. */
   --edge-cl: var(--outcome-good);
   --edge-el: #e07b1f;   /* orange, 4.8:1 on paper light, 5.2:1 on panel dark */
-  --edge-ecl: #1e8a49;  /* green,  5.1:1 on paper light, 5.4:1 on panel dark */
+  --edge-ecl: #1c8446;  /* green,  4.7:1 with white, on it or under it */
 
   --surface-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
   --shadow: 0 1px 2px rgb(15 24 40 / 0.04), 0 4px 12px rgb(15 24 40 / 0.03);
@@ -1474,4 +1474,22 @@ section { margin-block: clamp(1.5rem, 3vw, 2rem); }
 :root {
   --fav-bg: color-mix(in srgb, var(--accent) 9%, transparent);
   --fav-border: color-mix(in srgb, var(--accent) 42%, var(--rule));
+}
+
+/* A place in a table. One that is worth something stands on its zone's colour (`--zone`), the legend's
+   square with the number in it; any other is the bare number in the same box, so the column stays
+   straight. The ink is white or near-black, by how light the zone is. */
+.place {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-xs);
+  background: var(--zone);
+  color: oklch(from var(--zone) clamp(0.2, (0.6 - l) * 1000, 1) 0 0);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }

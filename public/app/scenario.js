@@ -298,10 +298,9 @@ function scenarioTable(report, club, typical, keyClubs) {
     const tr = el('tr', entry.club === club ? 'is-self' : '');
     const band = bandFor(report.league.bands, i + 1);
     const place = el('td', 'scenario-table__pos');
-    place.appendChild(el('span', '', String(i + 1)));
+    place.appendChild(placeChip(i + 1, band, count));
     const moved = now.position - (i + 1);
     if (moved) place.appendChild(el('small', `scenario-table__move ${moved > 0 ? 'is-up' : 'is-down'}`, changeText(moved)));
-    if (band) place.style.boxShadow = `inset 3px 0 0 ${bandColor(band, count)}`;
     const team = el('td', 'scenario-table__club');
     team.appendChild(scenarioSide(now));
     if (keyClubs.has(entry.club)) {

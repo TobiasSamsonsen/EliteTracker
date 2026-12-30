@@ -153,13 +153,7 @@ function renderStandings(report) {
 
     const position = el('td', 'pos');
     position.dataset.tableView = 'current prediction strength';
-    const mark = el('span', 'band-mark');
-    if (band) {
-      mark.style.background = bandColor(band, count);
-      mark.title = bandName(band);
-    }
-    position.appendChild(mark);
-    position.appendChild(document.createTextNode(unranked ? '–' : String(displayPos)));
+    position.appendChild(placeChip(unranked ? '–' : displayPos, band, count));
     tr.appendChild(position);
 
     // The club name is the control. Marking the whole <tr> role="button" made

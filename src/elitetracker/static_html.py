@@ -207,7 +207,7 @@ def table(body: dict[str, Any], team_id: Any = None) -> str:
         elif begun:
             cells.append(f"{row['rating']:.0f}")
         here = " class=\"is-here\"" if team_id is not None and str(row.get("team_id")) == str(team_id) else ""
-        out.append(f'<tr{here}><td class="static-tone--{_tone(place, body["league"].get("bands"))}">{place}</td>'
+        out.append(f'<tr{here}><td class="static-tone--{_tone(place, body["league"].get("bands"))}"><span class="place">{place}</span></td>'
                    f'<th scope="row"><a href="/klubb/{club_slug(name)}/">{crest(row.get("team_id"))}{esc(name)}</a></th>'
                    + "".join(f"<td>{cell}</td>" for cell in cells) + "</tr>")
     head = "".join(f'<th scope="col">{bi(no, en)}</th>' for no, en in heads)

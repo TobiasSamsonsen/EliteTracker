@@ -595,7 +595,7 @@ function playoffBracket(report, grid, tie, fx, next, finished = false) {
         ? grid.rows.map((row) => ({ id: row.id, name: row.name, chance: row.total }))
         : obosTable.map((row) => ({ id: row.team_id, name: row.team, chance: row.position_probabilities[side.seed - 1] || 0 }));
     if (side.winner && !clubs.length) return el('div', 'playoff__slot playoff__slot--winner', t(side.winner));
-    const box = el('div', `playoff__slot playoff__slot--${side.fourteenth ? 'es' : 'obos'}`);
+    const box = el('div', 'playoff__slot');
     box.appendChild(el('span', 'playoff__slot-label', slotLabel(side)));
     const likely = clubs.filter((club) => club.chance >= 0.05).sort((a, b) => b.chance - a.chance).slice(0, 3);
     for (const club of likely) {
@@ -615,8 +615,7 @@ function playoffBracket(report, grid, tie, fx, next, finished = false) {
      eliminated club dimmed — no redundant text line repeating the names below. */
   const playedSlot = (side, teamId, goals, won) => {
     const name = tie.teams[teamId] || teamId;
-    const cls = `playoff__slot playoff__slot--${side.fourteenth ? 'es' : 'obos'} playoff__slot--${won ? 'won' : 'lost'}`;
-    const box = el('div', cls);
+    const box = el('div', `playoff__slot playoff__slot--${won ? 'won' : 'lost'}`);
     box.appendChild(el('span', 'playoff__slot-label', slotLabel(side)));
     const line = el('div', 'playoff__slot-club');
     line.append(playoffClub(teamId, name, 'playoff__club'), el('b', 'playoff__slot-score', String(goals)));

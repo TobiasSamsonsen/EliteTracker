@@ -86,9 +86,6 @@ table.grid tbody th .team-logo {
   vertical-align: middle;
 }
 
-/* The band strip rides in the table head so it shares the column geometry. */
-.grid__bands td { padding: 0 0 0.25rem; height: 6px; }
-.grid__bands .band-strip__seg { display: block; width: 100%; }
 
 .cell {
   width: 2.1rem;
@@ -195,9 +192,8 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
     font-weight: 700;
     color: var(--ink-muted);
     text-align: center;
-    box-shadow: inset 0 3px 0 var(--band-color, transparent);
   }
-  .grid-zones .grid-zones__corner { text-align: left; box-shadow: none; padding-left: 1.75rem; }
+  .grid-zones .grid-zones__corner { text-align: left; padding-left: 1.75rem; }
   .grid-zones { table-layout: fixed; }
   .grid-zones__club, .grid-zones .grid-zones__corner { width: 43%; text-align: left; }
   .grid-zones__open {
@@ -236,8 +232,8 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
 }
 
 /* A club's chance of every place (openFinishSheet): a row per place, a
-   finger tall, edged in its band's colour, with the bar scaled to the
-   club's likeliest place. */
+   finger tall, with the bar in its band's colour (grey for a place worth nothing),
+   scaled to the club's likeliest place. */
 .finish-sheet__places { display: grid; gap: 2px; margin: 0.75rem 0 0; padding: 0; list-style: none; }
 .finish-sheet__place {
   display: grid;
@@ -245,13 +241,11 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
   align-items: center;
   gap: 0.625rem;
   min-height: 44px;
-  padding-left: 0.5rem;
-  border-left: 3px solid var(--band-color, transparent);
   font-variant-numeric: tabular-nums;
 }
 .finish-sheet__pos { font-size: 0.875rem; font-weight: 700; }
 .finish-sheet__bar { position: relative; height: 10px; border-radius: 999px; background: var(--rule); overflow: hidden; }
-.finish-sheet__bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--band-color, var(--accent)); }
+.finish-sheet__bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--band-color, var(--ink-faint)); }
 .finish-sheet__pct { font-size: 0.875rem; font-weight: 700; text-align: right; }
 .finish-sheet__go {
   min-height: 44px;
@@ -268,13 +262,6 @@ table.grid.grid--crosshair thead th.is-hl { color: var(--ink); font-weight: 700;
 .finish-sheet__place.is-quiet { color: var(--ink-faint); }
 .finish-sheet__team { width: 100%; min-height: 44px; margin-top: var(--space-4); }
 
-/* One segment per column, marking what that finishing place is worth. Lives in
-   the table head (.grid__bands) so it inherits the column geometry. */
-.band-strip__seg {
-  height: 3px;
-  border-radius: 2px;
-  flex: none;
-}
 
 /* Grid animation controls */
 .grid-controls {
@@ -611,17 +598,6 @@ table.standings .muted { color: var(--ink-muted); }
   color: hsl(var(--ad-hue) var(--ad-sat) 78%);
 }
 
-/* The band a position sits in, as a stripe on the row's leading edge.
-   Coloured from JS by the same rule as the grid, so the two never disagree. */
-.band-mark {
-  display: inline-block;
-  width: 3px;
-  height: 1.15em;
-  border-radius: 2px;
-  margin-right: 0.5rem;
-  vertical-align: -0.2em;
-  background: transparent;
-}
 
 
 
@@ -1150,18 +1126,6 @@ table.standings .muted { color: var(--ink-muted); }
   transition: background-color 0.1s var(--ease);
 }
 
-/* 3px leading division stripe, matching Tabell's band mark */
-.ladder__row::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--tier-1);
-}
-
-.ladder__row[data-tier="2"]::before { background: var(--tier-2); }
 
 .ladder__row:hover,
 .ladder__row.is-highlighted {

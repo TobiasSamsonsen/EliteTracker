@@ -119,17 +119,6 @@ function clubButton(row, className) {
 }
 
 
-/* A place in a final table, marked in its band's colour as the table marks it. */
-function placeBadge(report, position) {
-  const place = el('span', 'overview-top__place', String(position));
-  const band = bandFor(report.league.bands, position);
-  if (band) {
-    place.style.setProperty('--strip', bandColor(band, report.table.length));
-    place.title = bandName(band);
-  }
-  return place;
-}
-
 /* A finished season on one card: the champion with its points and how far ahead it finished, who went
    down and who came up (`overviewOutcomes`, a play-off still open with its chances), and the season
    review where there is one. Opens the final table. */
@@ -152,10 +141,9 @@ function overviewSeasonCard(report) {
   card.appendChild(lead);
 
   const fates = el('dl', 'overview-season__fates');
-  const fate = (label, band, clubs) => {
+  const fate = (label, clubs) => {
     if (!clubs.length) return;
     const term = el('dt', '', label);
-    term.style.setProperty('--strip', bandColor(band, report.table.length));
     const list = el('dd');
     for (const { row, chance } of clubs) {
       const club = clubButton(row, 'overview-race__name');
@@ -168,8 +156,8 @@ function overviewSeasonCard(report) {
   const open = Number(season) >= Number(report.league.current_season);
   for (const { band, ranked } of overviewOutcomes(report)) {
     const down = band.tone === 'relegation';
-    fate(t(down ? 'overview.relegated' : 'overview.promoted'), band, ranked.filter(({ chance }) => chance >= 0.999));
-    if (open) fate(t('overview.inPlayoff'), band, ranked.filter(({ chance }) => chance < 0.999));
+    fate(t(down ? 'overview.relegated' : 'overview.promoted'), ranked.filter(({ chance }) => chance >= 0.999));
+    if (open) fate(t('overview.inPlayoff'), ranked.filter(({ chance }) => chance < 0.999));
   }
   if (fates.children.length) card.appendChild(fates);
   const review = overviewReviewBanner(report);
@@ -446,7 +434,8 @@ function overviewStandingsCard(report, { full = false } = {}) {
       if (isFav(row)) tr.classList.add('is-fav');
       else if (index >= OVERVIEW_TABLE_TOP && index < foot) tr.classList.add('is-mid');
       const place = el('td', 'overview-standings__pos');
-      place.appendChild(placeBadge(report, preseason ? index + 1 : row.position));
+      const at = preseason ? index + 1 : row.position;
+      place.appendChild(placeChip(at, bandFor(report.league.bands, at), report.table.length));
       const club = el('td', 'overview-standings__club');
       club.appendChild(clubButton(row, 'overview-race__name'));
       tr.append(place, club, ...columns.map(([, value, tone]) => el('td', `overview-standings__num ${tone}`, value(row))));

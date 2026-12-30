@@ -1350,7 +1350,6 @@ html.review-fullscreen-open body {
   border-radius: 16px;
   background: var(--review-card);
   border: 1px solid var(--review-border);
-  border-left: 4px solid var(--era-color, var(--review-cyan));
   backdrop-filter: blur(10px);
 }
 

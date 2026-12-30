@@ -50,6 +50,13 @@ const SHARE_BAND = {
   'var(--band-relegation-playoff)': '#e3626a',
 };
 const shareBandColor = (band, count) => SHARE_BAND[bandColor(band, count)] || SC.faint;
+/* A place as the table shows it (`.place`): the number on its zone's colour, bare where the place is worth nothing. */
+function sharePlace(ctx, place, band, count, x, y, size, color = SC.muted) {
+  const fill = band && shareBandColor(band, count);
+  if (fill) shareRect(ctx, x - size * 0.9, y - size * 0.9, size * 1.8, size * 1.8, size * 0.4, fill);
+  const ink = !fill ? color : ['#1f5eff', '#d92b36'].includes(fill) ? '#ffffff' : '#0f1828';
+  paintText(ctx, String(place), x, y + size * 0.36, { size, weight: fill ? 800 : 600, align: 'center', color: ink });
+}
 
 
 /* Draws a picture in a format and a theme. Pictures are drawn one at a time
@@ -656,9 +663,7 @@ async function shareFinishGrid(report) {
   const numSize = Math.min(tall ? 18 : 15, cellH * 0.48, cellW * 0.36);
   for (let place = 1; place <= count; place += 1) {
     const x = gridX + (place - 1) * cellW;
-    const band = bandFor(bands, place);
-    if (band) shareRect(ctx, x + 2, y0 + 2, cellW - 4, 4, 2, shareBandColor(band, count));
-    paintText(ctx, String(place), x + cellW / 2, y0 + headH - 4, { size: 13, weight: 600, color: SC.faint, align: 'center' });
+    sharePlace(ctx, place, bandFor(bands, place), count, x + cellW / 2, y0 + headH / 2 - 2, 12, SC.faint);
   }
   for (const [r, row] of rows.entries()) {
     const y = y0 + headH + r * cellH;
@@ -678,8 +683,8 @@ async function shareFinishGrid(report) {
 }
 
 /* The predicted table, the finish grid on a portrait or story picture: each
-   club in the order the model expects, the table's band mark (a thin bar
-   left of the place, none mid-table), a small chart of its chance of every
+   club in the order the model expects, its place on its zone's colour as in
+   the table (bare mid-table), a small chart of its chance of every
    place, its columns in the bands' colours (so a mid-table club's spread
    shows), and its likeliest place with that place's chance. */
 async function shareFinishTable(report) {
@@ -692,9 +697,7 @@ async function shareFinishTable(report) {
   const headH = 40 * u;
   const rowH = (room.h - headH) / count;
   const size = Math.min(26 * u, rowH * 0.4);
-  const markW = Math.max(4, size * 0.16);
-  const numRight = room.x + markW + size * 0.45 + measureText(ctx, String(count), { size, weight: 800, wide: true });
-  const nameX = numRight + size * 0.7;
+  const nameX = room.x + size * 2.4;
   const textW = measureText(ctx, `${ordinal(count)} · 100 %`, { size: size * 0.8, weight: 700 });
   const histW = room.w * 0.27;
   const histX = room.x + room.w - textW - 28 * u - histW;
@@ -703,9 +706,7 @@ async function shareFinishTable(report) {
   paintText(ctx, t('share.likeliestShort'), room.x + room.w, room.y + 16 * u, { size: 12 * u, weight: 600, color: SC.faint, label: true, align: 'right' });
   for (const [i, row] of rows.entries()) {
     const cy = room.y + headH + i * rowH + rowH / 2;
-    const band = bandFor(bands, i + 1);
-    if (band) shareRect(ctx, room.x, cy - size * 0.58, markW, size * 1.15, 2, shareBandColor(band, count));
-    paintText(ctx, String(i + 1), numRight, cy + size * 0.36, { size, weight: 800, wide: true, align: 'right', color: SC.muted });
+    sharePlace(ctx, i + 1, bandFor(bands, i + 1), count, room.x + size * 0.8, cy, size * 0.88);
     await shareClubLine(ctx, row, nameX, cy, { size, crest: size * 1.3, weight: 600, maxWidth: histX - 24 * u - nameX });
     // The columns as tall as the row's likeliest place allows (50 % at the
     // least), so a spread-out row still shows its shape.
