@@ -1145,8 +1145,15 @@ changed, and the fair chances are within 2 points of the closing line on average
       included, the shipped rule has 357 bets at +16.1 % flat. The rule was picked on these seasons and the model's
       constants are fitted on them, so 2027's logged odds stay the real test. No rule changed. The past-only refits
       beside the shipped model were not run.
-- [ ] 3. OBOS-ligaen 2023-2026 (its xG seasons, 960 matches): there is no closing line for it, so Norsk Tipping's odds would be
-      its first full market benchmark. Check a few matches of each season first: FotMob may have none.
+- [x] 3. OBOS-ligaen 2023-2026 (30 December 2026, `obos_market.py`): 959 of 960 matches priced, margin 8.8 %, now in the same file
+      (955 -> 1,914). **Accuracy, v9.1 replayed:** log loss 0.9926 against Norsk Tipping's 0.9851 (+0.0074, t +1.49), RPS +0.0027
+      (t +1.65). By season +0.0163 / +0.0032 / +0.0152 / -0.0050 (2023-2026, t between -0.5 and +1.8). Eliteserien on the same
+      footing is level (+0.0005, t +0.12), so OBOS-ligaen is the weaker half, and the best mix there has 0.20 of the model (0.45 in
+      Eliteserien). It is as far behind in rounds 1-8 (+0.0087) as after (+0.0070), so the start of the season is not the reason. Home
+      wins and away wins are 1.2 and 1.4 points out, Norsk Tipping's 1.5 and 0.6.
+      **The betting rule does not carry over:** an edge of 6 % or more, 360 bets, -9.9 % flat (t -1.24; -43 / -7 / -22 / +27 by
+      season); 15 % or more, 172 bets, -21.5 % (t -1.79). In Eliteserien the same rule has +16.1 %. A large edge in OBOS-ligaen is
+      a fault of ours more often than of theirs. The constants are fitted on these seasons too, so this is kind to the model.
 
 **Live matchdays (planned 2026-12-23, not started; may not be possible cheaply):** live scores, odds that move with
 each goal, and the live table with title and relegation chances. Today a result is first asked for 100 minutes after
@@ -6110,12 +6117,18 @@ from the Norwegian model, and are scored mostly on qualifying. `europe_tuning.py
   of the in-sample gain survives, not all.
 - Said/was in the competitions proper, before and after: draws 0.231 and 0.212, were 0.205; home sides given 0.65: 0.68 both times; given 0.84:
   were 0.89, now 0.83 and 0.88. The favourites' fault is smaller, not gone.
-- **Against Norsk Tipping, first look** (`europe_market.py`, odds still coming in): 275 matches from February 2023, 162 of them
-  Norwegian clubs'. Norsk Tipping 0.9486, page 0.9757 (+0.027, t +1.7), tuned 0.9738 (+0.025, t +1.7; -0.0019 on the page's, t -0.5). The
-  best mix on these is 0.10 of our model. Norsk Tipping prices draws as the page does (0.2 points apart) and the tuned model 1.7
-  points lower, so the rho part waits for the full sample: it may be the matches of 2024-2026, not the game.
-- **Verdict:** tune the shape, not the constants, and only for Europe. Take steeper goals and the club step of 0.15 now; rho when the
-  odds for the league phases of 2025/26 and 2026/27 are in. Nothing here is a reason to show the odds: that stays the owner's call.
+- **Against Norsk Tipping** (`europe_market.py`, `europe_market_shape.py`; all the odds in, 30 December 2026): 3,084 matches from
+  February 2023, margin 9.3 %. Norsk Tipping 0.9042, page 0.9271 (+0.0229, t +5.3), tuned 0.9234 (+0.0193, t +4.5). In the competitions
+  proper (1,822): 0.9146, 0.9420, 0.9365; tuned less page -0.0055 (t -3.8). Norwegian clubs (162): 0.9695, 0.9994, 0.9969
+  (tuned +0.027 on Norsk Tipping, t +1.3); their points said 0.511, Norsk Tipping 0.501, were 0.522. The best mix has 0.15 (page) or
+  0.20 (tuned) of our model. For scale, Eliteserien is level with Norsk Tipping and OBOS-ligaen +0.007 behind.
+- **The rho part holds.** On top of steeper goals and the club step of 0.15, rho 0.08 gives -0.0023 in the competitions proper; by season
+  2022-24 / 2024/25 / 2025/26 / 2026/27: +0.0001 / -0.0026 / -0.0040 / -0.0022. Draws were fewer than Norsk Tipping said too, every
+  season (by 1.9 / 3.9 / 5.5 / 2.9 points; page 1.6 / 3.8 / 5.0 / 3.7, tuned -0.3 / 1.8 / 3.1 / 1.8). 0.12 is a hair better (-0.0004)
+  and worse in the oldest seasons, so 0.08 stands. These matches are among those the shape was picked on.
+- **Verdict:** tune the shape, not the constants, and only for Europe: steeper goals, the club step of 0.15 and rho 0.08. It takes a sixth
+  of the gap to Norsk Tipping, no more. The page's chances of each place (shown since 30 December 2026) would take it as it is; match
+  odds would stand 0.02 behind the bookmaker's, nearly three times OBOS-ligaen's gap, and showing them stays the owner's call.
 
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
