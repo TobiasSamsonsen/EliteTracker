@@ -20,6 +20,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from elitetracker.normalize.matches import Match
+from elitetracker.simulation import europe as sim
 from elitetracker.sources import pitchapi
 from elitetracker.sources.europe_details import crest_key, match_key, update_crests
 from elitetracker.sources.fotmob import FetchError
@@ -30,6 +31,24 @@ RESULT_AFTER = timedelta(minutes=110)      # a result is not asked for before th
 RESULT_UNTIL = timedelta(days=2)           # later the twice-daily check finds it
 PROBES = (115, 135, 165)                   # minutes after kick-off a run is booked for; the last allows for extra time
 _OSLO = ZoneInfo("Europe/Oslo")
+# What a club is called where a phone or the bracket has no room for its name; the others keep theirs.
+SHORT_NAMES = {
+    "AEK Athens": "AEK", "AFC Bournemouth": "Bournemouth", "AZ Alkmaar": "AZ", "Ararat Armenia": "Ararat", "Athletic Club": "Athletic",
+    "Atlético Madrid": "Atlético", "Bayer Leverkusen": "Leverkusen", "Bayern München": "Bayern", "Borac Banja Luka": "Borac",
+    "Borussia Dortmund": "Dortmund", "Brighton & Hove Albion": "Brighton", "CSKA Sofia": "CSKA", "Celta Vigo": "Celta",
+    "Club Brugge": "Brugge", "Crystal Palace": "Palace", "Dinamo Zagreb": "D. Zagreb", "Eintracht Frankfurt": "Frankfurt",
+    "FC København": "København", "FC Midtjylland": "Midtjylland", "FC Porto": "Porto", "FC Twente": "Twente",
+    "FK Crvena Zvezda": "C. Zvezda", "FK Kauno Žalgiris": "Žalgiris", "Hajduk Split": "Hajduk", "Hapoel Beer Sheva": "Beer Sheva",
+    "Heart of Midlothian": "Hearts", "Iberia 1999": "Iberia", "Inter Club d'Escaldes": "Escaldes", "Jagiellonia Białystok": "Jagiellonia",
+    "Kairat Almaty": "Kairat", "Lech Poznań": "Lech", "Levski Sofia": "Levski", "Lincoln Red Imps FC": "Red Imps",
+    "Manchester City": "Man. City", "Manchester United": "Man. United", "NEC Nijmegen": "NEC", "NK Celje": "Celje",
+    "Newcastle United": "Newcastle", "Nottingham Forest": "Forest", "OFI Crete": "OFI", "Omonia Nicosia": "Omonia",
+    "PSV Eindhoven": "PSV", "Pafos FC": "Pafos", "Panathinaikos": "Panathin.", "Paris Saint-Germain": "PSG", "RB Leipzig": "Leipzig",
+    "Real Sociedad": "Sociedad", "Sabah FK": "Sabah", "Shakhtar Donetsk": "Shakhtar", "Slavia Prague": "Slavia",
+    "Slovan Bratislava": "Slovan", "Sparta Prague": "Sparta", "Sporting CP": "Sporting", "Sturm Graz": "Sturm",
+    "Tottenham Hotspur": "Tottenham", "Union St.Gilloise": "Union SG", "Universitatea Craiova": "Craiova", "VfB Stuttgart": "Stuttgart",
+    "Viktoria Plzeň": "Plzeň",
+}
 
 
 def european_season(now: datetime) -> int:
@@ -160,9 +179,43 @@ def _text(data: dict[str, Any]) -> str:
     return head[:-2] + "".join(f',\n "{k}": {v}' for k, v in long.items()) + "\n}\n"
 
 
+def standings(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Where each of our clubs is in its competition: its place, the points over (or under) the line after 24th, and what it
+    waits for (``now``): the league phase, a draw, a tie (``stage``), or nothing more ("out", "won"); ``meets``: the two clubs
+    the play-off's draw can give it."""
+    out = []
+    for comp, listed in data.get("all", {}).items():
+        matches = [dict(zip(("utc", "home", "away", "hg", "ag"), row)) for row in listed]
+        state = sim.bracket(comp, matches, (data.get("champion") or {}).get(comp))
+        points = [r["points"] for r in state["table"]]
+        for r in state["table"]:
+            if r["club"] not in data["clubs"]:
+                continue
+            last = next(((stage, tie) for stage in reversed(sim.STAGES) for tie in state["ties"][stage] if r["club"] in tie["clubs"]), None)
+            if not state["done"]:
+                now, stage = "league", None
+            elif last is None:
+                now, stage = ("out", "league") if r["place"] > 24 else ("draw", "r16" if r["place"] <= 8 else "playoff")
+            elif last[1]["winner"] is None:
+                now, stage = "tie", last[0]
+            elif last[1]["winner"] != r["club"]:
+                now, stage = "out", last[0]
+            elif last[0] == "final":
+                now, stage = "won", "final"
+            else:
+                now, stage = "draw", sim.STAGES[sim.STAGES.index(last[0]) + 1]
+            line = points[24 if r["place"] <= 24 else 23] if len(points) > 24 else r["points"]
+            other = next((c if r["place"] in b else b for _, b, c in sim.PATHS if r["place"] in b + c), ()) if (now, stage) == ("draw", "playoff") else ()
+            meets = [state["table"][place - 1]["club"] for place in other]
+            out.append({"id": data["clubs"][r["club"]], "name": data["names"][r["club"]][0], "comp": comp, "place": r["place"], "points": r["points"],
+                        "played": r["played"], "of": sim.ROUNDS[comp], "by": abs(r["points"] - line), "now": now, "stage": stage,
+                        **({"meets": [data["names"][c][0] for c in meets]} if meets else {})})
+    return sorted(out, key=lambda r: (list(COMPETITIONS).index(r["comp"]), r["place"]))
+
+
 def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
     """What the site shows: each match with its Norwegian date and time, the id of its page (none for the qualifying) and the
-    other club's crest."""
+    other club's crest and short name, and where each of our clubs stands."""
     data = load_europe(path)
     if not data["matches"]:
         return None
@@ -174,4 +227,6 @@ def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
                      **{k: m[k] for k in ("home", "away", "home_id", "away_id", "home_goals", "away_goals")}})
         if (row := listed.get((m["comp"], m["utc"], m["home"]))) and len(row) > 5:
             rows[-1] |= {"id": match_key(row[5]), "crest": f"europe/{crest_key(row[2] if m['home_id'] else row[1])}"}
-    return {"season": data["season"], "matches": rows}
+        if short := SHORT_NAMES.get(m["away"] if m["home_id"] else m["home"]):
+            rows[-1]["short"] = short
+    return {"season": data["season"], "matches": rows, "clubs": standings(data)}

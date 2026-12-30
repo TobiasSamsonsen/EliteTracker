@@ -2480,6 +2480,26 @@ test('the European page: where a competition is, and what is settled for a club'
   assert.deepEqual(eu.europeWindow(curve).map(([points]) => points), [6, 7, 8, 9]);
 });
 
+test('the European bracket: every tie in the half its winner comes out of', () => {
+  const eu = require('../public/app/europe.js');
+  const ties = { playoff: [], r16: [], qf: [], sf: [], final: [] };
+  const table = Array.from({ length: 36 }, (_, k) => ({ place: k + 1 }));
+  // Before the draw a seat has the two places that lead to it: 15 and 16 against 17 and 18 (the table's index is place - 1).
+  const open = { ties, table, done: true };
+  const sides = eu.europeSides(open, eu.europeSeats(open), 'playoff', 0, 0);
+  assert.deepEqual(sides.map((side) => side.clubs), [[14, 15], [16, 17]]);
+  assert.equal(sides[0].chances, null);                    // settled places: no chance beside them
+  // The quarter-final decides which half a play-off's winner was in, though the file lists the ties the other way round.
+  const playoff = [{ c: [14, 17], won: 14, path: 0 }, { c: [15, 16], won: 16, path: 0 }];
+  const r16 = [{ c: [0, 16], path: 0, half: 0 }, { c: [1, 14], path: 0, half: 1 }];
+  const seats = eu.europeSeats({ ties: { ...ties, playoff, r16 }, table, done: true });
+  assert.deepEqual(seats.r16.map((half) => half[0].c), [[0, 16], [1, 14]]);
+  assert.deepEqual(seats.playoff.map((half) => half[0].won), [16, 14]);
+  // An open quarter-final waits for the winner of a tie that is played, and for both clubs of one that is not.
+  const next = eu.europeSides({ ties, table, done: true }, eu.europeSeats({ ties: { ...ties, r16: [{ ...r16[0], won: 0 }, r16[1]] }, table, done: true }), 'qf', 0, 0);
+  assert.deepEqual(next[0].clubs, [0]);
+});
+
 test('the European page: what a club waits for and its distance to the line', () => {
   const eu = require('../public/app/europe.js');
   const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };

@@ -7,7 +7,7 @@ import pytest
 
 from elitetracker import europe_view
 from elitetracker.simulation import europe as sim
-from elitetracker.sources import europe_details
+from elitetracker.sources import europe, europe_details
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "champions-league-2025.json").read_text(encoding="utf-8"))
 MODEL = {"goals": 0.29, "slope": 0.4, "home": 0.3, "shock": 0.2}
@@ -42,6 +42,23 @@ def test_the_bracket_is_read_from_the_matches_alone():
     # Level after extra time: only the round after says who went on, and after the final nothing does.
     assert state["ties"]["final"][0]["winner"] is None
     assert sim.bracket("cl", as_matches(season()), "Paris Saint-Germain")["ties"]["final"][0]["winner"] == "Paris Saint-Germain"
+
+
+def test_where_our_club_stands_and_what_it_waits_for(tmp_path):
+    def club(rows, **extra):
+        write(tmp_path, rows, strengths=False, **extra)
+        return europe.standings(europe.load_europe(tmp_path / "europe.json"))[0]
+
+    league = club(season("2026-01-01", "2026-02-01"))
+    assert (league["now"], league["stage"], league["of"]) == ("league", None, 8) and league["played"] < 8
+    # Placed, the play-off not drawn: 23rd meets the ninth or the tenth.
+    table = sim.bracket("cl", as_matches(season()))["table"]
+    draw = club(season("2026-02-01", "2026-02-01"))
+    assert (draw["place"], draw["now"], draw["stage"], draw["meets"]) == (23, "draw", "playoff", [table[8]["club"], table[9]["club"]])
+    assert draw["by"] == draw["points"] - table[24]["points"]
+    assert club(season("2026-02-20", "2026-03-01"))["now"] == "tie"
+    over = club(season())
+    assert (over["now"], over["stage"]) == ("out", "r16") and "meets" not in over
 
 
 def test_the_projection_keeps_to_the_places_and_to_what_is_settled():

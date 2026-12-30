@@ -2169,7 +2169,7 @@ function applyViewParameter() {
     if (view === 'referee') state.refereeFocus = params.get('ref');
     if (view === 'europe') {
       Object.assign(state, { europeComp: params.get('comp'), europeTab: params.get('tab'), europeRound: params.get('round'),
-        europeStage: params.get('stage'), europeMatch: params.get('match') });
+        europeMatch: params.get('match') });
     }
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
