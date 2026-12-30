@@ -1134,8 +1134,7 @@ entertainment rating ("Match value: the European matches") are on.
   ends on 28 January 2027; the results count until then, the strengths stay.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
-- [ ] The owner's call: round four's model on the page ("European matches, round four": -0.0087 log loss, 0.016 behind Norsk Tipping instead of 0.025), and
-  whether it may read Norsk Tipping's odds on earlier matches (0.007 behind, level in the competitions proper).
+- [ ] The owner's call: round five's model on the page ("European matches, round five": 0.015 log loss behind Norsk Tipping instead of 0.025, no odds in it).
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6229,6 +6228,47 @@ as v8.1's and v9.0's weights were to closing odds; goals and draws to results. N
   The rejected tests were run from throwaway scripts; the two above are what is kept.
 - **Verdict:** better than the page's odds, most clearly in the competitions proper, and it can ship by the relaxed bar. Level with Norsk Tipping needs either its earlier odds
   or something as current as them about each squad.
+
+
+## European matches, round five (2026-12-31): independent of the odds, and every signal asked for - research, nothing published
+
+**The owner's rule (30 December 2026):** odds may be a starting point, no more; the model stays independent. So round four's version that reads earlier
+odds is dropped and its code removed (commit c588631 has it), and every weight is now fitted to results, from plain starts. The strengths' own numbers began at round
+four's (settled by the distance to the odds to June 2025) and were moved from there by results. Everything was chosen on 2018/19 to 2024/25 (5,372 matches), then
+2025/26 and 2026/27 were looked at once with this model (rounds three and four had looked at them before). `europe_level.py`, with `final` for the last two seasons.
+
+| against Norsk Tipping, power [proportional] | all | competitions proper | qualifying | Norwegian clubs |
+|---|---|---|---|---|
+| Feb 2023 to June 2025: the page | +0.0305 (t +4.7) [+0.0240] | +0.0333 (t +4.6) | +0.0256 (t +2.1) | +0.0298 (n 78) |
+| **round five** | **+0.0119 (t +2.4) [+0.0055]** | +0.0127 (t +2.4) [+0.0095] | +0.0106 (t +1.0) | +0.0401 (t +1.3) |
+| From July 2025 (n 1,516): the page | +0.0247 (t +3.5) [+0.0217] | +0.0274 (t +3.3) | +0.0215 (t +1.8) | +0.0276 (n 84) |
+| **round five** | **+0.0151 (t +2.9) [+0.0121]** | **+0.0107 (t +1.9) [+0.0076]** | +0.0204 (t +2.2) | +0.0197 (t +0.8) |
+
+Against the page: -0.0123 (t -4.7, n 5,002) on the seasons it was chosen on, -0.0088 (t -1.9, n 1,617) on the last two; competitions proper -0.0139 (t -3.7) and
+-0.0164 (t -2.6); qualifying -0.0105 (t -2.9) and -0.0005 (t -0.1). Proper in 2025/26 +0.0091 (t +1.2) and 2026/27 +0.0133 (t +1.5) behind Norsk Tipping. **Not level.**
+
+**In** (log loss without it, all / proper, seasons chosen on; then the last two):
+- What the eleven are worth: a ridge on all 33,097 line-ups since 2021, league and Europe at once, 20,702 players, their clubs and leagues; a player who changes club ties the leagues
+  together. +0.0003 / +0.0006 (only 2022 on has line-ups; -0.0025 proper in 2023-25 when first tried, t -2.0, the same way in 28 settings); +0.0014 / +0.0026.
+- Squad price beyond the club's strength (`fetch_europe_values.py`, the CC0 dataset; squads of 2026/27 from PitchAPI's match squads at June's prices): +0.0004 / +0.0008; +0.0007 / +0.0022.
+- A lead at home says more in a strong league: +0.0005 / +0.0007; -0.0001 / -0.0013, so not confirmed.
+- Goals beyond expected in the club's last European matches: +0.0002 / -0.0001; -0.0004 / -0.0002, not confirmed.
+- The first leg's lead +0.0003 and usual starters +0.0002; +0.0015 and +0.0013. From a start at zero, results find the weights the odds had given (0.31 for 0.39, -0.03 for -0.05).
+- Artificial turf for Norwegian home sides: +0.0007; +0.0005. Said 0.614, were 0.735 (n 66).
+
+**Out**, change in log loss on 2018/19-2024/25 when added (none reaches -0.0003 with |t| 2):
+- **Weather at kick-off** (Open-Meteo, `fetch_europe_weather.py`): temperature, frost, heat above 25, rain and wind, on the home edge, the goals and the favourite: -0.0001 to +0.0003.
+  Goals beyond expected and rain r +0.027 (t +1.9), temperature t +0.7, wind t +0.1.
+- **Climate:** a visitor from a warmer or colder place, that month or over the year, or beside the day's own temperature: 0.0000 to +0.0002. Height above the sea: 0.0000 to +0.0001.
+- **Time of year:** home edge in July-August, November-February and March-May, clubs of summer leagues in each part of the year: -0.0003 to +0.0002.
+- **Rest:** days since the last match, 3 or fewer, none for 14 or 28 days, matches in 14, 30 and 60 days, a league match within 3 days after: -0.0003 to +0.0005.
+- **Travel and ground** (`fetch_europe_clubs.py`, 591 clubs): distance -0.0003 (t -0.6; -0.0012 to 2021, +0.0007 after), time zones, latitude, ground size, turf outside Norway
+  (0.0000, 369 matches): nothing. **A new coach** since last season +0.0001 (t +0.5).
+- Second legs, knockouts and the season without crowds on the home edge; form in the league (-0.0006, t -1.0); finishing beyond xG; a faster, a slower, an xG-only and a goals-only
+  rating beside this one: nothing. A fifth of round three's odds mixed in: -0.0008 (t -1.6).
+- **Weak points.** Norwegian clubs are 0.011 worse than the page on the older seasons (t +0.8, n 231) and 0.008 better on the last two (n 84): bolder on favourites, no lean for or
+  against them. Squad prices stop in June 2026. The eleven is known an hour before kick-off, so odds shown earlier lose the players and the usual starters. PitchAPI has no line-ups for qualifying,
+  where the last two seasons gained nothing on the page.
 
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
