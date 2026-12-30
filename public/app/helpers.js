@@ -363,7 +363,6 @@ const UI_ICON_PATHS = {
   play: '<path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor" stroke="none"/>',
   stop: '<rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor" stroke="none"/>',
   star: '<path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6z"/>',
-  trophy: '<path d="M5 2.5h6v4a3 3 0 0 1-6 0zM5 3.5H2.75v1A2.25 2.25 0 0 0 5 6.75M11 3.5h2.25v1A2.25 2.25 0 0 1 11 6.75M8 9.5v2.5M5.5 13.5h5M6.5 12h3v1.5h-3z"/>',
   'star-filled': '<path d="M8 2.2l1.8 3.6 4 .6-2.9 2.8.7 4L8 11.3 4.4 13.2l.7-4-2.9-2.8 4-.6z" fill="currentColor"/>',
 };
 function uiIcon(name, size = 14) {

@@ -35,12 +35,12 @@ body[data-view="europe"] :is(.hero, .league-picker) { display: none; }
 .eu-switch .table-control-btn { min-height: 36px; padding-inline: 0.25rem; }
 .eu-comps { background: var(--panel); }
 .eu-comps .table-control-btn { min-height: 44px; font-size: 0.875rem; }
-.eu-comps [data-key]:not([aria-pressed="true"]) .eu-comps__name::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 0.375rem; border-radius: 50%; background: var(--comp); }
 .eu-comps__item { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 0; white-space: nowrap; }
 .eu-comps__crests { display: inline-flex; gap: 0.25rem; }
 .eu-comps__crests:empty { display: none; }
 .eu-comps__crests .team-logo { width: 20px; height: 20px; }
-.eu-comps [aria-pressed="true"] .eu-comps__crests { padding: 2px 4px; margin-block: -2px; border-radius: var(--radius-xs); background: #fff; }
+/* On the filled button a crest has a hair of white round it: red on blue is lost without. */
+.eu-comps [aria-pressed="true"] .team-logo { filter: drop-shadow(0 0 0.5px #fff) drop-shadow(0 0 0.5px #fff); }
 
 .eu-card { min-width: 0; padding: var(--card-y) var(--card-x); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--panel); box-shadow: var(--surface-highlight), var(--shadow); overflow: clip; }
 .eu-card__head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: var(--space-3); }
@@ -64,6 +64,7 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 
 /* ---------- the head ---------- */
 
+#europe-body .match-head { background: var(--panel); }     /* the wash is the two clubs' colours, and here there are none */
 .eu-head { padding-top: var(--space-4); }
 .eu-head__top { display: flex; align-items: center; gap: var(--space-3); }
 .eu-head__top > .team-logo { width: 48px; height: 48px; }
@@ -123,26 +124,22 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 
 /* A club's matches, a crest and a result each, home or away over it. */
 .eu-run { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.eu-run__match { position: relative; display: grid; justify-items: center; gap: 4px; padding: 0.375rem 0 0.5rem; border: 1px solid var(--rule); border-radius: var(--radius-xs); background: var(--panel); color: inherit; font-size: 0.8125rem; line-height: 1.2; text-decoration: none; font-variant-numeric: tabular-nums; }
+.eu-run__match { display: grid; justify-items: center; gap: 4px; padding-block: 2px; border-radius: var(--radius-xs); color: inherit; font-size: 0.8125rem; line-height: 1.2; text-decoration: none; font-variant-numeric: tabular-nums; }
 .eu-run__match small { color: var(--ink-muted); font-size: 0.6875rem; }
 .eu-run__match .team-logo { width: 28px; height: 28px; }
-.eu-run__match b { font-weight: 700; }
-.eu-run__match:not([data-result]) b { color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; }
-.eu-run__match[data-result]::after { content: ""; position: absolute; inset: auto 6px 3px; height: 3px; border-radius: 2px; background: var(--result); }
-.eu-run__match[data-result="W"] { --result: var(--outcome-good); }
-.eu-run__match[data-result="D"] { --result: var(--ink-faint); }
-.eu-run__match[data-result="L"] { --result: var(--outcome-bad); }
-@media (hover: hover) { a.eu-run__match:hover { border-color: var(--rule-strong); background: var(--panel-sunk); } }
+.eu-run__match b { width: 100%; max-width: 2.75rem; padding-block: 0.25rem; border-radius: 4px; font-weight: 700; text-align: center; }
+.eu-run__match b:not([class]) { color: var(--ink-muted); font-weight: 600; }
+@media (hover: hover) { a.eu-run__match:hover { background: var(--panel-sunk); } }
 
-.eu-coming .eu-match { padding: 0.75rem; border: 0; border-radius: var(--radius-sm); background: var(--panel-sunk); }
+.eu-coming .eu-match { min-height: 44px; padding: 0; border: 0; }
+.eu-coming .eu-match:not(:hover) { background: none; }
 .eu-coming__out { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-size: 0.875rem; }
-.eu-ways { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); margin-top: var(--space-2); }
-.eu-ways__lead { color: var(--ink-muted); font-size: 0.8125rem; }
-.eu-ways__tiles { display: grid; flex: 1 1 14rem; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; padding: 0; list-style: none; }
-.eu-ways__tiles li { display: grid; justify-items: center; gap: 1px; padding: 0.375rem 0.25rem; border: 1px solid var(--rule); border-radius: var(--radius-xs); }
-.eu-ways__way { display: inline-flex; align-items: center; gap: 0.375rem; max-width: 100%; color: var(--ink-muted); font-size: 0.75rem; }
+.eu-ways { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); margin-top: var(--space-3); color: var(--ink-muted); font-size: 0.8125rem; }
+.eu-ways__list { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); margin: 0; padding: 0; list-style: none; }
+.eu-ways__list li { display: inline-flex; align-items: baseline; gap: 0.375rem; }
+.eu-ways__way { display: inline-flex; align-items: center; gap: 0.375rem; }
 .eu-ways__way .team-logo { width: 16px; height: 16px; }
-.eu-ways__tiles b { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.eu-ways__list b { color: var(--ink); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 
 .eu-heat { background: color-mix(in srgb, var(--comp) calc(var(--heat) * var(--eu-heat)), var(--panel)); color: var(--ink); font-variant-numeric: tabular-nums; }
 .eu-heat.is-trace { color: var(--ink-muted); font-weight: 500; }
@@ -156,12 +153,14 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 
 .eu-spread { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
 .eu-spread__stack { display: grid; grid-template-rows: 1fr auto; justify-items: center; min-width: 0; }
-.eu-spread__clubs { display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; width: 100%; padding-bottom: 4px; border-bottom: 1px solid var(--rule-strong); }
-/* The crest over its zone's colour; the best at the top, as in the table. */
-.eu-spread__club { display: grid; justify-items: center; gap: 2px; width: 100%; max-width: 36px; margin-inline: auto; padding-block: 2px 0; border-radius: var(--radius-xs); }
-.eu-spread__club::after { content: ""; width: 100%; height: 3px; border-radius: 2px; background: var(--zone); }
+.eu-spread__clubs { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; width: 100%; padding-bottom: 4px; border-bottom: 1px solid var(--rule-strong); }
+/* A crest on its zone's colour, pale enough to read it on; the best at the top, as in the table. */
+.eu-card--spread { --eu-direct: color-mix(in srgb, var(--comp) 45%, var(--panel)); --eu-playoff: color-mix(in srgb, var(--comp) 18%, var(--panel)); --eu-out: color-mix(in srgb, var(--rule-strong) 50%, var(--panel)); }
+:root[data-resolved-theme="dark"] .eu-card--spread { --eu-direct: color-mix(in srgb, var(--comp) 62%, var(--panel)); --eu-playoff: color-mix(in srgb, var(--comp) 30%, var(--panel)); }
+.eu-spread__club { display: grid; place-items: center; width: 100%; height: 36px; background: var(--zone); }
 .eu-spread__club .team-logo { width: 100%; max-width: 28px; height: auto; aspect-ratio: 1; }
-.eu-spread__club.is-ours { background: color-mix(in srgb, var(--comp) 18%, var(--panel)); box-shadow: 0 0 0 1px var(--accent); }
+.eu-spread__club.is-ours { box-shadow: 0 0 0 2px var(--ink); z-index: 1; }
+.eu-spread__axis { display: block; margin-top: 2px; color: var(--ink-muted); font-size: 0.75rem; text-align: center; }
 .eu-spread__points { padding-top: 4px; color: var(--ink-muted); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
 /* On a phone it lies down, the most points at the top as in the table, and totals nobody has are left out: crests of a size
    that can be told apart. */
@@ -170,8 +169,11 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
   .eu-spread__stack { grid-template-columns: 1.75rem minmax(0, 1fr); grid-template-rows: auto; align-items: center; order: var(--order); border-bottom: 1px solid var(--rule); }
   .eu-spread__stack:not(:has(.eu-spread__club)) { display: none; }
   .eu-spread__points { grid-row: 1; padding: 0; justify-self: start; color: var(--ink); font-size: 0.875rem; font-weight: 700; }
-  .eu-spread__clubs { grid-column: 2; flex-flow: row wrap; justify-content: flex-start; gap: 4px; padding: 3px 0; border: 0; }
-  .eu-spread__club { width: 30px; margin: 0; }
+  .eu-spread__clubs { grid-column: 2; flex-flow: row wrap; justify-content: flex-start; gap: 2px; padding: 2px 0; border: 0; }
+  .eu-spread__club { width: 32px; height: 32px; }
+  .eu-card--spread { display: flex; flex-direction: column; }
+  .eu-spread__axis { order: 1; margin: 0 0 2px; text-align: left; }
+  .eu-spread { order: 2; }
   .eu-spread__club .team-logo { width: 24px; }
 }
 
@@ -181,7 +183,7 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 .eu-legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
 .eu-legend li::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--zone); }
 
-/* The table runs the card's width, so its zone stripe stands on the card's edge; the words keep to --card-x. */
+/* The table runs the card's width; the words keep to --card-x. */
 .eu-card--table, .eu-card--chances, .eu-card--meet { padding-inline: 0; padding-bottom: var(--space-1); }
 :is(.eu-card--table, .eu-card--chances, .eu-card--meet) > .eu-card__head { padding-inline: var(--card-x); }
 .eu-jump { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0 var(--card-x) var(--space-3); }
@@ -201,7 +203,6 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 .eu-card--table thead th:nth-child(2), :is(.eu-table--chances, .eu-table--meet) thead th:first-child { text-align: left; }
 .eu-table tbody th .eu-club { max-width: 100%; vertical-align: middle; }
 .eu-table__place { width: 2.5rem; color: var(--ink-muted); }
-tr[data-zone] > .eu-table__place { box-shadow: inset 4px 0 0 var(--zone); }
 .eu-table__points { font-weight: 700; }
 .eu-table__open { display: flex; align-items: center; gap: 0.5rem; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .eu-table__open > svg { flex: none; color: var(--ink-faint); transition: transform 0.15s var(--ease); }
@@ -213,8 +214,9 @@ tr[data-zone] > .eu-table__place { box-shadow: inset 4px 0 0 var(--zone); }
 }
 .eu-table tr.is-link { cursor: pointer; }
 .eu-table tr.is-ours > :not(.eu-heat) { background: var(--panel-sunk); }
-@media (hover: hover) { .eu-table tr.is-link:hover > * { background: var(--panel-sunk); } }
-.eu-table__zone td { height: 32px; padding-top: 0.5rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 600; text-align: left; vertical-align: middle; }
+@media (hover: hover) { .eu-table tr.is-link:hover > * { background: var(--panel-sunk); } .eu-card--table .eu-card__note { display: none; } }   /* the arrow says it there */
+/* Three tables in one: a heading and its rule part the zones. */
+.eu-table__zone td { height: 40px; padding-top: 0.75rem; border-bottom-color: var(--ink-faint); color: var(--ink); font-size: 0.8125rem; font-weight: 700; text-align: left; vertical-align: middle; }
 .eu-table th.is-sorted, .eu-table__zone .eu-club { color: var(--ink); }
 .eu-table__ends { width: 11.5rem; min-width: 11.5rem; }
 .eu-table thead .eu-table__ends { text-align: left; }
@@ -297,11 +299,11 @@ tr[data-zone] > .eu-table__place { box-shadow: inset 4px 0 0 var(--zone); }
 .eu-round:is([data-stage="r16"], [data-stage="qf"]) .eu-seat:nth-child(even)::after { inset-block: auto 50%; border-block-start: 0; border-block-end: var(--line); border-end-end-radius: 6px; }
 .eu-round:is([data-stage="qf"], [data-stage="sf"]) .eu-seat::before { content: ""; position: absolute; inset-inline-end: 100%; inset-block-start: 50%; inline-size: calc(var(--gap) / 2); border-block-start: var(--line); }
 
-.eu-tile { position: relative; z-index: 1; display: grid; align-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--panel); color: inherit; font: inherit; font-size: 0.8125rem; line-height: 1.3; text-align: left; text-decoration: none; box-shadow: var(--surface-highlight); }
-.eu-tile.is-open { background: var(--panel-sunk); cursor: pointer; }
-.eu-tile.is-open.is-empty { border-style: dashed; background: var(--panel); box-shadow: none; }
-.eu-tile.is-ours { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-@media (hover: hover) { :is(a, button).eu-tile:hover { border-color: var(--accent); background: color-mix(in srgb, var(--comp) 7%, var(--panel)); } }
+.eu-tile { position: relative; z-index: 1; display: grid; align-content: center; gap: 4px; width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 0.375rem 0.5rem; border: 1px solid var(--rule-strong); border-radius: var(--radius-xs); background: var(--panel); color: inherit; font: inherit; font-size: 0.8125rem; line-height: 1.3; text-align: left; text-decoration: none; }
+.eu-tile.is-open { cursor: pointer; }
+.eu-tile.is-empty { border-color: var(--rule); }
+.eu-tile.is-ours { background: color-mix(in srgb, var(--comp) 14%, var(--panel)); }
+@media (hover: hover) { :is(a, button).eu-tile:hover { border-color: var(--ink); } }
 .eu-side { display: grid; min-width: 0; }
 .eu-side + .eu-side { padding-top: 4px; border-top: 1px solid var(--rule); }
 .eu-side__places { display: none; color: var(--ink-muted); font-size: 0.6875rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -316,23 +318,21 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
 .eu-side.is-gone .team-logo { opacity: 0.45; }
 .eu-side.is-likely .eu-leaf__name, .eu-leaf--wait { color: var(--ink-muted); }
 .eu-side.is-likely .is-ours .eu-leaf__name { color: var(--ink); }
-.eu-leaf__blank { flex: none; width: 18px; height: 18px; border: 1.5px dashed var(--rule-strong); border-radius: 50%; }
 .eu-tile__note { color: var(--ink-muted); font-size: 0.6875rem; line-height: 1.2; }
 
-.eu-final { position: relative; z-index: 2; display: grid; justify-items: center; gap: 2px; width: 100%; max-width: 15rem; margin-inline: auto; padding: 0.625rem 0.75rem; border: 1px solid color-mix(in srgb, var(--comp) 45%, var(--rule)); border-radius: var(--radius); background: linear-gradient(color-mix(in srgb, var(--comp) 12%, var(--panel)), var(--panel)); box-shadow: var(--shadow); }
-.eu-final__cup { display: grid; color: var(--accent-ink); }
+.eu-final { position: relative; z-index: 2; display: grid; gap: var(--space-2); width: 100%; max-width: 15rem; margin-inline: auto; }
 .eu-final__name { margin: 0; font-family: var(--display); font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1.25; text-align: center; }
 .eu-final__name small { display: block; color: var(--ink-muted); font-family: var(--body); font-variation-settings: normal; font-size: 0.75rem; font-weight: 500; letter-spacing: 0; }
-.eu-final__lead { margin: 0.25rem 0 0; color: var(--ink-muted); font-size: 0.75rem; }
-.eu-final__list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
-.eu-final .eu-tile { min-height: 44px; margin-top: 0.375rem; font-size: 0.9375rem; }
+.eu-final__lead { color: var(--ink-muted); font-size: 0.75rem; }
+.eu-final__list { display: grid; margin: 0; padding: 0; list-style: none; }
+.eu-final .eu-tile { padding: 0.5rem 0.75rem; border-color: var(--ink-faint); font-size: 0.9375rem; }
 #europe-body .eu-final .eu-leaf .team-logo { width: 22px; height: 22px; }
 #europe-body .eu-final.is-won .is-through .team-logo { width: 32px; height: 32px; }
 
 .eu-tree__hint { margin: 0 0 var(--space-3); color: var(--ink-muted); font-size: 0.8125rem; }
 @media (min-width: 600px) { .eu-tree__hint { display: none; } }
-.eu-paths { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
-.eu-paths__club { display: flex; align-items: center; gap: var(--space-3); padding: 0.625rem 0.75rem; border-radius: var(--radius-sm); background: var(--panel-sunk); }
+.eu-paths { display: grid; gap: var(--space-3) 2rem; margin: 0 0 var(--space-5); padding: 0; list-style: none; }
+.eu-paths__club { display: flex; align-items: flex-start; gap: var(--space-3); }
 #europe-body .eu-paths .team-logo { width: 32px; height: 32px; }
 .eu-paths__words { min-width: 0; color: var(--ink-muted); font-size: 0.875rem; line-height: 1.45; }
 .eu-paths__words b { display: block; color: var(--ink); }
@@ -350,7 +350,7 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
   /* The final stands over the semi-finals, and their lines go up to it. */
   .eu-final { position: absolute; top: 1.5rem; left: 50%; transform: translateX(-50%); }
   .eu-round[data-stage="sf"] .eu-round__name { visibility: hidden; }
-  .eu-round[data-stage="sf"] .eu-seat::after { inset: 2rem auto 50% 50%; inline-size: 0; border-block-start: 0; border-inline-start: var(--line); }
+  .eu-round[data-stage="sf"] .eu-seat::after { inset: 5rem auto 50% 50%; inline-size: 0; border-block-start: 0; border-inline-start: var(--line); }
   .eu-paths { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
 }
 /* Standing: a round's name in the open middle between the lines, the semi-final's beside it. */
@@ -363,6 +363,10 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
   .eu-seat { padding-block: 3px; justify-items: stretch; }
   .eu-round[data-stage="qf"] .eu-tile { width: 56%; }
   .eu-round[data-stage="sf"] .eu-tile { width: 32%; }
+  .eu-final { max-width: none; }
+  .eu-final__name { position: absolute; top: 50%; left: 0; font-family: var(--body); font-variation-settings: normal; font-size: 0.75rem; font-weight: 700; letter-spacing: 0; text-align: left; transform: translateY(-50%); }
+  .eu-final__name small { font-size: 0.6875rem; }
+  .eu-final .eu-tile { width: 56%; margin-inline: auto; }
 }
 /* A quarter of a phone's width is a crest and a figure: the names are a press away, and in what is read aloud. */
 @media (max-width: 599px) {
@@ -374,7 +378,6 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
   .eu-tile.is-empty .eu-side + .eu-side { padding-top: 0; border-top: 0; }
   .eu-leaf { justify-content: center; min-height: 0; }
   #europe-body .eu-half .eu-leaf .team-logo { width: 24px; height: 24px; }
-  .eu-leaf__blank { width: 22px; height: 22px; }
   /* A tie: the two crests beside each other, each over its goals. */
   .eu-half .eu-tile:not(.is-open) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
   .eu-half .eu-tile:not(.is-open) .eu-side + .eu-side { padding-top: 0; border-top: 0; }
@@ -382,7 +385,7 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
   .eu-half .eu-tile__note { grid-column: 1 / -1; text-align: center; }
   .eu-round[data-stage="qf"] .eu-tile { width: 60%; }
   .eu-final .eu-leaf__name, .eu-final .eu-leaf__figure { display: block; }
-  .eu-final .eu-side { display: grid; }
+  .eu-final .eu-side { display: grid; justify-content: stretch; }
   .eu-final .eu-leaf { justify-content: start; min-height: 24px; }
 }
 
@@ -456,6 +459,7 @@ div.match-head__club:hover .match-head__name { text-decoration: none; }
   .eu-run { gap: 3px; }
   .eu-run__match .team-logo { width: 24px; height: 24px; }
   .eu-table .is-wide { display: none; }
+  .eu-table .eu-table__form { padding-right: var(--card-x); }      /* the last one left */
   .eu-table :is(th, td) { height: 44px; padding-inline: 0.375rem; }
   .eu-table thead th { height: 28px; }
   .eu-table .eu-table__zone td { height: 32px; }
