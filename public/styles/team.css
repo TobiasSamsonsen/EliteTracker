@@ -770,10 +770,7 @@ button.team-match__name:hover { text-decoration: underline; }
 .team-match__pct--win { color: var(--outcome-good-ink); }
 .team-match__pct--draw { color: var(--ink-muted); }
 .team-match__pct--loss { color: var(--outcome-bad-ink); }
-/* A European match (Overview, club page): the date, both clubs over the competition, the score or the time. */
-.overview-europe { padding: var(--space-4); border: 1px solid var(--rule); background: var(--panel); }
-.overview-europe .label { margin: 0; }
-.overview-europe__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; margin-bottom: 0.375rem; }
+/* A European match on a club's page: the date, both clubs over the competition, the score or the time. */
 .europe-match {
   display: grid;
   grid-template-columns: 6.25rem minmax(0, 1fr) auto;

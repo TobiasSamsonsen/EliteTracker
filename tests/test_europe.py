@@ -79,7 +79,9 @@ def test_the_payload_has_norwegian_time_and_the_run_is_booked(tmp_path):
     assert europe.europe_payload(path) is None
     stored(path, europe.parse_matches([pm(at="2027-01-19T23:30:00Z")], "cl", CLUBS))
     row = europe.europe_payload(path)["matches"][0]
-    assert (row["date"], row["time"]) == ("2027-01-20", "00:30")
+    assert (row["date"], row["time"]) == ("2027-01-20", "00:30") and "short" not in row
+    stored(path, europe.parse_matches([{**pm(), "away_team": {"id": "t_x", "name": "Paris Saint-Germain"}}], "cl", CLUBS))
+    assert europe.europe_payload(path)["matches"][0]["short"] == "PSG"
     kickoff = datetime(2027, 1, 19, 17, 45, tzinfo=timezone.utc)
     assert rs.next_run([], kickoff + timedelta(minutes=30), europe=[kickoff]) == kickoff + timedelta(minutes=115)
 

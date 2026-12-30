@@ -570,8 +570,6 @@
 .pboard__ab[data-tone="bad"], .pstat[data-tone="bad"] dd { color: var(--outcome-bad-ink); }
 .pboard__row[data-kind="model"], .pboard__row[data-kind="crowd"] { background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .pboard__row[data-mine="true"] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-.pboard__row[data-mine="true"] td:first-child { position: relative; }
-.pboard__row[data-mine="true"] td:first-child::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .ptag { display: inline-flex; align-items: center; height: 1.25rem; margin-left: 0.5rem; padding: 0 0.5rem; border-radius: 999px; font-size: 0.6875rem; font-weight: 800; line-height: 1;
   background: var(--panel); border: 1px solid var(--rule); color: var(--ink-muted); }
 .ptag--you { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -677,7 +675,7 @@
 .pinvite { text-align: center; }
 .pinvite > .pintro { margin-inline: auto; text-align: center; }
 .pleague__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem;
-  padding: 1rem 1rem; margin: 0 0 1rem; border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+  padding: 1rem 1rem; margin: 0 0 1rem; border: 1px solid var(--rule); border-radius: var(--radius-sm);
   background: var(--panel); }
 .pleague__title { min-width: 0; }
 #predict-view .pleague__title h2 { margin: 0; font-size: 1.25rem; overflow-wrap: anywhere; }
@@ -1056,7 +1054,7 @@ iframe[src^="https://accounts.google.com"] {
 
 /* Your card: tinted in your tier's colour from the medal's corner; the medal glows for gold and silver. */
 .pstanding { --tier: var(--accent); display: grid; gap: 0.75rem; margin: 0 0 1.25rem; padding: 1rem 1.25rem; border-radius: var(--radius); border: 1px solid var(--rule);
-  border-left: 3px solid var(--tier); background: var(--panel); }
+  background: var(--panel); }
 .pstanding[data-tier] { --tier: var(--level, var(--accent)); }
 .pstanding__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1.5rem; }
 .pstanding__who { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
@@ -1118,8 +1116,8 @@ iframe[src^="https://accounts.google.com"] {
 .ppodium__step[data-pos="1"] .ppodium__pts { font-size: 1.5rem; }
 .ppodium__pts small { font-size: 0.75rem; font-weight: 700; color: var(--ink-muted); }
 .ppodium__acc { color: var(--ink-muted); font-size: 0.8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ppodium__plinth { align-self: stretch; height: 1.75rem; margin-top: 0.5rem; border-radius: 8px 8px 0 0; border-top: 3px solid var(--metal);
-  background: color-mix(in srgb, var(--metal) 12%, var(--panel-sunk)); }
+.ppodium__plinth { align-self: stretch; height: 1.75rem; margin-top: 0.5rem; border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--metal) 32%, var(--panel-sunk)); }
 .ppodium__step[data-pos="1"] .ppodium__plinth { height: 3.5rem; }
 .ppodium__step[data-pos="2"] .ppodium__plinth { height: 2.5rem; }
 .ppodium__step[data-mine="true"] .ppodium__plinth { box-shadow: inset 0 0 0 2px var(--accent); }

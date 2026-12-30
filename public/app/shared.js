@@ -765,24 +765,26 @@ function europeShown(data, report) {
   return !!data && !state.asof && (season === data.season || season === data.season + 1);
 }
 
-/* The way to a competition's own page: a club's, or the one the page picks. */
+/* A day where only a few letters fit: 19.1. or 19/1. */
+const europeDay = (date) => { const [, month, day] = date.split('-').map(Number); return currentLang === 'no' ? `${day}.${month}.` : `${day}/${month}`; };
+/* A competition's own page: a club's, or the one the page picks. */
+function openEurope(comp = null) {
+  Object.assign(state, { europeComp: comp?.replace(/q$/, '') || null, europeTab: null, europeRound: null });
+  switchView('europe');
+}
 function europeLink(comp = null) {
   const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
   link.type = 'button';
-  link.addEventListener('click', () => {
-    Object.assign(state, { europeComp: comp?.replace(/q$/, '') || null, europeTab: null, europeRound: null, europeStage: null });
-    switchView('europe');
-  });
+  link.addEventListener('click', () => openEurope(comp));
   return link;
 }
 
-/* What the Europe view's address says: the competition, its tab and the round or stage picked there, or one match. */
+/* What the Europe view's address says: the competition, its tab and the round picked there, or one match. */
 let europeTitle = null;   // the open match's, once it is read
 function europeAddress(params) {
   const on = state.activeView === 'europe';
   const own = { comp: state.europeComp && (state.europeMatch || state.europeComp !== 'cl' || getFavoriteClub()) ? state.europeComp : null,
-    tab: state.europeMatch ? null : state.europeTab, round: !state.europeMatch && state.europeTab === 'matches' ? state.europeRound : null,
-    stage: !state.europeMatch && state.europeTab === 'bracket' ? state.europeStage : null };
+    tab: state.europeMatch ? null : state.europeTab, round: !state.europeMatch && state.europeTab === 'matches' ? state.europeRound : null };
   for (const [key, value] of Object.entries(own)) {
     if (on && value) params.set(key, value);
     else params.delete(key);

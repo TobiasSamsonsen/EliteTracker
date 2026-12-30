@@ -2169,7 +2169,7 @@ function applyViewParameter() {
     if (view === 'referee') state.refereeFocus = params.get('ref');
     if (view === 'europe') {
       Object.assign(state, { europeComp: params.get('comp'), europeTab: params.get('tab'), europeRound: params.get('round'),
-        europeStage: params.get('stage'), europeMatch: params.get('match') });
+        europeMatch: params.get('match') });
     }
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
     state.whatIfLocks = parseLocks(params.get('lock'));
@@ -2293,7 +2293,9 @@ async function boot() {
     // reads none: it waits until the reader opens a view.)
     const recent = ['overview', 'table', 'matches', 'match'].includes(OPENING_VIEW) ? loadCareers('careers-recent').catch(() => null) : null;
     if (/^(team|compare)$/.test(OPENING_VIEW)) reportLoad.then(() => loadCareers(), () => {});
-    const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode]);
+    // The overview's card for the clubs in Europe can stand at the top: in with the rest, it moves nothing. A second at most.
+    const europe = OPENING_VIEW === 'overview' ? Promise.race([fetchEurope(), new Promise((done) => { setTimeout(done, 1000); })]) : null;
+    const [reports, ratings] = await Promise.all([reportLoad, recent, viewCode, europe]);
     if (ratings) state.careers = applyShortNamesToCareers(ratings);
 
     state.reports = applyShortNames(reports);

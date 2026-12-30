@@ -113,6 +113,8 @@
     /* The season's ratings, which these views draw with (boot in app.js). */
     if (/^(overview|table|matches|match)$/.test(key)) document.head.appendChild(Object.assign(document.createElement('link'),
       { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/careers-recent.json' }));
+    /* The Norwegian clubs in Europe stand high on the overview between seasons: in before it is drawn, nothing moves. */
+    if (key === 'overview') document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/europe.json' }));
     return key;
   })();
 </script>

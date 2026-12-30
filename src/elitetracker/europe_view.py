@@ -18,7 +18,7 @@ import numpy as np
 
 from elitetracker import europe_excitement as fun
 from elitetracker.simulation import europe as sim
-from elitetracker.sources.europe import EUROPE_PATH, load_europe
+from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe
 from elitetracker.sources.europe_details import crest_key, load_details, match_key
 
 STRENGTH_PATH = Path("data/europe_strength.json")
@@ -69,12 +69,17 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
 
     league = [match(m, m["round"]) for m in state["league"]]
     ties = {}
+    # The bracket's two halves, once the last 16 is drawn: its seeded clubs from the top to the bottom, four in each.
+    drawn = {c: i // 4 for i, c in enumerate((data.get("draw") or {}).get(comp) or [])}
+    half = {c: drawn[one] for tie in state["ties"]["r16"] for one in tie["clubs"] if one in drawn for c in tie["clubs"]}
     for stage in sim.STAGES:
         ties[stage] = []
         for tie in state["ties"][stage]:
             a, b = tie["clubs"]
             row = {"c": [at[a], at[b]], "goals": tie["goals"] if any(m["hg"] is not None for m in tie["legs"]) else None,
                    "legs": [match(m, stage, stage == "final") for m in tie["legs"]], "path": _path(state, stage, a)}
+            if (side := next((half[c] for c in (a, b) if c in half), None)) is not None and stage != "final":
+                row["half"] = side
             if tie["winner"] is not None:
                 row["won"] = at[tie["winner"]]
             elif runs:                                         # the chance of the first club, out of the two still in it
@@ -86,6 +91,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
         _entertainment(comp, state, odds, league, ties, data_dir)
     out = {"comp": comp, "season": data["season"], "rounds": sim.ROUNDS[comp], "done": state["done"],
            "clubs": [{"name": data["names"][c][0], "id": data["clubs"].get(c),
+                      **({"short": short} if (short := SHORT_NAMES.get(data["names"][c][0])) else {}),
                       **({} if c in data["clubs"] else {"crest": f"europe/{crest_key(c)}"})} for c in clubs],
            "table": table, "matches": league, "ties": ties}
     if runs:

@@ -1644,12 +1644,10 @@ function renderReview(report, body) {
       container.appendChild(el('span', 'review-eyebrow review-beat-1', t('review.eras.eyebrow')));
       container.appendChild(el('h2', 'review-headline review-beat-1', t('review.eras.title')));
       container.appendChild(el('p', 'review-lead review-beat-2', t('review.eras.sub')));
-      const colors = { spring: '#10b981', summer: '#f5c518', autumn: '#fb7185' };
       const list = el('div', 'review-era-list review-beat-3');
       for (const era of d) {
         if (!era.leader) continue;
         const card = el('div', 'review-era-card');
-        card.style.setProperty('--era-color', colors[era.key] || '#22d3ee');
         const left = el('div', 'review-era-card__left');
         left.appendChild(reviewCrestImg(era.leader.team_id, era.leader.team));
         const txt = el('div', 'review-era-card__text');
@@ -2725,11 +2723,9 @@ function renderReview(report, body) {
     if (slide.type === 'club_eras') {
       container.appendChild(clubEyebrow(d.team_id, d.team));
       container.appendChild(el('h2', 'review-headline review-beat-1', t('review.eras.title')));
-      const colors = { spring: '#10b981', summer: '#f5c518', autumn: '#fb7185' };
       const list = el('div', 'review-era-list review-beat-2');
       for (const era of d.eras) {
         const card = el('div', 'review-era-card');
-        card.style.setProperty('--era-color', colors[era.key] || '#22d3ee');
         const left = el('div', 'review-era-card__text');
         left.append(el('span', 'review-stat-tile__label', t(`review.eras.${era.key}`)), el('b', 'review-stat-tile__val', `${era.wins}–${era.draws}–${era.losses}`));
         const right = el('div', 'review-era-card__right');

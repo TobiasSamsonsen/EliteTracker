@@ -1126,6 +1126,8 @@ and Conference League from the league phase to the final (`simulation/europe.py`
 own crests, and a page for every match (`europe-match.js`, `sources/europe_details.py`). Odds only when
 `data/europe_strength.json` is there, and it is not committed; the entertainment rating ("Match value: the European matches") follows them.
 
+- [x] The bracket as one two-sided tree, the pages on a phone, and the clubs' card on the Overview, over the division between seasons
+  (30 December 2026; no version, display only).
 - [ ] Odds: the owner's yes first (numbers in "European matches, round two", branch `research/europe-odds`). Then the strengths need a home in
   the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
