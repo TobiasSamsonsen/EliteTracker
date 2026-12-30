@@ -1134,6 +1134,8 @@ entertainment rating ("Match value: the European matches") are on.
   ends on 28 January 2027; the results count until then, the strengths stay.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
+- [ ] The owner's call: round four's model on the page ("European matches, round four": -0.0087 log loss, 0.016 behind Norsk Tipping instead of 0.025), and
+  whether it may read Norsk Tipping's odds on earlier matches (0.007 behind, level in the competitions proper).
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6178,6 +6180,55 @@ from the Norwegian model, and are scored mostly on qualifying. `europe_tuning.py
 - **Verdict:** tune the shape, not the constants, and only for Europe: steeper goals, the club step of 0.15 and rho 0.08. It takes a sixth
   of the gap to Norsk Tipping, no more. The page's chances of each place (shown since 30 December 2026) would take it as it is; match
   odds would stand 0.02 behind the bookmaker's, nearly three times OBOS-ligaen's gap, and showing them stays the owner's call.
+
+
+## European matches, round four (2026-12-30): level with Norsk Tipping? - research, nothing published
+
+Goal, the owner's: level with the bookmaker. **Not reached on football data alone; about reached if the model may read the bookmaker's odds
+on earlier matches**, which this project's model does not do. That choice is the owner's. `europe_level.py` (model in `europe_state.py`), 2025/26
+and 2026/27 each priced from the seasons before, 1,516 matches from July 2025 with odds. Log loss, and the distance to Norsk Tipping with its
+margin taken out by the power method (its proportional odds in brackets):
+
+| | all 1,516 | competitions proper 833 | 2025/26 proper 516 | 2026/27 proper 317 | qualifying 683 | Norwegian clubs 84 |
+|---|---|---|---|---|---|---|
+| Norsk Tipping | 0.9058 | 0.9030 | 0.9222 | 0.8717 | 0.9093 | 1.0299 |
+| the page | +0.0247 (t +3.5) | +0.0274 (t +3.3) | +0.0160 (t +1.6) | +0.0458 (t +3.2) | +0.0215 (t +1.8) | +0.0276 (t +0.9) |
+| **round four** | **+0.0160 (t +3.0)** [+0.0130] | **+0.0108 (t +1.8)** [+0.0077] | +0.0027 (t +0.3) | +0.0241 (t +2.4) | +0.0223 (t +2.4) | +0.0272 (t +1.2) |
+| ... reading earlier odds | +0.0073 (t +1.6) [+0.0043] | +0.0018 (t +0.4) [-0.0014] | -0.0041 (t -0.6) | +0.0113 (t +1.4) | +0.0141 (t +1.7) | +0.0408 (t +1.7) |
+
+Against the page: round four -0.0087 (t -1.9) over all, -0.0165 (t -2.8) in the competitions proper; with earlier odds -0.0174 (t -3.0) and
+-0.0256 (t -3.4). Not telling two models apart is not the same as level: with earlier odds the 95 % range is -0.002 to +0.016 over all and
+-0.007 to +0.011 in the competitions proper.
+
+**What is new.** (1) Two Kalman filters instead of an Elo, a coefficient and a fixed step: each league by itself, then what a club is in Europe
+beyond that and each league's level, every part with how well it is known. (2) xG in the league matches of 26 countries
+(`fetch_europe_home_xg.py`, 30,534 matches from 2021). (3) The first leg's lead (-0.05 a goal: the side ahead eases off) and the share of its
+usual starters a side sends out (weight 0.39; `fetch_europe_lineups.py`, 33,135 matches; competitions proper only, PitchAPI has no
+qualifying). (4) A level of goals per competition and club. The settings and the weights in (3) are fitted to Norsk Tipping's chances on earlier seasons,
+as v8.1's and v9.0's weights were to closing odds; goals and draws to results. No odds are read when a match is priced.
+
+- **The draws (the owner's question).** Matches that went to extra time were left out of every round before this. Their 90 minutes follow from the first
+  leg; 417 are back in, and draws in second legs go from 20.0 to 22.4 %. So part of round three's rho 0.08 was fitted to missing matches.
+  The rest is real: league phase from 2024 (n 1,116) 18.8 % draws, page 22.5, Norsk Tipping 21.4 (z -3.0); Champions League 15.4 / 22.2 / 20.2, with
+  goals up from 3.09 to 3.42 a match; Conference League 21.0 / 21.4 / 21.3. Now said 20.7, were 18.1 (from July 2025, proper).
+  FotMob has no odds for the extra-time matches, so a comparison on second legs with odds is skewed; on all other matches +0.0145 (t +2.4), and +0.0053 (t +1.1) with earlier odds.
+- **Added one at a time**, all / proper: filters and goal level 0.9241 / 0.9185, draws in the competitions proper 0.9239 / 0.9183, first leg
+  0.9241 / 0.9178, line-ups 0.9217 / 0.9135. The line-up is known an hour before kick-off, so odds shown days ahead stand at the third figure.
+- **What the bookmaker knows beyond this:** about 29 % of what is left is a club's level over a season. It rates Real Madrid, Manchester City, the Turkish
+  clubs and Celtic higher, Omonia, Pafos and Viking lower. Reading earlier odds gives us that part. Its noise at 0.05 and 0.12 gives the same within 0.0003.
+- **Rejected, change in log loss on the test matches:** squad value beyond the club's strength +0.0004 over all (t +0.4) and +0.0010 proper, value of the eleven +0.0010
+  and +0.0014 (the open CC0 dataset `transfermarkt-datasets`, which stopped in June 2026, so nothing for 2026/27; no Transfermarkt requests); the starters' earlier clubs
+  +0.0001; idle weeks, the strength of the home ground, a club's long record in Europe: nothing. Turf for the Norwegian home sides: worth 0.33 before
+  2025/26 and 0.00 before 2026/27, +0.0003, not used.
+- **Not decided:** a fifth of round three's odds mixed in, the weight from 2024/25's results: -0.0019 (t -2.1) over all, -0.0043 (t -2.3) in qualifying,
+  -0.0005 proper. By the distance to the bookmaker the weight is 0, and the idea came from the test matches.
+- **Weak points.** The test matches were looked at again and again while this was built, so the gains flatter; the settings themselves were picked on
+  matches to June 2025, but the rule for clubs of a lower division came from Torreense in autumn 2026. 2026/27 is clearly worse than 2025/26 beside the bookmaker, and no
+  data fault was found that explains it. Norwegian clubs gained nothing (n 84): they lost 0.011 in the step that added the
+  Norwegian leagues' xG and the lower-division rule and settled the numbers again, and which of the three did it was not tested.
+  The rejected tests were run from throwaway scripts; the two above are what is kept.
+- **Verdict:** better than the page's odds, most clearly in the competitions proper, and it can ship by the relaxed bar. Level with Norsk Tipping needs either its earlier odds
+  or something as current as them about each squad.
 
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
