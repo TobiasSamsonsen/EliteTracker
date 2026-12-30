@@ -407,14 +407,21 @@ function europeComing(data, i) {
     if (!next.match) { title(t(`europe.long.${next.stage}`)); box.append(europeClub(data, tie.c[1 - side])); }
   } else if (next.kind === 'draw') {
     title(t('europe.waits'));
-    box.append(el('b', '', t(`europe.long.${next.stage}`)));
+    const { place } = data.table[i];
+    const [, high, low] = next.stage === 'playoff' ? EUROPE_PLACES.find((groups) => groups.some((places) => places.includes(place))) : [];
+    if (high) {                            // the two clubs the draw can give it, in the words the Overview has
+      const line = el('p', 'eu-coming__line');
+      const words = t('europe.meets', { a: '|', b: '|' }).split('|');
+      (high.includes(place) ? low : high).forEach((other, k) => line.append(words[k], europeClub(data, data.table.findIndex((row) => row.place === other))));
+      box.append(line);
+    } else box.append(el('b', '', t(`europe.long.${next.stage}`)));
     const met = data.met?.[next.stage]?.[i] || [];
     if (met.length && met.length <= 4) box.append(europeWays(t('europe.onAgainst'), met.map(([other, , through]) => [data.clubs[other].name, through, data.clubs[other]])));
   } else if (next.kind === 'out') {
     title(t('europe.finished'));
     if (next.stage === 'league') box.append(el('b', '', t('europe.outLeague', { n: data.table[i].place })));
     else {
-      const line = el('p', 'eu-coming__out');
+      const line = el('p', 'eu-coming__line');
       line.append(`${t(`europe.long.${next.stage}`)}: ${t('europe.outBy')} `, europeClub(data, tie.c[1 - side]), ` ${total}`);
       box.append(line);
     }
@@ -510,12 +517,48 @@ function europeSpread(data) {
   return card;
 }
 
+/* The players with most goals, and beside them the Norwegian clubs' own. */
+function europeScorers(data) {
+  if (!data.scorers) return null;
+  const card = europeCard(t('europe.scorers'), t('europe.scorersNote'), 'eu-card--scorers');
+  const lists = el('div', 'eu-scorers');
+  for (const [key, rows] of [['all', data.scorers], ['ours', data.ourScorers]]) {
+    if (!rows.length) continue;
+    const table = el('table', 'eu-table eu-table--scorers');
+    table.append(el('caption', 'eu-sub', t(`europe.scorers.${key}`)));
+    const head = el('tr');
+    for (const [words, short] of [['europe.col.player', null], ['europe.col.scored', null], ['europe.col.assists', 'europe.col.assistsShort']]) {
+      const cell = el('th', '', t(short || words));
+      cell.scope = 'col';
+      if (short) cell.setAttribute('aria-label', t(words));
+      head.append(cell);
+    }
+    const thead = el('thead');
+    thead.append(head);
+    const body = el('tbody');
+    for (const [name, club, goals, assists] of rows) {
+      const line = el('tr', key === 'all' && data.clubs[club].id ? 'is-ours' : '');
+      const player = el('th');
+      player.scope = 'row';
+      const words = el('span', 'eu-scorer');
+      words.append(europeCrest(data.clubs[club]), el('b', '', name), el('small', '', data.clubs[club].short || data.clubs[club].name));
+      player.append(words);
+      line.append(player, el('td', 'eu-table__points', num(goals)), el('td', '', num(assists)));
+      body.append(line);
+    }
+    table.append(thead, body);
+    lists.append(table);
+  }
+  card.append(lists);
+  return card;
+}
+
 function europeOverview(data) {
   const ours = europeOurs(data);
   const own = el('div', `eu-owns${ours.length > 1 ? '' : ' eu-owns--one'}`);
   own.append(...ours.map((club) => europeOwn(data, club)));
   // Where the odds have a view of their own, how they are worked out is told there.
-  return [own, data.done ? null : europeSpread(data), data.runs && !europeHasOdds(data) ? europeHow(data) : null];
+  return [own, data.done ? null : europeSpread(data), europeScorers(data), data.runs && !europeHasOdds(data) ? europeHow(data) : null];
 }
 
 /* ---------- the table ---------- */
