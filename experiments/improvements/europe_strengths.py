@@ -4,7 +4,8 @@
     python experiments/improvements/europe_strengths.py out.json
 
 {"asof", "model": {goals, slope, home, shock}, "clubs": {PitchAPI id: {"s": strength in logits, "nat", "turf": more at home}},
-"played": {PitchAPI match id: [home, away] expected goals before kick-off}}. `played` is this season's matches as they stood: the
+"played": {PitchAPI match id: [home, away] expected goals before kick-off}, "eve": {"model", "turf", "s": {match id: the two
+clubs' strengths before it}}}. `played` is this season's matches as they stood: the
 weights and the goals model from the seasons before, each club's own correction from the matches before that one. The goals model
 (two Poissons from the strength gap) is fitted here; its odds are checked against the ordered logit's.
 """
@@ -32,17 +33,22 @@ def poisson_fit(gap, home, hg, ag):
 
 
 def before(known, x, y, season=2026):
-    """This season's matches priced with nothing from the match or after it: (known's index, home goals, away goals)."""
+    """This season's matches priced with nothing from the match or after it: (known's index, home goals, away goals, the two
+    clubs' strengths), the goals model and what turf adds."""
     old = np.array([r["season"] < season for r in known])
     w = e.fit(x[old], y[old])
     z = x @ w[1:]
     home = np.array([r["home"] for r in known])
-    gap = z + q.online(known, z, w[0], KU, KC, 0.0) - w[1] * home
+    levels = []
+    gap = z + q.online(known, z, w[0], KU, KC, 0.0, levels=levels) - w[1] * home
+    own = [[w[2] * r[k]["coef"] + w[3] * r[k]["std"] + level for k, level in zip(("ph", "pa"), pair)] for r, pair in zip(known, levels)]
+    assert np.allclose([h - a for h, a in own] + w[4] * x[:, 3], gap)
     fit = old & np.array([r["season"] >= 2021 for r in known])
     hg, ag = (np.array([r[k] for r in known]) for k in ("hg", "ag"))
     goals, slope, edge = poisson_fit(gap[fit], home[fit], hg[fit], ag[fit])
     tilt = slope * gap + edge / 2 * home
-    return [(i, float(np.exp(goals + tilt[i])), float(np.exp(goals - tilt[i]))) for i in np.flatnonzero(~old)]
+    model = dict(goals=round(float(goals), 4), slope=round(float(slope), 4), home=round(float(edge), 4), shock=0.2)
+    return [(i, float(np.exp(goals + tilt[i])), float(np.exp(goals - tilt[i])), own[i]) for i in np.flatnonzero(~old)], model, float(w[4])
 
 
 def main(out):
@@ -98,18 +104,21 @@ def main(out):
         v["s"] = round(v["s"] - middle, 4)
     ids = {(r[1][:10], club[r[2]], club[r[3]]): r[0] for lid in ("l_0bfbkO", "l_38d9HA", "l_2WZ2tt") for r in pitch["pages"][f"{lid}:2026/2027"]}
     played, lls, flat = {}, [], []
+    rows, then, turf = before(known, x[~ask], y[~ask])
+    eve = {"model": then, "turf": round(turf, 4), "s": {}}
     base = np.bincount(y[~ask][recent], minlength=3) / recent.sum()
-    for i, a, b in before(known, x[~ask], y[~ask]):
+    for i, a, b, own in rows:
         r = known[i]
         if mid := ids.get((r["utc"][:10], r["h"], r["a"])):
             played[mid] = [round(a, 3), round(b, 3)]
+            eve["s"][mid] = [round(float(v) - middle, 4) for v in own]
             lls.append(-np.log(score_odds(a, b)[r["y"]]))
             flat.append(-np.log(base[r["y"]]))
     print("played", len(played), "of", sum(len([1 for r in pitch["pages"][f"{lid}:2026/2027"] if r[8] == "finished"]) for lid in ("l_0bfbkO", "l_38d9HA", "l_2WZ2tt")),
           "| log loss", round(float(np.mean(lls)), 4), "| flat", round(float(np.mean(flat)), 4))
     print("clubs", len(clubs), "of", len(now), "| without:", [names[p] for p in now if p not in clubs])
     print([(names[p], v["nat"], v["s"]) for p, v in sorted(clubs.items(), key=lambda i: -i[1]["s"])])
-    json.dump({"asof": "2026-12-30", "model": model, "clubs": clubs, "played": played}, open(out, "w", encoding="utf-8"), indent=1)
+    json.dump({"asof": "2026-12-30", "model": model, "clubs": clubs, "played": played, "eve": eve}, open(out, "w", encoding="utf-8"), indent=1)
 
 
 if __name__ == "__main__":

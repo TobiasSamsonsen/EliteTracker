@@ -225,8 +225,9 @@ def column(rows, name):
     return np.array([r[name] for r in rows], float)
 
 
-def online(rows, z, cut, ku, kc, kh, half_xg=0.5, keep=0.7, tables=False):
-    """`europe_odds.with_euro` in plain floats, with a home advantage per country (kh) learnt the same way."""
+def online(rows, z, cut, ku, kc, kh, half_xg=0.5, keep=0.7, tables=False, levels=None):
+    """`europe_odds.with_euro` in plain floats, with a home advantage per country (kh) learnt the same way. `levels`: a list that
+    gets each match's two club corrections as they stood before it."""
     u, c, hs, season, out = defaultdict(float), defaultdict(float), defaultdict(float), None, np.zeros(len(z))
     ec = math.exp(cut)
     for i, r in enumerate(rows):
@@ -238,6 +239,8 @@ def online(rows, z, cut, ku, kc, kh, half_xg=0.5, keep=0.7, tables=False):
         h, a, nh, na = r["h"], r["a"], r["ph"]["nat"], r["pa"]["nat"]
         gap = u[h] - u[a] + c[nh] - c[na] + r["home"] * hs[nh]
         out[i] = gap
+        if levels is not None:
+            levels.append((u[h] + c[nh], u[a] + c[na]))
         v = z[i] + gap
         pw, pl = 1 / (1 + math.exp(ec - v)), 1 / (1 + math.exp(ec + v))
         got = (1.0, 0.5, 0.0)[r["y"]]
