@@ -2,8 +2,9 @@ import json
 from datetime import datetime, timedelta, timezone
 
 from elitetracker import refresh_schedule as rs
-from elitetracker.sources import europe
+from elitetracker.sources import europe, europe_details
 from elitetracker.sources.fotmob import FetchError
+from elitetracker.sources.pitchapi import PitchAPIError
 
 NOW = datetime(2027, 1, 19, 20, 0, tzinfo=timezone.utc)
 CLUBS = {"t_g": "8402"}
@@ -56,7 +57,7 @@ def test_every_match_is_kept_beside_ours_and_hand_entries_live_through_a_refresh
     lists = {europe.COMPETITIONS["cl"]: [pm(status="finished", score=(1, 1)), pm("t_y", "t_x", "live", (1, 0)), pm("t_y", "t_z", "postponed")]}
     assert europe.update_europe(path, key="k", now=NOW, fetch=lambda league, _: lists.get(league, [])) == 2
     data = europe.load_europe(path)
-    assert data["all"]["cl"] == [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 1], ["2027-01-19T17:45:00Z", "t_y", "t_x", None, None]]
+    assert data["all"]["cl"] == [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 1, "m"], ["2027-01-19T17:45:00Z", "t_y", "t_x", None, None, "m"]]
     assert data["names"]["t_y"] == ["t_y", "SWE"] and data["champion"] == {"cl": "t_y"}      # the country is ours, the name theirs
     assert europe.open_kickoffs(data) == [datetime(2027, 1, 19, 17, 45, tzinfo=timezone.utc)]
 
@@ -81,3 +82,56 @@ def test_the_payload_has_norwegian_time_and_the_run_is_booked(tmp_path):
     assert (row["date"], row["time"]) == ("2027-01-20", "00:30")
     kickoff = datetime(2027, 1, 19, 17, 45, tzinfo=timezone.utc)
     assert rs.next_run([], kickoff + timedelta(minutes=30), europe=[kickoff]) == kickoff + timedelta(minutes=115)
+
+
+def bundle(shots=True):
+    side = {"formation": "4-3-3", "starters": [{"player_id": "p", "name": "A B"}], "subs": []}
+    rows = [{"minute": 3, "team_id": "t_g", "expected_goals": 0.4, "event_type": "Goal"}] if shots else []
+    return {"match": {"referee": "R", "stadium": "S"}, "shots": {"periods": [{"shots": rows}]}, "lineups": {"home": side, "away": side}, "events": {"events": []}}
+
+
+def test_a_played_match_is_read_once_and_an_unfinished_one_again(tmp_path):
+    rows = [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 0, "m1"], ["2027-01-19T20:00:00Z", "t_y", "t_x", 0, 0, "m2"], ["2027-01-27T20:00:00Z", "t_y", "t_g", None, None, "m3"]]
+    data, asked = {"all": {"cl": rows}}, []
+
+    def fetch(pitch_id, shots=("m1",)):
+        asked.append(pitch_id)
+        return bundle(pitch_id in shots)
+
+    assert europe_details.update_details(data, tmp_path, key=None, now=NOW) == 0
+    assert europe_details.update_details(data, tmp_path, key="k", now=NOW, fetch=fetch) == 1
+    assert asked == ["m2", "m1"]                                # the newest first, and none that is not played
+    assert europe_details.load_details(tmp_path, "m1")["extras"]["shots"][0][4] == 0.4
+    asked.clear()
+    assert europe_details.update_details(data, tmp_path, key="k", now=NOW + timedelta(days=2), fetch=fetch) == 1 and asked == ["m2"]
+    asked.clear()
+    assert europe_details.update_details(data, tmp_path, key="k", now=NOW, fetch=fetch) == 0 and not asked
+
+
+def test_a_refusal_stops_the_round(tmp_path):
+    asked = []
+
+    def refused(pitch_id):
+        asked.append(pitch_id)
+        raise PitchAPIError("no", status=429)
+
+    rows = [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 0, f"m{n}"] for n in range(3)]
+    assert europe_details.update_details({"all": {"cl": rows}}, tmp_path, key="k", now=NOW, fetch=refused) == 0 and len(asked) == 1
+
+
+def test_a_crest_is_fetched_once_from_the_providers_own_host(tmp_path):
+    match = pm()
+    match["home_team"]["image_url"] = europe_details.CREST_HOST + "ours.webp"
+    match["away_team"]["image_url"] = europe_details.CREST_HOST + "x.webp"
+    other = pm("t_y", "t_z")
+    other["home_team"]["image_url"] = "https://elsewhere.example/y.webp"
+    other["away_team"]["image_url"] = europe_details.CREST_HOST + "z.webp"
+    asked = []
+
+    def fetch(url):
+        asked.append(url.rsplit("/", 1)[-1])
+        return b"RIFF0000WEBPVP8X" if "x.webp" in url else b"<html>"
+
+    assert europe_details.update_crests([match, other], {"t_g"}, tmp_path, fetch) == 1
+    assert asked == ["x.webp", "z.webp"] and [p.stem for p in tmp_path.iterdir()] == [europe_details.crest_key("t_x")]
+    assert europe_details.update_crests([match], {"t_g"}, tmp_path, fetch) == 0

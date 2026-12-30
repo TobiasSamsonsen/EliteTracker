@@ -63,15 +63,15 @@ jobs:
           # changes nothing else, and their "checked" stamps must land or every run asks FotMob again.
           # lineups_confirmed.json: the XIs named before kick-off, which reprice those fixtures (v9.0).
           # raw/nifs_crowds.json: the current season's attendance for the excitement crowd part.
-          # europe.json: the Norwegian clubs' European matches.
+          # europe.json, europe/ and logos/europe/: the European matches, their pages' figures and the clubs' crests.
           # odds_norsktipping.json: Norsk Tipping's odds before kick-off of each newly played match.
-          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/europe.json"
+          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/europe.json data/europe public/logos/europe"
           push() {
-            if git diff --quiet -- $FILES; then
+            git add $FILES                  # first: a new file in a folder is no difference to git before it is added
+            if git diff --cached --quiet -- $FILES; then
               echo "No match-data changes; nothing to commit."
               return 0
             fi
-            git add $FILES
             git commit -m "Scheduled refresh: update $(date -u +%Y-%m-%d) match results"
             for i in 1 2 3; do
               git pull --rebase --autostash origin main && git push https://${PAT}@github.com/${{ github.repository }}.git HEAD:main && return 0

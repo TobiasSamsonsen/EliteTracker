@@ -7,6 +7,7 @@ import pytest
 
 from elitetracker import europe_view
 from elitetracker.simulation import europe as sim
+from elitetracker.sources import europe_details
 
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "champions-league-2025.json").read_text(encoding="utf-8"))
 MODEL = {"goals": 0.29, "slope": 0.4, "home": 0.3, "shock": 0.2}
@@ -97,8 +98,28 @@ def test_the_page_with_strengths(tmp_path):
     assert len(todo) == 36 and all(abs(sum(m["p"]) - 1) < 0.003 for m in todo)
     assert {len(v) for v in page["spots"].values()} == {4, 2, 1}
     assert str(ours) in page["met"]["playoff"] and [p for p, _ in page["enough"]["24"]] == sorted(p for p, _ in page["enough"]["24"])
+    assert all("crest" in c for i, c in enumerate(page["clubs"]) if i != ours) and "crest" not in page["clubs"][ours]
     # One club without a strength: no odds at all, not a guess for the one.
     held = json.loads((tmp_path / "europe_strength.json").read_text(encoding="utf-8"))
     held["clubs"].pop("Inter")
     (tmp_path / "europe_strength.json").write_text(json.dumps(held), encoding="utf-8")
     assert "met" not in europe_view.competition_payload("cl", tmp_path)
+
+
+def test_every_match_has_its_own_page(tmp_path):
+    rows = [[*r, f"m{n}"] for n, r in enumerate(season("2026-03-13", "2026-03-20"))]
+    write(tmp_path, rows)
+    ours = [r for r in rows if "Bodø/Glimt" in r[1:3]]
+    folder = tmp_path / europe_details.DETAILS_DIR
+    folder.mkdir()
+    shots = [[3, 0, 1, 1, 0.42, None, 1, 0], [9, 1, 1, 1, 0.2, None, 0, 0], [50, 1, 1, 1, 0.9, None, 0, 1]]      # the last an own goal
+    (folder / f"{europe_details.match_key(ours[0][5])}.json").write_text(json.dumps({"referee": "R", "stadium": None, "extras": {"shots": shots}, "lineups": None}), encoding="utf-8")
+    page = europe_view.competition_payload("cl", tmp_path)
+    matches = europe_view.match_payloads(page, tmp_path)
+    assert len(matches) == len(rows)
+    first = matches[europe_details.match_key(ours[0][5])]
+    assert first["xg"] == [0.4, 0.2] and first["referee"] == "R" and "stadium" not in first and "lineups" not in first
+    assert first["home"]["form"] == [] == first["away"]["form"]                      # nothing was played before the first round
+    second = next(m for m in matches.values() if m["r"] == "r16" and "score" not in m and m["away"]["id"])
+    assert second["leg"]["n"] == 2 and second["leg"]["score"] == [3, 0] and not second["leg"]["home"]
+    assert len(second["away"]["form"]) == 5 and second["away"]["form"][0]["score"] == [3, 0] and "p" in second

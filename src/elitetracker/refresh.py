@@ -56,7 +56,8 @@ from elitetracker.sources.pitchapi import (
     CONFIRMED_LINEUPS_PATH, LINEUPS_PATH, MATCH_EXTRAS_PATH, update_confirmed_lineups, update_match_extras,
     update_played_lineups,
 )
-from elitetracker.sources.europe import EUROPE_PATH, club_ids, update_europe
+from elitetracker.sources.europe import EUROPE_PATH, club_ids, load_europe, update_europe
+from elitetracker.sources.europe_details import CREST_DIR, update_details
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -556,14 +557,17 @@ def main(argv: list[str] | None = None) -> int:
                 key=pitch_key,
                 season_matches=pitch_season,
             )
-    # The Norwegian clubs' European matches (display only): three PitchAPI requests, only when a result is due
-    # or at the twice-daily check.
+    # The European matches (display only): three PitchAPI requests, only when a result is due or at the twice-daily
+    # check, then nine for each match that has a result and no page of its own yet.
     now = datetime.now(timezone.utc)
     europe = update_europe(args.root.parent / EUROPE_PATH.name, key=pitch_key, now=now,
                            fixture_check=now.hour in STALE_CHECK_HOURS and now.minute < 15,
-                           clubs=club_ids(pitch_season or [], eliteserien_matches))
+                           clubs=club_ids(pitch_season or [], eliteserien_matches), crests=CREST_DIR)
     if europe:
         print(f"Europe: {europe} match(es) new or changed")
+    details = update_details(load_europe(args.root.parent / EUROPE_PATH.name), args.root.parent, key=pitch_key, now=now)
+    if details:
+        print(f"Europe: details of {details} match(es) recorded")
     added = pitch_added + update_xg(eliteserien_matches)
     # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
     # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,

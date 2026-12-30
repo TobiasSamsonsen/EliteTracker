@@ -2,7 +2,8 @@
 
 From ``data/europe.json`` (every match, `sources/europe.py`) and, when it is there, ``data/europe_strength.json``: a
 strength per club and the goals model. Without the strengths, or with a club missing from them, the page has its table, its
-matches and its bracket, and no odds: nothing is guessed. Clubs are numbered by their place in ``clubs``.
+matches and its bracket, and no odds: nothing is guessed. Clubs are numbered by their place in ``clubs``. `match_payloads`
+makes each match's own file (``/data/europe-match/<id>.json``) from the same page and what was read of the match itself.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from elitetracker.simulation import europe as sim
 from elitetracker.sources.europe import EUROPE_PATH, load_europe
+from elitetracker.sources.europe_details import crest_key, load_details, match_key
 
 STRENGTH_PATH = Path("data/europe_strength.json")
 COMPS = tuple(sim.ROUNDS)
@@ -31,7 +33,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     listed = data.get("all", {}).get(comp)
     if not listed:
         return None
-    matches = [{"utc": utc, "home": h, "away": a, "hg": hg, "ag": ag} for utc, h, a, hg, ag in listed]
+    matches = [{"utc": utc, "home": h, "away": a, "hg": hg, "ag": ag, "id": rest[0] if rest else None} for utc, h, a, hg, ag, *rest in listed]
     state = sim.bracket(comp, matches, (data.get("champion") or {}).get(comp))
     clubs = [r["club"] for r in state["table"]]
     at = {c: i for i, c in enumerate(clubs)}
@@ -42,8 +44,12 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     def match(m: dict[str, Any], stage: str | int, neutral: bool = False) -> dict[str, Any]:
         when = datetime.fromisoformat(m["utc"].replace("Z", "+00:00")).astimezone(_OSLO)
         row = {"r": stage, "date": f"{when:%Y-%m-%d}", "time": f"{when:%H:%M}", "h": at[m["home"]], "a": at[m["away"]]}
+        if m.get("id"):
+            row["id"] = match_key(m["id"])
         if m["hg"] is not None:
             row["score"] = [m["hg"], m["ag"]]
+            if m.get("id") and (xg := _xg(load_details(data_dir, m["id"]))):
+                row["xg"] = xg
         elif odds:
             gap = odds["strength"][m["home"]] - odds["strength"][m["away"]]
             gap += 0 if neutral else odds["edge"].get(m["home"], 0)
@@ -74,7 +80,8 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
             ties[stage].append(row)
 
     out = {"comp": comp, "season": data["season"], "rounds": sim.ROUNDS[comp], "done": state["done"],
-           "clubs": [{"name": data["names"][c][0], "nat": data["names"][c][1], "id": data["clubs"].get(c)} for c in clubs],
+           "clubs": [{"name": data["names"][c][0], "id": data["clubs"].get(c),
+                      **({} if c in data["clubs"] else {"crest": f"europe/{crest_key(c)}"})} for c in clubs],
            "table": table, "matches": [match(m, m["round"]) for m in state["league"]], "ties": ties}
     if runs:
         likely = lambda side: [[at[c], _round(p, 3)] for c, p in sorted(side.items(), key=lambda q: -q[1])[:TOP] if p >= 0.005]
@@ -100,6 +107,44 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
         out["swing"] = {str(at[c]): {k: v if k == "match" or v is None else [_round(p, 3) for p in v] for k, v in row.items()} for c, row in runs["swing"].items()}
         out["enough"] = {str(cut): [[p, _round(v, 3)] for p, v in curve] for cut, curve in runs["enough"].items()}
         out["runs"] = runs["runs"]
+    return out
+
+
+def _xg(details: dict[str, Any] | None) -> list[float] | None:
+    """Each side's expected goals, from its shots."""
+    shots = ((details or {}).get("extras") or {}).get("shots")
+    return [_round(sum(s[4] or 0 for s in shots if s[1] == side and not s[7]), 1) for side in (0, 1)] if shots else None
+
+
+def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, Any]]:
+    """Each match of one competition's page with a page of its own: id -> the two clubs with their places and their form
+    before it, the odds or the result, the other leg, and the match itself (`sources/europe_details.py`)."""
+    listed = load_europe(data_dir / EUROPE_PATH.name)["all"][page["comp"]]
+    pitch = {match_key(row[5]): row[5] for row in listed if len(row) > 5}
+    every = page["matches"] + [leg for ties in page["ties"].values() for tie in ties for leg in tie["legs"]]
+    name = lambda i: {k: page["clubs"][i].get(k) for k in ("name", "id", "crest")}
+    when = lambda m: (m["date"], m["time"])
+    out = {}
+    for n, m in enumerate(every):
+        if "id" not in m:
+            continue
+
+        def club(i: int) -> dict[str, Any]:
+            past = sorted((o for o in every if "score" in o and i in (o["h"], o["a"]) and when(o) < when(m)), key=when)[-5:]
+            form = [{"id": o.get("id"), "date": o["date"], "home": o["h"] == i, "score": o["score"], "other": name(o["a"] if o["h"] == i else o["h"])}
+                    for o in reversed(past)]
+            return {**name(i), **{k: page["table"][i][k] for k in ("place", "played", "won", "drawn", "lost", "gf", "ga", "points")}, "form": form}
+        row = {k: m[k] for k in ("id", "r", "date", "time", "score", "p", "xg") if k in m}
+        row |= {"comp": page["comp"], "season": page["season"], "rounds": page["rounds"], "home": club(m["h"]), "away": club(m["a"])}
+        other = next((o for o in every if o is not m and o["r"] == m["r"] and isinstance(m["r"], str) and {o["h"], o["a"]} == {m["h"], m["a"]}), None)
+        if other:
+            row["leg"] = {"n": 2 if when(other) < when(m) else 1, **{k: other[k] for k in ("id", "date", "time", "score") if k in other},
+                          "home": other["h"] == m["h"]}
+        swing = {side: page["swing"][str(m[k])] for side, k in (("home", "h"), ("away", "a")) if page.get("swing", {}).get(str(m[k]), {}).get("match") == n}
+        if swing:
+            row["swing"] = swing
+        row |= {k: v for k, v in (load_details(data_dir, pitch[m["id"]]) or {}).items() if v} if "score" in m else {}
+        out[m["id"]] = row
     return out
 
 

@@ -5,7 +5,7 @@ not the qualifying, which was read once from fotmob for 2026/27 and is kept. The
 
 ``{"season": 2026, "checked": ..., "clubs": {PitchAPI id: our club id}, "matches": [{comp, utc, home, away,
 home_id, away_id, home_goals, away_goals}]}``; an opponent's id is null, ``season`` the year it starts in. Beside them ``all``: every
-match of each competition from the same lists, ``[utc, home, away, home goals, away goals]`` with PitchAPI's club ids, and
+match of each competition from the same lists, ``[utc, home, away, home goals, away goals, match id]`` with PitchAPI's ids, and
 ``names``: id -> [name, country code or null]. ``europe_view.py`` makes the competitions' own pages of those.
 """
 
@@ -21,6 +21,7 @@ from zoneinfo import ZoneInfo
 
 from elitetracker.normalize.matches import Match
 from elitetracker.sources import pitchapi
+from elitetracker.sources.europe_details import crest_key, match_key, update_crests
 from elitetracker.sources.fotmob import FetchError
 
 EUROPE_PATH = Path("data/europe.json")
@@ -93,12 +94,12 @@ def every_match(raw: list[dict[str, Any]]) -> tuple[list[list[Any]], dict[str, s
             names[side["id"]] = side["name"]
         done = status in ("finished", "awarded")
         rows.append([pm["time_utc"], pm["home_team"]["id"], pm["away_team"]["id"],
-                     pm.get("score_home") if done else None, pm.get("score_away") if done else None])
-    return sorted(rows), names
+                     pm.get("score_home") if done else None, pm.get("score_away") if done else None, pm["id"]])
+    return sorted(rows, key=lambda r: (*r[:3], r[5])), names
 
 
 def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | None = None, fixture_check: bool = False,
-                  clubs: dict[str, str] | None = None,
+                  clubs: dict[str, str] | None = None, crests: Path | None = None,
                   fetch: Callable[[str, str], list[dict[str, Any]]] | None = None) -> int:
     """Read the three match lists when a result is due or at the twice-daily check (new rounds and moved
     kick-offs), else ask nothing. A competition that fails, or lists none of our clubs, keeps what is stored.
@@ -122,6 +123,8 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
             raw = get(league, label)
             rows = parse_matches(raw, comp, known)
             listed, called = every_match(raw)
+            if crests is not None:
+                update_crests(raw, set(known), crests)
             if listed:
                 every[comp] = listed
                 names.update({c: [name, (names.get(c) or [None, None])[1]] for c, name in called.items()})
@@ -158,13 +161,17 @@ def _text(data: dict[str, Any]) -> str:
 
 
 def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
-    """What the site shows: each match with its Norwegian date and time; no id but our clubs'."""
+    """What the site shows: each match with its Norwegian date and time, the id of its page (none for the qualifying) and the
+    other club's crest."""
     data = load_europe(path)
     if not data["matches"]:
         return None
+    listed = {(comp, r[0], data["names"].get(r[1], [None])[0]): r for comp, all_rows in data.get("all", {}).items() for r in all_rows}
     rows = []
     for m in data["matches"]:
         at = _kickoff(m).astimezone(_OSLO)
         rows.append({"comp": m["comp"], "date": f"{at:%Y-%m-%d}", "time": f"{at:%H:%M}",
                      **{k: m[k] for k in ("home", "away", "home_id", "away_id", "home_goals", "away_goals")}})
+        if (row := listed.get((m["comp"], m["utc"], m["home"]))) and len(row) > 5:
+            rows[-1] |= {"id": match_key(row[5]), "crest": f"europe/{crest_key(row[2] if m['home_id'] else row[1])}"}
     return {"season": data["season"], "matches": rows}

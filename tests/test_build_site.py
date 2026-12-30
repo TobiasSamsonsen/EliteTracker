@@ -80,7 +80,9 @@ def stubbed(monkeypatch, tmp_path):
 def test_only_season_builds_just_that_season(stubbed, tmp_path):
     build_site.build_site(out_dir=tmp_path, only_season=2026)
 
-    assert stubbed == [
+    matches = [name for name in stubbed if name.startswith("europe-match/")]
+    assert len(set(matches)) == len(matches) > 300                       # one file per match of the three competitions
+    assert [name for name in stubbed if name not in set(matches)] == [
         "report-2026.json",
         "more/report-2026.json",   # the parts only What if reads
         "report.json",

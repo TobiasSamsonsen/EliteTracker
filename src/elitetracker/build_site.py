@@ -54,7 +54,7 @@ from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
-from elitetracker.europe_view import COMPS, competition_payload
+from elitetracker.europe_view import COMPS, competition_payload, match_payloads
 from elitetracker.pages import build_pages
 from elitetracker.sources.europe import EUROPE_PATH, europe_payload
 from elitetracker.pipeline import (
@@ -560,6 +560,8 @@ def build_site(
             page = competition_payload(comp, root.parent)
             if page is not None:
                 write_payload(out_dir / f"europe-{comp}.json", page, root)
+                for match_id, match in match_payloads(page, root.parent).items():
+                    write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
 
         # The compact per-season timelines the animation and the mountain read.
         # Built from the report files on disk, for the seasons just rebuilt and for
