@@ -6055,6 +6055,9 @@ European matches, clearly beat the same odds for all on the Norwegian ones, and 
 | simple + Norwegian artificial turf | 0.9359 | -0.0007 (-2.3) | 0.9430 | -0.0712 (-3.3) | -0.0133 (-2.3) |
 | **width + turf** | **0.9358** | -0.0007 (-1.2) | **0.9397** | **-0.0745 (-3.4)** | -0.0165 (-2.8) |
 
+**This season's played matches (2026-12-30, `europe_strengths.py`, `played`):** priced as they stood before kick-off, weights and goals
+model from the seasons before. All 324 league-phase matches to round six: log loss 0.9145 against 1.0356 for flat odds. For the match pages.
+
 - **Our ratings (step 2): no gain.** They are no better than a plain Elo on Norwegian results here, and a slope of their own for
   Norway changes nothing (0.9602).
 - **One scale (the owner's idea): right, and it is a shift and a squeeze.** 100 points between two Norwegian clubs are worth 46 against
