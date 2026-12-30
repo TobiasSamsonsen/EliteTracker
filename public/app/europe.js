@@ -185,7 +185,12 @@ function europeMatch(data, match, under = '') {
   const mid = el('span', 'eu-match__mid');
   mid.append(el('b', '', match.score ? `${match.score[0]}–${match.score[1]}` : match.time));
   const small = under || (match.xg ? `xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}` : '');
-  if (small) mid.append(el('small', '', small));
+  if (small || match.fun) {
+    const line = el('span', 'eu-match__sub');
+    if (small) line.append(el('small', '', small));
+    if (match.fun) line.append(matchRatingBadge(match.fun[match.score ? 1 : 0], match.score ? 'post' : 'pre'));
+    mid.append(line);
+  }
   const sides = [europeClub(data, match.h, { className: 'eu-match__home' }), europeClub(data, match.a)];
   if (match.score && match.score[0] !== match.score[1]) sides[match.score[0] > match.score[1] ? 1 : 0].classList.add('is-beaten');
   row.append(sides[0], mid, sides[1]);
@@ -675,12 +680,16 @@ function europeRounds(data) {
     nav.append(pager);
     const rows = europeEvery(data).filter((match) => String(match.r) === step);
     const ours = (match) => (data.clubs[match.h].id || data.clubs[match.a].id ? 0 : 1);
-    const days = [...new Set(rows.map((match) => match.date))].sort().map((day) => {
+    const days = [...new Set(rows.map((match) => match.date))].sort().map((day, n) => {
       const group = el('div', 'eu-day');
       const list = el('div', 'eu-day__list');
       const matches = rows.filter((match) => match.date === day).sort((a, b) => ours(a) - ours(b) || a.time.localeCompare(b.time));
       list.append(...matches.map((match) => europeMatch(data, match, europeLegNote(data, match))));
-      group.append(el('h3', 'eu-sub', europeDate(day)), list);
+      const head = el('div', 'eu-day__head');
+      head.append(el('h3', 'eu-sub', europeDate(day)));
+      // What the coloured figures are, said once.
+      if (!n && rows.some((match) => match.fun)) head.append(el('span', 'eu-day__note', `${t('matches.metric.rating')} · 1–10`));
+      group.append(head, list);
       return group;
     });
     card.replaceChildren(nav, ...days);

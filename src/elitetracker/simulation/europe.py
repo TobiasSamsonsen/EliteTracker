@@ -133,30 +133,21 @@ def score_odds(a: float, b: float) -> list[float]:
     return [float(np.tril(grid, -1).sum()), float(np.trace(grid)), float(np.triu(grid, 1).sum())]
 
 
-def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, float], *, runs: int = RUNS, seed: int = 7,
-            draw: list[str] | None = None, follow: tuple[str, ...] = (), edge: dict[str, float] | None = None) -> dict[str, Any]:
-    """The rest of the competition, `runs` times. `draw`: once the last 16 is drawn, its seeded clubs from the bracket's top to
-    its bottom. `follow`: the clubs whose opponents are counted. `edge`: strength a club has at home only (artificial turf)."""
-    rng = np.random.default_rng(seed)
+def _league(state: dict[str, Any], s: np.ndarray, ground: np.ndarray, model: dict[str, float], rng: np.random.Generator):
+    """The rest of the league phase in every run: each club's place, the clubs in order, their points, and per match still to be
+    played (its place in the list) who won it, 1 the home side."""
     names = [r["club"] for r in state["table"]]
-    at = {c: i for i, c in enumerate(names)}
-    # A club is not known to the last digit: each run draws its strength around the estimate.
-    s = np.array([strength[c] for c in names]) + rng.normal(0, model.get("shock", 0.0), (runs, len(names)))
-    ground = np.array([(edge or {}).get(c, 0.0) for c in names])
-    row = np.arange(runs)
+    at, runs = {c: i for i, c in enumerate(names)}, len(s)
     pts, gd, gf, agf = (np.zeros((runs, len(names)), int) for _ in range(4))
-    ahead = {}                          # a followed club's next league match: its place in the list, and who won it in each run
+    won_by = {}
     for i, m in enumerate(state["league"]):
         h, a = at[m["home"]], at[m["away"]]
         if m["hg"] is None:
             la, lb = rates(s[:, h] - s[:, a] + ground[h], 1, model)
             x, y = rng.poisson(la), rng.poisson(lb)
+            won_by[i] = np.sign(x - y)
         else:
             x, y = np.full(runs, m["hg"]), np.full(runs, m["ag"])
-        if m["hg"] is None:
-            for club, side in ((m["home"], 1), (m["away"], -1)):
-                if club in follow and club not in ahead:
-                    ahead[club] = (i, side * np.sign(x - y))
         pts[:, h] += 3 * (x > y) + (x == y)
         pts[:, a] += 3 * (y > x) + (x == y)
         gd[:, h] += x - y
@@ -169,7 +160,46 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
     else:
         order = np.argsort(-(pts * 1e9 + (gd + 200) * 1e6 + gf * 1e3 + agf + 0.9 * rng.random(pts.shape)), axis=1)
     place = np.empty_like(order)
-    place[row[:, None], order] = np.arange(1, len(names) + 1)
+    place[np.arange(runs)[:, None], order] = np.arange(1, len(names) + 1)
+    return place, order, pts, won_by
+
+
+def league_stakes(state: dict[str, Any], strength: dict[str, float], model: dict[str, float], *, edge: dict[str, float] | None = None,
+                  runs: int = RUNS, seed: int = 7) -> dict[int, list[dict[int, list[float]]]]:
+    """Per league match still to be played (its place in the list), for its home side and its away side: line (24, 8) -> the
+    chance of finishing above it now, after a home win, after a draw and after an away win."""
+    rng = np.random.default_rng(seed)
+    names = [r["club"] for r in state["table"]]
+    s = np.array([strength[c] for c in names]) + rng.normal(0, model.get("shock", 0.0), (runs, len(names)))
+    place, _, _, won_by = _league(state, s, np.array([(edge or {}).get(c, 0.0) for c in names]), model, rng)
+    out = {}
+    for i, sign in won_by.items():
+        out[i] = []
+        for club in (state["league"][i]["home"], state["league"][i]["away"]):
+            mine = place[:, names.index(club)]
+            now = {cut: float((mine <= cut).mean()) for cut in (24, 8)}
+            seen = [mine[sign == k] for k in (1, 0, -1)]
+            out[i].append({cut: [now[cut], *(float((v <= cut).mean()) if len(v) >= 100 else now[cut] for v in seen)] for cut in (24, 8)})
+    return out
+
+
+def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, float], *, runs: int = RUNS, seed: int = 7,
+            draw: list[str] | None = None, follow: tuple[str, ...] = (), edge: dict[str, float] | None = None) -> dict[str, Any]:
+    """The rest of the competition, `runs` times. `draw`: once the last 16 is drawn, its seeded clubs from the bracket's top to
+    its bottom. `follow`: the clubs whose opponents are counted. `edge`: strength a club has at home only (artificial turf)."""
+    rng = np.random.default_rng(seed)
+    names = [r["club"] for r in state["table"]]
+    at = {c: i for i, c in enumerate(names)}
+    # A club is not known to the last digit: each run draws its strength around the estimate.
+    s = np.array([strength[c] for c in names]) + rng.normal(0, model.get("shock", 0.0), (runs, len(names)))
+    ground = np.array([(edge or {}).get(c, 0.0) for c in names])
+    row = np.arange(runs)
+    place, order, pts, won_by = _league(state, s, ground, model, rng)
+    ahead = {}                          # a followed club's next league match: its place in the list, and who won it in each run
+    for i, sign in won_by.items():
+        for club, side in ((state["league"][i]["home"], 1), (state["league"][i]["away"], -1)):
+            if club in follow and club not in ahead:
+                ahead[club] = (i, side * sign)
 
     reach = {k: np.zeros(len(names)) for k in REACH}
     reach["top8"], reach["top24"] = (place <= 8).mean(0), (place <= 24).mean(0)

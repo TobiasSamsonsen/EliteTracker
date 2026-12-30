@@ -1241,49 +1241,22 @@ function matchExcitementScores(report, match, played, priced, eve = null, excDat
   return { pre, post };
 }
 
-function matchExcitementCard(report, match, played, priced) {
-  const rated = excitingOf(report);
-  let eve = null;
-  if (played) {
-    const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
-    eve = typeof divisionOnDay === 'function' ? divisionOnDay(report, day) : null;
-    if (eve === undefined) {
-      const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
-      card.classList.add('match-exc');
-      card.appendChild(el('p', 'match-card__empty', t('match.loading')));
-      return card;
-    }
-  }
-  const { pre, post } = matchExcitementScores(report, match, played, priced, eve, rated);
-  if (pre == null && post == null) return null;
-
-  const toRating = (v, kind) => (v == null ? null
-    : typeof excitementRating === 'function' ? excitementRating(v, kind) : Math.round(v * 100) / 10);
-  const toTier = (r) => (typeof excitementTier === 'function' ? excitementTier(r) : 'average');
-  const preVal = toRating(pre, 'pre');
-  const postVal = toRating(post, 'post');
-
-  let isAllTimeRecord = false;
-  let allTimeCount = 0;
-  if (played && postVal != null && rated?.matches?.length) {
-    allTimeCount = rated.n ?? rated.matches.length;
-    isAllTimeRecord = excitingScoreFor(rated, match).isRecord;
-  }
-
+/* The rating card itself: before the match, and after it once played. */
+function excitementCard(preVal, postVal, played, record = false) {
   const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
   card.classList.add('match-exc');
   const grid = el('dl', 'match-exc__grid');
-  const tile = (label, rating, { primary = false, record = false } = {}) => {
-    const tier = rating != null ? toTier(rating) : 'none';
+  const tile = (label, rating, { primary = false, record: best = false } = {}) => {
+    const tier = rating != null ? excitementTier(rating) : 'none';
     const cls = ['match-exc__tile', `match-exc__tile--${tier}`];
     if (primary) cls.push('is-primary');
-    if (record) cls.push('is-record');
+    if (best) cls.push('is-record');
     if (rating == null) cls.push('is-pending');
     const box = el('div', cls.join(' '));
     box.appendChild(el('dt', '', label));
     const dd = el('dd', '');
     if (rating != null) {
-      dd.appendChild(el('b', `match-exc__badge match-exc__badge--${tier}`, record ? `★ ${rating.toFixed(1)}` : rating.toFixed(1)));
+      dd.appendChild(el('b', `match-exc__badge match-exc__badge--${tier}`, best ? `★ ${rating.toFixed(1)}` : rating.toFixed(1)));
     } else {
       dd.appendChild(el('b', 'match-exc__dash', '–'));
     }
@@ -1300,9 +1273,39 @@ function matchExcitementCard(report, match, played, priced) {
   grid.append(
     tile(t('match.excitement.pre'), preVal, { primary: !played && preVal != null }),
     // Before kick-off there is no second score to leave a gap for.
-    ...(played ? [tile(t('match.excitement.post'), postVal, { primary: postVal != null, record: isAllTimeRecord })] : []),
+    ...(played ? [tile(t('match.excitement.post'), postVal, { primary: postVal != null, record })] : []),
   );
   card.appendChild(grid);
+  return card;
+}
+
+function matchExcitementCard(report, match, played, priced) {
+  const rated = excitingOf(report);
+  let eve = null;
+  if (played) {
+    const day = (report.league.matchdays || []).findLast((d) => d.date < match.date)?.date || report.league.preseason;
+    eve = typeof divisionOnDay === 'function' ? divisionOnDay(report, day) : null;
+    if (eve === undefined) {
+      const card = matchCard(t('match.excitement.title'), t('match.excitement.scale'));
+      card.classList.add('match-exc');
+      card.appendChild(el('p', 'match-card__empty', t('match.loading')));
+      return card;
+    }
+  }
+  const { pre, post } = matchExcitementScores(report, match, played, priced, eve, rated);
+  if (pre == null && post == null) return null;
+
+  const preVal = excitementRating(pre, 'pre');
+  const postVal = excitementRating(post, 'post');
+
+  let isAllTimeRecord = false;
+  let allTimeCount = 0;
+  if (played && postVal != null && rated?.matches?.length) {
+    allTimeCount = rated.n ?? rated.matches.length;
+    isAllTimeRecord = excitingScoreFor(rated, match).isRecord;
+  }
+
+  const card = excitementCard(preVal, postVal, played, isAllTimeRecord);
   // Where the match stands among every scored match, as a link into Best matches with it marked.
   const rowAt = allTimeCount > 0 ? excitingRowOf(rated, match) : -1;
   if (rowAt >= 0) {

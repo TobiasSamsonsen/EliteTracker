@@ -217,8 +217,10 @@ tr[data-zone] > .eu-table__place { box-shadow: inset 4px 0 0 var(--zone); }
 .eu-pager { margin-bottom: var(--space-4); }
 .eu-pager .played-nav { width: 100%; justify-content: space-between; }
 .eu-day + .eu-day { margin-top: var(--space-5); }
-.eu-match { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5rem, max-content) minmax(0, 1fr); align-items: center; gap: 0.375rem 0.5rem; min-height: 52px; padding: 0.5rem; border-bottom: 1px solid var(--rule); color: inherit; font-size: 0.9375rem; text-decoration: none; }
+.eu-match { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5rem, max-content) minmax(0, 1fr); align-items: center; gap: 0.375rem 0.75rem; min-height: 52px; padding: 0.5rem; border-bottom: 1px solid var(--rule); color: inherit; font-size: 0.9375rem; text-decoration: none; }
 .eu-match .eu-club .team-logo { width: 26px; height: 26px; }
+.eu-day__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+.eu-day__note { color: var(--ink-muted); font-size: 0.75rem; }
 .eu-day__list .eu-match { margin-inline: -8px; }
 .eu-day__list .eu-match:last-child { border-bottom: 0; }
 .eu-match.is-ours { background: var(--panel-sunk); }
@@ -233,6 +235,7 @@ tr[data-zone] > .eu-table__place { box-shadow: inset 4px 0 0 var(--zone); }
 .eu-match__mid b { font-size: 1rem; }
 .eu-match.is-open .eu-match__mid b { color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; }
 .eu-match__mid small { color: var(--ink-muted); font-size: 0.6875rem; }
+.eu-match__sub { display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
 .eu-match .eu-odds { grid-column: 1 / -1; }
 .eu-odds { height: 1.25rem; }
 
@@ -368,7 +371,8 @@ div.match-head__club:hover .match-head__name { text-decoration: none; }
   .eu-ends__part[data-fit="wide"] span { display: none; }
   .eu-table--chances .eu-heat { width: 2.625rem; min-width: 2.625rem; }
   .eu-table--chances thead th { letter-spacing: 0; text-transform: none; }
-  .eu-match { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) minmax(0, 1fr); font-size: 0.875rem; }
+  .eu-match { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) minmax(0, 1fr); column-gap: 0.5rem; font-size: 0.875rem; }
+  .eu-match__sub { flex-direction: column; gap: 0.125rem; }
   .eu-match .eu-club { gap: 0.375rem; }
   .eu-match .eu-club .team-logo { width: 24px; height: 24px; }
 }

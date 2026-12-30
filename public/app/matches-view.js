@@ -24,24 +24,6 @@ function stakeFlag(stakes, report) {
   return flag;
 }
 
-function matchRatingBadge(rawScore, kind, { isRecord = false } = {}) {
-  const wrap = el('span', 'played-card__exc');
-  if (rawScore == null) {
-    wrap.appendChild(el('span', 'team-match__exc-pill played-card__exc-dash', '–'));
-    return wrap;
-  }
-  const rating = typeof excitementRating === 'function' ? excitementRating(rawScore, kind) : Math.round(rawScore * 100) / 10;
-  const tier = typeof excitementTier === 'function' ? excitementTier(rating) : 'average';
-  const pill = el(
-    'span',
-    `team-match__exc-pill team-match__exc-pill--${tier}${isRecord ? ' team-match__exc-pill--record' : ''}`,
-    isRecord ? `★ ${rating.toFixed(1)}` : rating.toFixed(1),
-  );
-  pill.title = t(kind === 'pre' ? 'matches.rating.preTip' : 'matches.rating.postTip', { n: rating.toFixed(1) });
-  wrap.appendChild(pill);
-  return wrap;
-}
-
 function buildFixtureCard(fixture, stakes, report, { matchRating = undefined } = {}) {
   const showExc = matchRating !== undefined;
   const card = el('div', 'played-card');

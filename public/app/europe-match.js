@@ -204,6 +204,7 @@ function europeMatchPage(match) {
     overview: () => {
       const main = el('div', 'match-main');
       const side = el('aside', 'match-side');
+      const fun = match.fun ? excitementCard(excitementRating(match.fun[0], 'pre'), excitementRating(match.fun[1], 'post'), played) : null;
       const wave = extras.momentum ? renderMomentumWave(extras.momentum, { ...names, ...colours, shots: extras.shots, events }) : null;
       main.append(...[
         priced ? oddsCard() : null,
@@ -211,7 +212,7 @@ function europeMatchPage(match) {
         wave || (events.length ? renderEventTimeline(events, { ...names, ...colours }) : null),
         europeMatchForm(match),
       ].filter(Boolean));
-      side.append(...[europeMatchLeg(match), europeMatchSwing(match), europeMatchCompare(match), europeMatchFacts(match)].filter(Boolean));
+      side.append(...[fun, europeMatchLeg(match), europeMatchSwing(match), europeMatchCompare(match), europeMatchFacts(match)].filter(Boolean));
       const split = el('div', 'match-split');
       split.append(main, side);
       return split;
