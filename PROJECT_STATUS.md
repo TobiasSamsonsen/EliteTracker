@@ -6080,3 +6080,65 @@ model from the seasons before. All 324 league-phase matches to round six: log lo
   Norwegian gain is from before 2022 and from the others. Turf was one of 13 variants tried, so its t is flattering.
 - **Known fault, not fixed:** strong home favourites are priced too low (said 0.65, were 0.69; said 0.75, were 0.80; said 0.84, were 0.90)
   and draws too high (0.228, were 0.206). First thing to try next, before bookmakers' odds as the last test.
+
+
+## European matches, round three (2026-12-30): a model tuned for Europe? - research, nothing published
+
+Question: the European odds (round two's width + turf through two Poissons) have a shape of their own, but constants copied
+from the Norwegian model, and are scored mostly on qualifying. `europe_tuning.py`, walk-forward from 2018/19, 6,619 matches,
+3,507 of them in the competitions proper (what the page shows), 1,360 of those in the format from 2024. Log loss of the page's model:
+0.9335 all, 0.9424 proper, 0.9386 proper from 2024, 0.9436 Norway (n 315). Change against it (t):
+
+| | all | proper | proper 2024+ | Norway |
+|---|---|---|---|---|
+| league Elo K 10 / 40 (20) | -0.0006 (-1.8) / +0.0012 (+3.1) | -0.0001 / +0.0005 | +0.0011 / -0.0006 | -0.0016 / +0.0026 |
+| league Elo home edge 40-100, carry-over 0.7-1.0 | within 0.0003 | within 0.0002 | within 0.0003 | within 0.0002 |
+| xG in the update 0 / 0.75 / 1 (0.5) | +0.0017 (+3.1) / -0.0001 / +0.0004 | +0.0023 / +0.0001 / +0.0010 | +0.0023 / +0.0008 / +0.0030 | +0.0022 / -0.0006 / -0.0007 |
+| memory a season 0.55 / 0.85 (0.7) | +0.0003 / +0.0008 | +0.0010 / 0.0000 | +0.0009 / -0.0005 | -0.0012 / +0.0025 |
+| club step 0.15 / 0.28 (0.2) | -0.0005 (-1.4) / +0.0021 (+4.3) | -0.0010 (-1.8) / +0.0029 | -0.0016 (-1.9) / +0.0033 | -0.0044 (-2.5) / +0.0069 |
+| goals steeper with the gap (gap x its size) | -0.0010 (-3.1) | -0.0015 (-3.3) | -0.0015 (-1.5) | +0.0012 (+0.8) |
+| fewer low draws, rho 0.08 | -0.0009 (-1.8) | -0.0013 (-1.9) | -0.0032 (-2.9) | -0.0026 (-1.1) |
+| temperature on the odds, fitted before each season | -0.0012 (-3.0) | -0.0014 (-2.7) | -0.0024 (-1.9) | +0.0027 (+1.3) |
+| goals fitted on the competitions proper alone | -0.0003 (-0.6) | -0.0005 (-0.9) | 0.0000 | -0.0003 |
+| **steeper, club step 0.15** | -0.0017 (-3.6) | -0.0029 (-4.3) | -0.0033 (-2.7) | -0.0032 (-1.5) |
+| **steeper, club step 0.15, rho 0.08** | **-0.0026 (-3.6)** | **-0.0041 (-4.1)** | **-0.0064 (-3.8)** | -0.0057 (-1.7) |
+
+- **The copied constants stand.** None of K, home edge, carry-over, xG share, memory or country step gains when picked walk-forward.
+- **The shape does not.** Favourites want a steeper curve, a club's own European results a smaller step. Both halves gain (the bold last row
+  -0.0022 / -0.0029, t -2.0 / -3.1; seven of nine seasons). Picked each season from 2021 among all 18 joint settings, on the seasons
+  before: all -0.0013 (t -1.3), proper -0.0025 to -0.0037 (t -1.8 to -2.6), proper 2024+ -0.0060 to -0.0063 (t -3.3). So a good part
+  of the in-sample gain survives, not all.
+- Said/was in the competitions proper, before and after: draws 0.231 and 0.212, were 0.205; home sides given 0.65: 0.68 both times; given 0.84:
+  were 0.89, now 0.83 and 0.88. The favourites' fault is smaller, not gone.
+- **Against Norsk Tipping, first look** (`europe_market.py`, odds still coming in): 275 matches from February 2023, 162 of them
+  Norwegian clubs'. Norsk Tipping 0.9486, page 0.9757 (+0.027, t +1.7), tuned 0.9738 (+0.025, t +1.7; -0.0019 on the page's, t -0.5). The
+  best mix on these is 0.10 of our model. Norsk Tipping prices draws as the page does (0.2 points apart) and the tuned model 1.7
+  points lower, so the rho part waits for the full sample: it may be the matches of 2024-2026, not the game.
+- **Verdict:** tune the shape, not the constants, and only for Europe. Take steeper goals and the club step of 0.15 now; rho when the
+  odds for the league phases of 2025/26 and 2026/27 are in. Nothing here is a reason to show the odds: that stays the owner's call.
+
+
+## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
+
+Asked again now that the European matches are on file. `rest_days.py` on v9.1, Eliteserien 2016-2026 (2,640 matches), calendar with
+UEFA matches (qualifying in) to 17 December 2026 and the cup. New since the two tests before (elo-v12.0, 1.9): xG, the closing line's distance
+from the model, and a control for "this club plays in Europe this season", so that a club rated wrongly all year does not read as tired.
+Slope for the side with the feature (t), beside that control:
+
+| | sides | points x100 | goal diff x100 | xG diff x100 | close less model, Elo |
+|---|---|---|---|---|---|
+| UEFA match 1-4 days before | 226 | +0.3 (+0.1) | +3.1 (+0.2) | +0.9 (+0.1) | **-11.9 (-3.5)** |
+| ... an away trip | 110 | -2.1 (-0.6) | +3.4 (+0.2) | +0.2 (0.0) | **-13.4 (-3.3)** |
+| UEFA match 1-4 days after | 193 | +2.6 (+0.9) | +17.0 (+1.2) | -3.5 (-0.4) | -5.7 (-1.6) |
+| 3 days' rest or fewer | 722 | -0.4 (-0.2) | +0.4 (0.0) | +0.3 (0.0) | -7.2 (-3.0) |
+| rest, per day to 10 | all | +0.2 (+0.5) | +0.7 (+0.4) | -1.5 (-1.0) | +1.4 (+3.0) |
+| matches in the last 14 days, each | all | -0.7 (-0.6) | +0.2 (0.0) | +2.1 (+0.6) | -4.3 (-3.8) |
+
+- **The market believes in it, the results do not show it.** The close marks a club down after a European match in ten of eleven
+  seasons; its points, goals and xG are those of its other matches. 226 sides cannot tell 12 Elo from none by results (standard error about 18 Elo).
+- **From 2021 the market's part is the line-up.** Before the XIs the close stands 5.7 Elo below the model (t -1.4), with v9.0's
+  line-up term 1.5 (t -0.4). The rotation is priced already. A club with Europe *ahead* is then 8.9 Elo above the model (t +2.0):
+  one of five looked at, worth a look when the line-up term is next refitted.
+- **As a term, walk-forward from 2019:** worse in all six forms, before and with the line-ups: +0.0001 to +0.0007 log loss (t +0.5 to +3.1). A
+  fixed -6 to -24 Elo on the 218 matches it touches: +0.0004 to +0.0032 (t +0.4 to +0.8).
+- **Verdict:** same as before, with a reason now. Old numbers: residuals |t| < 1.7; 1.9's term +0.0003 (t +1.9). The cup of 2021 is not on file.
