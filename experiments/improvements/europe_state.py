@@ -20,21 +20,21 @@ sys.path.insert(0, "experiments/improvements")
 import europe_odds as e  # noqa: E402
 import europe_odds2 as q  # noqa: E402
 
-# Settled on the matches Norsk Tipping priced to June 2025, by the distance to its chances. One rule came from looking later than that: that a
-# club can be from a lower division (`below`) was seen on Torreense in autumn 2026; its two numbers were settled with the rest.
+# Where the numbers stand: first settled by the distance to Norsk Tipping's chances on matches to June 2025, and moved from there by results alone
+# (2018/19 to 2024/25). No odds are read. That a club can be from a lower division (`below`) was seen on Torreense in autumn 2026.
 HOME = dict(                                         # each league by itself
     q=9.53139e-05, keep=0.98, new_season=0.0217176,           # drift a week (variance, log goals); a season's pull to the mean, and what it adds
     s_start=0.8976, s_new=0.52156, low=-0.55,          # the first season's clubs; a promoted one, and how far below the mean
     top=0.66, s_top=0.257353,                         # one of the first season's clubs that was in Europe the two years before
-    r=1.20308, h=0.544, cap=2.5, xg=0.56, r_xg=0.7,   # how noisy a result is beside two Poissons; the home edge; the same with xG in it
+    r=2.96002, h=0.544, cap=2.5, xg=0.56, r_xg=0.7,   # how noisy a result is beside two Poissons; the home edge; the same with xG in it
 )
 EURO = dict(
     beta=0.8, beta_var=0.8,                          # how much of a distance at home is left in Europe; how much of its doubt is counted
     s_top=0.35, top=0.6, lev_out=-0.22,              # a club of a league without matches here: among its best; that league's level at first
     below=0.02, s_below=0.7,                         # a club of a lower division: 40 matches of its country's top one have been played without it
-    s_eur=0.147059, q_eur=0.000519031, keep_eur=0.778,   # a club in Europe beyond its league
-    s_lev=0.338983, q_lev=0.000179228, lev_coef=0.2975, lev_pull=0,
-    r=1.564, xg=0.656, r_xg=1.02, h=0.33, q_h=8.76539e-07,
+    s_eur=0.198529, q_eur=0.000519031, keep_eur=0.778,   # a club in Europe beyond its league
+    s_lev=0.338983, q_lev=0.000241958, lev_coef=0.22037, lev_pull=0,
+    r=1.15852, xg=0.656, r_xg=1.02, h=0.244444, q_h=8.76539e-07,
 )
 
 
@@ -143,10 +143,9 @@ def home(matches, change=None, xg=None, told=None):
     return dict(out)
 
 
-def run(matches, coef, country, known, change=None, extra=None, prices=None):
+def run(matches, coef, country, known, change=None, extra=None):
     """Every European match with the gap's mean and variance before it, on `home`'s clubs. `extra`: match id -> a part of the gap known
-    from elsewhere. `prices`: match id -> (gap, variance) somebody else saw in it, read after the match has been priced; only for
-    measuring what a bookmaker's earlier odds would add, the model has none. -> dict of arrays, in the order of `matches`' European ones."""
+    from elsewhere. -> dict of arrays, in the order of `matches`' European ones."""
     o = {**EURO, **(change or {})}
     rows = [m for m in matches if m["comp"]]
     euro = sorted({c for m in rows for c in (m["h"], m["a"])})
@@ -235,13 +234,6 @@ def run(matches, coef, country, known, change=None, extra=None, prices=None):
         S = H @ PH
         for r in range(len(batch)):
             out["v"][r - len(batch)] += S[r, r]
-        told = [(r, *prices[m["id"]]) for r, m in enumerate(batch) if m["id"] in prices] if prices else []
-        if told:                                     # a second sight of the same gaps
-            more = [r for r, *_ in told]
-            H, z = np.vstack([H, H[more]]), np.append(z, [seen - out["m"][r - len(batch)] for r, seen, _ in told])
-            noise = np.append(noise, [var for *_, var in told])
-            PH = P @ H.T
-            S = H @ PH
         K = np.linalg.solve(S + np.diag(noise), PH.T).T
         x, P = x + K @ z, P - K @ PH.T
     return {k: np.array(v) for k, v in out.items()} | {"x": x, "at": at, "lev": lev, "path": path}
