@@ -58,6 +58,7 @@ from elitetracker.sources.pitchapi import (
 )
 from elitetracker.sources.europe import EUROPE_PATH, club_ids, load_europe, update_europe
 from elitetracker.sources.europe_details import CREST_DIR, update_details
+from elitetracker.sources.europe_qualifying import QUALIFYING_PATH, update_qualifying
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -568,6 +569,16 @@ def main(argv: list[str] | None = None) -> int:
     details = update_details(load_europe(args.root.parent / EUROPE_PATH.name), args.root.parent, key=pitch_key, now=now)
     if details:
         print(f"Europe: details of {details} match(es) recorded")
+    # Their qualifying, which PitchAPI does not have: fotmob's three lists, from July until the last tie is settled. The cup's
+    # winner can come from OBOS-ligaen.
+    held = load_europe(args.root.parent / EUROPE_PATH.name)
+    obos = args.root / f"obosligaen_{season}_matches.json"
+    qualifying = update_qualifying(
+        args.root.parent / QUALIFYING_PATH.name, now=now, fixture_check=_fixture_check_due(now),
+        ours={str(club) for m in [*eliteserien_matches, *(load_matches(obos) if obos.exists() else [])] for club in (m.home_id, m.away_id) if club},
+        known={name: club for club, (name, _) in held.get("names", {}).items()})
+    if qualifying:
+        print(f"Europe: {qualifying} qualifying match(es) new or changed")
     added = pitch_added + update_xg(eliteserien_matches)
     # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
     # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,

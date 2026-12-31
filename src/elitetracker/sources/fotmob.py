@@ -106,10 +106,14 @@ def _url(lg: League, tab: str, season: int) -> str:
 
 
 def _download(url: str) -> str:
+    return download_bytes(url).decode("utf-8")
+
+
+def download_bytes(url: str) -> bytes:
     request = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
-            return response.read().decode("utf-8")
+            return response.read()
     except urllib.error.HTTPError as exc:
         raise FetchError(f"{url} returned HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:

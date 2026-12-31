@@ -1,6 +1,7 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+from elitetracker import europe_view
 from elitetracker import refresh_schedule as rs
 from elitetracker.sources import europe, europe_details
 from elitetracker.sources.fotmob import FetchError
@@ -29,8 +30,7 @@ def test_only_our_clubs_and_a_live_score_is_no_result():
 def test_a_result_is_asked_for_when_due_and_a_failure_keeps_what_is_stored(tmp_path):
     path, asked = tmp_path / "europe.json", []
     el = europe.parse_matches([pm("t_x", "t_g", at="2027-01-28T20:00:00Z")], "el", CLUBS)
-    clq = europe.parse_matches([pm(status="finished", score=(3, 2), at="2026-08-11T16:00:00Z")], "clq", CLUBS)
-    stored(path, clq + europe.parse_matches([pm()], "cl", CLUBS) + el)
+    stored(path, europe.parse_matches([pm()], "cl", CLUBS) + el)
 
     def fetch(league, season):
         asked.append(season)
@@ -42,7 +42,7 @@ def test_a_result_is_asked_for_when_due_and_a_failure_keeps_what_is_stored(tmp_p
     assert europe.update_europe(path, key="k", now=NOW, fetch=fetch) == 1
     assert asked == ["2026/2027"] * 3
     matches = europe.load_europe(path)["matches"]
-    assert [(m["comp"], m["home_goals"]) for m in matches] == [("clq", 3), ("cl", 1), ("el", None)]
+    assert [(m["comp"], m["home_goals"]) for m in matches] == [("cl", 1), ("el", None)]
     before = path.read_bytes()
     assert europe.update_europe(path, key="k", now=NOW, fixture_check=True, fetch=fetch) == 0
     assert path.read_bytes() == before                       # nothing new: no commit, no deploy
@@ -76,12 +76,12 @@ def test_a_new_season_waits_for_its_lists(tmp_path):
 
 def test_the_payload_has_norwegian_time_and_the_run_is_booked(tmp_path):
     path = tmp_path / "europe.json"
-    assert europe.europe_payload(path) is None
+    assert europe_view.europe_payload(path) is None
     stored(path, europe.parse_matches([pm(at="2027-01-19T23:30:00Z")], "cl", CLUBS))
-    row = europe.europe_payload(path)["matches"][0]
+    row = europe_view.europe_payload(path)["matches"][0]
     assert (row["date"], row["time"]) == ("2027-01-20", "00:30") and "short" not in row
     stored(path, europe.parse_matches([{**pm(), "away_team": {"id": "t_x", "name": "Paris Saint-Germain"}}], "cl", CLUBS))
-    assert europe.europe_payload(path)["matches"][0]["short"] == "PSG"
+    assert europe_view.europe_payload(path)["matches"][0]["short"] == "PSG"
     kickoff = datetime(2027, 1, 19, 17, 45, tzinfo=timezone.utc)
     assert rs.next_run([], kickoff + timedelta(minutes=30), europe=[kickoff]) == kickoff + timedelta(minutes=115)
 
