@@ -156,6 +156,12 @@ function rerateSeason(rerate, changed, appended) {
     if (list.length > size) list.shift();
   };
   for (const row of rerate.matches.concat(appended || [])) {
+    if (row[0] === null) {                      // a match in Europe: what it adds to one club (v10.0)
+      elo[row[1]] += row[2];
+      attack[row[1]] += row[3];
+      defence[row[1]] += row[4];
+      continue;
+    }
     const [id, home, away, , , homeXg, awayXg, homeXgot, awayXgot, homeSignal, awaySignal] = row;
     const [homeGoals, awayGoals] = (changed && changed.get(id)) || [row[3], row[4]];
     [elo[home], elo[away]] = eloPair(elo[home], elo[away], homeGoals, awayGoals, eloCfg, homeXg, awayXg);

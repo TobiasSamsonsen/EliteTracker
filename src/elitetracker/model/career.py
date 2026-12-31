@@ -18,11 +18,13 @@ backtest all read off it, so they can never disagree about a rating.
 from __future__ import annotations
 
 import math
+from collections import deque
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Callable, Iterator
+from typing import Callable, Iterable, Iterator
 
 from elitetracker.model.elo import EloConfig, era_config, model_xg, updated_pair
+from elitetracker.model.europe_rating import EUROPE_SHARE, EuropeanEvent
 from elitetracker.model.initial_ratings import TeamRating, rating_for_unseeded_team
 from elitetracker.model.table import table_from_matches
 from elitetracker.normalize.matches import Match, on_pitch
@@ -97,6 +99,12 @@ def relegated_values(
     return {t: logs[t] - mean if t in logs else 0.0 for t in down}
 
 
+def europe_points(event: EuropeanEvent, config: EloConfig) -> float:
+    """What a match in Europe moves the club's rating (v10.0): EUROPE_SHARE of a league match's K times the result
+    beyond the one expected against that opponent."""
+    return EUROPE_SHARE * config.k_factor * event.beyond
+
+
 # The division whose Elo config rates a play-off match.
 PLAYOFF_CONFIG_LEAGUE = "obosligaen"
 
@@ -110,6 +118,8 @@ def replay(
     config_for: Callable[[str, int], EloConfig] | None = None,
     values: dict[int, dict[str, float]] | None = None,
     playoffs: dict[int, list[Match]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
+    on_europe: Callable[[EuropeanEvent, float], None] | None = None,
 ) -> Iterator[tuple[int, list[SeasonSlice], dict[str, float], Iterator[tuple[Match, tuple[float, float]]]]]:
     """Replay every season in order against one shared rating table.
 
@@ -137,6 +147,11 @@ def replay(
     (elo-v18.0): rated in kickoff order among the season's own matches, with
     OBOS-ligaen's config (the ladder is its clubs'), but outside the slices, so
     they make no club a member of a division and no table.
+
+    ``europe`` are the clubs' matches in UEFA's competitions (v10.0): each moves
+    its own club alone (`europe_points`), before that club's next league match,
+    and is not yielded; ``on_europe(event, rating_after)`` hears of it. A season
+    has the ones of its calendar year.
     """
     config = config or EloConfig()
     config_for = config_for or (lambda league, season: era_config(season, config))
@@ -190,8 +205,19 @@ def replay(
             key=lambda pair: Match.sort_key(pair[0]),
         )
 
+        abroad = deque(sorted((event for event in europe if event.day[:4] == str(season)), key=lambda event: event.day))
+
+        def count_abroad(before: str | None, season: int = season, abroad: deque[EuropeanEvent] = abroad) -> None:
+            while abroad and (before is None or abroad[0].day < before):
+                event = abroad.popleft()
+                if event.team_id in ratings:
+                    ratings[event.team_id] += europe_points(event, config_for("eliteserien", season))
+                    if on_europe:
+                        on_europe(event, ratings[event.team_id])
+
         def apply(season: int = season) -> Iterator[tuple[Match, tuple[float, float]]]:
             for match, league in played:
+                count_abroad(match.date)
                 home, away = team_ids(match)
                 before = (ratings[home], ratings[away])
                 pitch = on_pitch(match)
@@ -205,6 +231,7 @@ def replay(
                     config_for(league, season), home_xg, away_xg,
                 )
                 yield match, before
+            count_abroad(None)
 
         matches = apply()
         yield season, in_season, ratings, matches
@@ -221,9 +248,11 @@ def build_careers(
     config_for: Callable[[str, int], EloConfig] | None = None,
     values: dict[int, dict[str, float]] | None = None,
     playoffs: dict[int, list[Match]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
 ) -> dict[str, TeamCareer]:
     """Replay every season in order and record each club's rating over time
-    (the play-off matches after a season too, `replay`'s `playoffs`)."""
+    (the play-off matches after a season and those in Europe too, `replay`'s
+    `playoffs` and `europe`)."""
     config = config or EloConfig()
     careers: dict[str, TeamCareer] = {}
     first_season = min((slice_.season for slice_ in slices), default=None)
@@ -235,9 +264,26 @@ def build_careers(
         careers[team_id].team = name
         return careers[team_id]
 
+    # The regressed rating is recorded as a snapshot the day before a season's
+    # first match (a club's own first in Europe, when that comes sooner), so the
+    # frontend sees the regression as its own event instead of folding it into
+    # the first match's delta. The clubs still without theirs:
+    pending: dict[str, float] = {}
+
+    def snapshot(day: str, team_ids: list[str]) -> None:
+        for team_id in team_ids:
+            careers[team_id].points.append((str(date.fromisoformat(day) - timedelta(days=1)), round(pending.pop(team_id), 1)))
+
+    def on_europe(event: EuropeanEvent, rating: float) -> None:
+        if event.team_id in careers:
+            if event.team_id in pending:
+                snapshot(event.day, [event.team_id])
+            careers[event.team_id].points.append((event.day, round(rating, 1)))
+
     ratings_by_id = {team_id: seed.rating for team_id, seed in seeds.items()}
     for season, in_season, ratings, matches in replay(
         slices, ratings_by_id, config, shots=shots, config_for=config_for, values=values, playoffs=playoffs,
+        europe=europe, on_europe=on_europe,
     ):
         rating_start: dict[str, float] = {}
         for slice_ in in_season:
@@ -247,16 +293,11 @@ def build_careers(
                     career_for(key, name)
                     rating_start.setdefault(key, ratings[key])
 
-        # The regressed rating is recorded as a snapshot the day before the
-        # first match, so the frontend sees the regression as its own event
-        # instead of folding it into the first match's delta.
-        snapshot_pending = season != first_season and config.season_regression < 1.0
+        pending.clear()
+        if season != first_season and config.season_regression < 1.0:
+            pending.update(rating_start)
         for match, _ in matches:
-            if snapshot_pending:
-                snapshot_date = str(date.fromisoformat(match.date) - timedelta(days=1))
-                for team_id, rating in rating_start.items():
-                    careers[team_id].points.append((snapshot_date, round(rating, 1)))
-                snapshot_pending = False
+            snapshot(match.date, list(pending))
             for team_id in team_ids(match):
                 if team_id in careers:  # a play-off side from outside the data has none
                     careers[team_id].points.append((match.date, round(ratings[team_id], 1)))

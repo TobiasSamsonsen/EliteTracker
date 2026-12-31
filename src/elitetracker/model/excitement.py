@@ -1016,6 +1016,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         SEED_SEASON,
         bands_for,
         box_gap_table,
+        europe_events,
         load_slices,
         medal_bands,
         market_values,
@@ -1048,6 +1049,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     stakes = stakes_table(data_root)
     playoffs = playoff_played(data_root)
     box_gaps = box_gap_table(data_root)
+    europe = europe_events(data_root)
     reds = red_table(data_root)
     refs = referee_table(data_root)
     raw_shots = raw_shot_table(data_root)
@@ -1075,11 +1077,12 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     # Walk-forward Elo predictions & pre-match ratings across all seasons.
     elo_card = walk_forward(
         slices, seeds, EloConfig(), score_from_season=SEED_SEASON + 1,
-        name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs,
+        name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs, europe=europe,
     )
     pre_elo: dict[str, tuple[float, float]] = {}
     tops: dict[str, dict[str, float]] = {}  # match_id -> each league's top_mark on the eve
-    for season, season_slices, ratings, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
+    for season, season_slices, ratings, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs,
+                                                                europe=europe):
         if season <= SEED_SEASON:
             continue
         clubs = {sl.league: {t for m in sl.matches for t in team_ids(m)} for sl in season_slices}
@@ -1095,7 +1098,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
             latest = marks()
 
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds,
-                                   threat=threat_table(data_root), counts=shot_count_table(data_root))
+                                   threat=threat_table(data_root), counts=shot_count_table(data_root), europe=europe)
     teams: dict[str, str] = {}
     all_played = sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key)
 

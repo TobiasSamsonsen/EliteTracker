@@ -10,12 +10,13 @@ Two uses:
 - `european_events`: the Norwegian clubs' European matches move their ratings here (`career.replay`,
   `AttackDefence`) by EUROPE_SHARE of what a league match would, from what each showed beyond the expected. Only
   the club itself moves; the opponent is not rated on this scale.
-- `on_the_scale`: every club's strength in the site's rating points, POINTS_PER_STRENGTH each (what fits 7,075
+- `on_the_scale`: every club's strength in the site's rating points, POINTS_PER_STRENGTH each (what fits 7,085
   European matches), with Eliteserien's mean where the site's own ratings have it. A gap means the same everywhere:
   100 points are worth 100 in Europe's matches too.
 
-The constants were settled in the research on the Europe page's odds (PROJECT_STATUS.md, "European odds"), the uses
-in "Should UEFA's competitions move a club's rating?" and "v10.0".
+The leagues' constants were chosen on 36,000 league matches of 2018/19 to 2022/23 and judged on the 41,000 after them, Europe's in the
+research on the Europe page's odds (PROJECT_STATUS.md, "European odds"); the uses in "Should UEFA's competitions move a club's
+rating?" and "v10.0".
 """
 
 from __future__ import annotations
@@ -31,15 +32,15 @@ from typing import Iterable
 import numpy as np
 
 EUROPE_SHARE = 0.5             # what a European match counts in a club's ratings beside a league match
-POINTS_PER_STRENGTH = 252.0
+POINTS_PER_STRENGTH = 257.0
 MU = 1.38                      # goals a side in an even European match
 
 # A league by itself: variance a week, what a new season keeps and adds, the first season's clubs, promoted ones (and
 # how far below), clubs that were in Europe the two years before, the noise of a result beside two Poissons, the home
 # edge, the largest surprise, xG's share of the margin and the noise with it.
-Q, KEEP, NEW_SEASON = 9.53139e-05, 0.98, 0.0217176
-S_START, S_NEW, LOW, TOP, S_TOP = 0.8976, 0.52156, 0.55, 0.66, 0.257353
-NOISE, EDGE, CAP, XG, NOISE_XG = 2.96002, 0.544, 2.5, 0.56, 0.7
+Q, KEEP, NEW_SEASON = 0.0012, 0.97, 0.035
+S_START, S_NEW, LOW, TOP, S_TOP = 0.6, 0.4, -0.3, 0.4, 0.4
+NOISE, EDGE, CAP, XG, NOISE_XG = 2.0, 0.15, 2.5, 0.75, 0.5
 # Europe: how much of a lead at home is left there and how much of its doubt is counted; a club of a league without
 # matches here and its league's level; one of a lower division; a club beyond its league; the leagues' levels.
 BETA, BETA_VAR = 0.8, 0.8
@@ -215,15 +216,25 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
 
 def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], found: Europe) -> dict[str, float]:
     """Every club of each league's latest season -> its strength in log goals. A league whose clubs have not met
-    others in Europe has no level, and no strengths."""
-    latest: dict[str, int] = {}
-    clubs: dict[tuple[str, int], set[str]] = defaultdict(set)
+    others in Europe has no level, and no strengths. From a country without a league here: its clubs in Europe this
+    season or the last one, as its best."""
+    clubs: dict[str, dict[int, set[str]]] = defaultdict(lambda: defaultdict(set))
+    abroad: dict[str, int] = {}
     for r in results:
         if r.comp is None:
-            latest[r.country] = max(r.season, latest.get(r.country, 0))
-            clubs[r.country, r.season] |= {r.home, r.away}
-    return {c: found.levels[n] + found.beyond.get(c, 0.0) + BETA * forms[c][1][-1]
-            for n, season in latest.items() if n in found.levels for c in clubs[n, season]}
+            clubs[r.country][r.season] |= {r.home, r.away}
+        else:
+            abroad |= {r.home: r.season, r.away: r.season}
+    out = {}
+    for n, seasons in clubs.items():
+        *before, latest = sorted(seasons)
+        # In its first round a season has only the clubs that have played: until most have, the last one's stand.
+        members = seasons[before[-1]] if before and len(seasons[latest]) < 0.75 * len(seasons[before[-1]]) else seasons[latest]
+        if n in found.levels:
+            out |= {c: found.levels[n] + found.beyond.get(c, 0.0) + BETA * forms[c][1][-1] for c in members}
+    newest = max(abroad.values(), default=0)
+    return out | {c: found.levels[country[c]] + found.beyond[c] + BETA * E_TOP for c, season in abroad.items()
+                  if season >= newest - 1 and country.get(c) and country[c] not in clubs}
 
 
 def on_the_scale(strength: dict[str, float], ours: dict[str, float]) -> dict[str, float]:

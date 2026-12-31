@@ -30,7 +30,7 @@ from pathlib import Path
 from elitetracker.model import benchmark
 from elitetracker.model.backtest import Scorecard, paired, reliability, restrict, shipped_cards
 from elitetracker.pipeline import (
-    NORMALIZED_DIR, box_gap_table, load_matches, load_slices, market_values, playoff_played, prediction_shifts, red_table,
+    NORMALIZED_DIR, box_gap_table, europe_events, load_matches, load_slices, market_values, playoff_played, prediction_shifts, red_table,
     seed_ratings, shot_count_table, shot_table, threat_table,
 )
 from elitetracker.normalize.matches import on_pitch
@@ -446,7 +446,7 @@ def market_comparison(score_from: int) -> int:
     elo, shipped = shipped_cards(slices, seeds, score_from_season=score_from, shots=shot_table(),
                                  values=market_values(), league="eliteserien", stakes=prediction_shifts(),
                                  playoffs=playoff_played(), reds=red_table(), threat=threat_table(),
-                                 counts=shot_count_table(), box_gaps=box_gap_table())
+                                 counts=shot_count_table(), box_gaps=box_gap_table(), europe=europe_events())
     matches = [m for s in slices for m in s.matches
                if s.league == "eliteserien" and int(m.date[:4]) >= score_from]
     prices = benchmark.load_prices()
@@ -548,7 +548,7 @@ def cmd_norsk_tipping(args: argparse.Namespace) -> int:
     _, replayed = shipped_cards(slices, seeds, score_from_season=args.score_from, shots=shot_table(),
                                 values=market_values(), stakes=prediction_shifts(), playoffs=playoff_played(),
                                 reds=red_table(), threat=threat_table(),
-                                 counts=shot_count_table(), box_gaps=box_gap_table())
+                                 counts=shot_count_table(), box_gaps=box_gap_table(), europe=europe_events())
     locked = json.loads(LOCKED_ODDS_PATH.read_text(encoding="utf-8")) if LOCKED_ODDS_PATH.exists() else {}
     fair = {mid: benchmark.devig(price, "power") for mid, price in prices.items()}
     for league in ("eliteserien", "obosligaen"):
@@ -720,7 +720,7 @@ def bookmaker_comparison(root=NORMALIZED_DIR) -> dict | None:
     _, shipped = shipped_cards(slices, seeds, score_from_season=BETTING_FROM, shots=shots, values=market_values(root),
                                stakes=prediction_shifts(root), playoffs=playoff_played(root), reds=red_table(root),
                                threat=threat_table(root),
-                                 counts=shot_count_table(root), box_gaps=box_gap_table(root))
+                                 counts=shot_count_table(root), box_gaps=box_gap_table(root), europe=europe_events(root))
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     es = [m for s in slices for m in s.matches if s.league == "eliteserien" and int(m.date[:4]) >= BETTING_FROM]
     prices = benchmark.load_prices()
@@ -785,7 +785,7 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
                                  scorelines=scorelines, scoreline_ids=scoreline_ids, stakes=prediction_shifts(root),
                                  playoffs=playoff_played(root), reds=red_table(root),
                                  threat=threat_table(root),
-                                 counts=shot_count_table(root), box_gaps=box_gap_table(root))
+                                 counts=shot_count_table(root), box_gaps=box_gap_table(root), europe=europe_events(root))
     dates = {m.match_id: m.date for s in slices for m in s.matches}
     league = {m.match_id: s.league for s in slices for m in s.matches}
     xg_ids = {mid for mid in shipped.losses if mid in shots}

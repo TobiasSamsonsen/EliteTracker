@@ -45,7 +45,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
-from elitetracker.sources import nifs, pitchapi
+from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
     SQUADS_PATH, fetch_match_payload, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
@@ -561,6 +561,24 @@ def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_seas
     ):
         if count := _europe_step(data_dir, step):
             print(f"Europe: {count} {what}")
+    refresh_ratings(root, now, only=tuple(europe_results.UEFA), fotmob=fotmob)
+
+
+def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None = None, fotmob: bool = True) -> None:
+    """The results behind the ratings of Europe's clubs, and those ratings where there is something new (`sources/europe_results.py`);
+    never raises. UEFA's competitions with the results, since the Norwegian clubs' matches there move their ratings; the leagues'
+    pages (`only` None) last in a run."""
+    data_dir = root.parent
+    try:
+        gained = europe_results.update_results(data_dir / europe_results.RESULTS_PATH.name, now=now, only=only) if fotmob else 0
+        if gained:
+            print(f"Europe's results: {gained} new")
+        if gained or europe_results.ratings_due(data_dir, now):
+            slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
+            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], now=now)
+            print(f"Europe's ratings worked out again, {added} match(es) of ours added")
+    except Exception as exc:                            # noqa: BLE001 - the next run asks again
+        print(f"::warning::Europe's ratings: skipped: {exc!r}")
 
 
 def _in_ci() -> bool:
@@ -767,6 +785,7 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
                 print(f"Europe: {crests} crest(s) recorded")
         except Exception as exc:                        # noqa: BLE001 - a crest never fails the run
             print(f"::warning::Europe: crests skipped: {exc!r}")
+    refresh_ratings(root, now)
     return 0
 
 

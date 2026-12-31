@@ -14,6 +14,7 @@ import functools
 import hashlib
 import json
 import re
+from collections import deque
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -23,12 +24,13 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from elitetracker.model.attack_defence import ADConfig, AttackDefence, KEEPING_LEAGUE_ROWS, OUTCOME_BLEND, man_advantage
-from elitetracker.model.career import SeasonSlice, TeamCareer, build_careers, replay, team_ids
+from elitetracker.model.career import SeasonSlice, TeamCareer, build_careers, europe_points, replay, team_ids
 from elitetracker.model.elo import (
     MODEL_VERSION, EloConfig, effective_home_advantage, era_config, expected_score, model_xg, xg_score_part,
 )
 from elitetracker.model.initial_ratings import SeedingConfig, TeamRating, initial_ratings, rating_for_unseeded_team
 from elitetracker.model import box_share
+from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.pricing import SURFACE_LEAGUE, elo_odds, match_odds
 from elitetracker.model.probabilities import MatchProbabilities, match_probabilities
 from elitetracker.model.ratings import build_rating_table
@@ -38,6 +40,7 @@ from elitetracker.model.table import table_from_matches
 from elitetracker.normalize.matches import Match, on_pitch
 from elitetracker.normalize.standings import load_standings
 from elitetracker.normalize.surfaces import SURFACE_EDGE, is_grass, surface_edge
+from elitetracker.sources import europe_results
 from elitetracker.sources.fotmob import (
     BOX_TOUCHES_PATH, RED_CARDS_PATH, REFEREES_PATH, SQUADS_PATH, XG_PATH, load_red_cards, load_referees, load_xg,
 )
@@ -318,6 +321,7 @@ def build_all_careers(
     return build_careers(
         load_slices(root), seed_ratings(root, seeding=seeding),
         config=elo_config, shots=shot_table(root), values=market_values(root), playoffs=playoff_played(root),
+        europe=europe_events(root),
     )
 
 
@@ -430,6 +434,12 @@ def box_gap_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
     gaps: dict[str, float] = {}
     box_share.replay(_eliteserien_played(root), touches_table(root), gaps)
     return gaps
+
+
+@functools.cache
+def europe_events(root: Path = NORMALIZED_DIR) -> list[EuropeanEvent]:
+    """The clubs' matches in UEFA's competitions (`data/europe_ratings.json`), which move their ratings (v10.0)."""
+    return europe_results.events(Path(root).parent / europe_results.RATINGS_PATH.name)
 
 
 @functools.cache
@@ -575,7 +585,8 @@ def prior_attack_defence(root: Path, season: int) -> AttackDefence:
     """
     slices = load_slices(root)
     return AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                     reds=red_table(root), threat=threat_table(root), counts=shot_count_table(root)).replay(
+                                     reds=red_table(root), threat=threat_table(root), counts=shot_count_table(root),
+                                     europe=europe_events(root)).replay(
         [match for slice_ in slices if slice_.season < season for match in slice_.matches]
     )
 
@@ -587,10 +598,11 @@ def season_end_rates(root: Path) -> dict[tuple[str, int], list[tuple[float, floa
     `defence`). Every season is replayed once, in order."""
     slices = load_slices(root)
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shot_table(root), values=market_values(root),
-                                   reds=red_table(root), threat=threat_table(root), counts=shot_count_table(root))
+                                   reds=red_table(root), threat=threat_table(root), counts=shot_count_table(root),
+                                   europe=europe_events(root))
     rates: dict[tuple[str, int], list[tuple[float, float]]] = {}
     for season in available_seasons(root):
-        ad.replay([match for slice_ in slices if slice_.season == season for match in slice_.matches])
+        ad.replay([match for slice_ in slices if slice_.season == season for match in slice_.matches]).through(f"{season}-12-31")
         for slug in LEAGUE_SPECS:
             clubs = sorted(team for (year, team), league in ad.divisions.items()
                            if year == season and league == slug and team in ad.attack)
@@ -654,7 +666,7 @@ def reload_inputs() -> None:
     for loader in (load_slices, shot_table, threat_table, shot_count_table, raw_shot_table, referee_table, stakes_table, market_values,
                    prior_attack_defence, season_end_rates, first_xg_seasons, match_performance,
                    lineup_history, lineup_table, prediction_shifts, _lineup_model, touches_table, box_gap_table,
-                   _box_before):
+                   _box_before, europe_events):
         loader.cache_clear()
 
 
@@ -761,6 +773,11 @@ def inputs_digest(root: Path = NORMALIZED_DIR, season: int | None = None, asof: 
         for match_id, touches in sorted(touches_table(root).items())
         if (match_id in shot_dates if scoped else True) and (asof is None or shot_dates.get(match_id, "") <= asof)
     ]
+    # The clubs' matches in Europe (v10.0): those of the season's year and before, to `asof`.
+    records += [
+        _record_json({"europe": asdict(event)}) for event in europe_events(root)
+        if (season is None or int(event.day[:4]) <= season) and (asof is None or event.day <= asof)
+    ]
     # The red cards (elo-v19.0) the same way: one can land, or be corrected, on its own.
     records += [
         _record_json({"match_id": match_id, "reds": reds})
@@ -851,6 +868,7 @@ def build_history_snapshot(
         league=slug,
         stakes_lines=stakes_lines(slug, season, matches, root),
         box_gaps=functools.partial(fixture_box_gaps, slug, season, root=root),
+        europe=europe_events(root),
     )
 
 
@@ -901,13 +919,17 @@ def build_report(
     shots = shot_table(root)
     # The play-off matches played by then move the ratings too (elo-v18.0), so a
     # finished one reprices the matches after it; the goals model leaves them out.
+    # So do those in Europe (v10.0), in both models.
+    through = asof or f"{season}-12-31"
+    europe = [event for event in europe_events(root) if event.day[:4] == str(season) and event.day <= through]
     ratings = build_rating_table(seeds, all_matches + playoff_played(root, asof).get(season, []),
-                                 config=elo_config, shots=shots)
+                                 config=elo_config, shots=shots, europe=europe)
     prior = prior_attack_defence(root, season)
     start = prior.copy()
     start.start_season(season)
     ad = prior.copy().replay(all_matches)
     ad.start_season(season)
+    ad.through(through)
     share = share if share is not None else {}
     surface = slug == SURFACE_LEAGUE
     lines = stakes_lines(slug, season, matches, root)
@@ -1045,7 +1067,7 @@ def build_report(
         "results": _results_payload(matches, shots=shots, xg_forms=_xg_forms(matches, shots, root),
                                     refs=referee_table(root), raw_shots=raw_shot_table(root),
                                     match_extras=match_extras_table(root), match_events=match_events_table(root)),
-        "rerate": rerate_payload(slug, matches, seeds, shots, start, era),
+        "rerate": rerate_payload(slug, matches, seeds, shots, start, era, europe),
         "high_stakes": high_stakes,
         **({"relegation_playoff": tie} if (tie := _relegation_playoff_payload(
             projection, by_league, _settled_outcome(season, root, by_league) is not None,
@@ -1069,7 +1091,7 @@ def build_report(
             build_history(matches, all_matches, seeds, prior=prior, elo_config=elo_config,
                           config=history, shots=shots, league=slug, stakes_lines=lines,
                           box_gaps=functools.partial(fixture_box_gaps, slug, season, root=root),
-                          cache=history_cache),
+                          europe=europe, cache=history_cache),
             {row.team_id: row.team for row in live_table},
         ),
     }
@@ -2035,7 +2057,7 @@ def _fixtures_payload(
 
 def rerate_payload(
     slug: str, matches: list[Match], seeds: dict[str, TeamRating], shots: dict[str, tuple[float, ...]],
-    start: AttackDefence, era: EloConfig,
+    start: AttackDefence, era: EloConfig, europe: list[EuropeanEvent] = (),
 ) -> dict[str, Any]:
     """What the browser needs to replay one division's season with a result
     changed (the what-if page re-rates the clubs): the settings of both
@@ -2043,7 +2065,9 @@ def rerate_payload(
     goals model after its offseason pull, Elo from `seeds`) and the played
     matches in kickoff order with their xG. `public/season-sim.js` replays
     them exactly as `career.replay` and `AttackDefence.observe` do, and a
-    golden file holds the two to each other (`tests/test_rerate.py`).
+    golden file holds the two to each other (`tests/test_rerate.py`). A match in
+    Europe (`europe`, the season's) is a row of its own among them: null, the
+    club and what it adds to its Elo, attack and defence.
 
     The keeping windows are the last matches' (goals let in, xG on target
     faced). A club whose reference division is another one (just promoted or
@@ -2070,7 +2094,15 @@ def rerate_payload(
     # The goals model's own shot signal (penalty-weighted xG with xT blended in,
     # elo-v20.0) rides along: it never depends on the score, so a what-if keeps it.
     signals = start.copy()
+    abroad = deque(event for event in europe if event.team_id in state)
+
+    def count_abroad(before: str | None) -> None:
+        while abroad and (before is None or abroad[0].day < before):
+            event = abroad.popleft()
+            played.append([None, event.team_id, *(round(v, 8) for v in (europe_points(event, era), *start.abroad_step(event)))])
+
     for match in sorted((m for m in matches if m.played), key=Match.sort_key):
+        count_abroad(match.date)
         shot = shots.get(match.match_id) or ()
         signal = signals.shot_signal(match)
         signals._count_threat(match)
@@ -2081,6 +2113,7 @@ def rerate_payload(
             shot[2] if len(shot) >= 4 else None, shot[3] if len(shot) >= 4 else None,
             round(signal[0], 6) if signal else None, round(signal[1], 6) if signal else None,
         ])
+    count_abroad(None)
     return {
         "league": slug,
         "elo": {
@@ -2494,6 +2527,12 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
     return {"season": season, "league": "eliteserien", "players": players_list}
 
 
+def eliteserien_ratings(careers: dict[str, TeamCareer], root: Path = NORMALIZED_DIR) -> dict[str, tuple[str, float]]:
+    """This season's clubs in Eliteserien, id -> (name, the rating the site shows): what places Europe's clubs beside them."""
+    matches = load_matches(_matches_path("eliteserien", current_season(root), root))
+    return {team: (careers[team].team, careers[team].current_rating) for m in matches for team in team_ids(m) if team in careers}
+
+
 def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_DIR) -> dict[str, Any]:
     """Rating history per club, one point per match.
 
@@ -2658,10 +2697,11 @@ def match_performance(root: Path = NORMALIZED_DIR) -> dict[str, MatchPerformance
         threat=threat_table(root),
         counts=shot_count_table(root),
         box_gaps=box_gap_table(root),
+        europe=europe_events(root),
     )
     # Each match's rating change, Elo's own expectation and the config it was rated with.
     rated: dict[str, tuple[float, float, EloConfig]] = {}
-    for season, _, ratings, matches in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs):
+    for season, _, ratings, matches in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs, europe=europe_events(root)):
         config = era_config(season, EloConfig())
         for match, (home_before, away_before) in matches:
             if match.match_id not in shipped.predictions:

@@ -69,7 +69,7 @@ def cost_abroad(args):
     return float(l[(s >= 2018) & (s < 2023)].mean())
 
 
-def descend(pool, now, grid, price, wrap=lambda c: c, sweeps=4):
+def descend(pool, now, grid, price, wrap=lambda c: c, sweeps=4, save=lambda c: None):
     """Each sweep: every constant alone, then the best one, the best two, ... together."""
     first, best = dict(now), next(pool.map(price, [wrap(now)]))
     print("from", round(best, 5), flush=True)
@@ -87,16 +87,23 @@ def descend(pool, now, grid, price, wrap=lambda c: c, sweeps=4):
         i = int(np.argmin(got))
         best, now = got[i], tries[i]
         print("sweep", sweep + 1, round(best, 5), {k: v for k, v in now.items() if v != first[k]}, flush=True)
+        save(now)
     return now
 
 
 def second(folder, workers=13):
     start(folder)
+    held = OUT.with_name("europe_home_2.json")                      # what an earlier run got to; it goes on from there
+    got = json.loads(held.read_text()) if held.exists() else {}
+    keep = lambda **k: (got.update(k), held.write_text(json.dumps(got, indent=1)))
+    old = {k: S["st"].EURO[k] for k in EUROPE}
     with ProcessPoolExecutor(int(workers), initializer=start, initargs=(folder,)) as pool:
-        home = descend(pool, json.loads(OUT.read_text()), GRID_2, cost)
-        old = {k: S["st"].EURO[k] for k in EUROPE}
-        euro = descend(pool, old, EUROPE, cost_abroad, lambda c: (home, c))
-    OUT.with_name("europe_home_2.json").write_text(json.dumps(dict(home=home, euro=euro), indent=1))
+        if "euro" not in got:
+            keep(home=descend(pool, got.get("home") or json.loads(OUT.read_text()), GRID_2, cost, save=lambda c: keep(home=c)))
+        home = got["home"]
+        if not got.get("done"):
+            keep(euro=descend(pool, got.get("euro", old), EUROPE, cost_abroad, lambda c: (home, c), save=lambda c: keep(euro=c)), done=True)
+        euro = got["euro"]
     before = {k: S["st"].HOME[k] for k in GRID}
     a, b = told(before), told(home)
     for lab, k in (("chosen on", (a[1] >= 2018) & (a[1] < 2023)), ("2023/24 on", a[1] >= 2023)):

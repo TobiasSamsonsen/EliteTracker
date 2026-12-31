@@ -54,7 +54,7 @@ from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
-from elitetracker.europe_view import COMPS, competition_payload, europe_payload, match_payloads, with_places
+from elitetracker.europe_view import COMPS, competition_payload, europe_payload, match_payloads, ratings_payload, with_places
 from elitetracker.pages import build_pages
 from elitetracker.tool_figures import add_tool_figures
 from elitetracker.sources.europe import EUROPE_PATH
@@ -66,6 +66,7 @@ from elitetracker.pipeline import (
     build_history_snapshot,
     build_report,
     careers_payload,
+    eliteserien_ratings,
     h2h_payload,
     lineups_payload,
     match_extras_payload,
@@ -528,6 +529,8 @@ def build_site(
     europe = europe_payload(root.parent / EUROPE_PATH.name)
     if europe is not None:
         write_payload(out_dir / "europe.json", with_places(europe, competitions), root)
+    if (rated := ratings_payload(root.parent, eliteserien_ratings(careers, root))) is not None:
+        write_payload(out_dir / "europe-ratings.json", rated, root)
     for page in competitions:
         write_payload(out_dir / f"europe-{page['comp']}.json", page, root)
         for match_id, match in match_payloads(page, root.parent).items():

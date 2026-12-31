@@ -48,12 +48,14 @@ Coles' low-score correction.  The grid's own win/draw/loss odds are blended
 
 from __future__ import annotations
 
+import bisect
 import math
 from collections import deque
 from dataclasses import dataclass, field
 
 from elitetracker.model.career import SeasonSlice, team_ids
 from elitetracker.model.elo import model_xg
+from elitetracker.model.europe_rating import EUROPE_SHARE, EuropeanEvent
 from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN, MatchProbabilities
 from elitetracker.normalize.matches import Match, on_pitch
 
@@ -316,13 +318,17 @@ class AttackDefence:
     _keeping: dict[str, deque] = field(default_factory=dict)
     _keeping_league: dict[str, deque] = field(default_factory=dict)
     _keeping_division: dict[str, str] = field(default_factory=dict)
+    # The clubs' matches in UEFA's competitions, oldest first (v10.0), and how many have been counted.
+    europe: list[EuropeanEvent] = field(default_factory=list)
+    _abroad: int = 0
 
     @classmethod
     def from_slices(cls, slices: list[SeasonSlice], config: ADConfig | None = None, shots=None,
-                    values=None, reds=None, threat=None, counts=None) -> "AttackDefence":
+                    values=None, reds=None, threat=None, counts=None, europe=None) -> "AttackDefence":
         divisions = {(s.season, t): s.league for s in slices for m in s.matches for t in team_ids(m)}
         return cls(config=config or ADConfig(), divisions=divisions, shots=dict(shots or {}),
-                   values=dict(values or {}), reds=dict(reds or {}), threat=dict(threat or {}), counts=dict(counts or {}))
+                   values=dict(values or {}), reds=dict(reds or {}), threat=dict(threat or {}), counts=dict(counts or {}),
+                   europe=sorted(europe or (), key=lambda event: event.day))
 
     def replay(self, matches: list[Match]) -> "AttackDefence":
         """Apply every played match in kickoff order; returns self."""
@@ -342,6 +348,7 @@ class AttackDefence:
             _keeping={t: deque(rows, maxlen=rows.maxlen) for t, rows in self._keeping.items()},
             _keeping_league={lg: deque(rows, maxlen=rows.maxlen) for lg, rows in self._keeping_league.items()},
             _keeping_division=dict(self._keeping_division),
+            europe=self.europe, _abroad=self._abroad,
         )
 
     def rates_against_average(self, team_id: str, league: str, season: int) -> tuple[float, float]:
@@ -374,6 +381,10 @@ class AttackDefence:
                 active.setdefault(league, []).append(team)
         prev_season = self.season
         first = prev_season is None
+        before = bisect.bisect_left(self.europe, f"{season}-01-01", key=lambda event: event.day)
+        if first:
+            self._abroad = before                    # nothing before the first season is rated
+        self._count_abroad(before)
         self.season = season
         self._played = {}
 
@@ -447,6 +458,31 @@ class AttackDefence:
         """Apply the offseason pull and place newcomers, once, for `season`."""
         if season != self.season:
             self._start_season(season)
+
+    def through(self, day: str) -> "AttackDefence":
+        """Count the matches in Europe to the end of that day (`observe` counts those before each league match)."""
+        self.start_season(int(day[:4]))
+        self._count_abroad(bisect.bisect_right(self.europe, day, key=lambda event: event.day))
+        return self
+
+    def _count_abroad(self, upto: int) -> None:
+        for event in self.europe[self._abroad:upto]:
+            if event.team_id in self.attack:
+                attack, defence = self.abroad_step(event)
+                self.attack[event.team_id] += attack
+                self.defence[event.team_id] += defence
+        self._abroad = max(self._abroad, upto)
+
+    def abroad_step(self, event: EuropeanEvent) -> tuple[float, float]:
+        """What one match in Europe adds to the club's attack and defence: EUROPE_SHARE of a league match's step for
+        the goals and chances beyond those expected against that opponent. No early-season boost."""
+        cfg, share = self.config, EUROPE_SHARE
+        seen, step = event.goals, cfg.k
+        if event.xg and cfg.alpha:
+            seen = tuple((1 - cfg.alpha) * goals + cfg.alpha * xg for goals, xg in zip(event.goals, event.xg))
+            step = cfg.k_shots or cfg.k
+        scored, conceded = (max(-cfg.cap, min(cfg.cap, a - b)) for a, b in zip(seen, event.expected))
+        return share * step * scored, -share * step * conceded
 
     def _ensure(self, on: str, *teams: str) -> None:
         self.start_season(int(on[:4]))
@@ -570,6 +606,8 @@ class AttackDefence:
         if match is None:
             return
         home, away = team_ids(match)
+        self.start_season(int(match.date[:4]))
+        self._count_abroad(bisect.bisect_left(self.europe, match.date, key=lambda event: event.day))
         lam, mu = self._learning_rates(home, away, match.date)
         obs_home, obs_away, k = self.observed(match)
         cfg = self.config

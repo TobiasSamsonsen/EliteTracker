@@ -216,10 +216,16 @@ def own_xg(data_dir: Path) -> dict[tuple[str, str], tuple[float, float]]:
             shots = (page.get("extras") or {}).get("shots")
             if not shots:
                 continue
-            totals = [round(sum(float(s[4] or 0) for s in shots if s[1] == side), 3) for side in (1, 0)]
+            totals = [round(sum(float(s[4] or 0) for s in shots if s[1] == side), 3) for side in (0, 1)]          # 0: the home side
             for club, at_home in ours:
                 out[utc[:10], club] = tuple(totals if at_home else totals[::-1])
     return out
+
+
+def ratings_due(data_dir: Path, now: datetime) -> bool:
+    """A Norwegian club's match in Europe has its xG by now, and its row here has not."""
+    recent, own = (now - XG_WITHIN).date().isoformat(), own_xg(data_dir)
+    return any(len(r) == 8 and r[0] >= recent and (r[0], r[1]) in own for r in _read(data_dir / RATINGS_PATH.name).get("matches", []))
 
 
 def update_ratings(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], *, now: datetime) -> int:
@@ -251,9 +257,9 @@ def update_ratings(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: di
                 fresh += 1
             elif len(held) == 8 and seen and r.day >= recent:
                 rows[r.day, club] = held + [round(v, 3) for v in seen]
-    leagues = {n: v[0] for n, v in (history["countries"] | live["countries"]).items()}
+    leagues = {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"}
     last = max(r.day for r in results)
-    data = {"asof": last, "countries": {n: leagues[n] for n in sorted({country[c] for c in strength})},
+    data = {"asof": last, "countries": {n: leagues.get(n) for n in sorted({country[c] for c in strength})},
             "clubs": {c: [names.get(c, c), country[c], round(s, DECIMALS)] for c, s in sorted(strength.items(), key=lambda t: -t[1])},
             "matches": [rows[k] for k in sorted(rows)]}
     if data != before:

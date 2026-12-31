@@ -14,10 +14,11 @@ and up to 38 -- away from the model's own.)
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, Iterable
 
 from elitetracker.model.career import SeasonSlice, replay
 from elitetracker.model.elo import EloConfig
+from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.normalize.matches import Match
 
@@ -39,6 +40,7 @@ def build_rating_table(
     config_for: Callable[[str, int], EloConfig] | None = None,
     league: str = "",
     before: dict[str, tuple[float, float]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
 ) -> dict[str, float]:
     """Seed from the start of the season, then apply every played match in order.
 
@@ -48,6 +50,7 @@ def build_rating_table(
 
     `before`, when given, is filled with each played match's pre-match
     (home, away) ratings by match_id -- the same replay, not a second one.
+    `europe`: the clubs' matches in Europe to count, those of the season's year.
     """
     _assert_ids(matches)
     ratings = {team_id: seed.rating for team_id, seed in seeds.items()}
@@ -57,7 +60,7 @@ def build_rating_table(
     # `league` labels the whole slice: the shipped era rule keys off the season
     # alone, so one label is enough for both divisions.
     slices = [SeasonSlice(league, league, season, matches)]
-    for _, _, ratings, applied in replay(slices, ratings, config, shots=shots, config_for=config_for):
+    for _, _, ratings, applied in replay(slices, ratings, config, shots=shots, config_for=config_for, europe=europe):
         for match, pair in applied:
             if before is not None:
                 before[match.match_id] = pair
