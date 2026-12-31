@@ -72,6 +72,9 @@ def line(label: str, model: dict, book: dict, **which) -> None:
         return
     a, b = losses(model, ids), losses(book, ids)
     d = a["log"] - b["log"]
+    if np.abs(d).max() < 1e-9:
+        print(f"{label:<46} n {len(ids):<5} the same odds")
+        return
     lo, hi = interval(d, ids)
     print(f"{label:<46} n {len(ids):<5} {a['log'].mean():.4f} v {b['log'].mean():.4f}  {d.mean():+.4f} "
           f"[{lo:+.4f}, {hi:+.4f}] t {t(d):+.2f}  Brier t {t(a['brier'] - b['brier']):+.2f} RPS t {t(a['rps'] - b['rps']):+.2f}  "
@@ -122,6 +125,14 @@ def main() -> None:
     es, ob = {"league": "eliteserien"}, {"league": "obosligaen"}
     print("== PRIMARY")
     line("full v close, Eliteserien 2021-26", full, close, **es, first=2021)
+    ids = pick(full, close, **es, first=2021)
+    base = {}
+    for season in range(2021, 2027):  # the shares of home wins, draws and away wins in the seasons before
+        past = [OUTCOME[i] for i in OUTCOME if MATCHES[i][1] == "eliteserien" and MATCHES[i][2] < season]
+        base |= {i: [past.count(k) / len(past) for k in range(3)] for i in ids if MATCHES[i][2] == season}
+    score = {n: losses(x, ids)["log"].mean() for n, x in (("base", base), ("close", close), ("full", full), ("average", arm("average")))}
+    print(f"the same odds for every match {score['base']:.4f}; of what the close gains on that, full gets "
+          f"{(score['base'] - score['full']) / (score['base'] - score['close']):.0%}, average {(score['base'] - score['average']) / (score['base'] - score['close']):.0%}")
     print("== the same matches, other arms")
     for name in ("full-early", "core", "full-lag1", "hindsight", "shipped"):
         line(f"{name} v close, 2021-26", arm(name), close, **es, first=2021)
@@ -133,6 +144,11 @@ def main() -> None:
     print("== the margin taken out otherwise")
     for method in ("proportional", "shin"):
         line(f"full v close ({method}), 2021-26", full, fair(CLOSE, method), **es, first=2021)
+    print("== other ways to fit on the past (tried after the primary result was known)")
+    for name in ("strict", "es", "late", "average"):
+        line(f"{name} v close, 2021-26", arm(name), close, **es, first=2021)
+    for league, which in (("Eliteserien", es), ("OBOS-ligaen", ob)):
+        line(f"average v Norsk Tipping, {league}", arm("average"), nt, **which, first=2023)
     print("== Norsk Tipping, 2023-26")
     for league, which in (("Eliteserien", es), ("OBOS-ligaen", ob)):
         for name in ("full", "full-early", "core", "full-lag1", "shipped"):
@@ -149,9 +165,15 @@ def main() -> None:
     mixes("close + core, 2021-26", arm("core"), close, "eliteserien", 2018, 2021)
     mixes("Norsk Tipping + full, Eliteserien 2024-26", full, nt, "eliteserien", 2023, 2024)
     mixes("Norsk Tipping + full, OBOS-ligaen 2024-26", full, nt, "obosligaen", 2023, 2024)
+    mixes("close + average, 2022-26", arm("average"), close, "eliteserien", 2021, 2022)
+    for name in ("full", "average", "shipped"):  # with hindsight, for the size only
+        ids = pick(arm(name), close, **es, first=2021)
+        score = {w / 20: losses(mix(arm(name), close, w / 20), ids)["log"].mean() for w in range(21)}
+        best = min(score, key=score.get)
+        print(f"best weight on {name} beside the close, seen afterwards: {best:.2f}, worth {score[best] - score[0]:+.5f}")
     print("== one unit on the best edge")
     for edge in (0.03, 0.06):
-        for name in ("full", "shipped"):
+        for name in ("full", "average", "shipped"):
             bets(f"{name}, {edge:.0%}+, closing prices 2021-26", arm(name), CLOSE, edge, **es, first=2021)
             bets(f"{name}, {edge:.0%}+, Norsk Tipping Eliteserien", arm(name), NT, edge, **es, first=2023)
             bets(f"{name}, {edge:.0%}+, Norsk Tipping OBOS-ligaen", arm(name), NT, edge, **ob, first=2023)
@@ -161,6 +183,10 @@ def main() -> None:
         line("published v close, Eliteserien", published, close, **es, first=2026)
         line("published v Norsk Tipping, Eliteserien", published, nt, **es, first=2026)
         line("published v Norsk Tipping, OBOS-ligaen", published, nt, **ob, first=2026)
+        a, b = losses(published, sorted(published)), losses(nt, sorted(published))
+        d, ids = a["log"] - b["log"], sorted(published)
+        lo, hi = interval(d, ids)
+        print(f"{'published v Norsk Tipping, both divisions':<46} n {len(d):<5} {d.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] t {t(d):+.2f}")
         same = {i: arm("shipped")[i] for i in published}
         line("today's v9.1 v close, the same matches", same, close, **es, first=2026)
         line("today's v9.1 v Norsk Tipping, same, OBOS", same, nt, **ob, first=2026)

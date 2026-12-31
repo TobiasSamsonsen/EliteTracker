@@ -1170,7 +1170,7 @@ changed, and the fair chances are within 2 points of the closing line on average
       of 15 % or more, and it falls every year (2023 is more than half of it). On all 955 matches, the last 64 of 2026
       included, the shipped rule has 357 bets at +16.1 % flat. The rule was picked on these seasons and the model's
       constants are fitted on them, so 2027's logged odds stay the real test. No rule changed. The past-only refits
-      beside the shipped model were not run.
+      beside the shipped model were not run (they were on 31 December 2026: +0.013 behind, "The bookmakers, without leakage").
 - [x] 3. OBOS-ligaen 2023-2026 (30 December 2026, `obos_market.py`): 959 of 960 matches priced, margin 8.8 %, now in the same file
       (955 -> 1,914). **Accuracy, v9.1 replayed:** log loss 0.9926 against Norsk Tipping's 0.9851 (+0.0074, t +1.49), RPS +0.0027
       (t +1.65). By season +0.0163 / +0.0032 / +0.0152 / -0.0050 (2023-2026, t between -0.5 and +1.8). Eliteserien on the same
@@ -6308,6 +6308,48 @@ Conference League 0.8665 -> 0.8637 (108 each).
 **What moved:** Viking's top 24 57.6 -> 47.4 %, Bodø/Glimt's 44.0 -> 38.1 %, Brann's last 16 39.9 -> 36.1 %, Lillestrøm's top 24 0.4 -> 0.3 %.
 Bodø/Glimt - Atlético Madrid 45.7 / 24.9 / 29.3 -> 39.2 / 26.5 / 34.3 %. The entertainment ratings stay close to what they were
 (correlation 0.90, 0.84 and 0.95 in the three competitions).
+
+## The bookmakers, without leakage (2026-12-31) - measurement only, no version
+
+**Behind, by about 0.011 to 0.013 log loss.** The owner asked for a proper test with no leakage. Every comparison before this one replays
+constants over the seasons they were fitted on; two terms (stakes v8.1, starting XIs v9.0) were even fitted to the close. Here every constant of
+v9.1 is refitted before each season on results of earlier seasons only. Protocol `experiments/improvements/market_oos.md`, committed before any number
+(4c27bee), code and the hashes of the odds before scoring (85e16b4). Scripts `market_oos.py`, `market_oos_published.py`, `market_oos_score.py`.
+
+Log loss against the closing odds (power), Eliteserien 2021-2026, n 1,440, 95 % range over match days:
+
+| | log loss | against the close (0.9639) | |
+|---|---|---|---|
+| **rebuilt each winter from the past (the test)** | 0.9764 | **+0.0126 [+0.0038, +0.0210], t +2.8** | behind |
+| the same without line-ups | 0.9765 | +0.0126 [+0.0039, +0.0210] | behind |
+| Elo, goals model and xG only | 0.9831 | +0.0192 [+0.0102, +0.0283] | behind |
+| v9.1 as it is (seen these seasons) | 0.9615 | -0.0023 [-0.0100, +0.0051] | flattered |
+| the test's own fit, let loose on the test seasons | 0.9558 | -0.0081 [-0.0162, -0.0001] | flattered |
+
+- **Hindsight is worth more than the gap.** The same engine and fit go from "ahead at t -2.0" to "behind at t +2.8" when the test seasons are taken away:
+  0.021. v9.1 is 0.0149 better than the honest rebuild; how much of that is hindsight and how much its more careful constants cannot be split on old matches.
+- Behind in all nine seasons 2018-2026 (+0.005 to +0.038; 2018-2026 together +0.0143, t +4.0). It still gets 86 % of what the close gains on the same odds for every match (1.0541).
+- **Norsk Tipping 2023-2026:** Eliteserien +0.0132 [+0.0025, +0.0238] (n 955; v9.1 replayed +0.0005), OBOS-ligaen +0.0176 [+0.0064, +0.0285] (n 959; +0.0074).
+  Norsk Tipping and the close are level with each other (+0.0002).
+- **It adds nothing to the bookmaker.** The weight on the model beside the close, picked on earlier test seasons, is 0 every season, and 0 beside Norsk Tipping in both
+  divisions. The 0.45 and 0.20 found before were hindsight.
+- **No betting profit shown.** Edge 3 % or more, flat: closing prices +1.8 % [-8, +12] (v9.1 replayed +14.1 %), Norsk Tipping Eliteserien +2.1 % [-10, +15] (+12.8 %),
+  OBOS-ligaen -12.6 % [-24, -1]. The 6 % rule at Norsk Tipping: +1.8 % [-13, +17] (replayed +16.1 %).
+- **As committed at the time** (each match since 9 August 2026 priced by the code and data on main at its kick-off, 69 commits; the 24 the site logged itself agree within 0.005):
+  Eliteserien +0.0271 on the close [-0.0001, +0.0556] (n 113), OBOS-ligaen -0.0141 on Norsk Tipping [-0.0545, +0.0215] (n 111); both on Norsk Tipping +0.0063 [-0.0153, +0.0285]. Too few to settle anything.
+- **Not the fitting's fault** (tried afterwards, all blind to the season they price): a term must earn 4 instead of 1 +0.0199, Eliteserien alone +0.0159, recent seasons
+  weighted up +0.0135, the mean of all eight fits +0.0108 [+0.0021, +0.0193]. Squad values of the season before instead of two before: +0.0129.
+- **The proof of no leakage:** on 54 random days everything from that day on was replaced by noise: 0 of 235,014 odds up to the day moved. Two planted leaks were caught. At v9.1's settings the
+  engine is the shipped model to 5e-16.
+- **What past seasons asked for:** xG in the goals model only from 2023, xT from 2025, line-ups from 2026. The offseason pull on Elo, the keeper, red cards, penalties at 1.5 and the 1.10 spread were never picked.
+- **Limits.** The list of terms comes from work on all these seasons (at most the 0.007 between the test and the plain model). xG and xT are the providers' numbers of today. The surface table and the
+  European places were not scrambled. One season (480 matches) has a standard error of about 0.008, so 2027 alone will not settle a gap of 0.012.
+- **Found on the way.** (1) `benchmark` scores Vålerenga - Kristiansund 2025 as the awarded 3-0; odds are settled on the 3-3 played, as here. (2) The line-up replay learns match by match, so a sold
+  regular's rating from the same day can reach his old club's odds: 80 matches, at most 0.0016, history only. (3) `harness.py` lacks the play-offs in the Elo replay (v6.0) and fails its own identity check (0.03), so tests run
+  on it since then compared with a slightly different model. None fixed here.
+
+**Rule from now on:** a claim about a bookmaker comes from `market_oos.py` or from odds logged before kick-off, never from a replay of the shipped constants.
+
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

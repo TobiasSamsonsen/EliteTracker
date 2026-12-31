@@ -46,3 +46,10 @@ were even fitted to the closing odds they are then compared with: the table stak
 
 The list of candidate terms itself comes from work on all these seasons; core bounds that. xG and xT are the providers' numbers of today.
 A difference under about 0.008 cannot be seen in 1,440 matches.
+
+## Outcome (added after the scoring)
+
+Behind: +0.0126 [+0.0038, +0.0210]. Numbers and what follows from them: PROJECT_STATUS.md, "The bookmakers, without leakage". Kept to the protocol, with
+two additions: the closing odds of the last 64 matches of 2026 were fetched before scoring, and the other ways to fit (`strict`, `es`, `late`, `average`) were tried after the primary
+result was known. In order: `identity`, `fit full 2018 2027`, `fit core 2018 2026`, `fit full 2018 2026 1`, `fit strict|es|late 2021 2026`,
+`predict full core full-lag1 hindsight strict es late average`, `scramble 2021 2026`, `market_oos_published.py FOLDER`, `market_oos_score.py`: about five minutes in all.

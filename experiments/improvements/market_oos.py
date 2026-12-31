@@ -534,10 +534,14 @@ def fit_one(job: tuple) -> dict:
     assert max(s.season for s in world.slices) == season - 1
     engine = Engine(world, vlag=vlag)
     keep = (engine.season >= FIT_FROM) & (engine.y >= 0)
+    if arm == "es":
+        keep &= engine.league == "eliteserien"
     rows, y = np.nonzero(keep)[0], engine.y[keep]
+    weight = 0.5 ** ((season - 1 - engine.season[rows]) / 2) if arm == "late" else np.ones(len(rows))
+    price = 4 if arm == "strict" else 1
 
     def cost(p):
-        return -np.log(engine.odds(p)[rows, y]).sum() + penalty(p)
+        return -(weight * np.log(engine.odds(p)[rows, y])).sum() + price * penalty(p)
 
     free = [n for n, s in SPACE.items() if arm != "core" or s[4]]
     p = {n: s[start if n in free else 1] for n, s in SPACE.items()}
@@ -554,7 +558,7 @@ def fit_one(job: tuple) -> dict:
         if not moved:
             break
     return {"arm": arm, "season": season, "start": start, "vlag": vlag, "cost": float(best), "n": len(rows),
-            "log_loss": float((best - penalty(p)) / len(rows)), "sweeps": sweep + 1, "world": world.digest(),
+            "log_loss": float((best - price * penalty(p)) / weight.sum()), "sweeps": sweep + 1, "world": world.digest(),
             "seconds": round(time.time() - began), "constants": p}
 
 
@@ -575,9 +579,21 @@ def constants(tag: str, season: int) -> dict:
     return min(fits, key=lambda r: r["cost"])
 
 
+# Other ways to fit on the past, tried after the primary result was known (still blind to the season they price): a term must
+# earn 4 instead of 1, Eliteserien alone, a season's weight halved every two years; "average" is the geometric mean of all eight fits.
+STYLES = ("full", "strict", "es", "late")
+
+
 def predict_season(job: tuple) -> dict:
     tag, season, lineups = job
     no_odds()
+    if tag == "average":
+        engine, logs = Engine(load_world().through(season)), 0.0
+        for f in sorted(f for s in STYLES for f in OUT.glob(f"fit_{s}_{season}_*.json")):
+            logs = logs + np.log(engine.odds(json.loads(f.read_text())["constants"], lineups=lineups))
+        p = np.exp(logs / (2 * len(STYLES)))
+        p /= p.sum(axis=1, keepdims=True)
+        return {engine.ids[i]: [float(x) for x in p[i]] for i in np.nonzero((engine.season == season) & (engine.y >= 0))[0]}
     # "hindsight" is this engine fitted on every season, the ones it is scored on included: a leak on purpose, to size it.
     fit = constants("full", 2027) if tag == "hindsight" else constants(tag, season)
     engine = Engine(load_world().through(season), vlag=fit["vlag"])
@@ -588,7 +604,7 @@ def predict_season(job: tuple) -> dict:
 def cmd_predict(tags: list[str]) -> None:
     with ProcessPoolExecutor(WORKERS) as pool:
         for tag in tags:
-            source = "full" if tag == "hindsight" else tag
+            source = {"hindsight": "full", "average": "late"}.get(tag, tag)
             seasons = sorted({int(f.stem.split("_")[-2]) for f in OUT.glob(f"fit_{source}_*.json")} - {2027})
             for lineups, name in ((True, tag), (False, f"{tag}-early")):
                 out: dict = {}
