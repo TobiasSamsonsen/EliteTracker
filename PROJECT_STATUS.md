@@ -1138,15 +1138,18 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
 - [x] Round five's model on the page ("European matches: round five on the page").
+- [x] The qualifying matches, on the page, the Overview and the club pages, and read by the refresh from July ("European qualifying on the page").
+- [ ] July 2027: see that fotmob lists the first draws as this season's file has them, and how it writes a side not known yet (`parse_page` leaves
+  out names that begin with Winner, Loser or TBD; not seen in a real list). Then `research europe-crests`.
 - [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
 **The Norwegian clubs' European matches (deployed 2026-12-30):** fixtures and results on the
-Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
-2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone. The odds
-are on the Europe page.
+Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. The qualifying is
+fotmob's (PitchAPI lists the league phase and the knockouts only). Open: a knockout tie settled on penalties shows the score alone.
+The odds are on the Europe page.
 
 **Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
 `data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
@@ -6309,6 +6312,20 @@ Conference League 0.8665 -> 0.8637 (108 each).
 **What moved:** Viking's top 24 57.6 -> 47.4 %, Bodø/Glimt's 44.0 -> 38.1 %, Brann's last 16 39.9 -> 36.1 %, Lillestrøm's top 24 0.4 -> 0.3 %.
 Bodø/Glimt - Atlético Madrid 45.7 / 24.9 / 29.3 -> 39.2 / 26.5 / 34.3 %. The entertainment ratings stay close to what they were
 (correlation 0.90, 0.84 and 0.95 in the three competitions).
+
+## European qualifying on the page (2026-12-31): display only, no version
+
+**Change.** `sources/europe_qualifying.py` reads UEFA's three qualifying competitions from fotmob into `data/europe_qualifying.json`: 214 ties, 428
+matches and 195 clubs in 2026/27. The rounds stand before round 1 under Matches, every match has a page (result, other leg, the clubs' matches
+before it), and a Norwegian club has its way through on its card. One knocked out in qualifying has a card of its own. From July the new season
+opens on its qualifying alone. It replaces the 20 matches typed into `europe.json`, which agree with it to the last goal.
+
+**Checked.** Who goes on (the total, or the club fotmob says a shoot-out knocked out) and where a club knocked out goes next (from the Champions
+League's to the Europa League's, from there to the Conference League's) puts all 66 clubs that came through in the league phase they are in, and
+none of the other 129 in one (`test_the_seasons_file_agrees_with_the_league_phases`).
+
+**Not in it.** Odds: `europe_strength.json` has the league phases' clubs alone, and the odds wait for the trees (open item). Line-ups, shots and
+statistics: a fotmob page per match, against the scraping rules.
 
 ## The line-ups of the qualifying matches (2026-12-31) - not shipped
 
