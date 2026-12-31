@@ -1,6 +1,7 @@
 """The tests of europe.md. ML environment, after europe_signals.py build.
 
     europe_learn.py leagues          # A: shots (and the rest) on a goals-and-xG baseline in 27 leagues, seasons 2022-2026
+    europe_learn.py threat           # A2: xT and shots beside each other
     europe_learn.py families A|C     # which families explain what the baseline missed, 2022-2024 (A) or 2021/22-2024/25 (C)
     europe_learn.py norway           # B: the same correction learnt abroad, on Norway's leak-free model and on v9.1
     europe_learn.py europe dev       # C: learners compared on 2022/23-2024/25
@@ -146,6 +147,29 @@ def leagues():
     np.savez(H / "europe/league_adds.npz", **{f"{n} {h}": v for (n, h), v in adds.items()})
 
 
+def threat():
+    """A2: xT and shots beside each other, on the matches where both sides' xT form is known; learnt on earlier matches of the same kind."""
+    D = baseline(); y, n = D["y"], D["names"]; at = {k: i for i, k in enumerate(n)}
+    known = ~np.isnan(D["X"][:, at["xt|for|h20|d"]]) & D["has"]; sh = shot_columns(n)[0]; xt = np.nonzero(np.char.startswith(n, "xt|"))[0]
+    sets = {"xT": xt, "shots": sh, "both": np.concatenate([xt, sh])}; adds = {k: np.full(len(y), np.nan) for k in sets}
+    for T in range(2023, 2027):
+        for half in (False, True):
+            te = np.nonzero((D["season"] == T) & (D["spring"] == half) & known)[0]
+            if not len(te):
+                continue
+            tr = np.nonzero((D["day"] < D["day"][te].min()) & known)[0]
+            if len(tr) < 1000:
+                continue
+            r, w = L.looks(D, tr, "base")
+            for k, c in sets.items():
+                A, B = standard(D["X"][:, c], tr, te, D["group"]); adds[k][te] = B @ weights(A, r, w, .03)
+    k = ~np.isnan(adds["xT"]); print("matches", k.sum(), {T: int((k & (D["season"] == T)).sum()) for T in range(2023, 2027)}, "leagues", len(np.unique(D["group"][k])), "features", {a: len(b) for a, b in sets.items()})
+    q = {"baseline": D["base"][k]} | {a: L.moved(D["base"][k], D["base_diff"][k], D["base_total"][k], v[k]) for a, v in adds.items()}; z = {a: scores(v, y[k]) for a, v in q.items()}
+    for a, b in (("xT", "baseline"), ("shots", "baseline"), ("both", "baseline"), ("both", "shots"), ("both", "xT")):
+        v = z[a][0] - z[b][0]; lo, hi = boot(v, D["day"][k]); by = [v[D["group"][k] == g].mean() for g in np.unique(D["group"][k])]
+        print(f"{a:6s} against {b:9s} {v.mean():+.5f} [{lo:+.5f}, {hi:+.5f}] t {L.tval(v):+.1f} | Brier t {L.tval(z[a][1] - z[b][1]):+.1f} RPS t {L.tval(z[a][2] - z[b][2]):+.1f} | better in {sum(x < 0 for x in by)} of {len(by)} | " + " ".join(f"{T}: {v[D['season'][k] == T].mean():+.4f}" for T in range(2023, 2027) if (D["season"][k] == T).any()))
+
+
 # ---------------------------------------------------------------- B: Norway
 def norway():
     D = baseline(); cols, names = shot_columns(D["names"])
@@ -194,8 +218,8 @@ def chosen(D, name):
     f = np.char.partition(D["family"], ",")[:, 0]
     if name == "shots":
         return np.nonzero(f == "shots")[0]
-    if name == "shots and chances":
-        return np.nonzero(np.isin(f, ["shots", "where the shots come from", "xG", "kinds of chance"]))[0]
+    if name.startswith("shots"):
+        return np.nonzero(np.isin(f, ["shots", "where the shots come from", "xG", "kinds of chance"] + ["xT"] * ("xT" in name)))[0]
     return np.nonzero(f != "what the model has")[0] if name == "every statistic" else np.arange(len(f))
 
 
@@ -224,7 +248,7 @@ def cup_line(D, q, label, years, ref=None):
 
 def europe(part, pick):
     D = cups(); years = (2022, 2023, 2024) if part == "dev" else (2025, 2026)
-    sets = ("shots", "shots and chances", "every statistic", "everything")
+    sets = ("shots", "shots and chances", "shots, chances and xT", "every statistic", "everything")
     todo = [("ridge", n, h) for n in sets for h in (.01, .03, .08)] + [("lightgbm", n, h) for n in sets for h in (60, 150)] if part == "dev" else [pick] + [x for x in (("ridge", "shots", .03), ("ridge", "everything", .03)) if x != pick]
     adds = {}
     with ProcessPoolExecutor(6) as pool:
@@ -274,6 +298,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "leagues":
         leagues()
+    elif a[0] == "threat":
+        threat()
     elif a[0] == "norway":
         norway()
     elif a[0] == "families":

@@ -8,11 +8,13 @@ of 3, 8, 20 and 50 matches and over the season."""
 import json
 import sys
 import time
+import warnings
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+warnings.filterwarnings("ignore", "Mean of empty slice")
 H = Path("experiments/improvements/out/ml")
 E = H / "europe"
 MEM, K, HALF = (3, 8, 20, 50), 1.5, (60, 180, 500)
@@ -27,9 +29,15 @@ DIRECT = {  # PitchAPI's key -> name, family
     "matchstats.headers.tackles": ("tackles", "duels and defending"), "interceptions": ("interceptions", "duels and defending"), "clearances": ("clearances", "duels and defending"), "shot_blocks": ("blocks", "duels and defending"),
     "keeper_saves": ("saves", "duels and defending"), "duel_won": ("duels", "duels and defending"), "ground_duels_won%": ("ground_pct", "duels and defending"), "aerials_won%": ("aerial_pct", "duels and defending"), "dribbles_succeeded": ("dribbles", "duels and defending"),
     "fouls": ("fouls", "cards and fouls"), "yellow_cards": ("yellow", "cards and fouls"), "red_cards": ("red", "cards and fouls")}
+ADVANCED = {  # the `advanced` endpoint, by match_extras.json's names
+    "xt": "xT", "vaep_off": "value of actions", "vaep_def": "value of actions", "pv": "value of actions", "xag": "value of actions", "sca": "value of actions",
+    "box_entries": "how the team plays", "final_third_entries": "how the team plays", "field_tilt": "how the team plays", "progressive_passes": "how the team plays", "progressive_carries": "how the team plays", "passes_into_box": "how the team plays",
+    "ppda": "how the team plays", "high_turnovers": "how the team plays", "counterpress_5s": "how the team plays", "passes_per_sequence": "how the team plays", "direct_speed": "how the team plays", "buildup_attacks": "how the team plays", "direct_attacks": "how the team plays"}
 DERIVED = {"accuracy": "shots", "conversion": "shots", "shot_share": "shots", "xg_share": "xG", "xg_a_shot": "kinds of chance", "luck": "goals beyond xG", "keeping": "goals beyond xG", "box_share": "possession and territory", "tilt": "possession and territory"}
-NAMES = [v[0] for v in DIRECT.values()] + list(DERIVED)
-FAMILY = [v[1] for v in DIRECT.values()] + list(DERIVED.values())
+NAMES = [v[0] for v in DIRECT.values()] + list(ADVANCED) + list(DERIVED)
+FAMILY = [v[1] for v in DIRECT.values()] + list(ADVANCED.values()) + list(DERIVED.values())
+RAWS = len(DIRECT) + len(ADVANCED)
+LATE = np.isin(np.arange(len(NAMES)), range(len(DIRECT), RAWS))          # held for fewer matches: ratings of their own matches only
 AT = {k: i for i, k in enumerate(NAMES)}
 
 
@@ -43,7 +51,7 @@ def join(root):
     ids, _ = lv.our_ids(matches)
     d = np.load(H / "general/all2.npz")
     at = {k: i for i, k in enumerate(d["id"].tolist())}
-    S = np.full((len(d["id"]), len(DIRECT), 2), np.nan, np.float32)
+    S = np.full((len(d["id"]), RAWS, 2), np.nan, np.float32)
     seen = lost = 0
     for line in (e.RAW / "europe_stats.jsonl").open(encoding="utf-8"):
         mid, _, got = json.loads(line)
@@ -64,6 +72,14 @@ def join(root):
             for j, key in enumerate(DIRECT):
                 if key in got:
                     S[at[mid], j] = got[key]
+    extras = json.loads(Path("data/match_extras.json").read_text(encoding="utf-8"))["matches"]
+    rows = [(ids.get(q[0]), q[1]) for q in map(json.loads, (e.RAW / "europe_advanced.jsonl").open(encoding="utf-8"))] + [(k, v.get("advanced")) for k, v in extras.items()]
+    for mid, got in rows:
+        if got and mid in at:
+            for j, key in enumerate(ADVANCED):
+                if key in got and None not in got[key]:
+                    S[at[mid], len(DIRECT) + j] = got[key]
+    print("with xT", (~np.isnan(S[:, AT["xt"], 0])).sum())
     # a side's xG here and in the file fetched before must agree, or the sides are swapped
     x, y = S[:, AT["xg"]], d["xg"]
     k = ~np.isnan(x[:, 0]) & ~np.isnan(y[:, 0])
@@ -92,7 +108,7 @@ def country(job):
     dec = .5 ** (1 / np.array(MEM, float))
     num, den = np.zeros((T, s, 2, 4)), np.zeros((T, s, 2, 4)); sn, sd = np.zeros((T, s, 2)), np.zeros((T, s, 2))
     ln, hn, ld = np.zeros(s), np.zeros(s), np.zeros(s)
-    A, B = {q: np.zeros((T + 1, T + 1)) for q in HALF}, {q: np.zeros((T + 1, s)) for q in HALF}
+    A, B = {(q, u): np.zeros((T + 1, T + 1)) for q in HALF for u in (0, 1)}, {q: np.zeros((T + 1, s)) for q in HALF}
     lam = np.diag([3.0] * T + [2.0])
     wide = s * 2 * 5 + s * 3
     X, out, i, prev, cur = np.full((n, wide), np.nan, np.float32), {}, 0, None, None
@@ -100,7 +116,10 @@ def country(job):
     def state():
         val = num / (den + K); val[den < .5] = np.nan
         sv = np.where(sd >= 1, sn / (sd + K), np.nan)
-        R = np.stack([np.linalg.solve(A[q] + lam, B[q])[:T] for q in HALF], 2)       # club x statistic x half-life
+        R = np.zeros((T, s, len(HALF)))                                             # club x statistic x half-life
+        for v, q in enumerate(HALF):
+            for u, c in ((0, ~LATE), (1, LATE)):
+                R[:, c, v] = np.linalg.solve(A[q, u] + lam, B[q][:, c])[:T]
         none = ld[None] < 5
         R = np.where(none[:, :, None], np.nan, R)
         return np.concatenate([val.reshape(T, -1), sv.reshape(T, -1), R.reshape(T, -1)], 1)
@@ -121,7 +140,7 @@ def country(job):
             cur = season[i]; sn[:] = 0; sd[:] = 0; num *= .8; den *= .8; now = None
         if prev is not None:
             for q in HALF:
-                f = .5 ** ((d - prev) / q); A[q] *= f; B[q] *= f
+                f = .5 ** ((d - prev) / q); A[q, 0] *= f; A[q, 1] *= f; B[q] *= f
         prev = d
         live = ~np.isnan(V[i:j, 0, 0]).all()
         if live or ld.max() > 0:
@@ -147,7 +166,10 @@ def country(job):
             z = np.zeros(T + 1); z[x], z[y], z[T] = 1, -1, 1
             dv = np.nan_to_num(v[:, 0] - v[:, 1])                     # in the statistic's own units: a spread taken from later matches would be a leak
             for q2 in HALF:
-                A[q2] += np.outer(z, z); B[q2] += z[:, None] * dv
+                B[q2] += z[:, None] * dv
+                for u, c in ((0, "shots"), (1, "xt")):
+                    if not np.isnan(v[AT[c], 0]):
+                        A[q2, u] += np.outer(z, z)
         now = None
         i = j
     return X, out
@@ -168,7 +190,7 @@ def joint(d, V, rows, halves=(180, 500)):
     N = len(clubs) + len(nats) + 1; s = V.shape[1]
     diff = V[:, :, 0] - V[:, :, 1]
     lam = np.concatenate([np.full(len(clubs), 4.0), np.full(len(nats), 1.0), [1.0]])
-    A, B = {q: np.zeros((N, N)) for q in halves}, {q: np.zeros((N, s)) for q in halves}
+    A, B = {(q, u): np.zeros((N, N)) for q in halves for u in (0, 1)}, {q: np.zeros((N, s)) for q in halves}
     out = np.full((len(rows), s * len(halves)), np.nan, np.float32); prev = None; hi = 0
     days = d["day"]
     for t in np.unique(days[rows]):
@@ -178,7 +200,7 @@ def joint(d, V, rows, halves=(180, 500)):
         new = has[lo:hi]
         if prev is not None:
             for q in halves:
-                f = .5 ** ((t - prev) / q); A[q] *= f; B[q] *= f
+                f = .5 ** ((t - prev) / q); A[q, 0] *= f; A[q, 1] *= f; B[q] *= f
         prev = t
         if len(new):
             h, a = d["h"][new], d["a"][new]; Z = np.zeros((len(new), N)); r = np.arange(len(new))
@@ -187,12 +209,15 @@ def joint(d, V, rows, halves=(180, 500)):
             Z[r, -1] = ~d["neutral"][new]
             y = np.nan_to_num(diff[new])
             for q in halves:
-                w = .5 ** ((t - days[new]) / q); A[q] += (Z * w[:, None]).T @ Z; B[q] += (Z * w[:, None]).T @ y
+                w = .5 ** ((t - days[new]) / q); B[q] += (Z * w[:, None]).T @ y; A[q, 0] += (Z * w[:, None]).T @ Z
+                k = ~np.isnan(diff[new][:, AT["xt"]]); A[q, 1] += (Z[k] * w[k, None]).T @ Z[k]
         if hi < 1500:
             continue
         k = np.nonzero(days[rows] == t)[0]; h, a = d["h"][rows[k]], d["a"][rows[k]]
         for u, q in enumerate(halves):
-            b = np.linalg.solve(A[q] + np.diag(lam), B[q])
+            b = np.empty((N, s))
+            for v, z in ((0, ~LATE), (1, LATE)):
+                b[:, z] = np.linalg.solve(A[q, v] + np.diag(lam), B[q][:, z])
             out[k, u * s:(u + 1) * s] = b[c[h]] - b[c[a]] + b[[g[x] for x in d["nat"][h]]] - b[[g[x] for x in d["nat"][a]]]
     return out
 
@@ -272,7 +297,7 @@ def scramble_one(job):
     e, T = {k: v.copy() for k, v in d.items()}, S.copy()
     n = late.sum()
     e["hg"][late], e["ag"][late] = rng.integers(0, 6, n), rng.integers(0, 6, n)
-    has = late & ~np.isnan(S[:, 0, 0]); T[has] = rng.uniform(.1, 30, T[has].shape)
+    has = late & ~np.isnan(S[:, 0, 0]); T[has] = np.where(np.isnan(S[has]), np.nan, rng.uniform(.1, 30, T[has].shape))
     e["xg"][late] = np.where(np.isnan(d["xg"][late]), np.nan, rng.uniform(0, 4, (n, 2)))
     if leak:                                                     # planted: yesterday's calendar, so that a match sees its own day
         d["day"], e["day"] = d["day"] * 1, e["day"] * 1
