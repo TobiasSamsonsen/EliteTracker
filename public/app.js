@@ -435,6 +435,8 @@ function routeOfPath(pathname) {
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
   if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+)\/?$/.test(pathname)) return { view: 'page' };
+  const second = /^\/(tabell|kamper)\/obos-ligaen\/?$/.exec(pathname);
+  if (second) return { view: second[1] === 'tabell' ? 'table' : 'matches', league: 'obosligaen' };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };
@@ -467,7 +469,9 @@ function routePath() {
   } else if (state.activeView === 'page') {
     return SHIPPED_HEAD.path;
   } else if (VIEW_SLUGS[state.activeView]) {
-    return `/${VIEW_SLUGS[state.activeView]}/`;
+    // The table and the matches have a page per division.
+    const second = state.league === 'obosligaen' && ['table', 'matches'].includes(state.activeView);
+    return `/${VIEW_SLUGS[state.activeView]}/${second ? 'obos-ligaen/' : ''}`;
   }
   return state.league === 'eliteserien' ? '/' : '/obos-ligaen/';
 }

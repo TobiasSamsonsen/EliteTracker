@@ -68,8 +68,16 @@ def match_path(season: int, match: dict[str, Any]) -> str:
 
 def matches_path(slug: str, season: int, current: int) -> str:
     """The Matches view on a division and a season."""
-    query = [f"league={slug}"] * (slug != "eliteserien") + [f"season={season}"] * (season != current)
-    return "/kamper/" + ("?" + "&".join(query) if query else "")
+    return _division_path("kamper", slug) + (f"?season={season}" if season != current else "")
+
+
+def table_path(slug: str) -> str:
+    return _division_path("tabell", slug)
+
+
+def _division_path(view: str, slug: str) -> str:
+    """A view's address: Eliteserien's is the view's own, another division's hangs under it (`routePath` in app.js)."""
+    return f"/{view}/" if slug == "eliteserien" else f"/{view}/{club_slug(LEAGUE_NAMES[slug])}/"
 
 
 def round_path(slug: str, season: int, number: int) -> str:
@@ -228,21 +236,21 @@ def ratings(rows: list[dict[str, Any]]) -> str:
     return f'<table class="static-table"><thead><tr><th scope="col">#</th><th scope="col">{bi("Lag", "Team")}</th><th scope="col">Elo</th></tr></thead><tbody>{body}</tbody></table>'
 
 
-def _figures(heads: Iterable[tuple[str, str]], rows: Iterable[str]) -> str:
+def figures(heads: Iterable[tuple[str, str]], rows: Iterable[str], cls: str = "") -> str:
     head = "".join(f'<th scope="col">{bi(no, en)}</th>' for no, en in heads)
-    return f'<table class="static-table"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+    return f'<table class="static-table{" " + cls if cls else ""}"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
 
 
 def referee_seasons(seasons: dict[int, list[int]]) -> str:
     """Season -> [matches, yellow cards, red cards], newest first."""
-    return _figures((("Sesong", "Season"), ("Kamper", "Matches"), ("Gule", "Yellow"), ("Røde", "Red"), ("Kort per kamp", "Cards a match")),
+    return figures((("Sesong", "Season"), ("Kamper", "Matches"), ("Gule", "Yellow"), ("Røde", "Red"), ("Kort per kamp", "Cards a match")),
                     (f'<tr><th scope="row">{season}</th><td>{n}</td><td>{yellow}</td><td>{red}</td><td><b>{(yellow + red) / n:.1f}</b></td></tr>'
-                     for season, (n, yellow, red) in sorted(seasons.items(), reverse=True)))
+                     for season, (n, yellow, red) in sorted(seasons.items(), reverse=True)), "static-table--named")
 
 
 def referee_matches(rows: Iterable[list[Any]], team: Callable[[Any], str]) -> str:
     """A referee's matches (rows of `referees.json`), each a link to its page."""
-    return _figures((("Kamp", "Match"), ("Dato", "Date"), ("Gule", "Yellow"), ("Røde", "Red")),
+    return figures((("Kamp", "Match"), ("Dato", "Date"), ("Gule", "Yellow"), ("Røde", "Red")),
                     (f'<tr><th scope="row"><a href="/kamp/{row[2]}/{esc(row[0])}/">{esc(team(row[5]))} {row[7]}–{row[8]} {esc(team(row[6]))}</a></th>'
                      f'<td><time datetime="{row[1]}">{bi(day(row[1]), day_en(row[1]))}</time></td><td>{sum(row[11:13])}</td><td>{sum(row[13:15])}</td></tr>'
                      for row in rows))
@@ -327,7 +335,7 @@ def _span(matches: list[dict[str, Any]]) -> tuple[str, str]:
             f"{first.day} {MONTHS_EN[first.month - 1]} – {day_en(days[-1])}")
 
 
-def _match_fact(match: dict[str, Any], season: int, note_no: str, note_en: str) -> str:
+def match_fact(match: dict[str, Any], season: int, note_no: str, note_en: str) -> str:
     names = f"{short_name(match['home'])}–{short_name(match['away'])}"
     if played(match):
         names = f"{short_name(match['home'])} {match['home_goals']}–{match['away_goals']} {short_name(match['away'])}"
@@ -348,23 +356,23 @@ def round_facts(matches: list[dict[str, Any]], season: int, eve: dict[str, tuple
         known = [(odds_of(m, eve)[outcome_of(m)], m) for m in done if odds_of(m, eve)]
         if known:
             p, m = min(known, key=lambda pair: (pair[0], str(pair[1]["match_id"])))
-            rows.append(("Største overraskelse", "Biggest surprise", _match_fact(m, season, f"{percent(p)} sjanse før kampen", f"{percent(p)} chance before the match")))
+            rows.append(("Største overraskelse", "Biggest surprise", match_fact(m, season, f"{percent(p)} sjanse før kampen", f"{percent(p)} chance before the match")))
         with_xg = [m for m in done if m.get("xg")]
         if with_xg:
             m = max(with_xg, key=lambda m: abs((m["home_goals"] - m["away_goals"]) - (m["xg"][0] - m["xg"][1])))
             xg = f"xG {m['xg'][0]:.1f}–{m['xg'][1]:.1f}"
-            rows.append(("Lengst fra sjansene", "Furthest from the chances", _match_fact(m, season, xg, xg)))
+            rows.append(("Lengst fra sjansene", "Furthest from the chances", match_fact(m, season, xg, xg)))
     if len(ahead) > 1 and not done:
         close = min(ahead, key=lambda m: abs(m["home_win"] - m["away_win"]))
-        rows.append(("Jevneste kamp", "Closest match", _match_fact(
+        rows.append(("Jevneste kamp", "Closest match", match_fact(
             close, season, f"{percent(close['home_win'])} mot {percent(close['away_win'])}", f"{percent(close['home_win'])} to {percent(close['away_win'])}")))
         best = max(ahead, key=lambda m: max(m["home_win"], m["away_win"]))
         side = "home" if best["home_win"] >= best["away_win"] else "away"
         team, p = short_name(best[side]), percent(best[f"{side}_win"])
-        rows.append(("Klareste favoritt", "Clearest favourite", _match_fact(best, season, f"{team} {p}", f"{team} {p}")))
+        rows.append(("Klareste favoritt", "Clearest favourite", match_fact(best, season, f"{team} {p}", f"{team} {p}")))
         if any(m.get("swing") for m in ahead):
             big = max(ahead, key=lambda m: m.get("swing") or 0)
-            rows.append(("Mest å si for tabellen", "Most at stake", _match_fact(big, season, day(big["date"]), day_en(big["date"]))))
+            rows.append(("Mest å si for tabellen", "Most at stake", match_fact(big, season, day(big["date"]), day_en(big["date"]))))
     return facts(rows)
 
 
@@ -479,7 +487,7 @@ def league_block(body: dict[str, Any], heading: str, lead: str, following: dict[
     next season's list once this one is played out)."""
     slug = body["league"]["slug"]
     source = body if body.get("fixtures") else following
-    parts = [card("Tabell", "Table", table(body), link("/tabell/", "Hele tabellen", "Full table") if slug == "eliteserien" else "")]
+    parts = [card("Tabell", "Table", table(body), link(table_path(slug), "Hele tabellen", "Full table"))]
     if source and source.get("fixtures"):
         season = source["league"]["season"]
         rounds = rounds_of(source)

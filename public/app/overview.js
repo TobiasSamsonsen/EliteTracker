@@ -1081,8 +1081,9 @@ function renderOverview() {
     const europe = el('div', 'overview-card overview-europe');
     europe.hidden = true;
     fillOverviewEurope(europe, activeReport);
-    // No Norwegian league to follow, before or after a season: Europe is what is played, and goes over it.
-    if (!(activeReport.model.matches_remaining > 0) || isPreseason(activeReport)) blocks.splice(blocks.indexOf(divisionNode), 0, europe);
+    // No Norwegian league to follow, before or after a season: Europe is what is played, and goes over it. Not over
+    // OBOS-ligaen, which has no club there: who went up and down comes first.
+    if (activeSlug === 'eliteserien' && (!(activeReport.model.matches_remaining > 0) || isPreseason(activeReport))) blocks.splice(blocks.indexOf(divisionNode), 0, europe);
     else blocks.push(europe);
     blocks.push(overviewTools(activeReport));
   }

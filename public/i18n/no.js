@@ -464,6 +464,8 @@ const translationsNo = {
   'footer.fixtures': 'Terminliste',
   'fixtures.season': 'Terminliste {season}',
   'footer.fixturesObos': 'Terminliste OBOS-ligaen',
+  'footer.tableObos': 'Tabell OBOS-ligaen',
+  'footer.matchesObos': 'Kamper OBOS-ligaen',
   'footer.referees': 'Dommere',
   'footer.model': 'Modellen',
   'footer.contact': 'Kontakt',

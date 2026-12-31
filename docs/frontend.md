@@ -234,7 +234,8 @@ is read at boot and on `popstate`, and written by `render()`.
 
 **Address.** `routePath()` gives the path for the view on show: `/klubb/<slug>/`
 for a club of the current season (`routeClubs`), `/utforsk/<slug>/` for an
-Explore tool, `/obos-ligaen/` or `/` otherwise; `render()` writes it, with the
+Explore tool, `/tabell/` and `/kamper/` with `obos-ligaen/` after them in that
+division, `/obos-ligaen/` or `/` otherwise; `render()` writes it, with the
 query (`view`, `team`, `viz`, `season`, ...) after it, and sets the canonical
 to it. `clubSlug`, `EXPLORE_SLUGS` and `SHORT_NAMES` mirror `pages.py` (pytest
 compares them). A route page's `<meta name="et-route">` fills in what the

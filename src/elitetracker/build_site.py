@@ -56,6 +56,7 @@ from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
 from elitetracker.europe_view import COMPS, competition_payload, europe_payload, match_payloads, with_places
 from elitetracker.pages import build_pages
+from elitetracker.tool_figures import add_tool_figures
 from elitetracker.sources.europe import EUROPE_PATH
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
@@ -580,6 +581,10 @@ def build_site(
     review_written = write_reviews(out_dir, rebuilt, root)
     if review_written:
         print(f"wrote {len(review_written)} review(s)", flush=True)
+
+    # The Explore tools' pages show figures from those files, too: after them, over the pages already written.
+    if tools := add_tool_figures(out_dir.parent, out_dir):
+        print(f"wrote the figures of {tools} tool page(s)", flush=True)
 
     # What one page reads of the files above, cut last.
     print(f"wrote {write_slices(out_dir)} slice(s)", flush=True)

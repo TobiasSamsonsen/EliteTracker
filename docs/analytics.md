@@ -178,8 +178,15 @@ Changes:
 - A match page names its referee with a link, and a referee's page links to the latest 20 matches and has the seasons in a table;
   the Dommere page links to every referee it lists. Referee and match pages have an H1. Event data names the match's picture.
 - The sitemap's date counts the play-offs.
+- OBOS-ligaen's overview opens with the division itself, who went up and down, and the European clubs come after it. On Eliteserien
+  they still come first between seasons.
+- OBOS-ligaen has a table page and a matches page, `/tabell/obos-ligaen/` and `/kamper/obos-ligaen/`. The old
+  `?league=obosligaen` addresses open the same view and take the new address.
+- Nine Explore tools had a heading and a line in their HTML (about 20 words). Each now has the figures its tool is about
+  (`tool_figures.py`): 56 to 270 words.
 
-Compare in 2-4 weeks: "hvem rykker opp fra obos ligaen", the `/dommer/` pages' position, and CTR on `/klubb/`.
+Compare in 2-4 weeks: "hvem rykker opp fra obos ligaen", the `/dommer/` pages' position, CTR on `/klubb/`, impressions on the two new
+OBOS-ligaen pages, and on `/utforsk/` outside the referees and the play-off.
 
 ## Sesongoppsummering (Season Review)
 

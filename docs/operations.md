@@ -232,6 +232,7 @@ written by the `build_site` run:
   of last season, this one and the next: about 1700 pages in 15 seconds. Each is a
   copy of `index.html` with its own title, description, canonical address, social
   card and HTML content (`static_html.py`), and all of them are in the sitemap.
+  The Explore tools' figures (`tool_figures.py`) go in as the build's last step.
   All git-ignored; CI writes them. A match older than that has no file, and the
   `/kamp/**` rewrite in `firebase.json` gives it the app. The fixture lists move on
   to the next season once this one has no matches left. A played round shows the odds

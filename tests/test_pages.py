@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from elitetracker import pages
+from elitetracker import pages, tool_figures
 from elitetracker.public_ids import team_public_id
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,6 +95,13 @@ def test_build_pages_writes_a_page_per_club_tool_and_division(tmp_path):
     written = pages.build_pages(site, data)
 
     assert "/obos-ligaen/" in written
+    # OBOS-ligaen has a table and matches of its own, and the two divisions' pages lead to each other.
+    assert "/tabell/obos-ligaen/" in written and "/kamper/obos-ligaen/" in written
+    second = (site / "tabell" / "obos-ligaen" / "index.html").read_text(encoding="utf-8")
+    assert "<title>Tabell OBOS-ligaen 2026" in second and '<link rel="canonical" href="https://elitetracker.no/tabell/obos-ligaen/">' in second
+    assert json.loads(re.search(r"name=\"et-route\" content='([^']*)'", second)[1].replace("&quot;", '"')) == {"view": "table", "league": "obosligaen"}
+    assert 'href="/klubb/aalesund/"' in second and 'href="/klubb/bodo-glimt/"' not in second and 'href="/tabell/"' in second
+    assert 'href="/tabell/obos-ligaen/"' in (site / "tabell" / "index.html").read_text(encoding="utf-8")
     assert "/tabell/" in written and "/kamper/" in written and "/sammenlign/" in written and "/europa/" in written
     assert "/klubb/bodo-glimt/" in written and "/klubb/hamkam/" in written and "/klubb/aalesund/" in written
     assert "/utforsk/hva-om/" in written
@@ -489,3 +496,68 @@ def test_the_browser_keeps_a_match_pages_own_title_and_description():
     page = pages.render_page(TEMPLATE, path="/kamp/2026/a/", title="T", description="D", route={"view": "match", "match": "a"}, block="")
     assert '"view": "match"' in re.search(r"name=\"et-route\" content='([^']*)'", page)[1].replace("&quot;", '"')
     assert """.includes('"view": "match"')""" in APP
+
+
+def _tool_season(over):
+    """Four clubs, two rounds and what the tools read, with the season played out or half-way."""
+    clubs = [("Viking", 9, [1.0, 0, 0, 0]), ("Brann", 6, [0, 1.0, 0, 0]), ("Molde", 2, [0, 0, 1.0, 0]), ("Start", 1, [0, 0, 0, 1.0])]
+    body = _table([{"team": name, "team_id": name.lower(), "position": i, "rating": 1500.0, "played": 6, "points": points, "goal_difference": 0,
+                    "position_probabilities": chances, "attack": 2.0 - i / 10, "defence": 1.0} for i, (name, points, chances) in enumerate(clubs, 1)],
+                  "eliteserien", "Eliteserien")
+    body["model"]["matches_remaining"] = 0 if over else 6
+    body["league"] |= {"matchdays": [{"date": "2026-05-01", "matches_played": 4}, {"date": "2026-08-01", "matches_played": 8 if over else 6}],
+                       "bands": [{"label": "Champions", "first": 1, "last": 1, "tone": "champion"}, {"label": "Relegation", "first": 4, "last": 4, "tone": "relegation"}]}
+    match = lambda mid, home, away, **more: {"match_id": mid, "date": "2026-05-01", "round": 1, "home": home, "away": away, "home_id": home.lower(), "away_id": away.lower()} | more  # noqa: E731
+    body["results"] = [match("a", "Viking", "Start", home_goals=5, away_goals=0), match("b", "Brann", "Molde", home_goals=2, away_goals=2)]
+    ahead = [match("c", "Viking", "Brann", home_win=0.5, draw=0.2, away_win=0.3, date="2026-09-01")]
+    if not over:
+        body["fixtures"] = ahead
+    return body, ahead
+
+
+def test_each_tools_page_gets_the_figures_its_tool_is_about(tmp_path):
+    body, ahead = _tool_season(over=True)
+    even = [["viking", 1, 1500, [0.4, 0.3, 0.2, 0.1]], ["brann", 2, 1500, [0.4, 0.3, 0.2, 0.1]], ["molde", 3, 1500, [0.2, 0.2, 0.3, 0.3]], ["start", 4, 1500, [0.0, 0.2, 0.3, 0.5]]]
+    end = [[row["team_id"], row["position"], 1500, row["position_probabilities"]] for row in body["table"]]
+    files = {
+        "report": {"eliteserien": body},
+        "report-2027": {"eliteserien": {"league": {"season": 2027}, "fixtures": ahead}},
+        "timeline-2026": {"dates": {"2026-03-01": {"eliteserien": even}, "2026-05-01": {"eliteserien": even}, "2026-08-01": {"eliteserien": end}}},
+        "review-2026": {"leagues": {"eliteserien": {"luck": {"table": {"rows": [{"team": "Viking", "pts": 9, "xpts": 7.0, "usual": 7.5, "diff": 1.5}]}}}}},
+        "careers": {"teams": [{"seasons": [{"season": year, "league": "eliteserien", "played": 6, "position": i, "points": 12 - 2 * i}]} for year in (2025, 2027) for i in range(1, 5 if year == 2025 else 4)]},
+        "exciting-matches": {"leagues": ["eliteserien"], "teams": {"viking": "Viking", "start": "Start"}, "matches": [["old", "2015-05-01", 2015, 0, 1, "viking", "start", 4, 3], ["a", "2026-05-01", 2026, 0, 1, "viking", "start", 5, 0]]},
+    }
+    site, data = tmp_path / "public", tmp_path / "public" / "data"
+    data.mkdir(parents=True)
+    for name, payload in files.items():
+        (data / f"{name}.json").write_text(json.dumps(payload), encoding="utf-8")
+    for slug in ("flakstabellen", "beste-kamper"):
+        (site / "utforsk" / slug).mkdir(parents=True)
+        (site / "utforsk" / slug / "index.html").write_text(pages.with_block(TEMPLATE, "<h1>x</h1>"), encoding="utf-8")
+    (site / "kamp" / "2026" / "a").mkdir(parents=True)
+    (site / "kamp" / "2026" / "a" / "index.html").write_text("", encoding="utf-8")
+
+    found = tool_figures.tool_figures(data)
+    text = {item: re.sub(r"<[^>]+>", " ", block).replace("\u00a0", " ") for item, block in found.items()}
+    assert all(found.values()) and set(found) == set(pages.EXPLORE) - {"referees", "playoff"}
+    assert "Før start" in text["races"] and re.search(r"Viking\s+40 %\s+40 %\s+100 %", text["races"]) and re.search(r"Start\s+50 %\s+50 %\s+100 %", text["races"])
+    assert re.search(r"Viking\s+2\.0\s+2\.0\s+1\.0", text["mountain"])
+    assert "De fem første kampene i 2027" in text["runin"] and re.search(r"Brann\s+Viking \(b\)\s+1\s+1\.1", text["runin"])
+    assert re.search(r"2025\s+10\s+6", text["points"]) and "2027" not in text["points"]   # first and the last safe place
+    assert "Viking 9, Brann 6" in text["whatif"] and "Molde 2, Start 1" in text["whatif"]
+    assert "Viking 5–0 Start" in text["review"] and "+1.5" in text["luck"]
+
+    assert tool_figures.add_tool_figures(site, data) == 2
+    best = (site / "utforsk" / "beste-kamper" / "index.html").read_text(encoding="utf-8")
+    assert '<a href="/kamp/2026/a/">' in best and "Viking 4–3 Start" in best and "/kamp/2015/old/" not in best   # no page, no link
+
+
+def test_the_tools_say_what_is_left_while_the_season_runs_and_nothing_before_it(tmp_path):
+    body, _ = _tool_season(over=False)
+    assert "Kampene som gjenstår" in tool_figures.runin(body, None)
+    assert tool_figures.points(body, {"teams": []}) == "" and tool_figures.luck(None, "eliteserien") == "" and tool_figures.races(body, None) == ""
+    for row in body["table"]:
+        row["played"] = 0
+    body["results"] = []
+    days = {"dates": {"2026-03-01": {"eliteserien": [["viking", 1, 1500, [1.0, 0, 0, 0]]]}}}
+    assert tool_figures.whatif(body) == tool_figures.review(body) == tool_figures.races(body, days) == tool_figures.mountain(body, days) == ""

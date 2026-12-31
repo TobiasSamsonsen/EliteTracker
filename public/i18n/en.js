@@ -470,6 +470,8 @@ const translationsEn = {
   'footer.fixtures': 'Fixtures',
   'fixtures.season': 'Fixtures {season}',
   'footer.fixturesObos': 'OBOS-ligaen fixtures',
+  'footer.tableObos': 'OBOS-ligaen table',
+  'footer.matchesObos': 'OBOS-ligaen matches',
   'footer.referees': 'Referees',
   'footer.model': 'The model',
   'footer.contact': 'Contact',

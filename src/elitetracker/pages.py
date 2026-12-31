@@ -10,7 +10,8 @@ the odds and the links are there before any script has run.
 
     /obos-ligaen/          the second division's front page
     /klubb/<slug>/         one club, for every club in the current season
-    /utforsk/<slug>/       one of the Explore tools
+    /tabell/, /kamper/     the table and the matches; OBOS-ligaen's under them, /tabell/obos-ligaen/
+    /utforsk/<slug>/       one of the Explore tools (its figures: tool_figures.py)
     /dommer/<slug>/        one referee, for every referee with REF_PAGE_FROM Eliteserien matches
     /predict/              the prediction game
     /kamp/<season>/<id>/   one match, for every match of the last season, this one and the next
@@ -695,6 +696,54 @@ def _down_text(body: dict[str, Any]) -> str:
     return f"{_named(down)} rykket ned. " if down else ""
 
 
+def _other_division(report: dict[str, Any], slug: str, path: Any, no: str, en: str) -> str:
+    """The way from one division's table or matches to the other's."""
+    links = "".join(sh.link(path(other), f"{no} {LEAGUE_NAMES[other]}", f"{LEAGUE_NAMES[other]} {en}") for other in report if other != slug and other in LEAGUE_NAMES)
+    return f'<p class="static-links">{links}</p>' if links else ""
+
+
+def _division_trail(view: str, name: str, slug: str, league_name: str) -> dict[str, Any]:
+    trail = [("/", "EliteTracker"), (f"/{VIEWS[view]}/", name)]
+    return breadcrumbs(trail if slug == "eliteserien" else [*trail, (f"/{VIEWS[view]}/{club_slug(league_name)}/", league_name)])
+
+
+def _table_page(body: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
+    """/tabell/ and /tabell/obos-ligaen/."""
+    slug, season = body["league"]["slug"], body["league"]["season"]
+    league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
+    description = f"Live tabell, forventede poeng (xPts), Elo-rating og plasseringssjanser for alle lag i {league_name} {season}."
+    if _over(body):
+        description = f"{_podium(body)} {_down_text(body)}Hele tabellen med xG og Elo-rating."
+    return {
+        "card": _league_card(body, league_name), "title": f"Tabell {league_name} {season}: poeng, rating og prognose — EliteTracker",
+        "description": description, "route": {"view": "table"} | ({"league": slug} if slug != "eliteserien" else {}),
+        "block": sh.article(f"Tabell {league_name} {season}", description, sh.card("Tabell", "Table", sh.table(body)),
+                            _other_division(report, slug, sh.table_path, "Tabell", "table")),
+        "jsonld": [_division_trail("table", "Tabell", slug, league_name)]}
+
+
+def _matches_page(body: dict[str, Any], after: dict[str, Any] | None, report: dict[str, Any]) -> dict[str, Any]:
+    """/kamper/ and /kamper/obos-ligaen/: the next matches (the next season's, `after`, once this one is played) and the latest."""
+    slug, season = body["league"]["slug"], body["league"]["season"]
+    league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
+    description = f"Kommende kamper, modellens kampodds, forventede mål (xG) og spilte resultater i {league_name} {season}."
+    ahead = body if body.get("fixtures") else after
+    lists = []
+    if ahead and ahead.get("fixtures"):
+        coming = ahead["league"]["season"]
+        lists.append(sh.card("Neste kamper", "Next matches", sh.match_list(sh.in_order(ahead["fixtures"])[:16], coming, rounds=slug),
+                             sh.link(sh.fixtures_path(slug), f"Terminliste {coming}", f"Fixtures {coming}")))
+    lists.append(sh.card("Siste kamper", "Latest matches", sh.match_list(
+        [m for m in sh.all_matches(body) if sh.played(m)][-16:], season, newest_first=True, rounds=slug)))
+    return {
+        "card": {"kind": "page", "title": "Kamper og odds", "line": f"Modellens odds for hver kamp i {league_name} {season}, og alle resultatene"},
+        "title": f"Kamper og odds i {league_name} {season} — EliteTracker", "description": description,
+        "route": {"view": "matches"} | ({"league": slug} if slug != "eliteserien" else {}),
+        "block": sh.article(f"Kamper i {league_name} {season}", description, *lists, _other_division(
+            report, slug, lambda other: sh.matches_path(other, season, season), "Kamper", "matches")),
+        "jsonld": [_division_trail("matches", "Kamper", slug, league_name)]}
+
+
 def _tool_search(item: str, body: dict[str, Any], line: str) -> tuple[str, str]:
     """A tool's search description where its own line (`line`, what the app shows) says too little alone, and
     HTML to go with it."""
@@ -723,10 +772,10 @@ def _tool_search(item: str, body: dict[str, Any], line: str) -> tuple[str, str]:
     return line, ""
 
 
-_ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|eliteserien|obos-ligaen)/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
+_ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|tabell|eliteserien|obos-ligaen)/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
 
 
-def _live_links(block: str, known: set[str]) -> str:
+def live_links(block: str, known: set[str]) -> str:
     """`block` without the links to pages this build does not write (a club that has left the divisions).
     A name keeps its words; a link that is only a way on (`static-more`) goes with its page."""
     return _ANCHOR.sub(lambda m: m[0] if m[1] in known else "" if m[0].startswith('<a class="static-more"') else f"<span>{m[2]}</span>", block)
@@ -753,8 +802,9 @@ def front_block(data_dir: Path) -> str:
     following = _report(data_dir, season + 1)
     lead = f"Tabell, sjansen for gull, Europa og nedrykk for hvert lag i Eliteserien {season}, og odds for hver kamp."
     known = {f"/klubb/{club_slug(short_name(row['team']))}/" for b in report.values() for row in b["table"]}
+    known |= {sh.table_path(slug) for slug in report}
     known |= {path for r in (report, following or {}) for path, _ in [*_match_pages(r), *_round_pages(r, {}), *_fixture_list_pages(r)]}
-    return _live_links(sh.league_block(body, f"Eliteserien {season}", lead, (following or {}).get("eliteserien")), known)
+    return live_links(sh.league_block(body, f"Eliteserien {season}", lead, (following or {}).get("eliteserien")), known)
 
 
 def _report(data_dir: Path, season: int) -> dict[str, Any] | None:
@@ -824,7 +874,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             "items": sorted(division_clubs, key=lambda pair: _nb_sort_key(pair[1])),
         })
     first = report["eliteserien"]
-    first_name, first_after = first["league"]["name"], (following or {}).get("eliteserien")
+    first_name = first["league"]["name"]
     tool_links: list[tuple[str, str, str]] = []
     for item, slug in EXPLORE.items():
         name = norwegian_copy(i18n_source, f"explore.{item}.title")
@@ -842,14 +892,9 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             jsonld=[breadcrumbs([home, (f"/utforsk/{slug}/", name)])])
 
     # Main views with clean static paths for SEO and analytics.
-    description = (f"Live tabell, forventede poeng (xPts), Elo-rating og plasseringssjanser for alle lag i "
-                   f"{first_name} {season}.")
-    if _over(first):
-        description = f"{_podium(first)} {_down_text(first)}Hele tabellen med xG og Elo-rating."
-    put(f"/{VIEWS['table']}/", card=_league_card(first, first_name),
-        title=f"Tabell {first_name} {season}: poeng, rating og prognose — EliteTracker", description=description,
-        route={"view": "table"}, block=sh.article(f"Tabell {first_name} {season}", description, sh.card("Tabell", "Table", sh.table(first))),
-        jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell")])])
+    for slug, body in report.items():
+        put(sh.table_path(slug), **_table_page(body, report))
+        put(sh.matches_path(slug, season, season), **_matches_page(body, (following or {}).get(slug), report))
 
     description = (f"Hvor ender lagene i {first_name} {season}? Sjansen for hver plass på tabellen, fra gull til nedrykk, "
                    f"regnet ut fra 50 000 simulerte sesonger.")
@@ -867,20 +912,6 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         title="Elo-rating for alle klubbene i Eliteserien og OBOS-ligaen", description=description,
         route={"view": "ladder"}, block=sh.article(f"Rating {season}: Eliteserien og OBOS-ligaen", description, sh.card("Stigen", "The ladder", sh.ratings(ranked))),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['ladder']}/", "Stige")])])
-
-    description = f"Kommende kamper, modellens kampodds, forventede mål (xG) og spilte resultater i {first_name} {season}."
-    ahead, source = (first, first) if first.get("fixtures") else (first_after, first_after)
-    lists = []
-    if ahead and ahead.get("fixtures"):
-        lists.append(sh.card("Neste kamper", "Next matches", sh.match_list(sh.in_order(ahead["fixtures"])[:16], source["league"]["season"], rounds="eliteserien"),
-                             sh.link(sh.fixtures_path(), f"Terminliste {source['league']['season']}", f"Fixtures {source['league']['season']}")))
-    lists.append(sh.card("Siste kamper", "Latest matches", sh.match_list(
-        [m for m in sh.all_matches(first) if sh.played(m)][-16:], season, newest_first=True, rounds="eliteserien")))
-    put(f"/{VIEWS['matches']}/", card={"kind": "page", "title": "Kamper og odds",
-                                         "line": f"Modellens odds for hver kamp i {first_name} {season}, og alle resultatene"},
-        title=f"Kamper og odds i {first_name} {season} — EliteTracker", description=description,
-        route={"view": "matches"}, block=sh.article(f"Kamper i {first_name} {season}", description, *lists),
-        jsonld=[breadcrumbs([home, (f"/{VIEWS['matches']}/", "Kamper")])])
 
     description = (f"Sammenlign to klubber i Eliteserien og OBOS-ligaen {season}: kampodds, 6x6 resultatmatrise, "
                    f"forventede mål (xG), Elo-historikk og innbyrdes oppgjør.")
@@ -925,6 +956,8 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         (f"/{VIEWS['ladder']}/", "Stige", "tab.ladder"),
         (f"/{VIEWS['matches']}/", "Kamper", "tab.matches"),
         (sh.fixtures_path(), "Terminliste", "footer.fixtures"),
+        (sh.table_path("obosligaen"), "Tabell OBOS-ligaen", "footer.tableObos"),
+        (sh.matches_path("obosligaen", season, season), "Kamper OBOS-ligaen", "footer.matchesObos"),
         (sh.fixtures_path("obosligaen"), "Terminliste OBOS-ligaen", "footer.fixturesObos"),
         (f"/{VIEWS['compare']}/", "Sammenlign", "tab.compare"),
         (f"/{VIEWS['europe']}/", "Europa", "tab.europe"),
@@ -969,7 +1002,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             for node in page.get("jsonld") or []:
                 if node["@type"] == "SportsEvent":
                     node["image"] = SITE + page["image"]
-        page["block"] = _live_links(page["block"], known)
+        page["block"] = live_links(page["block"], known)
         target = site_dir / path.strip("/") / "index.html"
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_page(template, path=path, **page), encoding="utf-8")

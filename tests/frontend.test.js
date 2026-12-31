@@ -1726,6 +1726,8 @@ test('a referee page path reads back as its view and slug, and the slug is pages
   assert.deepEqual(routeOfPath('/klubb/viking/'), { view: 'team', team: 'viking' });
   assert.deepEqual(routeOfPath('/tabell/'), { view: 'table' });
   assert.deepEqual(routeOfPath('/kamper/'), { view: 'matches' });
+  assert.deepEqual(routeOfPath('/tabell/obos-ligaen/'), { view: 'table', league: 'obosligaen' });
+  assert.deepEqual(routeOfPath('/kamper/obos-ligaen/'), { view: 'matches', league: 'obosligaen' });
   assert.deepEqual(routeOfPath('/sammenlign/'), { view: 'compare' });
   assert.deepEqual(routeOfPath('/dommer/'), {});
 });

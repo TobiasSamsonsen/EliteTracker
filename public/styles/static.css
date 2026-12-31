@@ -89,6 +89,7 @@ a.static-match:hover { background: var(--panel-sunk); }
 .static-table th, .static-table td { padding: 0.375rem 0.25rem; text-align: right; border-bottom: 1px solid var(--rule); font-weight: 400; }
 .static-table thead th { font-size: 0.75rem; color: var(--ink-muted); }
 .static-table :is(th, td):nth-child(-n + 2) { text-align: left; }
+.static-table--named :is(th, td):nth-child(2) { text-align: right; }   /* a name or a season first, with no number before it */
 .static-table :is(th, td):first-child { width: 2rem; padding-left: 0.5rem; }
 .static-table tbody th a { display: flex; align-items: center; gap: 0.5rem; padding-block: 0.125rem; font-weight: 600; }
 .static-table tbody th a:hover { text-decoration: underline; }
