@@ -1,6 +1,7 @@
 """The tests of europe.md. ML environment, after europe_signals.py build.
 
     europe_learn.py leagues          # A: shots (and the rest) on a goals-and-xG baseline in 27 leagues, seasons 2022-2026
+    europe_learn.py kinds            # A3: five kinds of learner on every statistic
     europe_learn.py threat           # A2: xT and shots beside each other
     europe_learn.py families A|C     # which families explain what the baseline missed, 2022-2024 (A) or 2021/22-2024/25 (C)
     europe_learn.py norway           # B: the same correction learnt abroad, on Norway's leak-free model and on v9.1
@@ -70,6 +71,36 @@ def standard(X, train, test, group):
 def weights(A, r, w, h2):
     w = w / w.mean() / r.var(); q = A.shape[1]
     return np.linalg.solve((A * w[:, None]).T @ A + np.eye(q) * q / h2, (A * w[:, None]).T @ r)
+
+
+KINDS = {"ridge": .03, "lightgbm": 150, "xgboost": 150, "extra trees": 60, "network": 3.0}
+
+
+def learner(kind, h, A, r, w, B):
+    """What to add to the baseline's goal difference, by one kind of learner at a fixed setting (kinds.py's)."""
+    if kind == "ridge":
+        return B @ weights(A, r, w, h)
+    few, w = .15 if A.shape[1] > 100 else .4, w / w.mean()
+    if kind == "lightgbm":
+        import lightgbm as lgb
+        q = dict(objective="regression", verbose=-1, num_threads=3, learning_rate=.02, num_leaves=5, max_depth=3, min_data_in_leaf=80, feature_fraction=few, bagging_fraction=.6, bagging_freq=1, lambda_l2=30., max_bin=63)
+        return sum(lgb.train(q | {"seed": sd}, lgb.Dataset(A, r, weight=w, params=dict(verbose=-1, max_bin=63)), int(h)).predict(B) for sd in range(4)) / 4
+    if kind == "xgboost":
+        import xgboost as xgb
+        q = dict(objective="reg:squarederror", eta=.02, max_depth=3, min_child_weight=60, subsample=.6, colsample_bynode=few, reg_lambda=30., nthread=3, verbosity=0, max_bin=64)
+        return sum(xgb.train(q | {"seed": sd}, xgb.DMatrix(A, r, weight=w), int(h)).predict(xgb.DMatrix(B)) for sd in range(2)) / 2
+    if kind == "extra trees":
+        from sklearn.ensemble import ExtraTreesRegressor
+        return ExtraTreesRegressor(150, min_samples_leaf=int(h), max_features=few, n_jobs=3, random_state=1).fit(A.astype(np.float32), r, sample_weight=w).predict(B.astype(np.float32))
+    import torch
+    torch.manual_seed(1); torch.set_num_threads(2); nn, F, dv, N, p = torch.nn, torch.nn.functional, "cuda" if torch.cuda.is_available() else "cpu", 16, A.shape[1]
+    P, Q, y, ww = (torch.tensor(v, dtype=torch.float32, device=dv) for v in (A, B, r, w))
+    W1, W2, b = (nn.Parameter(v) for v in (torch.randn(N, p, 24, device=dv) / p ** .5, torch.zeros(N, 24, 1, device=dv), torch.zeros(N, 1, 24, device=dv))); opt = torch.optim.AdamW([W1, W2, b], lr=2e-3, weight_decay=h)
+    for _ in range(300):
+        i = torch.randint(len(P), (N, 512), device=dv); z = F.dropout(F.silu(torch.bmm(F.dropout(P[i], .2), W1) + b), .4)
+        loss = (ww[i] * (torch.bmm(z, W2)[..., 0] - y[i]) ** 2).mean() * N; opt.zero_grad(); loss.backward(); opt.step()
+    with torch.no_grad():
+        return torch.bmm(F.silu(torch.bmm(Q.expand(N, -1, -1), W1) + b), W2).mean(0)[:, 0].cpu().numpy().astype(float)
 
 
 # ---------------------------------------------------------------- A: the leagues
@@ -145,6 +176,28 @@ def leagues():
         print(f"{name:16s} {h2:.0%} {v.mean():+.5f} [{lo:+.5f}, {hi:+.5f}] t {L.tval(v):+.1f} | Brier t {L.tval(a[1] - b[1]):+.1f} RPS t {L.tval(a[2] - b[2]):+.1f} | better in {sum(x < 0 for x in by)} of {len(by)} leagues | "
               + " ".join(f"{T}: {v[D['season'][k] == T].mean():+.4f} ({L.tval(v[D['season'][k] == T]):+.1f})" for T in range(2022, 2027)) + f" | adds sd {add[k].std():.3f}", flush=True)
     np.savez(H / "europe/league_adds.npz", **{f"{n} {h}": v for (n, h), v in adds.items()})
+
+
+def kinds_job(a):
+    kind, T, half = a; D = baseline(); te = np.nonzero((D["season"] == T) & (D["spring"] == half))[0]
+    tr = np.nonzero((D["day"] < D["day"][te].min()) & D["has"])[0]; r, w = L.looks(D, tr, "base"); A, B = standard(D["X"], tr, te, D["group"])
+    return kind, te, learner(kind, KINDS[kind], A, r, w, B)
+
+
+def kinds(show=True):
+    """A3: every statistic, five kinds of learner at fixed settings, seasons 2023-2026."""
+    D = baseline(); y = D["y"]; adds = {}
+    with ProcessPoolExecutor(3) as pool:
+        for kind, te, add in pool.map(kinds_job, [(k, T, h) for k in KINDS for T in (range(2023, 2027) if show else (2023,)) for h in (False, True)]):
+            adds.setdefault(kind, np.zeros(len(y)))[te] = add
+    adds["mean of five"] = sum(adds.values()) / len(KINDS); k = D["season"] >= 2023
+    if not show:
+        print("fits run; spread of what each adds:", {a: round(float(v[D["season"] == 2023].std()), 3) for a, v in adds.items()}); return
+    z = {a: scores(L.moved(D["base"][k], D["base_diff"][k], D["base_total"][k], v[k]), y[k]) for a, v in adds.items()}; b = scores(D["base"][k], y[k])
+    for a, q in z.items():
+        v = q[0] - b[0]; lo, hi = boot(v, D["day"][k]); u = q[0] - z["ridge"][0]; by = [v[D["group"][k] == g].mean() for g in np.unique(D["group"][k])]
+        print(f"{a:13s} n {k.sum()} {v.mean():+.5f} [{lo:+.5f}, {hi:+.5f}] t {L.tval(v):+.1f} | Brier t {L.tval(q[1] - b[1]):+.1f} RPS t {L.tval(q[2] - b[2]):+.1f} | against the ridge {u.mean():+.5f} (t {L.tval(u) if u.std() else 0:+.1f}) | better in {sum(x < 0 for x in by)} of {len(by)} | "
+              + " ".join(f"{T}: {v[D['season'][k] == T].mean():+.4f}" for T in range(2023, 2027)) + f" | adds sd {adds[a][k].std():.3f}", flush=True)
 
 
 def threat():
@@ -228,14 +281,9 @@ def cup_job(a):
     D = cups(); cols = chosen(D, name); s = D["season"]
     te = np.nonzero(s == T)[0]; tr = np.nonzero((s < T) & (s >= 2021) & ~np.isnan(D["base_diff"]))[0]
     r, w = L.looks(D, tr, "base"); A, B = standard(D["X"][:, cols], tr, te, D["group"])
-    if kind == "ridge":
-        return a, te, B @ weights(A, r, w, h2)
-    import lightgbm as lgb
-    out = 0
-    for sd in range(4):
-        out = out + lgb.train(dict(objective="regression", verbose=-1, num_threads=2, seed=sd, learning_rate=.02, num_leaves=5, max_depth=3, min_data_in_leaf=80, feature_fraction=.15, bagging_fraction=.6, bagging_freq=1, lambda_l2=30., max_bin=63),
-                              lgb.Dataset(A, r, weight=w, params=dict(verbose=-1, max_bin=63)), int(h2)).predict(B) / 4
-    return a, te, out
+    if kind == "mean of five":
+        return a, te, sum(learner(k, h, A, r, w, B) for k, h in KINDS.items()) / len(KINDS)
+    return a, te, learner(kind, h2, A, r, w, B)
 
 
 def cup_line(D, q, label, years, ref=None):
@@ -249,7 +297,7 @@ def cup_line(D, q, label, years, ref=None):
 def europe(part, pick):
     D = cups(); years = (2022, 2023, 2024) if part == "dev" else (2025, 2026)
     sets = ("shots", "shots and chances", "shots, chances and xT", "every statistic", "everything")
-    todo = [("ridge", n, h) for n in sets for h in (.01, .03, .08)] + [("lightgbm", n, h) for n in sets for h in (60, 150)] if part == "dev" else [pick] + [x for x in (("ridge", "shots", .03), ("ridge", "everything", .03)) if x != pick]
+    todo = [("ridge", n, h) for n in sets for h in (.01, .03, .08)] + [("lightgbm", n, h) for n in sets for h in (60, 150)] + [(k, n, KINDS[k]) for n in sets for k in ("xgboost", "extra trees", "network")] + [("mean of five", n, 0) for n in sets] if part == "dev" else [pick] + [x for x in (("ridge", "shots", .03), ("ridge", "everything", .03)) if x != pick]
     adds = {}
     with ProcessPoolExecutor(6) as pool:
         for (kind, n, h, T), te, add in pool.map(cup_job, [(*t, T) for t in todo for T in years]):
@@ -298,6 +346,8 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] == "leagues":
         leagues()
+    elif a[0] == "kinds":
+        kinds("check" not in a)
     elif a[0] == "threat":
         threat()
     elif a[0] == "norway":

@@ -34,3 +34,12 @@ xT was shipped in v8.0 at 0.3 of the shot signal in Eliteserien (-0.00236, t -2.
 **A2, xT in the leagues.** Same baseline (goals and xG), same ridge at 3 %, on the matches where both sides have an xT history (its 20-match form is known), learnt on earlier seasons' matches of the same kind:
 xT's 13 features alone; the 50 shot features alone; both. Two questions, both with nothing to choose: does xT help a goals-and-xG model outside Norway, and do shots still help once xT is in?
 In C, xT joins as a set of its own ("shots, chances and xT") beside those named, and is part of "every statistic".
+
+## Added before parts A3 and C were scored: more kinds of learner (31 December 2026)
+
+Part A's shot test and the exploration after it are known at this point; nothing with "every statistic" beyond a ridge, nothing with xT and nothing in C is.
+
+**A3, the learners on 27 leagues.** Every statistic with xT, on the goals-and-xG baseline, seasons 2023-2026, each learnt from the seasons before: ridge (3 %), LightGBM (150 trees), XGBoost (150), extra trees (leaf 60)
+and a neural network (16 nets of 24 units averaged, decay 3), all at the settings `kinds.py` had for Norway, and the plain mean of the five. No setting is picked. Is any of them better than the ridge?
+
+**C** gets the same kinds beside those named: XGBoost, extra trees and the network, at the same settings, and the mean of the five on each set of features. The choice is still the lowest log loss on 2022/23-2024/25.
