@@ -3,7 +3,7 @@
     gaps.py build            # -> out/ml/gaps/world.npz: every condition at every match, and each model's misses
     gaps.py scramble         # noise for every result from a day on: nothing up to that day may move
     gaps.py differ N|U|L|R   # question 2: do clubs differ? (null: with made-up results)
-    gaps.py learn N|U|L|R dev|final [SET LEARNER]        # questions 1 (families) and 3 (odds)
+    gaps.py learn N|U|L|R|S dev|final [SET LEARNER]        # questions 1 (families) and 3 (odds)
 """
 import json
 import sys
@@ -272,6 +272,9 @@ def features(D):
         add("load of the eleven", k, side(k))
     for k in ("ratio", "p_ratio"):
         add("load of the club" if k == "ratio" else "load of the eleven", k + " over 1.5", (C[:, 0, AT[k]] > 1.5) * 1.0 - (C[:, 1, AT[k]] > 1.5)); add("load of the club" if k == "ratio" else "load of the eleven", k + " both x favourite", (C[:, 0, AT[k]] + C[:, 1, AT[k]]) * d)
+    usedto = (C[:, :, AT["p_acute"]] + .25) / C[:, :, AT["p_ratio"]] - .25                                 # starts a week over the last month or so, the eleven's mean
+    for k, v in (("used to", usedto[:, 0] - usedto[:, 1]), ("lately", side("p_acute")), ("no start in three weeks", side("p_rusty")), ("after Europe", side("after_europe"))):
+        add("the load metric", k, v)
     for k in WEATHER:
         add("weather", k, both(k)); add("weather", k + " x favourite", both(k) * d)
     now = np.stack([both("temp"), np.log1p(D["weather"][:, 1]), both("wind")], 1)
@@ -289,7 +292,7 @@ def features(D):
     return np.column_stack(X), np.array(names), np.array(fam)
 
 
-SETS = {"load": ("load of the club", "load of the eleven"), "weather": ("weather",), "clubs' answers": ("a club's own answer",), "everything new": None, "the club's load": ("load of the club",), "the eleven's load": ("load of the eleven",)}
+SETS = {"load": ("load of the club", "load of the eleven"), "weather": ("weather",), "clubs' answers": ("a club's own answer",), "everything new": None, "the club's load": ("load of the club",), "the eleven's load": ("load of the eleven",), "the load metric": ("the load metric",)}
 
 
 def families(D, X, names, fam, shuffles=2000):
@@ -308,13 +311,13 @@ def families(D, X, names, fam, shuffles=2000):
         h = max(h, min(1, p * (len(out) - i))); print(f"  {x:32s}{c:4d}  t² {o:5.2f}  p {p:.4f}  Holm {h:.3f}  {b}")
 
 
-def learn(model, part, pick=None, made_up=False):
+def learn(model, part, pick=None, made_up=False, only=None):
     D = world(model, made_up); X, names, fam = features(D); y, s = D["y"], D["season"]; years = range(2020, 2025) if part == "dev" else range(2025, 2027); print(f"== {model}{' made-up results' if made_up else ''}, {part}: {X.shape[1]} features")
-    if part == "dev":
+    if part == "dev" and not only:
         families(D, X, names, fam)
-    todo = [(a, b) for a in list(SETS)[:4 if model != "S" else 6] for b in ("ridge", "lightgbm")] if part == "dev" else [pick]; k = np.isin(s, years); arms = [model] + (["V"] if model == "N" else []); V = world("V") if model == "N" else None
+    todo = [(a, b) for a in ([only] if only else list(SETS)[:4 if model != "S" else 6] + ["the load metric"] * (model == "N")) for b in ("ridge", "lightgbm")] if part == "dev" else [pick]; k = np.isin(s, years); arms = [model] + (["V"] if model == "N" else []); V = world("V") if model == "N" else None
     for a, b in todo:
-        c = np.nonzero(np.isin(fam, SETS[a]))[0] if SETS[a] else np.arange(X.shape[1]); add = np.zeros(len(y))
+        c = np.nonzero(np.isin(fam, SETS[a]))[0] if SETS[a] else np.nonzero(fam != "the load metric")[0]; add = np.zeros(len(y))
         for T in years:
             for half in (False, True):
                 te = np.nonzero((s == T) & (D["spring"] == half))[0]
@@ -351,4 +354,4 @@ if __name__ == "__main__":
     elif a[0] == "differ":
         differ(a[1], null, own)
     else:
-        learn(a[1], a[2], (a[3], a[4]) if len(a) > 3 else None, null)
+        learn(a[1], a[2], (a[3], a[4]) if len(a) > 4 else None, null, a[3] if len(a) == 4 else None)

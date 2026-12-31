@@ -34,3 +34,16 @@ its use before kick-off is flattered a little. No odds are read.
 Load gained on the unified rating (-0.0011, t -6.3) and not on the league ridge, and clubs seemed to differ in how they do as underdogs. Both could be a league whose distances the baseline has wrong, not load and not clubs. So:
 **S**, the unified rating with each league's own level and slope put right first (learnt on earlier seasons, held to 0 as by 300 matches), and question 2 again with each league's own level, slope and average effect taken out (`differ MODEL league`).
 Two parts of load apart: the club's matches, and the eleven's own starts. S is scored on 2025 and 2026 beside R with R's choice.
+
+## The load metric, and the choices for U, L, R and S, written before 2025 and 2026 are scored
+
+On 2020-2024 load is two things that pull opposite ways. How often the eleven has been starting over the last month or so ("used to", half-life 28 days) is good for a side: t 9 (L) and 12 (S). What it has done in the last days, that being equal,
+is bad, but weakly (t -1.9 and -2.8; about 0 on results alone). A European match in the four days before is bad by itself (t -3.3 to -3.9, about 0.1 goals). So **the load metric** is four numbers, side against side: used to, lately, the share of the
+eleven without a start in three weeks, after Europe.
+
+Lowest log loss to 2024, now scored once on 2025 and 2026:
+- **U:** the load metric, ridge (+0.0003: nothing helped, so 0 or worse is expected).
+- **L:** the load metric, ridge (-0.0003, t -2.7).
+- **R:** load, LightGBM (-0.0011, t -6.3).
+- **S:** the eleven's load, ridge (-0.0007, t -4.8). Beside it R's choice and the load metric with a ridge (-0.0007, t -4.4).
+- **N** waits for the weather; its choice is made by the same rule before its last seasons are opened.
