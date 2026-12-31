@@ -6566,7 +6566,7 @@ On v9.1 better in all seven seasons, Brier and RPS t -3.3. Mostly OBOS-ligaen, w
 family was picked with those seasons in view, and the one clean test (2025-2026) has t -1.5 to -1.9. NIFS's shots are a source the model does not read, so shipping it would be a MAJOR version.
 
 **Shots inside the engine instead** (`shots_model.py`: a share of each match's observation, all constants refitted each winter) is less good: 2021-2026 -0.0027 (t -1.5), Eliteserien
-+0.0004, OBOS-ligaen -0.0058 (t -2.4). With v9.1's constants kept and only the shot weight picked on the past: +0.0004 (2019-2026). A correction on top is the better form.
++0.0004, OBOS-ligaen -0.0058 (t -2.4). With v9.1's constants kept and only the shot weight picked on the past: +0.0004 (2019-2026). A correction on top is the better form. (Weights taught only by seasons with xG do as well as a correction: "The most promising signals as plain terms".)
 
 **4. Against the bookmakers** (`close.py`). The choice is still behind the close, Eliteserien 2021-2026: +0.0082 [+0.0006, +0.0157] where the model has +0.0126; the model plus shots +0.0112.
 Norsk Tipping 2023-2026: Eliteserien +0.0090 (from +0.0132), OBOS-ligaen +0.0063 (from +0.0176); with shots alone +0.0108 and +0.0118. Most of these seasons were used to choose, so
@@ -6640,6 +6640,67 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
+
+## Should UEFA's competitions move a club's rating? (2026-12-31) - research, nothing published
+
+**Question.** The owner: "Also check if we should use Uefa leagues for rating changes". Today a league rating moves on league matches alone; European results are read only by the European odds (-0.0097 there, t -4.7). Never tested before: do they say anything about the club's next *league* matches?
+(Cup ties between two league clubs as rating updates: nothing, logged above.) Protocol, committed before the scores, and three additions, each before its own: `experiments/improvements/ml/europe_rating.md`. Code: `europe_rating.py`.
+
+**How.** `europe_state.py` says what to expect of each European match from what was known; what the match shows beyond that moves the club's Elo and attack/defence by a share (0 to 1) of what a league match would. 415 matches of Norwegian clubs since 2015.
+A share of 0 is `market_oos.py` to the last bit; noise in European scores changes no earlier odds (a planted leak was caught in one of its two cases on each baseline).
+
+| Eliteserien 2019-2026, n 1,920 | v9.1 | leak-free | 2025-2026 (v9.1 / leak-free) |
+|---|---|---|---|
+| **share picked on the seasons before** (0 in 14 of 16) | +0.0000 | +0.0000 | +0.0000 / +0.0000 |
+| always 0.5 | -0.0003 (t -0.9) | -0.0004 (t -1.5) | -0.0001 / +0.0001 |
+| always 1 | -0.0004 (t -0.5) | -0.0007 (t -1.3) | +0.0002 / +0.0004 |
+| always 0.5, the 912 matches with a club in Europe the year before | -0.0005 (t -0.7) | -0.0008 (t -1.3) | |
+
+**Every other league on file** (2018/19-2026/27, 42,666 matches with such a club): a share of 0.5 gives **-0.0010 (t -6.9)**, better in 34 of 48 leagues, 2025-2026 -0.0009 (t -3.6); 0.25: -0.0006 (t -8.6); picked on the seasons before -0.0009 (t -3.1); a share of 2 is worse.
+It is the result itself: the same surprises dealt to random clubs in Europe that year are worse in six of six deals (+0.0002 to +0.0009), and the real ones beat them by 0.0015 (t -9.3).
+Not clean: matches of neither club get 0.0003 worse (t +3.5), also with the odds curve kept. It took three forms to get there (first a fault of mine that moved whole leagues, +0.0003 at 0.5; then the club against its league's mean, -0.0004, t -3.1; last only the club itself, as in Norway's engine).
+
+**Verdict: true, but too small to matter in Norway.** By the rule set beforehand it does not go on (0.0000 picked, and 2025-2026 is not below 0 on both), so no full refit was made. A fixed share of 0.5 would be worth about 0.0004 in Eliteserien, a tenth of the plain terms below. It reads new data, so it would be a MAJOR version by itself.
+
+## The most promising signals as plain terms (2026-12-31) - research, nothing published
+
+**Question.** The owner: "Check if we can gain anything from just adding the most promising signals to our model normally, not using machine learning". Protocol, committed before the scores, with each addition before its own: `experiments/improvements/ml/plain.md`. Code: `plain_terms.py`, `plain.py`, `plain_box.py`.
+
+**Two plain forms.** A *weight*, as xT has: a share of a match's xG replaced by another count at its worth in goals. A *term*, as missing regulars have: one number a match times one coefficient (for form: what a side has beyond what a side that good usually has, taught by 27 leagues abroad from 2021).
+Taught and picked only on seasons that have the data. Eliteserien 2023-2026 (960) and OBOS-ligaen 2024-2026 (720). Everything off is `market_oos.py` to the last bit; noise in results changes no earlier coefficient.
+
+| constants kept, all matches it is known for | v9.1 | leak-free | 2025-2026 (v9.1 / leak-free) |
+|---|---|---|---|
+| term: **box share** (share of the touches in the box, last 8; Eliteserien) | -0.0017 (t -0.6) | -0.0058 (t -2.0) | -0.0001 / -0.0026 |
+| term: shot share | +0.0007 | -0.0009 | +0.0012 / +0.0005 |
+| term: on target | +0.0001 | -0.0020 | +0.0008 / -0.0002 |
+| term: xG form (is it only form?) | +0.0013 | -0.0011 | +0.0036 / +0.0021 |
+| term: xT form (Eliteserien) | +0.0003 | -0.0025 | +0.0011 / +0.0003 |
+| term: territory (Eliteserien) | +0.0001 | -0.0026 | +0.0008 / -0.0002 |
+| term: regular eleven / under 22 (Eliteserien) | +0.0017 / +0.0001 | +0.0008 / +0.0002 | +0.0013, -0.0017 / +0.0009, -0.0017 |
+| term: first start back / tournament men (Eliteserien) | +0.0002 / +0.0003 | +0.0003 / -0.0000 | +0.0003, +0.0005 / +0.0004, +0.0001 |
+| term: heat | -0.0002 | -0.0004 | +0.0001 / -0.0000 |
+| weight: **shots** | -0.0006 (t -1.5) | -0.0022 (t -2.4) | -0.0010 / -0.0023 |
+| weight: on target | -0.0002 | -0.0005 | -0.0005 / -0.0004 |
+| weight: touches in the box (Eliteserien) | -0.0009 | +0.0002 | -0.0018 / +0.0004 |
+
+**All constants refitted each winter on the past**, with the signal against without it. The first try was wrong: it gave shots -0.0051 with a weight of 0 picked in 2023 and 2024, because the search for constants had stopped in a poor place for the reference. The second, from shared starts, still had a reference short of its best in 2026.
+The last one is nested (a signal at 0 is the reference) and also averaged over 7 to 16 starts a season, which takes the search's luck out:
+
+| mean over the starts | all 1,680 | Eliteserien | OBOS-ligaen | 2025-2026 |
+|---|---|---|---|---|
+| box share | -0.0025 [-0.0047, -0.0002] (t -2.2) | **-0.0045 (t -2.4)** | +0.0002 | -0.0023 (t -1.4) |
+| shots | -0.0018 [-0.0035, -0.0001] (t -1.9) | -0.0000 | **-0.0041 (t -3.0)** | -0.0022 (t -1.5) |
+| **both** | **-0.0035 [-0.0063, -0.0007] (t -2.6)** | -0.0037 (t -1.8) | -0.0033 (t -2.2) | -0.0041 (t -2.0) |
+| both, best place found | -0.0040 (t -2.8) | -0.0038 (t -1.8) | -0.0043 (t -2.2) | -0.0053 (t -2.2) |
+
+By season, both: -0.0001, -0.0040, -0.0048, -0.0035. Box share alone in 2026: -0.0004. Box share dealt to random matches of the season does as well in 56 of 2,000 on v9.1 and 0 of 500 on the leak-free model.
+
+**Verdict.** Two are worth adding, one a division: **box share in Eliteserien and shots in OBOS-ligaen**. Relaxed bar: both pass. Strict: no, with 14 signals tried (Holm) nothing is past it, and they were picked because they had done well on these seasons.
+For shots one plain weight does as well as the machine-learned correction (-0.0044 on v9.1, -0.0036 tuned) and is simpler. The old in-engine try (all matches 2021-2026 -0.0027, OBOS-ligaen -0.0058; v9.1's constants kept +0.0004) had picked its weight on seasons without xG too.
+On v9.1's own constants the gains are much smaller: those were chosen with these seasons in view, so a release would refit all of them. The rest of the signals say nothing as plain terms.
+
+**What it would take.** Box share is in `match_extras.json` already, which the refresh fills after each Eliteserien match; written anew from that file it is the same number in every match of 2021-2025, and noise in later matches changes nothing. The file lacks 40 matches of 2026 (11 July to 9 August), to be filled first. Shots need a fetch from NIFS after each round of OBOS-ligaen. Either is new data to the model: MAJOR.
 
 ## A general model, then tuned to Norway (2026-12-31) - research, nothing published
 
