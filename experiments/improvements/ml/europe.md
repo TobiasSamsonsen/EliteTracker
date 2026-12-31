@@ -25,3 +25,12 @@ and chances, every statistic, or everything. The one with the lowest log loss ov
 proper). Also proper, qualifying and Norwegian clubs apart, against the 35 % trees already chosen for qualifying, and against Norsk Tipping last.
 
 Known limits: 2025/26 and 2026/27 were looked at in rounds three to five and by the first trees. Three seasons of statistics is little to learn from in C. A gain under 0.005 there cannot be told from noise.
+
+## Added before any score: xT (the owner's question, 31 December 2026)
+
+xT was shipped in v8.0 at 0.3 of the shot signal in Eliteserien (-0.00236, t -2.25, in sample; it missed the out-of-sample bar). The `stats` endpoint does not have it; `advanced` does
+(`fetch_europe_advanced.py`), for most matches from 2023 on, some of 2021 and few of 2022. With it come VAEP, box entries, field tilt, pressing, pace and more, as families of their own.
+
+**A2, xT in the leagues.** Same baseline (goals and xG), same ridge at 3 %, on the matches where both sides have an xT history (its 20-match form is known), learnt on earlier seasons' matches of the same kind:
+xT's 13 features alone; the 50 shot features alone; both. Two questions, both with nothing to choose: does xT help a goals-and-xG model outside Norway, and do shots still help once xT is in?
+In C, xT joins as a set of its own ("shots, chances and xT") beside those named, and is part of "every statistic".
