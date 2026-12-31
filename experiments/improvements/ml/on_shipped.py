@@ -26,6 +26,7 @@ d, slope = base.implied(q, total)
 for k, v in (("", q), ("_total", total), ("_diff", d), ("_slope", slope)):
     D["shipped" + k] = np.full((len(has), *v.shape[1:]), np.nan)
     D["shipped" + k][has] = v
+np.savez("experiments/improvements/out/ml/shipped_base.npz", **{k: D[k] for k in D if k.startswith("shipped")})
 s, y, o = D["season"], D["y"], D["obos"]
 tilt = np.isin(D["kind"], ("tilt", "both"))
 groups = {"50 shot features": np.nonzero(tilt & (D["family"] == "shots"))[0], "six families": np.nonzero(tilt & np.isin(D["family"], ["ratings of other kinds", "shots", "the eleven's ability", "who is missing", "the eleven's legs and habits", "table and season"]))[0],

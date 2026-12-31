@@ -180,7 +180,27 @@ def fit_one(job):
     return kind, only, T, z["id"][test], out[0], out[1], round(time.time() - t0, 1)
 
 
+def scramble():
+    """Noise for every result and xG from a day on, in six leagues: nothing up to that day may move. Second line: a planted leak (half the day's matches dated the day before)."""
+    d, o = np.load(H + "general/all2.npz"), np.load(H + "general/no.npz"); ob = dict(zip(o["id"].tolist(), o["obos"].tolist()))
+    nat = d["nat"][d["h"]]; dom = (nat == d["nat"][d["a"]]) & ~d["euro"]; rng = np.random.default_rng(5); changed, seen, after = [0, 0], [0, 0], []
+    for c in rng.choice(np.unique(nat[dom & ~np.isnan(d["xg"][:, 0])]), 6, replace=False).tolist() + [int(nat[np.isin(d["id"], o["id"])][0])]:
+        k = np.nonzero(dom & (nat == c))[0]; k = k[np.lexsort((d["id"][k], d["day"][k]))]; ids = d["id"][k].tolist()
+        for leak in (0, 1):
+            day = d["day"][k].copy(); cut = rng.choice(np.unique(day)[200:-5]); late = day >= cut
+            if leak:
+                day[(day == cut) & (np.arange(len(day)) % 2 == 0)] -= 1; turn = np.argsort(day, kind="stable"); k, day, late, ids = k[turn], day[turn], late[turn], [ids[i] for i in turn]
+            job = [c, d["h"][k], d["a"][k], day, d["season"][k], d["hg"][k].copy(), d["ag"][k].copy(), d["xg"][k].copy(), np.array([ob[i] for i in ids]) if ids[0] in ob else None]
+            a = country(tuple(job))[1]; job[5][late], job[6][late] = rng.integers(0, 6, late.sum()), rng.integers(0, 6, late.sum()); job[7][late] = np.where(np.isnan(job[7][late]), np.nan, rng.uniform(0, 4, (late.sum(), 2)))
+            b = country(tuple(job))[1]; same = (a == b) | (np.isnan(a) & np.isnan(b)); up = day <= cut
+            changed[leak] += int((~same[up]).sum()); seen[leak] += same[up].size
+            if not leak: after.append((~same[~up]).mean())
+    print(f"changed up to the day: {changed[0]} of {seen[0]}; after it {np.mean(after):.0%}; planted leak: {changed[1]} -> {'caught' if changed[1] else 'MISSED'}")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "scramble":
+        scramble(); sys.exit()
     if sys.argv[1] == "build":
         t = time.time(); build(); print(round(time.time() - t), "s"); sys.exit()
     years = range(2016, 2025) if sys.argv[2] == "dev" else range(2025, 2027)
