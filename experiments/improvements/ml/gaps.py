@@ -155,7 +155,24 @@ def build(save=True):
     return W, C, own, used, M, y
 
 
+def righted(D):
+    """Each league's own level and slope put right by the seasons before."""
+    D = D | {k: D[k].copy() for k in ("base", "base_diff", "base_slope")}; old = {k: D[k].copy() for k in ("base", "base_diff", "base_total", "base_slope")}; src = D | old; g = np.unique(D["group"], return_inverse=True)[1]; n = g.max() + 1
+    for T in range(2019, 2027):
+        for half in (False, True):
+            te = np.nonzero((D["season"] == T) & (D["spring"] == half))[0]
+            if not len(te):
+                continue
+            tr = np.nonzero(D["day"] < D["day"][te].min())[0]; r, w = L.looks(src, tr, "base"); add = np.zeros(len(te))
+            for j in np.unique(g[te]):
+                a, b = g[tr] == j, g[te] == j; X = np.column_stack([np.ones(a.sum()), old["base_diff"][tr][a]]); k = np.linalg.solve((X * w[a][:, None]).T @ X + np.eye(2) * 300 * w.mean(), (X * w[a][:, None]).T @ r[a]); add[b] = k[0] + k[1] * old["base_diff"][te][b]
+            D["base"][te] = L.moved(old["base"][te], old["base_diff"][te], old["base_total"][te], add); D["base_diff"][te] = old["base_diff"][te] + add; D["base_slope"][te] = E.slope(D["base_diff"][te], D["base_total"][te])
+    return D
+
+
 def world(model, made_up=False):
+    if model == "S":
+        return righted(world("R", made_up))
     z = {k: v for k, v in np.load(G / "world.npz").items()}; k = ~np.isnan(z[model + "_base_diff"]) & (z["season"] <= 2026)
     D = {n: z[n][k] for n in ("h", "a", "day", "season", "euro", "proper", "id", "goals", "xg", "nat", "obos", "spring", "own", "used", "y", "weather")} | {n: z[f"{model}_{n}"][k] for n in ("base", "base_diff", "base_total", "base_slope")} | {"C": z["C"][k].astype(float)}
     D["group"] = D["obos"] * 1 if model in "NV" else np.where(D["euro"], -1, D["nat"])
@@ -165,10 +182,10 @@ def world(model, made_up=False):
 
 
 # ---------------------------------------------------------------- question 2
-def differ(model, made_up=False):
+def differ(model, made_up=False, league=False):
     from scipy import sparse
     D = world(model, made_up); n = len(D["y"]); rows = np.arange(n); r, w = L.looks(D, rows, "base"); u, inv = np.unique(np.concatenate([D["h"], D["a"]]), return_inverse=True); rng = np.random.default_rng(1)
-    strata = np.unique(D["season"] * 1000 + D["group"], return_inverse=True)[1]; order = [np.nonzero(strata == g)[0] for g in range(strata.max() + 1)]; shuffles = 1000 if model in "LR" else 2000; root = np.sqrt(w); R0 = np.empty((n, shuffles), np.float32); N0 = np.column_stack([np.ones(n), D["base_diff"]]) * root[:, None]; e0 = r * root - N0 @ np.linalg.lstsq(N0, r * root, rcond=None)[0]
+    strata = np.unique(D["season"] * 1000 + D["group"], return_inverse=True)[1]; order = [np.nonzero(strata == g)[0] for g in range(strata.max() + 1)]; shuffles = 1000 if model in "LRS" else 2000; root = np.sqrt(w); R0 = np.empty((n, shuffles), np.float32); N0 = np.column_stack([np.ones(n), D["base_diff"]]) * root[:, None]; e0 = r * root - N0 @ np.linalg.lstsq(N0, r * root, rcond=None)[0]
     for i in order:
         R0[i] = rng.permuted(np.repeat(e0[i][:, None], shuffles, 1), axis=0)
     res = []; print(f"== {model}{' made-up results' if made_up else ''}: {n} matches, {len(u)} clubs, {D['season'].min()}-{D['season'].max()}")
@@ -177,8 +194,11 @@ def differ(model, made_up=False):
         c = np.concatenate([D["C"][:, 0, AT[name]], D["C"][:, 1, AT[name]]]); known = (~np.isnan(c)).reshape(2, n).all(0)
         if known.sum() < 1500 or np.nanstd(c) < 1e-6:
             continue
-        c = (c - np.nanmean(c)) / np.nanstd(c); ch, ca = c[:n], c[n:]; B = np.column_stack([np.ones(n), D["base_diff"], np.nan_to_num(ch - ca), np.nan_to_num(ch + ca), np.nan_to_num(ch + ca) * D["base_diff"]]); k = np.nonzero(known)[0]; W2 = root[k, None]
-        Q, _ = np.linalg.qr(B[k][:, B[k].std(0) + (np.arange(B.shape[1]) == 0) > 1e-9] * W2); clean = lambda v: v - Q @ (Q.T @ v); e = clean((r * root)[k])
+        c = (c - np.nanmean(c)) / np.nanstd(c); ch, ca = c[:n], c[n:]; B = np.column_stack([np.ones(n), D["base_diff"], np.nan_to_num(ch - ca), np.nan_to_num(ch + ca), np.nan_to_num(ch + ca) * D["base_diff"]]); k = np.nonzero(known)[0]
+        if league:
+            j = np.unique(D["group"], return_inverse=True)[1]; J = np.eye(j.max() + 1)[j]; B = np.column_stack([B] + [J * v[:, None] for v in (np.ones(n), D["base_diff"], np.nan_to_num(ch - ca), np.nan_to_num(ch + ca))])
+        W2 = root[k, None]
+        U_, S_, _ = np.linalg.svd(B[k] * W2, full_matrices=False); Q = U_[:, S_ > 1e-6 * S_[0]]; clean = lambda v: v - Q @ (Q.T @ v); e = clean((r * root)[k])
         Q = Q.astype(np.float32); R = R0[k] if len(k) < n else R0; R = R - Q @ (Q.T @ R)
         line = [name]
         for level in ("club", "season"):
@@ -269,7 +289,7 @@ def features(D):
     return np.column_stack(X), np.array(names), np.array(fam)
 
 
-SETS = {"load": ("load of the club", "load of the eleven"), "weather": ("weather",), "clubs' answers": ("a club's own answer",), "everything new": None}
+SETS = {"load": ("load of the club", "load of the eleven"), "weather": ("weather",), "clubs' answers": ("a club's own answer",), "everything new": None, "the club's load": ("load of the club",), "the eleven's load": ("load of the eleven",)}
 
 
 def families(D, X, names, fam, shuffles=2000):
@@ -292,7 +312,7 @@ def learn(model, part, pick=None, made_up=False):
     D = world(model, made_up); X, names, fam = features(D); y, s = D["y"], D["season"]; years = range(2020, 2025) if part == "dev" else range(2025, 2027); print(f"== {model}{' made-up results' if made_up else ''}, {part}: {X.shape[1]} features")
     if part == "dev":
         families(D, X, names, fam)
-    todo = [(a, b) for a in SETS for b in ("ridge", "lightgbm")] if part == "dev" else [pick]; k = np.isin(s, years); arms = [model] + (["V"] if model == "N" else []); V = world("V") if model == "N" else None
+    todo = [(a, b) for a in list(SETS)[:4 if model != "S" else 6] for b in ("ridge", "lightgbm")] if part == "dev" else [pick]; k = np.isin(s, years); arms = [model] + (["V"] if model == "N" else []); V = world("V") if model == "N" else None
     for a, b in todo:
         c = np.nonzero(np.isin(fam, SETS[a]))[0] if SETS[a] else np.arange(X.shape[1]); add = np.zeros(len(y))
         for T in years:
@@ -302,8 +322,8 @@ def learn(model, part, pick=None, made_up=False):
                     tr = np.nonzero((D["day"] < D["day"][te].min()) & (s >= 2018))[0]; r, w = L.looks(D, tr, "base"); A, B = E.standard(X[:, c], tr, te, D["group"]); add[te] = E.learner(b, .03 if b == "ridge" else 60, A, r, w, B)
         for arm in arms:
             Q = D if arm == model else V; j = {i: q for q, i in enumerate(Q["id"].tolist())}; rows = np.nonzero(k)[0]; m = np.array([j[i] for i in D["id"][rows].tolist()]); new, old = E.scores(L.moved(Q["base"][m], Q["base_diff"][m], Q["base_total"][m], add[rows]), y[rows]), E.scores(Q["base"][m], y[rows]); v = new[0] - old[0]; lo, hi = E.boot(v, D["day"][rows], 4000)
-            parts = {"N": (("Eliteserien", ~D["obos"][rows]), ("OBOS-ligaen", D["obos"][rows])), "U": (("proper", D["proper"][rows]), ("qualifying", ~D["proper"][rows])), "R": (("leagues", ~D["euro"][rows]), ("UEFA", D["euro"][rows])), "L": ()}[model]
-            print(f"{'on ' + {'N': 'the leak-free model', 'V': 'v9.1', 'U': 'round five', 'L': 'the league ridge', 'R': 'the unified rating'}[arm]:24s}{a:16s}{b:9s} n {len(rows)} {v.mean():+.5f} [{lo:+.5f}, {hi:+.5f}] t {L.tval(v):+.1f} | " + ", ".join(f"{lab} {v[g].mean():+.4f} (t {L.tval(v[g]):+.1f})" for lab, g in parts) + " | " + " ".join(f"{v[s[rows] == T].mean():+.4f}" for T in years), flush=True)
+            parts = {"N": (("Eliteserien", ~D["obos"][rows]), ("OBOS-ligaen", D["obos"][rows])), "U": (("proper", D["proper"][rows]), ("qualifying", ~D["proper"][rows])), "R": (("leagues", ~D["euro"][rows]), ("UEFA", D["euro"][rows])), "S": (("leagues", ~D["euro"][rows]), ("UEFA", D["euro"][rows])), "L": ()}[model]
+            print(f"{'on ' + {'N': 'the leak-free model', 'V': 'v9.1', 'U': 'round five', 'L': 'the league ridge', 'R': 'the unified rating', 'S': 'unified, righted'}[arm]:24s}{a:16s}{b:9s} n {len(rows)} {v.mean():+.5f} [{lo:+.5f}, {hi:+.5f}] t {L.tval(v):+.1f} | " + ", ".join(f"{lab} {v[g].mean():+.4f} (t {L.tval(v[g]):+.1f})" for lab, g in parts) + " | " + " ".join(f"{v[s[rows] == T].mean():+.4f}" for T in years), flush=True)
 
 
 def scramble():
@@ -323,12 +343,12 @@ def scramble():
 
 
 if __name__ == "__main__":
-    a = sys.argv[1:]; null = "null" in a; a = [x for x in a if x != "null"]
+    a = sys.argv[1:]; null, own = "null" in a, "league" in a; a = [x for x in a if x not in ("null", "league")]
     if a[0] == "build":
         build()
     elif a[0] == "scramble":
         REF = {k: v for k, v in np.load(G / "world.npz").items()}; scramble()
     elif a[0] == "differ":
-        differ(a[1], null)
+        differ(a[1], null, own)
     else:
         learn(a[1], a[2], (a[3], a[4]) if len(a) > 3 else None, null)

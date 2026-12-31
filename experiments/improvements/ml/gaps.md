@@ -28,3 +28,9 @@ explaining 3 % and LightGBM with 60 trees. The lowest log loss on the seasons to
 
 Leaks: noise in place of every result from a day on must change nothing up to that day; a planted leak must be caught; made-up results must give no gain. The weather is what it was, not what was forecast, so
 its use before kick-off is flattered a little. No odds are read.
+
+## Added after the development seasons of U, L and R, before 2025 and 2026
+
+Load gained on the unified rating (-0.0011, t -6.3) and not on the league ridge, and clubs seemed to differ in how they do as underdogs. Both could be a league whose distances the baseline has wrong, not load and not clubs. So:
+**S**, the unified rating with each league's own level and slope put right first (learnt on earlier seasons, held to 0 as by 300 matches), and question 2 again with each league's own level, slope and average effect taken out (`differ MODEL league`).
+Two parts of load apart: the club's matches, and the eleven's own starts. S is scored on 2025 and 2026 beside R with R's choice.
