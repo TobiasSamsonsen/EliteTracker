@@ -23,3 +23,9 @@ K and the steps are the league's own; `share` is one number, 0 to 1: 0 is today,
 - **Worth proposing** if the full refit is below 0 too. The strict bar (|t| 2) is reported beside it. What abroad says is evidence for or against, not the decision.
 - **Checks:** a share of 0 is `market_oos.py` to the last bit. Noise in the European scores from a day on changes no odds up to that day. If something goes on: the surprises dealt to random European matches of the same year, 200 times.
 - **Known weakness:** the constants of `europe_state.py` were chosen on European matches to 2024/25. They set what was expected of a European match, never what followed in the league.
+
+## A fault in the part abroad (found in its first scores)
+
+The first run picked a share of 0 in every season; fixed shares gave +0.0001 to +0.0033 with a club from Europe, and +0.0008 to +0.0045 (t +12) in matches where *neither* club had been there. A European result cannot say anything about those: the fault was mine.
+A European match was read as news of the club's absolute strength. In these filters the whole league then moves along, and promoted clubs, which come in at a fixed height, are put wrong. How strong the league is belongs to `run`'s own level.
+Fixed: the match is read as news of the club *against the mean of its league that season*. Nothing else is changed. The matches of neither club should then come out near 0; if they do not, the part abroad is not used. In Norway's engine only the club itself moves, so that part stands.

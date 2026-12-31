@@ -261,7 +261,7 @@ def filter_one(folder, share):
         v.sort()
     beta = st.EURO["beta"]
 
-    def abroad(k, day, at, x, P, seen):
+    def from_europe(k, day, at, x, P, seen):
         v = due.get(k, ())
         while seen[0] < len(v) and v[seen[0]][0] < day:
             _, club, z, noise = v[seen[0]]
@@ -272,11 +272,11 @@ def filter_one(folder, share):
                 x, P = x + gain * z, P - np.outer(gain, P[i] * beta)
         return x, P
     src = inspect.getsource(st.home)
-    for old, new in (("        season, first, base,", "        seen = [0]\n        season, first, base,"),
-                     ("            H, z, noise = np.zeros((len(batch), len(x)))", "            x, P = abroad(k, day, at, x, P, seen)\n            H, z, noise = np.zeros((len(batch), len(x)))")):
+    for old, new in (("        season, first, base,", "        upto = [0]\n        season, first, base,"),
+                     ("            H, z, noise = np.zeros((len(batch), len(x)))", "            x, P = from_europe(k, day, at, x, P, upto)\n            H, z, noise = np.zeros((len(batch), len(x)))")):
         assert src.count(old) == 1, old
         src = src.replace(old, new)
-    space = {**vars(st), "abroad": abroad}
+    space = {**vars(st), "from_europe": from_europe}
     exec(src, space)
     told = []
     space["home"](matches, xg=xg, told=told)
