@@ -21,6 +21,7 @@ too much on goals, and shots, xT and team statistics then look good by mending t
 - **Old way** beside it: 2018 on, every match, to show that the code gives the logged numbers back.
 - **The league baseline** is made again in two forms: `own`, matches with an xG history taught by such matches only and the rest by goals alone; `knows`, one ridge that may weigh everything differently where there is an xG history. The lowest log loss on 2023-2024 of
   old, `own` and `knows` is the baseline for everything about the other leagues.
+- **The unified rating** reads xG from 2021 too, so each league's level and slope (S) are also put right by the seasons from 2021 on alone; the lower log loss on 2023-2024 is used. R itself stays as it was.
 - **Choice** on 2023-2024 among every set of the three rounds (load, weather, clubs' answers, everything new, the club's load, the eleven's load, the load metric; time since return, load and return; the seven families and all of them) x ridge 3 % or LightGBM 60 trees, scored on
   2025-2026. The earlier choices are scored too. All sets are printed.
 - **Every signal abroad:** xT, the 50 shot features, both, every statistic, on the old and the new baseline, the same matches, 2023-2026. **UEFA:** the logged choice taught and scored on matches with statistics only.
