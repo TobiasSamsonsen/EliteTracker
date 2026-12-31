@@ -34,7 +34,7 @@ const {
 globalThis.excitingScoreLookup = excitingScoreLookup;
 globalThis.excitingScoreFor = excitingScoreFor;
 const {
-  matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
+  matchOdds, scoreGrid, topScorelines, boxSharePoints, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
   bandChance, bandWithPlayoff, seasonOutcomes, predictInviteRound, rowIn, parseLocks, lockParam,
 } = sharedMod;
 const { favMatchesPage } = require('../public/app/matches-view.js');
@@ -108,6 +108,16 @@ test('odds match model/probabilities.py exactly', () => {
 test('the compare tool prices a match the way model/pricing.py does', () => {
   const odds = blendOdds(MODEL, matchOdds(MODEL, ...GOLDEN.app.ratings), 'A', 'B');
   triple(odds).forEach((p, i) => assert.ok(Math.abs(p - GOLDEN.app.odds[i]) < 1e-12));
+});
+
+test('the compare tool moves the odds by the box share as model/pricing.py does', () => {
+  const b = GOLDEN.app.box_share;
+  const model = { ...MODEL, box_share: b.model };
+  const elo = matchOdds(model, ...GOLDEN.app.ratings);
+  assert.ok(Math.abs(boxSharePoints(model, elo, 'A', 'B') - b.points) < 1e-9);
+  triple(blendOdds(model, elo, 'A', 'B')).forEach((p, i) => assert.ok(Math.abs(p - b.odds[i]) < 1e-12));
+  // A club without a form yet (just promoted): the odds as before.
+  assert.equal(boxSharePoints({ ...MODEL, box_share: { ...b.model, teams: { A: 0.06 } } }, elo, 'A', 'B'), 0);
 });
 
 test('home_win + half the draw reproduces the ELO expectation', () => {

@@ -410,9 +410,9 @@ function clubQuality(report, homeRating, awayRating) {
     * clamp01(((homeRating + awayRating) / 2 - QUALITY_FLOOR) / Math.max(1, top - QUALITY_FLOOR));
 }
 
-/* Expected [homeGoals, awayGoals] from the scoreline grid, including surface, stakes and confirmed lineups. */
+/* Expected [homeGoals, awayGoals] from the scoreline grid, including surface, stakes, confirmed lineups and box share. */
 function fixtureExpectedGoals(report, fixture) {
-  const extra = (fixture.surface_elo ?? surfaceEdge(report.model, fixture.home_id, fixture.away_id)) + (fixture.stakes_elo || 0) + (fixture.lineup_elo || 0);
+  const extra = (fixture.surface_elo ?? surfaceEdge(report.model, fixture.home_id, fixture.away_id)) + (fixture.stakes_elo || 0) + (fixture.lineup_elo || 0) + (fixture.box_elo || 0);
   const odds = matchOdds(report.model, fixture.home_rating + extra, fixture.away_rating);
   let homeGoals = 0;
   let awayGoals = 0;
@@ -529,7 +529,7 @@ function scoreResult(report, match, eve) {
     hr = eveFixture.home_rating;
     ar = eveFixture.away_rating;
     odds = { home_win: eveFixture.home_win, draw: eveFixture.draw, away_win: eveFixture.away_win };
-    const extra = (eveFixture.surface_elo ?? surfaceEdge(model, match.home_id, match.away_id)) + (eveFixture.stakes_elo || 0) + (eveFixture.lineup_elo || 0);
+    const extra = (eveFixture.surface_elo ?? surfaceEdge(model, match.home_id, match.away_id)) + (eveFixture.stakes_elo || 0) + (eveFixture.lineup_elo || 0) + (eveFixture.box_elo || 0);
     gap = matchOdds(model, hr + extra, ar).gap;
   } else {
     const careers = typeof state !== 'undefined' ? state.careers : null;

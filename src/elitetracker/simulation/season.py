@@ -36,7 +36,7 @@ import numpy as np
 from elitetracker.model.attack_defence import GOAL_CAP, AttackDefence, scoreline_rates
 from elitetracker.model.career import team_ids
 from elitetracker.model.elo import EloConfig
-from elitetracker.model.pricing import blend_weight, elo_odds, goal_rates
+from elitetracker.model.pricing import blend_weight, elo_odds, goal_rates, with_box_share
 from elitetracker.model.stakes import STAKES_FROM, boost as stakes_boost, run_pressures
 from elitetracker.model.table import TableRow, table_from_matches
 from elitetracker.normalize.matches import Match
@@ -270,7 +270,7 @@ def _blended(grid: np.ndarray, elo: np.ndarray, weight: np.ndarray | None) -> tu
 def _fixtures(
     matches: list[Match], ratings: dict[str, float], index_of: dict[str, int], config: EloConfig,
     ad: AttackDefence, blend: bool = True, league: str = "", played: np.ndarray | None = None,
-    stakes: bool = False, shifts: dict[str, float] | None = None,
+    stakes: bool = False, shifts: dict[str, float] | None = None, box_gaps: dict[str, float] | None = None,
 ) -> Fixtures:
     """Every unplayed fixture's outcome odds and scoreline tables, computed
     once and all together: `model.pricing`'s match odds with the score grids
@@ -280,16 +280,19 @@ def _fixtures(
     fixtures both of whose sides will have played STAKES_FROM by their date
     (`played`: each club's count today) also get their odds at every
     STAKES_GAPS value, for the run-in (`model.stakes`). `shifts` (match_id -> the same term's units) adds
-    what else moves a fixture's prediction: its confirmed XIs (`model.lineup`)."""
+    what else moves a fixture's prediction: its confirmed XIs (`model.lineup`). `box_gaps` (match_id -> the
+    clubs' box share, home less away) adds that term (`pricing.with_box_share`)."""
     shifts = shifts or {}
+    box_gaps = box_gaps or {}
     unplayed = [match for match in matches if not match.played]
 
     def priced(match: Match, gaps: list[float]) -> list[tuple[tuple[float, float, float], tuple[float, float], float, float]]:
         """(Elo odds, goal rates, blend weight, rating gap) for `match` at each stakes gap."""
         home_id, away_id = team_ids(match)
         odds = [elo_odds(match, ratings[home_id], ratings[away_id], config, league, stakes=g) for g in gaps]
+        odds, box = with_box_share(odds, ad, match, gaps, box_gaps.get(match.match_id), config)
         return [((o.home_win, o.draw, o.away_win), rates, blend_weight(o, ad), o.rating_gap)
-                for o, rates in zip(odds, goal_rates(odds, ad, match, gaps))]
+                for o, rates in zip(odds, goal_rates(odds, ad, match, gaps, box))]
 
     home, away, lam, mu, elo, weight, goal_lam, goal_mu = [], [], [], [], [], [], [], []
     for match in unplayed:
@@ -404,6 +407,7 @@ def simulate_season(
     rival_bands: tuple[tuple[int, int], ...] = (),
     keep_runs: bool = False,
     shifts: dict[str, float] | None = None,
+    box_gaps: dict[str, float] | None = None,
 ) -> SeasonProjection:
     """`ad` is the attack/defence state as of the matches given; the outcome odds
     are its blend with the Elo odds. Without one every club is an average side,
@@ -425,7 +429,7 @@ def simulate_season(
     runs' outcome and band indicators a chunk, so it costs a fraction of the
     per-fixture position tallies above. `keep_runs` keeps every run's finishing
     order and shocks (`run_order`, `run_shock`) for `play_postseason`. `shifts` as in `_fixtures`: the
-    confirmed XIs' term for a fixture about to kick off."""
+    confirmed XIs' term for a fixture about to kick off; `box_gaps` too, the clubs' box share today."""
     config = config or SimulationConfig()
     elo_config = elo_config or EloConfig()
     blend = ad is not None
@@ -449,7 +453,8 @@ def simulate_season(
     rows = [by_id[team_id] for team_id in team_ids]
     cuts = tuple(b for b in stakes_lines if b < count)
     played_now = np.array([row.played for row in rows], dtype=np.int64)
-    fixtures = _fixtures(matches, ratings, index_of, elo_config, ad, blend, league, played_now, bool(cuts), shifts)
+    fixtures = _fixtures(matches, ratings, index_of, elo_config, ad, blend, league, played_now, bool(cuts), shifts,
+                         box_gaps)
     fixture_count = len(fixtures)
     home, away = fixtures.home, fixtures.away
     home_chance, home_or_draw_chance = fixtures.home_win, fixtures.home_or_draw

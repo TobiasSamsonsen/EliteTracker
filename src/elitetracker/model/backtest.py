@@ -197,6 +197,8 @@ def shipped_cards(
     goals: dict[str, tuple[float, float]] | None = None,
     reds: dict[str, float] | None = None,
     threat: dict[str, tuple[float, float]] | None = None,
+    counts: dict[str, tuple[int, int]] | None = None,
+    box_gaps: dict[str, float] | None = None,
 ) -> tuple[Scorecard, Scorecard]:
     """Elo alone and the odds the site shows (Elo blended with the
     attack/defence grid), walk-forward on the same matches.
@@ -206,15 +208,17 @@ def shipped_cards(
     the times it happened] over the scored matches (or `scoreline_ids` when
     given): the site's scoreline model (`conditional_scorelines`) against the
     results. `stakes` as in `walk_forward`, in both models; `playoffs` in Elo
-    only, as in production."""
+    only, as in production. `box_gaps` (`pipeline.box_gap_table`) in the shown odds only."""
     stakes = stakes or {}
+    box_gaps = box_gaps or {}
     elo = walk_forward(slices, seeds, EloConfig(), score_from_season=score_from_season, name="elo",
                        shots=shots, league=league, values=values, stakes=stakes, playoffs=playoffs)
     shipped = Scorecard(name="elo + attack/defence")
-    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat)
+    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat, counts=counts)
     for match in sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key):
         if match.match_id in elo.predictions:
-            priced = match_odds(elo.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0))
+            priced = match_odds(elo.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0),
+                                box_gap=box_gaps.get(match.match_id))
             shipped.observe(priced.odds, outcome_of(match), match.match_id)
             if goals is not None:
                 goals[match.match_id] = (

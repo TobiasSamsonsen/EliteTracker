@@ -81,9 +81,11 @@ jobs:
           # changes nothing else, and their "checked" stamps must land or every run asks FotMob again.
           # lineups_confirmed.json: the XIs named before kick-off, which reprice those fixtures (v9.0).
           # raw/nifs_crowds.json: the current season's attendance for the excitement crowd part.
+          # raw/nifs_shots.json: OBOS-ligaen's shots, which the goals model learns from (v10.0).
+          # box_touches.json: touches in the box for the matches PitchAPI lacks (v10.0).
           # europe.json, europe/ and logos/europe/: the European matches, their pages' figures and the clubs' crests.
           # odds_norsktipping.json: Norsk Tipping's odds before kick-off of each newly played match.
-          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/europe.json data/europe_qualifying.json data/europe public/logos/europe"
+          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/raw/nifs_shots.json data/box_touches.json data/europe.json data/europe_qualifying.json data/europe public/logos/europe"
           push() {
             git add $FILES                  # first: a new file in a folder is no difference to git before it is added
             if git diff --cached --quiet -- $FILES; then

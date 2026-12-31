@@ -2,6 +2,7 @@
 
     PYTHONPATH=src python experiments/improvements/ml/v10.py identity
     PYTHONPATH=src python experiments/improvements/ml/v10.py fit ref|two|v10 [WORKERS]; then score
+    PYTHONPATH=src python experiments/improvements/ml/v10.py parity [shots] [box] [europe]; ahead      # src/ against this engine; box share on matches weeks and months ahead
     PYTHONPATH=src python experiments/improvements/ml/v10.py release [WORKERS]; gate; amounts      # gate: do the release's moved constants hold on seasons they have not seen? amounts: with v9.1's kept
 """
 import inspect
@@ -48,7 +49,22 @@ class Engine(plain.Engine):
     set_events, when = er.Engine.set_events, er.Engine.when
 
     def shot_goals(self, _):
-        return self._cached(("extra",), lambda: {m: v for m, v in self._worth(self.world.nshots, lambda v: (v[0][0], v[1][0])).items() if m in self.obos})
+        return self._cached(("extra",), self._shot_goals)
+
+    fade = .5 ** (1 / 60)                                     # None: the rate since 2015, as in the fits above `amounts` (v10.md)
+
+    def _shot_goals(self):
+        counts = {m: (v[0][0], v[1][0]) for m, v in self.world.nshots.items() if m in self.obos}
+        if self.fade is None:
+            return self._worth(counts, lambda v: v)
+        out, s = {}, [0.0, 0.0, 0]
+        for z, (m, *_) in enumerate(self.order):
+            v = counts.get(self.ids[z])
+            if v and s[2] >= sm.MIN:
+                out[self.ids[z]] = tuple(q * s[1] / s[0] for q in v)
+            if v and (on := mo.on_pitch(m)) is not None:
+                s = [s[0] * self.fade + sum(v), s[1] * self.fade + on.home_goals + on.away_goals, s[2] + 1]
+        return out
 
     def elo(self, p):
         names = ("k", "home", "reg", "relreg", "relpull", "xg_alpha", "xg_margin", "xg_smooth", "pen_w", "seed_spread", "seed_offset", "eu")
@@ -162,6 +178,66 @@ def score():
         plain.report(f"{a} against {b}, best place", e, v)
 
 
+def parity(*on):
+    """The live model's odds (src/) against this engine's, v9.1's constants and the additions named: shots, box, europe."""
+    from elitetracker import pipeline as pl
+    from elitetracker.model.backtest import shipped_cards
+    mo.no_odds()
+    e = Engine(mo.load_world())
+    e.year = 2027
+    q = e.odds({**V91, "sh": .5 * ("shots" in on), "t_box share": .5 * ("box" in on), "eu": .5 * ("europe" in on)})
+    extra = {"counts": pl.shot_count_table() if "shots" in on else {}}
+    if hasattr(pl, "box_gap_table"):
+        extra["box_gaps"] = pl.box_gap_table() if "box" in on else {}
+    if hasattr(pl, "europe_events"):
+        extra["europe"] = pl.europe_events() if "europe" in on else []
+    _, live = shipped_cards(pl.load_slices(), {t: s.rating for t, s in pl.seed_ratings().items()}, score_from_season=2016, shots=pl.shot_table(), values=pl.market_values(),
+                            stakes=pl.prediction_shifts(), playoffs=pl.playoff_played(), reds=pl.red_table(), threat=pl.threat_table(), **extra)
+    d = {T: [abs(live.predictions[m][0].home_win - q[z, 0]) for z, m in enumerate(e.ids) if m in live.predictions and e.season[z] == T] for T in range(2016, 2027)}
+    print("live against research,", on or "nothing added", "largest difference in a home win:", {T: float(f"{max(v):.1e}") for T, v in d.items()})
+    base, _ = plain.loss(e, e.odds(V91)), 0
+    plain.report("live against v9.1", e, np.array([-np.log({0: p.home_win, 1: p.draw, 2: p.away_win}[int(y)]) if y >= 0 and (p := live.predictions.get(m, (None,))[0]) else b for m, y, b in zip(e.ids, e.y, base)]) - base)
+
+
+def ahead_of(T):
+    """Eliteserien `T` priced from the first of every month by src/: how long before kick-off, the loss without box share, the loss with it."""
+    from elitetracker import pipeline as pl
+    from elitetracker.model.elo import EloConfig, era_config
+    from elitetracker.model.pricing import elo_odds, match_odds
+    from elitetracker.model.ratings import build_rating_table
+    from elitetracker.simulation.history import as_of_date
+    root, careers = pl.NORMALIZED_DIR, pl.build_all_careers()
+    seeds, prior, out = pl._season_seeds(careers, T), pl.prior_attack_defence(root, T), []
+    everything = [m for s in pl.load_slices() if s.season == T for m in s.matches]
+    league = [m for s in pl.load_slices() if s.season == T and s.league == "eliteserien" for m in s.matches]
+    result = {m.match_id: m for m in league if m.played}
+    for day in [f"{T}-{month:02d}-{d:02d}" for month in range(3, 13) for d in (1, 15)]:
+        then = as_of_date(everything, day)
+        ratings, ad = build_rating_table(seeds, then, shots=pl.shot_table()), prior.copy().replay(then)
+        ours = as_of_date(league, day)
+        gaps = pl.fixture_box_gaps("eliteserien", T, ours)
+        for m in ours:
+            if not m.played and m.match_id in gaps and (r := result.get(m.match_id)):
+                elo = elo_odds(m, ratings[m.home_id], ratings[m.away_id], era_config(T, EloConfig()), "eliteserien")
+                y = "home_win" if r.home_goals > r.away_goals else "draw" if r.home_goals == r.away_goals else "away_win"
+                loss = [-np.log(match_odds(elo, ad, m, box_gap=g).odds.of(y)) for g in (None, gaps[m.match_id])]
+                out.append(((np.datetime64(m.date) - np.datetime64(day)).astype(int), *loss, T, m.match_id))
+    return out
+
+
+def ahead():
+    with ProcessPoolExecutor(6) as pool:
+        rows = [r for part in pool.map(ahead_of, range(2021, 2027)) for r in part]
+    for a, b in ((1, 14), (15, 30), (31, 60), (61, 100), (101, 150), (151, 300)):
+        k = [r for r in rows if a <= r[0] <= b]
+        d = np.array([r[2] - r[1] for r in k])
+        by = {}
+        for r in k:                                           # a match is priced from several days: one mean a match
+            by.setdefault(r[4], []).append(r[2] - r[1])
+        v = np.array([np.mean(x) for x in by.values()])
+        print(f"{a:3d}-{b:3d} days ahead: {len(k):5d} prices, {len(v)} matches, box share {d.mean():+.4f}, a match {v.mean():+.4f} (t {plain.tval(v):+.1f})")
+
+
 def give_back(p, cost):
     """Back to v9.1's value wherever that costs less than 1, the cheapest first."""
     p = dict(p)
@@ -232,4 +308,4 @@ def release(workers=12):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2]), "gate": gate, "amounts": amounts}[a[0]]()
+    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2]), "gate": gate, "amounts": amounts, "parity": lambda: parity(*a[1:]), "ahead": ahead}[a[0]]()

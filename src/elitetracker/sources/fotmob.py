@@ -29,6 +29,7 @@ XG_PATH = Path("data/xg.json")
 REFEREES_PATH = Path("data/referees.json")
 RED_CARDS_PATH = Path("data/red_cards.json")
 SHOTS_PATH = Path("data/shots.json")
+BOX_TOUCHES_PATH = Path("data/box_touches.json")
 
 # fotmob serves the SPA shell to unknown clients; a browser UA gets the real page.
 _USER_AGENT = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
@@ -316,6 +317,16 @@ def _stat_pair(value: Any) -> list[int] | None:
         except (TypeError, ValueError):
             return None
     return out
+
+
+def parse_box_touches(data: dict[str, Any]) -> list[int] | None:
+    """Each side's touches in the opponents' box from a match page's statistics, or None."""
+    content = data.get("content") or {}
+    for group in (((content.get("stats") or {}).get("Periods") or {}).get("All") or {}).get("stats") or []:
+        for item in group.get("stats") or []:
+            if item.get("key") == "touches_opp_box" and (pair := _stat_pair(item.get("stats"))):
+                return pair
+    return None
 
 
 def _parse_attendance(info: dict[str, Any]) -> int | None:
@@ -705,6 +716,9 @@ def update_xg(
     shots_target = path.parent / SHOTS_PATH.name
     shots_data = load_shots(shots_target) if fetch is None else None
     shots_changed = False
+    box_target = path.parent / BOX_TOUCHES_PATH.name
+    box_data = (json.loads(box_target.read_text(encoding="utf-8")) if box_target.exists() else {"matches": {}}) if fetch is None else None
+    box_changed = False
     added = 0
     marked = False
     for match in matches:
@@ -734,6 +748,10 @@ def update_xg(
                 ref_entry = parse_match_referee(raw)
                 reds = parse_match_reds(raw)
                 match_shots = parse_match_shots(raw)
+                box = parse_box_touches(raw)  # read where PitchAPI lacks the match (model.box_share, v10.0)
+                if box and box_data["matches"].get(match.match_id) != box:
+                    box_data["matches"][match.match_id] = box
+                    box_changed = True
             else:
                 shots = fetch(match.match_id)
                 ref_entry = reds = match_shots = None
@@ -788,6 +806,10 @@ def update_xg(
         save_red_cards(red_data, red_target)
     if shots_data is not None and shots_changed:
         save_shots(shots_data, shots_target)
+    if box_changed:
+        temp = box_target.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(box_data, sort_keys=True, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        os.replace(temp, box_target)
     return added
 
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from typing import Callable
 
 from elitetracker.model.attack_defence import AttackDefence
 from elitetracker.model.elo import EloConfig
@@ -139,8 +140,10 @@ def build_snapshot(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
+    box_gaps: Callable[[list[Match]], dict[str, float]] | None = None,
 ) -> HistorySnapshot:
-    """One history snapshot as of `on`, rewound from `league_matches` and `all_matches`."""
+    """One history snapshot as of `on`, rewound from `league_matches` and `all_matches`. `box_gaps` works out the
+    unplayed fixtures' box share from the rewound list."""
     elo_config = elo_config or EloConfig()
     config = config or HistoryConfig()
     prior = prior or AttackDefence()
@@ -158,6 +161,7 @@ def build_snapshot(
         tally_conditionals=False,  # a snapshot keeps only the finishing odds
         league=league,
         stakes_lines=stakes_lines,
+        box_gaps=box_gaps(rewound_league) if box_gaps else None,
     )
     return HistorySnapshot(
         date=on,
@@ -179,6 +183,7 @@ def build_history(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
+    box_gaps: Callable[[list[Match]], dict[str, float]] | None = None,
     cache: dict[SnapshotKey, HistorySnapshot] | None = None,
 ) -> list[HistorySnapshot]:
     """One snapshot per sampled date, oldest first.
@@ -215,6 +220,7 @@ def build_history(
             shots=shots,
             league=league,
             stakes_lines=stakes_lines,
+            box_gaps=box_gaps,
         )
         if cache is not None:
             cache[key] = snap

@@ -61,6 +61,8 @@ GOAL_CAP = 8  # P(9+) is under 1e-4 at Norwegian scoring rates; the grid is reno
 OUTCOME_BLEND = 0.25  # weight on the Elo odds when the two models' outcome odds are blended
 KEEPING_LEAGUE_ROWS = 240  # the division's last club matches with xG on target that keeping is set against
 XT_SCALE_MIN = 60  # matches with both xG and xT before xT's scale is trusted (`ADConfig.xt_weight`)
+SHOT_SCALE_MIN = 60  # matches with shot counts before goals per shot is trusted (`ADConfig.shots_weight`)
+SHOT_SCALE_FADE = 0.5 ** (1 / 60)  # what a match's shots and goals keep in that rate for each match after it
 
 
 @dataclass(frozen=True)
@@ -168,6 +170,15 @@ class ADConfig:
     # on the owner's call; see PROJECT_STATUS.md, "Team stats as separate
     # signals". 0 is elo-v19.1.
     xt_weight: float = 0.3
+    # v10.0: shots in the xG the ratings learn from, OBOS-ligaen's matches with
+    # xG (2023 on; Sofascore's xG there is a rougher number): the shot signal is
+    # (1 - shots_weight) * xG + shots_weight * shots, NIFS's team totals in goals
+    # by the division's goals per shot over the matches before (half-life 60
+    # matches: NIFS counts more shots from 2026 on). OBOS-ligaen 2024-2026
+    # -0.0035 log loss (t -2.0) at these constants, the weight chosen with those
+    # seasons in view; refitted each winter on the seasons before -0.0041
+    # (t -3.0). PROJECT_STATUS.md, "v10.0". 0 is v9.1.
+    shots_weight: float = 0.5
 
     def offseason(self, league: str) -> tuple[float, float]:
         """(season regression, value pull) for one division's offseason pull."""
@@ -285,6 +296,10 @@ class AttackDefence:
     threat: dict[str, tuple[float, float]] = field(default_factory=dict)
     # Model xG and xT summed over the matches with both so far, and their count: xT's scale.
     _threat_sums: list = field(default_factory=lambda: [0.0, 0.0, 0])
+    # match_id -> (home shots, away shots), OBOS-ligaen (`shots_weight`).
+    counts: dict[str, tuple[int, int]] = field(default_factory=dict)
+    # Shots and goals over the matches with counts so far, fading, and their number: goals per shot.
+    _count_sums: list = field(default_factory=lambda: [0.0, 0.0, 0])
     attack: dict[str, float] = field(default_factory=dict)
     defence: dict[str, float] = field(default_factory=dict)
     # Season-level finishing: log(total goals / total xG) per team, carried across seasons.
@@ -304,10 +319,10 @@ class AttackDefence:
 
     @classmethod
     def from_slices(cls, slices: list[SeasonSlice], config: ADConfig | None = None, shots=None,
-                    values=None, reds=None, threat=None) -> "AttackDefence":
+                    values=None, reds=None, threat=None, counts=None) -> "AttackDefence":
         divisions = {(s.season, t): s.league for s in slices for m in s.matches for t in team_ids(m)}
         return cls(config=config or ADConfig(), divisions=divisions, shots=dict(shots or {}),
-                   values=dict(values or {}), reds=dict(reds or {}), threat=dict(threat or {}))
+                   values=dict(values or {}), reds=dict(reds or {}), threat=dict(threat or {}), counts=dict(counts or {}))
 
     def replay(self, matches: list[Match]) -> "AttackDefence":
         """Apply every played match in kickoff order; returns self."""
@@ -320,6 +335,7 @@ class AttackDefence:
         return AttackDefence(
             config=self.config, divisions=self.divisions, shots=self.shots, values=self.values, reds=self.reds,
             threat=self.threat, _threat_sums=list(self._threat_sums),
+            counts=self.counts, _count_sums=list(self._count_sums),
             attack=dict(self.attack), defence=dict(self.defence), finishing=dict(self.finishing),
             _season_goals=dict(self._season_goals), _season_xg=dict(self._season_xg),
             season=self.season, _played=dict(self._played),
@@ -524,7 +540,8 @@ class AttackDefence:
     def shot_signal(self, match: Match) -> tuple[float, float] | None:
         """The shot-based signal the ratings learn from (before the goals are
         blended in): model xG, or xG on target with `signal` "xgot", with xT as
-        `xt_weight` of it once xT's scale is known. None without shot data."""
+        `xt_weight` of it once xT's scale is known and shots as `shots_weight`
+        of it once a shot's worth is. None without shot data."""
         shots = self.shots.get(match.match_id)
         if not shots:
             return None
@@ -535,6 +552,11 @@ class AttackDefence:
         if cfg.xt_weight and xt and n >= XT_SCALE_MIN and sum_xt > 0:
             w, scale = cfg.xt_weight, sum_xg / sum_xt
             signal = ((1 - w) * signal[0] + w * scale * xt[0], (1 - w) * signal[1] + w * scale * xt[1])
+        count = self.counts.get(match.match_id)
+        total, goals, n = self._count_sums
+        if cfg.shots_weight and count and n >= SHOT_SCALE_MIN:
+            w, scale = cfg.shots_weight, goals / total
+            signal = ((1 - w) * signal[0] + w * scale * count[0], (1 - w) * signal[1] + w * scale * count[1])
         return signal
 
     def _early(self, team_id: str) -> float:
@@ -562,6 +584,7 @@ class AttackDefence:
         self._played[home] = self._played.get(home, 0) + 1
         self._played[away] = self._played.get(away, 0) + 1
         self._count_threat(match)
+        self._count_shots(match)
         # Accumulate season-level goals and xG for finishing calculation.
         if cfg.finishing_regression < 1.0:
             shots = self.shots.get(match.match_id)
@@ -581,6 +604,14 @@ class AttackDefence:
             self._threat_sums[0] += xg[0] + xg[1]
             self._threat_sums[1] += xt[0] + xt[1]
             self._threat_sums[2] += 1
+
+    def _count_shots(self, match: Match) -> None:
+        """Add a match with shot counts to goals per shot (after it is observed)."""
+        count = self.counts.get(match.match_id)
+        if count:
+            total, goals, n = self._count_sums
+            self._count_sums[:] = [total * SHOT_SCALE_FADE + count[0] + count[1],
+                                   goals * SHOT_SCALE_FADE + match.home_goals + match.away_goals, n + 1]
 
     def _record_keeping(self, match: Match) -> None:
         """After a match with xG: each side's division, and where there is xG

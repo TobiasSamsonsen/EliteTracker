@@ -675,10 +675,12 @@ def main(argv: list[str] | None = None) -> int:
         crowds = nifs.update_crowds(crowd_leagues, season, args.root.parent / "raw" / nifs.CROWDS_FILE)
         if crowds:
             print(f"NIFS attendance: {crowds} new match(es) recorded")
-    except nifs.NifsBlocked as exc:
-        print(f"NIFS attendance skipped: {exc}")
-    except (OSError, ValueError, KeyError) as exc:
-        print(f"NIFS attendance skipped: {exc}")
+        # OBOS-ligaen's shots for the goals model (v10.0): one match page for each newly played match.
+        shots = nifs.update_shots(crowd_leagues.get("obosligaen", []), season, args.root.parent / "raw" / nifs.SHOTS_FILE)
+        if shots:
+            print(f"NIFS shots: {shots} new OBOS-ligaen match(es) recorded")
+    except (nifs.NifsBlocked, OSError, ValueError, KeyError) as exc:
+        print(f"NIFS attendance and shots skipped: {exc}")
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default
