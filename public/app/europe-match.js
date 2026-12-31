@@ -74,7 +74,7 @@ function europeMatchHead(match) {
     const score = el('div', 'match-head__score', String(match.score[0]));
     score.append(el('span', 'match-head__dash', '–'), String(match.score[1]));
     mid.append(score);
-    under.push(t('match.fulltime'));
+    under.push(t(match.end ? `europe.after.${match.end}` : 'match.fulltime'));
     if (match.xg) under.push(`xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}`);
   } else {
     mid.append(el('div', 'match-head__time', match.time));
@@ -82,6 +82,7 @@ function europeMatchHead(match) {
   }
   mid.append(el('div', 'match-head__sub', under.join(' · ')));
   if (total) mid.append(el('div', 'match-head__sub', t('europe.aggregate', { score: `${total[0]}–${total[1]}` })));
+  if (match.won) mid.append(el('div', 'match-head__sub', t('europe.through', { club: match[match.won].name })));
   const board = el('div', 'match-head__board');
   board.append(club(match.home), mid, club(match.away));
   head.append(top, el('div', 'match-head__date', longDate(match.date) + (played ? ` · ${match.time}` : '')), board);

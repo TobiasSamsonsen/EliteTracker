@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 # What-if's re-rating and the season so far by club: two thirds of a report, read by What if, the scenario
-# popup and a few fallbacks (reportMore in shared.js).
+# popup, the club page's season chart and a few fallbacks (reportMore in shared.js).
 REPORT_MORE = ("rerate", "history")
 
 # What the Overview's card on the next season reads of that season's report: a tenth of it.

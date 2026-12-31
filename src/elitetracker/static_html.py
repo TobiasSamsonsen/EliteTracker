@@ -489,8 +489,13 @@ def europe_status(club: dict[str, Any], words: Words) -> tuple[str, str]:
         return words(f"europe.{side}" if club["by"] else f"europe.{side}Goals", n=club["by"])
     if club.get("meets"):
         return words("europe.meets", a=club["meets"][0], b=club["meets"][1])
+    if club["now"] == "down":
+        comp = words(f"europe.{club['from']}")
+        both = words("europe.now.down", comp="{comp}")
+        return both[0].replace("{comp}", comp[0]), both[1].replace("{comp}", comp[1])
     stage = words(f"europe.in.{club['stage']}") if club.get("stage") else ("", "")
-    both = words(f"europe.now.{club['now']}", stage="{stage}")
+    knocked = club["now"] == "out" and (club.get("stage") or "").startswith("q")
+    both = words("europe.now.outIn" if knocked else f"europe.now.{club['now']}", stage="{stage}")
     return both[0].replace("{stage}", stage[0]), both[1].replace("{stage}", stage[1])
 
 
@@ -514,10 +519,11 @@ def _europe_clubs(clubs: list[dict[str, Any]], words: Words) -> str:
     rows = ""
     for club in clubs:
         (comp_no, comp_en), (no, en) = words(f"europe.{club['comp']}"), europe_status(club, words)
-        rows += (f'<tr data-comp="{esc(club["comp"])}"><td class="static-zone--{_zone(club["place"])}">{club["place"]}</td>'
+        place = f'<td class="static-zone--{_zone(club["place"])}">{club["place"]}</td>' if club.get("place") else "<td>–</td>"   # in the qualifying
+        rows += (f'<tr data-comp="{esc(club["comp"])}">{place}'
                  f'<th scope="row"><a href="/klubb/{club_slug(short_name(club["name"]))}/">{crest(club["id"])}{esc(short_name(club["name"]))}</a>'
                  f'<small>{bi(f"{comp_no}: {no[:1].lower()}{no[1:]}", f"{comp_en}: {en[:1].lower()}{en[1:]}")}</small></th>'
-                 f'<td>{club["played"]}</td><td><b>{club["points"]}</b></td></tr>')
+                 f'<td>{club.get("played", "–")}</td><td><b>{club.get("points", "–")}</b></td></tr>')
     return f'<table class="static-table">{_europe_head(("#", "#"), ("Lag", "Team"), ("K", "P"), ("P", "Pts"))}<tbody>{rows}</tbody></table>' if rows else ""
 
 
@@ -545,9 +551,10 @@ def europe_page(europe: dict[str, Any], comps: list[dict[str, Any]], words: Word
     """Description, block and date of /europa/: the Norwegian clubs, their matches and each competition's table."""
     season = f"{europe['season']}/{(europe['season'] + 1) % 100:02d}"
     clubs = europe["clubs"]
+    in_it = [club for club in clubs if club.get("place") or club["now"] != "out"] or clubs
     who_no, who_en = [], []                            # "Viking og Bodø/Glimt i Champions League", one a competition
-    for comp in dict.fromkeys(club["comp"] for club in clubs):
-        names = [short_name(club["name"]) for club in clubs if club["comp"] == comp]
+    for comp in dict.fromkeys(club["comp"] for club in in_it):
+        names = [short_name(club["name"]) for club in in_it if club["comp"] == comp]
         no, en = words(f"europe.{comp}")
         who_no.append(f"{_listed(names, 'og')} i {no}")
         who_en.append(f"{_listed(names, 'and')} in the {en}")
@@ -560,6 +567,8 @@ def europe_page(europe: dict[str, Any], comps: list[dict[str, Any]], words: Word
              card("Neste kamper", "Next matches", own(m for m in matches if not played(m))),
              card("Siste kamper", "Latest matches", own(done[-8:], newest_first=True))]
     for page in comps:
+        if not page["table"]:                          # the summer: only the qualifying is on
+            continue
         no, en = words(f"europe.{page['comp']}")
         parts.append(card(f"{no} {season}: tabell", f"{en} {season}: table", _europe_table(page, words)))
     dates = [m["date"] for m in done] + [m["date"] for page in comps for m in page["matches"] if m.get("score")]

@@ -5,6 +5,11 @@ strength per club and the goals model. With ``"show": "places"`` in it the page 
 league phase and no other odds. Without the strengths, or with a club missing from them, the page has its table, its
 matches and its bracket, and no odds: nothing is guessed. Clubs are numbered by their place in ``clubs``. `match_payloads`
 makes each match's own file (``/data/europe-match/<id>.json``) from the same page and what was read of the match itself.
+
+The qualifying (`sources/europe_qualifying.py`) comes with them: the page's ``qualifying`` has every tie of the competition's
+rounds before the league phase, its clubs numbered on their own, and ``road`` each Norwegian club's way through them. From July
+until the new season's league phases are listed, that is all a page has. No odds: the strengths know the league phases' clubs
+alone. `europe_payload` is the Norwegian clubs' own file (``/data/europe.json``).
 """
 
 from __future__ import annotations
@@ -19,8 +24,9 @@ import numpy as np
 
 from elitetracker import europe_excitement as fun
 from elitetracker.simulation import europe as sim
-from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe
-from elitetracker.sources.europe_details import crest_key, load_details, match_key
+from elitetracker.sources import europe_qualifying as quali
+from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe, standings
+from elitetracker.sources.europe_details import CREST_DIR, crest_key, load_details, match_key
 
 STRENGTH_PATH = Path("data/europe_strength.json")
 COMPS = tuple(sim.ROUNDS)
@@ -34,6 +40,130 @@ def _round(value: float, digits: int = 4) -> float:
     return round(float(value), digits)
 
 
+def _when(utc: str) -> dict[str, str]:
+    """The Norwegian date and time of a kick-off."""
+    at = datetime.fromisoformat(utc.replace("Z", "+00:00")).astimezone(_OSLO)
+    return {"date": f"{at:%Y-%m-%d}", "time": f"{at:%H:%M}"}
+
+
+# ---------- the qualifying ----------------------------------------------------------------------------
+
+def _load(data_dir: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The league phases and the qualifying of one season, the newest there is: the other one empty where it is of another."""
+    data, held = load_europe(data_dir / EUROPE_PATH.name), quali.load_qualifying(data_dir / quali.QUALIFYING_PATH.name)
+    if held["season"] is not None and held["season"] != data["season"]:
+        if data["season"] is None or held["season"] > data["season"]:
+            data = {"season": held["season"], "clubs": {}, "matches": [], "all": {}, "names": {}}
+        else:
+            held = {"season": None, "clubs": [], "names": {}, "matches": {}}
+    return data, held
+
+
+def _quali_club(held: dict[str, Any], club: str) -> dict[str, Any]:
+    name, crest = held["names"][club]
+    ours = club in held["clubs"]
+    return {"name": name, "id": club if ours else None, **({"short": SHORT_NAMES[name]} if name in SHORT_NAMES else {}),
+            **({"crest": f"europe/{crest}"} if not ours and (CREST_DIR / f"{crest}.webp").exists() else {})}
+
+
+def _quali_key(leg: dict[str, Any]) -> str:
+    return match_key(f"fotmob/{leg['id']}")
+
+
+def _leg(leg: dict[str, Any]) -> dict[str, Any]:
+    return {"id": _quali_key(leg), "r": leg["round"], **_when(leg["utc"]), **({"score": [leg["hg"], leg["ag"]]} if leg["hg"] is not None else {}),
+            **({"end": leg["end"]} if leg["end"] else {})}
+
+
+def _quali_page(comp: str, held: dict[str, Any], listed: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Every tie of one competition's qualifying, ``c`` the club at home in the second leg first."""
+    mine = [tie for tie in listed if tie["comp"] == comp]
+    if not mine:
+        return None
+    clubs = list(dict.fromkeys(club for tie in mine for club in tie["clubs"]))
+    at = {club: i for i, club in enumerate(clubs)}
+    rows = [{"r": tie["round"], "c": [at[c] for c in tie["clubs"]], "goals": tie["goals"] if any(leg["hg"] is not None for leg in tie["legs"]) else None,
+             "legs": [_leg(leg) | {"h": at[leg["home"]], "a": at[leg["away"]]} for leg in tie["legs"]],
+             **({"won": at[tie["winner"]]} if tie["winner"] else {}), **({"end": tie["end"]} if tie["end"] else {})}
+            for tie in sorted(mine, key=lambda t: quali.ORDER.index(t["round"]))]
+    return {"clubs": [_quali_club(held, c) for c in clubs], "ties": rows}
+
+
+def _road(club: str, held: dict[str, Any], listed: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One Norwegian club's qualifying matches, in whichever competitions they were, its own goals first."""
+    out = []
+    for tie in listed:
+        for leg in tie["legs"] if club in tie["clubs"] else []:
+            home, row = leg["home"] == club, _leg(leg)
+            if "score" in row and not home:
+                row["score"] = row["score"][::-1]
+            out.append(row | {"comp": tie["comp"], "home": home, "other": _quali_club(held, leg["away" if home else "home"])})
+    return sorted(out, key=lambda r: (r["date"], r["time"]))
+
+
+def _roads(comp: str, held: dict[str, Any], listed: list[dict[str, Any]], league: dict[str, str]) -> list[dict[str, Any]]:
+    """The Norwegian clubs that came through qualifying to this competition, are on their way or went out here. `league`: our
+    clubs in a league phase -> its competition; the others have what they wait for (``now``, ``stage``) beside their matches."""
+    out = []
+    for club in held["clubs"]:
+        where = {"comp": league[club]} if club in league else quali.standing(club, listed)
+        if where and where["comp"] == comp:
+            out.append({"id": club, "name": held["names"][club][0], **{k: v for k, v in where.items() if k != "comp"}, "matches": _road(club, held, listed)})
+    return out
+
+
+def _quali_matches(page: dict[str, Any], held: dict[str, Any], listed: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The own files of one competition's qualifying matches: the clubs with the season's matches before this one, and the other leg."""
+    out = {}
+    for tie in listed:
+        for n, leg in enumerate(tie["legs"]) if tie["comp"] == page["comp"] else []:
+            def club(key: str) -> dict[str, Any]:
+                past = [o for t in listed for o in t["legs"] if leg[key] in t["clubs"] and o["hg"] is not None and o["utc"] < leg["utc"]]
+                form = [{**{k: v for k, v in _leg(o).items() if k in ("id", "date", "score")}, "home": o["home"] == leg[key],
+                         "other": _quali_club(held, o["away"] if o["home"] == leg[key] else o["home"])} for o in sorted(past, key=lambda o: o["utc"], reverse=True)[:5]]
+                return {**_quali_club(held, leg[key]), "form": form}
+            row = {**_leg(leg), "comp": page["comp"], "season": page["season"], "rounds": page["rounds"], "home": club("home"), "away": club("away")}
+            if n and tie["winner"]:                             # the tie is settled in its second leg
+                row["won"] = "home" if tie["winner"] == leg["home"] else "away"
+            if len(tie["legs"]) == 2:
+                other = tie["legs"][1 - n]
+                row["leg"] = {"n": n + 1, **{k: v for k, v in _leg(other).items() if k in ("id", "date", "time", "score")}, "home": other["home"] == leg["home"]}
+            out[row["id"]] = row
+    return out
+
+
+def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
+    """What the Overview and the club pages show: each match of a Norwegian club with its date and time, the id of its page and the
+    other club's crest and short name, and where each of our clubs stands. A qualifying match's ``comp`` ends in q."""
+    data, held = _load(path.parent)
+    listed = {(comp, r[0], data["names"].get(r[1], [None])[0]): r for comp, all_rows in data.get("all", {}).items() for r in all_rows}
+    rows = []
+    for m in data["matches"]:
+        rows.append({"comp": m["comp"], **_when(m["utc"]), **{k: m[k] for k in ("home", "away", "home_id", "away_id", "home_goals", "away_goals")}})
+        if (row := listed.get((m["comp"], m["utc"], m["home"]))) and len(row) > 5:
+            rows[-1] |= {"id": match_key(row[5]), "crest": f"europe/{crest_key(row[2] if m['home_id'] else row[1])}"}
+        if short := SHORT_NAMES.get(m["away"] if m["home_id"] else m["home"]):
+            rows[-1]["short"] = short
+    clubs, waiting, listed = standings(data), [], quali.ties(held)
+    seen = {club["id"] for club in clubs}
+    for club in held["clubs"]:
+        name = held["names"][club][0]
+        for m in _road(club, held, listed):
+            if m["other"]["id"] and not m["home"]:
+                continue                                        # two of ours: the home side's row stands for both
+            sides = [(name, club), (m["other"]["name"], m["other"]["id"])][:: 1 if m["home"] else -1]
+            score = m.get("score", [None, None])[:: 1 if m["home"] else -1]
+            rows.append({"comp": f"{m['comp']}q", "date": m["date"], "time": m["time"], "home": sides[0][0], "away": sides[1][0], "home_id": sides[0][1],
+                         "away_id": sides[1][1], "home_goals": score[0], "away_goals": score[1], "id": m["id"],
+                         **{k: m["other"][k] for k in ("crest", "short") if k in m["other"]}})
+        if club not in seen and (where := quali.standing(club, listed)):
+            waiting.append({"id": club, "name": name, **where})
+    clubs += sorted(waiting, key=lambda c: (c["now"] == "out", COMPS.index(c["comp"])))
+    return {"season": data["season"], "matches": sorted(rows, key=lambda r: (r["date"], r["time"], r["home"])), "clubs": clubs} if rows else None
+
+
+# ---------- the competitions --------------------------------------------------------------------------
+
 def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str, Any]:
     """``europe.json`` with each of our clubs' chance of every place (``places``), while its league phase is on."""
     known = {(page["comp"], club["id"]): row["places"] for page in pages if not page["done"]
@@ -42,10 +172,13 @@ def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str
 
 
 def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
-    data = load_europe(data_dir / EUROPE_PATH.name)
-    listed = data.get("all", {}).get(comp)
+    data, held = _load(data_dir)
+    listed, drawn_ties = data.get("all", {}).get(comp), quali.ties(held)
+    before = {k: v for k, v in (("qualifying", _quali_page(comp, held, drawn_ties)),
+                                ("road", _roads(comp, held, drawn_ties, {c["id"]: c["comp"] for c in standings(data)}))) if v}
     if not listed:
-        return None
+        return {"comp": comp, "season": data["season"], "rounds": sim.ROUNDS[comp], "done": False, "clubs": [], "table": [], "matches": [],
+                "ties": {stage: [] for stage in sim.STAGES}, **before} if before else None
     matches = [{"utc": utc, "home": h, "away": a, "hg": hg, "ag": ag, "id": rest[0] if rest else None} for utc, h, a, hg, ag, *rest in listed]
     state = sim.bracket(comp, matches, (data.get("champion") or {}).get(comp))
     clubs = [r["club"] for r in state["table"]]
@@ -59,8 +192,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
                        pace=odds["pace"]) if odds else None
 
     def match(m: dict[str, Any], stage: str | int, neutral: bool = False) -> dict[str, Any]:
-        when = datetime.fromisoformat(m["utc"].replace("Z", "+00:00")).astimezone(_OSLO)
-        row = {"r": stage, "date": f"{when:%Y-%m-%d}", "time": f"{when:%H:%M}", "h": at[m["home"]], "a": at[m["away"]]}
+        row = {"r": stage, **_when(m["utc"]), "h": at[m["home"]], "a": at[m["away"]]}
         if m.get("id"):
             row["id"] = match_key(m["id"])
         if m["hg"] is not None:
@@ -109,7 +241,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
            "clubs": [{"name": data["names"][c][0], "id": data["clubs"].get(c),
                       **({"short": short} if (short := SHORT_NAMES.get(data["names"][c][0])) else {}),
                       **({} if c in data["clubs"] else {"crest": f"europe/{crest_key(c)}"})} for c in clubs],
-           "table": table, "matches": league, "ties": ties, **_scorers(matches, at, ours, data_dir)}
+           "table": table, "matches": league, "ties": ties, **_scorers(matches, at, ours, data_dir), **before}
     if places:
         out["runs"] = places["runs"]
     if runs:
@@ -239,7 +371,8 @@ def _xg(details: dict[str, Any] | None) -> list[float] | None:
 def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, Any]]:
     """Each match of one competition's page with a page of its own: id -> the two clubs with their places and their form
     before it, the odds or the result, the other leg, and the match itself (`sources/europe_details.py`)."""
-    listed = load_europe(data_dir / EUROPE_PATH.name)["all"][page["comp"]]
+    data, held = _load(data_dir)
+    listed = data.get("all", {}).get(page["comp"], [])
     pitch = {match_key(row[5]): row[5] for row in listed if len(row) > 5}
     every = page["matches"] + [leg for ties in page["ties"].values() for tie in ties for leg in tie["legs"]]
     name = lambda i: {k: page["clubs"][i].get(k) for k in ("name", "id", "crest")}
@@ -265,7 +398,7 @@ def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, 
             row["swing"] = swing
         row |= {k: v for k, v in (load_details(data_dir, pitch[m["id"]]) or {}).items() if v} if "score" in m else {}
         out[m["id"]] = row
-    return out
+    return out | _quali_matches(page, held, quali.ties(held))
 
 
 def _path(state: dict[str, Any], stage: str, club: str) -> int:

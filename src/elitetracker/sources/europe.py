@@ -1,7 +1,7 @@
 """The Norwegian clubs' matches in UEFA's club competitions (``data/europe.json``), display only.
 
 PitchAPI's match list of each competition is one request; it holds the league phase and the knockout rounds,
-not the qualifying, which was read once from fotmob for 2026/27 and is kept. The model reads none of this.
+not the qualifying (`europe_qualifying.py`). The model reads none of this.
 
 ``{"season": 2026, "checked": ..., "clubs": {PitchAPI id: our club id}, "matches": [{comp, utc, home, away,
 home_id, away_id, home_goals, away_goals}]}``; an opponent's id is null, ``season`` the year it starts in. Beside them ``all``: every
@@ -17,12 +17,11 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from elitetracker.normalize.matches import Match
 from elitetracker.simulation import europe as sim
 from elitetracker.sources import pitchapi
-from elitetracker.sources.europe_details import crest_key, match_key, update_crests
+from elitetracker.sources.europe_details import update_crests
 from elitetracker.sources.fotmob import FetchError
 
 EUROPE_PATH = Path("data/europe.json")
@@ -30,7 +29,6 @@ COMPETITIONS = {"cl": "l_0bfbkO", "el": "l_38d9HA", "ecl": "l_2WZ2tt"}
 RESULT_AFTER = timedelta(minutes=110)      # a result is not asked for before this long after kick-off
 RESULT_UNTIL = timedelta(days=2)           # later the twice-daily check finds it
 PROBES = (115, 135, 165)                   # minutes after kick-off a run is booked for; the last allows for extra time
-_OSLO = ZoneInfo("Europe/Oslo")
 # What a club is called where a phone or the bracket has no room for its name; the others keep theirs.
 SHORT_NAMES = {
     "AEK Athens": "AEK", "AFC Bournemouth": "Bournemouth", "AZ Alkmaar": "AZ", "Ararat Armenia": "Ararat", "Athletic Club": "Athletic",
@@ -153,7 +151,6 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
         fresh += rows or [m for m in stored if m["comp"] == comp]
     if not fresh and data["season"] != year:
         return 0                                    # the new season's lists are not out: last season stays
-    fresh += [m for m in stored if m["comp"] not in COMPETITIONS]
     fresh.sort(key=lambda m: (m["utc"], m["home"]))
     before = {json.dumps(m, sort_keys=True) for m in data["matches"]}
     changed = sum(json.dumps(m, sort_keys=True) not in before for m in fresh)
@@ -211,22 +208,3 @@ def standings(data: dict[str, Any]) -> list[dict[str, Any]]:
                         "played": r["played"], "of": sim.ROUNDS[comp], "by": abs(r["points"] - line), "now": now, "stage": stage,
                         **({"meets": [data["names"][c][0] for c in meets]} if meets else {})})
     return sorted(out, key=lambda r: (list(COMPETITIONS).index(r["comp"]), r["place"]))
-
-
-def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
-    """What the site shows: each match with its Norwegian date and time, the id of its page (none for the qualifying) and the
-    other club's crest and short name, and where each of our clubs stands."""
-    data = load_europe(path)
-    if not data["matches"]:
-        return None
-    listed = {(comp, r[0], data["names"].get(r[1], [None])[0]): r for comp, all_rows in data.get("all", {}).items() for r in all_rows}
-    rows = []
-    for m in data["matches"]:
-        at = _kickoff(m).astimezone(_OSLO)
-        rows.append({"comp": m["comp"], "date": f"{at:%Y-%m-%d}", "time": f"{at:%H:%M}",
-                     **{k: m[k] for k in ("home", "away", "home_id", "away_id", "home_goals", "away_goals")}})
-        if (row := listed.get((m["comp"], m["utc"], m["home"]))) and len(row) > 5:
-            rows[-1] |= {"id": match_key(row[5]), "crest": f"europe/{crest_key(row[2] if m['home_id'] else row[1])}"}
-        if short := SHORT_NAMES.get(m["away"] if m["home_id"] else m["home"]):
-            rows[-1]["short"] = short
-    return {"season": data["season"], "matches": rows, "clubs": standings(data)}

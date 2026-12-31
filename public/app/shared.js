@@ -157,8 +157,10 @@ function openMatchView(id, origin = null, from = null) {
   switchView('match', { origin });
 }
 
-function linkToMatch(node, id) {
+/* `season`: the match's own, where it may not be the one on show (next season's fixtures on a club's page). */
+function linkToMatch(node, id, season = null) {
   if (!id) return;
+  const open = () => (season && !findMatch(id) ? openMatchInSeason(id, season, state.activeView || 'unknown') : openMatchView(id, node));
   node.classList.add('is-match-link');
   // The card the match view shrinks back into when it closes (matchCardOnPage).
   node.dataset.matchOpen = String(id);
@@ -167,18 +169,18 @@ function linkToMatch(node, id) {
   // is the target for a pointer (a new tab with Ctrl, Cmd or the middle button, as on any link).
   const found = typeof findMatch === 'function' ? findMatch(id) : null;
   const a = el('a', 'visually-hidden match-link', found ? `${found.match.home}–${found.match.away}` : t('match.open'));
-  a.href = `/kamp/${found?.report.league.season || state.season}/${id}/`;
+  a.href = `/kamp/${found?.report.league.season || season || state.season}/${id}/`;
   const newTab = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
   a.addEventListener('click', (event) => {
     if (newTab(event)) return;
     event.preventDefault();
-    openMatchView(id, node);
+    open();
   });
   node.appendChild(a);
   node.addEventListener('click', (event) => {
     if (event.target.closest('button, a, input, select')) return;
     if (newTab(event)) window.open(a.href, '_blank', 'noopener');
-    else openMatchView(id, node);
+    else open();
   });
   node.addEventListener('auxclick', (event) => {
     if (event.button === 1 && !event.target.closest('button, a, input, select')) window.open(a.href, '_blank', 'noopener');
@@ -411,7 +413,7 @@ function teamMatchRow(match, teamId, report, ratingChanges) {
       label.appendChild(chev);
     }
   }
-  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
+  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id, report.league.season);
   return row;
 }
 
@@ -774,7 +776,7 @@ function openEurope(from, comp = null) {
   switchView('europe');
 }
 function europeLink(comp = null) {
-  const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
+  const link = setArrowLabel(el('button', 'team-mini__full'), t(comp?.endsWith('q') ? 'europe.toQualifying' : 'europe.toPage'), 14);
   link.type = 'button';
   link.addEventListener('click', () => openEurope('club', comp));
   return link;
@@ -793,8 +795,17 @@ function europeAddress(params) {
   if (on && state.europeMatch) params.set('match', state.europeMatch);
 }
 
-/* A row or a tile that opens one European match's page; a match without one (the qualifying) leads nowhere. */
-function europeMatchLink(comp, id, className, from = state.activeView) {
+/* What a club outside the league phase's table waits for, or how it ended. */
+function europeWaits(club) {
+  if (club.now === 'down') return t('europe.now.down', { comp: t(`europe.${club.from}`) });
+  const stage = club.stage ? t(`europe.in.${club.stage}`) : '';
+  return t(club.now === 'out' && /^q/.test(club.stage || '') ? 'europe.now.outIn' : `europe.now.${club.now}`, { stage });
+}
+
+/* A row or a tile that opens one European match's page; a match without one leads nowhere. A qualifying match's competition
+   (`clq`) is read on the page of the one it leads to. */
+function europeMatchLink(named, id, className, from = state.activeView) {
+  const comp = named.replace(/q$/, '');
   const node = el(id ? 'a' : 'div', className);
   if (!id) return node;
   node.href = `/europa/?comp=${comp}&match=${id}`;
@@ -1162,21 +1173,25 @@ async function openMeeting(m, from = null) {
       if (r) { id = String(r.match_id); break; }
     }
   } catch { /* the season load below reports a failure itself */ }
-  if (!id) return;
+  if (id) await openMatchInSeason(id, m.season, source);
+}
+
+/* A match of a season that is not on show: its season is loaded with the match already set. */
+async function openMatchInSeason(id, season, source) {
   // The new entry is pushed here, before anything draws: a draw while the old
   // season is still up then only rewrites this entry (the season load's own
   // draw gives it its ?season=), never the match the reader came from.
   const params = new URLSearchParams(window.location.search);
   params.set('view', 'match');
   params.set('match', id);
-  params.set('season', String(m.season));
+  params.set('season', String(season));
   window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
   window.history.pushState({ n: historyDepth() + 1 }, '', `${window.location.pathname}?${params.toString()}`);
   lastPageKey = pageKeyOf(params);
-  state.matchId = id;
+  state.matchId = String(id);
   state.activeView = 'match';
   if (typeof track === 'function') track('match_open', { from: source });
-  await loadSeason(Number(m.season));
+  await loadSeason(Number(season));
   window.scrollTo({ top: 0, behavior: 'instant' });
   const found = findMatch(id);
   if (found && found.slug !== state.league) { state.league = found.slug; render(); }
@@ -1466,13 +1481,79 @@ function timelineReports(timeline, date, names) {
   return reports;
 }
 
-/* The parts of a report only What if reads (`rerate`, `history`: slices.py keeps them in a file of their own,
-   two thirds of the report), put on it. A season's file from before the split has them in it. */
-function reportMore(report) {
+/* Gentle centered Gaussian smoothing for the drawn rating curve, pinned at
+   the first and last points so endpoints (including current Elo) stay exact. */
+function smoothRatings(points, radius) {
+  const n = points.length;
+  if (!radius || n < 3) return points;
+  const sigma = Math.max(0.75, radius / 2);
+  const twoSig2 = 2 * sigma * sigma;
+  return points.map((pt, i) => {
+    if (i === 0 || i === n - 1) return pt;
+    const lo = Math.max(0, i - radius);
+    const hi = Math.min(n - 1, i + radius);
+    let sum = 0;
+    let wSum = 0;
+    for (let j = lo; j <= hi; j += 1) {
+      const d = j - i;
+      const w = Math.exp(-(d * d) / twoSig2);
+      sum += points[j][1] * w;
+      wSum += w;
+    }
+    return [pt[0], sum / wSum];
+  });
+}
+
+/* Monotone cubic Hermite spline (Fritsch-Carlson) so the rating curve is
+   smooth without ever overshooting peaks or troughs. */
+function curvePath(coords, tension = 0.7) {
+  const n = coords.length;
+  if (!n) return '';
+  if (n === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  if (n === 2) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)} L${coords[1][0].toFixed(1)},${coords[1][1].toFixed(1)}`;
+  const d = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = coords[i + 1][0] - coords[i][0];
+    d.push(dx ? (coords[i + 1][1] - coords[i][1]) / dx : 0);
+  }
+  const m = new Array(n).fill(0);
+  m[0] = d[0];
+  m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i += 1) {
+    m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
+  }
+  for (let i = 0; i < n - 1; i += 1) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i];
+    const b = m[i + 1] / d[i];
+    const h = Math.hypot(a, b);
+    if (h > 3) {
+      const s = 3 / h;
+      m[i] = s * a * d[i];
+      m[i + 1] = s * b * d[i];
+    }
+  }
+  let path = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i += 1) {
+    const dx = coords[i + 1][0] - coords[i][0];
+    const k = (dx / 3) * tension;
+    const cp1x = coords[i][0] + dx / 3;
+    const cp1y = coords[i][1] + m[i] * k;
+    const cp2x = coords[i + 1][0] - dx / 3;
+    const cp2y = coords[i + 1][1] - m[i + 1] * k;
+    path += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${coords[i + 1][0].toFixed(1)},${coords[i + 1][1].toFixed(1)}`;
+  }
+  return path;
+}
+
+/* The parts of a report few views read (`rerate`, `history`: slices.py keeps them in a file of their own,
+   two thirds of the report), put on it. A season's file from before the split has them in it. `asof` is the
+   date the report is rewound to: null for one fetched live while the page itself is rewound. */
+function reportMore(report, asof = state.asof) {
   if (report.rerate !== undefined) return Promise.resolve(report);
   const { slug, season, current_season: current } = report.league;
-  const url = reportUrl(season === current && !state.asof ? null : season, state.asof).replace('/data/', '/data/more/');
-  return fetchedReport(url).then((all) => Object.assign(report, { rerate: null }, all[slug]), (error) => {
+  const url = reportUrl(season === current && !asof ? null : season, asof).replace('/data/', '/data/more/');
+  return fetchedReport(url).then(applyShortNames).then((all) => Object.assign(report, { rerate: null }, all[slug]), (error) => {
     console.warn('[Report] its further parts are unavailable', error);
     return Object.assign(report, { rerate: null });     // What if says it cannot re-rate
   });

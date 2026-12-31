@@ -184,13 +184,17 @@ function drawTeamPerformance(wrap, rows) {
     }));
   });
 
-  // The average, broken where it has no value yet.
-  let path = '';
+  // The average, broken where it has no value yet and drawn a little smoothed; the tooltips keep the exact numbers.
+  const runs = [];
   rows.forEach((row, i) => {
     if (row.avg == null) return;
-    path += `${path && rows[i - 1]?.avg != null ? 'L' : 'M'}${xAt(i).toFixed(1)},${y(row.avg).toFixed(1)}`;
+    if (!i || rows[i - 1].avg == null) runs.push([]);
+    runs[runs.length - 1].push([i, row.avg]);
   });
-  if (path) svg.appendChild(svgEl('path', { class: 'team-perf__line', d: path }));
+  for (const run of runs) {
+    const coords = smoothRatings(run, 3).map(([i, avg]) => [xAt(i), y(avg)]);
+    svg.appendChild(svgEl('path', { class: 'team-perf__line', d: curvePath(coords) }));
+  }
 
   // One hit strip per match.
   rows.forEach((row, i) => {
@@ -393,13 +397,17 @@ function renderSeasonShapeInContainer(season, league, teamId, container, current
     updateActiveSeasonRow(season, league);
   };
 
-  // The season the page already carries needs no fetch; anything else does.
-  if (season === currentReport.league.season && league === currentReport.league.slug) {
+  // The season the page already carries needs no fetch once its history is on it; anything else does.
+  const carried = season === currentReport.league.season && league === currentReport.league.slug;
+  if (carried && currentReport.history) {
     show(currentReport);
     return;
   }
-  loadSeasonReports(season)
-    .then((reports) => show(reports[league]))
+  // The places through the season are in a file of their own for the seasons still kept up to date (reportMore).
+  const asof = season === state.season ? state.asof : null;
+  (carried ? Promise.resolve(currentReport) : loadSeasonReports(season).then((reports) => reports[league]))
+    .then((report) => (!report || report.history ? report : reportMore(report, asof)))
+    .then(show)
     .catch((err) => {
       if (request !== shapeRequest || !container.isConnected) return;
       container.classList.remove('team-shape--loading');
@@ -487,14 +495,12 @@ function drawTeamChart(career) {
     chart.appendChild(label);
   }
 
-  const line = points.map(([date, rating], index) => `${x(times[index])},${y(rating)}`).join(' ');
-  chart.appendChild(
-    svgEl('polygon', {
-      class: 'career-area',
-      points: `${pad.left},${pad.top + plotHeight} ${line} ${pad.left + plotWidth},${pad.top + plotHeight}`,
-    })
-  );
-  chart.appendChild(svgEl('polyline', { class: 'career-line', points: line }));
+  // Drawn a little smoothed, as Compare's lines are; the first and last ratings and the readout below stay exact.
+  const drawn = smoothRatings(points, points.length > 60 ? 3 : 1);
+  const line = curvePath(drawn.map(([, rating], index) => [x(times[index]), y(rating)]));
+  const foot = pad.top + plotHeight;
+  chart.appendChild(svgEl('path', { class: 'career-area', d: `${line} L${pad.left + plotWidth},${foot} L${pad.left},${foot} Z` }));
+  chart.appendChild(svgEl('path', { class: 'career-line', d: line }));
   chart.appendChild(
     svgEl('circle', {
       class: 'career-dot',

@@ -1311,21 +1311,27 @@ function renderTeamSquadList(entries, matches, open) {
 function renderTeamNext(teamId, report, container, toAll = null) {
   const mine = teamFixtures(report, teamId);
   const upcoming = mine.slice(0, 3);
+  const phone = window.matchMedia('(max-width: 760px)').matches;
   const card = el('div', 'team-section team-next');
   const head = el('div', 'team-section__header');
   // The season is over: the next one's fixture list, when the club is in it (careers.json says so).
   const next = careerById(teamId)?.next_season;
   if (!upcoming.length) {
     if (!next || report.league.season !== report.league.current_season) return;
-    head.appendChild(el('div', 'label', t('team.nextMatches')));
-    const list = el('a', 'team-next__list', t('team.nextSeason', { season: next }));
-    list.href = fixtureListPath(null, teamNameById(teamId));
-    head.appendChild(list);
+    head.appendChild(el('div', 'label', t(phone ? 'team.nextMatch' : 'team.nextMatches')));
+    const all = el('a', 'team-next__list', t('team.nextSeason', { season: next }));
+    all.href = fixtureListPath(null, teamNameById(teamId));
+    head.appendChild(all);
     card.appendChild(head);
     container.appendChild(card);
+    // Its first matches come from that season's own report; without it the link stands alone.
+    fetchedReport(reportUrl(next)).then(applyShortNames).then((reports) => {
+      const theirs = Object.values(reports).find((other) => teamFixtures(other, teamId).length);
+      if (theirs) card.appendChild(teamNextList(teamFixtures(theirs, teamId).slice(0, 3), teamId, theirs));
+    }).catch((error) => console.warn('[Team] next season is unavailable', error));
     return;
   }
-  const several = upcoming.length > 1 && !window.matchMedia('(max-width: 760px)').matches;
+  const several = upcoming.length > 1 && !phone;
   head.appendChild(el('div', 'label', t(several ? 'team.nextMatches' : 'team.nextMatch')));
   if (toAll && mine.length > 1) {
     const all = setArrowLabel(el('button', 'team-mini__full'), t('team.allFixtures'), 14);
@@ -1333,15 +1339,18 @@ function renderTeamNext(teamId, report, container, toAll = null) {
     all.addEventListener('click', toAll);
     head.appendChild(all);
   }
-  card.appendChild(head);
+  card.append(head, teamNextList(upcoming, teamId, report));
+  container.appendChild(card);
+}
+
+function teamNextList(fixtures, teamId, report) {
   const list = el('div', 'team-matches');
-  upcoming.forEach((fixture, i) => {
+  fixtures.forEach((fixture, i) => {
     const line = teamMatchRow(fixture, teamId, report);
     if (i) line.classList.add('team-match--later');
     list.appendChild(line);
   });
-  card.appendChild(list);
-  container.appendChild(card);
+  return list;
 }
 
 /* The last five as score chips, coloured by result, each over the opponent's crest: a phone's short
@@ -2369,10 +2378,9 @@ function renderTeamEurope(teamId, report, container) {
       });
       header.appendChild(toggle);
     }
-    // The competition it is in now; one knocked out in qualifying has no page to go to.
-    const now = [...next, ...played].map((match) => match.comp).find((comp) => !comp.endsWith('q'));
-    section.append(header, list);
-    if (now) section.append(europeLink(now));
+    // The competition it is in now, or was last in.
+    const comps = [...next, ...played].map((match) => match.comp);
+    section.append(header, list, europeLink(comps.find((comp) => !comp.endsWith('q')) || comps[0]));
     section.hidden = false;
   });
 }

@@ -54,9 +54,9 @@ from elitetracker.model.elo import MODEL_VERSION, EloConfig
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
-from elitetracker.europe_view import COMPS, competition_payload, match_payloads, with_places
+from elitetracker.europe_view import COMPS, competition_payload, europe_payload, match_payloads, with_places
 from elitetracker.pages import build_pages
-from elitetracker.sources.europe import EUROPE_PATH, europe_payload
+from elitetracker.sources.europe import EUROPE_PATH
 from elitetracker.pipeline import (
     LEAGUE_SPECS,
     NORMALIZED_DIR,

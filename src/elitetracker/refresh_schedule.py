@@ -39,6 +39,7 @@ from elitetracker.normalize.matches import Match
 from elitetracker.pipeline import NORMALIZED_DIR, current_season, load_matches
 from elitetracker.refresh import KICKOFF_GRACE, STALE_AFTER, STALE_CHECK_HOURS, _off_ids, _probe_minutes
 from elitetracker.sources.europe import EUROPE_PATH, PROBES as EUROPE_PROBES, load_europe, open_kickoffs
+from elitetracker.sources import europe_qualifying as quali
 from elitetracker.sources import pitchapi
 from elitetracker.sources.fotmob import MATCH_HOURS, REFETCH_HOURS
 
@@ -192,7 +193,8 @@ def main(argv: list[str] | None = None) -> int:
         matches = current_matches()
         moment = next_run(matches, now, confirmed=stored_xis(), off=off_matches(matches, now),
                           obos=current_matches("obosligaen"),
-                          europe=open_kickoffs(load_europe(NORMALIZED_DIR.parent / EUROPE_PATH.name)))
+                          europe=[*open_kickoffs(load_europe(NORMALIZED_DIR.parent / EUROPE_PATH.name)),
+                                  *quali.open_kickoffs(quali.load_qualifying(NORMALIZED_DIR.parent / quali.QUALIFYING_PATH.name))])
     except Exception as error:                      # whatever went wrong, the chain must not stop here
         moment = (now + FALLBACK).replace(second=0, microsecond=0)
         print(f"working out the next refresh failed ({error!r}); booking {moment:%H:%M} UTC instead", file=sys.stderr)

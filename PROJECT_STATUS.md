@@ -1138,14 +1138,18 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
 - [x] Round five's model on the page ("European matches: round five on the page").
-- [ ] The line-ups of the qualifying matches as a signal, once `fetch_europe_qualifying_lineups.py` has them all.
+- [x] The qualifying matches, on the page, the Overview and the club pages, and read by the refresh from July ("European qualifying on the page").
+- [ ] July 2027: see that fotmob lists the first draws as this season's file has them, and how it writes a side not known yet (`parse_page` leaves
+  out names that begin with Winner, Loser or TBD; not seen in a real list). Then `research europe-crests`.
+- [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
+- [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
 **The Norwegian clubs' European matches (deployed 2026-12-30):** fixtures and results on the
-Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. Open: qualifying from summer
-2027 (PitchAPI lists the league phase and the knockouts only); a tie settled on penalties shows the score alone. The odds
-are on the Europe page.
+Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. The qualifying is
+fotmob's (PitchAPI lists the league phase and the knockouts only). Open: a knockout tie settled on penalties shows the score alone.
+The odds are on the Europe page.
 
 **Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
 `data/odds_norsktipping.json` (119 -> 955): Eliteserien 2023 238 of 240, 2024 238, 2025 239, 2026 all 240. FotMob has none
@@ -6350,6 +6354,139 @@ Log loss against the closing odds (power), Eliteserien 2021-2026, n 1,440, 95 % 
 
 **Rule from now on:** a claim about a bookmaker comes from `market_oos.py` or from odds logged before kick-off, never from a replay of the shipped constants.
 
+
+## European qualifying on the page (2026-12-31): display only, no version
+
+**Change.** `sources/europe_qualifying.py` reads UEFA's three qualifying competitions from fotmob into `data/europe_qualifying.json`: 214 ties, 428
+matches and 195 clubs in 2026/27. The rounds stand before round 1 under Matches, every match has a page (result, other leg, the clubs' matches
+before it), and a Norwegian club has its way through on its card. One knocked out in qualifying has a card of its own. From July the new season
+opens on its qualifying alone. It replaces the 20 matches typed into `europe.json`, which agree with it to the last goal.
+
+**Checked.** Who goes on (the total, or the club fotmob says a shoot-out knocked out) and where a club knocked out goes next (from the Champions
+League's to the Europa League's, from there to the Conference League's) puts all 66 clubs that came through in the league phase they are in, and
+none of the other 129 in one (`test_the_seasons_file_agrees_with_the_league_phases`).
+
+**Not in it.** Odds: `europe_strength.json` has the league phases' clubs alone, and the odds wait for the trees (open item). Line-ups, shots and
+statistics: a fotmob page per match, against the scraping rules.
+
+## The line-ups of the qualifying matches (2026-12-31) - not shipped
+
+PitchAPI has no line-ups for qualifying, so round five knew the usual starters and the player ratings there only from the clubs' other matches.
+Fotmob's match pages have them: 2,489 matches since 2021 asked for, 128 without line-ups, 2,307 joined to ours, 94 % of the players matched
+to PitchAPI's by name. `europe_qualifying_lineups.py` adds them to the two line-up signals, refitted on the past as before. Log loss against round
+five, in the qualifying matches that have line-ups:
+
+| | to 2024 (1,449) | 2025-2026 (858) | Norsk Tipping, 2025-2026 (683) |
+|---|---|---|---|
+| now | 0.9388 | 0.9619 | +0.0204 |
+| with the usual starters | +0.0010 (t +1.5) | -0.0006 (t -0.5) | +0.0203 |
+| with the player ratings | +0.0006 (t +0.6) | -0.0000 (t -0.0) | +0.0200 |
+| with both | +0.0017 (t +1.4) | -0.0004 (t -0.2) | +0.0201 |
+
+The competitions proper do not gain either (both: +0.0007 to 2024, +0.0002 after). **No.** Even with these line-ups both
+clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-2026 matches were looked at once with a
+sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
+odds shown days ahead.
+
+## Machine learning beside the models (2026-12-31) - research, nothing published
+
+**Question.** Can a different kind of model, trained on what we have, add something in a blend with the Norwegian model (v9.1) or the
+European one (round five, line-ups included)? `experiments/improvements/ml/`. Every season is predicted from the seasons before it. Settings
+were judged on 2018-2024, and the last two seasons (2025, 2026) scored with a choice fixed before. Log loss against the current model.
+
+**Tried:** XGBoost, LightGBM, random forest, extra trees, logistic regression and a plain neural network on everything known before the match
+(ratings, form, xG, rest, squad values, stakes, turf, matches seen); trees that only correct the current model; and a network that builds
+ratings of its own for every club from 117,000 matches in order. A free one (GRU, 16-48 numbers a club) learnt the past by heart: 0.93-1.78 in
+qualifying where the current model has 0.88. One with attack, defence, league levels and learnt steps did not (`network.py`).
+
+| 2018-2024, alone / 25 % / 50 % of it | Norwegian (3,360) | European, proper (2,724) | European, qualifying (2,648) |
+|---|---|---|---|
+| XGBoost, depth 3 | +0.0144 / +0.0011 / +0.0039 | +0.0091 / -0.0006 / +0.0006 | +0.0003 / -0.0033 / -0.0044 (t -2.6) |
+| random forest, leaf 30 | +0.0105 / +0.0009 / +0.0029 | +0.0068 / -0.0006 / +0.0003 | +0.0025 / -0.0022 / -0.0025 |
+| extra trees | +0.0123 / +0.0014 / +0.0039 | +0.0065 / -0.0004 / +0.0004 | -0.0012 / -0.0031 / -0.0045 (t -2.8) |
+| LightGBM | +0.0207 / +0.0017 / +0.0057 | +0.0121 / -0.0005 / +0.0012 | +0.0040 / -0.0032 / -0.0037 |
+| plain neural network | +0.0130 / +0.0013 / +0.0039 | +0.0168 / -0.0002 / +0.0024 | +0.0087 / -0.0026 / -0.0022 |
+
+The network with its own ratings, alone / 30 % / 50 %: Eliteserien +0.0095 / +0.0009 / +0.0025, OBOS-ligaen +0.0156 / +0.0022 / +0.0049,
+European proper +0.0082 / -0.0009 / +0.0001, qualifying +0.0034 / -0.0026 / -0.0027.
+
+**The Norwegian model: no.** Everything is worse alone (t 3 or more) and in every blend, and the weight that did best on the seasons before is 0
+for all of them. The trees that only correct it find nothing (-0.0001 at 25 %, t -0.4). The last two seasons say the same. The
+constants of v9.1 are fitted on some of these seasons, which helps it a little here.
+
+**European competitions proper: no.** No blend is better by more than its noise, and the last two seasons are +-0.0005 at 25-30 %.
+
+**European qualifying: yes.** The choice fixed on 2018-2024, 35 % of XGBoost and extra trees averaged:
+
+| | n | current | blend | | against Norsk Tipping |
+|---|---|---|---|---|---|
+| 2018-2024 | 2,648 | 0.9390 | 0.9349 | -0.0041 (t -3.7) | +0.0106 -> +0.0070 (n 579) |
+| 2025-2026 | 858 | 0.9619 | 0.9562 | -0.0056 (t -2.9) | +0.0204 -> +0.0134 (n 683) |
+
+Better in 8 of 9 seasons (2020 worse, +0.0064, one-legged ties without crowds). Norwegian clubs -0.0065 (t -1.3, n 191).
+
+**What they see.** No single thing. With only what the current model reads, 35 % of XGBoost gives -0.0019; with how many matches the clubs have
+behind them -0.0038. The model also says too few home wins in qualifying, at nearly every gap (51 % where 55 % were won). As two plain terms
+in the current model (home edge in qualifying, log of European matches played) that is worth -0.0011 (t -0.9), and the trees add as much on
+top as before.
+
+**Use.** The page shows no qualifying, so there is nowhere to put it before July 2027. Then the blend can be worked out where the strengths are
+made (`europe_strengths.py`), and the site itself needs no new dependency.
+
+## One general model from every league (2026-12-31) - research, nothing published
+
+**Question.** The models above learnt from Norwegian or European matches alone. Does one trained on every league at once, with xG, and then leaned
+towards Eliteserien or the European matches, do better? 116,929 matches, 35,664 with xG. Each season is predicted by a model that has seen
+nothing after its first day. Kinds and settings were compared on 2022-2024; a few went on to 2025 and 2026. Log loss against the current model
+(v9.1; for Europe round five with line-ups), so plus is worse. `experiments/improvements/ml/`, "General models".
+
+**Only the seasons with xG first** (`xg_seasons.py`, XGBoost trained on Norwegian or European matches, 50 % of it, 2023-2026): all seasons / xG
+seasons only / all seasons with more made of the xG: Eliteserien +0.0043 / +0.0064 / +0.0070, OBOS-ligaen +0.0024 / +0.0035 / +0.0024, European
+proper +0.0009 / +0.0052 / +0.0018, qualifying -0.0062 / -0.0036 / -0.0065. Fewer matches cost more than the xG gives.
+
+**What they were given.** First goals, xG, form, rest and ratings of their own. Then, for every league, what the current models know
+(`export_rich.py`): the club ratings and how certain they are, missing regulars and player ratings from the line-ups (Eliteserien from 2021, none
+in OBOS-ligaen), squad values, points, position, last season's finish, promoted clubs, busy weeks, European matches just before, and the league's home
+edge and goals. Not given, since only Norway has them: xT, red cards, artificial turf, table stakes. Norwegian matches are 6 to 9 % of the training.
+
+| Full data, 2022-2024, leaned on nothing | Eliteserien (720): alone / 15 % | OBOS-ligaen (720): alone / 15 % |
+|---|---|---|
+| Poisson, a handful of numbers, xG matches | +0.0125 / +0.0002 | +0.0108 / +0.0001 |
+| Poisson, everything | +0.0129 / +0.0006 | +0.0049 / -0.0001 |
+| logistic regression | +0.0153 / +0.0007 | +0.0087 / +0.0003 |
+| neural network | +0.0155 / +0.0007 | +0.0064 / +0.0000 |
+| transformer | +0.0149 / +0.0004 | +0.0078 / +0.0000 |
+| LightGBM | +0.0149 / +0.0007 | +0.0082 / -0.0000 |
+| extra trees | +0.0171 / +0.0011 | +0.0125 / +0.0002 |
+| random forest | +0.0177 / +0.0011 | +0.0073 / -0.0002 |
+| CatBoost | +0.0148 / +0.0007 | +0.0049 / -0.0003 |
+| logistic regression on curves | +0.0150 / +0.0007 | +0.0087 / +0.0000 |
+
+(All matches unless it says xG.) The added data did not help in Eliteserien: before it, Poisson had +0.0113, extra trees +0.0133, LightGBM +0.0134.
+Without line-ups the results are the same within 0.003. Nearest neighbours and a kernel model were tried on the first data only (+0.0151 and
++0.0149); a factorisation machine did not finish in its time and has no result.
+
+**Eliteserien: no.** Every kind is worse alone and none helps in a blend. Leaning on Norwegian matches (6 times the weight, or fine-tuning) makes
+nearly all of them worse. 2025-2026 say so more clearly: 15 % costs 0.0016 (Poisson), 0.0020 (LightGBM, neural network), 0.0024 (CatBoost), t 1.7 to 2.8.
+v9.1's constants are fitted on some of these seasons, which helps it a little.
+
+**OBOS-ligaen: no.** The best on 2022-2024 were LightGBM and CatBoost on xG matches, 30 % -0.0019 to -0.0044 (t -1.5 at most) out of some 60
+tries. Neither held in 2025-2026: LightGBM +0.0011 to +0.0018, CatBoost +0.0021 to +0.0030. The neural network is level (-0.0003 to -0.0008 at 30 %).
+
+**European competitions proper: no.** Between -0.0013 and +0.0023 at 30 %, all within noise.
+
+**European qualifying: they help, but not more than the trees above.** Same matches for all rows:
+
+| | 2022-2024 (1,220) | 2025-2026 (858) | Norsk Tipping, 2025-2026 (683) |
+|---|---|---|---|
+| current | 0.9353 | 0.9619 | +0.0204 |
+| 35 % trees, the choice above | -0.0046 (t -3.1) | -0.0056 (t -2.9) | +0.0134 |
+| 35 % of six general models averaged | -0.0053 (t -3.3) | -0.0036 (t -1.8) | +0.0156 |
+| 35 % trees and 20 % of the six | -0.0067 (t -3.0) | -0.0068 (t -2.4) | +0.0116 |
+
+The last row beats the trees alone by 0.0021 (t -2.3) and then by 0.0012 (t -1.0). These blends were put together after 2025-2026 had been seen for each
+model, so it is no clean test. The choice stays at 35 % trees, which needs less upkeep. Qualifying is where the current model is weakest, and that
+quite different models all help there says it is the model that lacks something, not that one kind is special.
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

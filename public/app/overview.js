@@ -1112,7 +1112,7 @@ function fillOverviewEurope(card, report) {
     const heads = el('div', 'europe-clubs__heads');
     heads.setAttribute('aria-hidden', 'true');
     const scale = el('span', 'europe-clubs__zones');
-    for (const zone of ['direct', 'playoff', 'out']) scale.append(el('span', '', t(`europe.end.${zone}`)));
+    if (data.clubs.some((club) => club.place)) for (const zone of ['direct', 'playoff', 'out']) scale.append(el('span', '', t(`europe.end.${zone}`)));
     heads.append(scale, el('span', 'europe-clubs__next', t('europe.next')), el('span', 'europe-clubs__last', t('europe.last')));
     card.replaceChildren(overviewCardHead(t('europe.title'), null, () => openEurope('overview')), heads, list);
     card.hidden = false;
@@ -1123,7 +1123,7 @@ function fillOverviewEurope(card, report) {
 function europeStatus(club) {
   if (club.now === 'league') return t(club.by ? (club.place <= 24 ? 'europe.over' : 'europe.under') : (club.place <= 24 ? 'europe.overGoals' : 'europe.underGoals'), { n: club.by });
   if (club.meets) return t('europe.meets', { a: club.meets[0], b: club.meets[1] });
-  return t(`europe.now.${club.now}`, { stage: club.stage ? t(`europe.in.${club.stage}`) : '' });
+  return europeWaits(club);
 }
 
 function overviewEuropeRow(club, { next, played }) {
@@ -1135,9 +1135,10 @@ function overviewEuropeRow(club, { next, played }) {
   const crest = teamLogo(club.id, club.name, true);
   crest?.setAttribute('aria-hidden', 'true');
   const words = el('span', 'europe-clubs__words');
-  words.append(el('b', '', club.name), el('span', 'europe-clubs__comp', t(`europe.${club.comp}`)));
-  const place = el('span', 'europe-clubs__place');
-  place.append(el('b', '', rankText(club.place)), el('span', '', t('europe.points', { n: club.points })));
+  words.append(el('b', '', club.name), el('span', 'europe-clubs__comp', t(`europe.${club.comp}${/^q/.test(club.stage || '') ? 'q' : ''}`)));
+  // A club in the qualifying has no place yet.
+  const place = club.place ? el('span', 'europe-clubs__place') : null;
+  place?.append(el('b', '', rankText(club.place)), el('span', '', t('europe.points', { n: club.points })));
   head.append(...[crest, words, place].filter(Boolean));
   // The 36 places: the best eight, the play-off, out. The chance of each stands over them; without one, and on a phone, the
   // club's own place is marked.
@@ -1159,7 +1160,7 @@ function overviewEuropeRow(club, { next, played }) {
     stand.append(bars);
     status.prepend(el('b', '', t('europe.likeliest', { place: rankText(best + 1) })));
   }
-  stand.append(line, status);
+  stand.append(...(club.place ? [line] : []), status);
   row.append(head, stand);
   for (const [key, match] of [['next', next[0]], ['last', played[0]]]) {
     if (!match) continue;

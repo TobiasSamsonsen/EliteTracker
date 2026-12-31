@@ -10,6 +10,7 @@ pulls a candidate model would need (closing odds, fotmob xG).
     python -m elitetracker.research norsk-tipping-odds --seasons 2023-2026  # past Norsk Tipping odds (manual backfill)
     python -m elitetracker.research norsk-tipping            # the model against Norsk Tipping's logged odds
     python -m elitetracker.research market-values --season 2027 [--dry-run]  # Transfermarkt squad values
+    python -m elitetracker.research europe-crests            # crests of the clubs in Europe's qualifying (manual, once a summer)
 
 The 2026-09 candidates (Dixon-Coles, pi-ratings, an Elo/DC blend, xG-informed
 Elo) and their numbers are in PROJECT_STATUS.md; the code lives in git history.
@@ -294,6 +295,27 @@ def cmd_shots(args: argparse.Namespace) -> int:
         refresh=args.refresh,
         seed_extras=args.seed_extras,
     )
+
+
+def cmd_europe_crests(args: argparse.Namespace) -> int:
+    """The crests of the clubs in Europe's qualifying that have none here (`public/logos/europe/`), once a summer after the
+    draws: manual, one image at a time with a jittered wait of `--delay` to twice that, and a stop at the first 403 or 429."""
+    import random
+
+    from elitetracker.sources import europe_qualifying as quali
+
+    missing = quali.missing_crests(quali.load_qualifying())
+    for index, (club, path) in enumerate(missing.items()):
+        if index:
+            time.sleep(random.uniform(args.delay, 2 * args.delay))
+        try:
+            quali.save_crest(club, path)
+        except (FetchError, OSError) as exc:                    # Pillow's error for what is no image is an OSError
+            print(f"  no crest for {club}: {exc}", flush=True)
+            if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
+                return 1
+    print(f"{len(missing) - len(quali.missing_crests(quali.load_qualifying()))} of {len(missing)} crests written")
+    return 0
 
 
 def cmd_playoffs(args: argparse.Namespace) -> int:
@@ -941,6 +963,8 @@ def main(argv: list[str] | None = None) -> int:
     obos = sub.add_parser("xg-obos"); obos.add_argument("--seasons", default="2023-2026")
     obos.add_argument("--delay", type=float, default=DEFAULT_DELAY)
     obos.set_defaults(func=cmd_xg_obos)
+    crests = sub.add_parser("europe-crests", help="the crests of the clubs in Europe's qualifying (manual, once a summer)")
+    crests.add_argument("--delay", type=float, default=4.0); crests.set_defaults(func=cmd_europe_crests)
     playoffs = sub.add_parser("playoffs"); playoffs.add_argument("--seasons", default="2015-2025")
     playoffs.add_argument("--delay", type=float, default=4.0); playoffs.add_argument("--refresh", action="store_true")
     playoffs.set_defaults(func=cmd_playoffs)
