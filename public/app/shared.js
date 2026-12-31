@@ -776,7 +776,7 @@ function openEurope(from, comp = null) {
   switchView('europe');
 }
 function europeLink(comp = null) {
-  const link = setArrowLabel(el('button', 'team-mini__full'), t('europe.toPage'), 14);
+  const link = setArrowLabel(el('button', 'team-mini__full'), t(comp?.endsWith('q') ? 'europe.toQualifying' : 'europe.toPage'), 14);
   link.type = 'button';
   link.addEventListener('click', () => openEurope('club', comp));
   return link;
@@ -795,8 +795,17 @@ function europeAddress(params) {
   if (on && state.europeMatch) params.set('match', state.europeMatch);
 }
 
-/* A row or a tile that opens one European match's page; a match without one (the qualifying) leads nowhere. */
-function europeMatchLink(comp, id, className, from = state.activeView) {
+/* What a club outside the league phase's table waits for, or how it ended. */
+function europeWaits(club) {
+  if (club.now === 'down') return t('europe.now.down', { comp: t(`europe.${club.from}`) });
+  const stage = club.stage ? t(`europe.in.${club.stage}`) : '';
+  return t(club.now === 'out' && /^q/.test(club.stage || '') ? 'europe.now.outIn' : `europe.now.${club.now}`, { stage });
+}
+
+/* A row or a tile that opens one European match's page; a match without one leads nowhere. A qualifying match's competition
+   (`clq`) is read on the page of the one it leads to. */
+function europeMatchLink(named, id, className, from = state.activeView) {
+  const comp = named.replace(/q$/, '');
   const node = el(id ? 'a' : 'div', className);
   if (!id) return node;
   node.href = `/europa/?comp=${comp}&match=${id}`;

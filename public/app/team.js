@@ -2378,10 +2378,9 @@ function renderTeamEurope(teamId, report, container) {
       });
       header.appendChild(toggle);
     }
-    // The competition it is in now; one knocked out in qualifying has no page to go to.
-    const now = [...next, ...played].map((match) => match.comp).find((comp) => !comp.endsWith('q'));
-    section.append(header, list);
-    if (now) section.append(europeLink(now));
+    // The competition it is in now, or was last in.
+    const comps = [...next, ...played].map((match) => match.comp);
+    section.append(header, list, europeLink(comps.find((comp) => !comp.endsWith('q')) || comps[0]));
     section.hidden = false;
   });
 }

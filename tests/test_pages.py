@@ -343,8 +343,9 @@ def test_the_europe_page_arrives_with_the_clubs_their_matches_and_the_tables(tmp
     (data / "report.json").write_text(json.dumps(_season(2026, [_match("a", "2026-05-09", 1, home_goals=0, away_goals=2)])), encoding="utf-8")
     club = {"id": "viking", "name": "Viking", "comp": "cl", "place": 24, "points": 7, "played": 6, "of": 8, "by": 0, "now": "league", "stage": None}
     gone = club | {"id": "brann", "name": "Brann", "comp": "ecl", "place": 16, "points": 10, "now": "draw", "stage": "playoff", "meets": ["Ajax", "AGF"]}
+    fell = {"id": "tromso", "name": "Tromsø", "comp": "ecl", "now": "out", "stage": "qpo"}      # never in a league phase
     match = {"comp": "cl", "time": "21:00", "home": "Viking", "home_id": "viking", "away_id": None, "crest": "europe/x"}
-    (data / "europe.json").write_text(json.dumps({"season": 2026, "clubs": [club, gone], "matches": [
+    (data / "europe.json").write_text(json.dumps({"season": 2026, "clubs": [club, gone, fell], "matches": [
         match | {"date": "2026-12-08", "away": "Feyenoord", "home_goals": 3, "away_goals": 2, "id": "f"},
         match | {"date": "2027-01-20", "away": "PSV Eindhoven", "home_goals": None, "away_goals": None, "id": "p"}]}), encoding="utf-8")
     clubs = [{"name": f"Klubb {n}", "id": None, "crest": "europe/x"} for n in range(1, 37)]
@@ -359,6 +360,7 @@ def test_the_europe_page_arrives_with_the_clubs_their_matches_and_the_tables(tmp
     assert "Viking i Champions League og Brann i Conference League 2026/27" in page.split("</head>")[0]
     assert "Champions League: over terskelen på målforskjell" in block
     assert "Conference League: playoff mot Ajax eller AGF" in block
+    assert "Conference League: slått ut i playoffen i kvaliken" in block
     assert "3–2" in block and "PSV Eindhoven" in block and "Onsdag 20. januar" in block
     assert block.count("static-table__zone") == 3 and "Klubb 36" in block and "−2" in block
     assert 'href="/klubb/viking/"' in block and 'href="/klubb/brann/"' not in block   # Brann has no page in this build

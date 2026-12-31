@@ -54,6 +54,7 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 @media (hover: hover) { button.eu-club:hover .eu-club__name { text-decoration: underline; text-underline-offset: 2px; } }
 .eu-club.is-ours { font-weight: 700; }
 #europe-body .team-logo { flex: none; object-fit: contain; }
+#europe-body .team-logo.is-missing { border-radius: 50%; background: var(--rule); }
 /* A few crests are black or dark green lines alone: a hair of light round them all on a dark page. */
 :root[data-resolved-theme="dark"] #europe-body .team-logo { filter: drop-shadow(0 0 0.5px rgb(255 255 255 / 0.75)); }
 .eu-club .team-logo { width: 22px; height: 22px; }
@@ -72,7 +73,7 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 .eu-head__name { margin: 0; font-family: var(--display); font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
 .eu-head__season { margin: 0.125rem 0 0; color: var(--ink-muted); font-size: 0.875rem; }
 /* The stretch that is played, then the one to come. */
-.eu-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
+.eu-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: var(--space-4) 0 0; padding: 0; list-style: none; }
 .eu-steps li { display: grid; gap: 1px; padding-top: 0.5rem; border-top: 4px solid transparent; border-image: linear-gradient(90deg, var(--accent) calc(var(--gone) * 100%), var(--rule-strong) 0) 1; color: var(--ink-muted); font-size: 0.75rem; line-height: 1.3; }
 .eu-steps b { overflow: hidden; font-size: 0.8125rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .eu-steps :is(.is-now, .is-done) b { color: var(--ink); }
@@ -91,6 +92,7 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 @media (min-width: 960px) {
   .eu-owns--one .eu-own { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
   .eu-owns--one .eu-own > :is(.eu-own__head, .eu-own__finish, .eu-track, :last-child:nth-child(odd)) { grid-column: 1 / -1; }
+  .eu-owns--one .eu-own--road > :last-child { grid-column: auto; }
 }
 .eu-own__head { display: flex; align-items: center; gap: var(--space-3); }
 .eu-own__head > .team-logo { width: 48px; height: 48px; }

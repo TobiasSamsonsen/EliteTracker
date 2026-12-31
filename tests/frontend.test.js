@@ -2541,10 +2541,38 @@ test('the European page: what a club waits for and its distance to the line', ()
   tie.won = 8;
   assert.equal(eu.europeNext(drawn, 23).kind, 'out');
   assert.deepEqual(eu.europeNext(drawn, 8), { kind: 'draw', stage: 'r16' });
-  // A followed club opens its own competition; the rounds of qualifying do not count.
-  const all = { matches: [{ comp: 'clq', home_id: 7 }, { comp: 'el', away_id: 7 }, { comp: 'ecl', home_id: 9 }] };
+  // A followed club opens its own competition; one that never came through the qualifying, the one it went out of.
+  const all = { matches: [{ comp: 'clq', home_id: 7 }, { comp: 'el', away_id: 7 }, { comp: 'ecl', home_id: 9 }, { comp: 'elq', home_id: 6 }, { comp: 'eclq', home_id: 6 }],
+    clubs: [{ id: 5, comp: 'el' }] };
+  assert.equal(eu.europeHome(all, '6'), 'ecl');
+  assert.equal(eu.europeHome(all, '5'), 'el');             // knocked down from the Champions League, no new match yet
   assert.equal(eu.europeHome(all, '7'), 'el');
   assert.equal(eu.europeHome(all, '8'), 'cl');
+});
+
+test('the European qualifying: its rounds come before the league phase, and before the draw they are all there is', () => {
+  const eu = require('../public/app/europe.js');
+  const none = { playoff: [], r16: [], qf: [], sf: [], final: [] };
+  const tie = (r, won) => ({ r, c: [0, 1], goals: [3, 2], won, legs: [{ r, h: 1, a: 0, score: [1, 0] }, { r, h: 0, a: 1, ...(won == null ? {} : { score: [3, 1] }) }] });
+  const summer = { rounds: 8, done: false, table: [], matches: [], ties: none, qualifying: { clubs: [], ties: [tie('q1', 0), tie('q2')] } };
+  assert.equal(eu.europeStage(summer), 'qualifying');
+  assert.deepEqual(eu.europeSteps(summer), ['q1', 'q2']);
+  assert.equal(eu.europeStep(summer), 'q2');
+  const autumn = { ...summer, qualifying: { clubs: [], ties: [tie('q1', 0), tie('qpo', 0)] }, table: [{ place: 1 }], matches: [{ r: 1, h: 0, a: 1 }] };
+  assert.equal(eu.europeStage(autumn), 'league');
+  assert.deepEqual(eu.europeSteps(autumn).slice(0, 3), ['q1', 'qpo', '1']);
+  assert.equal(eu.europeStep(autumn), '1');
+});
+
+test('a tie in the European qualifying: the total and its matches, the same club first in both', () => {
+  const before = { europeDay: global.europeDay, t: global.t };
+  Object.assign(global, { europeDay: (date) => date, t: (key) => key });
+  const { europeTieFigures } = require('../public/app/europe.js');
+  const legs = [{ h: 1, a: 0, date: '7.7.', time: '18:00', score: [2, 1] }, { h: 0, a: 1, date: '14.7.', time: '19:00', score: [1, 0] }];
+  assert.deepEqual(europeTieFigures({ c: [0, 1], goals: [2, 2], legs, won: 0, end: 'pen' }), { main: '2–2', under: '1–2, 1–0 europe.afterShort.pen' });
+  assert.deepEqual(europeTieFigures({ c: [0, 1], goals: [1, 2], legs: [legs[0], { ...legs[1], score: undefined }] }), { main: '1–2', under: '1–2, 14.7.' });
+  assert.deepEqual(europeTieFigures({ c: [0, 1], goals: null, legs: legs.map(({ score, ...leg }) => leg) }), { main: '7.7.', under: '18:00' });
+  Object.assign(global, before);
 });
 
 test('every club in Europe has its crest, and every match played its own file', () => {
