@@ -223,6 +223,7 @@ def test_calibration_payload_restricts_to_xg_matches_and_falls_back(monkeypatch)
     monkeypatch.setattr(research, "playoff_played", lambda root=None: {})
     monkeypatch.setattr(research, "red_table", lambda root=None: {})
     monkeypatch.setattr(benchmark, "load_prices", lambda: {})
+    monkeypatch.setattr(research, "track_record", lambda slices: None)
 
     monkeypatch.setattr(research, "shot_table", lambda root=None: {"m20": (1.4, 1.1), "m23": (0.8, 1.7)})
     payload = research.calibration_payload(score_from=2019)
@@ -236,13 +237,13 @@ def test_calibration_payload_restricts_to_xg_matches_and_falls_back(monkeypatch)
     assert sum(b["n"] for b in payload["reliability"]["all"]) == 6
     assert abs(sum(row["observed"] for row in payload["scorelines"]) - 1.0) < 1e-4
 
-    # The file is public: nothing about the bookmakers in it, also where closing odds are known.
+    # The file is public: about the bookmakers only the leak-free record, never the flattered replay.
     monkeypatch.setattr(research, "BETTING_FROM", 2020)
     monkeypatch.setattr(benchmark, "load_prices", lambda: {"m20": (2.0, 3.5, 4.0)})
     priced = research.calibration_payload(score_from=2019)
     assert priced["against_elo"]["model"]["n"] == priced["against_elo"]["elo"]["n"] == 1
     text = json.dumps(priced)
-    assert not [word for word in ("market", "priced", "kelly", "norsk_tipping", "track_record", "bankroll") if word in text]
+    assert not [word for word in ("market", "priced", "kelly", "norsk_tipping", "bankroll") if word in text]
 
     # When no xG shots are available, falls back to all scored matches cleanly.
     monkeypatch.setattr(research, "shot_table", lambda root=None: {})
@@ -252,20 +253,30 @@ def test_calibration_payload_restricts_to_xg_matches_and_falls_back(monkeypatch)
     assert fallback["scores"]["all"]["n"] == 3
 
 
-def test_the_track_record_scores_each_side_on_all_its_matches_and_keeps_the_misses():
+def test_the_track_record_reads_only_the_leak_free_odds_and_scores_the_match_as_played(monkeypatch, tmp_path):
     from elitetracker import research
     from elitetracker.model import benchmark
+    from elitetracker.normalize import matches as normalized
 
-    games = [_match("a", "A", "B", 2, 0, "2025-04-01"), _match("b", "A", "B", 0, 1, "2025-05-01"), _match("c", "A", "B", 1, 1, "2026-04-01")]
-    card = lambda odds: benchmark.benchmark_card(odds, games)  # noqa: E731
-    model = card({"a": (0.6, 0.2, 0.2), "b": (0.7, 0.2, 0.1), "c": (0.4, 0.3, 0.3)})
-    close = card({"a": (0.5, 0.3, 0.2), "b": (0.5, 0.3, 0.2)})                       # none for c yet
-    book = card({"b": (0.5, 0.3, 0.2), "c": (0.3, 0.4, 0.3)})
-    record = research.track_record(model, close, book, {m.match_id: m for m in games}, card({"c": (0.4, 0.3, 0.3)}), "2026-04-01")
-    assert [row["season"] for row in record["seasons"]] == [2025]                    # a season needs a closing line
-    assert record["all"]["n"] == 2 and record["all"]["model"]["chance"] == round((0.6 * 0.1) ** 0.5, 5)
-    assert record["all"]["book"]["n"] == 2 and record["all"]["model_book"]["n"] == 2  # b and c: c is not lost with its closing odds
-    assert [row["match_id"] for row in record["better"]] == ["a", "b"] and record["worse"][0]["match_id"] == "b"
-    assert record["misses"][0]["match_id"] == "b" and record["misses"][0]["model"] == 0.1
-    assert record["published"]["book"]["chance"] == 0.4 and record["published"]["model"]["chance"] == 0.3
-    assert research.track_record(model, card({}), book, {}) is None
+    es = [_match("a", "A", "B", 2, 0, "2025-04-01"), _match("b", "A", "B", 3, 0, "2025-05-01"), _match("c", "A", "B", 1, 1, "2026-04-01")]
+    obos = [_match("d", "C", "D", 0, 1, "2026-04-02")]
+    slices = [SeasonSlice("eliteserien", "Eliteserien", 2025, es), SeasonSlice("obosligaen", "OBOS-ligaen", 2026, obos)]
+    monkeypatch.setitem(normalized.AWARDED_ON_PITCH, "b", (3, 3))                    # awarded 3-0, drawn on the pitch
+    path = tmp_path / "leak_free.json"
+    monkeypatch.setattr(research, "LEAK_FREE_PATH", path)
+    monkeypatch.setattr(research, "LOCKED_ODDS_PATH", tmp_path / "locked.json")
+    assert research.track_record(slices) is None                                     # no test, no claim
+
+    path.write_text(json.dumps({"version": "v9.1", "published": {"c": [0.4, 0.3, 0.3]},
+                              "odds": {"a": [0.6, 0.2, 0.2], "b": [0.7, 0.2, 0.1], "c": [0.4, 0.3, 0.3], "d": [0.5, 0.3, 0.2]}}))
+    (tmp_path / "locked.json").write_text(json.dumps({"c": {"h": 0.1, "d": 0.8, "a": 0.1}}))  # the committed odds come first
+    monkeypatch.setattr(benchmark, "load_prices", lambda: {"a": (2.0, 4.0, 4.0), "b": (2.0, 4.0, 4.0)})
+    monkeypatch.setattr(benchmark, "load_norsk_tipping", lambda: {"c": (4.0, 2.0, 4.0), "d": (4.0, 4.0, 2.0)})
+    record = research.track_record(slices)
+    close, tipping, second = record["tables"]
+    assert (close["book"], tipping["league"], second["league"]) == ("close", "eliteserien", "obosligaen")
+    assert close["all"] == {"n": 2, "model": round((0.6 * 0.2) ** 0.5, 5), "book": round((0.5 * 0.25) ** 0.5, 5)}
+    assert [row["season"] for row in close["seasons"]] == [2025] and close["low"] <= close["gap"] <= close["high"]
+    assert record["bets"][0]["bets"] == 2 and record["bets"][0]["roi"] == 0.0         # one won at 2.0, the draw lost
+    assert [row["match_id"] for row in record["better"]] == ["a", "b"] and record["worse"][0]["home_goals"] == 3 == record["worse"][0]["away_goals"]
+    assert record["published"]["n"] == 1 and record["published"]["model"] == 0.3 and record["published"]["since"] == "2026-04-01"

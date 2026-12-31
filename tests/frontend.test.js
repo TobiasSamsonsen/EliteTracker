@@ -825,7 +825,9 @@ test('every version-history string exists in both languages', () => {
   assertBothLanguages([
     // versions.es is 'Eliteserien' in both languages, so it is left out here.
     'accuracy.versions', 'accuracy.versionsLead', 'accuracy.scope', 'accuracy.jumpAria',
-    'accuracy.jump.versions', 'accuracy.jump.matches', 'accuracy.jump.table',
+    'accuracy.jump.versions', 'accuracy.jump.matches', 'accuracy.jump.record', 'accuracy.jump.table',
+    'accuracy.record', 'accuracy.recordLead', 'record.tally', 'record.verdict.behind', 'record.verdict.ahead', 'record.verdict.open', 'record.gap', 'record.season', 'record.matches', 'record.model', 'record.close', 'record.all', 'record.how', 'record.betTitle', 'record.betText', 'record.published', 'record.publishedText', 'record.few', 'record.better', 'record.worse', 'record.misses', 'record.examples', 'record.odds', 'record.advice',
+    'model.kpi.gap', 'model.kpi.gapSub', 'model.kpi.nt', // ntSub is the same in both
     'model.step2.spec', 'model.kpi.skill', 'model.kpi.skillSub',
     'model.kpi.calib', 'model.kpi.calibSub',
     'model.group.elo', 'model.group.goals', 'model.group.sim',

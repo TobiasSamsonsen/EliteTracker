@@ -668,6 +668,21 @@ def cmd_scramble(first: int, last: int, tag: str = "full", per_season: int = 8) 
     assert not any(r[1] for r in results) and all(r[1] for r in caught)
 
 
+def cmd_export() -> None:
+    """The odds the model page's section against the bookmakers is scored on (`research.track_record`): the test's own from
+    2021 on, and those of the code and data as committed before each kick-off."""
+    from elitetracker.model.elo import MODEL_VERSION
+    from elitetracker.research import LEAK_FREE_PATH
+    when = {m.match_id: (s.league, s.season) for s in pipeline.load_slices() for m in s.matches}
+    first = {"eliteserien": 2021, "obosligaen": 2023}  # the test's first season; Norsk Tipping's first in OBOS-ligaen
+    out = {"version": MODEL_VERSION}
+    for key, name in (("odds", "full"), ("published", "published")):
+        table = json.loads((OUT / f"odds_free_{name}.pred").read_text())
+        out[key] = {i: [round(p, 5) for p in table[i]] for i in sorted(table) if when[i][1] >= first[when[i][0]]}
+    LEAK_FREE_PATH.write_text(json.dumps(out, indent=0) + "\n", encoding="utf-8")
+    print(f"{LEAK_FREE_PATH}: {len(out['odds'])} matches, {len(out['published'])} as committed")
+
+
 if __name__ == "__main__":
     command, args = sys.argv[1], sys.argv[2:]
     if command == "identity":
@@ -676,5 +691,7 @@ if __name__ == "__main__":
         cmd_fit(args[0], int(args[1]), int(args[2]), *(int(a) for a in args[3:]))
     elif command == "predict":
         cmd_predict(args)
+    elif command == "export":
+        cmd_export()
     elif command == "scramble":
         cmd_scramble(int(args[0]), int(args[1]), *args[2:])

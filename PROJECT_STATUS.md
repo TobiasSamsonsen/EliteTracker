@@ -6352,6 +6352,14 @@ Log loss against the closing odds (power), Eliteserien 2021-2026, n 1,440, 95 % 
   regular's rating from the same day can reach his old club's odds: 80 matches, at most 0.0016, history only. (3) `harness.py` lacks the play-offs in the Elo replay (v6.0) and fails its own identity check (0.03), so tests run
   on it since then compared with a slightly different model. None fixed here.
 
+**Closer over time? Not in Eliteserien** (looked at afterwards). The gap to the close moved -0.0004 a season over 2018-2026 [-0.0031, +0.0024]; 2021-2023 +0.0126,
+2024-2026 +0.0125. OBOS-ligaen on Norsk Tipping -0.0086 a season [-0.0178, +0.0006]: +0.022, +0.032, +0.017, -0.001. What the added terms give over the plain
+model grew by 0.0022 a season [0.0004, 0.0040], from nothing in 2018-2021 to 0.017 in 2026.
+
+**On the page again.** The owner took the bookmakers off the model view on 30 December and asked for them back with these figures. `research.track_record` reads
+`data/leak_free_odds.json` only: season tables, bets, the odds as they stood at kick-off, two key figures. Left off because they rest on the replay: the closing
+odds in the calibration table, their line in the version chart, "gap closed since v1" and the Kelly bankroll.
+
 **Rule from now on:** a claim about a bookmaker comes from `market_oos.py` or from odds logged before kick-off, never from a replay of the shipped constants.
 
 

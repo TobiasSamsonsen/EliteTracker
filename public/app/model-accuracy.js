@@ -11,9 +11,10 @@ function accuracyLeague() {
 
 let accuracyLanded = false;
 
-/* How accurate the model is, under the model card, in three parts: how every
+/* How accurate the model is, under the model card, in four parts: how every
    model version's odds compare on the xG seasons; match by match, its odds
-   against what happened (both divisions, xG seasons); and before the season,
+   against what happened (both divisions, xG seasons); against the
+   bookmakers, season by season; and before the season,
    the table it called against the one that came (one division, xG seasons). */
 async function renderAccuracy(report, body) {
   body.replaceChildren();
@@ -35,7 +36,8 @@ async function renderAccuracy(report, body) {
   // Newest view of the model first: the versions, then match by match, then the table.
   const versionsSec = part('versions', '01', 'accuracy-versions');
   const matchesSec = part('matches', '02', 'accuracy-matches');
-  const tableSec = part('table', '03', 'accuracy-table');
+  const recordSec = part('record', '03', 'accuracy-record');
+  const tableSec = part('table', '04', 'accuracy-table');
   const divisions = el('div', 'accuracy__divisions');
   divisions.setAttribute('role', 'group');
   divisions.setAttribute('aria-label', t('accuracy.division'));
@@ -60,7 +62,11 @@ async function renderAccuracy(report, body) {
     (data) => { if (state.activeView === 'model') renderVersionHistory(report, versionsSec.content, data); },
     () => renderVersionHistory(report, versionsSec.content, null),
   );
-  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions]);
+  const record = loadCalibration().then((data) => data.track_record, () => null).then((found) => {
+    if (found) renderRecord(found, recordSec.content);
+    else recordSec.content.replaceChildren(el('p', 'explore-empty', t('calib.empty')));
+  });
+  await Promise.all([drawTable(), renderCalibration(report, matchesSec.content), versions, record]);
   // A link to one part (the model page's, search's) lands once the parts above it have their height.
   if (!accuracyLanded && window.location.hash.startsWith('#accuracy-')) document.querySelector(window.location.hash)?.scrollIntoView();
   accuracyLanded = true;
@@ -526,6 +532,90 @@ function calibrationFacts(data) {
   return facts;
 }
 
+/* Against the bookmakers, season by season (research.track_record): only odds that never saw the result, so not the
+   replay the parts above show. Counted as the tables show them, to 0.1 %: a season level there is nobody's. */
+const recordStep = (chance) => Math.round(chance * 1000);
+const recordAhead = (row) => recordStep(row.model) - recordStep(row.book);
+const recordLeague = (slug) => (slug === 'obosligaen' ? 'OBOS-ligaen' : 'Eliteserien');
+const recordBook = (book) => (book === 'close' ? t('record.close') : 'Norsk Tipping');
+
+function recordTable(found) {
+  const box = el('div');
+  const table = el('table', 'calibration__table');
+  table.appendChild(el('caption', '', `${recordBook(found.book)}, ${recordLeague(found.league)}`));
+  const head = el('tr');
+  for (const label of [t('record.season'), t('record.matches'), t('record.model'), recordBook(found.book)]) head.appendChild(el('th', '', label));
+  table.appendChild(head);
+  for (const row of [...found.seasons, { ...found.all, season: t('record.all'), total: true }]) {
+    const tr = el('tr', row.total ? 'record__total' : '');
+    const ahead = recordAhead(row);
+    tr.append(el('th', '', String(row.season)), el('td', '', num(row.n)),
+      el('td', ahead > 0 ? 'record__best' : '', pct(row.model, 1)), el('td', ahead < 0 ? 'record__best' : '', pct(row.book, 1)));
+    table.appendChild(tr);
+  }
+  box.append(table, el('p', 'record__gap', t('record.gap', { gap: signed(found.gap, 3), low: signed(found.low, 3), high: signed(found.high, 3) })));
+  return box;
+}
+
+function recordMatches(titleKey, matches) {
+  const box = el('div', 'record__matches');
+  box.appendChild(el('h4', '', t(titleKey)));
+  for (const match of matches) {
+    const a = el('a', 'record__match');
+    a.href = `/kamp/${match.season}/${match.match_id}/`;
+    a.append(el('b', '', `${shortName(match.home)} ${match.home_goals}–${match.away_goals} ${shortName(match.away)}`),
+      el('span', '', dateText(new Date(`${match.date}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })),
+      el('span', '', t('record.odds', { model: pct(match.model, 0), close: pct(match.close, 0) })));
+    box.appendChild(a);
+  }
+  return box;
+}
+
+/* What the whole 95 % range says: the bookmakers better, the model better, or not settled. */
+const recordVerdict = ({ low, high }) => (low > 0 ? 'behind' : high < 0 ? 'ahead' : 'open');
+
+function recordBetFacts(bets) {
+  const signedPct = (value) => `${signed(value * 100, 1)}${percentSign()}`;
+  return bets.map((bet) => ({
+    value: signedPct(bet.roi),
+    label: `${recordBook(bet.book)}, ${recordLeague(bet.league)}`,
+    text: t('record.betText', { bets: num(bet.bets), low: signedPct(bet.low), high: signedPct(bet.high) }),
+  }));
+}
+
+function renderRecord(record, body) {
+  const wrap = el('div', 'calibration record');
+  const close = record.tables.find((found) => found.book === 'close');
+  const ahead = close.seasons.map(recordAhead);
+  const count = (test) => ahead.filter(test).length;
+  wrap.appendChild(el('p', 'record__tally', [
+    t('record.tally', { won: count((gap) => gap > 0), lost: count((gap) => gap < 0), level: count((gap) => gap === 0), n: ahead.length }),
+    t(`record.verdict.${recordVerdict(close)}`),
+  ].join(' ')));
+  const tables = el('div', 'record__tables');
+  tables.append(...record.tables.map(recordTable));
+  wrap.append(tables, el('p', 'explore-note', t('record.how', { version: record.version })));
+  if (record.bets.length) {
+    const box = exploreFacts(recordBetFacts(record.bets));
+    box.querySelector('.explore-facts__title').textContent = t('record.betTitle', { min: pct(record.bets[0].min_edge, 0) });
+    wrap.appendChild(box);
+  }
+  const live = record.published;
+  if (live) {
+    const since = dateText(new Date(`${live.since}T12:00:00Z`), { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+    wrap.append(el('h4', '', t('record.published')), el('p', 'explore-note', [
+      t('record.publishedText', { date: since, n: num(live.n), model: pct(live.model, 1), book: pct(live.book, 1) }),
+      recordVerdict(live) === 'open' ? t('record.few') : '',
+    ].filter(Boolean).join(' ')));
+  }
+  const examples = el('details', 'record__examples');
+  const lists = el('div', 'record__lists');
+  for (const key of ['better', 'worse', 'misses']) lists.appendChild(recordMatches(`record.${key}`, record[key]));
+  examples.append(el('summary', '', t('record.examples')), lists);
+  wrap.append(examples, el('p', 'explore-note', t('record.advice')));
+  body.replaceChildren(wrap);
+}
+
 /* Over the model versions: every release's odds on the same matches. */
 
 /* How much better than guessing from base rates (how often home, draw and
@@ -756,6 +846,26 @@ function renderModelKpis(container, data) {
       value: `${num(modelSkill, 1)}${percentSign()}`,
       label: t('model.kpi.skill'),
       sub: t('model.kpi.skillSub', { n: num(ours.n) }),
+    });
+  }
+  // Behind (+) or ahead (-) of the bookmakers, from odds that never saw the result (research.track_record).
+  const tables = data?.track_record?.tables || [];
+  const against = (book, slug) => tables.find((found) => found.book === book && found.league === slug);
+  const close = against('close', 'eliteserien');
+  if (close) {
+    items.push({
+      value: signed(close.gap, 3),
+      label: t('model.kpi.gap'),
+      sub: t('model.kpi.gapSub', { from: close.from, to: close.to, low: signed(close.low, 3), high: signed(close.high, 3) }),
+    });
+  }
+  const tipping = against('norsk_tipping', 'eliteserien');
+  const tippingObos = against('norsk_tipping', 'obosligaen');
+  if (tipping && tippingObos) {
+    items.push({
+      value: signed(tipping.gap, 3),
+      label: t('model.kpi.nt'),
+      sub: t('model.kpi.ntSub', { from: tipping.from, to: tipping.to, obos: signed(tippingObos.gap, 3) }),
     });
   }
   if (data?.scores?.all) {

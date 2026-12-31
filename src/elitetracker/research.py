@@ -6,7 +6,7 @@ pulls a candidate model would need (closing odds, fotmob xG).
     python -m elitetracker.research referees --seasons 2020-2026  # fotmob referees, cards, fouls -> data/referees.json (manual backfill)
     python -m elitetracker.research xg-obos                  # sofascore xG for OBOS-ligaen (2023+)
     python -m elitetracker.research run --score-from 2019    # Elo, the shipped blend and the market, paired
-    python -m elitetracker.research bookmakers               # season by season and staking against the bookmakers, as JSON
+    python -m elitetracker.research bookmakers               # today's constants and staking against the bookmakers (flattered), as JSON
     python -m elitetracker.research norsk-tipping-odds --seasons 2023-2026  # past Norsk Tipping odds (manual backfill)
     python -m elitetracker.research norsk-tipping            # the model against Norsk Tipping's logged odds
     python -m elitetracker.research market-values --season 2027 [--dry-run]  # Transfermarkt squad values
@@ -33,6 +33,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, load_matches, load_slices, market_values, playoff_played, prediction_shifts, red_table,
     seed_ratings, shot_table, threat_table,
 )
+from elitetracker.normalize.matches import on_pitch
 from elitetracker.sources import fotmob, pitchapi
 from elitetracker.sources.fotmob import (
     REFEREES_PATH, SHOTS_PATH, FetchError, fetch_match_referee, fetch_match_shots, fetch_match_xg,
@@ -580,6 +581,8 @@ def cmd_norsk_tipping(args: argparse.Namespace) -> int:
 
 VERSIONS_PATH = Path("data/model_versions.json")
 LOCKED_ODDS_PATH = Path("data/predict/locked_odds.json")
+# Odds that never saw the results they are scored on (`track_record`), from `market_oos.py export`.
+LEAK_FREE_PATH = Path("data/leak_free_odds.json")
 # The betting comparison (`bookmaker_comparison`): from 2021, the first season with a year of
 # xG behind the ratings, and edges split at 15 % (PROJECT_STATUS.md, 1.13).
 BETTING_FROM = 2021
@@ -602,51 +605,99 @@ def _base_rate_log_loss(card: Scorecard) -> float | None:
     return sum(-math.log(freqs[outcome]) for outcome in outcomes) / n
 
 
-def track_record(model: Scorecard, close: Scorecard, book: Scorecard, matches: dict, published: Scorecard | None = None,
-                 published_since: str | None = None, extremes: int = 5) -> dict | None:
-    """The model against the closing line, and against Norsk Tipping
-    where its odds are known, season by season, with the matches each side read best. `chance` is the typical
-    (geometric mean) chance given to what happened, exp(-log loss): the score the model is judged by, as a
-    percentage a reader can take in."""
-    ids = model.losses.keys() & close.losses.keys()
+def _mean_range(values: list[float], dates: list[str], draws: int = 10_000) -> tuple[float, float]:
+    """The 95 % range of a mean, match days drawn whole (as `market_oos_score.interval`)."""
+    import numpy as np
+
+    days = np.unique(dates, return_inverse=True)[1]
+    total, count = np.bincount(days, values), np.bincount(days)
+    draw = np.random.default_rng(1).integers(0, len(count), (draws, len(count)))
+    low, high = np.percentile(total[draw].sum(1) / count[draw].sum(1), [2.5, 97.5])
+    return float(low), float(high)
+
+
+def _against(model: Scorecard, book: Scorecard, matches: dict) -> dict | None:
+    """The model against one book on the matches both priced. `chance` is the typical (geometric mean) chance given to
+    what happened, exp(-log loss), a percentage a reader can take in; `gap` is the log loss it is behind (+) or ahead (-)."""
+    ids = sorted(model.losses.keys() & book.losses.keys(), key=lambda mid: (matches[mid].date, mid))
     if not ids:
         return None
 
-    def score(card: Scorecard, keep: set[str]) -> dict:
-        part = restrict(card, keep)
-        # Two results level at the top count as a hit when either comes, for every card alike.
-        hits = sum(p.of(outcome) >= max(p.home_win, p.draw, p.away_win) for p, outcome in part.predictions.values())
-        return {"n": part.matches, "chance": round(math.exp(-part.log_loss), 5), "hits": hits}
+    def row(keep: list[str]) -> dict:
+        return {"n": len(keep), **{side: round(math.exp(-math.fsum(card.losses[mid] for mid in keep) / len(keep)), 5)
+                                   for side, card in (("model", model), ("book", book))}}
 
-    # Each comparison on every match its side has odds for: the closing odds of a season's last rounds come in
-    # late, and the Norsk Tipping table must not lose those matches with them.
-    with_book = model.losses.keys() & book.losses.keys()
+    gaps = [model.losses[mid] - book.losses[mid] for mid in ids]
+    low, high = _mean_range(gaps, [matches[mid].date for mid in ids])
+    years = sorted({int(matches[mid].date[:4]) for mid in ids})
+    return {"from": years[0], "to": years[-1], "gap": round(math.fsum(gaps) / len(gaps), 5), "low": round(low, 5), "high": round(high, 5),
+            "all": row(ids), "seasons": [{"season": year, **row([mid for mid in ids if int(matches[mid].date[:4]) == year])} for year in years]}
 
-    def against(year: int | None = None) -> dict:
-        priced, booked = ({mid for mid in pool if year in (None, int(matches[mid].date[:4]))} for pool in (ids, with_book))
-        out = {"n": len(priced), "model": score(model, priced), "close": score(close, priced)}
-        if booked:
-            out["book"], out["model_book"] = score(book, booked), score(model, booked)
-        return out
+
+def _flat_bets(model: Scorecard, prices: dict, matches: dict, min_edge: float = 0.03) -> dict | None:
+    """One unit on the model's best edge of `min_edge` or more in each match, at the book's own prices."""
+    from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN
+
+    got, dates = [], []
+    for mid in sorted(model.predictions.keys() & prices.keys(), key=lambda mid: (matches[mid].date, mid)):
+        odds, outcome = model.predictions[mid]
+        edge, key, price = max((odds.of(key) * price - 1.0, key, price) for key, price in zip((HOME_WIN, DRAW, AWAY_WIN), prices[mid]))
+        if edge >= min_edge:
+            got.append(price - 1.0 if key == outcome else -1.0)
+            dates.append(matches[mid].date)
+    if not got:
+        return None
+    low, high = _mean_range(got, dates)
+    return {"bets": len(got), "min_edge": min_edge, "roi": round(math.fsum(got) / len(got), 6), "low": round(low, 6), "high": round(high, 6)}
+
+
+def track_record(slices: list, extremes: int = 5) -> dict | None:
+    """The model against the closing odds and Norsk Tipping, for the Model view. Only from odds that never saw the result:
+    each season's constants refitted on the seasons before it (`experiments/improvements/market_oos.py export`), and the
+    odds as they stood at kick-off. Never a replay of the shipped constants, which were fitted on these seasons."""
+    if not LEAK_FREE_PATH.exists():
+        return None
+    data = json.loads(LEAK_FREE_PATH.read_text(encoding="utf-8"))
+    # Odds are settled on the pitch, so an awarded match counts as it was played.
+    games = {lg: [p for s in slices if s.league == lg for m in s.matches if m.played and (p := on_pitch(m))]
+             for lg in ("eliteserien", "obosligaen")}
+    matches = {m.match_id: m for played in games.values() for m in played}
+    prices, tipping = benchmark.load_prices(), benchmark.load_norsk_tipping()
+    fair = {"close": {mid: benchmark.devig(p, "power") for mid, p in prices.items()},
+            "norsk_tipping": {mid: benchmark.devig(p, "power") for mid, p in tipping.items()}}
+    model = {lg: benchmark.benchmark_card(data["odds"], played, "model") for lg, played in games.items()}
+    close = benchmark.benchmark_card(fair["close"], games["eliteserien"])
+    tables, bets = [], []
+    for book, raw, lg in (("close", prices, "eliteserien"), ("norsk_tipping", tipping, "eliteserien"), ("norsk_tipping", tipping, "obosligaen")):
+        if table := _against(model[lg], benchmark.benchmark_card(fair[book], games[lg]), matches):
+            tables.append({"book": book, "league": lg, **table})
+        if staked := _flat_bets(model[lg], raw, matches):
+            bets.append({"book": book, "league": lg, **staked})
+    ids = model["eliteserien"].losses.keys() & close.losses.keys()
+    if not ids:
+        return None
 
     def row(mid: str) -> dict:
-        match, (odds, outcome) = matches[mid], model.predictions[mid]
+        match, (odds, outcome) = matches[mid], model["eliteserien"].predictions[mid]
         return {"match_id": mid, "season": int(match.date[:4]), "date": match.date, "home": match.home, "away": match.away,
-                "home_id": match.home_id, "away_id": match.away_id, "home_goals": match.home_goals, "away_goals": match.away_goals,
-                "outcome": outcome, "model": round(odds.of(outcome), 4), "close": round(close.predictions[mid][0].of(outcome), 4)}
+                "home_goals": match.home_goals, "away_goals": match.away_goals,
+                "model": round(odds.of(outcome), 4), "close": round(close.predictions[mid][0].of(outcome), 4)}
 
-    order = sorted(ids, key=lambda mid: (model.losses[mid] - close.losses[mid], mid))      # the model's best against the close first
-    years = sorted({int(matches[mid].date[:4]) for mid in ids})
-    out = {
-        "from": years[0], "to": years[-1], "t": round(paired(model, close)[2], 2), "all": against(),
-        "seasons": [{"season": year, **against(year)} for year in years],
+    lost = model["eliteserien"].losses
+    order = sorted(ids, key=lambda mid: (lost[mid] - close.losses[mid], mid))      # the model's best against the close first
+    # As the site had it: priced from the commit before each kick-off, then the odds it logs itself.
+    logged = json.loads(LOCKED_ODDS_PATH.read_text(encoding="utf-8")) if LOCKED_ODDS_PATH.exists() else {}
+    stood = {**{mid: (o["h"], o["d"], o["a"]) for mid, o in logged.items()}, **data.get("published", {})}
+    everything = list(matches.values())
+    published = _against(benchmark.benchmark_card(stood, everything), benchmark.benchmark_card(fair["norsk_tipping"], everything), matches)
+    if published:
+        since = min(matches[mid].date for mid in stood if mid in matches and mid in tipping)
+        published = {"since": since, "low": published["low"], "high": published["high"], **published["all"]}
+    return {
+        "version": data["version"], "tables": tables, "bets": bets, "published": published,
         "better": [row(mid) for mid in order[:extremes]], "worse": [row(mid) for mid in order[::-1][:extremes]],
-        "misses": [row(mid) for mid in sorted(ids, key=lambda mid: (-model.losses[mid], mid))[:extremes]],
+        "misses": [row(mid) for mid in sorted(ids, key=lambda mid: (-lost[mid], mid))[:extremes]],
     }
-    both = set(published.losses.keys() & book.losses.keys()) if published else set()
-    if both:
-        out["published"] = {"since": published_since, "model": score(published, both), "book": score(book, both)}
-    return out
 
 
 def _priced_matches(shipped: Scorecard, slices: list, shots: dict, prices: dict) -> set[str]:
@@ -666,9 +717,9 @@ def _public_versions(history: dict) -> dict:
 
 
 def bookmaker_comparison(root=NORMALIZED_DIR) -> dict | None:
-    """The model against the bookmakers, for research only (`research bookmakers`): scores against the
-    closing line, quarter-Kelly staking at the closing odds and at Norsk Tipping's, and the track record.
-    The site publishes none of it."""
+    """Today's constants against the bookmakers, for research only (`research bookmakers`): scores against the closing
+    line and quarter-Kelly staking at the closing odds and at Norsk Tipping's. The constants were fitted on these
+    seasons, so every figure flatters the model; what holds without that is `track_record`, which the site shows."""
     slices = load_slices(root)
     seeds = {team_id: seed.rating for team_id, seed in seed_ratings(root).items()}
     shots = shot_table(root)
@@ -715,14 +766,7 @@ def bookmaker_comparison(root=NORMALIZED_DIR) -> dict | None:
         "n": shape["n"], "margin": round(shape["margin"], 4), "pinnacle_margin": round(shape["pinnacle_margin"], 4),
         **staking(benchmark.reprice({mid: prices[mid] for mid in bet_order}, shape["fit"])),
     } if shape else None
-    # The track record: Norsk Tipping's odds where they are known, and the odds the site itself had out at kick-off.
-    locked = json.loads(LOCKED_ODDS_PATH.read_text(encoding="utf-8")) if LOCKED_ODDS_PATH.exists() else {}
-    book = benchmark.benchmark_card({mid: benchmark.devig(p, "power") for mid, p in benchmark.load_norsk_tipping().items()}, es)
-    published = benchmark.benchmark_card({mid: (o["h"], o["d"], o["a"]) for mid, o in locked.items()}, es)
-    eliteserien = {m.match_id for m in es if int(m.date[:4]) >= BETTING_FROM and m.match_id in shots}
-    record = track_record(restrict(shipped, eliteserien, "model"), markets["power"], book, {m.match_id: m for m in es}, published,
-                          min((o["at"][:10] for mid, o in locked.items() if mid in published.losses), default=None))
-    return {"market": market, "kelly": kelly, "norsk_tipping": norsk_tipping, "track_record": record}
+    return {"market": market, "kelly": kelly, "norsk_tipping": norsk_tipping}
 
 
 def cmd_bookmakers(args: argparse.Namespace) -> int:
@@ -759,9 +803,9 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
             out["base_rate_log_loss"] = round(base, 5)
         return out
 
-    # The blend beside Elo alone, on Eliteserien's xG matches from BETTING_FROM that
-    # also have closing odds: the matches `bookmaker_comparison` scores. The file is
-    # public, so nothing about the bookmakers goes into it.
+    # The blend beside Elo alone, on Eliteserien's xG matches from BETTING_FROM that also have
+    # closing odds: the matches `bookmaker_comparison` scores. Its figures flatter the model,
+    # so the public file has only `track_record` about the bookmakers.
     with_xg = _priced_matches(shipped, slices, shots, benchmark.load_prices())
     against_elo = {
         "model": scores(restrict(shipped, with_xg, "model")), "elo": scores(restrict(elo, with_xg, "elo")),
@@ -793,6 +837,7 @@ def calibration_payload(score_from: int = 2016, root=NORMALIZED_DIR) -> dict:
             for (i, j), (chance, count) in sorted(scorelines.items())
         ] if shipped_xg.matches else [],
         "against_elo": against_elo,
+        "track_record": track_record(slices),
         # Every model version's odds on the same matches, from each release's own
         # code (experiments/improvements/version_history.py, rerun per release).
         "versions": _public_versions(json.loads(VERSIONS_PATH.read_text(encoding="utf-8"))) if VERSIONS_PATH.exists() else None,
@@ -969,7 +1014,7 @@ def main(argv: list[str] | None = None) -> int:
     playoffs.add_argument("--delay", type=float, default=4.0); playoffs.add_argument("--refresh", action="store_true")
     playoffs.set_defaults(func=cmd_playoffs)
     run = sub.add_parser("run"); run.add_argument("--score-from", type=int, default=2022); run.set_defaults(func=cmd_run)
-    sub.add_parser("bookmakers", help="season by season and staking against the bookmakers, as JSON").set_defaults(func=cmd_bookmakers)
+    sub.add_parser("bookmakers", help="today's constants and staking against the bookmakers (flattered), as JSON").set_defaults(func=cmd_bookmakers)
     nt = sub.add_parser("norsk-tipping", help="the model against Norsk Tipping's logged odds")
     nt.add_argument("--score-from", type=int, default=BETTING_FROM); nt.set_defaults(func=cmd_norsk_tipping)
     nto = sub.add_parser("norsk-tipping-odds", help="Norsk Tipping's odds of past matches (manual backfill)")

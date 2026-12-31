@@ -203,7 +203,10 @@ when the model gives an outcome 40 %, does it happen 40 % of the time? A
 reliability diagram of the pre-match odds of every match since 2016 (both
 divisions; one panel per outcome, zoomed to its own range; 5 % bins with
 50 or more matches, over a band through their 95 % intervals), and the
-model's scores beside Elo's alone. *Over the model versions*: every release replayed with
+model's scores beside Elo's alone. *Against the bookmakers*: the closing
+odds and Norsk Tipping, season by season, with the model's constants refitted
+before each season on earlier ones only, and what flat betting on its edges
+returned. *Over the model versions*: every release replayed with
 its own code on the same 4,800 matches, as how much better than base rates
 its odds were (all matches, Eliteserien, and Eliteserien's xG seasons from
 2020).
