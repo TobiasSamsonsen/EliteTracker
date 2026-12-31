@@ -1,10 +1,12 @@
 """UEFA's qualifying: what is asked of fotmob and when, what the ties come to, and the pages made of them."""
 
+import io
 import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from elitetracker import europe_view
 from elitetracker import refresh_schedule as rs
@@ -126,6 +128,23 @@ def test_the_summer_has_the_qualifying_alone_and_last_seasons_table_is_gone(tmp_
     assert second["end"] == "pen" and second["won"] == "home" and second["home"]["name"] == "Paris Saint-Germain"
     assert second["leg"]["score"] == [0, 1] and not second["leg"]["home"] and second["away"]["form"][0]["score"] == [0, 1]
     assert {m["id"] for m in everything["matches"] if m["comp"] == "eclq"} == set(matches)
+
+
+def test_missing_crests_come_a_few_at_a_time_and_a_refusal_ends_the_round(tmp_path):
+    data = quali.load_qualifying(store(tmp_path, {"cl": tie("4", "3", None, None), "ecl": tie("2", "5", None, None)}))
+    picture = io.BytesIO()
+    Image.new("RGBA", (200, 200), "red").save(picture, "PNG")
+    asked, waits = [], []
+    get = lambda **k: quali.fetch_crests(data, tmp_path / "crests", fetch=lambda club: asked.append(club) or picture.getvalue(), wait=lambda: waits.append(1), **k)
+    assert get(limit=2) == 2 and len(waits) == 1
+    assert get() == 1 and "4" not in asked and len(set(asked)) == 3 and get() == 0       # ours has the site's own
+
+    def refused(club):
+        asked.append(club)
+        raise FetchError("x returned HTTP 403")
+
+    asked.clear()
+    assert quali.fetch_crests(data, tmp_path / "none", fetch=refused, wait=lambda: None) == 0 and len(asked) == 1
 
 
 def test_a_match_between_two_norwegian_clubs_stands_once(tmp_path):

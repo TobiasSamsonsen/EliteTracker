@@ -25,7 +25,7 @@ import numpy as np
 from elitetracker import europe_excitement as fun
 from elitetracker.simulation import europe as sim
 from elitetracker.sources import europe_qualifying as quali
-from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe, standings
+from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe, matches_of, standings
 from elitetracker.sources.europe_details import CREST_DIR, crest_key, load_details, match_key
 
 STRENGTH_PATH = Path("data/europe_strength.json")
@@ -179,7 +179,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     if not listed:
         return {"comp": comp, "season": data["season"], "rounds": sim.ROUNDS[comp], "done": False, "clubs": [], "table": [], "matches": [],
                 "ties": {stage: [] for stage in sim.STAGES}, **before} if before else None
-    matches = [{"utc": utc, "home": h, "away": a, "hg": hg, "ag": ag, "id": rest[0] if rest else None} for utc, h, a, hg, ag, *rest in listed]
+    matches = matches_of(data, comp)
     state = sim.bracket(comp, matches, (data.get("champion") or {}).get(comp))
     clubs = [r["club"] for r in state["table"]]
     at = {c: i for i, c in enumerate(clubs)}

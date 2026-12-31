@@ -1140,7 +1140,7 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] Round five's model on the page ("European matches: round five on the page").
 - [x] The qualifying matches, on the page, the Overview and the club pages, and read by the refresh from July ("European qualifying on the page").
 - [ ] July 2027: see that fotmob lists the first draws as this season's file has them, and how it writes a side not known yet (`parse_page` leaves
-  out names that begin with Winner, Loser or TBD; not seen in a real list). Then `research europe-crests`.
+  out names that begin with Winner, Loser or TBD; not seen in a real list), and that fotmob serves the crests to the runner (not tried from there).
 - [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
@@ -1148,7 +1148,7 @@ entertainment rating ("Match value: the European matches") are on.
 
 **The Norwegian clubs' European matches (deployed 2026-12-30):** fixtures and results on the
 Overview and the club page, from PitchAPI (`sources/europe.py`), display only, no odds, no version. The qualifying is
-fotmob's (PitchAPI lists the league phase and the knockouts only). Open: a knockout tie settled on penalties shows the score alone.
+fotmob's (PitchAPI lists the league phase and the knockouts only). A knockout tie settled on penalties shows the score alone, with who went on.
 The odds are on the Europe page.
 
 **Past Norsk Tipping odds (fetched 2026-12-25):** `research norsk-tipping-odds --seasons 2022-2026` added 836 matches to
@@ -6376,6 +6376,21 @@ none of the other 129 in one (`test_the_seasons_file_agrees_with_the_league_phas
 
 **Not in it.** Odds: `europe_strength.json` has the league phases' clubs alone, and the odds wait for the trees (open item). Line-ups, shots and
 statistics: a fotmob page per match, against the scraping rules.
+
+## Everything European in the scheduled refresh, and no more than needed (2026-12-31): display only, no version
+
+**By itself now.** The crests of the qualifying's clubs (a command before) and who went on after a shoot-out (by hand before: PitchAPI has it
+neither in the list, the match, the events nor the shots; fotmob's league page has, checked on Liverpool - Paris Saint-Germain 2025).
+
+**Asked less.** A result just over reads its own competition's list, not all three; one missing after 12 hours waits for the 06 and 18 UTC checks, as the
+Norwegian leagues' do (it was every run for two days); a competition whose final is played, and the new season before 20 August, are not asked
+about; a match without shots yet costs one request a run, not nine; one whose pages still fail after a week is let go (it was asked for ever).
+Booked run by run: 19 to 22 January 2027, 54 matches, 27 list requests against 39 before and no result missed; two July days 0 against 12.
+
+**Fixed on the way.** A season without a Norwegian club in a league phase would have kept last season's page.
+
+**Still by hand.** `europe_strength.json`: a new season's clubs, and strengths newer than `asof`, need the research data and `europe_strengths.py`. Until then
+the page has no odds for them.
 
 ## The line-ups of the qualifying matches (2026-12-31) - not shipped
 

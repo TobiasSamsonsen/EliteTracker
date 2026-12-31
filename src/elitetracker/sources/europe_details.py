@@ -27,6 +27,7 @@ DETAILS_DIR = "europe"
 CREST_DIR = Path("public/logos/europe")
 CREST_HOST = "https://cdn.pitchapi.dev/images/teams/"
 GIVE_UP = timedelta(days=1)        # after this a match is kept with what there is
+LET_GO = timedelta(days=7)         # and one whose pages still fail after this is left alone
 PER_RUN = 40                       # matches in one refresh: a matchday's eighteen, twice over (nine requests each)
 
 
@@ -54,18 +55,24 @@ def parse_details(bundle: dict[str, Any], home: str) -> dict[str, Any]:
 
 
 def update_details(data: dict[str, Any], data_dir: Path, *, key: str | None, now: datetime, limit: int = PER_RUN,
-                   fetch: Callable[[str], dict[str, Any]] | None = None) -> int:
+                   fetch: Callable[[str], dict[str, Any]] | None = None, has_shots: Callable[[str], bool] | None = None) -> int:
     """Fetch what is missing for the matches with a result, the newest first. One without its lineups or shots yet is asked for
-    again on the next run, until GIVE_UP. Stops at the first refusal (403, 429); never raises. Returns the files written."""
+    again on the next run, until GIVE_UP; the shots come last, so until then they are asked for first and the other eight requests
+    are made once they are there. Stops at the first refusal (403, 429); never raises. Returns the files written."""
     if not key and fetch is None:
         return 0
     get = fetch or (lambda pitch_id: pitchapi.fetch_match_bundle(pitch_id, key=key or ""))
+    if has_shots is None:
+        has_shots = (lambda _: True) if fetch else lambda pitch_id: bool(pitchapi._flatten_shots(pitchapi._get_optional(f"/v1/matches/{pitch_id}/shots", key=key or "")))
     folder = data_dir / DETAILS_DIR
+    age = lambda utc: now - datetime.fromisoformat(utc.replace("Z", "+00:00"))
     todo = sorted((m for rows in data.get("all", {}).values() for m in rows
-                   if len(m) > 5 and m[3] is not None and not (folder / f"{match_key(m[5])}.json").exists()), reverse=True)
+                   if len(m) > 5 and m[3] is not None and age(m[0]) < LET_GO and not (folder / f"{match_key(m[5])}.json").exists()), reverse=True)
     written = 0
     for utc, home, _, _, _, pitch_id in todo[:limit]:
         try:
+            if age(utc) < GIVE_UP and not has_shots(pitch_id):
+                continue
             found = parse_details(get(pitch_id), home)
         except FetchError as exc:
             print(f"Europe: match {pitch_id} skipped: {exc}")
@@ -73,7 +80,7 @@ def update_details(data: dict[str, Any], data_dir: Path, *, key: str | None, now
                 break
             continue
         ready = found["lineups"] and (found["extras"] or {}).get("shots")
-        if not ready and now - datetime.fromisoformat(utc.replace("Z", "+00:00")) < GIVE_UP:
+        if not ready and age(utc) < GIVE_UP:
             continue
         folder.mkdir(exist_ok=True)
         (folder / f"{match_key(pitch_id)}.json").write_text(json.dumps(found, ensure_ascii=False, separators=(",", ":")) + "\n",

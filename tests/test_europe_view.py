@@ -1,6 +1,7 @@
 """The bracket and the odds of UEFA's competitions, on the Champions League of 2025/26 (club names in place of ids)."""
 
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -210,3 +211,28 @@ def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):
     assert "p" not in matches[europe_details.match_key("m1")]                  # played by then, and not worked out before it
     after = next(n for n, r in enumerate(rows) if r[0] > "2026-01-06")
     assert "score" in matches[europe_details.match_key(f"m{after}")] and "p" in matches[europe_details.match_key(f"m{after}")]
+
+
+def test_a_shoot_out_is_read_from_fotmob_once_and_only_when_a_tie_ended_level(tmp_path):
+    """The final of 2025/26 ended level, and nothing after it says who won."""
+    path, asked, rows = tmp_path / "europe.json", [], [[*r, f"m{i}"] for i, r in enumerate(season())]
+    final = datetime.fromisoformat(rows[-1][0].replace("Z", "+00:00"))
+    page = [{"home": {"id": 1, "name": rows[-1][1]}, "away": {"id": 2, "name": rows[-1][2]}, "eliminatedTeamId": 2},
+            {"home": {"id": 1, "name": "Liverpool"}, "away": {"id": 3, "name": "X"}, "eliminatedTeamId": None}]
+
+    def ask(after, check=False, found=page):
+        asked.clear()
+        return europe.update_shootouts(path, now=final + after, fixture_check=check, fetch=lambda comp, label: asked.append((comp, label)) or found)
+
+    write(tmp_path, [[*r[:3], None, None, r[5]] if r is rows[-1] else r for r in rows], strengths=False)
+    assert ask(timedelta(hours=1)) == 0 and not asked                                  # still being played; the ties before are known
+    write(tmp_path, rows, strengths=False)
+    assert ask(timedelta(hours=3), found=[]) == 0 and asked == [("cl", "2025/2026")]     # fotmob has it not yet
+    assert ask(timedelta(hours=9)) == 0 and not asked                                  # then the twice-daily check, for three days
+    assert ask(timedelta(days=4), True) == 0 and not asked
+    assert ask(timedelta(hours=9), True) == 1 and len(asked) == 1
+    page_ = europe_view.competition_payload("cl", tmp_path)
+    assert page_["clubs"][page_["ties"]["final"][0]["won"]]["name"] == rows[-1][1]
+    assert ask(timedelta(hours=10), True) == 0 and not asked
+    assert europe.update_europe(path, key="k", now=final - timedelta(days=1), fixture_check=True, fetch=lambda *a: []) == 0
+    assert europe.load_europe(path)["shootouts"] == {rows[-1][5]: rows[-1][1]}

@@ -1,5 +1,6 @@
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from elitetracker import europe_view
 from elitetracker import refresh_schedule as rs
@@ -40,12 +41,27 @@ def test_a_result_is_asked_for_when_due_and_a_failure_keeps_what_is_stored(tmp_p
 
     assert europe.update_europe(path, key="k", now=NOW - timedelta(hours=1), fetch=fetch) == 0 and not asked
     assert europe.update_europe(path, key="k", now=NOW, fetch=fetch) == 1
-    assert asked == ["2026/2027"] * 3
+    assert asked == ["2026/2027"]                           # the Champions League's list alone: only its match is over
     matches = europe.load_europe(path)["matches"]
     assert [(m["comp"], m["home_goals"]) for m in matches] == [("cl", 1), ("el", None)]
     before = path.read_bytes()
     assert europe.update_europe(path, key="k", now=NOW, fixture_check=True, fetch=fetch) == 0
     assert path.read_bytes() == before                       # nothing new: no commit, no deploy
+    assert len(asked) == 4                                   # the twice-daily check reads all three
+
+
+def test_a_result_long_overdue_waits_for_the_check_and_a_competition_that_is_over_is_left_alone(tmp_path):
+    path, asked = tmp_path / "europe.json", []
+    stored(path, europe.parse_matches([pm()], "cl", CLUBS))
+    fetch = lambda league, season: asked.append(league) or []
+    late = datetime(2027, 1, 20, 9, 0, tzinfo=timezone.utc)
+    assert europe.update_europe(path, key="k", now=late, fetch=fetch) == 0 and not asked
+    europe.update_europe(path, key="k", now=late, fixture_check=True, fetch=fetch)
+    assert len(asked) == 3
+    rows = json.loads((Path(__file__).parent / "fixtures" / "champions-league-2025.json").read_text(encoding="utf-8"))
+    data = {"season": 2025, "checked": "x", "clubs": CLUBS, "matches": [], "all": {"cl": rows}, "names": {}}
+    june = datetime(2026, 6, 10, 6, 5, tzinfo=timezone.utc)
+    assert europe.lists_due(data, june, True) == ["el", "ecl"] and europe.lists_due(data, june, False) == []
 
 
 def test_every_match_is_kept_beside_ours_and_hand_entries_live_through_a_refresh(tmp_path):
@@ -66,12 +82,17 @@ def test_a_new_season_waits_for_its_lists(tmp_path):
     path = tmp_path / "europe.json"
     old = europe.parse_matches([pm(status="finished", score=(1, 1))], "cl", CLUBS)
     stored(path, old)
-    summer = datetime(2027, 7, 2, 6, 5, tzinfo=timezone.utc)
+    asked, summer = [], datetime(2027, 8, 21, 6, 5, tzinfo=timezone.utc)
+    for now, check in ((datetime(2027, 7, 2, 6, 5, tzinfo=timezone.utc), True), (summer, False)):
+        assert europe.update_europe(path, key="k", now=now, fixture_check=check, fetch=lambda *a: asked.append(a) or []) == 0 and not asked
     assert europe.update_europe(path, key="k", now=summer, fixture_check=True, fetch=lambda *a: []) == 0
     assert europe.load_europe(path)["season"] == 2026
     new = [pm(at="2027-09-15T19:00:00Z")]
     assert europe.update_europe(path, key="k", now=summer, fixture_check=True, fetch=lambda *a: new) == 3
     assert europe.load_europe(path)["season"] == 2027
+    stored(path, old)                                        # a year without a Norwegian club turns the page all the same
+    europe.update_europe(path, key="k", now=summer, fixture_check=True, fetch=lambda *a: [pm(home="t_y", at="2027-09-15T19:00:00Z")])
+    assert europe.load_europe(path)["season"] == 2027 and europe.load_europe(path)["matches"] == []
 
 
 def test_the_payload_has_norwegian_time_and_the_run_is_booked(tmp_path):
@@ -108,6 +129,15 @@ def test_a_played_match_is_read_once_and_an_unfinished_one_again(tmp_path):
     assert europe_details.update_details(data, tmp_path, key="k", now=NOW + timedelta(days=2), fetch=fetch) == 1 and asked == ["m2"]
     asked.clear()
     assert europe_details.update_details(data, tmp_path, key="k", now=NOW, fetch=fetch) == 0 and not asked
+
+
+def test_the_other_eight_requests_wait_for_the_shots(tmp_path):
+    data, asked = {"all": {"cl": [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 0, "m1"]]}}, []
+    ask = lambda now, shots: europe_details.update_details(data, tmp_path, key="k", now=now, has_shots=lambda _: shots,
+                                                           fetch=lambda pitch_id: asked.append(pitch_id) or bundle(shots))
+    assert ask(NOW, False) == 0 and not asked
+    assert ask(NOW + timedelta(days=8), False) == 0 and not asked      # let go: a page that never came is not asked for for ever
+    assert ask(NOW, True) == 1 and asked == ["m1"]
 
 
 def test_a_refusal_stops_the_round(tmp_path):

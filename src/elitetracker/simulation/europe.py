@@ -68,7 +68,7 @@ def league_table(matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def bracket(comp: str, matches: list[dict[str, Any]], champion: str | None = None) -> dict[str, Any]:
     """`matches` in kick-off order: {home, away, utc, hg, ag}. -> the league phase with rounds, its table, and the ties.
-    `champion`: the winner of a final settled on penalties, which nothing later shows."""
+    A tie's last match can say who went on after a shoot-out (``through``). `champion`: the same for a final, entered by hand."""
     matches = sorted(matches, key=lambda m: m["utc"])
     size = ROUNDS[comp] * CLUBS // 2
     league, rest = [dict(m) for m in matches[:size]], matches[size:]
@@ -85,6 +85,9 @@ def bracket(comp: str, matches: list[dict[str, Any]], champion: str | None = Non
     for stage in STAGES:
         ties[stage] = [_tie(legs) for legs in order[:TIES[stage]]]
         order = order[TIES[stage]:]
+    for tie in (tie for listed in ties.values() for tie in listed):
+        if tie["winner"] is None and tie["played"]:
+            tie["winner"] = tie["legs"][-1].get("through")
     # A tie level on aggregate went to extra time or penalties, which the list does not say: the winner is who plays on.
     for stage, after in zip(STAGES, STAGES[1:]):
         on = {club for tie in ties[after] for club in tie["clubs"]}

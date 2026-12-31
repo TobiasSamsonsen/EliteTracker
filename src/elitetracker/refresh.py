@@ -56,9 +56,9 @@ from elitetracker.sources.pitchapi import (
     CONFIRMED_LINEUPS_PATH, LINEUPS_PATH, MATCH_EXTRAS_PATH, update_confirmed_lineups, update_match_extras,
     update_played_lineups,
 )
-from elitetracker.sources.europe import EUROPE_PATH, club_ids, load_europe, update_europe
+from elitetracker.sources.europe import EUROPE_PATH, club_ids, load_europe, open_kickoffs, update_europe, update_shootouts
 from elitetracker.sources.europe_details import CREST_DIR, update_details
-from elitetracker.sources.europe_qualifying import QUALIFYING_PATH, update_qualifying
+from elitetracker.sources.europe_qualifying import QUALIFYING_PATH, fetch_crests, in_season, load_qualifying, open_kickoffs as qualifying_kickoffs, update_qualifying
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
 
@@ -558,14 +558,18 @@ def main(argv: list[str] | None = None) -> int:
                 key=pitch_key,
                 season_matches=pitch_season,
             )
-    # The European matches (display only): three PitchAPI requests, only when a result is due or at the twice-daily
-    # check, then nine for each match that has a result and no page of its own yet.
+    # The European matches (display only): one PitchAPI request a competition, only when a result of it is due or at the
+    # twice-daily check, then nine for each match that has a result and no page of its own yet.
     now = datetime.now(timezone.utc)
     europe = update_europe(args.root.parent / EUROPE_PATH.name, key=pitch_key, now=now,
-                           fixture_check=now.hour in STALE_CHECK_HOURS and now.minute < 15,
+                           fixture_check=_fixture_check_due(now),
                            clubs=club_ids(pitch_season or [], eliteserien_matches), crests=CREST_DIR)
     if europe:
         print(f"Europe: {europe} match(es) new or changed")
+    # Who went on after a shoot-out, which PitchAPI does not say: one fotmob page, only after a tie that ended level.
+    shootouts = update_shootouts(args.root.parent / EUROPE_PATH.name, now=now, fixture_check=_fixture_check_due(now))
+    if shootouts:
+        print(f"Europe: {shootouts} shoot-out(s) settled")
     details = update_details(load_europe(args.root.parent / EUROPE_PATH.name), args.root.parent, key=pitch_key, now=now)
     if details:
         print(f"Europe: details of {details} match(es) recorded")
@@ -691,7 +695,8 @@ def _results_only(root: Path, season: int | None) -> int:
 
 
 def _squads_only(root: Path, season: int | None, now: datetime | None = None) -> int:
-    """The squad pages, unless another refresh (a result, an XI) is due within SQUADS_ROOM: the scheduled
+    """The squad pages, and in the summer the crests of the clubs new in Europe's qualifying (in the 06 and 18 UTC hours, a few at
+    a time), unless another refresh (a result, an XI) is due within SQUADS_ROOM: the scheduled
     runs queue one behind the other, and these pages can wait for a later one."""
     from elitetracker import refresh_schedule
 
@@ -699,11 +704,15 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
     season = season or current_season(root)
     by_league = {slug: load_matches(path) if (path := root / f"{slug}_{season}_matches.json").exists() else []
                  for slug in ("eliteserien", "obosligaen")}
-    due = refresh_schedule.next_run(by_league["eliteserien"], now, obos=by_league["obosligaen"])
+    qualifying = load_qualifying(root.parent / QUALIFYING_PATH.name)
+    europe = [*open_kickoffs(load_europe(root.parent / EUROPE_PATH.name)), *qualifying_kickoffs(qualifying)]
+    due = refresh_schedule.next_run(by_league["eliteserien"], now, obos=by_league["obosligaen"], europe=europe)
     if due - now < SQUADS_ROOM:
         print(f"squads: left for later, the next refresh is due at {due:%H:%M} UTC")
         return 0
     update_squads(by_league["eliteserien"], root.parent / SQUADS_PATH.name)
+    if in_season(now) and now.hour in STALE_CHECK_HOURS and (crests := fetch_crests(qualifying)):
+        print(f"Europe: {crests} crest(s) recorded")
     return 0
 
 

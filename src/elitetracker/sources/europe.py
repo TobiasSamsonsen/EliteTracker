@@ -7,6 +7,9 @@ not the qualifying (`europe_qualifying.py`). The model reads none of this.
 home_id, away_id, home_goals, away_goals}]}``; an opponent's id is null, ``season`` the year it starts in. Beside them ``all``: every
 match of each competition from the same lists, ``[utc, home, away, home goals, away goals, match id]`` with PitchAPI's ids, and
 ``names``: id -> [name, country code or null]. ``europe_view.py`` makes the competitions' own pages of those.
+
+Who went on after a shoot-out PitchAPI does not say. ``shootouts`` (match id -> the club that went on) is read from fotmob's page of
+the competition, and only when a tie has ended level (`update_shootouts`).
 """
 
 from __future__ import annotations
@@ -20,14 +23,18 @@ from typing import Any
 
 from elitetracker.normalize.matches import Match
 from elitetracker.simulation import europe as sim
-from elitetracker.sources import pitchapi
+from elitetracker.sources import fotmob, pitchapi
 from elitetracker.sources.europe_details import update_crests
 from elitetracker.sources.fotmob import FetchError
 
 EUROPE_PATH = Path("data/europe.json")
 COMPETITIONS = {"cl": "l_0bfbkO", "el": "l_38d9HA", "ecl": "l_2WZ2tt"}
 RESULT_AFTER = timedelta(minutes=110)      # a result is not asked for before this long after kick-off
-RESULT_UNTIL = timedelta(days=2)           # later the twice-daily check finds it
+RESULT_UNTIL = timedelta(hours=12)         # later the twice-daily check finds it, as for the Norwegian leagues
+NEW_LISTS = (8, 20)                        # month and day a new season's lists are asked for from: the league phases are drawn in late August
+FOTMOB_LEAGUES = {"cl": 42, "el": 73, "ecl": 10216}      # the shoot-outs alone
+SHOOTOUT_AT_ONCE = timedelta(hours=5)      # after kick-off: any run asks; later the twice-daily check, for SHOOTOUT_UNTIL
+SHOOTOUT_UNTIL = timedelta(days=3)
 PROBES = (115, 135, 165)                   # minutes after kick-off a run is booked for; the last allows for extra time
 # What a club is called where a phone or the bracket has no room for its name; the others keep theirs.
 SHORT_NAMES = {
@@ -69,8 +76,32 @@ def open_kickoffs(data: dict[str, Any]) -> list[datetime]:
     return sorted(ours | {_kickoff({"utc": m[0]}) for rows in data.get("all", {}).values() for m in rows if m[3] is None})
 
 
-def result_due(data: dict[str, Any], now: datetime) -> bool:
-    return any(RESULT_AFTER <= now - at <= RESULT_UNTIL for at in open_kickoffs(data))
+def _states(data: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Each competition's table and ties as its list stands."""
+    return {comp: sim.bracket(comp, matches_of(data, comp), (data.get("champion") or {}).get(comp)) for comp in data.get("all", {})}
+
+
+def matches_of(data: dict[str, Any], comp: str) -> list[dict[str, Any]]:
+    """One competition's list as `simulation.europe.bracket` reads it, ``through`` the club a shoot-out sent on."""
+    through = data.get("shootouts") or {}
+    return [{"utc": utc, "home": h, "away": a, "hg": hg, "ag": ag, "id": (mid := rest[0] if rest else None),
+             **({"through": through[mid]} if mid in through else {})} for utc, h, a, hg, ag, *rest in data["all"][comp]]
+
+
+def lists_due(data: dict[str, Any], now: datetime, check: bool) -> list[str]:
+    """The competitions whose list can have something new. A result just over: that competition's alone. The twice-daily check: every
+    one whose final is not played (new rounds, moved kick-offs, a result long overdue), and a new season's from `NEW_LISTS`."""
+    if data["checked"] is None:
+        return list(COMPETITIONS)
+    if data["season"] != european_season(now):
+        return list(COMPETITIONS) if check and now >= datetime(european_season(now), *NEW_LISTS, tzinfo=timezone.utc) else []
+    if check:
+        over = {comp for comp, state in _states(data).items() if any(tie["played"] for tie in state["ties"]["final"])}
+        return [comp for comp in COMPETITIONS if comp not in over]
+    waiting = [(m["comp"], _kickoff(m)) for m in data["matches"] if m["home_goals"] is None and m.get("utc")]
+    waiting += [(comp, _kickoff({"utc": m[0]})) for comp, rows in data.get("all", {}).items() for m in rows if m[3] is None]
+    due = {comp for comp, at in waiting if RESULT_AFTER <= now - at < RESULT_UNTIL}
+    return [comp for comp in COMPETITIONS if comp in due]
 
 
 def club_ids(pitch_matches: Iterable[dict[str, Any]], matches: Iterable[Match]) -> dict[str, str]:
@@ -118,15 +149,16 @@ def every_match(raw: list[dict[str, Any]]) -> tuple[list[list[Any]], dict[str, s
 def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | None = None, fixture_check: bool = False,
                   clubs: dict[str, str] | None = None, crests: Path | None = None,
                   fetch: Callable[[str, str], list[dict[str, Any]]] | None = None) -> int:
-    """Read the three match lists when a result is due or at the twice-daily check (new rounds and moved
-    kick-offs), else ask nothing. A competition that fails, or lists none of our clubs, keeps what is stored.
+    """Read the match lists that are due (`lists_due`), else ask nothing. A competition that is not asked about, fails, or lists none
+    of our clubs keeps what is stored.
     Returns the number of matches that are new or changed; never raises on an API error."""
     if not key and fetch is None:
         return 0
     now = now or datetime.now(timezone.utc)
     data = load_europe(path)
     known = {**data["clubs"], **(clubs or {})}
-    if not known or not (fixture_check or result_due(data, now) or data["checked"] is None):
+    asked = lists_due(data, now, fixture_check)
+    if not known or not asked:
         return 0
     year = european_season(now)
     label = f"{year}/{year + 1}"
@@ -136,6 +168,9 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
     names = dict(data.get("names", {}))
     fresh = []
     for comp, league in COMPETITIONS.items():
+        if comp not in asked:
+            fresh += [m for m in stored if m["comp"] == comp]
+            continue
         try:
             raw = get(league, label)
             rows = parse_matches(raw, comp, known)
@@ -149,7 +184,7 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
             print(f"Europe: {comp} skipped: {exc}")
             rows = []
         fresh += rows or [m for m in stored if m["comp"] == comp]
-    if not fresh and data["season"] != year:
+    if not every and not fresh and data["season"] != year:
         return 0                                    # the new season's lists are not out: last season stays
     fresh.sort(key=lambda m: (m["utc"], m["home"]))
     before = {json.dumps(m, sort_keys=True) for m in data["matches"]}
@@ -160,11 +195,56 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
         return 0                                    # nothing to write: a commit for the time alone would deploy the site
     data = {"season": year, "checked": now.strftime("%Y-%m-%dT%H:%MZ"), "clubs": known, "matches": fresh,
             "all": every, "names": {c: names[c] for c in sorted(names) if any(c in m[1:3] for rows in every.values() for m in rows)},
-            **({k: data[k] for k in ("draw", "champion") if k in data} if data["season"] == year else {})}
+            **({k: data[k] for k in ("draw", "champion", "shootouts") if k in data} if data["season"] == year else {})}
+    _write(data, path)
+    return changed
+
+
+def _write(data: dict[str, Any], path: Path) -> None:
     temp = path.with_suffix(".tmp")
     temp.write_text(_text(data), encoding="utf-8", newline="\n")
     os.replace(temp, path)
-    return changed
+
+
+def fetch_fotmob(comp: str, season: str) -> list[dict[str, Any]]:
+    """One competition's matches as fotmob lists them, with the club each shoot-out knocked out."""
+    url = f"https://www.fotmob.com/leagues/{FOTMOB_LEAGUES[comp]}/matches/x?season={season}"
+    props = fotmob._page_props(fotmob._download(url), url)
+    fotmob._assert_season(props, season, url)
+    return (props.get("fixtures") or {}).get("allMatches") or []
+
+
+def update_shootouts(path: Path = EUROPE_PATH, *, now: datetime, fixture_check: bool = False,
+                     fetch: Callable[[str, str], list[dict[str, Any]]] = fetch_fotmob) -> int:
+    """Who went on in a tie that ended level, until the next round's list says it: one fotmob page for a competition with such a tie
+    from the last hours, or at the twice-daily check for `SHOOTOUT_UNTIL`. Else asks nothing. The clubs are found by name, which the
+    two write alike. Returns the ties settled; never raises on a failed page."""
+    data, found = load_europe(path), {}
+    for comp, state in _states(data).items():
+        level = [tie for stage, ties in state["ties"].items() for tie in ties if tie["played"] and tie["winner"] is None and tie["legs"][-1].get("id")
+                 and (len(tie["legs"]) == 2 or stage == "final")                    # else the second leg is not listed yet
+                 and now - _kickoff(tie["legs"][-1]) < (SHOOTOUT_UNTIL if fixture_check else SHOOTOUT_AT_ONCE)]
+        if not level:
+            continue
+        try:
+            out = {}                                                   # the two clubs' names -> the one knocked out
+            for m in fetch(comp, f"{data['season']}/{data['season'] + 1}"):
+                sides = {str(m[side]["id"]): m[side]["name"] for side in ("home", "away")}
+                if gone := sides.get(str(m.get("eliminatedTeamId"))):
+                    out[frozenset(sides.values())] = gone
+        except (FetchError, KeyError, TypeError) as exc:
+            print(f"Europe: {comp} shoot-outs skipped: {exc}")
+            if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
+                break
+            continue
+        for tie in level:
+            called = {data["names"][club][0]: club for club in tie["clubs"]}
+            gone = out.get(frozenset(called))
+            if gone in called:
+                found[tie["legs"][-1]["id"]] = next(club for name, club in called.items() if name != gone)
+    if found:
+        _write(data | {"shootouts": (data.get("shootouts") or {}) | found}, path)
+    return len(found)
 
 
 def _text(data: dict[str, Any]) -> str:
@@ -181,9 +261,7 @@ def standings(data: dict[str, Any]) -> list[dict[str, Any]]:
     waits for (``now``): the league phase, a draw, a tie (``stage``), or nothing more ("out", "won"); ``meets``: the two clubs
     the play-off's draw can give it."""
     out = []
-    for comp, listed in data.get("all", {}).items():
-        matches = [dict(zip(("utc", "home", "away", "hg", "ag"), row)) for row in listed]
-        state = sim.bracket(comp, matches, (data.get("champion") or {}).get(comp))
+    for comp, state in _states(data).items():
         points = [r["points"] for r in state["table"]]
         for r in state["table"]:
             if r["club"] not in data["clubs"]:

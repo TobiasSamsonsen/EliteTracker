@@ -6,7 +6,7 @@ minutes after kick-off (`PROBES`). The other clubs' results wait for the next pa
 
 ``{"season": 2026, "checked": ..., "clubs": [our clubs' ids], "names": {fotmob id: [name, crest]}, "matches": {"cl": [[utc, home, away,
 home goals, away goals, match id, round, end, out], ...], "el": ..., "ecl": ...}}``: the ids are fotmob's, which our clubs have
-on the site too; ``crest`` its file's name in `CREST_DIR` (`research europe-crests` fetches those missing); ``round`` q1, q2, q3 or qpo (the play-offs); the goals count extra time; ``end`` "aet" or "pen", else null;
+on the site too; ``crest`` its file's name in `CREST_DIR` (`fetch_crests` gets those missing); ``round`` q1, q2, q3 or qpo (the play-offs); the goals count extra time; ``end`` "aet" or "pen", else null;
 ``out`` the club a shoot-out knocked out, else null.
 """
 
@@ -35,6 +35,7 @@ ORDER = tuple(ROUNDS.values())
 FALLS = {"cl": "el", "el": "ecl"}            # where a club knocked out goes on; out of the Conference League's it is out
 _ENDS = {"AET": "aet", "Pen": "pen"}
 PROBES = (115, 135, 165, *range(225, 721, 60))   # minutes after kick-off a page is asked for, for a result of ours
+CRESTS_PER_RUN = 15                              # a minute and a half; a summer's 81 to 130 new clubs take about four days
 PROBE_ROOM = 10                                  # and for how long each of them is due
 CREST_URL = "https://images.fotmob.com/image_resources/logo/teamlogo/{}.png"
 
@@ -121,6 +122,10 @@ def finished(data: dict[str, Any]) -> bool:
     return bool(listed) and all(t["winner"] is not None for t in listed) and {t["comp"] for t in listed if t["round"] == ORDER[-1]} == set(LEAGUES)
 
 
+def in_season(now: datetime) -> bool:
+    return now.month in (7, 8) or (now.month == 9 and now.day <= 15)
+
+
 def _ours_open(data: dict[str, Any]) -> list[tuple[str, datetime]]:
     return [(comp, _at(r[0])) for comp, rows in data["matches"].items() for r in rows if r[3] is None and set(r[1:3]) & set(data["clubs"])]
 
@@ -143,7 +148,7 @@ def update_qualifying(path: Path = QUALIFYING_PATH, *, ours: Iterable[str] = (),
     (the two write the names alike). Returns the number of matches that are new or changed; never
     raises on a failed page."""
     now = now or datetime.now(timezone.utc)
-    if not (now.month in (7, 8) or (now.month == 9 and now.day <= 15)):
+    if not in_season(now):
         return 0
     year, data = european_season(now), load_qualifying(path)
     new = data["season"] != year
@@ -205,3 +210,20 @@ def save_crest(club: str, path: Path, fetch: Callable[[str], bytes] = _image) ->
     image.thumbnail((150, 150))
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, "WEBP", quality=85, method=6)
+
+
+def fetch_crests(data: dict[str, Any], folder: Path = CREST_DIR, *, limit: int | None = CRESTS_PER_RUN,
+                 fetch: Callable[[str], bytes] = _image, wait: Callable[[], None] = lambda: time.sleep(random.uniform(4, 8))) -> int:
+    """The crests missing, one image at a time, `limit` at most. A refusal (403, 429) ends the round; never raises on a failed image."""
+    written = 0
+    for index, (club, path) in enumerate(list(missing_crests(data, folder).items())[:limit]):
+        if index:
+            wait()
+        try:
+            save_crest(club, path, fetch)
+            written += 1
+        except (FetchError, OSError) as exc:                    # Pillow's error for what is no image is an OSError
+            print(f"Europe: no crest for {club}: {exc}", flush=True)
+            if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
+                break
+    return written

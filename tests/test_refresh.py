@@ -616,6 +616,14 @@ class TestSquadsComeLast:
         assert refresh._squads_only(root, 2026, now=self.NOON) == 0
         assert asked == [tmp_path / "squads.json"]
 
+    def test_the_qualifyings_crests_come_with_them_in_the_summers_check_hours(self, monkeypatch, tmp_path):
+        self._asked(monkeypatch)
+        root, asked = self._root(tmp_path, self.NOON + timedelta(days=9)), []
+        monkeypatch.setattr(refresh, "fetch_crests", lambda data: asked.append(1) or 0)
+        for month, hour in ((10, 6), (7, 12), (7, 6)):
+            refresh._squads_only(root, 2026, now=datetime(2026, month, 20, hour, 8, tzinfo=timezone.utc))
+        assert asked == [1]
+
     @pytest.mark.parametrize("since_kickoff", [98, 110])      # full time is near; a result is being waited for
     def test_left_for_later_around_full_time(self, monkeypatch, tmp_path, since_kickoff):
         asked = self._asked(monkeypatch)
