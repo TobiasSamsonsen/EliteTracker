@@ -73,6 +73,7 @@ def stubbed(monkeypatch, tmp_path):
     monkeypatch.setattr(build_site, "Pool", _SyncPool)
     monkeypatch.setattr(build_site, "available_seasons", lambda root: [2024, 2025, 2026])
     monkeypatch.setattr(build_site, "current_season", lambda root: 2026)
+    monkeypatch.setattr("elitetracker.pipeline.current_season", lambda root, **kw: 2026)     # the squads' file asks there
 
     return written
 
