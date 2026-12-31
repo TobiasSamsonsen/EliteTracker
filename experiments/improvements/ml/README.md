@@ -44,3 +44,6 @@ Clubs' own answers, load and weather on four models (`gaps.md`; results in `PROJ
 - `fetch_norway_weather.py`, one folder up, P: the weather at every Norwegian match. `export_unified.py FOLDER` P: the unified rating before every match in Europe, and who started.
 - `gaps.py` M: `build`, `scramble`, `differ N|U|L|R [league] [null]`, `learn N|U|L|R|S dev|final [SET LEARNER] [null]` (S: the unified rating with each league put right).
 - `unified_lineups.py extra` M, `rate FOLDER` P, `score` M: the rating told who played.
+
+Time since a player came back from a long absence (`back.md`; results in `PROJECT_STATUS.md`, "Time since injury when on the pitch"). `back.py`: `squads FOLDER` P, `build` M, `scramble` M, `check` P, `player [null]` M, `side [FIRST LAST]` M,
+`odds N|U|L|R|S dev|final [null]` M.

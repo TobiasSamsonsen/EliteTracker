@@ -11,7 +11,7 @@ missed, and on every model: Norway's, UEFA's competitions, the other leagues, an
    with European matches in; the share of the eleven on its third start in eight days; the share without a start in three weeks.
 4. **Conditions that meet a style:** rain and wind with passing or long-ball sides, load with pressing, with the plastic pitch, with the favourite. What weather a visitor is used to.
 
-Not testable, no data: age (PitchAPI has no birth dates), injuries, call-ups, players' travel with national teams, training, the state of the pitch.
+Not testable, no data: age (PitchAPI has no birth dates), injuries (wrong: line-ups with benches show them, `back.md`), call-ups, players' travel with national teams, training, the state of the pitch.
 
 ## Models (each on its own misses, walk-forward)
 

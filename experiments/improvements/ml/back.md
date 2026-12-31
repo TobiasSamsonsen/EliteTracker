@@ -29,3 +29,8 @@ Lowest log loss on 2020-2024: **N** time since return, ridge (-0.0001, t -0.2); 
 -0.0006 to +0.0004, none past t 1.7: about 0 is expected.
 Question 2's two stages that stand out of 16 must show again on 2025-2026 to count: UEFA, a starter on his first start back, -0.19 goals (t -2.7); Norway, seventh to eleventh start, +0.16 (t +3.2), which nobody would have guessed.
 Thought of after question 1: the first start back is 7 minutes shorter, and a short match alone lowers fotmob's rating, so the rating is also read with the minutes held equal.
+
+## Results
+
+In `PROJECT_STATUS.md`, "Time since injury when on the pitch". In short: on his first start back a player gets 7 minutes less (t -9.7) and for those he plays is about as good as before; nothing is added to the load metric on any model; UEFA's sides look weaker with a man on
+his first start back (-0.19, then -0.10 goals), not certain.

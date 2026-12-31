@@ -6641,6 +6641,41 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
 
+## Time since injury when on the pitch (2026-12-31) - research, nothing published
+
+**Question.** The owner: "Time since injury when on pitch?" The section below called injuries untestable, wrongly: line-ups with benches show them. Protocol, committed before any score, and the choices before 2025-2026: `experiments/improvements/ml/back.md`; code `back.py`.
+
+**A comeback:** a regular in neither the eleven nor on the bench for 3 club matches or more and 21 days or more, then in the same club's squad again. 11,834 of them in 34,534 matches since 2021, 368 with a start in Eliteserien. It fits: of 15
+regulars fotmob reported hurt on 12 December 2026, 12 were out by this definition; of 207 not reported, 8. Checks: noise in later line-ups changed nothing before them, a planted leak was caught, made-up results gave no gain.
+
+**1. The player himself** (Eliteserien 2021-2026, 31,636 starts, against his own other starts in the same kind of match):
+
+| start since coming back | minutes | fotmob rating | the same, minutes held equal | VAEP per 90 |
+|---|---|---|---|---|
+| first | **-7.0 (t -9.7)** | -0.155 (t -4.6) | -0.055 (t -1.6) | -0.022 (t -0.9) |
+| second and third | -1.3 (-2.5) | -0.047 (-1.7) | -0.026 (-1.0) | -0.013 (-0.7) |
+| fourth to sixth | -0.8 (-1.7) | -0.044 (-1.7) | -0.033 (-1.3) | -0.025 (-1.3) |
+| seventh to eleventh | -1.1 (-2.2) | -0.032 (-1.3) | -0.019 (-0.8) | -0.002 (-0.1) |
+
+He is taken off earlier on his first start; most of the lower rating is that (this reading was thought of afterwards). For the minutes he plays he is about as good as before. A long absence (8 matches or more) is no worse than a short one.
+
+**2. The side**, goals per starter on his first start back, with the load metric and the regulars still out beside it: other leagues +0.01 (2020-2024) and -0.03 (2025-2026, t -1.5); unified rating -0.01 and -0.05 (t -2.2); UEFA -0.19 (t -2.7) and -0.10 (t -1.5), the same
+way but too few matches (1,255 and 770) to be sure; Norway +0.06 and +0.11 (t +1.1). Later starts: nothing that held (Norway's seventh to eleventh, +0.16 with t +3.2, was -0.07 on 2025-2026).
+
+**3. The odds**, the choice of 2020-2024 scored once on 2025-2026:
+
+| | choice (ridge) | 2020-2024 | 2025-2026 | what it adds to the load metric there |
+|---|---|---|---|---|
+| Norway, leak-free (960) | time since return | -0.0001 (t -0.2) | -0.0002 (t -0.2); v9.1 -0.0003 (t -0.3) | |
+| UEFA (1,713) | time since return | -0.0004 (t -1.0) | -0.0005 [-0.0022, +0.0013] (t -0.5) | |
+| other leagues (17,674) | load and return | -0.0003 (t -2.3) | -0.0004 (t -1.4) | +0.0001 (t +0.7) |
+| unified rating (20,347) | load and return | -0.0009 (t -4.9) | -0.0014 (t -3.6) | +0.0000 (t +0.2) |
+| the same, leagues put right | load and return | -0.0008 (t -4.5) | -0.0012 (t -3.2) | +0.0000 (t +0.2) |
+
+**Limits.** An absence is not a diagnosis: suspensions, quarrels and national-team tournaments are in it, and a first match back in a domestic cup is not seen. A Norwegian side has a starter on his first start back in few matches, so a small effect could hide.
+
+**Verdict.** Not for v9.1: the load metric already holds what there is to know. Worth another look for UEFA's competitions when more seasons have line-ups.
+
 ## Clubs' own answers, a load metric and the weather, on four models (2026-12-31) - research, nothing published
 
 **Question.** The owner: are there features left out, such as clubs that are better in the rain or cope better with load, and a load metric; on the Norwegian model, UEFA's, the other leagues' and the unified
@@ -6648,7 +6683,7 @@ rating (`europe_state.py`, every club in Europe on one scale). Protocol, with ea
 
 **What was missing.** In the 2,436 + 858 + 1,277 features of the two sections above a condition meant the same for every club; Norway had no weather; load was matches and minutes in the last days. New: the weather at all 5,760
 Norwegian matches (`fetch_norway_weather.py`); for the club and for its eleven, starts lately (half-life 5 days) and what they are used to (28 days), UEFA's matches in; a slope of its own for every club in up to 43 conditions;
-conditions that meet a style. Not testable, no data: age, injuries, call-ups.
+conditions that meet a style. Not testable, no data: age, call-ups (injuries can be read off the line-ups: the section above).
 Checks: noise from a day on moved 0 values up to it (two leaks were found this way and mended before any score), a planted leak was caught, and 40 sets of made-up results gave a mean t2 of 0.8 to 1.2 on all four models (chance 1).
 
 **1. Odds.** Lowest log loss on 2020-2024 of load, weather, clubs' own answers and everything new, with a ridge and LightGBM; that one scored once on 2025-2026.
