@@ -100,6 +100,10 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "europe-cl.json",
         "europe-el.json",
         "europe-ecl.json",
+        "match-extras-2024.json",  # every season's, from data/: no archive carries them
+        "match-extras-2025.json",
+        "lineups-2025.json",
+        "players-2025.json",
         "match-extras-2026.json",
         "lineups-2026.json",
         "players-2026.json",
@@ -109,7 +113,7 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "luck-shots.json",
         "calibration.json",
     ]
-    # No past-season files are written.
+    # No past-season views are written.
     assert not any(name.startswith(("report-2024", "report-2025")) for name in stubbed)
 
 

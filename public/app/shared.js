@@ -719,6 +719,9 @@ function rowIn(before, row) {
 }
 
 /* Show a view of the division a link or card sits under. */
+/* The season the review tells, whatever season is on show; REVIEW_SEASON in pages.py. */
+const REVIEW_SEASON = 2026;
+
 function showDivision(slug) {
   if (state.league === slug) return;
   state.league = slug;

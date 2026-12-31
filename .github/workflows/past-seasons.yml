@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       past: ${{ steps.list.outputs.past }}
+      current: ${{ steps.list.outputs.current }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -27,6 +28,7 @@ jobs:
       - id: list
         run: |
           echo "past=$(python -c 'import json; from elitetracker.pipeline import available_seasons, current_season; print(json.dumps([s for s in available_seasons() if s != current_season()]))')" >> "$GITHUB_OUTPUT"
+          echo "current=$(python -c 'from elitetracker.pipeline import current_season; print(current_season())')" >> "$GITHUB_OUTPUT"
 
   build:
     needs: seasons
@@ -59,7 +61,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: build
+    needs: [seasons, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -83,8 +85,10 @@ jobs:
           if gh release view past-seasons > /dev/null 2>&1; then
             gh release upload past-seasons past-seasons.tar.gz --clobber
           else
-            gh release create past-seasons past-seasons.tar.gz --title past-seasons --notes "Prebuilt past-season reports"
+            gh release create past-seasons past-seasons.tar.gz --title past-seasons --notes ""
           fi
+          # refresh.yml reads this to see that the archive holds every season before the current one.
+          gh release edit past-seasons --notes "Prebuilt past-season reports. Built for season ${{ needs.seasons.outputs.current }}."
       - name: Redeploy with the new asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

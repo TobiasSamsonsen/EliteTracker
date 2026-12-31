@@ -550,9 +550,9 @@ def build_site(
         running = pool.imap_unordered(_build_payload, [(name, str(root), str(out_dir)) for name in tasks])
 
         # Per-season PitchAPI lazy payloads (Eliteserien 2025+): match extras + play styles,
-        # lineups, and player impact leaderboards.
-        target_seasons = seasons if only_season is not None else available_seasons(root)
-        for season in target_seasons:
+        # lineups, and player impact leaderboards. Every season's, whichever is built: they come from data/, not from
+        # the archives, and the last season's review reads them. Two seconds for all.
+        for season in available_seasons(root):
             for prefix, builder in (
                 ("match-extras", match_extras_payload),
                 ("lineups", lineups_payload),

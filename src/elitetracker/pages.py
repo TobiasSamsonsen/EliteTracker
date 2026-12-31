@@ -53,6 +53,7 @@ from elitetracker.share_cards import ShareCards
 from elitetracker.static_html import LEAGUE_NAMES, SHORT_NAMES, club_slug, day, short_name  # noqa: F401 - SHORT_NAMES for the tests
 
 SITE = "https://elitetracker.no"
+REVIEW_SEASON = 2026   # the season the review tool tells, whatever season is on show; REVIEW_SEASON in shared.js
 VENUES_PATH = CROWDS_PATH.parent.parent / "venues.json"
 
 # Explore item -> (path slug, i18n id): the Norwegian title and description come
@@ -322,7 +323,9 @@ def _club_items(row: dict[str, Any], body: dict[str, Any], league_name: str) -> 
     team = short_name(row["team"])
     elo = _number(row["rating"])
     items: list[str] = []
-    if row.get("points") is not None and row.get("played") is not None:
+    if row.get("played") == 0:   # no place before the first match: the table's order is the alphabet's
+        items.append(f"{league_name} {season}: ingen kamper spilt ennå, Elo {elo}")
+    elif row.get("points") is not None and row.get("played") is not None:
         gd = row.get("goal_difference")
         gd_str = f", målforskjell {'+' if gd > 0 else ''}{gd}" if gd is not None else ""
         items.append(f"{row['position']}. plass i {league_name} {season}: {row['points']} poeng ({row['played']} kamper{gd_str}), Elo {elo}")
@@ -785,6 +788,9 @@ def front_page(page: str, data_dir: Path) -> str:
     """index.html with its own HTML and, once the season is over, a description that says how it went."""
     page = with_block(page, front_block(data_dir))
     body = json.loads((data_dir / "report.json").read_text(encoding="utf-8"))["eliteserien"]
+    # The committed page names a season in its title and descriptions: this one's year, whichever it was written in.
+    head, end, rest = page.partition("</head>")
+    page = re.sub(r"((?:Eliteserien|OBOS-ligaen) )20\d\d", rf"\g<1>{body['league']['season']}", head) + end + rest
     if not _over(body):
         return page
     text = f"{_podium(body)} Se tabellen, rating for hver klubb og odds for neste runde."
@@ -831,7 +837,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         pending.append((path, page))
 
     home = ("/", "EliteTracker")
-    moves = _moves(report, following)
+    moves, moved = _moves(report, following), _moves(earlier, report) if earlier else None
     league_groups: list[dict[str, Any]] = []
     for slug, body in report.items():
         league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
@@ -848,6 +854,8 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             lead = description
             if moves and slug == "obosligaen":
                 description, lead = moves
+            elif moved and slug == "obosligaen" and not any(row.get("played") for row in body["table"]):
+                lead = f"{description} {moved[1]}"   # until the first match: how the last season went
             put(league_path, card=_league_card(body, league_name), title=title, description=description,
                 route={"league": slug}, block=sh.league_block(body, f"{league_name} {season}", lead, after),
                 jsonld=[breadcrumbs([home, (league_path, league_name)])])
@@ -881,7 +889,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         description = norwegian_copy(i18n_source, f"explore.{item}.desc")
         tool_links.append((f"/utforsk/{slug}/", name, f"explore.{item}.title"))
         try:  # a tool's own search title, as app.js shows it
-            tool_title = norwegian_copy(i18n_source, f"explore.{item}.seo").replace("{season}", str(season))
+            tool_title = norwegian_copy(i18n_source, f"explore.{item}.seo").replace("{season}", str(REVIEW_SEASON if item == "review" else season))
         except KeyError:
             tool_title = f"{name} — {first_name} {season} — EliteTracker"
         lines = _referee_items(data_dir, first) if item == "referees" else _playoff_items(first) if item == "playoff" else []

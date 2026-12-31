@@ -4,7 +4,8 @@ The tools draw everything in the browser, so their pages used to hold a heading 
 gets the figures its tool is about, read from the files the tool reads, so the two agree. The luck,
 the best matches and the chances through the season come from files built beside the route pages:
 `add_tool_figures` is the build's last step, over pages `pages.build_pages` has written. (The
-referees and the play-off have theirs from pages.py.)
+referees and the play-off have theirs from pages.py.) Before a season's first match, the tools built on
+played matches show the last season's, with its year on them.
 """
 
 from __future__ import annotations
@@ -110,6 +111,7 @@ def whatif(body: dict[str, Any]) -> str:
     tiles = []
     for place, no, en in edges:
         over, under = rows.get(place), rows.get((place or 0) + 1)
+        no, en = f"{no} {body['league']['season']}", f"{en} {body['league']['season']}"
         if over and under:
             gap = over["points"] - under["points"]
             note = sh.bi(f"{gap} poeng skiller", f"{gap} {'point' if gap == 1 else 'points'} between them") if gap else sh.bi("likt på poeng", "level on points")
@@ -147,8 +149,9 @@ def races(body: dict[str, Any], timeline: dict[str, Any] | None) -> str:
     at = _checkpoints(body, timeline)
     _, _, down = _bands(body)
     out = ""
-    for no, en, first, last in (("Sjansen for gull gjennom sesongen", "The chance of the title through the season", 1, 1),
-                                ("Sjansen for direkte nedrykk", "The chance of going straight down", down, len(body["table"]))):
+    year = body["league"]["season"]
+    for no, en, first, last in ((f"Sjansen for gull gjennom {year}-sesongen", f"The chance of the title through the {year} season", 1, 1),
+                                (f"Sjansen for direkte nedrykk i {year}", f"The chance of going straight down in {year}", down, len(body["table"]))):
         if not at or not first:
             continue
         chances = [(row["team"], [sum(clubs.get(str(row["team_id"]), [])[first - 1:last]) for _, clubs in at]) for row in body["table"]]
@@ -163,7 +166,8 @@ def mountain(body: dict[str, Any], timeline: dict[str, Any] | None) -> str:
     mean = lambda chances: f"{sum(place * p for place, p in enumerate(chances, 1)):.1f}"  # noqa: E731
     rows = [(_club(row["team"]), [mean(clubs[str(row["team_id"])]) if str(row["team_id"]) in clubs else "–" for _, clubs in at])
             for row in sorted(body["table"], key=lambda row: row["position"])]
-    return sh.card("Ventet sluttplass gjennom sesongen", "The expected finish through the season", _rows([("Lag", "Team"), *_date_heads(at)], rows, numbered=False)) if at else ""
+    year = body["league"]["season"]
+    return sh.card(f"Ventet sluttplass gjennom {year}-sesongen", f"The expected finish through the {year} season", _rows([("Lag", "Team"), *_date_heads(at)], rows, numbered=False)) if at else ""
 
 
 def luck(review: dict[str, Any] | None, slug: str) -> str:
@@ -171,7 +175,8 @@ def luck(review: dict[str, Any] | None, slug: str) -> str:
     rows = ((((review or {}).get("leagues") or {}).get(slug) or {}).get("luck") or {}).get("table", {}).get("rows") or []
     if not any(row["xpts"] for row in rows):
         return ""
-    return sh.card("Poeng mot det sjansene pleier å gi", "Points against what the chances usually give", _rows(
+    year = review["season"]
+    return sh.card(f"Poengene i {year} mot det sjansene pleier å gi", f"The points of {year} against what the chances usually give", _rows(
         [("Lag", "Team"), ("Poeng", "Points"), ("Ventet", "Expected"), ("Flaks", "Luck")],
         ((_club(row["team"]), [str(row["pts"]), f"{row['usual']:.1f}", f"<b>{_signed(row['diff'])}</b>"]) for row in rows)))
 
@@ -202,27 +207,29 @@ def review(body: dict[str, Any]) -> str:
     many = max(done, key=lambda m: m["home_goals"] + m["away_goals"])
     fact = lambda m: sh.match_fact(m, season, sh.day(m["date"]), sh.day_en(m["date"]))  # noqa: E731
     return sh.facts([
-        ("Mål", "Goals", f"{goals}<small>{sh.bi(f'{goals / len(done):.1f} per kamp', f'{goals / len(done):.1f} a match')}</small>"),
+        (f"Mål i {season}", f"Goals in {season}", f"{goals}<small>{sh.bi(f'{goals / len(done):.1f} per kamp', f'{goals / len(done):.1f} a match')}</small>"),
         ("Hjemme, uavgjort, borte", "Home, draw, away", f"{homes}–{draws}–{aways}"),
         ("Største seier", "Biggest win", fact(wide)), ("Flest mål i en kamp", "Most goals in a match", fact(many)),
-    ]) + sh.card("Tabell", "Table", sh.table(body))
+    ]) + sh.card(f"Tabell {season}", f"Table {season}", sh.table(body))
 
 
 def tool_figures(data_dir: Path) -> dict[str, str]:
     """Explore item -> its figures as HTML, for Eliteserien's current season."""
     body = _load(data_dir / "report.json")["eliteserien"]
     season = body["league"]["season"]
-    timeline = _load(data_dir / f"timeline-{season}.json")
+    told = body if _begun(body) else (_load(data_dir / f"report-{season - 1}.json") or {}).get("eliteserien") or body
+    year = told["league"]["season"]
+    timeline = _load(data_dir / f"timeline-{year}.json")
     return {
-        "mountain": mountain(body, timeline),
+        "mountain": mountain(told, timeline),
         "attack": attack(body),
-        "luck": luck(_load(data_dir / f"review-{season}.json"), "eliteserien"),
-        "races": races(body, timeline),
-        "whatif": whatif(body),
+        "luck": luck(_load(data_dir / f"review-{year}.json"), "eliteserien"),
+        "races": races(told, timeline),
+        "whatif": whatif(told),
         "runin": runin(body, (_load(data_dir / f"report-{season + 1}.json") or {}).get("eliteserien")),
         "points": points(body, _load(data_dir / "careers.json")),
-        "best": best(_load(data_dir / "exciting-matches.json"), season),
-        "review": review(body),
+        "best": best(_load(data_dir / "exciting-matches.json"), year),
+        "review": review(told),
     }
 
 

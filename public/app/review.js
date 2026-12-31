@@ -3,7 +3,6 @@
    All top-level identifiers are prefixed with review / REVIEW_ (plus renderReview
    and openSeasonReview) so classic-script checks never collide. */
 
-const REVIEW_SEASON = 2026;
 const REVIEW_CACHE = new Map();
 let reviewCleanup = null;
 let reviewThreePromise = null;
@@ -3359,6 +3358,9 @@ function renderReview(report, body) {
   reviewFetchSeason(activeSeason)
     .then((data) => {
       bundle = data;
+      // The club's division that season: it may have gone up or down since.
+      const own = Object.keys(bundle.leagues || {}).find((slug) => bundle.leagues[slug].clubs?.[activeTeamId]);
+      if (own) activeLeague = own;
       if (activeMode === 'club' && activeTeamId && leagueData()?.clubs?.[activeTeamId]) {
         startStory('club', activeTeamId);
       } else {

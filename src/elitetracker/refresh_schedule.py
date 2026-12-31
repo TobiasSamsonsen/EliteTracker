@@ -10,6 +10,7 @@ MAX_GAP ahead. Off-season and on days without matches that is about four runs a 
     +100               the run that polls about once a minute until the result is in (to +150)
     +5 h               the xG revision (the later one, +26 h, is picked up by the six-hourly runs)
     06:02, 18:02 UTC   every league's fixtures fetched whatever is due (refresh._fixture_check_due)
+    New Year, Oslo     the site moves on to the new season (pipeline.current_season; refresh.yml starts the deploy)
 
 A match PitchAPI marks postponed, abandoned or the like is neither polled nor booked for. Only Eliteserien is
 polled; OBOS-ligaen (fotmob alone) is asked about at +114, +117, +120 and +130, then hourly
@@ -36,7 +37,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable
 
 from elitetracker.normalize.matches import Match
-from elitetracker.pipeline import NORMALIZED_DIR, current_season, load_matches
+from elitetracker.pipeline import NORMALIZED_DIR, OSLO, current_season, load_matches
 from elitetracker.refresh import KICKOFF_GRACE, STALE_AFTER, STALE_CHECK_HOURS, _off_ids, _probe_minutes
 from elitetracker.sources.europe import EUROPE_PATH, PROBES as EUROPE_PROBES, load_europe, open_kickoffs
 from elitetracker.sources import europe_qualifying as quali
@@ -86,7 +87,7 @@ def next_run(matches: Iterable[Match], now: datetime, confirmed: Iterable[str] =
     European matches without a result, asked about at europe.PROBES minutes, then hourly."""
     confirmed, off = set(confirmed), set(off)
     earliest = now + MIN_GAP
-    wanted = [now + MAX_GAP, *_fixture_checks(now)]
+    wanted = [now + MAX_GAP, *_fixture_checks(now), datetime(now.astimezone(OSLO).year + 1, 1, 1, tzinfo=OSLO).astimezone(timezone.utc)]
     for kickoff in europe:
         wanted += [kickoff + timedelta(minutes=m) for m in EUROPE_PROBES]
         if timedelta(minutes=EUROPE_PROBES[-1]) <= now - kickoff < STALE_AFTER:

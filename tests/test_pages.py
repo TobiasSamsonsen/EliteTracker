@@ -523,7 +523,7 @@ def test_each_tools_page_gets_the_figures_its_tool_is_about(tmp_path):
         "report": {"eliteserien": body},
         "report-2027": {"eliteserien": {"league": {"season": 2027}, "fixtures": ahead}},
         "timeline-2026": {"dates": {"2026-03-01": {"eliteserien": even}, "2026-05-01": {"eliteserien": even}, "2026-08-01": {"eliteserien": end}}},
-        "review-2026": {"leagues": {"eliteserien": {"luck": {"table": {"rows": [{"team": "Viking", "pts": 9, "xpts": 7.0, "usual": 7.5, "diff": 1.5}]}}}}},
+        "review-2026": {"season": 2026, "leagues": {"eliteserien": {"luck": {"table": {"rows": [{"team": "Viking", "pts": 9, "xpts": 7.0, "usual": 7.5, "diff": 1.5}]}}}}},
         "careers": {"teams": [{"seasons": [{"season": year, "league": "eliteserien", "played": 6, "position": i, "points": 12 - 2 * i}]} for year in (2025, 2027) for i in range(1, 5 if year == 2025 else 4)]},
         "exciting-matches": {"leagues": ["eliteserien"], "teams": {"viking": "Viking", "start": "Start"}, "matches": [["old", "2015-05-01", 2015, 0, 1, "viking", "start", 4, 3], ["a", "2026-05-01", 2026, 0, 1, "viking", "start", 5, 0]]},
     }
@@ -561,3 +561,34 @@ def test_the_tools_say_what_is_left_while_the_season_runs_and_nothing_before_it(
     body["results"] = []
     days = {"dates": {"2026-03-01": {"eliteserien": [["viking", 1, 1500, [1.0, 0, 0, 0]]]}}}
     assert tool_figures.whatif(body) == tool_figures.review(body) == tool_figures.races(body, days) == tool_figures.mountain(body, days) == ""
+
+
+def test_a_new_season_says_its_own_year_and_keeps_the_last_ones_answers_until_it_starts(tmp_path):
+    old, _ = _tool_season(over=True)
+    new = json.loads(json.dumps(old))
+    new["league"] |= {"season": 2027, "matchdays": []}
+    new["model"]["matches_remaining"], new["results"] = 12, []
+    for row in new["table"]:
+        row["played"] = row["points"] = 0
+    data = tmp_path
+    (data / "report.json").write_text(json.dumps({"eliteserien": new}), encoding="utf-8")
+    (data / "report-2026.json").write_text(json.dumps({"eliteserien": old}), encoding="utf-8")
+    found = tool_figures.tool_figures(data)
+    assert "Tabell 2026" in found["review"] and "Gull 2026" in found["whatif"] and "Viking 5–0 Start" in found["review"]
+
+    head = TEMPLATE.replace("</head>", '<meta name="description" content="Hvem vinner Eliteserien 2026?">\n</head>') if 'name="description"' not in TEMPLATE else TEMPLATE
+    head = re.sub(r"<title>.*?</title>", "<title>Eliteserien 2026: odds</title>", head)
+    front = pages.front_page(head, data)
+    assert "<title>Eliteserien 2027: odds</title>" in front and "2026" not in front.partition("</head>")[0]
+
+
+def test_the_review_is_named_by_its_own_season():
+    shared = (ROOT / "public" / "app" / "shared.js").read_text(encoding="utf-8")
+    assert f"const REVIEW_SEASON = {pages.REVIEW_SEASON};" in shared
+
+
+def test_a_club_has_no_place_before_its_first_match():
+    row = {"team_id": "viking", "team": "Viking", "position": 15, "rating": 1839.2, "played": 0, "points": 0, "goal_difference": 0}
+    body = {"league": {"slug": "eliteserien", "season": 2027}, "model": {"matches_remaining": 240}}
+    assert pages._club_items(row, body, "Eliteserien")[0] == "Eliteserien 2027: ingen kamper spilt ennå, Elo 1839"
+    assert pages._club_items({**row, "played": 1, "points": 3}, body, "Eliteserien")[0].startswith("15. plass i Eliteserien 2027: 3 poeng")

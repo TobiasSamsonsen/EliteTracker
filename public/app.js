@@ -1218,7 +1218,7 @@ function render() {
     document.title = t('meta.team.title', { team: teamNameById(state.teamFocusId), season: meta.season });
   } else if (state.activeView === 'explore' && EXPLORE_ITEMS.includes(state.exploreItem)) {
     const seo = `explore.${state.exploreItem}.seo`;
-    document.title = t(seo) !== seo ? t(seo, meta)
+    document.title = t(seo) !== seo ? t(seo, state.exploreItem === 'review' ? { ...meta, season: REVIEW_SEASON } : meta)
       : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
   if (state.activeView === 'europe') document.title = (state.europeMatch && europeTitle) || t('meta.europe.title');
