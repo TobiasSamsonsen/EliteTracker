@@ -166,6 +166,15 @@ def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
 
 # ---------- the competitions --------------------------------------------------------------------------
 
+def rated_crests(data_dir: Path) -> dict[str, list[str]]:
+    """Each rated club from abroad -> [name, its crest's file]: the one held for Europe's matches, or its own by its fotmob id."""
+    held = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name)
+    listed = {name: crest_key(club) for club, (name, _) in load_europe(data_dir / EUROPE_PATH.name).get("names", {}).items()}
+    seen = quali.load_qualifying(data_dir / quali.QUALIFYING_PATH.name)["names"]
+    return {club: [name, seen[club][1] if club in seen else listed.get(name) or crest_key(f"fotmob/{club}")]
+            for club, (name, country, _) in held.get("clubs", {}).items() if country != "NOR"}
+
+
 def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]]) -> dict[str, Any] | None:
     """Every club in Europe and every league by one rating (``/data/europe-ratings.json``), from `europe_results`' strengths.
 
@@ -175,15 +184,14 @@ def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]]) -> dict[
     held = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name)
     if not held or not ours:
         return None
-    pitch, quali_names = load_europe(data_dir / EUROPE_PATH.name), quali.load_qualifying(data_dir / quali.QUALIFYING_PATH.name)["names"]
-    crests = {name: crest_key(club) for club, (name, _) in pitch.get("names", {}).items()}
+    crests = {club: key for club, (_, key) in rated_crests(data_dir).items()}
     names = {club: (name, country) for club, (name, country, _) in held["clubs"].items()} | {club: (name, "NOR") for club, (name, _) in ours.items()}
     rated = on_the_scale({club: s for club, (_, country, s) in held["clubs"].items() if country != "NOR" or club in ours}, {club: r for club, (_, r) in ours.items()})
     clubs = []
     for club, rating in sorted(rated.items(), key=lambda item: (-item[1], names[item[0]][0])):
         name, country = names[club]
-        crest = None if club in ours else (quali_names.get(club) or [None, crests.get(name)])[1]
-        clubs.append([name, country, round(rating), club if club in ours else None, crest if crest and (CREST_DIR / f"{crest}.webp").exists() else None])
+        crest = crests.get(club) if club not in ours else None
+        clubs.append([name, country, round(rating), club if club in ours else None, f"europe/{crest}" if crest and (CREST_DIR / f"{crest}.webp").exists() else None])
     leagues = []
     for country, league in held["countries"].items():
         at = [i for i, club in enumerate(clubs) if club[1] == country]

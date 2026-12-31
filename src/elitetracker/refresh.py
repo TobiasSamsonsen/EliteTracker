@@ -88,7 +88,8 @@ PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this l
 FOTMOB_ONLY = ("obosligaen",)
 
 
-SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes (`_squads_only`)
+SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one (`_squads_only`)
+RATED_CRESTS = 5                        # crests asked for at a time for clubs new on the rating page
 
 
 def _probe_minutes(stale_after: timedelta = STALE_AFTER) -> list[int]:
@@ -786,6 +787,11 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
         except Exception as exc:                        # noqa: BLE001 - a crest never fails the run
             print(f"::warning::Europe: crests skipped: {exc!r}")
     refresh_ratings(root, now)
+    if now.hour in STALE_CHECK_HOURS:
+        try:                                            # the crests of clubs new in Europe's top divisions
+            fetch_crests({"names": europe_view.rated_crests(root.parent), "clubs": []}, limit=RATED_CRESTS)
+        except Exception as exc:                        # noqa: BLE001 - as above
+            print(f"::warning::Europe: crests skipped: {exc!r}")
     return 0
 
 
