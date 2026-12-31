@@ -1137,7 +1137,8 @@ entertainment rating ("Match value: the European matches") are on.
   ends on 28 January 2027; the results count until then, the strengths stay.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
-- [ ] The owner's call: round five's model on the page ("European matches, round five": 0.015 log loss behind Norsk Tipping instead of 0.025, no odds in it).
+- [x] Round five's model on the page ("European matches: round five on the page").
+- [ ] The line-ups of the qualifying matches as a signal, once `fetch_europe_qualifying_lineups.py` has them all.
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6273,6 +6274,40 @@ Against the page: -0.0123 (t -4.7, n 5,002) on the seasons it was chosen on, -0.
   against them. Squad prices stop in June 2026. The eleven is known an hour before kick-off, so odds shown earlier lose the players and the usual starters. PitchAPI has no line-ups for qualifying,
   where the last two seasons gained nothing on the page.
 
+## European matches: round five on the page (2026-12-31)
+
+**Change.** `europe_strengths.py` makes `data/europe_strength.json` from round five's model, and `simulation/europe.py` takes its
+parts: a pace per club (its matches have more or fewer goals), the doubt about the clubs in each match's odds and not only in the
+forecast (`shock`), and the low scores and the draws moved to what the competitions have (`rho`, `draws`). A file without them
+gives plain Poissons over the shock. No odds are read. No `MODEL_VERSION`: a model of its own.
+
+**Left out:** the two line-up signals (usual starters, player ratings), not known days ahead, and the first leg's lead, which
+belongs to one tie. Competitions proper, log loss against Norsk Tipping (power) and against the old page:
+
+| | n | Norsk Tipping | the old page |
+|---|---|---|---|
+| 2022/23-2024/25, all of round five | 989 | +0.0127 (t 2.4) | -0.0206 (t -3.7) |
+| the same, what the page can have | 989 | +0.0162 (t 2.8) | -0.0171 (t -3.2) |
+| 2025/26-2026/27, all of round five | 833 | +0.0107 (t 1.9) | -0.0167 (t -2.6) |
+| the same, what the page can have | 833 | +0.0170 (t 2.5) | -0.0104 (t -1.7) |
+
+So the line-ups are worth 0.006 on the last two seasons, and the page is 0.017 behind Norsk Tipping where it was 0.027.
+
+**The goals.** Fitted to results alone the model said 2.2 goals a match (2018-2024) where 2.9 were scored: results hardly say how
+many goals there are, and the page shows them. The level and the pace are now fitted to the goals, the rest to the results, in
+turn. The odds do not move: competitions proper -0.0003 (t -0.9) on 2019/20-2024/25 and -0.0000 (t -0.1) on the last two seasons;
+with qualifying -0.0006 (t -1.6) and +0.0007 (t +1.9). Said against scored: 2.78 / 2.89 in 2025/26, 2.93 / 3.24 in 2026/27.
+
+**This season's played matches, as they stood, old -> new:** Champions League 0.9072 -> 0.8625, Europa League 0.9692 -> 0.9503,
+Conference League 0.8665 -> 0.8637 (108 each).
+
+**The forecast's spread** (`shock`) follows from the model's own doubt, not from a fit to places. Checked on the league phases of
+2024/25 and 2025/26 played out from 5 January (288 chances of the top 24 and the top 8): log loss 0.2316, against 0.2377 without it and
+0.2267 with 1.4 times as much. Kept at 1. (Run before the goals were refitted.)
+
+**What moved:** Viking's top 24 57.6 -> 47.4 %, Bodø/Glimt's 44.0 -> 38.1 %, Brann's last 16 39.9 -> 36.1 %, Lillestrøm's top 24 0.4 -> 0.3 %.
+Bodø/Glimt - Atlético Madrid 45.7 / 24.9 / 29.3 -> 39.2 / 26.5 / 34.3 %. The entertainment ratings stay close to what they were
+(correlation 0.90, 0.84 and 0.95 in the three competitions).
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

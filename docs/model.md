@@ -75,9 +75,11 @@ projection as it stood on earlier dates for the history charts.
 ## The European league phases
 
 A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the Norwegian ratings do not
-read it, and `MODEL_VERSION` does not count it. A club's strength comes from its league's UEFA coefficient, how far it
-stands over that league, and its own European results; Norwegian clubs on artificial turf get something at home. The rest
-of the league phase is played 20,000 times by two Poissons on the gap. The site shows the chance of each place, the match
+read it, and `MODEL_VERSION` does not count it. A club's strength comes from its league's level in Europe, how far it
+stands over that league (results and expected goals), its own European results and its squad's market value; Norwegian clubs on
+artificial turf get something at home. It is fitted to results and goals, never to odds
+(`experiments/improvements/europe_strengths.py`). The rest of the league phase is played 20,000 times by two Poissons on the
+gap; the match odds also count how well the clubs are known and move the low scores and the draws. The site shows the chance of each place, the match
 odds, the forecast of the knockouts and the entertainment ratings; the tests are in `PROJECT_STATUS.md`.
 
 ## Changing the model

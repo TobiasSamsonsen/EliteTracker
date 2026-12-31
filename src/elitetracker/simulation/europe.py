@@ -113,27 +113,45 @@ def _tie(legs: list[dict[str, Any]]) -> dict[str, Any]:
 
 # ---------- odds ---------------------------------------------------------------------------------------
 
-def rates(gap, home, model: dict[str, float]):
-    """Expected goals of the two sides from the strength gap; `home` 1, or 0 on neutral ground."""
+def rates(gap, home, model: dict[str, float], open_play=0.0):
+    """Expected goals of the two sides from the strength gap; `home` 1, or 0 on neutral ground. `open_play`: how much more than
+    usual is scored in the two clubs' matches (log goals)."""
     tilt = model["slope"] * np.asarray(gap, float) + model["home"] / 2 * home
-    return np.exp(model["goals"] + tilt), np.exp(model["goals"] - tilt)
+    return np.exp(model["goals"] + open_play + tilt), np.exp(model["goals"] + open_play - tilt)
 
 
-def match_odds(gap: float, home: float, model: dict[str, float]) -> list[float]:
+def match_odds(gap: float, home: float, model: dict[str, float], open_play: float = 0.0) -> list[float]:
     """Home win, draw, away win."""
-    return score_odds(*rates(gap, home, model))
+    return score_odds(*rates(gap, home, model, open_play), model)
 
 
-def score_odds(a: float, b: float) -> list[float]:
-    """Home win, draw, away win from the two sides' expected goals."""
+# Five points and weights that stand for a normal spread (Gauss-Hermite).
+_POINTS, _SHARES = np.polynomial.hermite_e.hermegauss(5)
+_SHARES = _SHARES / _SHARES.sum()
+
+
+def score_odds(a: float, b: float, model: dict[str, float] | None = None) -> list[float]:
+    """Home win, draw, away win from the two sides' expected goals: over how well the two clubs are known (`shock`), with the low
+    scores (`rho`) and the draws (`draws`) moved from what two Poissons give to what the competitions have."""
+    model = model or {}
     k = np.arange(GOALS + 1)
     fact = np.array([math.factorial(i) for i in k], float)
-    grid = np.outer(np.exp(-a) * a ** k / fact, np.exp(-b) * b ** k / fact)
-    grid /= grid.sum()
-    return [float(np.tril(grid, -1).sum()), float(np.trace(grid)), float(np.triu(grid, 1).sum())]
+    out, rho = np.zeros(3), model.get("rho", 0.0)
+    for point, share in zip(_POINTS, _SHARES):
+        turn = math.exp(model.get("slope", 0.0) * math.sqrt(2) * model.get("shock", 0.0) * point)
+        x, y = a * turn, b / turn
+        grid = np.outer(np.exp(-x) * x ** k / fact, np.exp(-y) * y ** k / fact)
+        grid[:2, :2] *= [[1 - x * y * rho, 1 + x * rho], [1 + y * rho, 1 - rho]]
+        out += share * np.array([np.tril(grid, -1).sum(), np.trace(grid), np.triu(grid, 1).sum()]) / grid.sum()
+    out[1] *= math.exp(model.get("draws", 0.0))
+    return [float(v) for v in out / out.sum()]
 
 
-def _league(state: dict[str, Any], s: np.ndarray, ground: np.ndarray, model: dict[str, float], rng: np.random.Generator):
+def _per_club(names: list[str], known: dict[str, float] | None) -> np.ndarray:
+    return np.array([(known or {}).get(c, 0.0) for c in names])
+
+
+def _league(state: dict[str, Any], s: np.ndarray, ground: np.ndarray, model: dict[str, float], rng: np.random.Generator, pace: np.ndarray):
     """The rest of the league phase in every run: each club's place, the clubs in order, their points, and per match still to be
     played (its place in the list) who won it, 1 the home side."""
     names = [r["club"] for r in state["table"]]
@@ -143,7 +161,7 @@ def _league(state: dict[str, Any], s: np.ndarray, ground: np.ndarray, model: dic
     for i, m in enumerate(state["league"]):
         h, a = at[m["home"]], at[m["away"]]
         if m["hg"] is None:
-            la, lb = rates(s[:, h] - s[:, a] + ground[h], 1, model)
+            la, lb = rates(s[:, h] - s[:, a] + ground[h], 1, model, pace[h] + pace[a])
             x, y = rng.poisson(la), rng.poisson(lb)
             won_by[i] = np.sign(x - y)
         else:
@@ -165,13 +183,13 @@ def _league(state: dict[str, Any], s: np.ndarray, ground: np.ndarray, model: dic
 
 
 def league_stakes(state: dict[str, Any], strength: dict[str, float], model: dict[str, float], *, edge: dict[str, float] | None = None,
-                  runs: int = RUNS, seed: int = 7) -> dict[int, list[dict[int, list[float]]]]:
+                  pace: dict[str, float] | None = None, runs: int = RUNS, seed: int = 7) -> dict[int, list[dict[int, list[float]]]]:
     """Per league match still to be played (its place in the list), for its home side and its away side: line (24, 8) -> the
     chance of finishing above it now, after a home win, after a draw and after an away win."""
     rng = np.random.default_rng(seed)
     names = [r["club"] for r in state["table"]]
     s = np.array([strength[c] for c in names]) + rng.normal(0, model.get("shock", 0.0), (runs, len(names)))
-    place, _, _, won_by = _league(state, s, np.array([(edge or {}).get(c, 0.0) for c in names]), model, rng)
+    place, _, _, won_by = _league(state, s, _per_club(names, edge), model, rng, _per_club(names, pace))
     out = {}
     for i, sign in won_by.items():
         out[i] = []
@@ -184,17 +202,19 @@ def league_stakes(state: dict[str, Any], strength: dict[str, float], model: dict
 
 
 def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, float], *, runs: int = RUNS, seed: int = 7,
-            draw: list[str] | None = None, follow: tuple[str, ...] = (), edge: dict[str, float] | None = None) -> dict[str, Any]:
+            draw: list[str] | None = None, follow: tuple[str, ...] = (), edge: dict[str, float] | None = None,
+            pace: dict[str, float] | None = None) -> dict[str, Any]:
     """The rest of the competition, `runs` times. `draw`: once the last 16 is drawn, its seeded clubs from the bracket's top to
-    its bottom. `follow`: the clubs whose opponents are counted. `edge`: strength a club has at home only (artificial turf)."""
+    its bottom. `follow`: the clubs whose opponents are counted. `edge`: strength a club has at home only (artificial turf).
+    `pace`: how much more than usual is scored in a club's matches (log goals a side)."""
     rng = np.random.default_rng(seed)
     names = [r["club"] for r in state["table"]]
     at = {c: i for i, c in enumerate(names)}
     # A club is not known to the last digit: each run draws its strength around the estimate.
     s = np.array([strength[c] for c in names]) + rng.normal(0, model.get("shock", 0.0), (runs, len(names)))
-    ground = np.array([(edge or {}).get(c, 0.0) for c in names])
+    ground, open_play = _per_club(names, edge), _per_club(names, pace)
     row = np.arange(runs)
-    place, order, pts, won_by = _league(state, s, ground, model, rng)
+    place, order, pts, won_by = _league(state, s, ground, model, rng, open_play)
     ahead = {}                          # a followed club's next league match: its place in the list, and who won it in each run
     for i, sign in won_by.items():
         for club, side in ((state["league"][i]["home"], 1), (state["league"][i]["away"], -1)):
@@ -250,6 +270,7 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
         if tie and tie["winner"] is not None:
             return np.full(runs, at[tie["winner"]])
         gap, final = s[row, high] - s[row, low], stage == "final"
+        pace_of = open_play[high] + open_play[low]
         lead = np.zeros(runs, int)
         for home_low in ((None,) if final else (True, False)):
             done = None
@@ -259,9 +280,9 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
                 lead += (done["hg"] - done["ag"]) * (1 if at[done["home"]] == high[0] else -1)
                 continue
             side = 0 if final else -1 if home_low else 1
-            x, y = rates(gap + (0 if final else -ground[low] if home_low else ground[high]), side, model)
+            x, y = rates(gap + (0 if final else -ground[low] if home_low else ground[high]), side, model, pace_of)
             lead += rng.poisson(x) - rng.poisson(y)
-        x, y = rates(gap + (0 if final else ground[high]), 0 if final else 1, model)
+        x, y = rates(gap + (0 if final else ground[high]), 0 if final else 1, model, pace_of)
         extra = rng.poisson(x / 3) - rng.poisson(y / 3)
         lead = np.where(lead == 0, extra, lead)
         return np.where((lead > 0) | ((lead == 0) & (rng.random(runs) < 0.5)), high, low)

@@ -151,10 +151,9 @@ def beyond(gap, strength, fit):
 SIGNALS = dict(lead=1.0, regular=0.2, dominance=0.54, players=0.31, value=0.73, europe=1.05, turf=0.3)
 
 
-def signals(rows, state, country, regular, rated, values):
-    """The columns of SIGNALS for each European match, on what was known before it"""
+def of_the_clubs(rows, state, values):
+    """`dominance`, `value` and `europe` of the home side and of the away side, on what was known before each match"""
     season, n = np.array([m["season"] for m in rows]), len(rows)
-    diff = lambda pair: pair[:, 0] - pair[:, 1]
     strength = st.EURO["beta"] * state["devs"] + state["eurs"] + state["levs"]
     worth = np.array([[np.nan if v is None else v for v in values.get(m["id"], (None, None))] for m in rows], float)
     extra = np.zeros_like(worth)
@@ -167,13 +166,20 @@ def signals(rows, state, country, regular, rated, values):
         more = m["hg"] - m["ag"] - 2.7 * math.sinh(state["m"][i] / 2)
         for c, sign in ((m["h"], 1), (m["a"], -1)):
             form[c] = 0.7 * form[c] + 0.3 * sign * more
+    return dict(dominance=state["levs"] * state["devs"],      # a lead at home says more in a strong league
+                value=extra, europe=seen)
+
+
+def signals(rows, state, country, regular, rated, values):
+    """The columns of SIGNALS for each European match, on what was known before it"""
+    season, clubs = np.array([m["season"] for m in rows]), of_the_clubs(rows, state, values)
+    diff = lambda name: clubs[name][:, 0] - clubs[name][:, 1]
     eleven = np.array([rated.get(m["id"], np.nan) for m in rows])
     norway = np.array([not m["neutral"] and country.get(m["h"]) == "NOR" and not is_grass(m["h"], m["utc"][:10]) for m in rows], float)
     out = dict(lead=np.array([max(-3, min(3, m["first"] or 0)) for m in rows], float),       # the first leg's margin
                regular=np.array([regular.get(m["id"], 0.0) for m in rows]),                  # its usual starters in the eleven
-               dominance=diff(state["levs"] * state["devs"]),                                # a lead at home says more in a strong league
                players=beyond(eleven, state["m"], season <= 2022),
-               value=diff(extra), europe=diff(seen), turf=norway)
+               dominance=diff("dominance"), value=diff("value"), europe=diff("europe"), turf=norway)
     return np.stack([out[k] / s for k, s in SIGNALS.items()], 1)
 
 

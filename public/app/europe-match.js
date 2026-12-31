@@ -28,8 +28,8 @@ function europeAggregate(match) {
   return [0, 1].map((side) => legs.reduce((sum, goals) => sum + goals[side], 0));
 }
 
-/* The odds and the chance of every score from each side's expected goals, two Poissons as in simulation/europe.py; null
-   without them. A played match has them as they stood before it. */
+/* The odds and the chance of every score from each side's expected goals: two Poissons, with the home wins, the draws and the
+   away wins each scaled to the odds, which know more than two Poissons do (score_odds in simulation/europe.py); null without them. A played match has them as they stood before it. */
 function europePriced(match) {
   if (!match.p || !match.goals) return null;
   const chances = match.goals.map((mean) => {
@@ -37,9 +37,12 @@ function europePriced(match) {
     for (let k = 1; k < 10; k += 1) list.push((list[k - 1] * mean) / k);
     return list;
   });
-  const total = chances.map((list) => list.reduce((a, b) => a + b, 0)).reduce((a, b) => a * b, 1);
   const [home, draw, away] = match.p;
-  return { odds: { home_win: home, draw, away_win: away }, expected: match.goals, grid: chances[0].map((p) => chances[1].map((q) => (p * q) / total)) };
+  const side = (h, a) => (h > a ? 0 : h === a ? 1 : 2);
+  const total = [0, 0, 0];
+  chances[0].forEach((p, h) => chances[1].forEach((q, a) => { total[side(h, a)] += p * q; }));
+  const grid = chances[0].map((p, h) => chances[1].map((q, a) => (p * q * match.p[side(h, a)]) / total[side(h, a)]));
+  return { odds: { home_win: home, draw, away_win: away }, expected: match.goals, grid };
 }
 
 const europeToList = (match) => goBackOr(() => { state.europeRound = String(match.r); state.europeTab = 'matches'; switchView('europe'); });

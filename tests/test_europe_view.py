@@ -97,6 +97,18 @@ def test_match_odds_add_up_and_home_counts():
     assert sim.match_odds(0.0, 0, MODEL)[0] == pytest.approx(sim.match_odds(0.0, 0, MODEL)[2])
 
 
+def test_the_odds_take_doubt_draws_and_open_matches():
+    plain = {**MODEL, "shock": 0.0}
+    home, draw, away = sim.match_odds(2.0, 1, plain)
+    assert sim.score_odds(*map(float, sim.rates(2.0, 1, plain)), plain) == pytest.approx([home, draw, away])
+    assert sim.match_odds(2.0, 1, {**MODEL, "shock": 1.0})[0] < home                    # less sure of the clubs, less of a favourite
+    assert sim.match_odds(0.0, 1, {**plain, "rho": 0.05})[1] < sim.match_odds(0.0, 1, plain)[1]
+    fewer = sim.match_odds(2.0, 1, {**plain, "draws": -0.1})
+    assert fewer[1] < draw and fewer[0] / fewer[2] == pytest.approx(home / away)
+    assert sim.match_odds(0.0, 1, plain, 0.3)[1] < sim.match_odds(0.0, 1, plain)[1]     # more goals, fewer draws
+    assert sum(fewer) == pytest.approx(1)
+
+
 def test_the_page_without_strengths_has_no_odds(tmp_path):
     write(tmp_path, season("2026-03-13", "2026-03-20"), strengths=False)
     page = europe_view.competition_payload("cl", tmp_path)
@@ -194,7 +206,7 @@ def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):
     path.write_text(json.dumps(held), encoding="utf-8")
     matches = {m["id"]: m for m in europe_view.competition_payload("cl", tmp_path)["matches"]}
     first = matches[europe_details.match_key("m0")]
-    assert first["score"] and first["goals"] == [2.0, 0.5] and first["p"] == [round(v, 3) for v in sim.score_odds(2.0, 0.5)]
+    assert first["score"] and first["goals"] == [2.0, 0.5] and first["p"] == [round(v, 3) for v in sim.score_odds(2.0, 0.5, MODEL)]
     assert "p" not in matches[europe_details.match_key("m1")]                  # played by then, and not worked out before it
     after = next(n for n, r in enumerate(rows) if r[0] > "2026-01-06")
     assert "score" in matches[europe_details.match_key(f"m{after}")] and "p" in matches[europe_details.match_key(f"m{after}")]
