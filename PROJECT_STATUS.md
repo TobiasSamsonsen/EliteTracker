@@ -6341,7 +6341,7 @@ Log loss against the closing odds (power), Eliteserien 2021-2026, n 1,440, 95 % 
   weighted up +0.0135, the mean of all eight fits +0.0108 [+0.0021, +0.0193]. Squad values of the season before instead of two before: +0.0129.
 - **The proof of no leakage:** on 54 random days everything from that day on was replaced by noise: 0 of 235,014 odds up to the day moved. Two planted leaks were caught. At v9.1's settings the
   engine is the shipped model to 5e-16.
-- **What past seasons asked for:** xG in the goals model only from 2023, xT from 2025, line-ups from 2026. The offseason pull on Elo, the keeper, red cards, penalties at 1.5 and the 1.10 spread were never picked.
+- **What past seasons asked for:** xG only from 2023 (in 2024 through Elo alone), xT from 2025, line-ups from 2026. The offseason pull on Elo, the keeper, red cards, penalties at 1.5 and the 1.10 spread were never picked.
 - **Limits.** The list of terms comes from work on all these seasons (at most the 0.007 between the test and the plain model). xG and xT are the providers' numbers of today. The surface table and the
   European places were not scrambled. One season (480 matches) has a standard error of about 0.008, so 2027 alone will not settle a gap of 0.012.
 - **Found on the way.** (1) `benchmark` scores Vålerenga - Kristiansund 2025 as the awarded 3-0; odds are settled on the 3-3 played, as here. (2) The line-up replay learns match by match, so a sold
