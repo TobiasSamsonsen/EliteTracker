@@ -523,6 +523,236 @@
     ]
    ]
   },
+  "8180": {
+   "checked": "2026-12-31T23:01:50Z",
+   "players": [
+    [
+     "Mattias Lamhauge",
+     1,
+     "gk",
+     null,
+     "11",
+     183910,
+     27
+    ],
+    [
+     "Simo Lampinen-Skaug",
+     12,
+     "gk",
+     null,
+     "11",
+     227940,
+     21
+    ],
+    [
+     "Simen Elind",
+     52,
+     "gk",
+     null,
+     null,
+     null,
+     17
+    ],
+    [
+     "Victor Dedes",
+     3,
+     "def",
+     null,
+     "38",
+     747080,
+     23
+    ],
+    [
+     "Aleksander van der Spa",
+     4,
+     "def",
+     null,
+     "37",
+     228695,
+     21
+    ],
+    [
+     "Bent Sørmo",
+     5,
+     "def",
+     null,
+     "32,34",
+     76560,
+     30
+    ],
+    [
+     "Ole Kristian Enersen",
+     14,
+     "def",
+     null,
+     "32",
+     188447,
+     24
+    ],
+    [
+     "Jesper Taaje",
+     25,
+     "def",
+     null,
+     "34",
+     164133,
+     29
+    ],
+    [
+     "Lars-Christopher Vilsvik",
+     26,
+     "def",
+     null,
+     "32",
+     82339,
+     38
+    ],
+    [
+     "Gustav Valsvik",
+     71,
+     "def",
+     null,
+     "36",
+     94739,
+     33
+    ],
+    [
+     "Herman Stengel",
+     10,
+     "mid",
+     null,
+     "85,64,74",
+     261950,
+     31
+    ],
+    [
+     "Andreas Heredia-Randen",
+     15,
+     "mid",
+     null,
+     "66",
+     281646,
+     20
+    ],
+    [
+     "Jonathan Moalem",
+     17,
+     "mid",
+     null,
+     "83",
+     null,
+     19
+    ],
+    [
+     "André Stavås Skistad",
+     19,
+     "mid",
+     null,
+     "85",
+     242562,
+     19
+    ],
+    [
+     "Kent-Are Antonsen",
+     22,
+     "mid",
+     null,
+     "66,38",
+     166236,
+     31
+    ],
+    [
+     "Kevin Andre Daehlin",
+     null,
+     "fwd",
+     null,
+     null,
+     null,
+     17
+    ],
+    [
+     "Elias Hoff Melkersen",
+     9,
+     "fwd",
+     null,
+     "83,87",
+     406381,
+     24
+    ],
+    [
+     "Sebastian Pingel",
+     11,
+     "fwd",
+     null,
+     "115",
+     208112,
+     33
+    ],
+    [
+     "Fredrik Ardraa",
+     16,
+     "fwd",
+     null,
+     "87,85,83",
+     1730512,
+     20
+    ],
+    [
+     "Erik Frøland",
+     23,
+     "fwd",
+     null,
+     "83",
+     null,
+     19
+    ],
+    [
+     "Igor Fabian Gosik",
+     27,
+     "fwd",
+     null,
+     "115",
+     658036,
+     18
+    ],
+    [
+     "Jonathan Soerum",
+     38,
+     "fwd",
+     null,
+     null,
+     null,
+     17
+    ],
+    [
+     "Mats Spiten",
+     39,
+     "fwd",
+     null,
+     "115",
+     701121,
+     16
+    ],
+    [
+     "Marcus Mehnert",
+     77,
+     "fwd",
+     null,
+     "83,115",
+     180695,
+     29
+    ],
+    [
+     "Gustav Wikheim",
+     80,
+     "fwd",
+     null,
+     "87,83,85",
+     178228,
+     33
+    ]
+   ]
+  },
   "8402": {
    "checked": "2026-12-31T12:03:36Z",
    "players": [
@@ -777,281 +1007,6 @@
      "104",
      501691,
      26
-    ]
-   ]
-  },
-  "8404": {
-   "checked": "2026-12-31T12:03:36Z",
-   "players": [
-    [
-     "Luca Podlech",
-     1,
-     "gk",
-     null,
-     "11",
-     774173,
-     21
-    ],
-    [
-     "Tor Erik Valderhaug Larsen",
-     26,
-     "gk",
-     null,
-     "11",
-     299647,
-     28
-    ],
-    [
-     "Philip Storås",
-     41,
-     "gk",
-     null,
-     "11",
-     null,
-     19
-    ],
-    [
-     "Magnus Rugland Ree",
-     99,
-     "gk",
-     null,
-     "11",
-     229085,
-     22
-    ],
-    [
-     "Marius Andresen",
-     2,
-     "def",
-     null,
-     "33,71",
-     376822,
-     27
-    ],
-    [
-     "Ólafur Guðmundsson",
-     3,
-     "def",
-     null,
-     "37",
-     435741,
-     24
-    ],
-    [
-     "Simen Haram",
-     4,
-     "def",
-     null,
-     "33",
-     854158,
-     21
-    ],
-    [
-     "Aleksander Hammer Kjelsen",
-     5,
-     "def",
-     null,
-     "35",
-     1238298,
-     20
-    ],
-    [
-     "Emil Engqvist",
-     22,
-     "def",
-     null,
-     "35",
-     312765,
-     27
-    ],
-    [
-     "Ulrik Valderhaug Syversen",
-     25,
-     "def",
-     null,
-     "35",
-     431548,
-     23
-    ],
-    [
-     "Cheikh Mbacke Diop",
-     28,
-     "def",
-     null,
-     "35",
-     1715234,
-     21
-    ],
-    [
-     "Philip Sandvik Aukland",
-     45,
-     "def",
-     null,
-     "35",
-     329607,
-     28
-    ],
-    [
-     "Håkon Butli Hammer",
-     6,
-     "mid",
-     null,
-     "75",
-     257817,
-     26
-    ],
-    [
-     "Kristoffer Nessø",
-     7,
-     "mid",
-     null,
-     "71,79,51",
-     208827,
-     33
-    ],
-    [
-     "Mathias Kristensen",
-     10,
-     "mid",
-     null,
-     "75",
-     277213,
-     29
-    ],
-    [
-     "Uba Charles",
-     14,
-     "mid",
-     null,
-     "79,71,59,51",
-     924193,
-     24
-    ],
-    [
-     "Endre Osenbroch",
-     15,
-     "mid",
-     null,
-     "77,106",
-     null,
-     22
-    ],
-    [
-     "Jakob Nyland Ørsahl",
-     16,
-     "mid",
-     null,
-     "79,59",
-     405222,
-     25
-    ],
-    [
-     "Elias Hagen",
-     18,
-     "mid",
-     null,
-     "75",
-     510017,
-     26
-    ],
-    [
-     "Sander Erik Kartum",
-     19,
-     "mid",
-     null,
-     "77",
-     207581,
-     31
-    ],
-    [
-     "Mathias Christensen",
-     21,
-     "mid",
-     null,
-     "73",
-     430640,
-     25
-    ],
-    [
-     "Janus Seehusen",
-     66,
-     "mid",
-     null,
-     "73",
-     298089,
-     23
-    ],
-    [
-     "Isak Gabriel Skotheim",
-     8,
-     "fwd",
-     null,
-     "104,87,78,85,72",
-     427435,
-     25
-    ],
-    [
-     "Paul Ngongo Iversen",
-     9,
-     "fwd",
-     null,
-     "106",
-     489217,
-     26
-    ],
-    [
-     "Elias Heggland Myrlid",
-     17,
-     "fwd",
-     null,
-     "106",
-     419954,
-     24
-    ],
-    [
-     "Ivan Djantou",
-     20,
-     "fwd",
-     null,
-     "106",
-     347665,
-     24
-    ],
-    [
-     "Stefano Holmquist Vecchia",
-     23,
-     "fwd",
-     null,
-     "106",
-     248872,
-     31
-    ],
-    [
-     "Marcus Haagensen Reed",
-     27,
-     "fwd",
-     null,
-     "106",
-     2648594,
-     18
-    ],
-    [
-     "Storm Karlsson Knutsen",
-     30,
-     "fwd",
-     null,
-     null,
-     null,
-     19
-    ],
-    [
-     "Kristoffer Hoddevik",
-     33,
-     "fwd",
-     null,
-     null,
-     null,
-     18
     ]
    ]
   },
@@ -2827,6 +2782,290 @@
     ]
    ]
   },
+  "8512": {
+   "checked": "2026-12-31T23:01:50Z",
+   "players": [
+    [
+     "Per Kristian Bråtveit",
+     1,
+     "gk",
+     null,
+     "11",
+     244265,
+     30
+    ],
+    [
+     "Kees Sims",
+     13,
+     "gk",
+     null,
+     "11",
+     195764,
+     23
+    ],
+    [
+     "Einar Bøe Fauskanger",
+     21,
+     "gk",
+     null,
+     "11",
+     954839,
+     18
+    ],
+    [
+     "Sebastian Loenning",
+     31,
+     "gk",
+     null,
+     null,
+     null,
+     18
+    ],
+    [
+     "Frank Stople",
+     32,
+     "gk",
+     null,
+     "11",
+     186263,
+     24
+    ],
+    [
+     "Stian Stray Molde",
+     3,
+     "def",
+     null,
+     "36,38",
+     165124,
+     30
+    ],
+    [
+     "Miika Koskela",
+     4,
+     "def",
+     null,
+     "34",
+     224656,
+     23
+    ],
+    [
+     "Rasmus Møller",
+     5,
+     "def",
+     null,
+     "36",
+     208670,
+     26
+    ],
+    [
+     "Martin Bjørnbak",
+     15,
+     "def",
+     null,
+     "36",
+     50000,
+     34
+    ],
+    [
+     "Vegard Solheim",
+     18,
+     "def",
+     null,
+     "32",
+     241102,
+     22
+    ],
+    [
+     "Jonathan Vonheim Norbye",
+     23,
+     "def",
+     null,
+     "36",
+     930358,
+     19
+    ],
+    [
+     "Mikkel Hope",
+     25,
+     "def",
+     null,
+     "32",
+     736409,
+     20
+    ],
+    [
+     "Raphael Schifferl",
+     37,
+     "def",
+     null,
+     "33",
+     84259,
+     27
+    ],
+    [
+     "Anders Bondhus",
+     42,
+     "def",
+     null,
+     "38",
+     649463,
+     21
+    ],
+    [
+     "Pål Engseth Lie",
+     44,
+     "def",
+     null,
+     "34",
+     332845,
+     19
+    ],
+    [
+     "William Valenza",
+     45,
+     "def",
+     null,
+     "36",
+     null,
+     18
+    ],
+    [
+     "Meryll Serrano",
+     7,
+     "mid",
+     null,
+     null,
+     null,
+     29
+    ],
+    [
+     "Pyry Hannola",
+     8,
+     "mid",
+     null,
+     "73,64",
+     226491,
+     25
+    ],
+    [
+     "Emir Derviškadić",
+     10,
+     "mid",
+     null,
+     "75",
+     217435,
+     22
+    ],
+    [
+     "Sivert Heltne Nilsen",
+     14,
+     "mid",
+     null,
+     "75,64,34",
+     167714,
+     35
+    ],
+    [
+     "Bruno Leite",
+     16,
+     "mid",
+     null,
+     "75,66",
+     159954,
+     31
+    ],
+    [
+     "Almar Gjerd Grindhaug",
+     40,
+     "mid",
+     null,
+     "75,85",
+     246690,
+     20
+    ],
+    [
+     "Lars Bjørnerud Remmem",
+     41,
+     "mid",
+     null,
+     "77,85",
+     744259,
+     20
+    ],
+    [
+     "Fabian Jakobsen",
+     46,
+     "mid",
+     null,
+     null,
+     253822,
+     19
+    ],
+    [
+     "Emil Rohd",
+     7,
+     "fwd",
+     null,
+     "87",
+     233458,
+     22
+    ],
+    [
+     "Niklas Sandberg",
+     11,
+     "fwd",
+     null,
+     "103,107,77",
+     180695,
+     31
+    ],
+    [
+     "Lassana Doucoure",
+     19,
+     "fwd",
+     null,
+     null,
+     null,
+     23
+    ],
+    [
+     "Libo Séoné",
+     20,
+     "fwd",
+     null,
+     "105",
+     201592,
+     21
+    ],
+    [
+     "Eirik Viland Andersen",
+     26,
+     "fwd",
+     null,
+     "107,103,32",
+     673839,
+     24
+    ],
+    [
+     "Sory Diarra",
+     29,
+     "fwd",
+     null,
+     "105",
+     1490985,
+     26
+    ],
+    [
+     "Ismael Petcho Camara",
+     30,
+     "fwd",
+     null,
+     "103",
+     1150914,
+     20
+    ]
+   ]
+  },
   "8605": {
    "checked": "2026-12-31T12:03:36Z",
    "players": [
@@ -3789,227 +4028,6 @@
      null,
      null,
      19
-    ]
-   ]
-  },
-  "9919": {
-   "checked": "2026-12-31T12:03:36Z",
-   "players": [
-    [
-     "Magnus Smelhus Sjøeng",
-     26,
-     "gk",
-     null,
-     "11",
-     283364,
-     24
-    ],
-    [
-     "Filip Manojlović",
-     45,
-     "gk",
-     null,
-     "11",
-     411010,
-     30
-    ],
-    [
-     "Fredrik Mani Pålerud",
-     2,
-     "def",
-     null,
-     "71",
-     136722,
-     32
-    ],
-    [
-     "Altin Ujkani",
-     3,
-     "def",
-     null,
-     "37",
-     382161,
-     26
-    ],
-    [
-     "Johan Meyer",
-     4,
-     "def",
-     null,
-     "35",
-     385432,
-     22
-    ],
-    [
-     "Sander Aske Granheim",
-     5,
-     "def",
-     null,
-     "36",
-     2037093,
-     19
-    ],
-    [
-     "John Olav Norheim",
-     6,
-     "def",
-     null,
-     "35",
-     314964,
-     31
-    ],
-    [
-     "Sebastian Griesbeck",
-     13,
-     "def",
-     null,
-     "35",
-     162708,
-     36
-    ],
-    [
-     "Kristoffer Tønnessen",
-     19,
-     "def",
-     null,
-     "37",
-     178416,
-     29
-    ],
-    [
-     "Jens Husebø",
-     28,
-     "def",
-     null,
-     "35",
-     345029,
-     27
-    ],
-    [
-     "Erlend Dahl Reitan",
-     29,
-     "def",
-     null,
-     "33,71,51",
-     193876,
-     29
-    ],
-    [
-     "Nikola Jojić",
-     8,
-     "mid",
-     null,
-     "73",
-     537043,
-     23
-    ],
-    [
-     "Stève Mvoué",
-     10,
-     "mid",
-     null,
-     "73",
-     566214,
-     24
-    ],
-    [
-     "Eirik Schulze",
-     11,
-     "mid",
-     null,
-     "77",
-     314964,
-     33
-    ],
-    [
-     "Deni Dashaev",
-     12,
-     "mid",
-     null,
-     "79,59",
-     444673,
-     22
-    ],
-    [
-     "Mikael Ugland",
-     18,
-     "mid",
-     null,
-     "77,71",
-     389282,
-     26
-    ],
-    [
-     "Erlend Segberg",
-     23,
-     "mid",
-     null,
-     "75",
-     323336,
-     29
-    ],
-    [
-     "Ousmane Toure",
-     27,
-     "mid",
-     null,
-     "71,51,79",
-     426166,
-     23
-    ],
-    [
-     "Filip Lien",
-     37,
-     "mid",
-     null,
-     "77",
-     640426,
-     17
-    ],
-    [
-     "Nicolas Koutsakos",
-     9,
-     "fwd",
-     null,
-     "115,107",
-     849729,
-     23
-    ],
-    [
-     "Marius Nordal",
-     15,
-     "fwd",
-     null,
-     "106",
-     533638,
-     19
-    ],
-    [
-     "Jesper Cornelius",
-     17,
-     "fwd",
-     null,
-     "106",
-     1041589,
-     25
-    ],
-    [
-     "Håkon Lorentzen",
-     20,
-     "fwd",
-     null,
-     "104,77",
-     386795,
-     29
-    ],
-    [
-     "Santino Samuyiwa",
-     35,
-     "fwd",
-     null,
-     "106",
-     342809,
-     20
     ]
    ]
   }
