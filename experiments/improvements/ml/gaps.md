@@ -21,7 +21,7 @@ Not testable, no data: age (PitchAPI has no birth dates), injuries, call-ups, pl
 ## Questions
 
 **1. On average:** does a new family explain what the model missed? Shuffled within league and season, Holm over the new families of each model.
-**2. Do clubs differ?** For each condition a slope for every club with 20 matches or more, in the club's misses, own level and the condition's average effect taken out. The spread of the slopes against 2,000 shuffles (Holm over the conditions), also
+**2. Do clubs differ?** For each condition a slope for every club with 20 matches or more, in the club's misses, own level and the condition's average effect taken out. The spread of the slopes against 2,000 shuffles (1,000 for L and R; Holm over the conditions), also
 with a slope for every club-season. Given as the true spread between clubs in goals per standard deviation of the condition, with its 95 % upper bound, so that "nothing found" says how much could be hiding.
 **3. Does it price matches?** A club's slopes from its earlier matches alone, shrunk as if 100 average matches came first, with and without a half-life of 60 matches, times today's condition. Sets: load, weather, clubs' own answers, everything new. Learners: ridge
 explaining 3 % and LightGBM with 60 trees. The lowest log loss on the seasons to 2024 is scored once on 2025 and 2026. A gain is called one if its 95 % interval over match days is below 0 there.
