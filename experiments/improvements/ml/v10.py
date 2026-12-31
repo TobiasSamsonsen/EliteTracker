@@ -56,7 +56,7 @@ class Engine(plain.Engine):
 
     def goals(self, p):
         names = ("ak", "ak_xg", "ahome", "base", "cap", "areg", "areg_obos", "arelreg", "vpull", "vpull_obos", "divgap", "newcomer", "alpha", "fin", "boost", "btau", "keep_w", "keep_n", "man", "xt", "pen_w", "sh", "eu")
-        self._mix = (p["sh"], 0, self.shot_goals(0)) if p["sh"] else None
+        self._mix = (p["sh"], self.shot_goals(0)) if p["sh"] else None
         return self._cached(("goals", *(p[n] for n in names)), lambda: self._goals(p))
 
     _elo = patched(textwrap.dedent(inspect.getsource(BASE._elo)), LOOP, ("            for _, h, a, _, _ in day:\n", '''            if p["eu"]:
@@ -65,7 +65,11 @@ class Engine(plain.Engine):
                         ratings[c] += p["eu"] * (p["k"] if season >= 2022 else 20.0) * beyond
             for _, h, a, _, _ in day:
 '''), ("k, alpha = (30.0, 0.30) if season >= 2022 else (20.0, 0.45)", 'k, alpha = (p["k"], p["xg_alpha"]) if season >= 2022 else (20.0, 0.45)'))["_elo"]
-    _goals = patched(sm._src, LOOP, ("            day = [g for g in day if g[0] >= 0]\n", '''            if p["eu"]:
+    _goals = patched(textwrap.dedent(inspect.getsource(BASE._goals)), LOOP, ("                            obs_h, obs_a = (1 - alpha) * obs_h + alpha * s[0], (1 - alpha) * obs_a + alpha * s[1]\n"[4:], '''                        if self._mix and mid in self._mix[1]:
+                            z, worth = self._mix[0], self._mix[1][mid]
+                            s = ((1 - z) * s[0] + z * worth[0], (1 - z) * s[1] + z * worth[1])
+                        obs_h, obs_a = (1 - alpha) * obs_h + alpha * s[0], (1 - alpha) * obs_a + alpha * s[1]
+'''), ("            day = [g for g in day if g[0] >= 0]\n", '''            if p["eu"]:
                 for _, c, _, a, b, x, y, xg in abroad:
                     if c in attack:
                         step = p["eu"] * p["ak"] * (p["ak_xg"] if xg else 1.0)
