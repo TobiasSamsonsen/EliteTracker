@@ -6700,7 +6700,7 @@ By season, both: -0.0001, -0.0040, -0.0048, -0.0035. Box share alone in 2026: -0
 For shots one plain weight does as well as the machine-learned correction (-0.0044 on v9.1, -0.0036 tuned) and is simpler. The old in-engine try (all matches 2021-2026 -0.0027, OBOS-ligaen -0.0058; v9.1's constants kept +0.0004) had picked its weight on seasons without xG too.
 On v9.1's own constants the gains are much smaller: those were chosen with these seasons in view, so a release would refit all of them. The rest of the signals say nothing as plain terms.
 
-**What it would take.** Box share is in `match_extras.json` already, which the refresh fills after each Eliteserien match; written anew from that file it is the same number in every match of 2021-2025, and noise in later matches changes nothing. The file lacks 40 matches of 2026 (11 July to 9 August), to be filled first. Shots need a fetch from NIFS after each round of OBOS-ligaen. Either is new data to the model: MAJOR.
+**What it would take.** Box share is in `match_extras.json` already, which the refresh fills after each Eliteserien match; written anew from that file it is the same number in every match of 2021-2025, and noise in later matches changes nothing. The file lacks the 40 matches of 2026 that PitchAPI does not list (11 July to 9 August); the research file used here has their touches, so they can be filled from it. Shots need a fetch from NIFS after each round of OBOS-ligaen. Either is new data to the model: MAJOR.
 
 ## A general model, then tuned to Norway (2026-12-31) - research, nothing published
 
