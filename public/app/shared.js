@@ -1466,13 +1466,14 @@ function timelineReports(timeline, date, names) {
   return reports;
 }
 
-/* The parts of a report only What if reads (`rerate`, `history`: slices.py keeps them in a file of their own,
-   two thirds of the report), put on it. A season's file from before the split has them in it. */
-function reportMore(report) {
+/* The parts of a report few views read (`rerate`, `history`: slices.py keeps them in a file of their own,
+   two thirds of the report), put on it. A season's file from before the split has them in it. `asof` is the
+   date the report is rewound to: null for one fetched live while the page itself is rewound. */
+function reportMore(report, asof = state.asof) {
   if (report.rerate !== undefined) return Promise.resolve(report);
   const { slug, season, current_season: current } = report.league;
-  const url = reportUrl(season === current && !state.asof ? null : season, state.asof).replace('/data/', '/data/more/');
-  return fetchedReport(url).then((all) => Object.assign(report, { rerate: null }, all[slug]), (error) => {
+  const url = reportUrl(season === current && !asof ? null : season, asof).replace('/data/', '/data/more/');
+  return fetchedReport(url).then(applyShortNames).then((all) => Object.assign(report, { rerate: null }, all[slug]), (error) => {
     console.warn('[Report] its further parts are unavailable', error);
     return Object.assign(report, { rerate: null });     // What if says it cannot re-rate
   });

@@ -393,13 +393,17 @@ function renderSeasonShapeInContainer(season, league, teamId, container, current
     updateActiveSeasonRow(season, league);
   };
 
-  // The season the page already carries needs no fetch; anything else does.
-  if (season === currentReport.league.season && league === currentReport.league.slug) {
+  // The season the page already carries needs no fetch once its history is on it; anything else does.
+  const carried = season === currentReport.league.season && league === currentReport.league.slug;
+  if (carried && currentReport.history) {
     show(currentReport);
     return;
   }
-  loadSeasonReports(season)
-    .then((reports) => show(reports[league]))
+  // The places through the season are in a file of their own for the seasons still kept up to date (reportMore).
+  const asof = season === state.season ? state.asof : null;
+  (carried ? Promise.resolve(currentReport) : loadSeasonReports(season).then((reports) => reports[league]))
+    .then((report) => (!report || report.history ? report : reportMore(report, asof)))
+    .then(show)
     .catch((err) => {
       if (request !== shapeRequest || !container.isConnected) return;
       container.classList.remove('team-shape--loading');
