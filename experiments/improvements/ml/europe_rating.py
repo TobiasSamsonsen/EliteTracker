@@ -243,7 +243,7 @@ def norway(lab):
 
 
 # ------------------------------------------------------------ the other leagues
-def filter_one(folder, share):
+def filter_one(folder, share, spread=None):
     """Every league match's gap and its variance, with European matches as observations of the club at `share`."""
     share = float(share)
     st, matches, coef, country, xg = sources(folder)
@@ -275,7 +275,11 @@ def filter_one(folder, share):
                 h[league] = -beta / len(league)
                 h[at[club]] += beta
                 gain = P @ h
-                x, P = x + gain * z / (h @ gain + noise / share), P - np.outer(gain, gain) / (h @ gain + noise / share)
+                if spread:                                                                         # the second form: the whole league answers
+                    x, P = x + gain * z / (h @ gain + noise / share), P - np.outer(gain, gain) / (h @ gain + noise / share)
+                else:
+                    x = x.copy()
+                    x[at[club]] += (h @ gain) / beta * z / (h @ gain + noise / share)
         return x, P
     src = inspect.getsource(st.home)
     for old, new in (("        season, first, base,", "        upto = [0]\n        season, first, base,"),
@@ -335,4 +339,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] in ("check", "norway"):
         mo.no_odds()
-    {"surprises": lambda: surprises(a[1]), "check": check, "norway": lambda: norway(a[1]), "filter": lambda: filter_one(*a[1:3]), "abroad": abroad}[a[0]]()
+    {"surprises": lambda: surprises(a[1]), "check": check, "norway": lambda: norway(a[1]), "filter": lambda: filter_one(*a[1:4]), "abroad": abroad}[a[0]]()
