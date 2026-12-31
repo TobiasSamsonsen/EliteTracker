@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python experiments/improvements/fetch_europe_advanced.py FOLDER
 
-One request a match, UEFA's first and then the newest; resumable. About 17 a second, half that while `fetch_europe_stats.py` is running (the plan allows about 40); the first
+One request a match, UEFA's first and then the newest; resumable. At most 20 a second, fewer while `fetch_europe_stats.py` is running (the plan allows about 40); the first
 401, 402, 403 or 429 ends the run. Appends to data/raw/europe_advanced.jsonl: [match id, {name: [home, away]}] with `match_extras.json`'s names, or null: it is there for most matches from
 2023 on, for some of 2021 and few of 2022.
 """
@@ -36,7 +36,7 @@ def main():
         mid, side = row
         if stop.is_set():
             return mid, "stopped"
-        time.sleep(1.3 if time.time() - OTHER.stat().st_mtime < 90 else 0.6)
+        time.sleep(2.0 if time.time() - OTHER.stat().st_mtime < 90 else 1.0)
         try:
             got = pitchapi._get_optional(f"/v1/matches/{mid}/advanced", key=key)
         except pitchapi.FetchError as exc:
@@ -49,7 +49,7 @@ def main():
 
     failed = empty = 0
     t0 = time.time()
-    with ThreadPoolExecutor(12) as pool, OUT.open("a", encoding="utf-8", newline="\n") as f:
+    with ThreadPoolExecutor(20) as pool, OUT.open("a", encoding="utf-8", newline="\n") as f:
         for i, (mid, got) in enumerate(pool.map(one, todo), 1):
             if isinstance(got, str):
                 failed += 1
