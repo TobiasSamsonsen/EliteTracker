@@ -6,6 +6,7 @@
     PYTHONPATH=src python experiments/improvements/ml/plain.py fit NAME TERM[,TERM] [WEIGHT]   # every constant again, each winter
     PYTHONPATH=src python experiments/improvements/ml/plain.py refitted NAME
     PYTHONPATH=src python experiments/improvements/ml/plain.py fair ref|shots|target|box|both|boxshare     # the refit from shared starting points, ref first; then fair_score
+    PYTHONPATH=src python experiments/improvements/ml/plain.py nested ref|boxshare|shots|"boxshare and shots" [WORKERS]; then nested_score
     PYTHONPATH=src python experiments/improvements/ml/plain.py luck TERM
 """
 import json
@@ -277,6 +278,57 @@ def fair(name):
         print(name, T, f"cost {c:.2f}, places ended in {min(x[0] for x in v):.2f} to {max(x[0] for x in v):.2f};", {n: p[n] for n in new}, flush=True)
 
 
+bare = lambda c: {k: v for k, v in c.items() if k != "sh" and not k.startswith("t_")}
+active = lambda c, weight: {k for k, v in c.items() if k.startswith("t_") and v} | ({"sh " + weight} if weight and c.get("sh") else set())
+
+
+def starts(T):
+    """Every place found by the first two refits, signals taken out, each once."""
+    found = [json.loads(f.read_text())["constants"] for d in (sm.PLAIN, *(H / a for a in ("shots", "box", "target", "both", "boxshare"))) for f in sorted(d.glob(f"fit_full_{T}_*.json"))]
+    found += [json.loads((H / "fair" / f"{a}_{T}.json").read_text())["constants"] for a in ARMS]
+    return list({json.dumps(bare(c), sort_keys=True): bare(c) for c in found}.values())
+
+
+def nested(name, workers=7):
+    terms, weight = ARMS[name]
+    new = {**{"t_" + t: 1 for t in terms}, **({"sh": .2} if weight else {})}
+    jobs = [(T, {**c, **new}, terms, weight) for T in SEASONS for c in starts(T)]
+    (H / "nested").mkdir(exist_ok=True)
+    with ProcessPoolExecutor(int(workers)) as pool:
+        got = list(pool.map(descend, jobs))
+    (H / "nested" / f"{name}.json").write_text(json.dumps([{"season": T, "cost": c, "constants": p, "weight": weight} for T, c, p in got]))
+    print(name, {T: sum(j[0] == T for j in jobs) for T in SEASONS}, "starts", flush=True)
+
+
+def nested_score():
+    world = sm.load_world()
+    ends = {n: json.loads((H / "nested" / f"{n}.json").read_text()) for n in ("ref", "boxshare", "shots", "boxshare and shots")}
+    places = [r for v in ends.values() for r in v]
+    for n, (_, weight) in ARMS.items():
+        places += [{"season": T, "weight": weight, **json.loads((H / "fair" / f"{n}_{T}.json").read_text())} for T in SEASONS]
+    e = Engine(world)
+    e.signal = "shots"
+
+    def lost(r):
+        e.year = r["season"]
+        return loss(e, e.odds({**sm.OFF, **r["constants"]}))[e.season == r["season"]]
+    may = {"ref": set(), "boxshare": {"t_box share"}, "shots": {"sh shots"}, "boxshare and shots": {"t_box share", "sh shots"}}
+    best = {n: {T: min((r for r in places if r["season"] == T and active(r["constants"], r["weight"]) <= a), key=lambda r: r["cost"]) for T in SEASONS} for n, a in may.items()}
+    each = {n: {T: [lost(r) for r in v if r["season"] == T] for T in SEASONS} for n, v in ends.items()}
+    for n in list(may)[1:]:
+        v, w, spread = np.zeros(len(e.y)), np.zeros(len(e.y)), {}
+        for T in SEASONS:
+            k = e.season == T
+            v[k] = lost(best[n][T]) - lost(best["ref"][T])
+            pairs = [a - b for a, b in zip(each[n][T], each["ref"][T])]
+            w[k] = np.mean(pairs, axis=0)
+            use = (e.y[k] >= 0) & ((e.league[k] == "eliteserien") | (T >= 2024))
+            spread[T] = f"{sum(q[use].mean() < 0 for q in pairs)} of {len(pairs)}"
+        print(n, "picked", {T: {a: b for a, b in best[n][T]["constants"].items() if b and (a == "sh" or a.startswith("t_"))} for T in SEASONS}, "; better on the past by", {T: round(best["ref"][T]["cost"] - best[n][T]["cost"], 2) for T in SEASONS}, "; starts from which it is better:", spread)
+        report(f"{n}, best place", e, v)
+        report(f"{n}, mean over the starts", e, w)
+
+
 def fair_score(name):
     terms, weight = ARMS[name]
     if weight:
@@ -337,4 +389,4 @@ def luck(name):
 if __name__ == "__main__":
     mo.no_odds()
     a = sys.argv[1:]
-    {"identity": identity, "terms": terms, "weights": lambda: weights(*a[1:2]), "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1]), "fair": lambda: fair(a[1]), "fair_score": lambda: fair_score(a[1])}[a[0]]()
+    {"identity": identity, "terms": terms, "weights": lambda: weights(*a[1:2]), "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1]), "fair": lambda: fair(a[1]), "fair_score": lambda: fair_score(a[1]), "nested": lambda: nested(*a[1:3]), "nested_score": nested_score}[a[0]]()

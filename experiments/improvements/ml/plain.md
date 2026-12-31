@@ -43,3 +43,11 @@ Refitted: each of the four alone, and *both*, one weight for touches in the box 
 Shots refitted gave -0.0120 in 2024 and -0.0064 in 2023 with a weight of 0 picked in both: the same model with other constants. The search for constants (one at a time, two starts) stops in different places, and the reference's place for 2024 was a poor one. So that comparison measured the search, not the signal.
 Again, fairly: every season gets one pool of starting points, the 12 places all fits so far ended in; the model without a signal and with each signal start from all of them, and the best on the past counts. With a signal the search also starts from the best place without it, so a signal picked at 0 gives exactly 0.
 The scores on "the leak-free model" above are then redone on the better reference (`ref`). Same rule: a signal is worth proposing if the full refit is below 0.
+
+## And once more, so that a signal at 0 is the reference (after the second refit's scores)
+
+The second refit gave box share -0.0037 (t -2.7), with shots -0.0047 (t -2.8), shots alone -0.0021 (t -1.4), the other weights -0.0009 to +0.0005. But in 2026 "on target" was picked at 0 and still fitted the past 2.55 better than the reference: the reference was not at its best, and part of these gains can be that.
+So, for box share, shots and the two together: every place found so far, its signal taken out, is a start for the reference and for each of them. Two numbers:
+1. **Best place, nested:** the reference is the best place found by anyone with every signal at 0; a signal's model may take any place its signals allow, the reference's too. A signal at 0 is then exactly 0.
+2. **Mean over the starts:** the model with the signal less the model without it from the same start, averaged over all starts. The search's luck goes out; this is the number to believe if the two differ.
+Also: box share computed anew by hand from earlier matches only, to see that the feature holds nothing later.
