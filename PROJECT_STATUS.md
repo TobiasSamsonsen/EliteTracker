@@ -1138,6 +1138,7 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] Match odds, the forecast tab and the entertainment rating (30 December 2026, the owner's call; numbers in "European matches,
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
 - [x] Round five's model on the page ("European matches: round five on the page").
+- [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
 - [ ] The line-ups of the qualifying matches as a signal, once `fetch_europe_qualifying_lineups.py` has them all.
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
@@ -6308,6 +6309,51 @@ Conference League 0.8665 -> 0.8637 (108 each).
 **What moved:** Viking's top 24 57.6 -> 47.4 %, Bodø/Glimt's 44.0 -> 38.1 %, Brann's last 16 39.9 -> 36.1 %, Lillestrøm's top 24 0.4 -> 0.3 %.
 Bodø/Glimt - Atlético Madrid 45.7 / 24.9 / 29.3 -> 39.2 / 26.5 / 34.3 %. The entertainment ratings stay close to what they were
 (correlation 0.90, 0.84 and 0.95 in the three competitions).
+
+## Machine learning beside the models (2026-12-31) - research, nothing published
+
+**Question.** Can a different kind of model, trained on what we have, add something in a blend with the Norwegian model (v9.1) or the
+European one (round five, line-ups included)? `experiments/improvements/ml/`. Every season is predicted from the seasons before it. Settings
+were judged on 2018-2024, and the last two seasons (2025, 2026) scored with a choice fixed before. Log loss against the current model.
+
+**Tried:** XGBoost, LightGBM, random forest, extra trees, logistic regression and a plain neural network on everything known before the match
+(ratings, form, xG, rest, squad values, stakes, turf, matches seen); trees that only correct the current model; and a network that builds
+ratings of its own for every club from 117,000 matches in order. A free one (GRU, 16-48 numbers a club) learnt the past by heart: 0.93-1.78 in
+qualifying where the current model has 0.88. One with attack, defence, league levels and learnt steps did not (`network.py`).
+
+| 2018-2024, alone / 25 % / 50 % of it | Norwegian (3,360) | European, proper (2,724) | European, qualifying (2,648) |
+|---|---|---|---|
+| XGBoost, depth 3 | +0.0144 / +0.0011 / +0.0039 | +0.0091 / -0.0006 / +0.0006 | +0.0003 / -0.0033 / -0.0044 (t -2.6) |
+| random forest, leaf 30 | +0.0105 / +0.0009 / +0.0029 | +0.0068 / -0.0006 / +0.0003 | +0.0025 / -0.0022 / -0.0025 |
+| extra trees | +0.0123 / +0.0014 / +0.0039 | +0.0065 / -0.0004 / +0.0004 | -0.0012 / -0.0031 / -0.0045 (t -2.8) |
+| LightGBM | +0.0207 / +0.0017 / +0.0057 | +0.0121 / -0.0005 / +0.0012 | +0.0040 / -0.0032 / -0.0037 |
+| plain neural network | +0.0130 / +0.0013 / +0.0039 | +0.0168 / -0.0002 / +0.0024 | +0.0087 / -0.0026 / -0.0022 |
+
+The network with its own ratings, alone / 30 % / 50 %: Eliteserien +0.0095 / +0.0009 / +0.0025, OBOS-ligaen +0.0156 / +0.0022 / +0.0049,
+European proper +0.0082 / -0.0009 / +0.0001, qualifying +0.0034 / -0.0026 / -0.0027.
+
+**The Norwegian model: no.** Everything is worse alone (t 3 or more) and in every blend, and the weight that did best on the seasons before is 0
+for all of them. The trees that only correct it find nothing (-0.0001 at 25 %, t -0.4). The last two seasons say the same. The
+constants of v9.1 are fitted on some of these seasons, which helps it a little here.
+
+**European competitions proper: no.** No blend is better by more than its noise, and the last two seasons are +-0.0005 at 25-30 %.
+
+**European qualifying: yes.** The choice fixed on 2018-2024, 35 % of XGBoost and extra trees averaged:
+
+| | n | current | blend | | against Norsk Tipping |
+|---|---|---|---|---|---|
+| 2018-2024 | 2,648 | 0.9390 | 0.9349 | -0.0041 (t -3.7) | +0.0106 -> +0.0070 (n 579) |
+| 2025-2026 | 858 | 0.9619 | 0.9562 | -0.0056 (t -2.9) | +0.0204 -> +0.0134 (n 683) |
+
+Better in 8 of 9 seasons (2020 worse, +0.0064, one-legged ties without crowds). Norwegian clubs -0.0065 (t -1.3, n 191).
+
+**What they see.** No single thing. With only what the current model reads, 35 % of XGBoost gives -0.0019; with how many matches the clubs have
+behind them -0.0038. The model also says too few home wins in qualifying, at nearly every gap (51 % where 55 % were won). As two plain terms
+in the current model (home edge in qualifying, log of European matches played) that is worth -0.0011 (t -0.9), and the trees add as much on
+top as before.
+
+**Use.** The page shows no qualifying, so there is nowhere to put it before July 2027. Then the blend can be worked out where the strengths are
+made (`europe_strengths.py`), and the site itself needs no new dependency.
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 
