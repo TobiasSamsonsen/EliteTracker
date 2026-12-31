@@ -37,7 +37,7 @@ the scripts have run. Two uses:
   The app adds its header and draws nothing else; links to them are plain links (`fixtureListPath`, `roundPath`
   in `shared.js`), and `OWN_PAGE` in `app.js` is null everywhere else. A fixture list starts with what is to come,
   the rounds played after it. Its numbers stick under the masthead, go to the round further down and follow the
-  reader (`wireOwnPage`); a round's own page is behind *Se runden*. The trail (`season_steps`) is Kamper, the list,
+  reader (`wireOwnPage`); a round's own page is behind *Se runde n*. The trail (`season_steps`) is Kamper, the list,
   the round or club; a round of a season the list no longer holds hangs under *Kamper* and that season instead.
   A link to a list names its season where the app knows it (`fixtureListSeason`). Back finds the place the list was
   left at (`ownPagePlace`), and the arrow on a match or a club goes back to the list it was opened from (`goBackOr`).

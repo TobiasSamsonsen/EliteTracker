@@ -129,6 +129,21 @@ block shows the last round of 2026, and nothing once 2027 has started but has no
 - **Umami, 30 days:** 293 visitors, 328 visits, 539 views, 81 % bounce, 18 s. 54 % are from the United States, against 42 %
   Norway, while Google's readers are looking for Norwegian football: some of the total is probably crawlers.
 
+## Fixture lists, 2026-12-31 deploy
+
+Before (Search Console, 2 to 29 December; the lists were first shown on the 27th): 18 clicks, 383 impressions, 4.7 % CTR,
+position 6.4, over 31 pages. OBOS-ligaen 6 clicks and 60 impressions at 5.4, Eliteserien 0 and 35 at 9.7, Rosenborg 2 and 49,
+Bodø/Glimt 3 and 31. Readers type "terminliste obos 2027" (3 clicks, 28 impressions) or a club with "terminliste" or
+"kamper"; "rosenborg kamper 2027", "rbk kamper 2027" and "bodø glimt kamper 2027" were shown at about 5 and never clicked.
+"Kampoppsett" had one impression. Umami, 7 days to 31 December: 80 visitors, 81 % of the referred ones from google.com, and
+six of the ten most visited pages are fixture lists.
+
+Changes on `/terminliste/`, `/terminliste/obos-ligaen/` and `/terminliste/<club>/`: titles cut from 73 letters to about 60 and
+with "kamper" in them ("Terminliste Eliteserien 2027: kamper og odds"), descriptions with the number of matches and the
+next one or, before the season, when it starts ("når begynner obos ligaen 2027"), dates as `<time>`, link texts that name
+the round or the season, and breadcrumb data without the `?league=` address. Addresses and H1 unchanged. No event data on
+the lists: Google wants it on the match's own page, where it is. Compare in 2-4 weeks: the clicks on "<club> kamper 2027".
+
 ## Sesongoppsummering (Season Review)
 
 Removed on 2026-12-21 for data minimisation (GDPR Art. 5(1)(c)): `review_open`, `review_start`, `review_complete`, `review_exit`, `review_audio`, `review_interact`, and `review_share`.

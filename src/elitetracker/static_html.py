@@ -135,14 +135,15 @@ def outcome_of(match: dict[str, Any]) -> int | None:
 
 
 def match_row(match: dict[str, Any], season: int, eve: dict[str, tuple] | None = None) -> str:
+    """One match, a link to its page. The spaces between the parts are for a crawler and a copied text; the grid draws none."""
     done = played(match)
     middle = f"{match['home_goals']}–{match['away_goals']}" if done else esc(match.get("time") or "–")
     odds = odds_of(match, eve)
     side = lambda key: f'{crest(match.get(f"{key}_id"))}<b>{esc(short_name(match[key]))}</b>'  # noqa: E731
     return (f'<li><a class="static-match" href="{match_path(season, match)}">'
-            f'<span class="static-match__side static-match__side--home">{side("home")}</span>'
-            f'<span class="static-match__mid{"" if done else " static-match__mid--time"}">{middle}</span>'
-            f'<span class="static-match__side">{side("away")}</span>'
+            f'<span class="static-match__side static-match__side--home">{side("home")}</span> '
+            f'<span class="static-match__mid{"" if done else " static-match__mid--time"}">{middle}</span> '
+            f'<span class="static-match__side">{side("away")}</span> '
             f'{odds_bar(odds, outcome_of(match)) if odds else ""}</a></li>')
 
 
@@ -166,8 +167,8 @@ def match_list(matches: Iterable[dict[str, Any]], season: int, *, eve: dict[str,
             name = bi(f"{DAYS[when.weekday()].capitalize()} {when.day}. {MONTHS[when.month - 1]}",
                       f"{DAYS_EN[when.weekday()]} {when.day} {MONTHS_EN[when.month - 1]}")
             number = match.get("round")
-            tag = link(round_path(rounds, season, number), f"Runde {number}", f"Round {number}") if rounds and number else ""
-            out.append(f'<h3 class="static-date">{name}{tag}</h3><ul class="static-matches">')
+            tag = " " + link(round_path(rounds, season, number), f"Runde {number}", f"Round {number}") if rounds and number else ""
+            out.append(f'<h3 class="static-date"><time datetime="{match["date"]}">{name}</time>{tag}</h3><ul class="static-matches">')
             last = match["date"]
         out.append(row(match) if row else match_row(match, season, eve))
     return "".join(out) + ("</ul>" if last else "")
@@ -384,18 +385,25 @@ def fixtures_page(body: dict[str, Any], team: dict[str, Any] | None = None) -> d
         name, tid = short_name(team["team"]), str(team.get("team_id"))
         matches = [m for m in matches if tid in (str(m.get("home_id")), str(m.get("away_id")))]
         heading, heading_en = f"{name}: terminliste {season}", f"{name}: fixtures {season}"
-        title = f"{name} terminliste {season}: alle kampene i {league}"
-        description = f"Alle seriekampene til {name} i {league} {season}, med dato, klokkeslett og modellens odds for hver kamp."
+        title, what = f"{name} terminliste {season}", f"Terminliste for {name} i {league} {season}: alle {len(matches)} seriekampene"
     else:
         heading, heading_en = f"Terminliste {league} {season}", f"{league} fixtures {season}"
-        title = f"Terminliste {league} {season}: alle kampene runde for runde"
-        description = f"Hele terminlisten for {league} {season}: dato, klokkeslett og modellens odds for hver kamp, runde for runde."
+        title, what = f"Terminliste {league} {season}", f"Terminliste for {league} {season}: alle {len(matches)} kampene"
     ahead = [m for m in matches if not played(m)]
+    # A search result shows some 60 letters of the title and 155 of the description. "kamper" is what readers type beside "terminliste".
+    title += ": kamper og odds" if ahead else ": alle resultatene"
+    description = f"{what} med {'dato, klokkeslett og odds' if ahead else 'dato og resultat'}{'' if team else ', runde for runde'}."
     lead = bi(f"{len(matches)} kamper.", f"{len(matches)} matches.")
     if ahead:
         first = in_order(ahead)[0]
         at, at_en = (f" kl. {first['time']}", f" at {first['time']}") if first.get("time") else ("", "")
-        lead = (bi(f"{len(ahead)} kamper igjen. Neste:", f"{len(ahead)} matches left. Next:") + " "
+        # Before the first match the question is when it starts ("når begynner obos ligaen 2027").
+        fresh = len(ahead) == len(matches)
+        start, start_en = ("Første kamp", "First match") if team else ("Seriestart", "The season starts")
+        description += (f" {start if fresh else 'Neste kamp'}: {short_name(first['home'])}–{short_name(first['away'])}"
+                        f" {day(first['date']).rsplit(' ', 1)[0]}{at}.")
+        lead = (bi(*((f"{len(ahead)} kamper. {start}:", f"{len(ahead)} matches. {start_en}:") if fresh
+                     else (f"{len(ahead)} kamper igjen. Neste:", f"{len(ahead)} matches left. Next:"))) + " "
                 + link(match_path(season, first), f"{short_name(first['home'])}–{short_name(first['away'])}")
                 + bi(f", {day(first['date'])}{at}.", f", {day_en(first['date'])}{at_en}."))
     # The division on show is a link too on a club's list: there it leads up to the whole list.
@@ -425,7 +433,7 @@ def fixtures_page(body: dict[str, Any], team: dict[str, Any] | None = None) -> d
         order = sorted(coming, key=lambda n: (coming[n], n))
         over = [n for n in reversed(rounds) if n not in coming]
         cards = "".join(
-            card(f"Runde {n}", f"Round {n}", match_list(rounds[n], season), link(round_path(slug, season, n), "Se runden", "See the round"))
+            card(f"Runde {n}", f"Round {n}", match_list(rounds[n], season), link(round_path(slug, season, n), f"Se runde {n}", f"See round {n}"))
             .replace("<section ", f'<section id="runde-{n}" ', 1) for n in [*order, *over])
         strip = round_strip(slug, season, rounds, jump=True)
         parts.append(f'<div class="static-season"><nav class="static-jump" aria-label="Runder">{strip}</nav>{cards}</div>' if cards else "")
@@ -451,7 +459,7 @@ def league_block(body: dict[str, Any], heading: str, lead: str, following: dict[
         number = current_round(rounds)
         if number:
             parts.append(card(f"Runde {number}, {season}", f"Round {number}, {season}", match_list(rounds[number], season),
-                              link(fixtures_path(slug), "Terminliste", "Fixtures")))
+                              link(fixtures_path(slug), f"Terminliste {season}", f"Fixtures {season}")))
             parts.append(card(f"Rundene i {season}", f"The rounds of {season}", round_strip(slug, season, rounds)))
     return article(heading, lead, *parts)
 
@@ -464,7 +472,7 @@ def club_block(row: dict[str, Any], body: dict[str, Any], heading: str, lead: st
     if not ahead and following:
         ahead, ahead_season = in_order(_involving(following.get("fixtures") or [], tid))[:5], following["league"]["season"]
     recent = in_order(_involving(body.get("results") or [], tid))[-5:]
-    more = link(fixtures_path(team=row["team"]), "Terminliste", "Fixtures", "static-more") if following or body.get("fixtures") else ""
+    more = link(fixtures_path(team=row["team"]), f"Terminliste {ahead_season}", f"Fixtures {ahead_season}", "static-more") if following or body.get("fixtures") else ""
     return article(heading, lead, paragraphs(lines[:2]),
                    card("Neste kamper", "Next matches", match_list(ahead, ahead_season), more),
                    card("Siste kamper", "Latest matches", match_list(recent, season, newest_first=True)),

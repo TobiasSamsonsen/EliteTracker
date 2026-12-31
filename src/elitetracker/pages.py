@@ -487,7 +487,8 @@ def _is_listed(listed: dict[str, int] | None, body: dict[str, Any]) -> bool:
 
 
 def _season_crumbs(body: dict[str, Any], listed: dict[str, int] | None) -> list[tuple[str, str]]:
-    return [("/", "EliteTracker"), *((href, name) for href, name, _ in sh.season_steps(body, _is_listed(listed, body)))]
+    # Without the query: a view has one address to a search engine, whatever division it is on.
+    return [("/", "EliteTracker"), *((href.split("?")[0], name) for href, name, _ in sh.season_steps(body, _is_listed(listed, body)))]
 
 
 def _match_pages(report: dict[str, Any], around: _Matches | None = None, listed: dict[str, int] | None = None) -> list[tuple[str, dict[str, Any]]]:
@@ -711,7 +712,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     lists = []
     if ahead and ahead.get("fixtures"):
         lists.append(sh.card("Neste kamper", "Next matches", sh.match_list(sh.in_order(ahead["fixtures"])[:16], source["league"]["season"], rounds="eliteserien"),
-                             sh.link(sh.fixtures_path(), "Terminliste", "Fixtures")))
+                             sh.link(sh.fixtures_path(), f"Terminliste {source['league']['season']}", f"Fixtures {source['league']['season']}")))
     lists.append(sh.card("Siste kamper", "Latest matches", sh.match_list(
         [m for m in sh.all_matches(first) if sh.played(m)][-16:], season, newest_first=True, rounds="eliteserien")))
     put(f"/{VIEWS['matches']}/", card={"kind": "page", "title": "Kamper og odds",

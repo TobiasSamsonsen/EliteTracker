@@ -355,6 +355,24 @@ def test_an_earlier_seasons_round_leads_to_its_own_matches_not_to_the_list_of_th
     assert 'href="/kamper/"' in listed and '<a href="/terminliste/obos-ligaen/"' not in listed   # not built here: a word, no link
 
 
+def test_a_fixture_list_reads_well_in_a_search_result():
+    from elitetracker import static_html as sh
+    odds = {"home_win": 0.5, "draw": 0.3, "away_win": 0.2}
+    body = _season(2027, [], [_match("a", "2027-03-13", 1, **odds)])["eliteserien"]
+    body["table"].append({"team": "Sarpsborg 08", "team_id": "x", "position": 3})
+    for team in (None, body["table"][0], body["table"][2]):
+        page = sh.fixtures_page(body, team)
+        assert len(page["title"]) <= 62 and len(page["description"]) <= 160 and page["title"].count("2027") == 1
+    whole = sh.fixtures_page(body)
+    assert whole["title"] == "Terminliste Eliteserien 2027: kamper og odds — EliteTracker"
+    assert whole["description"].endswith("runde for runde. Seriestart: Viking–HamKam 13. mars kl. 17:00.")
+    text = re.sub(r"<[^>]*>", "", sh.fixtures_page(body, body["table"][0])["block"])
+    assert "Lørdag 13. mars Runde 1" in text and "Viking 17:00 HamKam" in text      # the words stand apart without a stylesheet
+    assert '<time datetime="2027-03-13">' in whole["block"]
+    over = sh.fixtures_page(_season(2026, [_match("a", "2026-05-01", 1, home_goals=1, away_goals=0)])["eliteserien"])
+    assert "alle resultatene" in over["title"] and "odds" not in over["description"]
+
+
 def test_the_fixture_list_starts_with_what_is_to_come(tmp_path):
     from elitetracker import static_html as sh
     odds = {"home_win": 0.5, "draw": 0.3, "away_win": 0.2}
