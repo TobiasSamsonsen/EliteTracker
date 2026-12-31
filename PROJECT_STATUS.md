@@ -6554,7 +6554,7 @@ features with every kind, and a network given everything learns noise (+0.038 or
 
 **The choice did not hold up**: a sixth of its gain was left. The part learnt from other leagues turned round. The shots part kept its size.
 
-**3. Shots on v9.1 itself** (`on_shipped.py`, looked at afterwards). **Does not stand:** taught only by seasons with xG it gives OBOS-ligaen -0.0014 (t -0.8), see "The learners rechecked on the seasons that have the data". A ridge on the 50 shot features that corrects the expected goal difference, learnt on earlier seasons only:
+**3. Shots on v9.1 itself** (`on_shipped.py`, looked at afterwards). Taught only by Norway's seasons with xG it gives OBOS-ligaen -0.0014 (t -0.8); taught abroad by seasons with xG -0.0044 (t -2.8), see "A general model, then tuned to Norway". A ridge on the 50 shot features that corrects the expected goal difference, learnt on earlier seasons only:
 
 | | 2020-2024 | 2025-2026 | 2020-2026 | Eliteserien / OBOS-ligaen |
 |---|---|---|---|---|
@@ -6621,7 +6621,7 @@ leak was caught; made-up statistics gave no gain. Norway is in none of the train
 
 The gain in Eliteserien is about the size of the one abroad, and five seasons are far too few to see it: a gain of 0.0009 with this spread needs some 16,000 matches to reach t 2. Not shipped.
 
-**The shots correction is now a case for OBOS-ligaen alone** (and no longer: taught by seasons with xG only, 2024-2026 is -0.0014, t -0.8; see "The learners rechecked on the seasons that have the data"). Eliteserien 2020-2026 -0.0007 (t -0.6). OBOS-ligaen 2020-2023 -0.0045 (t -3.2), and with xG on file, 2024-2026, still -0.0050 (t -2.7);
+**The shots correction is now a case for OBOS-ligaen alone** (2024-2026: -0.0014, t -0.8, taught by Norway's seasons with xG only; -0.0044, t -2.8, taught abroad; see "A general model, then tuned to Norway"). Eliteserien 2020-2026 -0.0007 (t -0.6). OBOS-ligaen 2020-2023 -0.0045 (t -3.2), and with xG on file, 2024-2026, still -0.0050 (t -2.7);
 corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 
 **3. UEFA's competitions.** Learnt on the misses of round five's odds. 45 combinations of learner and features on 2022/23-2024/25; the lowest log loss was written down and scored once.
@@ -6641,6 +6641,39 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
 
+## A general model, then tuned to Norway (2026-12-31) - research, nothing published
+
+**Question.** The owner: "And how about a general model, then finetuned to Norway? Did you try that?" Three times, none as it should be: "General models" above (6 times the weight on Norway, or a transformer trained on: nothing), half the model and half learners of every league (-0.0042, then +0.0035;
+taught from 2015 on, xG or not), and what 27 leagues teach put on Norway as it is. Now taught abroad only by 2021 on with an xG history, then moved only as far as Norway's right seasons ask for. Protocol and code before any score: `experiments/improvements/ml/tuned.md`, `tuned.py`. Main numbers were fixed beforehand
+(tuned at 0.3; whole models at 30 %). Noise from a season's first match day on, at home and abroad, changed 0 predictions; a planted leak was caught. 2025-2026 had been scored in other rounds.
+
+**1. A whole model: no.** 75 ratings, form and rest features; abroad, then tuned. Eliteserien 2023-2026 (958), OBOS-ligaen 2024-2026 (716), 30 % of it:
+
+| | Eliteserien, v9.1 / leak-free | OBOS-ligaen, v9.1 / leak-free | leak-free, 2025-2026 alone |
+|---|---|---|---|
+| ridge | +0.0031 (t +2.6) / -0.0011 (t -0.8) | +0.0020 / -0.0023 (t -1.1) | +0.0008 / +0.0024 |
+| LightGBM | +0.0033 (t +2.7) / -0.0011 (t -0.7) | +0.0013 / -0.0035 (t -1.6) | +0.0002 / +0.0022 |
+| network | +0.0031 (t +2.7) / -0.0011 (t -0.8) | +0.0019 / -0.0025 (t -1.2) | +0.0010 / +0.0022 |
+
+What it gives beside the leak-free model comes from 2023-2024. **Tuning adds nothing** to the model as it comes from abroad: -0.0004 to +0.0004 in all twelve.
+
+**2. Corrections taught abroad: shots in OBOS-ligaen, yes.** Ridge, on top of the model:
+
+| | | as it comes from abroad | **tuned (main)** | Norway alone | tuned, 2025-2026 |
+|---|---|---|---|---|---|
+| **OBOS-ligaen (720), 50 shot features** | v9.1 | **-0.0044 [-0.0074, -0.0014] (t -2.8)** | **-0.0036 [-0.0067, -0.0005] (t -2.4)** | -0.0014 (t -0.9) | -0.0019 (t -1.0) |
+| | leak-free | -0.0043 (t -2.6) | -0.0049 [-0.0091, -0.0006] (t -2.4) | -0.0034 (t -1.4) | -0.0017 (t -0.7) |
+| Eliteserien (960), 50 shot features | v9.1 / leak-free | -0.0005 / -0.0002 | -0.0013 (t -0.8) / -0.0024 (t -1.2) | -0.0022 (t -1.8) / -0.0041 (t -1.9) | -0.0017 / -0.0021 |
+| Eliteserien, xT | v9.1 / leak-free | -0.0012 / -0.0001 | -0.0005 / -0.0005 | +0.0008 / +0.0001 | -0.0003 / +0.0003 |
+| Eliteserien, every statistic | v9.1 / leak-free | -0.0017 (t -0.9) / -0.0010 | -0.0014 (t -0.9) / -0.0019 (t -1.0) | 0.0000 / -0.0016 | -0.0030 (t -1.3) / -0.0024 |
+
+- **This answers what the recheck below left open:** the lesson was right, Norway's own seasons with xG were too few to teach it. Here no match without xG taught it, and as it comes from abroad no Norwegian result either. By season on v9.1: -0.0062, -0.0043, -0.0027. Brier t -2.8, RPS t -3.0.
+- Afterwards (`why`): the correction is about the right size (1.48, se 0.56, better for each goal added; leak-free 1.21), and dealt to random matches of the season it did as well in 3 of 2,000 (leak-free 2). The -0.0022 logged before for 2022-2026 was held down by 2022 (+0.0046), taught by one season abroad.
+- **Against it:** shots were singled out with these seasons in view; 2025-2026 alone is -0.0035 (t -1.9) as it comes from abroad and -0.0019 (t -1.0) tuned; the gain has shrunk each season. The choice on 2023-2024 (moved furthest) got -0.0015 (t -0.6).
+- Tuned or not makes no certain difference anywhere (OBOS-ligaen +0.0008, t +0.8, and -0.0005, t -0.3).
+
+**Verdict.** A whole general model: no, tuned or not. The shots correction for OBOS-ligaen is again the best candidate, now taught abroad: passes the relaxed bar set beforehand (below 0, also on 2025-2026, on both baselines), not the strict one. It would need NIFS's shots after each round and be a MAJOR version. Not built; the owner decides.
+
 ## The learners rechecked on the seasons that have the data (2026-12-31) - research, nothing published
 
 **Question.** The owner: "Are you certain that you've done everything correctly? Much of the data is not available until 2023, so training on data before that would be training on the wrong data." Right for much of it. The load, injury and
@@ -6650,7 +6683,7 @@ leagues" was taught by 2021 on, but the league baseline under it by 2015 on, wit
 **Now:** taught by Eliteserien 2021 on, OBOS-ligaen 2023 on, the others 2021 on, and only by matches where the features are known; chosen on 2023-2024. Run the old way the code gives the logged numbers back. Noise from a season's first day on
 changed 0 predictions of it; a planted leak was caught.
 
-**1. The shots correction for OBOS-ligaen does not stand: the one gain that had been put forward for the site.** 50 shot features, OBOS-ligaen 2024-2026 (720 matches, all with xG behind them):
+**1. The shots correction for OBOS-ligaen does not stand when Norway's own seasons with xG teach it: the one gain that had been put forward for the site.** (Later the same day: taught abroad by seasons with xG it does, -0.0044, t -2.8; see "A general model, then tuned to Norway".) 50 shot features, OBOS-ligaen 2024-2026 (720 matches, all with xG behind them):
 
 | taught by | on v9.1 | on the leak-free model |
 |---|---|---|
@@ -6659,8 +6692,8 @@ changed 0 predictions of it; a planted leak was caught.
 | only seasons without xG | -0.0054 (t -2.5) | -0.0032 (t -1.3) |
 
 - By season, right seasons on v9.1: -0.0034, -0.0019, +0.0011. The gain comes from what was learnt before the division had xG. Eliteserien 2022-2026: -0.0003 before, -0.0005 (t -0.4) now.
-- Wrong lesson or too few matches? (`why`, thought of afterwards.) Not settled. As few matches drawn from the seasons without xG teach v9.1 more than the right seasons do in 39 draws of 40, and the leak-free model less in 39 of 40. What the two spans teach hardly agrees (r 0.24 and 0.15).
-- The -0.0047 over 2020-2026 counted 2020-2023, when OBOS-ligaen's baseline had no xG or no history of it. **Not to be shipped on this;** a new season's odds, logged before kick-off, can settle it.
+- Wrong lesson or too few matches? (`why`, thought of afterwards.) Not settled here; too few, by "A general model, then tuned to Norway". As few matches drawn from the seasons without xG teach v9.1 more than the right seasons do in 39 draws of 40, and the leak-free model less in 39 of 40. What the two spans teach hardly agrees (r 0.24 and 0.15).
+- The -0.0047 over 2020-2026 counted 2020-2023, when OBOS-ligaen's baseline had no xG or no history of it. **Not to be shipped on this.**
 
 **2. The other rounds.** Log loss on 2025-2026, each taught the old and the right way:
 
@@ -6694,7 +6727,7 @@ The baseline itself hardly moved: -0.0001 on 2023-2024, +0.0002 (t +1.4) on 2025
 **What the old way did.** With LightGBM on UEFA's competitions every one of 13 sets looked like a gain on 2025-2026 (-0.0003 to -0.0023), useless ones too; on the right seasons they run from -0.0015 to +0.0006 with none past t -1.5. The trees had learnt
 the level of seasons without xG. For a ridge on line-up features it made little difference: those are empty before 2021 and an empty column teaches nothing. Made-up results cost the same both ways (Norway, 20 sets: time since return +0.0011 where line-ups are known), so the +0.0066 of one set in the injury round was mostly bad luck.
 
-**Verdict.** Nothing at all for v9.1. Abroad the findings hold. **Rule from now on:** a learner is taught only by seasons in which the baseline and the features had what they have today.
+**Verdict.** Nothing for v9.1 from these rounds as they were taught. Abroad the findings hold. **Rule from now on:** a learner is taught only by seasons in which the baseline and the features had what they have today.
 
 ## Seven ideas nobody had tested (2026-12-31) - research, nothing published
 

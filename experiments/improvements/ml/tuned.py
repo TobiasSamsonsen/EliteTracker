@@ -2,6 +2,7 @@
 
     tuned.py correct shipped|full      # A: corrections
     tuned.py whole ridge|lightgbm|network   # B: whole models, on both baselines
+    tuned.py why                       # afterwards: shots taught abroad on OBOS-ligaen
     tuned.py nothing                   # A on made-up Norwegian results
     tuned.py check
 """
@@ -186,6 +187,35 @@ def whole(kind):
         show(N, arm, {f"{name}, {c:.0%}": np.nan_to_num(c * (d - N[arm + "_diff"])) for name, d in got.items() for c in (.15, .3, .5)}, ok, f"whole, {kind}", "abroad, tuned, 30%", "abroad, 30%")
 
 
+def why():
+    """Thought of after the scores: shots taught abroad, as it is, by season and on both league baselines; is it the right size, and could chance do it?"""
+    global YEARS
+    YEARS = range(2022, 2027)
+    N, rng = norway(), np.random.default_rng(0)
+    D, XA, XN, ok = data("50 shot features", N)
+    s, o = N["season"], N["obos"]
+    k = np.nonzero(o & (s >= 2024))[0]
+    for lab, d in (("new", D), ("old", E.baseline())):
+        for arm in ARMS:
+            a = corrections("", arm, N, (d, XA, XN, ok))["abroad, moved 0"]
+            for div, g in (("OBOS-ligaen", o), ("Eliteserien", ~o)):
+                i = np.nonzero(g & (s >= 2024))[0]
+                print(f"{lab} league baseline, {ARMS[arm]:10s}{div} " + " ".join(f"{T}: {won(N, arm, a, np.nonzero(g & (s == T))[0]).mean():+.4f}" for T in YEARS) + f" | 2024-2026 {R.line(won(N, arm, a, i), N['day'][i])}", flush=True)
+            if lab == "old":
+                continue
+            r, w = L.looks(N, k, arm)
+            x, y = a[k] - a[k].mean(), r - np.average(r, weights=w)
+            b = (w * x) @ y / ((w * x) @ x)
+            real, luck = won(N, arm, a, k).mean(), []
+            for _ in range(2000):
+                q = a.copy()
+                for T in (2024, 2025, 2026):
+                    i = k[s[k] == T]
+                    q[i] = rng.permutation(a[i])
+                luck.append(won(N, arm, q, k).mean())
+            print(f"  OBOS-ligaen: for each goal added the sides did {b:+.2f} better (se {((w * (y - b * x) ** 2).mean() / ((w * x) @ x)) ** .5:.2f}); dealt to random matches of the season as good in {(np.array(luck) <= real).sum()} of 2000")
+
+
 # ---------------------------------------------------------------- checks
 def nothing():
     N0, out = norway(), {}
@@ -227,4 +257,4 @@ def check():
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"correct": lambda: correct(a[1]), "whole": lambda: whole(a[1]), "nothing": nothing, "check": check}[a[0]]()
+    {"correct": lambda: correct(a[1]), "whole": lambda: whole(a[1]), "why": why, "nothing": nothing, "check": check}[a[0]]()

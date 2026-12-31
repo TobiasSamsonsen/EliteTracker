@@ -38,4 +38,4 @@ In `PROJECT_STATUS.md`, "The learners rechecked on the seasons that have the dat
 - **Nothing before, nothing now:** Norway and UEFA, every set.
 - **League baseline:** `knows` by a hair on 2023-2024 (0.97724; `own` 0.97725, old 0.97732), no better on 2025-2026. **Unified:** put right from the start on (level with 2021 on in 2023-2024, 0.0002 behind it in 2025-2026).
 
-Added after the first numbers: `why` (is the shots lesson wrong, or are the right seasons too few? not settled) and `differ` (clubs' differences on the right seasons).
+Added after the first numbers: `why` (is the shots lesson wrong, or are the right seasons too few? not settled here; `tuned.md` says too few) and `differ` (clubs' differences on the right seasons).

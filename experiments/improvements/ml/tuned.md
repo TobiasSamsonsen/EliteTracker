@@ -16,3 +16,8 @@ Written before any score. No odds. 2025-2026 has been scored in other rounds, so
 - **What tuning gives** is tuned against abroad as it is, the same matches.
 - **Checks.** Noise in every result and xG from a season's first Norwegian match day on, at home and abroad, must change nothing predicted for it; a planted leak must be caught. Ten sets of made-up Norwegian results.
 - It would be worth shipping by the relaxed bar if the main number is below 0 in a division and stays so on 2025-2026, on both baselines. Any use on the site needs the owner's yes and a new source (PitchAPI or NIFS each round), so a MAJOR version.
+
+## Results
+
+In `PROJECT_STATUS.md`, "A general model, then tuned to Norway". Whole models: no, and tuning adds nothing to them. Corrections: shots taught abroad help OBOS-ligaen 2024-2026 (main number -0.0036, t -2.4, on v9.1; -0.0049, t -2.4, on the leak-free model; 2025-2026 alone -0.0019 and -0.0017), nothing certain in Eliteserien.
+Made-up Norwegian results: every setting loses 0.001 with the shot features and 0.001 to 0.003 with every statistic, so the test does not lean towards a gain. Added after the scores: `why`.
