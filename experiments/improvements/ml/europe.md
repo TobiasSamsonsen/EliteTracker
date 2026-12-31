@@ -50,3 +50,9 @@ and a neural network (16 nets of 24 units averaged, decay 3), all at the setting
 is flattered by having been picked, and 36 of the 45 were worse than nothing. The expectation is therefore about 0 on the final seasons. It is scored once, with ridges at 3 % on shots and on everything beside it as named in the script.
 
 From the families on 2021/22-2024/25 (results only): ratings of a statistic over all of Europe at once carry something the odds lack (territory, defending, where the shots come from; Holm 0.009 each), form in the league and xT in any form do not.
+
+## Two more, written after A2, A3 and C were scored and before these were
+
+**B2, what 27 leagues teach put on Eliteserien.** A3's ridge on every statistic was the best learner abroad (-0.0014, t -4.7). Learnt there on the seasons before (3 %, no Norwegian match in it) and added to Eliteserien's odds, 2022-2026
+(1,200 matches; PitchAPI has no OBOS-ligaen). Norwegian matches before each season are used for the scale of a statistic only. Primary: every statistic on the leak-free model. Beside it: xT alone, the same on v9.1, and "learnt from both".
+**C2, the ratings over all of Europe alone** (families "..., all of Europe", ridge at 3 %), on 2022/23-2024/25 and on 2025/26-2026/27. Exploratory: the families were chosen on the first span and the second has been opened for C.

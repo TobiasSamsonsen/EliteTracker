@@ -1,6 +1,8 @@
 """The tests of europe.md. ML environment, after europe_signals.py build.
 
     europe_learn.py leagues          # A: shots (and the rest) on a goals-and-xG baseline in 27 leagues, seasons 2022-2026
+    europe_learn.py eliteserien      # B2: what those leagues teach, on Eliteserien
+    europe_learn.py ratings          # C2: the ratings over all of Europe alone
     europe_learn.py kinds            # A3: five kinds of learner on every statistic
     europe_learn.py threat           # A2: xT and shots beside each other
     europe_learn.py families A|C     # which families explain what the baseline missed, 2022-2024 (A) or 2021/22-2024/25 (C)
@@ -254,6 +256,38 @@ def norway():
             print(f"{arm:8s} + shots {name:17s} n {k.sum()} {v.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] t {L.tval(v):+.1f} | ES {v[~g].mean():+.4f} ({L.tval(v[~g]):+.1f}) OB {v[g].mean():+.4f} ({L.tval(v[g]):+.1f}) | Brier t {L.tval(a[1] - b[1]):+.1f} RPS t {L.tval(a[2] - b[2]):+.1f} | " + " ".join(f"{v[s[k] == T].mean():+.4f}" for T in range(2022, 2027)))
 
 
+def eliteserien():
+    """B2: what 27 leagues teach about every statistic, put on Eliteserien's odds, 2022-2026."""
+    from final import ridge  # noqa: F401  (final.py puts the learners' folder on the path)
+    D = baseline(); z = {k: v for k, v in np.load(H / "europe/league.npz").items()}; N = L.load(); ship = np.load(H / "shipped_base.npz"); N |= {k: ship[k] for k in ship.files}
+    at = {k: i for i, k in enumerate(z["id"].tolist())}; es = np.array([i for i in range(len(N["y"])) if not N["obos"][i] and N["id"][i] in at and z["has"][at[N["id"][i]]]]); rows = np.array([at[i] for i in N["id"][es].tolist()])
+    X = np.vstack([D["X"], z["X"][rows].astype(float)]); m = len(D["y"]); group = np.concatenate([D["group"], np.full(len(es), -1)]); day = z["day"][rows]; s, y = N["season"][es], N["y"][es]
+    sets = {"xT": np.nonzero(np.char.startswith(D["names"], "xt|"))[0], "every statistic": np.arange(X.shape[1])}
+    print("Eliteserien matches with statistics", len(es), "scored", (s >= 2022).sum())
+    for arm in ("full", "shipped"):
+        add = {(k, w): np.zeros(len(es)) for k in sets for w in ("abroad", "both")}; P = {k: N[arm + k][es] for k in ("", "_diff", "_total", "_slope")}
+        for T in range(2022, 2027):
+            te = np.nonzero(s == T)[0]; tn = np.nonzero((s < T) & ~np.isnan(P["_diff"]))[0]; tr = np.nonzero((D["day"] < day[te].min()) & D["has"])[0]
+            r, w = L.looks(D, tr, "base"); rn, wn = L.looks({k: (v[es] if len(v) == len(N["y"]) else v) for k, v in N.items() if hasattr(v, "shape") and k not in ("names", "family", "kind")}, tn, arm)
+            for name, c in sets.items():
+                A, B = standard(X[:, c], np.concatenate([tr, m + tn]), m + te, group); add[name, "abroad"][te] = B @ weights(A[:len(tr)], r, w, .03)
+                add[name, "both"][te] = B @ weights(A, np.concatenate([r, rn]), np.concatenate([w / w.mean() / r.var(), wn / wn.mean() / rn.var()]), .03)
+        k = (s >= 2022) & ~np.isnan(P[""][:, 0])
+        for (name, where), v in add.items():
+            a, b = scores(L.moved(P[""][k], P["_diff"][k], P["_total"][k], v[k]), y[k]), scores(P[""][k], y[k]); u = a[0] - b[0]; lo, hi = boot(u, day[k])
+            print(f"{arm:8s}+ {name:15s} learnt {where:7s} n {k.sum()} {u.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] t {L.tval(u):+.1f} | Brier t {L.tval(a[1] - b[1]):+.1f} RPS t {L.tval(a[2] - b[2]):+.1f} | " + " ".join(f"{T}: {u[s[k] == T].mean():+.4f}" for T in range(2022, 2027)) + f" | adds sd {v[k].std():.3f}", flush=True)
+
+
+def ratings():
+    """C2: the ratings over all of Europe alone, ridge at 3 %; exploratory."""
+    D = cups(); c = np.nonzero(np.array(["all of Europe" in f for f in D["family"]]))[0]; s = D["season"]; add = np.zeros(len(s)); print("features", len(c))
+    for T in range(2022, 2027):
+        te = np.nonzero(s == T)[0]; tr = np.nonzero((s < T) & (s >= 2021) & ~np.isnan(D["base_diff"]))[0]; r, w = L.looks(D, tr, "base"); A, B = standard(D["X"][:, c], tr, te, D["group"]); add[te] = B @ weights(A, r, w, .03)
+    good = ~np.isnan(D["base"][:, 0]); q = np.full_like(D["base"], np.nan); q[good] = L.moved(D["base"][good], D["base_diff"][good], D["base_total"][good], add[good])
+    for years in ((2022, 2023, 2024), (2025, 2026)):
+        print(cup_line(D, q, "ratings over all of Europe", years))
+
+
 # ---------------------------------------------------------------- C: UEFA's competitions
 def cups():
     e = {k: v for k, v in np.load(H / "europe/europe.npz").items()}; d, f = dict(np.load(OLD / "eu_dev.npz")), np.load(OLD / "eu_final.npz")
@@ -352,6 +386,10 @@ if __name__ == "__main__":
         kinds("check" not in a)
     elif a[0] == "threat":
         threat()
+    elif a[0] == "eliteserien":
+        eliteserien()
+    elif a[0] == "ratings":
+        ratings()
     elif a[0] == "norway":
         norway()
     elif a[0] == "families":
