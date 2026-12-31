@@ -6578,7 +6578,7 @@ ability and team play. Rest, calendar and division are silent there in both divi
 **The "no" of the two rounds above stands, on better grounds** (`rescore.py`). At 30 % beside the leak-free model their predictions do help in 2022-2024 (the general models about -0.003 to -0.004 in
 Eliteserien, -0.005 to -0.007 in OBOS-ligaen), where v9.1's replay had shown nothing. In 2025-2026 the eight models scored there give -0.0010 to +0.0028 and -0.0028 to +0.0013, none past t 1.3.
 
-**Limits.** Weather is the one signal not tested for Norway (not on file; it added nothing in 7,200 European matches). The family tests used 2017-2026, so shots were not found blind to 2025-2026, though they
+**Limits.** Weather was not on file for Norway here (tested later the same day, nothing: "Clubs' own answers, a load metric and the weather"). The family tests used 2017-2026, so shots were not found blind to 2025-2026, though they
 come first on 2020-2024 alone too. The NIFS shots are a one-time backfill: using them live needs a fetch after each round, which the refresh does not do.
 
 ## Every signal in Europe's leagues and competitions, with xT (2026-12-31) - research, nothing published
@@ -6640,6 +6640,58 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
+
+## Clubs' own answers, a load metric and the weather, on four models (2026-12-31) - research, nothing published
+
+**Question.** The owner: are there features left out, such as clubs that are better in the rain or cope better with load, and a load metric; on the Norwegian model, UEFA's, the other leagues' and the unified
+rating (`europe_state.py`, every club in Europe on one scale). Protocol, with each addition committed before its own score: `experiments/improvements/ml/gaps.md`. Code: `gaps.py`, `export_unified.py`, `unified_lineups.py`.
+
+**What was missing.** In the 2,436 + 858 + 1,277 features of the two sections above a condition meant the same for every club; Norway had no weather; load was matches and minutes in the last days. New: the weather at all 5,760
+Norwegian matches (`fetch_norway_weather.py`); for the club and for its eleven, starts lately (half-life 5 days) and what they are used to (28 days), UEFA's matches in; a slope of its own for every club in up to 43 conditions;
+conditions that meet a style. Not testable, no data: age, injuries, call-ups.
+Checks: noise from a day on moved 0 values up to it (two leaks were found this way and mended before any score), a planted leak was caught, and 40 sets of made-up results gave a mean t2 of 0.8 to 1.2 on all four models (chance 1).
+
+**1. Odds.** Lowest log loss on 2020-2024 of load, weather, clubs' own answers and everything new, with a ridge and LightGBM; that one scored once on 2025-2026.
+
+| | choice | 2020-2024 | 2025-2026 |
+|---|---|---|---|
+| Norway, leak-free (2,400 / 960) | weather, ridge | -0.0002 (t -0.2) | +0.0010 (t +0.6); on v9.1 +0.0027 (t +1.8) |
+| UEFA, round five (3,916 / 1,713) | the load metric, ridge | +0.0003 (t +1.1) | +0.0002 (t +0.9) |
+| other leagues, ridge on goals and xG (43,854 / 17,674) | the load metric, ridge | -0.0003 (t -2.7) | -0.0005 [-0.0010, +0.0000] (t -1.9) |
+| **unified rating** (50,170 / 20,347) | load, LightGBM | -0.0011 (t -6.3) | **-0.0019 [-0.0025, -0.0014] (t -6.7)**: leagues -0.0021, UEFA +0.0004 |
+| **the same, each league's level and slope put right first** | the eleven's load, ridge | -0.0007 (t -4.8) | **-0.0013 [-0.0021, -0.0006] (t -4.0)**: leagues -0.0014, UEFA -0.0004 |
+
+- **The load metric** is four numbers: how often the eleven has been starting over a month, how much in the last days, the share without a start in three weeks, and a UEFA match in the four days before. On 2020-2024 the first carries it (t 9 to 12):
+  it says how much of the usual side is playing. **Tiredness is weak:** starts in the last days, that being equal, t -1.9 to -2.8, and about 0 on results alone. After a UEFA match a side does about 0.1 goals worse than its
+  rating (t -3.3 to -3.9), which Norway's 205 such sides did not show (+0.11, t +1.1).
+- Norway's and UEFA's models know the line-up already (v9.0, round five), which would explain why it gives nothing there: Norway -0.0002 to +0.0011.
+- **Each league put right** gives the unified rating -0.0009 and -0.0017 (t -3.5) in the leagues, and is worse in UEFA's competitions (+0.0013, t +2.6; +0.0003).
+- **Telling the rating who played before it learns from a result: no** (`unified_lineups.py`, 2023-2026). In the forecast -0.0007 (t -2.6) in the leagues; in the update +0.0004 (t +5.4), worse; UEFA +0.0003 to +0.0029.
+
+**2. Do clubs differ?** The true spread between clubs in goals a match for one standard deviation of the condition, each league's own slope out, Holm over the conditions.
+
+| | other leagues (989 clubs) | Norway (45 clubs, 2017-2026) |
+|---|---|---|
+| matches in 14 days, 30 days, lately against used to | none (p 0.15 to 0.72), under 0.045 | none (p 0.43 to 0.75), under 0.065 |
+| 3 days' rest or fewer | none (p 0.27), under 0.03 | none (p 0.68), under 0.04 |
+| rain | not on file; UEFA none (p 0.78) | none (p 0.998: less spread than chance gives) |
+| cold, heat, wind, snow | UEFA none (heat nearest, p 0.06) | none (p 0.15 to 0.8), under 0.065 |
+| turf, travel, evening, derby, referee | | none (p 0.19 to 0.7) |
+| **against stronger or weaker sides** | **0.06 (Holm 0.027)** | none (p 0.81) |
+| late in the season; home edge | 0.04 (0.10); 0.035 (0.15) | none (p 0.12; 0.79) |
+
+- **Rain, by club:** the furthest out of 42 are Aalesund +0.40 goals a match (t +2.1) and Fredrikstad -0.49 (t -1.9); two past t 2 are expected by chance, one was found, and mean t2 is 0.84 where chance gives 1.
+  Busy weeks: Molde -0.84 with four matches or more in 14 days (t -2.6, 22 matches), Rosenborg +0.23, Bodo/Glimt -0.15; too few clubs to tell (5).
+- **Such traits hardly last.** A club's slope in 2018-2021 against 2022-2026, 334 clubs: home edge r 0.13 (p 0.009), stronger or weaker sides 0.09 (0.07), matches in 14 days 0.07 (0.11), after a UEFA match -0.20. So they price nothing:
+  worse on all four models' development seasons with a ridge (+0.0001 to +0.0013). LightGBM gained 0.0007 with them on the unified rating, and 0.0001 (t -1.0) once each league was put right.
+
+**3. On average.** Norway: no new family (weather nearest, Holm 0.51: favourites a little weaker in heat, t -2.7). UEFA: none (Holm 1.00). A condition that meets a style looked strong in the leagues (Holm 0.002), but the products were centred
+a little off and so held possession itself; put right, t 0.3 to 1.6.
+
+**Limits.** The weather is a reanalysis of what it was at the home club's usual ground, on a grid of 9 to 25 km, not a forecast. No cup matches outside Norway, no line-ups in qualifying. A spread between Norwegian clubs under about 0.06 goals cannot be seen. A league's
+line-up is known about an hour before kick-off.
+
+**Verdict.** Nothing for v9.1 or the European odds. If the site ever prices other leagues' matches, the unified rating should be given each league's own slope and how regular the eleven is.
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

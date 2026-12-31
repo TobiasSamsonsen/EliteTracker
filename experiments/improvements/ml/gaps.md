@@ -57,3 +57,8 @@ fitted on 2020-2022 (what they explain of the misses there) and nothing else. Sc
 
 **Weather, ridge**: the lowest log loss on 2020-2024 on the leak-free model (-0.0002, t -0.2), which is nothing. No family stands out (weather the nearest, Holm 0.51) and clubs differ in none of 35 conditions (Holm 1.00). Expected: about 0. The load metric is
 scored beside it because the other models chose it.
+
+## Results
+
+In `PROJECT_STATUS.md`, "Clubs' own answers, a load metric and the weather, on four models". In short: load helps the unified rating (-0.0019, t -6.7; -0.0013, t -4.0 with the leagues put right), as a measure of who is playing more than of
+tiredness; just short in the other leagues; nothing for Norway or UEFA. Clubs do not differ in rain or load by more than chance. They do against stronger and weaker sides, too loosely to price.

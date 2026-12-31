@@ -38,3 +38,9 @@ The same for Europe's leagues and competitions (`europe.md` is the protocol; res
 - `europe_signals.py join FOLDER` P, then `build` and `scramble` M: the statistics on our matches, the features, and the test for leaks.
 - `europe_learn.py` M: `leagues` (A), `threat` (A2), `kinds` (A3), `norway` (B), `eliteserien` (B2), `families A|C`, `europe dev`, `europe final KIND SET STRENGTH` (C), `ratings` (C2).
 - `europe_against.py` M: C beside the 35 % trees and Norsk Tipping. `europe_why.py`, `obos_xg.py` M: why shots help where they do.
+
+Clubs' own answers, load and weather on four models (`gaps.md`; results in `PROJECT_STATUS.md`, "Clubs' own answers"). Output in `out/ml/gaps/`:
+
+- `fetch_norway_weather.py`, one folder up, P: the weather at every Norwegian match. `export_unified.py FOLDER` P: the unified rating before every match in Europe, and who started.
+- `gaps.py` M: `build`, `scramble`, `differ N|U|L|R [league] [null]`, `learn N|U|L|R|S dev|final [SET LEARNER] [null]` (S: the unified rating with each league put right).
+- `unified_lineups.py extra` M, `rate FOLDER` P, `score` M: the rating told who played.
