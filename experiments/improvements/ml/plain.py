@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python experiments/improvements/ml/plain.py identity
     PYTHONPATH=src python experiments/improvements/ml/plain.py terms        # every term on v9.1 and on the leak-free model
-    PYTHONPATH=src python experiments/improvements/ml/plain.py weights      # shots, on target and touches in the box in the goals model
+    PYTHONPATH=src python experiments/improvements/ml/plain.py weights [both]   # shots, on target and touches in the box in the goals model
     PYTHONPATH=src python experiments/improvements/ml/plain.py fit NAME TERM[,TERM] [WEIGHT]   # every constant again, each winter
     PYTHONPATH=src python experiments/improvements/ml/plain.py refitted NAME
     PYTHONPATH=src python experiments/improvements/ml/plain.py luck TERM
@@ -19,7 +19,7 @@ import shots_model as sm  # noqa: E402  (puts its engine, with the opening for o
 
 mo, H = sm.mo, Path("experiments/improvements/out/ml/plain")
 POINTS, RATIO, SEASONS = 210.0, .0517 / 31, range(2023, 2027)      # Elo points to a goal; v9.1's step from points to the goals model
-SIGNALS = ("shots", "on target", "box")
+SIGNALS = ("shots", "on target", "box")      # and "both": touches in the box in Eliteserien, shots in OBOS-ligaen
 OLD = {k: mo.SPACE[k] for k in ("sh0", "sot", "esh")}
 
 
@@ -41,6 +41,9 @@ class Engine(sm.Engine):
     def shot_goals(self, _):
         if self.signal == "box":
             return self._cached(("extra", "box"), lambda: self._worth(self.box, lambda v: v))
+        if self.signal == "both":
+            obos = {m for m, lg in zip(self.ids, self.league) if lg != "eliteserien"}
+            return self._cached(("extra", "both"), lambda: self._worth({**{m: (v[0][0], v[1][0]) for m, v in self.world.nshots.items() if m in obos}, **self.box}, lambda v: v))
         i = SIGNALS.index(self.signal)
         return self._cached(("extra", i), lambda: self._worth(self.world.nshots, lambda v: (v[0][i], v[1][i])))
 
@@ -168,9 +171,9 @@ def terms():
             report(f"{'':10s}{'':18s}picked {list(took.values())}", e, own, known)
 
 
-def weights():
+def weights(only=None):
     for lab, (e, P) in ready().items():
-        for signal in SIGNALS:
+        for signal in (only,) if only else SIGNALS:
             e.signal = signal
             for key in [k for k in e._cache if k[0] == "goals" and len(k) > 22]:                  # the cache does not know which signal it holds
                 del e._cache[key]
@@ -183,10 +186,10 @@ def weights():
                 pick[k] = L[took[T]][k] - L[0][k]
                 for z in grid:
                     grid[z][k] = L[z][k] - L[0][k]
-            only = None if signal != "box" else e.league == "eliteserien"
-            report(f"{lab:10s}{signal:10s}picked {list(took.values())}", e, pick, only)
+            where = None if signal != "box" else e.league == "eliteserien"
+            report(f"{lab:10s}{signal:10s}picked {list(took.values())}", e, pick, where)
             for z, v in grid.items():
-                report(f"{'':10s}{'':10s}always {z}", e, v, only)
+                report(f"{'':10s}{'':10s}always {z}", e, v, where)
 
 
 # ---------------------------------------------------------------- every constant again
@@ -263,4 +266,4 @@ def luck(name):
 if __name__ == "__main__":
     mo.no_odds()
     a = sys.argv[1:]
-    {"identity": identity, "terms": terms, "weights": weights, "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1])}[a[0]]()
+    {"identity": identity, "terms": terms, "weights": lambda: weights(*a[1:2]), "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1])}[a[0]]()

@@ -32,3 +32,8 @@ Written before any score. No odds. 2023-2026 has been scored for other forms of 
 - **Goes on** if below 0 on both baselines, and on 2025-2026 alone. What goes on is refitted in full: every constant of the model and the new one together, each winter on the past alone (two starts, the better on the past), against the same without it. Several at once if several go on.
 - **Worth proposing** if the full refit is below 0 too. The strict bar (t past 2, Holm over the 14) is reported beside it.
 - **Checks.** With everything off, `market_oos.py` to the last bit. Noise in all results from a season's first day on changes no coefficient. What goes on is also dealt to random matches of the season, 2,000 times.
+
+## What goes on (after the first scores, before any refit)
+
+By the rule: the weights of shots, shots on target and touches in the box, and the term box share. The rest does not: shot share, on target and xG form as terms are above 0 on v9.1; xT form, territory, regular eleven, under 22 and first start back are too; tournament men and heat are not below 0 on 2025-2026.
+Refitted: each of the four alone, and *both*, one weight for touches in the box in Eliteserien and shots in OBOS-ligaen (PitchAPI has no OBOS-ligaen). Touches in the box are on file for 52 matches before 2023, so a weight for them can hardly be picked before 2025.
