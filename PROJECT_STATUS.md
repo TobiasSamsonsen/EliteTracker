@@ -96,6 +96,7 @@ reports and `careers.json` carry them).
 | v8.1 | 2026-12-11 | c5f4e86 | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
 | v9.0 | 2026-12-12 | e063be1 | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
+| v10.0 | -- | -- | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); Eliteserien's odds, the season simulation's too, read the clubs' share of the touches in the two boxes lately (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. See "v10.0" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -141,6 +142,10 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v8.0 (elo-v20.0) | 0.99879 | 6.0 % | 6.2 % | 7.6 % | -0.00055 (-1.96) |
 | v8.1 | 0.99842 | 6.0 % | 6.2 % | 7.6 % | -0.00037 (-1.87) |
 | v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
+| v10.0 | 0.99737 | 6.1 % | 6.4 % | 7.9 % | -0.00036 (-0.92) |
+
+v10.0's new data starts in 2021 (box share) and 2023 (shots), so most of the 4,800 matches move only with the
+matches in Europe. The v9.1 run (main's `src`) reproduced v9.0's stored row to the last digit.
 
 v9.0 gains on Eliteserien 2021-2025 alone, the matches with lineups on file: Eliteserien 0.99301 -> 0.99164,
 its xG seasons 0.96847 -> 0.96618, now below the closing line's 0.96821 on the same matches (v8.1 was 0.00026
@@ -6415,6 +6420,53 @@ The competitions proper do not gain either (both: +0.0007 to 2024, +0.0002 after
 clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-2026 matches were looked at once with a
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
+
+## v10.0: shots, box share, European matches, and one rating for every club in Europe (2026-12-31)
+
+**Asked.** The owner: "Add both together, and rating changes from Uefa matches with unified ratings, as that could make for a good team rating page of all European teams, and Leagues. Find out if we should move the scale so that the numbers
+don't go too high for the best teams." The three signals come from "The most promising signals as plain terms" and "Should UEFA's competitions move a club's rating?" below. Protocols, each committed before its scores, and what was added after looking:
+`experiments/improvements/ml/v10.md`. Code: `v10.py`, `v10_season.py`, `europe_home.py`, `europe_scale.py`.
+
+**What went in.** (1) OBOS-ligaen: half of the xG the goals model learns from is NIFS's shots, in goals at the division's rate over the last matches (`ADConfig.shots_weight` 0.5). (2) Eliteserien: the clubs' share of the touches in the two boxes
+lately moves the odds, half of what it is worth in 40 leagues abroad (`model/box_share.py`). (3) A match in Europe moves the club's Elo, attack and defence by half of what a league match would, from what it showed beyond the expected
+(`model/europe_rating.py`, `EUROPE_SHARE`). Every other constant is v9.1's.
+
+| log loss against v9.1, 2023-2026, every constant fitted again each winter on the seasons before, n 1,680 | all | Eliteserien | OBOS-ligaen |
+|---|---|---|---|
+| all three | **-0.0049 [-0.0084, -0.0015] (t -2.9)** | -0.0071 (t -2.6) | -0.0021 (t -1.4) |
+| shots and box share only | -0.0050 (t -3.3) | | |
+| all three against the two | +0.0001 (t +0.2) | | |
+
+- **The best of the fits' starting places instead of their mean:** -0.0027 (t -1.5). 2025-2026 alone -0.0038 (t -2.1).
+- **European matches neither help nor hurt here** (0.0001). Norway's 415 cannot tell; abroad they gave -0.0010 (t -6.9). They are in because the owner asked and because the page's rating and the club's own then learn from the same matches.
+- **The release's fit moved 12 constants; they were not used.** Fitted each winter and tried on the season after, the moved ones are +0.0028 worse than v9.1's own with the same three additions (t +1.5), and +0.0024 worse than v9.1 (t +1.2).
+- **As shipped, honest: -0.0004 (t -0.8)** against v9.1, 2023-2026, with v9.1's constants and only the three amounts picked each winter (Eliteserien -0.0007, OBOS-ligaen 0.0000). That is the number to expect; strict bar no, relaxed bar yes.
+  With the seasons in view (v9.1's constants have them in view too): **-0.0023 [-0.0046, -0.0002] (t -2.1)**, Eliteserien -0.0015 (t -1.1), OBOS-ligaen -0.0035 (t -1.9), 2025-2026 -0.0027 (t -1.9). By part: shots -0.0011 (t -1.5),
+  box share -0.0009 (t -1.2), European matches -0.0003 (t -0.8). On the version table's 4,800 matches 2016-2025, most of them older than the data, -0.0004 (t -0.9); its xG seasons -0.0009 (t -1.1).
+- **Goals per shot forgets** (half-life 60 matches): NIFS counts about a third more shots from 2026 on. OBOS-ligaen -0.0035 (t -2.0) with it; the rate since 2015 gave less.
+- **Box share holds for later matches too,** so the season simulation uses it whole: 1-14 days ahead -0.0018 (t -1.6), 15-30 -0.0022 (t -2.0), 31-60 -0.0015 (t -1.4), 61-100 -0.0003, 101-150 -0.0003, 151-300 -0.0004.
+- **The season's chances** (`v10_season.py`, 2021-2026, four dates a season, 12 league seasons) against the same code without the three: RPS over places -0.0008 (t -1.6), log loss of the final place -0.012 (t -1.7), better in both divisions and at all four
+  dates. **The strength shock stays at 0.20:** the final place's spread in the forecast is 0.0839 where 0.0833 is right (0.15: 0.0881, 0.25: 0.0798). 0.25 is a little better on RPS (-0.0004, t -2.0) and not on log loss (t -0.7); the same reading as twice before.
+
+**The rating of every club.** 49 top divisions and UEFA's three competitions with qualifying, 104,000 matches since 2015, results and xG only.
+
+- **The leagues' own filter had to be fitted again.** Its constants had been chosen on European matches, where hardly any promoted club plays, and started such a club 0.55 above its league's mean. Chosen on 35,975 league matches 2018/19-2022/23 and
+  judged once on the 40,940 since: **-0.0139 (t -17.1)**, 45 of 49 leagues better, matches with a new club -0.032. A promoted club starts 0.3 below.
+- **European matches with it:** since 2023/24 -0.0002 (t -0.2), the Norwegian clubs' -0.0006; 2018/19-2022/23 +0.0016 (t +1.4). Europe's own constants chosen again on top of it: +0.0052 (t +3.1) where they were not chosen, dropped.
+  **A departure from the written rule:** for this case it said to change only the promoted clubs' start. The whole new filter is used, since the old constants had been tuned on those same European results through 2024/25, so level with them is no loss.
+
+**Should the scale move? No.** (`europe_scale.py`)
+
+- A unit of strength is worth 257 points (+-7; 258 and 255 in the two halves), on 7,085 European matches. So 100 points between two clubs mean the same in Europe (100, +-3) as in Eliteserien. Any squeeze would break that, or would have to
+  move Eliteserien's own numbers, which are the ones people know.
+- The numbers do not run away: Barcelona 2137, Real Madrid 2121, Paris Saint-Germain 2080, Arsenal 2079, Bayern 2068; 9 of 696 clubs above 2000, the median 1532, the lowest 965. Eliteserien's mean is 1647, 11th of the leagues (England 1944). The highest
+  a Norwegian club has been is Bodo/Glimt's 1941.
+- **What does not fit:** the Norwegian clubs' 297 European matches since 2019, seen the day before each: they score 0.041 less a match than the page's gap says (t -1.7), so they stand about 28 points too high beside clubs from elsewhere, and 100 points of
+  theirs are worth 73 (+-12), which misses the bar set. It is not the site's own rating that does it: by their strength alone 74 (+-13). Tried afterwards: every club's lead at home counted in full. That takes the 0.041 to 0.010, but tells every
+  European match a little worse (squared error 0.1522 against 0.1510) and puts the best at 2206. Not used.
+
+**Limits.** Five countries (Andorra, Gibraltar, Kosovo, Malta, San Marino) have clubs from Europe but no league. Russia's level rests on European matches before 2022. No cup matches. The top divisions only, so a club that goes down leaves the page.
+The trend arrow and the movers count league matches only.
 
 ## Machine learning beside the models (2026-12-31) - research, nothing published
 

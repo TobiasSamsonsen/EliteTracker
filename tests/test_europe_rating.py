@@ -3,6 +3,7 @@ replays. `tests/test_rerate.py` holds the what-if page's port of the last."""
 
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -273,3 +274,17 @@ def test_the_page_shows_ours_as_the_site_does_and_every_league(data_dir):
     assert [row[:2] + row[3:] for row in page["leagues"]] == [["AAA", "A-ligaen", 4, 0], ["NOR", "Eliteserien", 4, page["clubs"].index(clubs["Femmeren"])]]
     assert page["leagues"][1][2] == round((1711.4 + 1500 + 1490 + 1480) / 4)
     assert europe_view.ratings_payload(folder / "nothing", {"5": ("n5", 1700.0)}) is None
+
+
+def test_the_pages_crests_are_files_the_site_has() -> None:
+    from elitetracker import europe_view
+    from elitetracker.sources.europe_details import CREST_DIR
+
+    root = Path(__file__).resolve().parents[1] / "data"
+    held = json.loads((root / "europe_ratings.json").read_text(encoding="utf-8"))["clubs"]
+    payload = europe_view.ratings_payload(root, {club: (name, 1650.0) for club, (name, country, _) in held.items() if country == "NOR"})
+    crests = [club[4] for club in payload["clubs"] if club[4]]
+    assert len(crests) > 200 and all(crest.startswith("europe/") for crest in crests)
+    assert all((CREST_DIR / f"{crest.removeprefix('europe/')}.webp").exists() for crest in crests)
+    ratings = [club[2] for club in payload["clubs"]]
+    assert ratings == sorted(ratings, reverse=True)

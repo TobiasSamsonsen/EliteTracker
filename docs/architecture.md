@@ -48,6 +48,7 @@ shadow computation: `pricing.py` has no crowd term.
 | `sources/fotmob.py` | fixtures and results for both divisions, Eliteserien xG (`data/xg.json`) |
 | `sources/sofascore.py` | OBOS-ligaen xG (by hand: `research xg-obos`) |
 | `sources/transfermarkt.py` | squad values (`research market-values`, once a year) |
+| `sources/europe_results.py` | the results of Europe's top divisions and UEFA's competitions, and the ratings made of them (`europe_results.json`, `europe_ratings.json`) |
 | `sources/uefa.py` | Norway's UEFA rank (stored by `refresh` as `uefa_ranks.json`) |
 | `normalize/` | the canonical `Match` and standings schemas; `surfaces.py` the grass table and the surface edge |
 | `validation/` | consistency checks; `refresh` stops on any error |
@@ -57,6 +58,8 @@ shadow computation: `pricing.py` has no crowd term.
 | `model/attack_defence.py` | the goals model: attack, defence, finishing, keeping; the score grid; the blend |
 | `model/probabilities.py` | three-way Elo odds with the draw model |
 | `model/stakes.py` | the run-in's table-stakes term |
+| `model/box_share.py` | the clubs' share of the play in the two boxes, on Eliteserien's odds |
+| `model/europe_rating.py` | one rating for every club in Europe; what a Norwegian club's European match showed |
 | `model/pricing.py` | **how one match is priced**, for every caller (see [model.md](model.md)) |
 | `model/backtest.py`, `benchmark.py`, `fit_params.py` | walk-forward scoring, the closing line, parameter fits |
 | `simulation/season.py` | Monte Carlo of the remaining season (vectorised, NumPy) |

@@ -251,7 +251,13 @@ from dataclasses import dataclass, replace
 # before kick-off), missing regulars and the rating gap to their stand-ins move the prediction through the
 # stakes term (`model.lineup`, `pipeline.fixture_lineups`; the backtest `pipeline.lineup_table`). Ratings
 # untouched. See PROJECT_STATUS.md, "v9.0: the starting XIs on the odds".
-MODEL_VERSION = "v9.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+#
+# v10.0: new data in three places. In OBOS-ligaen half of the xG the goals model learns from is shots
+# (`ADConfig.shots_weight`); in Eliteserien the clubs' share of the play in the two boxes lately moves the
+# odds (`model.box_share`); and a club's matches in Europe move its ratings, half as much as a league match,
+# against opponents rated by one rating of every club in Europe (`model.europe_rating`). See
+# PROJECT_STATUS.md, "v10.0".
+MODEL_VERSION = "v10.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

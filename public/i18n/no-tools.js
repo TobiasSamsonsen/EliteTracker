@@ -349,6 +349,7 @@ const translationsNoTools = {
   'versions.v.v8.0': 'PitchAPIs forventede trussel (xT) blir en del av xG-en målmodellen lærer av',
   'versions.v.v8.1': 'Tabellpresset tilpasset sluttoddsene: 31 Elo, 72 i de to siste rundene',
   'versions.v.v9.0': 'Bekreftede lagoppstillinger flytter oddsene: borte faste spillere og svakere erstattere',
+  'versions.v.v10.0': 'Skudd i OBOS-ligaen, spillet i feltene i Eliteserien og kampene i Europa teller med',
   'runin.empty': 'Ingen kamper igjen å spille.',
   'runin.aria': 'Hver klubbs gjenstående kamper etter dato, hver rute poengene kampen ventes å gi',
   'runin.mode': 'Hvis odds',

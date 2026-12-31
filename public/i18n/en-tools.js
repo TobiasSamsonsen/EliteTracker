@@ -350,6 +350,7 @@ const translationsEnTools = {
   'versions.v.v8.0': 'PitchAPI’s expected threat (xT) joins the xG the goals model learns from',
   'versions.v.v8.1': 'Table pressure fitted to the closing odds: 31 Elo, 72 in the last two rounds',
   'versions.v.v9.0': 'Confirmed lineups move the odds: missing regulars and weaker stand-ins',
+  'versions.v.v10.0': 'Shots in OBOS-ligaen, play in the boxes in Eliteserien and the matches in Europe count',
   'runin.aria': 'Each club’s remaining fixtures in date order, each cell the points the match is expected to give',
   'runin.mode': 'Whose odds',
   'runin.mode.team': 'Team rating',
