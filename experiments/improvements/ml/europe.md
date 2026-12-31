@@ -1,0 +1,27 @@
+# Every signal on Europe's leagues and competitions: the protocol (31 December 2026, written before any score)
+
+The owner: "Try on European leagues as well." After `features.md`, whose one finding was that shots help v9.1 in Norway (-0.0027, t -3.3), found partly on the seasons it was tested on.
+
+Data: 45 team statistics a side (`fetch_europe_stats.py`, PitchAPI: shots by kind and place, big chances, xG by kind, box touches, passes, possession, duels, cards) for about
+30,500 matches of 27 top divisions and 4,500 of UEFA's competitions with qualifying, 2021 on. Goals from 2014 (`all2.npz`). Rules against leakage as in `features.md`: day by day, everything learnt from
+seasons before the one priced, noise in place of the future must change nothing, planted leaks must be caught, no odds before the predictions are written and hashed.
+
+## A. Do shots help elsewhere? (nothing to choose)
+
+Baseline: `leagues.py`'s 75 goals, xG, form and rest features in a ridge over all leagues, each season learnt from the ones before. On top: **the 50 shot features and the ridge explaining 3 % exactly as
+locked for Norway**, learnt on earlier seasons' misses in these leagues. Norway is not in it. All seasons 2022-2026 count, since nothing is picked. Primary: log loss with and without, 95 % over match days.
+Also by season, by league, Brier, RPS, and with every family instead. "Shots are real" needs an interval below 0. Then the families (question 1 of `features.md`) on 2022-2024, with Holm.
+
+## B. Does what these leagues teach about shots help Norway?
+
+The same correction learnt on the 27 leagues alone, put on Norway's leak-free model and on v9.1, 2022-2026, beside the one learnt in Norway. Norway's seasons have all been seen, so this
+supports or weakens the finding and is no clean test. Shots are counted by NIFS there and by PitchAPI here; both are standardised in their own league.
+
+## C. The European competitions
+
+Baseline: round five's walk-forward odds (`export_europe.py`). Its settings were chosen on 2018/19-2024/25 by results, so those seasons flatter it. Features for each club from its league matches, its European matches, and
+ratings of every club in Europe on one scale for each statistic. Families are tested on 2021/22-2024/25 only. Learners are compared on 2022/23-2024/25: ridge explaining 1, 3 or 8 % and LightGBM, on shots, shots
+and chances, every statistic, or everything. The one with the lowest log loss over all matches is written down and scored **once** on 2025/26-2026/27 (1,713 matches; 855 in the competitions
+proper). Also proper, qualifying and Norwegian clubs apart, against the 35 % trees already chosen for qualifying, and against Norsk Tipping last.
+
+Known limits: 2025/26 and 2026/27 were looked at in rounds three to five and by the first trees. Three seasons of statistics is little to learn from in C. A gain under 0.005 there cannot be told from noise.
