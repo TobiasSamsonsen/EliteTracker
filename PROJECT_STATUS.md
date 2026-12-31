@@ -1141,6 +1141,8 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] The qualifying matches, on the page, the Overview and the club pages, and read by the refresh from July ("European qualifying on the page").
 - [ ] July 2027: see that fotmob lists the first draws as this season's file has them, and how it writes a side not known yet (`parse_page` leaves
   out names that begin with Winner, Loser or TBD; not seen in a real list), and that fotmob serves the crests to the runner (not tried from there).
+- [ ] The shots correction on v9.1 (-0.0027, t -3.3): ship it, or log it beside the model through 2027 first? The owner decides; it needs NIFS's shots after each round
+  (one more request a match to an API the refresh already uses for attendance).
 - [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
@@ -6416,6 +6418,9 @@ odds shown days ahead.
 
 ## Machine learning beside the models (2026-12-31) - research, nothing published
 
+**Later the same day:** the Norwegian "no" was measured against a flattered replay. Scored again without it, these models help in 2022-2024 and not in
+2025-2026, so it stands. See "Machine learning again, with every signal on file as a feature".
+
 **Question.** Can a different kind of model, trained on what we have, add something in a blend with the Norwegian model (v9.1) or the
 European one (round five, line-ups included)? `experiments/improvements/ml/`. Every season is predicted from the seasons before it. Settings
 were judged on 2018-2024, and the last two seasons (2025, 2026) scored with a choice fixed before. Log loss against the current model.
@@ -6460,6 +6465,9 @@ top as before.
 made (`europe_strengths.py`), and the site itself needs no new dependency.
 
 ## One general model from every league (2026-12-31) - research, nothing published
+
+**Later the same day:** the Norwegian "no" was measured against a flattered replay. Scored again without it, these models help in 2022-2024 and not in
+2025-2026, so it stands. See "Machine learning again, with every signal on file as a feature".
 
 **Question.** The models above learnt from Norwegian or European matches alone. Does one trained on every league at once, with xG, and then leaned
 towards Eliteserien or the European matches, do better? 116,929 matches, 35,664 with xG. Each season is predicted by a model that has seen
@@ -6513,6 +6521,65 @@ tries. Neither held in 2025-2026: LightGBM +0.0011 to +0.0018, CatBoost +0.0021 
 The last row beats the trees alone by 0.0021 (t -2.3) and then by 0.0012 (t -1.0). These blends were put together after 2025-2026 had been seen for each
 model, so it is no clean test. The choice stays at 35 % trees, which needs less upkeep. Qualifying is where the current model is weakest, and that
 quite different models all help there says it is the model that lacks something, not that one kind is special.
+
+## Machine learning again, with every signal on file as a feature (2026-12-31) - research, nothing published
+
+**Question.** The owner asked for the learners again, with real feature engineering, so that every signal is tested. The rounds above measured against v9.1
+replayed over seasons its constants were fitted on, which flatters it by 0.015. Here the baseline is the leak-free model of "The bookmakers, without
+leakage". Protocol `experiments/improvements/ml/features.md`, committed before any score (65289a8); the choice and its hashed odds before 2025-2026 was opened (e1a802f).
+
+**What was built.** 115 numbers a side and match (results, goal timing, shots, xG, kinds of chance, team play, momentum, shot places, cards, players), then
+2,436 features in 37 families: form at several memories, home and away, against expectation, 22 ratings of other kinds, the eleven and who is missing, coach,
+formation, rest, travel, turf, crowd, calendar, table, squad value, own meetings, referee, style against style. Noise from 14 random days on moved 0 of 137 million values up to the day; planted leaks were caught.
+
+**1. Which signals say something the model misses?** Results only, home against away, 2017-2026, n 4,799; 5,000 shuffles, Holm over the families.
+
+- **Yes:** ratings of other kinds (0.007), shots (0.007; share of the shots, last 8, t +6.2), xG (0.007), the favourite in context (0.007), kinds of chance (0.033), table and season (0.038),
+  against expectation (0.043). Just outside: xG on target (0.054), results (0.075), who is missing (0.106).
+- **With xG and goal ratings taken out too, 2023-2026:** shots (p 0.005), who is missing (0.007) and the eleven's ability (0.019) remain. xG, team play, momentum, cards, squad value and crowd do not.
+- **Nothing** (unadjusted p over 0.15): rest and schedule, coach, formation, turf, referee, runs, own meetings, calendar, momentum, travel, kind of opponent, moving between divisions, style against style over all seasons.
+- Draws: nothing (p 0.195). Goals in the match: a signal (p 0.009), but used in the odds it gives nothing (`totals.py`, -0.0007 to +0.0015).
+
+**2. Does a learner improve the odds?** Log loss against the leak-free model. Some 120 variants were compared on 2020-2024: ridge, elastic net, Gaussian process, XGBoost,
+LightGBM, extra trees, random forest, networks. The kind of learner hardly matters (shots on top of the anchor: -0.003 to -0.005 at the best of three settings each); what it is given does. Shots alone beat all
+features with every kind, and a network given everything learns noise (+0.038 or worse).
+
+| | 2020-2024 (2,400) | 2025-2026 (960), opened once |
+|---|---|---|
+| half the model, half learners taught on every league | -0.0042 (t -2.8) | +0.0035 (t +1.2) |
+| **the choice: that plus 50 shot features** | **-0.0086 (t -4.5)** | **-0.0015 [-0.0076, +0.0048] (t -0.5)** |
+| the model plus the shot features, no other leagues | -0.0033 (t -3.0) | -0.0030 (t -1.5) |
+| other leagues plus six families | -0.0076 (t -4.4) | -0.0032 (t -1.1) |
+| other leagues plus every family | -0.0050 (t -3.2) | +0.0014 (t +0.5) |
+
+**The choice did not hold up**: a sixth of its gain was left. The part learnt from other leagues turned round. The shots part kept its size.
+
+**3. Shots on v9.1 itself** (`on_shipped.py`, looked at afterwards). A ridge on the 50 shot features that corrects the expected goal difference, learnt on earlier seasons only:
+
+| | 2020-2024 | 2025-2026 | 2020-2026 | Eliteserien / OBOS-ligaen |
+|---|---|---|---|---|
+| on v9.1 as published | -0.0025 (t -2.7) | -0.0032 (t -1.9) | **-0.0027 (t -3.3)** | -0.0007 / -0.0047 |
+| on the leak-free model | -0.0033 (t -3.0) | -0.0030 (t -1.5) | -0.0032 (t -3.3) | -0.0011 / -0.0053 |
+| on the mean of eight fits | -0.0036 (t -3.6) | -0.0027 (t -1.4) | -0.0034 (t -3.7) | -0.0013 / -0.0055 |
+
+On v9.1 better in all seven seasons, Brier and RPS t -3.3. Mostly OBOS-ligaen, where xG starts in 2023. Relaxed bar: passes. Strict: passes on 2020-2026, but the shots
+family was picked with those seasons in view, and the one clean test (2025-2026) has t -1.5 to -1.9. NIFS's shots are a source the model does not read, so shipping it would be a MAJOR version.
+
+**Shots inside the engine instead** (`shots_model.py`: a share of each match's observation, all constants refitted each winter) is less good: 2021-2026 -0.0027 (t -1.5), Eliteserien
++0.0004, OBOS-ligaen -0.0058 (t -2.4). With v9.1's constants kept and only the shot weight picked on the past: +0.0004 (2019-2026). A correction on top is the better form.
+
+**4. Against the bookmakers** (`close.py`). The choice is still behind the close, Eliteserien 2021-2026: +0.0082 [+0.0006, +0.0157] where the model has +0.0126; the model plus shots +0.0112.
+Norsk Tipping 2023-2026: Eliteserien +0.0090 (from +0.0132), OBOS-ligaen +0.0063 (from +0.0176); with shots alone +0.0108 and +0.0118. Most of these seasons were used to choose, so
+the gains are flattered; on 2025-2026 the choice has +0.0105 on the close (from +0.0116). Beside the bookmaker it adds nothing (+0.0001 and -0.0010).
+
+**What the bookmaker knows** (`bookmaker.py`, never fed back). Where it parts from the model it leans on the same things: ratings, shots, xG, table, and in Eliteserien the eleven's
+ability and team play. Rest, calendar and division are silent there in both divisions, and the referee in Eliteserien (Holm 0.46 or more), so they can be called empty.
+
+**The "no" of the two rounds above stands, on better grounds** (`rescore.py`). At 30 % beside the leak-free model their predictions do help in 2022-2024 (the general models about -0.003 to -0.004 in
+Eliteserien, -0.005 to -0.007 in OBOS-ligaen), where v9.1's replay had shown nothing. In 2025-2026 the eight models scored there give -0.0010 to +0.0028 and -0.0028 to +0.0013, none past t 1.3.
+
+**Limits.** Weather is the one signal not tested for Norway (not on file; it added nothing in 7,200 European matches). The family tests used 2017-2026, so shots were not found blind to 2025-2026, though they
+come first on 2020-2024 alone too. The NIFS shots are a one-time backfill: using them live needs a fetch after each round, which the refresh does not do.
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 
