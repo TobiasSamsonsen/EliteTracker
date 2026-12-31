@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python experiments/improvements/ml/v10.py identity
     PYTHONPATH=src python experiments/improvements/ml/v10.py fit ref|two|v10 [WORKERS]; then score
-    PYTHONPATH=src python experiments/improvements/ml/v10.py release [WORKERS]
+    PYTHONPATH=src python experiments/improvements/ml/v10.py release [WORKERS]; gate      # gate: do the release's moved constants hold on seasons they have not seen?
 """
 import inspect
 import json
@@ -162,6 +162,43 @@ def score():
         plain.report(f"{a} against {b}, best place", e, v)
 
 
+def give_back(p, cost):
+    """Back to v9.1's value wherever that costs less than 1, the cheapest first."""
+    p = dict(p)
+    while True:
+        now = cost(p)
+        back = {n: cost({**p, n: V91[n]}) - now for n in p if n in V91 and p[n] != V91[n] and n not in ("sh", "eu", "t_box share")}
+        if not back or min(back.values()) >= 1:
+            return p, back
+        n = min(back, key=back.get)
+        p[n] = V91[n]
+
+
+def winter(T):
+    """The release's rule on the seasons before `T`, and v9.1's constants with the three amounts fitted there."""
+    places = [r for r in json.loads((H / "v10.json").read_text()) if r["season"] == T]
+    _, cost = cost_of(T, *ARMS["v10"])
+    p, _ = give_back(min(places, key=lambda r: r["cost"])["constants"], cost)
+    kept = min(({**V91, "eu": .5, "sh": s, "t_box share": b} for s in (0, .1, .2, .3, .5) for b in (0, .5, 1, 1.5, 2)), key=cost)
+    return T, p, kept
+
+
+def gate():
+    with ProcessPoolExecutor(4) as pool:
+        got = {T: (p, kept) for T, p, kept in pool.map(winter, SEASONS)}
+    mo.no_odds()
+    e = Engine(mo.load_world())
+    arms = {"moved": lambda T: got[T][0], "kept": lambda T: got[T][1], "v9.1": lambda T: V91}
+    L = {n: np.zeros(len(e.y)) for n in arms}
+    for T in SEASONS:
+        e.year = T
+        for n, of in arms.items():
+            L[n][e.season == T] = plain.loss(e, e.odds(of(T)))[e.season == T]
+        print(T, "moved:", {n: (V91.get(n), v) for n, v in got[T][0].items() if v != V91.get(n)}, "| kept:", {n: got[T][1][n] for n in ("sh", "t_box share")})
+    for a, b in (("moved", "kept"), ("kept", "v9.1"), ("moved", "v9.1")):
+        plain.report(f"{a} against {b}", e, L[a] - L[b])
+
+
 def release(workers=12):
     T = 2027
     pool_of = [plain.bare(json.loads(f.read_text())["constants"]) for f in sorted(sm.PLAIN.glob("fit_full_2027_*.json"))] + plain.starts(2026) + [{k: v for k, v in V91.items() if k in mo.SPACE}]
@@ -173,13 +210,7 @@ def release(workers=12):
     print("v9.1's constants with nothing new:", round(cost(V91), 2), "; with the three added:", {(b, s): round(cost({**V91, "eu": .5, "sh": s, "t_box share": b}), 2) for b in (.5, 1) for s in (.2, .3, .5)})
     print("places:", sorted(round(c, 2) for _, c, _ in got), "; from v9.1's own:", round(got[-1][1], 2))
     _, best, p = min(got, key=lambda r: r[1])
-    # Back to v9.1's value wherever that costs less than 1, the cheapest first.
-    while True:
-        back = {n: cost({**p, n: V91[n]}) - cost(p) for n in p if n in V91 and p[n] != V91[n] and n not in ("sh", "eu", "t_box share")}
-        if not back or min(back.values()) >= 1:
-            break
-        n = min(back, key=back.get)
-        p[n] = V91[n]
+    p, back = give_back(p, cost)
     print("best", round(best, 2), "; after giving back what costs under 1:", round(cost(p), 2))
     print("moved:", {n: (V91.get(n), p[n], round(back[n], 1) if n in back else None) for n in p if p[n] != V91.get(n)})
     (H / "release.json").write_text(json.dumps(p, indent=1))
@@ -187,4 +218,4 @@ def release(workers=12):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2])}[a[0]]()
+    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2]), "gate": gate}[a[0]]()
