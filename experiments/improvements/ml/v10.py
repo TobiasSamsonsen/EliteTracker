@@ -2,7 +2,7 @@
 
     PYTHONPATH=src python experiments/improvements/ml/v10.py identity
     PYTHONPATH=src python experiments/improvements/ml/v10.py fit ref|two|v10 [WORKERS]; then score
-    PYTHONPATH=src python experiments/improvements/ml/v10.py release [WORKERS]; gate      # gate: do the release's moved constants hold on seasons they have not seen?
+    PYTHONPATH=src python experiments/improvements/ml/v10.py release [WORKERS]; gate; amounts      # gate: do the release's moved constants hold on seasons they have not seen? amounts: with v9.1's kept
 """
 import inspect
 import json
@@ -199,6 +199,20 @@ def gate():
         plain.report(f"{a} against {b}", e, L[a] - L[b])
 
 
+def amounts():
+    """v9.1's constants; the amounts of the three, fitted on every season to 2026. Then each amount as it stands against v9.1, for the size (in view of the same seasons)."""
+    _, cost = cost_of(2027, *ARMS["v10"])
+    table = {(s, b): cost({**V91, "eu": .5, "sh": s, "t_box share": b}) for s in (0, .1, .2, .3, .5) for b in (0, .5, 1, 1.5, 2)}
+    print("v9.1:", round(cost(V91), 2), "; best:", sorted((round(c, 2), k) for k, c in table.items())[:6], "; without shots:", round(table[0, .5], 2), "; without box share:", round(min(table[s, 0] for s in (.1, .2, .3, .5)), 2))
+    mo.no_odds()
+    e = Engine(mo.load_world())
+    e.year, base = 2027, None
+    base = plain.loss(e, e.odds(V91))
+    for lab, q in (("shots .3", {"sh": .3}), ("shots .5", {"sh": .5}), ("box share .5", {"t_box share": .5}), ("box share 1", {"t_box share": 1}), ("European matches .5", {"eu": .5}),
+                   ("all: .3, .5, .5", {"sh": .3, "t_box share": .5, "eu": .5}), ("all: .5, .5, .5", {"sh": .5, "t_box share": .5, "eu": .5})):
+        plain.report(lab, e, plain.loss(e, e.odds({**V91, **q})) - base)
+
+
 def release(workers=12):
     T = 2027
     pool_of = [plain.bare(json.loads(f.read_text())["constants"]) for f in sorted(sm.PLAIN.glob("fit_full_2027_*.json"))] + plain.starts(2026) + [{k: v for k, v in V91.items() if k in mo.SPACE}]
@@ -218,4 +232,4 @@ def release(workers=12):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2]), "gate": gate}[a[0]]()
+    {"identity": identity, "fit": lambda: fit(*a[1:3]), "score": score, "release": lambda: release(*a[1:2]), "gate": gate, "amounts": amounts}[a[0]]()
