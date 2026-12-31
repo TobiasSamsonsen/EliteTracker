@@ -184,13 +184,17 @@ function drawTeamPerformance(wrap, rows) {
     }));
   });
 
-  // The average, broken where it has no value yet.
-  let path = '';
+  // The average, broken where it has no value yet and drawn a little smoothed; the tooltips keep the exact numbers.
+  const runs = [];
   rows.forEach((row, i) => {
     if (row.avg == null) return;
-    path += `${path && rows[i - 1]?.avg != null ? 'L' : 'M'}${xAt(i).toFixed(1)},${y(row.avg).toFixed(1)}`;
+    if (!i || rows[i - 1].avg == null) runs.push([]);
+    runs[runs.length - 1].push([i, row.avg]);
   });
-  if (path) svg.appendChild(svgEl('path', { class: 'team-perf__line', d: path }));
+  for (const run of runs) {
+    const coords = smoothRatings(run, 3).map(([i, avg]) => [xAt(i), y(avg)]);
+    svg.appendChild(svgEl('path', { class: 'team-perf__line', d: curvePath(coords) }));
+  }
 
   // One hit strip per match.
   rows.forEach((row, i) => {
@@ -491,14 +495,12 @@ function drawTeamChart(career) {
     chart.appendChild(label);
   }
 
-  const line = points.map(([date, rating], index) => `${x(times[index])},${y(rating)}`).join(' ');
-  chart.appendChild(
-    svgEl('polygon', {
-      class: 'career-area',
-      points: `${pad.left},${pad.top + plotHeight} ${line} ${pad.left + plotWidth},${pad.top + plotHeight}`,
-    })
-  );
-  chart.appendChild(svgEl('polyline', { class: 'career-line', points: line }));
+  // Drawn a little smoothed, as Compare's lines are; the first and last ratings and the readout below stay exact.
+  const drawn = smoothRatings(points, points.length > 60 ? 3 : 1);
+  const line = curvePath(drawn.map(([, rating], index) => [x(times[index]), y(rating)]));
+  const foot = pad.top + plotHeight;
+  chart.appendChild(svgEl('path', { class: 'career-area', d: `${line} L${pad.left + plotWidth},${foot} L${pad.left},${foot} Z` }));
+  chart.appendChild(svgEl('path', { class: 'career-line', d: line }));
   chart.appendChild(
     svgEl('circle', {
       class: 'career-dot',

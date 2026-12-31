@@ -999,71 +999,6 @@ function filterComparePoints(points, minYear) {
   return (points || []).filter((pt) => Number(String(pt[0]).slice(0, 4)) >= minYear);
 }
 
-/* Gentle centered Gaussian smoothing for the drawn rating curve, pinned at
-   the first and last points so endpoints (including current Elo) stay exact. */
-function smoothCompareRatings(points, radius) {
-  const n = points.length;
-  if (!radius || n < 3) return points;
-  const sigma = Math.max(0.75, radius / 2);
-  const twoSig2 = 2 * sigma * sigma;
-  return points.map((pt, i) => {
-    if (i === 0 || i === n - 1) return pt;
-    const lo = Math.max(0, i - radius);
-    const hi = Math.min(n - 1, i + radius);
-    let sum = 0;
-    let wSum = 0;
-    for (let j = lo; j <= hi; j += 1) {
-      const d = j - i;
-      const w = Math.exp(-(d * d) / twoSig2);
-      sum += points[j][1] * w;
-      wSum += w;
-    }
-    return [pt[0], sum / wSum];
-  });
-}
-
-/* Monotone cubic Hermite spline (Fritsch-Carlson) so the rating curve is
-   smooth without ever overshooting peaks or troughs. */
-function compareCurvePath(coords, tension = 0.7) {
-  const n = coords.length;
-  if (!n) return '';
-  if (n === 1) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
-  if (n === 2) return `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)} L${coords[1][0].toFixed(1)},${coords[1][1].toFixed(1)}`;
-  const d = [];
-  for (let i = 0; i < n - 1; i += 1) {
-    const dx = coords[i + 1][0] - coords[i][0];
-    d.push(dx ? (coords[i + 1][1] - coords[i][1]) / dx : 0);
-  }
-  const m = new Array(n).fill(0);
-  m[0] = d[0];
-  m[n - 1] = d[n - 2];
-  for (let i = 1; i < n - 1; i += 1) {
-    m[i] = d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i]);
-  }
-  for (let i = 0; i < n - 1; i += 1) {
-    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-    const a = m[i] / d[i];
-    const b = m[i + 1] / d[i];
-    const h = Math.hypot(a, b);
-    if (h > 3) {
-      const s = 3 / h;
-      m[i] = s * a * d[i];
-      m[i + 1] = s * b * d[i];
-    }
-  }
-  let path = `M${coords[0][0].toFixed(1)},${coords[0][1].toFixed(1)}`;
-  for (let i = 0; i < n - 1; i += 1) {
-    const dx = coords[i + 1][0] - coords[i][0];
-    const k = (dx / 3) * tension;
-    const cp1x = coords[i][0] + dx / 3;
-    const cp1y = coords[i][1] + m[i] * k;
-    const cp2x = coords[i + 1][0] - dx / 3;
-    const cp2y = coords[i + 1][1] - m[i + 1] * k;
-    path += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${coords[i + 1][0].toFixed(1)},${coords[i + 1][1].toFixed(1)}`;
-  }
-  return path;
-}
-
 function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all') {
   const box = svg.getBoundingClientRect().width || 900;
   const narrow = box < SHAPE_NARROW;
@@ -1139,11 +1074,11 @@ function drawCompareHistory(svg, careerA, careerB, labelA, labelB, range = 'all'
   const smoothRadius = range === '1y' ? 1 : range === '3y' ? 2 : 4;
   series.forEach((points, index) => {
     if (!points.length) return;
-    const drawn = smoothCompareRatings(points, smoothRadius);
+    const drawn = smoothRatings(points, smoothRadius);
     const coords = drawn.map((point) => [x(pointTime(point)), y(point[1])]);
     svg.appendChild(svgEl('path', {
       class: `compare-line compare-line--${index === 0 ? 'a' : 'b'}`,
-      d: compareCurvePath(coords),
+      d: curvePath(coords),
       style: `stroke: ${colors[index]}`,
     }));
     const last = points[points.length - 1];
