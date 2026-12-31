@@ -243,7 +243,7 @@ def norway(lab):
 
 
 # ------------------------------------------------------------ the other leagues
-def filter_one(folder, share, spread=None):
+def filter_one(folder, share, spread=None, deal=None):
     """Every league match's gap and its variance, with European matches as observations of the club at `share`."""
     share = float(share)
     st, matches, coef, country, xg = sources(folder)
@@ -257,8 +257,17 @@ def filter_one(folder, share, spread=None):
         z, noise = max(-2.5, min(2.5, (margin - 2 * MU * math.sinh(g / 2)) / c)), r["var"] + w * 2 / c
         for club, nat, sign in zip(r["club"], r["country"], (1, -1)):
             due[nat].append((r["day"], club, sign * z, noise))
+    if deal:
+        rng, by = np.random.default_rng(int(deal)), defaultdict(list)
+        for nat, v in due.items():
+            for i, r in enumerate(v):
+                by[r[0][:4]].append((nat, i))
+        for places in by.values():
+            for (nat, i), z in zip(places, rng.permutation([due[n][j][2] for n, j in places])):
+                due[nat][i] = (*due[nat][i][:2], z, due[nat][i][3])
     for v in due.values():
         v.sort()
+    print("news of a club in Europe, mean", round(np.mean([r[2] for v in due.values() for r in v]), 3), "spread", round(np.std([r[2] for v in due.values() for r in v]), 3))
     beta, members = st.EURO["beta"], defaultdict(set)
     for m in matches:
         if m["comp"] is None:
@@ -300,9 +309,30 @@ def filter_one(folder, share, spread=None):
         for c in r["club"]:
             europe[c].append(r["day"])
     touched = [any(f"{int(m['utc'][:4]) - 1}{m['utc'][4:10]}" <= d < m["utc"][:10] for c in (m["h"], m["a"]) for d in europe.get(c, ())) for m, _, _ in told]
-    np.savez(H / f"abroad_{share}.npz", gap=np.array([g for _, g, _ in told]), var=np.array([v for *_, v in told]), y=np.array([0 if m["hg"] > m["ag"] else 1 if m["hg"] == m["ag"] else 2 for m, _, _ in told]),
+    np.savez(H / (f"abroad_{share}" + (f"_deal{deal}" if deal else "") + ".npz"), gap=np.array([g for _, g, _ in told]), var=np.array([v for *_, v in told]), y=np.array([0 if m["hg"] > m["ag"] else 1 if m["hg"] == m["ag"] else 2 for m, _, _ in told]),
              season=np.array([m["season"] for m, _, _ in told]), day=np.array([m["utc"][:10] for m, _, _ in told]), nat=np.array([m["country"] for m, _, _ in told]), touched=np.array(touched))
     print("share", share, len(told), "league matches,", sum(touched), "with a club from Europe")
+
+
+def why():
+    import europe_state as st
+    d = dict(np.load(H / "abroad_0.0.npz"))
+    arms = {"real": dict(np.load(H / "abroad_0.5.npz")), **{f"dealt {i}": dict(np.load(H / f"abroad_0.5_deal{i}.npz")) for i in range(1, 7)}}
+    k = (d["nat"] != "NOR") & (d["season"] >= 2018)
+    out = {n: np.zeros(len(d["y"])) for n in arms}
+    for lo, hi in ((2018, 2020), (2021, 2023), (2024, 2026)):
+        past = np.nonzero((d["nat"] != "NOR") & (d["season"] < lo) & (d["season"] >= lo - 4))[0]
+        past = np.sort(np.random.default_rng(0).permutation(past)[:12000])
+        w = st.newton(lambda w: st.loss(st.odds(d["gap"][past], d["var"][past], w), d["y"][past]), st.START, np.full(5, 1e-4), steps=8)
+        s = (d["season"] >= lo) & (d["season"] <= hi)
+        base = st.loss(st.odds(d["gap"][s], d["var"][s], w), d["y"][s])
+        for n, v in arms.items():
+            out[n][s] = st.loss(st.odds(v["gap"][s], v["var"][s], w), d["y"][s]) - base
+    for n, v in out.items():
+        f = lambda g: f"{v[g].mean():+.5f} (t {tval(v[g]):+.1f})"
+        print(f"{n:8s} the curve kept: with a club from Europe {f(k & d['touched'])}, neither {f(k & ~d['touched'])}")
+    u = out["real"] - np.mean([out[f"dealt {i}"] for i in range(1, 7)], axis=0)
+    print(f"real less the mean of the deals: {u[k & d['touched']].mean():+.5f} (t {tval(u[k & d['touched']]):+.1f})")
 
 
 def abroad():
@@ -339,4 +369,4 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[0] in ("check", "norway"):
         mo.no_odds()
-    {"surprises": lambda: surprises(a[1]), "check": check, "norway": lambda: norway(a[1]), "filter": lambda: filter_one(*a[1:4]), "abroad": abroad}[a[0]]()
+    {"surprises": lambda: surprises(a[1]), "check": check, "norway": lambda: norway(a[1]), "filter": lambda: filter_one(a[1], a[2], *[None if x == "-" else x for x in a[3:5]]), "why": why, "abroad": abroad}[a[0]]()

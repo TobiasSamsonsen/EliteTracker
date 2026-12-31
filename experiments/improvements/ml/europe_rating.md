@@ -32,3 +32,7 @@ Fixed: the match is read as news of the club *against the mean of its league tha
 
 Second run, against the league's mean: with a club from Europe -0.0003 at a share of 0.25 (t -4.6) and -0.0004 at 0.5 (t -3.1), but neither club +0.0002 (t +3.4) and +0.0004 (t +4.1). Not near 0, so by the line above it is not used as it stands: every other club of the league is still moved a little by each European match.
 Third and last form: **only the club itself moves**, by the same gain, and the filter's doubts stay as they were. That is what Norway's engine does. Same rule for the matches of neither club. All three runs are reported.
+
+Third run: with a club from Europe -0.0010 at a share of 0.5 (t -6.9), picked -0.0009 (t -3.1), better in 34 and 30 of 48 leagues; neither club still +0.0003 (t +3.5). Two questions before it is believed, asked after these scores:
+1. **The curve.** The step from strengths to odds is refitted for each share and moves every match. With the curve of a share of 0 kept, the matches of neither club should be near 0.
+2. **Which result it was.** The same with the surprises of a calendar year dealt to random club matches in Europe that year (six deals): the general push of clubs in Europe stays, the news in the result goes. What is left of the gain is the push.
