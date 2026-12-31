@@ -88,7 +88,8 @@ onto paid APIs and break the site. So:
   as live-commentary prose, so fotmob is the one source for both.
   The European matches from the league phase on are PitchAPI's: one request a competition, twice a day until its final
   is played, and when a result of its own is due (115, 135 and 165 minutes after kick-off, then hourly for 12 hours);
-  nothing from the final to 20 August. fotmob is asked for one thing PitchAPI does not have, who went on after a shoot-out
+  nothing from the final to 20 August. A list that has lost results or is no league phase is refused, a side not known yet is left out, and
+  what the site's pages cannot be made of is put back (`refresh._europe_step`), each with a warning in the run's log. fotmob is asked for one thing PitchAPI does not have, who went on after a shoot-out
   (`europe.update_shootouts`, December 2026): one league page, only after a tie that ended level, in the runs of the first five
   hours after kick-off, then at the two checks for three days or until it is known.
   Their qualifying (`europe_qualifying.update_qualifying`), asked for in December 2026, is the sixth exception, since PitchAPI

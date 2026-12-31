@@ -130,6 +130,13 @@ def test_the_summer_has_the_qualifying_alone_and_last_seasons_table_is_gone(tmp_
     assert {m["id"] for m in everything["matches"] if m["comp"] == "eclq"} == set(matches)
 
 
+def test_a_page_that_has_lost_its_results_is_refused(tmp_path):
+    path = store(tmp_path, {"cl": tie("4", "3", "1 - 0", "0 - 0") + tie("1", "2", "1 - 0", None)})
+    before = path.read_bytes()
+    store(tmp_path, {"cl": tie("4", "3", None, None)}, now=MORNING + timedelta(hours=12))
+    assert path.read_bytes() == before
+
+
 def test_missing_crests_come_a_few_at_a_time_and_a_refusal_ends_the_round(tmp_path):
     data = quali.load_qualifying(store(tmp_path, {"cl": tie("4", "3", None, None), "ecl": tie("2", "5", None, None)}))
     picture = io.BytesIO()

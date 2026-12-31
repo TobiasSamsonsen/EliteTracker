@@ -163,8 +163,11 @@ def update_qualifying(path: Path = QUALIFYING_PATH, *, ours: Iterable[str] = (),
             wait()
         try:
             rows, called = parse_page(fetch(comp, f"{year}/{year + 1}"))
-        except (FetchError, KeyError, TypeError, ValueError) as exc:
-            print(f"Europe: {comp} qualifying skipped: {exc}")
+            had, has = (sum(r[3] is not None for r in listed) for listed in (matches.get(comp, []), rows))
+            if had - 1 > has:
+                raise FetchError(f"page refused, {has} results where {had} are stored")
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            print(f"::warning::Europe: {comp} qualifying skipped: {exc}")
             if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
                 break
             continue
@@ -214,9 +217,11 @@ def save_crest(club: str, path: Path, fetch: Callable[[str], bytes] = _image) ->
 
 def fetch_crests(data: dict[str, Any], folder: Path = CREST_DIR, *, limit: int | None = CRESTS_PER_RUN,
                  fetch: Callable[[str], bytes] = _image, wait: Callable[[], None] = lambda: time.sleep(random.uniform(4, 8))) -> int:
-    """The crests missing, one image at a time, `limit` at most. A refusal (403, 429) ends the round; never raises on a failed image."""
-    written = 0
-    for index, (club, path) in enumerate(list(missing_crests(data, folder).items())[:limit]):
+    """The crests missing, one image at a time, `limit` at most, in any
+    order, so that one fotmob lacks does not hold up the rest. A refusal (403, 429) ends the round; never raises on a failed image."""
+    written, missing = 0, list(missing_crests(data, folder).items())
+    random.shuffle(missing)
+    for index, (club, path) in enumerate(missing[:limit]):
         if index:
             wait()
         try:

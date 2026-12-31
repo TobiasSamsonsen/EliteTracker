@@ -151,6 +151,17 @@ def test_a_refusal_stops_the_round(tmp_path):
     assert europe_details.update_details({"all": {"cl": rows}}, tmp_path, key="k", now=NOW, fetch=refused) == 0 and len(asked) == 1
 
 
+def test_three_failures_in_a_row_end_the_round(tmp_path):
+    asked = []
+
+    def down(pitch_id):
+        asked.append(pitch_id)
+        raise PitchAPIError("unreachable")
+
+    rows = [["2027-01-19T17:45:00Z", "t_g", "t_x", 1, 0, f"m{n}"] for n in range(18)]
+    assert europe_details.update_details({"all": {"cl": rows}}, tmp_path, key="k", now=NOW, fetch=down) == 0 and len(asked) == 3
+
+
 def test_a_crest_is_fetched_once_from_the_providers_own_host(tmp_path):
     match = pm()
     match["home_team"]["image_url"] = europe_details.CREST_HOST + "ours.webp"

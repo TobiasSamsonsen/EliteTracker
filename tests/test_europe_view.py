@@ -217,8 +217,9 @@ def test_a_shoot_out_is_read_from_fotmob_once_and_only_when_a_tie_ended_level(tm
     """The final of 2025/26 ended level, and nothing after it says who won."""
     path, asked, rows = tmp_path / "europe.json", [], [[*r, f"m{i}"] for i, r in enumerate(season())]
     final = datetime.fromisoformat(rows[-1][0].replace("Z", "+00:00"))
-    page = [{"home": {"id": 1, "name": rows[-1][1]}, "away": {"id": 2, "name": rows[-1][2]}, "eliminatedTeamId": 2},
-            {"home": {"id": 1, "name": "Liverpool"}, "away": {"id": 3, "name": "X"}, "eliminatedTeamId": None}]
+    status = {"utcTime": rows[-1][0]}                                                  # one of the names is written another way there
+    page = [{"home": {"id": 1, "name": rows[-1][1]}, "away": {"id": 2, "name": "Another name"}, "eliminatedTeamId": 2, "status": status},
+            {"home": {"id": 1, "name": rows[-1][1]}, "away": {"id": 3, "name": "X"}, "eliminatedTeamId": 1, "status": {"utcTime": "2026-03-11T20:00:00Z"}}]
 
     def ask(after, check=False, found=page):
         asked.clear()
@@ -236,3 +237,40 @@ def test_a_shoot_out_is_read_from_fotmob_once_and_only_when_a_tie_ended_level(tm
     assert ask(timedelta(hours=10), True) == 0 and not asked
     assert europe.update_europe(path, key="k", now=final - timedelta(days=1), fixture_check=True, fetch=lambda *a: []) == 0
     assert europe.load_europe(path)["shootouts"] == {rows[-1][5]: rows[-1][1]}
+
+
+@pytest.mark.parametrize("how, results", [
+    ("the end is cut off", 188), ("no results", 188), ("no matches", 188), ("not matches at all", 188), ("a side is null", 188), ("a side is not known yet", 188),
+    ("qualifying rounds first", 188), ("a time that is none", 188), ("a result without goals", 187), ("a league match gone", 188), ("one more result", 189)])
+def test_a_strange_list_never_costs_results_or_the_pages(tmp_path, how, results):
+    """The final is still to play, so the list is asked for."""
+    played = [[*r, f"m{i}"] for i, r in enumerate(season())]
+    rows = [*played[:-1], [*played[-1][:3], None, None, played[-1][5]]]
+    match = lambda r: {"id": r[5], "status": "scheduled" if r[3] is None else "finished", "time_utc": r[0], "score_home": r[3], "score_away": r[4],
+                       "home_team": {"id": r[1], "name": r[1]}, "away_team": {"id": r[2], "name": r[2]}}
+    good = [match(r) for r in rows]
+    late = good[-1] | {"id": "new", "time_utc": "2026-06-20T19:00:00Z"}
+    raw = {"the end is cut off": good[:60], "no results": [m | {"status": "scheduled"} for m in good], "no matches": [], "not matches at all": ["x", None],
+           "a side is null": [*good, late | {"home_team": None}], "a side is not known yet": [*good, late | {"home_team": {"id": "t", "name": "Winner QF1"}}],
+           "qualifying rounds first": [*({**late, "id": f"q{i}", "time_utc": f"2025-07-{10 + i}T18:00:00Z"} for i in range(12)), *good],
+           "a time that is none": [good[0] | {"time_utc": "soon"}, *good[1:]], "a result without goals": [good[0] | {"score_home": None}, *good[1:]],
+           "a league match gone": good[1:], "one more result": [match(r) for r in played]}[how]
+    write(tmp_path, rows)
+    asked = []
+    europe.update_europe(tmp_path / "europe.json", key="k", now=datetime(2026, 5, 1, 6, 5, tzinfo=timezone.utc), fixture_check=True,
+                         fetch=lambda league, _: asked.append(league) or (raw if league == europe.COMPETITIONS["cl"] else []))
+    assert len(asked) == 3
+    stored = europe.load_europe(tmp_path / "europe.json")["all"]["cl"]
+    assert sum(r[3] is not None for r in stored) == results and len(stored) in (188, 189)
+    europe_view.check(tmp_path)
+
+
+def test_a_cup_winner_known_from_the_qualifying_is_ours_in_the_league_phase(tmp_path):
+    path = tmp_path / "europe.json"
+    write(tmp_path, [[*r, "m"] for r in season()[:1]], strengths=False)
+    home, away = season()[0][1:3]
+    raw = [{"id": "m", "status": "scheduled", "time_utc": season()[0][0], "score_home": None, "score_away": None,
+            "home_team": {"id": home, "name": home}, "away_team": {"id": away, "name": away}}]
+    europe.update_europe(path, key="k", now=datetime(2026, 1, 5, 6, 5, tzinfo=timezone.utc), fixture_check=True, ours={home: "777"},
+                         fetch=lambda league, _: raw if league == europe.COMPETITIONS["cl"] else [])
+    assert [m["home_id"] for m in europe.load_europe(path)["matches"]] == ["777"]

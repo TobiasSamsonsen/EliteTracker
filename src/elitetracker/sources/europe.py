@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections import Counter
 from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -146,11 +147,43 @@ def every_match(raw: list[dict[str, Any]]) -> tuple[list[list[Any]], dict[str, s
     return sorted(rows, key=lambda r: (*r[:3], r[5])), names
 
 
+def usable(raw: list[dict[str, Any]], comp: str, year: int) -> list[dict[str, Any]]:
+    """The matches of a list that the pages can draw: two named clubs, a kick-off that is a time, none from before September (a
+    qualifying round), and after the league phase only its own clubs (else a side that is not known yet)."""
+    out = []
+    for pm in raw:
+        try:
+            at = _kickoff({"utc": pm["time_utc"]})
+            if at < datetime(year, 9, 1, tzinfo=timezone.utc) or not all(pm[side]["id"] and pm[side]["name"] for side in ("home_team", "away_team")):
+                continue
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if pm.get("score_home") is None or pm.get("score_away") is None:
+            pm = pm | {"status": "scheduled"} if str(pm.get("status")).lower() in ("finished", "awarded") else pm
+        out.append((at, pm))
+    out.sort(key=lambda row: row[0])
+    size = sim.ROUNDS[comp] * sim.CLUBS // 2
+    phase = {pm[side]["id"] for _, pm in out[:size] for side in ("home_team", "away_team")}
+    return [pm for n, (_, pm) in enumerate(out) if n < size or {pm["home_team"]["id"], pm["away_team"]["id"]} <= phase]
+
+
+def wrong(rows: list[list[Any]], stored: list[list[Any]], comp: str) -> str | None:
+    """Why a list must not replace what is stored: it has lost results (one may be annulled), or is no league phase."""
+    results = lambda listed: sum(r[3] is not None for r in listed)
+    if results(rows) < results(stored) - 1:
+        return f"{results(rows)} results where {results(stored)} are stored"
+    played = Counter(club for r in rows[:sim.ROUNDS[comp] * sim.CLUBS // 2] for club in r[1:3])
+    if len(played) > sim.CLUBS or max(played.values(), default=0) > sim.ROUNDS[comp]:
+        return f"{len(played)} clubs, one with {max(played.values())} league matches"
+    return None
+
+
 def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | None = None, fixture_check: bool = False,
-                  clubs: dict[str, str] | None = None, crests: Path | None = None,
+                  clubs: dict[str, str] | None = None, ours: dict[str, str] | None = None, crests: Path | None = None,
                   fetch: Callable[[str, str], list[dict[str, Any]]] | None = None) -> int:
     """Read the match lists that are due (`lists_due`), else ask nothing. A competition that is not asked about, fails, or lists none
-    of our clubs keeps what is stored.
+    of our clubs keeps what is stored, and so does one whose list has gone `wrong`. `clubs`: PitchAPI's id of our clubs, from the
+    Eliteserien; `ours`: name -> our id of those from the qualifying, where a cup winner from OBOS-ligaen comes in.
     Returns the number of matches that are new or changed; never raises on an API error."""
     if not key and fetch is None:
         return 0
@@ -172,16 +205,19 @@ def update_europe(path: Path = EUROPE_PATH, *, key: str | None, now: datetime | 
             fresh += [m for m in stored if m["comp"] == comp]
             continue
         try:
-            raw = get(league, label)
-            rows = parse_matches(raw, comp, known)
+            raw = usable(get(league, label), comp, year)
             listed, called = every_match(raw)
+            if reason := wrong(listed, every.get(comp, []), comp):
+                raise FetchError(f"list refused, {reason}")
+            known |= {club: ours[name] for club, name in called.items() if ours and name in ours}
+            rows = parse_matches(raw, comp, known)
             if crests is not None:
                 update_crests(raw, set(known), crests)
             if listed:
                 every[comp] = listed
                 names.update({c: [name, (names.get(c) or [None, None])[1]] for c, name in called.items()})
-        except (FetchError, KeyError, TypeError) as exc:
-            print(f"Europe: {comp} skipped: {exc}")
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            print(f"::warning::Europe: {comp} skipped: {exc}")
             rows = []
         fresh += rows or [m for m in stored if m["comp"] == comp]
     if not every and not fresh and data["season"] != year:
@@ -217,8 +253,8 @@ def fetch_fotmob(comp: str, season: str) -> list[dict[str, Any]]:
 def update_shootouts(path: Path = EUROPE_PATH, *, now: datetime, fixture_check: bool = False,
                      fetch: Callable[[str, str], list[dict[str, Any]]] = fetch_fotmob) -> int:
     """Who went on in a tie that ended level, until the next round's list says it: one fotmob page for a competition with such a tie
-    from the last hours, or at the twice-daily check for `SHOOTOUT_UNTIL`. Else asks nothing. The clubs are found by name, which the
-    two write alike. Returns the ties settled; never raises on a failed page."""
+    from the last hours, or at the twice-daily check for `SHOOTOUT_UNTIL`. Else asks nothing. The tie is found by its day and a
+    club's name, which the two write alike. Returns the ties settled; never raises on a failed page."""
     data, found = load_europe(path), {}
     for comp, state in _states(data).items():
         level = [tie for stage, ties in state["ties"].items() for tie in ties if tie["played"] and tie["winner"] is None and tie["legs"][-1].get("id")
@@ -227,21 +263,19 @@ def update_shootouts(path: Path = EUROPE_PATH, *, now: datetime, fixture_check: 
         if not level:
             continue
         try:
-            out = {}                                                   # the two clubs' names -> the one knocked out
-            for m in fetch(comp, f"{data['season']}/{data['season'] + 1}"):
-                sides = {str(m[side]["id"]): m[side]["name"] for side in ("home", "away")}
-                if gone := sides.get(str(m.get("eliminatedTeamId"))):
-                    out[frozenset(sides.values())] = gone
-        except (FetchError, KeyError, TypeError) as exc:
-            print(f"Europe: {comp} shoot-outs skipped: {exc}")
+            listed = [m for m in fetch(comp, f"{data['season']}/{data['season'] + 1}") if m.get("eliminatedTeamId")]
+            for tie in level:
+                last, called = tie["legs"][-1], {data["names"][club][0]: club for club in tie["clubs"]}
+                for m in listed:
+                    sides = {str(m[side]["id"]): called.get(m[side]["name"]) for side in ("home", "away")}
+                    if m["status"]["utcTime"][:10] != last["utc"][:10] or not any(sides.values()):
+                        continue                                # one name alike is enough: a club has one match a day
+                    gone, on = sides.pop(str(m["eliminatedTeamId"])), next(iter(sides.values()))
+                    found[last["id"]] = on or next(club for club in tie["clubs"] if club != gone)
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            print(f"::warning::Europe: {comp} shoot-outs skipped: {exc}")
             if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
                 break
-            continue
-        for tie in level:
-            called = {data["names"][club][0]: club for club in tie["clubs"]}
-            gone = out.get(frozenset(called))
-            if gone in called:
-                found[tie["legs"][-1]["id"]] = next(club for name, club in called.items() if name != gone)
     if found:
         _write(data | {"shootouts": (data.get("shootouts") or {}) | found}, path)
     return len(found)

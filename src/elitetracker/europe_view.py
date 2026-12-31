@@ -171,7 +171,7 @@ def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str
     return europe | {"clubs": [club | ({"places": p} if (p := known.get((club["comp"], club["id"]))) else {}) for club in europe["clubs"]]}
 
 
-def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
+def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dict[str, Any] | None:
     data, held = _load(data_dir)
     listed, drawn_ties = data.get("all", {}).get(comp), quali.ties(held)
     before = {k: v for k, v in (("qualifying", _quali_page(comp, held, drawn_ties)),
@@ -187,9 +187,9 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
     odds = _odds(data_dir / STRENGTH_PATH.name, clubs)
     places = None
     if odds and odds["show"] == "places":       # where the league phase can end, and nothing else
-        places, odds = (None if state["done"] else sim.project(state, odds["strength"], odds["model"], edge=odds["edge"], pace=odds["pace"])), None
+        places, odds = (None if state["done"] else sim.project(state, odds["strength"], odds["model"], edge=odds["edge"], pace=odds["pace"], runs=times)), None
     runs = sim.project(state, odds["strength"], odds["model"], draw=(data.get("draw") or {}).get(comp), follow=tuple(ours), edge=odds["edge"],
-                       pace=odds["pace"]) if odds else None
+                       pace=odds["pace"], runs=times) if odds else None
 
     def match(m: dict[str, Any], stage: str | int, neutral: bool = False) -> dict[str, Any]:
         row = {"r": stage, **_when(m["utc"]), "h": at[m["home"]], "a": at[m["away"]]}
@@ -236,7 +236,7 @@ def competition_payload(comp: str, data_dir: Path) -> dict[str, Any] | None:
             ties[stage].append(row)
 
     if odds:
-        _entertainment(comp, state, odds, league, ties, data_dir)
+        _entertainment(comp, state, odds, league, ties, data_dir, times)
     out = {"comp": comp, "season": data["season"], "rounds": sim.ROUNDS[comp], "done": state["done"],
            "clubs": [{"name": data["names"][c][0], "id": data["clubs"].get(c),
                       **({"short": short} if (short := SHORT_NAMES.get(data["names"][c][0])) else {}),
@@ -304,7 +304,7 @@ def _goals(odds: dict[str, Any] | None, m: dict[str, Any], neutral: bool) -> tup
 
 
 def _entertainment(comp: str, state: dict[str, Any], odds: dict[str, Any], league: list[dict[str, Any]],
-                   ties: dict[str, list[dict[str, Any]]], data_dir: Path) -> None:
+                   ties: dict[str, list[dict[str, Any]]], data_dir: Path, times: int) -> None:
     """`fun` on every match with odds: its raw entertainment score before kick-off, and after once played (`europe_excitement`).
     A played league match is judged on its round's eve, with the strengths the clubs had then."""
     names = [r["club"] for r in state["table"]]
@@ -337,7 +337,7 @@ def _entertainment(comp: str, state: dict[str, Any], odds: dict[str, Any], leagu
             continue
         if played or ahead is None:
             eve = {**state, "done": False, "league": [{**m, "hg": None, "ag": None} if m["round"] >= n else m for m in state["league"]]}
-            stakes = sim.league_stakes(eve, strength, model, edge=edge, pace=odds["pace"])
+            stakes = sim.league_stakes(eve, strength, model, edge=edge, pace=odds["pace"], runs=times)
             ahead = None if played else stakes
         else:
             stakes = ahead
@@ -418,3 +418,13 @@ def _odds(path: Path, clubs: list[str]) -> dict[str, Any] | None:
     return {"model": held["model"], "show": held.get("show"), "asof": held.get("asof", "9999"), "played": held.get("played", {}),
             "eve": {"model": held["model"], "s": {}} | held.get("eve", {}), "floor": float(np.percentile([v["s"] for v in held["clubs"].values()], 5)), "strength": {c: held["clubs"][c]["s"] for c in clubs},
             "edge": {c: held["clubs"][c].get("turf", 0.0) for c in clubs}, "pace": {c: held["clubs"][c].get("pace", 0.0) for c in clubs}}
+
+
+def check(data_dir: Path) -> None:
+    """Make every European page of what is stored, with a handful of simulated seasons; raises what the site's build would."""
+    pages = [page for comp in COMPS if (page := competition_payload(comp, data_dir, times=20))]
+    europe = europe_payload(data_dir / EUROPE_PATH.name)
+    if europe is not None:
+        with_places(europe, pages)
+    for page in pages:
+        match_payloads(page, data_dir)

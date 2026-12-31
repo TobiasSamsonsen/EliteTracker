@@ -26,8 +26,10 @@ from elitetracker.sources.fotmob import FetchError
 DETAILS_DIR = "europe"
 CREST_DIR = Path("public/logos/europe")
 CREST_HOST = "https://cdn.pitchapi.dev/images/teams/"
+NO_DETAILS = {"referee": None, "stadium": None, "extras": None, "lineups": None}
 GIVE_UP = timedelta(days=1)        # after this a match is kept with what there is
 LET_GO = timedelta(days=7)         # and one whose pages still fail after this is left alone
+FAILURES = 3                       # in a row, and the round ends: PitchAPI is down
 PER_RUN = 40                       # matches in one refresh: a matchday's eighteen, twice over (nine requests each)
 
 
@@ -68,15 +70,17 @@ def update_details(data: dict[str, Any], data_dir: Path, *, key: str | None, now
     age = lambda utc: now - datetime.fromisoformat(utc.replace("Z", "+00:00"))
     todo = sorted((m for rows in data.get("all", {}).values() for m in rows
                    if len(m) > 5 and m[3] is not None and age(m[0]) < LET_GO and not (folder / f"{match_key(m[5])}.json").exists()), reverse=True)
-    written = 0
+    written = failed = 0
     for utc, home, _, _, _, pitch_id in todo[:limit]:
         try:
             if age(utc) < GIVE_UP and not has_shots(pitch_id):
                 continue
             found = parse_details(get(pitch_id), home)
-        except FetchError as exc:
+            failed = 0
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
             print(f"Europe: match {pitch_id} skipped: {exc}")
-            if getattr(exc, "status", None) in (401, 403, 429):
+            failed += 1
+            if getattr(exc, "status", None) in (401, 403, 429) or failed == FAILURES:
                 break
             continue
         ready = found["lineups"] and (found["extras"] or {}).get("shots")

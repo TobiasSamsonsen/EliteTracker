@@ -6387,7 +6387,10 @@ Norwegian leagues' do (it was every run for two days); a competition whose final
 about; a match without shots yet costs one request a run, not nine; one whose pages still fail after a week is let go (it was asked for ever).
 Booked run by run: 19 to 22 January 2027, 54 matches, 27 list requests against 39 before and no result missed; two July days 0 against 12.
 
-**Fixed on the way.** A season without a Norwegian club in a league phase would have kept last season's page.
+**Fixed on the way.** A season without a Norwegian club in a league phase would have kept last season's page. A side not known yet, a
+qualifying round or a bad kick-off in PitchAPI's list would have stopped the site's build, and every deploy with it; a list cut short would have
+taken the results with it. Such lists are now refused or cleaned, what the pages cannot be made of is put back, an error in a European step does
+not stop the Norwegian leagues, and with fotmob down the European matches (and what else came before) are still stored and pushed.
 
 **Still by hand.** `europe_strength.json`: a new season's clubs, and strengths newer than `asof`, need the research data and `europe_strengths.py`. Until then
 the page has no odds for them.

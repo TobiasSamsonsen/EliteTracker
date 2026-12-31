@@ -5,6 +5,7 @@ fetch -> normalize -> validate -> write pipeline runs on inline payloads.
 """
 
 import json
+from pathlib import Path
 from datetime import date, datetime, timedelta, timezone
 
 import pytest
@@ -634,3 +635,77 @@ class TestSquadsComeLast:
     def test_the_two_flags_exclude_each_other(self):
         with pytest.raises(SystemExit):
             refresh.main(["--no-squads", "--squads-only"])
+
+
+class TestEuropeInTheRefresh:
+    """Nothing European stops the Norwegian leagues, nor the other way round, and nothing the site cannot build is stored."""
+
+    CHECK = datetime(2027, 2, 1, 6, 5, tzinfo=timezone.utc)
+
+    def _root(self, tmp_path):
+        rows = json.loads((Path(__file__).parent / "fixtures" / "champions-league-2025.json").read_text(encoding="utf-8"))
+        rows = [[*r, f"m{i}"] for i, r in enumerate(rows)]
+        names = {c: [c, None] for r in rows for c in r[1:3]}
+        (tmp_path / "europe.json").write_text(json.dumps({"season": 2025, "checked": "x", "clubs": {"Bodø/Glimt": "8402"}, "matches": [],
+                                                          "all": {"cl": rows}, "names": names}), encoding="utf-8")
+        (tmp_path / "europe").mkdir()
+        root = tmp_path / "normalized"
+        root.mkdir()
+        return root
+
+    def test_a_step_that_breaks_the_pages_is_put_back(self, tmp_path, capsys):
+        self._root(tmp_path)
+        path = tmp_path / "europe.json"
+        before = path.read_bytes()
+
+        def step(broken):
+            data = json.loads(before)
+            data["all"]["cl"][-1][1] = "t_tbd" if broken else data["all"]["cl"][-1][1]
+            data["checked"] = "y"
+            path.write_text(json.dumps(data), encoding="utf-8")
+            return 1
+
+        assert refresh._europe_step(tmp_path, lambda: step(True)) == 0 and path.read_bytes() == before
+        assert "::warning::Europe: put back" in capsys.readouterr().out
+        assert refresh._europe_step(tmp_path, lambda: step(False)) == 1 and b'"y"' in path.read_bytes()
+
+    def test_of_the_matches_files_only_the_bad_one_goes(self, tmp_path):
+        self._root(tmp_path)
+        good, bad = (tmp_path / "europe" / f"{refresh.europe_view.match_key(m)}.json" for m in ("m0", "m1"))
+
+        def step():
+            good.write_text(json.dumps({"referee": "R", "stadium": None, "extras": None, "lineups": None}), encoding="utf-8")
+            bad.write_text("[1", encoding="utf-8")
+            return 2
+
+        refresh._europe_step(tmp_path, step)
+        assert json.loads(good.read_text(encoding="utf-8"))["referee"] == "R" and json.loads(bad.read_text(encoding="utf-8")) == refresh.NO_DETAILS
+
+    def test_an_error_in_one_step_leaves_the_others(self, monkeypatch, tmp_path, capsys):
+        root, asked = self._root(tmp_path), []
+
+        def broken(*a, **k):
+            raise RuntimeError("boom")
+
+        for name in ("update_europe", "update_shootouts", "update_details", "update_qualifying"):
+            monkeypatch.setattr(refresh, name, broken if name == "update_europe" else lambda *a, name=name, **k: asked.append(name) or 0)
+        refresh.refresh_europe(root, 2026, [], None, "k", now=self.CHECK)
+        assert asked == ["update_shootouts", "update_details", "update_qualifying"] and "boom" in capsys.readouterr().out
+        asked.clear()
+        refresh.refresh_europe(root, 2026, [], None, "k", now=self.CHECK, fotmob=False)
+        assert asked == ["update_details"]
+
+    def test_fotmob_down_still_fails_the_run_but_after_europe(self, monkeypatch, tmp_path):
+        asked = []
+
+        def down(*a, **k):
+            raise refresh.FetchError("HTTP 403")
+
+        (tmp_path / "eliteserien_2026_matches.json").write_text("[]", encoding="utf-8")
+        monkeypatch.setattr(refresh, "refresh_matches", down)
+        for name in ("refresh_uefa_rank", "refresh_playoffs", "refresh_survival"):
+            monkeypatch.setattr(refresh, name, lambda *a: pytest.fail("fotmob asked again"))
+        monkeypatch.setattr(refresh, "refresh_europe", lambda *a, fotmob: asked.append(fotmob))
+        with pytest.raises(refresh.FetchError):
+            refresh.main(["--root", str(tmp_path), "--season", "2026"])
+        assert asked == [False]

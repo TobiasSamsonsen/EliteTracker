@@ -37,6 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from elitetracker import europe_view
 from elitetracker.model.benchmark import NORSK_TIPPING_PATH
 from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_matches
 from elitetracker.normalize.matches import Match, NormalizationError, dump
@@ -56,8 +57,8 @@ from elitetracker.sources.pitchapi import (
     CONFIRMED_LINEUPS_PATH, LINEUPS_PATH, MATCH_EXTRAS_PATH, update_confirmed_lineups, update_match_extras,
     update_played_lineups,
 )
-from elitetracker.sources.europe import EUROPE_PATH, club_ids, load_europe, open_kickoffs, update_europe, update_shootouts
-from elitetracker.sources.europe_details import CREST_DIR, update_details
+from elitetracker.sources.europe import EUROPE_PATH, club_ids, european_season, load_europe, open_kickoffs, update_europe, update_shootouts
+from elitetracker.sources.europe_details import CREST_DIR, DETAILS_DIR, NO_DETAILS, update_details
 from elitetracker.sources.europe_qualifying import QUALIFYING_PATH, fetch_crests, in_season, load_qualifying, open_kickoffs as qualifying_kickoffs, update_qualifying
 from elitetracker.sources.uefa import fetch_rank
 from elitetracker.validation.matches import validate
@@ -499,6 +500,69 @@ def _refresh_tie(
         print(f"{label} {season}: {len(matches)} matches ({played} played)")
 
 
+def _europe_step(data_dir: Path, step: Callable[[], int]) -> int:
+    """One European step on its own: whatever goes wrong in it is said and left, so it never stops the Norwegian leagues' refresh,
+    and what it stored is put back if the site's pages cannot be made of it (one such file would stop every deploy)."""
+    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name)}
+    pages = data_dir / DETAILS_DIR
+    before = set(pages.glob("*.json"))
+    try:
+        if not (changed := step()):
+            return 0
+    except Exception as exc:                            # noqa: BLE001 - the next run asks again
+        print(f"::warning::Europe: step failed: {exc!r}")
+        changed = 0
+    try:
+        europe_view.check(data_dir)
+        return changed
+    except Exception as exc:                            # noqa: BLE001
+        print(f"::warning::Europe: put back, no pages can be made of it: {exc!r}")
+    for path, content in kept.items():
+        path.unlink(missing_ok=True) if content is None else path.write_bytes(content)
+    # Of the matches' own files only the bad ones go, each for an empty one that is not asked for again.
+    new = {path: path.read_bytes() for path in set(pages.glob("*.json")) - before}
+    for path in new:
+        path.unlink()
+    for path, content in new.items():
+        path.write_bytes(content)
+        try:
+            europe_view.check(data_dir)
+        except Exception:                               # noqa: BLE001
+            path.write_text(json.dumps(NO_DETAILS) + "\n", encoding="utf-8", newline="\n")
+    return 0
+
+
+def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_season: list[dict[str, Any]] | None, key: str | None,
+                   now: datetime | None = None, fotmob: bool = True) -> None:
+    """The European matches (display only), each source only when it can have something new; never raises. `fotmob` False leaves it out.
+
+    PitchAPI: a list a competition when a result of its own is due and at the twice-daily check, then the matches with a result and
+    no page of their own yet. fotmob: who went on after a shoot-out, and the qualifying, which PitchAPI does not have."""
+    now, data_dir = now or datetime.now(timezone.utc), root.parent
+    check = _fixture_check_due(now)
+    path, qualifying = data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name
+
+    def names() -> dict[str, str]:                      # our clubs in the qualifying, by name
+        held = load_qualifying(qualifying)
+        return {held["names"][club][0]: club for club in held["clubs"]} if held["season"] == european_season(now) else {}
+
+    def rounds() -> int:                                # the cup's winner can come from OBOS-ligaen
+        obos = root / f"obosligaen_{season}_matches.json"
+        ours = {str(club) for m in [*eliteserien, *(load_matches(obos) if obos.exists() else [])] for club in (m.home_id, m.away_id) if club}
+        known = {name: club for club, (name, _) in load_europe(path).get("names", {}).items()}
+        return update_qualifying(qualifying, now=now, fixture_check=check, ours=ours, known=known)
+
+    for what, step in (
+        ("match(es) new or changed", lambda: update_europe(path, key=key, now=now, fixture_check=check, ours=names(), crests=CREST_DIR,
+                                                           clubs=club_ids(pitch_season or [], eliteserien))),
+        ("shoot-out(s) settled", lambda: update_shootouts(path, now=now, fixture_check=check) if fotmob else 0),
+        ("match(es) with their details recorded", lambda: update_details(load_europe(path), data_dir, key=key, now=now)),
+        ("qualifying match(es) new or changed", lambda: rounds() if fotmob else 0),
+    ):
+        if count := _europe_step(data_dir, step):
+            print(f"Europe: {count} {what}")
+
+
 def _in_ci() -> bool:
     return bool(os.environ.get("GITHUB_ACTIONS"))
 
@@ -524,10 +588,16 @@ def main(argv: list[str] | None = None) -> int:
         return _results_only(args.root, args.season)
     if args.squads_only:
         return _squads_only(args.root, args.season)
-    refresh_matches(args.root, season=args.season, refresh_guard=not args.force)
-    refresh_uefa_rank(args.root, args.season)
-    refresh_playoffs(args.root, args.season)
-    refresh_survival(args.root, args.season)
+    # fotmob down or a file that fails its checks still ends the run, but after the European matches, which need neither.
+    failed: BaseException | None = None
+    try:
+        refresh_matches(args.root, season=args.season, refresh_guard=not args.force)
+    except (FetchError, SystemExit) as exc:
+        failed = exc
+    if failed is None:                                  # else fotmob is left in peace for this run
+        refresh_uefa_rank(args.root, args.season)
+        refresh_playoffs(args.root, args.season)
+        refresh_survival(args.root, args.season)
     # The attack/defence ratings and the Elo update both run on xG where there
     # is any: fotmob for Eliteserien, Sofascore for OBOS (fotmob has no shotmap
     # for the second division). Top up both for anything newly played.
@@ -558,31 +628,9 @@ def main(argv: list[str] | None = None) -> int:
                 key=pitch_key,
                 season_matches=pitch_season,
             )
-    # The European matches (display only): one PitchAPI request a competition, only when a result of it is due or at the
-    # twice-daily check, then nine for each match that has a result and no page of its own yet.
-    now = datetime.now(timezone.utc)
-    europe = update_europe(args.root.parent / EUROPE_PATH.name, key=pitch_key, now=now,
-                           fixture_check=_fixture_check_due(now),
-                           clubs=club_ids(pitch_season or [], eliteserien_matches), crests=CREST_DIR)
-    if europe:
-        print(f"Europe: {europe} match(es) new or changed")
-    # Who went on after a shoot-out, which PitchAPI does not say: one fotmob page, only after a tie that ended level.
-    shootouts = update_shootouts(args.root.parent / EUROPE_PATH.name, now=now, fixture_check=_fixture_check_due(now))
-    if shootouts:
-        print(f"Europe: {shootouts} shoot-out(s) settled")
-    details = update_details(load_europe(args.root.parent / EUROPE_PATH.name), args.root.parent, key=pitch_key, now=now)
-    if details:
-        print(f"Europe: details of {details} match(es) recorded")
-    # Their qualifying, which PitchAPI does not have: fotmob's three lists, from July until the last tie is settled. The cup's
-    # winner can come from OBOS-ligaen.
-    held = load_europe(args.root.parent / EUROPE_PATH.name)
-    obos = args.root / f"obosligaen_{season}_matches.json"
-    qualifying = update_qualifying(
-        args.root.parent / QUALIFYING_PATH.name, now=now, fixture_check=_fixture_check_due(now),
-        ours={str(club) for m in [*eliteserien_matches, *(load_matches(obos) if obos.exists() else [])] for club in (m.home_id, m.away_id) if club},
-        known={name: club for club, (name, _) in held.get("names", {}).items()})
-    if qualifying:
-        print(f"Europe: {qualifying} qualifying match(es) new or changed")
+    refresh_europe(args.root, season, eliteserien_matches, pitch_season, pitch_key, fotmob=failed is None)
+    if failed is not None:
+        raise failed
     added = pitch_added + update_xg(eliteserien_matches)
     # PitchAPI's xT for the goals model (elo-v20.0): its team extras for each newly
     # played Eliteserien match. Needs PITCH_API_KEY; without it, or on an API error,
@@ -711,8 +759,12 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
         print(f"squads: left for later, the next refresh is due at {due:%H:%M} UTC")
         return 0
     update_squads(by_league["eliteserien"], root.parent / SQUADS_PATH.name)
-    if in_season(now) and now.hour in STALE_CHECK_HOURS and (crests := fetch_crests(qualifying)):
-        print(f"Europe: {crests} crest(s) recorded")
+    if in_season(now) and now.hour in STALE_CHECK_HOURS:
+        try:
+            if crests := fetch_crests(qualifying):
+                print(f"Europe: {crests} crest(s) recorded")
+        except Exception as exc:                        # noqa: BLE001 - a crest never fails the run
+            print(f"::warning::Europe: crests skipped: {exc!r}")
     return 0
 
 
