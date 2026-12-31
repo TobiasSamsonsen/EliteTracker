@@ -1,6 +1,6 @@
 """The constants that follow each league by itself, chosen on league matches. Protocol: v10.md. Project environment.
 
-    PYTHONPATH=src python experiments/improvements/ml/europe_home.py FOLDER [WORKERS]      # FOLDER holds data/raw/europe_*.json
+    PYTHONPATH=src python experiments/improvements/ml/europe_home.py [second] FOLDER [WORKERS]      # FOLDER holds data/raw/europe_*.json
 """
 import json
 import sys
@@ -15,6 +15,9 @@ import europe_rating as er  # noqa: E402
 OUT = Path("experiments/improvements/out/ml/v10/europe_home.json")
 GRID = dict(q=(3e-5, 9.5e-5, 2e-4, 4e-4, 8e-4), keep=(.8, .88, .94, .98, 1), new_season=(.005, .012, .0217, .035, .06), s_start=(.4, .6, .9), s_new=(.2, .3, .4, .52),
             low=(-.55, -.25, 0, .15, .3, .45, .6), top=(.4, .66, .9), s_top=(.257, .4), r=(1, 1.4, 2, 2.96), h=(.2, .3, .4, .544), cap=(2.5,), xg=(.4, .56, .75), r_xg=(.5, .7, .85, 1))
+GRID_2 = dict(GRID, q=(4e-4, 8e-4, .0012, .0018, .0026), new_season=(.035, .06, .09, .13), keep=(.94, .97, 1), r=(1.4, 1.7, 2, 2.4, 2.96), h=(.15, .2, .25, .3))
+EUROPE = dict(beta=(.4, .5, .6, .7, .8, .9, 1), beta_var=(0, .3, .8, 1.2), s_top=(.2, .35, .5), top=(.3, .45, .6, .8), lev_out=(-.4, -.22, 0), below=(-.3, .02, .3), s_below=(.4, .7), s_eur=(.14, .2, .28, .36),
+              q_eur=(1e-4, 5.2e-4, 1e-3, 2e-3), keep_eur=(.6, .778, .9, 1), s_lev=(.2, .34, .5), q_lev=(1e-4, 2.4e-4, 5e-4, 1e-3), lev_coef=(.1, .22, .35, .5), r=(.8, 1.16, 1.6, 2.2), xg=(.4, .656, .85), r_xg=(.7, 1.02), h=(.2, .244, .3))
 S = {}
 
 
@@ -52,11 +55,61 @@ def cost(change):
     return float(l[(s >= 2018) & (s < 2023)].mean())
 
 
-def abroad(change):
+def abroad(change, europe=None, until=9999):
     st = S["st"]
-    r = st.run(S["matches"], S["coef"], S["country"], st.home(S["matches"], change, S["xg"]))
+    if S.get("held", (0,))[0] != change:
+        S["held"] = change, st.home(S["matches"], change, S["xg"])
+    r = st.run(S["matches"], S["coef"], S["country"], S["held"][1], europe)
     s = np.array([m["season"] for m in S["matches"] if m["comp"]])
-    return chances(r["m"], r["v"], np.array([S["y"][i] for i in r["id"].tolist()]), s >= 2015), s
+    return chances(r["m"], r["v"], np.array([S["y"][i] for i in r["id"].tolist()]), (s >= 2015) & (s < until)), s
+
+
+def cost_abroad(args):
+    l, s = abroad(*args, 2023)
+    return float(l[(s >= 2018) & (s < 2023)].mean())
+
+
+def descend(pool, now, grid, price, wrap=lambda c: c, sweeps=4):
+    """Each sweep: every constant alone, then the best one, the best two, ... together."""
+    first, best = dict(now), next(pool.map(price, [wrap(now)]))
+    print("from", round(best, 5), flush=True)
+    for sweep in range(sweeps):
+        moves = [(k, v) for k, vs in grid.items() for v in vs if v != now[k]]
+        gains = {}
+        for c, (k, v) in zip(pool.map(price, [wrap({**now, k: v}) for k, v in moves]), moves):
+            if c < best - 5e-6 and c < gains.get(k, (9,))[0]:
+                gains[k] = (c, v)
+        if not gains:
+            break
+        order = sorted(gains.items(), key=lambda t: t[1][0])
+        tries = [{**now, **{k: v for k, (_, v) in order[:n]}} for n in range(1, len(order) + 1)]
+        got = list(pool.map(price, [wrap(t) for t in tries]))
+        i = int(np.argmin(got))
+        best, now = got[i], tries[i]
+        print("sweep", sweep + 1, round(best, 5), {k: v for k, v in now.items() if v != first[k]}, flush=True)
+    return now
+
+
+def second(folder, workers=13):
+    start(folder)
+    with ProcessPoolExecutor(int(workers), initializer=start, initargs=(folder,)) as pool:
+        home = descend(pool, json.loads(OUT.read_text()), GRID_2, cost)
+        old = {k: S["st"].EURO[k] for k in EUROPE}
+        euro = descend(pool, old, EUROPE, cost_abroad, lambda c: (home, c))
+    OUT.with_name("europe_home_2.json").write_text(json.dumps(dict(home=home, euro=euro), indent=1))
+    before = {k: S["st"].HOME[k] for k in GRID}
+    a, b = told(before), told(home)
+    for lab, k in (("chosen on", (a[1] >= 2018) & (a[1] < 2023)), ("2023/24 on", a[1] >= 2023)):
+        d = (b[0] - a[0])[k]
+        print(f"league matches, {lab}: {d.mean():+.5f} (t {d.mean() / d.std() * len(d) ** .5:+.1f})")
+    start_only = {**before, "low": home["low"], "s_new": home["s_new"]}
+    (l, s), nor = abroad(before, old, 2023), np.array([m["id"] for m in S["matches"] if m["comp"] and "NOR" in (S["country"].get(m["h"]), S["country"].get(m["a"]))])
+    ids = np.array([m["id"] for m in S["matches"] if m["comp"]])
+    for name, args in (("new leagues, new Europe", (home, euro)), ("new leagues, old Europe", (home, old)), ("old leagues with the new start for promoted clubs", (start_only, old))):
+        m, _ = abroad(*args, 2023)
+        for lab, k in (("2018/19-2022/23", (s >= 2018) & (s < 2023)), ("2023/24 on", s >= 2023), ("  Norwegian clubs'", (s >= 2023) & np.isin(ids, nor))):
+            d = (m - l)[k]
+            print(f"European matches, {name}, {lab}: {k.sum()}, {l[k].mean():.4f} -> {m[k].mean():.4f}, {d.mean():+.5f} (t {d.mean() / d.std() * len(d) ** .5:+.1f})")
 
 
 def main(folder, workers=14):
@@ -96,4 +149,4 @@ def main(folder, workers=14):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    second(*sys.argv[2:4]) if sys.argv[1] == "second" else main(*sys.argv[1:3])
