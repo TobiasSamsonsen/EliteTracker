@@ -1726,6 +1726,8 @@ test('a referee page path reads back as its view and slug, and the slug is pages
   assert.deepEqual(routeOfPath('/klubb/viking/'), { view: 'team', team: 'viking' });
   assert.deepEqual(routeOfPath('/tabell/'), { view: 'table' });
   assert.deepEqual(routeOfPath('/kamper/'), { view: 'matches' });
+  assert.deepEqual(routeOfPath('/tabell/obos-ligaen/'), { view: 'table', league: 'obosligaen' });
+  assert.deepEqual(routeOfPath('/kamper/obos-ligaen/'), { view: 'matches', league: 'obosligaen' });
   assert.deepEqual(routeOfPath('/sammenlign/'), { view: 'compare' });
   assert.deepEqual(routeOfPath('/dommer/'), {});
 });
@@ -2023,6 +2025,21 @@ test('Back goes through the app where the page has something behind it, else to 
   assert.deepEqual(run({ state: { n: 2 } }), ['back']);
   assert.deepEqual(run({ state: null }), ['fallback'], 'a page opened by a link never leaves the site');
   assert.deepEqual(run({ state: { n: 0 } }), ['fallback']);
+});
+
+test('Back returns to a page of the site that led here by a page load, not in a new tab or from elsewhere', () => {
+  const prev = { window: globalThis.window, document: globalThis.document };
+  const run = (length, referrer) => {
+    const calls = [];
+    globalThis.window = { history: { state: null, length, back: () => calls.push('back') }, location: { origin: 'https://elitetracker.no' } };
+    globalThis.document = { referrer };
+    try { goBackOr(() => calls.push('fallback')); } finally { Object.assign(globalThis, prev); }
+    return calls;
+  };
+  assert.deepEqual(run(2, 'https://elitetracker.no/terminliste/'), ['back']);
+  assert.deepEqual(run(1, 'https://elitetracker.no/terminliste/'), ['fallback'], 'a new tab');
+  assert.deepEqual(run(2, 'https://www.google.com/'), ['fallback']);
+  assert.deepEqual(run(2, ''), ['fallback']);
 });
 
 test('referee aggregation computes benefit/drawback, home bias, and fouls per card without foul-missing bias', () => {

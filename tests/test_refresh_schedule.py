@@ -100,3 +100,9 @@ def test_obos_is_booked_at_its_probe_minutes_and_not_polled():
     assert rs.next_run([], now, obos=[match(kickoff)]) == kickoff + timedelta(minutes=114)
     assert rs.next_run([], kickoff + timedelta(minutes=121), obos=[match(kickoff)]) == kickoff + timedelta(minutes=130)
     assert rs.next_run([], kickoff - timedelta(hours=3), obos=[match(kickoff)]) == kickoff + timedelta(minutes=114)
+
+
+def test_a_run_is_booked_for_new_year_in_norway():
+    midnight = datetime(2026, 12, 31, 23, 0, tzinfo=timezone.utc)
+    assert rs.next_run([], datetime(2026, 12, 31, 19, 30, tzinfo=timezone.utc)) == midnight
+    assert rs.next_run([], midnight + timedelta(minutes=1)) == datetime(2027, 1, 1, 5, 1, tzinfo=timezone.utc)   # and only once

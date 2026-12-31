@@ -48,8 +48,10 @@ EUROPE = ["europe", "europe:el/table", "europe:cl/matches", "europe:ecl/bracket"
 # The Predict view, its five tabs and the guide, with Firestore answered from a small fixture (see predict_fixture).
 # "predict:tutorial" is the first visit (the guide stands in front of the round); the others are a returning visitor's.
 PREDICT = ["predict:tutorial", "predict", "predict:table", "predict:boards", "predict:leagues", "predict:me", "predict:how"]
+# The pages of their own (pages.py): the fixture lists and a round, by path.
+OWN_PAGES = ["page:terminliste", "page:terminliste/obos-ligaen", "page:terminliste/viking", "page:eliteserien/2026/runde-5"]
 VIEWS = (["overview", "grid", "table", "matches", "ladder", "compare", "explore"]
-         + [f"explore:{item}" for item in EXPLORE] + ["model", "team", "match", "referee"] + EUROPE + PREDICT)
+         + [f"explore:{item}" for item in EXPLORE] + ["model", "team", "match", "referee"] + OWN_PAGES + EUROPE + PREDICT)
 
 READY_PREDICT_JS = """() => {
   const view = document.getElementById('predict-view');
@@ -161,7 +163,7 @@ CHECK_JS = r"""(phone) => {
     }
     // 5. Hidden horizontal clipping inside overflow: clip panels (no scrollable ancestor).
     for (const el of document.querySelectorAll('main *')) {
-      if (!shown(el) || el.closest('.scroller, .overview-clubs, .overview__tools, .overview__races-track, .explore-switcher, .team-tabs, .ptabs, .ref-jump, .eq, .best__bar, .races__bar, .race--summary, .review-gate__watermark, [hidden]')) continue;
+      if (!shown(el) || el.closest('.scroller, .overview-clubs, .overview__tools, .overview__races-track, .explore-switcher, .team-tabs, .ptabs, .ref-jump, .eq, .best__bar, .races__bar, .race--summary, .review-gate__watermark, .visually-hidden, [hidden]')) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 10 && r.height > 10 && r.right > innerWidth + 2 && getComputedStyle(el).position !== 'fixed') {
         let p = el.parentElement, scrollable = false;
@@ -269,6 +271,8 @@ def url_for(base: str, view: str, team: str | None, match_id: str | None = None,
     if view.startswith("europe:"):
         comp, _, tab = view.split(":", 1)[1].partition("/")
         return f"{base}/?view=europe&comp={comp}" + (f"&match={match_id}" if tab == "match" else f"&tab={tab}")
+    if view.startswith("page:"):
+        return f"{base}/{view.split(':', 1)[1]}/"
     if view == "team":
         return f"{base}/?team={team}"
     if view == "match":

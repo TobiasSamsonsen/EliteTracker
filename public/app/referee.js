@@ -117,7 +117,7 @@ function refPageHeader(box, ctx) {
   top.appendChild(back);
   const titles = el('div', 'ref-page__titles');
   titles.appendChild(el('p', 'ref-page__kicker', t('referee.kicker')));
-  titles.appendChild(el('h2', 'ref-page__name', name));
+  titles.appendChild(el('h1', 'ref-page__name', name));
   top.appendChild(titles);
   top.appendChild(shareButton({ title: t('meta.referee.title', { name }) }));
   head.appendChild(top);

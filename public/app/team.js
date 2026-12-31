@@ -1319,7 +1319,7 @@ function renderTeamNext(teamId, report, container, toAll = null) {
   if (!upcoming.length) {
     if (!next || report.league.season !== report.league.current_season) return;
     head.appendChild(el('div', 'label', t(phone ? 'team.nextMatch' : 'team.nextMatches')));
-    const all = el('a', 'team-next__list', t('team.nextSeason', { season: next }));
+    const all = el('a', 'team-next__list', t('fixtures.season', { season: next }));
     all.href = fixtureListPath(null, teamNameById(teamId));
     head.appendChild(all);
     card.appendChild(head);
@@ -2305,6 +2305,11 @@ function renderTeamFixtures(teamId, report, container) {
   section.appendChild(list);
   if (totalPages > 1) {
     section.appendChild(paginator(page, totalPages, (p) => { state.teamFixturesPage = p; renderTeamView(report); }));
+  }
+  if (fixtureListSeason(report) === report.league.season) {
+    const whole = el('a', 'team-next__list', t('fixtures.season', { season: report.league.season }));
+    whole.href = fixtureListPath(null, teamNameById(teamId));
+    section.appendChild(whole);
   }
   container.appendChild(section);
 }

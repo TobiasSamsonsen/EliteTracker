@@ -177,14 +177,15 @@ function overviewSeasonCard(report) {
   return card;
 }
 
-/* The season review's panel in the finished season's card: the whole season, and the followed club's own
-   review where it plays there. */
+/* The season review's panel, in the finished season's card and, until the next season's first match, on its
+   overview: the whole season, and the followed club's own review where it played that season. */
 function overviewReviewBanner(report) {
-  if (!hasSeasonReview(report)) return null;
+  const before = reviewBeforeSeason(report);
+  if (!before && !hasSeasonReview(report)) return null;
   const banner = el('div', 'overview-review-banner');
   const copy = el('div');
   copy.append(
-    el('h3', 'overview-review-banner__title', t('review.banner.title')),
+    el(before ? 'h2' : 'h3', 'overview-review-banner__title', t(before ? 'review.banner.before' : 'review.banner.title', { season: REVIEW_SEASON })),
     el('p', 'overview-review-banner__sub', t('review.banner.sub')));
   const actions = el('div', 'overview-review-banner__actions');
   const action = (label, teamId, className = '') => {
@@ -195,15 +196,22 @@ function overviewReviewBanner(report) {
   };
   action(t('review.banner.cta'), null);
   const favId = typeof getFavoriteClub === 'function' ? getFavoriteClub() : null;
-  const mine = favId && report.table.find((row) => String(row.team_id) === String(favId));
-  if (mine) action(mine.team, String(favId), 'overview-review-banner__btn--club');
+  const mine = favId && (before ? Object.values(state.reports) : [report]).flatMap(({ table }) => table).find((row) => String(row.team_id) === String(favId));
+  // A club up from the third tier has no review: its last rated match is from before that season.
+  const rated = before && (state.careers?.teams || []).find((team) => String(team.team_id) === String(favId))?.points?.at(-1)?.[0];
+  if (mine && !(rated && Number(rated.slice(0, 4)) < REVIEW_SEASON)) action(mine.team, String(favId), 'overview-review-banner__btn--club');
   banner.append(copy, actions);
   return banner;
 }
 
-/* The season review is drawn up for 2026 only, from the season's last weeks on. */
+/* The next season before its first match, in either division: the review of the last one keeps its place. */
+function reviewBeforeSeason(report) {
+  return Number(report.league?.season) === REVIEW_SEASON + 1 && !state.asof && Object.values(state.reports).every(isPreseason);
+}
+
+/* The season review is drawn up for one season only, from its last weeks on. */
 function hasSeasonReview(report) {
-  return Number(report.league?.season) === 2026 && (report.model?.matches_remaining ?? 99) <= 16;
+  return Number(report.league?.season) === REVIEW_SEASON && (report.model?.matches_remaining ?? 99) <= 16;
 }
 
 /* The arrow in a filled button. */
@@ -1067,6 +1075,8 @@ function renderOverview() {
     }
     const mine = overviewMyClub();
     if (mine) blocks.push(mine);
+    const review = reviewBeforeSeason(activeReport) && overviewReviewBanner(activeReport);
+    if (review) blocks.push(review);
     const predict = overviewPredict();
     if (activeReport.model.matches_remaining > 0) {
       divisionNode = overviewDivision(activeReport, predict);
@@ -1081,8 +1091,9 @@ function renderOverview() {
     const europe = el('div', 'overview-card overview-europe');
     europe.hidden = true;
     fillOverviewEurope(europe, activeReport);
-    // No Norwegian league to follow, before or after a season: Europe is what is played, and goes over it.
-    if (!(activeReport.model.matches_remaining > 0) || isPreseason(activeReport)) blocks.splice(blocks.indexOf(divisionNode), 0, europe);
+    // No Norwegian league to follow, before or after a season: Europe is what is played, and goes over it. Not over
+    // OBOS-ligaen, which has no club there: who went up and down comes first.
+    if (activeSlug === 'eliteserien' && (!(activeReport.model.matches_remaining > 0) || isPreseason(activeReport))) blocks.splice(blocks.indexOf(divisionNode), 0, europe);
     else blocks.push(europe);
     blocks.push(overviewTools(activeReport));
   }

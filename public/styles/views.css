@@ -1597,6 +1597,8 @@ section[data-section="matches"] #odds-legend {
   }
   .matches-bar__head { width: 100%; gap: 0.5rem; }
   .matches-bar__head h2 { font-size: 1rem; }
+  .matches-bar__list, .team-next__list { min-height: 44px; }
+  .team-next__list { margin-block: -0.25rem; }
   .matches-bar__head .matches-fav-filter { min-height: 44px; padding: 0 0.75rem; }
   .matches-bar__nav { width: 100%; }
   .matches-bar__nav .played-nav { justify-content: space-between; width: 100%; flex-wrap: nowrap; min-width: 0; gap: 0.25rem; }

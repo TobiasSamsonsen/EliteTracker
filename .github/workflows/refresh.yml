@@ -23,6 +23,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write    # start the deploy and the archive when the season turns
   contents: write
 
 concurrency:
@@ -50,6 +51,23 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install .
+
+      # At New Year the site moves on to the next season (pipeline.current_season), and a run is booked for it. No data
+      # changes then, so nothing else would deploy. The deploy goes first: it still has the old season's reports from the
+      # `current` asset. The archive then takes that season in and deploys again. Its release notes name the season it
+      # was built for, so a run that finds the archive in order does nothing, and one that failed is tried again.
+      - name: Move the site on when the season has turned
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          season=$(python -c 'from elitetracker.pipeline import current_season; print(current_season())')
+          built=$(gh release view past-seasons --json body -q .body | grep -oE 'Built for season [0-9]{4}' | grep -oE '[0-9]{4}' || true)
+          busy=$(gh run list --workflow past-seasons.yml --limit 5 --json status -q '[.[] | select(.status != "completed")] | length')
+          echo "season $season, the archive is built for ${built:-an unknown season}, $busy archive run(s) under way"
+          if [ "$built" != "$season" ] && [ "$busy" = 0 ]; then
+            gh workflow run deploy.yml --ref main
+            gh workflow run past-seasons.yml --ref main
+          fi
 
       - name: Refresh, polling about once a minute while a match is in its full-time window
         env:

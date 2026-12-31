@@ -264,7 +264,10 @@ function renderMatches(report) {
       }
     }, { passive: true });
   }
-  $('#fixtures-link').href = fixtureListPath(state.league);
+  const listLink = $('#fixtures-link');
+  const listSeason = fixtureListSeason(report);
+  listLink.href = fixtureListPath(state.league);
+  listLink.textContent = listSeason ? t('fixtures.season', { season: listSeason }) : t('footer.fixtures');
   if (!timeline.length) {
     $('#fixture-count').textContent = '';
     holder.appendChild(el('p', 'muted', t('played.empty')));
@@ -287,6 +290,10 @@ function renderMatches(report) {
   const favRow = favId ? (report.table || []).find((r) => String(r.team_id) === String(favId)) : null;
   if (!favRow && state.matchesFavOnly) { state.matchesFavOnly = false; state.matchesFavPage = null; }
   const favOnly = Boolean(favRow && state.matchesFavOnly);
+  // Only the club's matches on show: its own list, when it is in the season listed.
+  if (favOnly && (listSeason === report.league.season || (listSeason && careerById(favId)?.next_season === listSeason))) {
+    listLink.href = fixtureListPath(null, favRow.team);
+  }
 
   const matchesBar = document.querySelector('.matches-bar');
   const matchesHead = matchesBar?.querySelector('.matches-bar__head');

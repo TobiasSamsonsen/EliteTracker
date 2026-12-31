@@ -241,9 +241,15 @@ function pageKeyOf(params) {
 function historyDepth() {
   return (window.history.state && window.history.state.n) || 0;
 }
-/* The pages' own back arrows: the browser's Back where the app has somewhere behind, else `fallback`. */
+/* Whether another of the site's own pages led here by a page load (a match opened from a fixture list). A new
+   tab has nothing behind it, whatever its referrer says. */
+function openedFromSite() {
+  const { history, location } = window;
+  return history.length > 1 && Boolean(location) && document.referrer.startsWith(`${location.origin}/`);
+}
+/* The pages' own back arrows: the browser's Back where the site has somewhere behind, else `fallback`. */
 function goBackOr(fallback) {
-  if (historyDepth() > 0) window.history.back();
+  if (historyDepth() > 0 || openedFromSite()) window.history.back();
   else fallback();
 }
 

@@ -144,6 +144,23 @@ function searchReferees(query) {
     }));
 }
 
+/* The fixture lists: each division's, and a club's once the query names it ("terminliste brann"). */
+function searchFixtureLists(query) {
+  const current = Number(Object.values(state.reports)[0]?.league.current_season);
+  const lists = [];
+  const clubs = [];
+  for (const league of ['eliteserien', 'obosligaen']) {
+    const [now, next] = [current, current + 1].map((season) => searchData.reports.get(season)?.[league]);
+    const report = next && !(now?.fixtures || []).length ? next : now;
+    const title = (name) => `${t('footer.fixtures')} ${name}${report ? ` ${report.league.season}` : ''}`;
+    lists.push({ title: title(league === 'obosligaen' ? 'OBOS-ligaen' : 'Eliteserien'), desc: '', href: fixtureListPath(league) });
+    for (const row of report?.table || []) {
+      if (query.some((word) => searchHit([word], clubWords(row.team)))) clubs.push({ title: title(row.team), desc: '', href: fixtureListPath(null, row.team) });
+    }
+  }
+  return [...lists, ...clubs];
+}
+
 /* The views and tools by name, then by what they say they do. */
 function searchTools(query) {
   const views = [['table', 'tab.table'], ['grid', 'tab.grid', 'grid.desc'], ['ladder', 'tab.ladder', 'ladder.desc'], ['matches', 'tab.matches'],
@@ -154,8 +171,7 @@ function searchTools(query) {
     title: t(`explore.${id}.title`), desc: t(`explore.${id}.desc`), href: `/utforsk/${EXPLORE_SLUGS[id]}/`, open: () => openTool(id),
   }));
   const pages = [
-    { title: `${t('footer.fixtures')} Eliteserien`, desc: '', href: '/terminliste/' },
-    { title: t('footer.fixturesObos'), desc: '', href: '/terminliste/obos-ligaen/' },
+    ...searchFixtureLists(query),
     { title: t('tab.predict'), desc: '', href: '/predict/', open: () => switchView('predict') },
     { title: t('tab.model'), desc: '', href: '/model.html' },
     { title: t('accuracy.record'), desc: '', href: '/?view=model#accuracy-record' },

@@ -72,7 +72,11 @@ jobs:
           # Absent on the first run after this change (and before the first
           # push deploy); that just means one full build, then it exists.
           if gh release download current --pattern current.tar.gz --dir "$RUNNER_TEMP"; then
-            tar -xzf "$RUNNER_TEMP/current.tar.gz" -C public/data
+            # The season before belongs to the archive as soon as it is there: the copy in this asset, from before New
+            # Year, still calls itself the current one.
+            skip=()
+            if [ -f "public/data/report-$((CURRENT - 1)).json" ]; then skip=(--exclude="*report-$((CURRENT - 1))*"); fi
+            tar -xzf "$RUNNER_TEMP/current.tar.gz" -C public/data "${skip[@]}"
             echo "current season: $(tar -tzf "$RUNNER_TEMP/current.tar.gz" | wc -l) prebuilt files"
           else
             echo "::warning::No current-season release asset -- building from scratch."

@@ -67,6 +67,7 @@ shadow computation: `pricing.py` has no crowd term.
 | `pages.py` | the route pages (`/klubb/<slug>/`, `/utforsk/<slug>/`, `/kamp/<season>/<id>/`, `/obos-ligaen/`, `/terminliste/`, the rounds) and `sitemap.xml` |
 | `publish.py` | the deploy's last step: the front page's HTML, minified and bundled code |
 | `static_html.py` | the tables, match lists and links in those pages' own HTML |
+| `tool_figures.py` | the figures in the Explore tools' pages, added last in the build because they read files built beside the pages |
 | `share_cards.py` | the picture a chat shows for a link to each route page (Pillow, `public/og/`) |
 | `api/server.py` | the same `/data/*.json` names, built on request |
 | `research.py`, `backtest_cli.py` | research commands: odds, xG backfills, market values, calibration |

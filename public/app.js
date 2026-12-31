@@ -387,6 +387,8 @@ const SHIPPED_HEAD = {
   path: window.location.pathname,
   title: document.title,
   desc: document.querySelector('meta[name=description]')?.content || '',
+  // A match's page is right in any season; one without a page (hosting answers with index.html) has no copy of its own.
+  match: (document.querySelector('meta[name="et-route"]')?.content || '').includes('"view": "match"'),
 };
 /* A page whose content is its own HTML (a fixture list, a round; pages.py): the tab it
    belongs under and its English title, else null. The app draws only its header there (the view `page`),
@@ -433,6 +435,8 @@ function routeOfPath(pathname) {
   if (item) return { view: 'explore', viz: item };
   if (/^\/predict\/?$/.test(pathname)) return { view: 'predict' };
   if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+)\/?$/.test(pathname)) return { view: 'page' };
+  const second = /^\/(tabell|kamper)\/obos-ligaen\/?$/.exec(pathname);
+  if (second) return { view: second[1] === 'tabell' ? 'table' : 'matches', league: 'obosligaen' };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };
@@ -465,7 +469,9 @@ function routePath() {
   } else if (state.activeView === 'page') {
     return SHIPPED_HEAD.path;
   } else if (VIEW_SLUGS[state.activeView]) {
-    return `/${VIEW_SLUGS[state.activeView]}/`;
+    // The table and the matches have a page per division.
+    const second = state.league === 'obosligaen' && ['table', 'matches'].includes(state.activeView);
+    return `/${VIEW_SLUGS[state.activeView]}/${second ? 'obos-ligaen/' : ''}`;
   }
   return state.league === 'eliteserien' ? '/' : '/obos-ligaen/';
 }
@@ -480,6 +486,8 @@ function pageParams() {
   if (!params.has('view') && !params.has('team')) {
     for (const [key, value] of Object.entries(routeOfPath(window.location.pathname))) if (!params.has(key)) params.set(key, value);
   }
+  // A page of its own names its division in its head, not in its path.
+  if (OWN_PAGE?.league && params.get('view') === 'page' && !params.has('league')) params.set('league', OWN_PAGE.league);
   if (booted) return params;
   try {
     const route = JSON.parse(document.querySelector('meta[name="et-route"]')?.content || '{}');
@@ -1210,7 +1218,7 @@ function render() {
     document.title = t('meta.team.title', { team: teamNameById(state.teamFocusId), season: meta.season });
   } else if (state.activeView === 'explore' && EXPLORE_ITEMS.includes(state.exploreItem)) {
     const seo = `explore.${state.exploreItem}.seo`;
-    document.title = t(seo) !== seo ? t(seo, meta)
+    document.title = t(seo) !== seo ? t(seo, state.exploreItem === 'review' ? { ...meta, season: REVIEW_SEASON } : meta)
       : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
   if (state.activeView === 'europe') document.title = (state.europeMatch && europeTitle) || t('meta.europe.title');
@@ -1226,7 +1234,7 @@ function render() {
     document.title = currentLang === 'no' ? SHIPPED_HEAD.title : OWN_PAGE.title_en;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
   } else if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
-      && report.league.season === report.league.current_season && state.activeView !== 'match') {
+      && (state.activeView === 'match' ? SHIPPED_HEAD.match : report.league.season === report.league.current_season)) {
     document.title = SHIPPED_HEAD.title;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
   }
@@ -1248,7 +1256,9 @@ function render() {
   queryBesidePath(params, route);
   const query = params.toString();
   // The game's own addresses (#boards, #leagues, #me, ...) are not another view's.
-  const hash = state.activeView !== 'predict' && PREDICT_HASHES.has(window.location.hash.slice(1)) ? '' : window.location.hash;
+  const foreign = (state.activeView !== 'predict' && PREDICT_HASHES.has(window.location.hash.slice(1)))
+    || (state.activeView !== 'page' && window.location.hash.startsWith('#runde-'));   // a fixture list's own (wireOwnPage)
+  const hash = foreign ? '' : window.location.hash;
   const address = `${route}${query ? `?${query}` : ''}${hash}`;
   const here = window.history.state || {};
   if (lastPageKey !== null && key !== lastPageKey) {
@@ -2267,7 +2277,64 @@ function renderSeasonOptions(report) {
   select.value = String(report.league.season);
 }
 
+/* A page of its own (OWN_PAGE): its rows of numbers and clubs open on the one that is current, a round's
+   number goes to the round further down, and the number follows the reader. */
+function wireOwnPage() {
+  const block = $('#static');
+  const centre = (a) => {
+    const row = a.closest('ol, ul');
+    row.scrollLeft += a.getBoundingClientRect().left - row.getBoundingClientRect().left - (row.clientWidth - a.offsetWidth) / 2;
+  };
+  block.querySelectorAll('.static-clubs [aria-current]').forEach(centre);
+  const numbers = new Map([...block.querySelectorAll('.static-jump a')].map((a) => [a.hash.slice(1), a]));
+  if (!numbers.size) return;
+  const rounds = [...block.querySelectorAll('.static-season > [id]')];
+  let marked = null;
+  const mark = (a) => {
+    if (!a || a === marked) return;
+    marked?.removeAttribute('aria-current');
+    a.setAttribute('aria-current', 'true');
+    marked = a;
+    centre(a);
+  };
+  block.querySelector('.static-jump').addEventListener('click', (event) => {
+    const a = event.target.closest('a');
+    if (!a || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    // The same entry: Back leaves the page, however many rounds were looked at.
+    window.history.replaceState(window.history.state, '', a.hash);
+    const round = document.getElementById(a.hash.slice(1));
+    round.tabIndex = -1;
+    round.focus({ preventScroll: true });
+    round.scrollIntoView({ behavior: 'instant' });
+    mark(a);
+  });
+  // The round whose card crosses a line a little under the numbers.
+  const seen = new IntersectionObserver((entries) => {
+    const at = entries.find((entry) => entry.isIntersecting);
+    if (at) mark(numbers.get(at.target.id));
+  }, { rootMargin: '-140px 0px -60% 0px' });
+  rounds.forEach((round) => seen.observe(round));
+  mark(numbers.get(rounds[0].id));
+}
+
+/* Where a page of its own was left, for Back from another page: the part at the top of the screen and how far
+   into it, which holds where a crest or a font still to come moves what stands above. */
+const ownPageParts = () => [...$('#static').querySelectorAll(':scope > *, .static-season > *')];
+function ownPagePlace() {
+  const parts = ownPageParts();
+  const at = parts.findLastIndex((part) => !part.matches('.static-season, .static-jump') && part.getBoundingClientRect().top <= 0);
+  return at < 0 ? null : [at, Math.round(-parts[at].getBoundingClientRect().top)];
+}
+function restoreOwnPagePlace([at, into]) {
+  const part = ownPageParts()[at];
+  if (!part) return;
+  part.scrollIntoView({ behavior: 'instant' });
+  window.scrollBy({ top: part.getBoundingClientRect().top + into, behavior: 'instant' });
+}
+
 async function boot() {
+  const place = OWN_PAGE && window.history.state?.place;
   // Back lands where the page was left (restoreFromAddress); the browser's own guess comes too early.
   try { window.history.scrollRestoration = 'manual'; } catch { /* the browser's own */ }
   resolveTheme();
@@ -2337,7 +2404,15 @@ async function boot() {
     if (params.has('scenario')) withCode('scenario', () => applyScenarioParameter());
     // The browser resolved any #fragment while the content was still hidden,
     // so re-run it now that the sections exist.
-    if (window.location.hash) {
+    if (OWN_PAGE) {
+      wireOwnPage();
+      window.addEventListener('pagehide', () => {
+        if (state.activeView === 'page') window.history.replaceState({ ...window.history.state, place: ownPagePlace() }, '');
+      });
+    }
+    if (place) {
+      restoreOwnPagePlace(place);
+    } else if (window.location.hash) {
       document.querySelector(window.location.hash)?.scrollIntoView();
     }
   } catch (error) {

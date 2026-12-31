@@ -296,7 +296,6 @@ const translationsNoClub = {
   'best.matchRank': 'Nr. {rank} av {n} kamper siden 2015',
   'team.recentResults': 'Siste kamper',
   'team.nextMatches': 'Neste kamper',
-  'team.nextSeason': 'Terminliste {season}',
   'team.allFixtures': 'Alle kampene →',
   'team.fullTable': 'Hele tabellen →',
   'team.tab.squad': 'Tropp',

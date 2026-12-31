@@ -204,11 +204,25 @@ python -m elitetracker.build_site          # every season
 CURRENT=$(python -c 'from elitetracker.pipeline import current_season; print(current_season())')
 tar -czf past-seasons.tar.gz -C public/data $(cd public/data && ls report-*.json timeline-*.json | grep -v "^report-$CURRENT" | grep -v "^timeline-$CURRENT")
 gh release upload past-seasons past-seasons.tar.gz --clobber
+gh release edit past-seasons --notes "Prebuilt past-season reports. Built for season $CURRENT."
 ```
+
+The notes name the season the archive was built for; `refresh.yml` reads them (below).
 
 The deploy unpacks it into `public/data/`, then builds the current season
 over it. Without the asset it still deploys, with only the current season
 browsable.
+
+## New Year: the site moves on to the next season
+
+`current_season` is the newest season on disk whose year has begun in Norway, so nothing is changed by hand. A refresh is
+booked for midnight in Oslo (`refresh_schedule.next_run`). It finds an archive built for the season before and starts
+two things: `deploy.yml`, which puts the new season on the front within a few minutes, and `past-seasons.yml`, which takes the
+finished season into the archive and deploys again. If the archive fails, the next refresh starts it again. A new
+season whose fixtures come after New Year turns when they arrive.
+
+Between that and the first match the overview has the review of the season before (`reviewBeforeSeason`, `overview.js`), and
+the Explore tools' own HTML has that season's figures (`tool_figures.py`).
 
 ## Bundles, route pages and caching
 
@@ -232,6 +246,7 @@ written by the `build_site` run:
   of last season, this one and the next: about 1700 pages in 15 seconds. Each is a
   copy of `index.html` with its own title, description, canonical address, social
   card and HTML content (`static_html.py`), and all of them are in the sitemap.
+  The Explore tools' figures (`tool_figures.py`) go in as the build's last step.
   All git-ignored; CI writes them. A match older than that has no file, and the
   `/kamp/**` rewrite in `firebase.json` gives it the app. The fixture lists move on
   to the next season once this one has no matches left. A played round shows the odds

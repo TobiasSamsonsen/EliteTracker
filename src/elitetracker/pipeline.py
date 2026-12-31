@@ -15,9 +15,10 @@ import hashlib
 import json
 import re
 from dataclasses import asdict, dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -246,17 +247,20 @@ def available_seasons(root: Path = NORMALIZED_DIR) -> list[int]:
     return sorted(season for season in found_seasons if season > SEED_SEASON)
 
 
+OSLO = ZoneInfo("Europe/Oslo")
+
+
 def current_season(root: Path = NORMALIZED_DIR, *, today: date | None = None) -> int:
     """The fronted season: the latest available season whose year is not in the future.
 
     When next season's fixture list arrives in December, the just-finished season
-    remains fronted until January 1, while the upcoming season stays browsable
-    and open for table tips.
+    remains fronted until January 1 (midnight in Norway, wherever this runs), while
+    the upcoming season stays browsable and open for table tips.
     """
     seasons = available_seasons(root)
     if not seasons:
         raise FileNotFoundError(f"no normalized match data in {root}")
-    year = (today or date.today()).year
+    year = (today or datetime.now(OSLO).date()).year
     past_or_now = [season for season in seasons if season <= year]
     return past_or_now[-1] if past_or_now else seasons[-1]
 
