@@ -46,7 +46,7 @@ def predict():
 
 
 def table_of(D, name):
-    t = json.load(open(f"{L.H}final_{name}.pred"))
+    t = json.load(open(f"{L.H}final_{name}.pred" if not name.endswith(".pred") else name))
     return np.array([t.get(i, [np.nan] * 3) for i in D["id"].tolist()])
 
 
@@ -59,14 +59,14 @@ def boot(v, date, draws=10000):
     return np.quantile(m, [.025, .975])
 
 
-def score():
+def score(names=("anchor", "choice", "no_leagues", "six", "everything")):
     D = L.load(); y, s, o = D["y"], D["season"], D["obos"]
     Y = np.eye(3)[y]
     brier = lambda q: ((q - Y) ** 2).sum(1)
     rps = lambda q: ((np.cumsum(q, 1) - np.cumsum(Y, 1))[:, :2] ** 2).sum(1) / 2
     for title, years in (("FINAL 2025-2026", (2025, 2026)), ("development 2020-2024", range(2020, 2025)), ("2021-2026", range(2021, 2027))):
         k = np.isin(s, list(years)); print(f"== {title}, n {k.sum()}; baseline {L.ll(D['full'], y)[k].mean():.4f}, average {L.ll(D['average'], y)[k].mean():.4f}")
-        for name in ("anchor", "choice", "no_leagues", "six", "everything"):
+        for name in names:
             q = table_of(D, name); line = f"{name:11s}"
             for g, lab in ((k, "both"), (k & ~o, "ES"), (k & o, "OB")):
                 v = (L.ll(q, y) - L.ll(D["full"], y))[g]; lo, hi = boot(v, D["date"][g]); line += f" | {lab} {v.mean():+.4f} [{lo:+.4f}, {hi:+.4f}] t {L.tval(v):+.1f}"
@@ -76,4 +76,4 @@ def score():
 
 
 if __name__ == "__main__":
-    predict() if sys.argv[1] == "predict" else score()
+    predict() if sys.argv[1] == "predict" else score(sys.argv[2:]) if sys.argv[2:] else score()

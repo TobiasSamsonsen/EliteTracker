@@ -21,3 +21,13 @@ General models, trained on every league at once and then leaned towards Norway (
 - `general_network.py TAG SEED 48 1 8 no|eu xg|all`: a transformer over each club's last 24 matches, on the graphics card, then fine-tuned.
 - `general_score.py TAG no|eu xg|all [final]` scores them beside the current models, `general_qualifying.py` beside the trees in qualifying.
   They also need `pip install catboost`.
+
+Every signal on file as a feature (`features.md` is the protocol, results in `PROJECT_STATUS.md`, "Machine learning again"). Output in `out/ml/`, not in git. P = the project's Python
+with `PYTHONPATH=src`, M = the environment above. In this order:
+
+- `signals.py` (read by the next), `features.py` M, `base.py` P: what each match gave, the features, and the leak-free baseline (needs `market_oos.py fit full|strict|late|es`).
+- `families.py`, `beyond.py` M: which families explain what the baseline missed. `bookmaker.py` M: the same for the bookmaker, after `close.py`.
+- `leagues.py build`, then `learn dev|final` M: ratings for every league's matches and learners taught on them (needs `all2.npz`, `no.npz` in `out/ml/general/`).
+- `learn.py`, `blocks.py`, `kinds.py`, `compact.py`, `pooled_score.py` M: the comparisons on 2020-2024. `totals.py` M: goals in the match.
+- `final.py predict`, then `score` M: the locked choice. `close.py` P: the bookmakers. `on_shipped.py` P: shots on v9.1. `shots_model.py` P: shots inside the engine.
+- `rescore.py FOLDER` M: the earlier rounds' predictions against the leak-free model.

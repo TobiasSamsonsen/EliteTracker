@@ -1,6 +1,6 @@
 """Different kinds of learner on the same footing: what the anchor of blocks.py missed, from every feature or from the shots alone. Development seasons.
 Strengths are fixed at values one would write down beforehand (heavy shrinkage), three per kind so that the spread shows; none is picked here."""
-import sys, time
+import os, sys, time
 sys.path.insert(0, "experiments/improvements/ml")
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
@@ -59,7 +59,7 @@ if __name__ == "__main__":
     kinds = sys.argv[1].split(",")
     jobs = [(q, g, T) for q in kinds for g in GROUPS for T in L.DEV]
     got = {}
-    with ProcessPoolExecutor(6) as pool:
+    with ProcessPoolExecutor(int(os.environ.get("POOL", 6))) as pool:
         for q, g, te, out in pool.map(job, jobs):
             for n, v in out.items(): got.setdefault((q, g, n), np.full(len(y), np.nan))[te] = v
     b, f = L.ll(D["anchor"][k], y[k]), L.ll(D["full"][k], y[k])

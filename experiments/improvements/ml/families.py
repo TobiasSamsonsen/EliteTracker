@@ -58,13 +58,16 @@ def clean(M, base):
     return M - base @ np.linalg.lstsq(base, M, rcond=None)[0]
 
 
+SHUFFLES = next((int(a[9:]) for a in sys.argv if a.startswith("shuffles=")), 1000)
+
+
 def nuisance(kindof):
     c = [np.ones(len(d)), obos * 1.0]
     c += [d, d * obos] if kindof == "side" else [total, q[:, 1], np.abs(d)]
     return np.column_stack(c)
 
 
-def test(target, kindof, use, seasons=slice(None), shuffles=1000):
+def test(target, kindof, use, seasons=slice(None), shuffles=SHUFFLES):
     B = nuisance(kindof)
     r = target - B @ np.linalg.lstsq(B, target, rcond=None)[0]
     M = clean(X[:, use], B)
@@ -96,9 +99,11 @@ def report(target, kindof, wanted, title):
         pmax = (1 + (abs(t[k][:, 1:]).max(0) >= abs(t[best, 0])).sum()) / t.shape[1]
         rep = np.corrcoef(h1[k], h2[k])[0, 1] if k.sum() > 4 else np.nan
         out.append((p, f, k.sum(), s[0], s[1:].mean(), names[idx[best]], t[best, 0], h1[best], h2[best], pmax, rep))
-    print(f"{'family':36s}{'n':>5s}{'t²':>6s}{'null':>6s}{'p':>7s}{'p max':>7s}{'halves r':>9s}  strongest (t; first half, second half)")
-    for p, f, n, s, s0, best, tb, a, c, pm, rep in sorted(out):
-        print(f"{f:36s}{n:5d}{s:6.2f}{s0:6.2f}{p:7.3f}{pm:7.3f}{rep:9.2f}  {best} ({tb:+.1f}; {a:+.1f}, {c:+.1f})")
+    print(f"{'family':36s}{'n':>5s}{'t²':>6s}{'null':>6s}{'p':>7s}{'p max':>7s}{'Holm':>7s}{'halves r':>9s}  strongest (t; first half, second half)")
+    holm = 0.0
+    for i, (p, f, n, s, s0, best, tb, a, c, pm, rep) in enumerate(sorted(out, key=lambda r: r[:2])):
+        holm = max(holm, min(1.0, p * (len(out) - i)))
+        print(f"{f:36s}{n:5d}{s:6.2f}{s0:6.2f}{p:7.4f}{pm:7.3f}{holm:7.3f}{rep:9.2f}  {best} ({tb:+.1f}; {a:+.1f}, {c:+.1f})")
     return idx, t[:, 0]
 
 

@@ -63,9 +63,14 @@ Development seasons 2020-2024 (2,400 matches), log loss against arm `full`; t in
 | **anchor + the shots family, ridge explaining 3 % (the choice)** | **-0.0086 (-4.5)** | **-0.0063** | **-0.0109** |
 | the leak-free model + the shots family, no other leagues | -0.0033 (-3.0) | -0.0008 | -0.0058 |
 | anchor + six families (shots, ratings, table, the elevens), same ridge | -0.0076 (-4.4) | -0.0063 | -0.0089 |
-| anchor + all 36 families, same ridge | -0.0050 (-3.2) | -0.0049 | -0.0051 |
+| anchor + all 37 families, same ridge | -0.0050 (-3.2) | -0.0049 | -0.0051 |
 
 The middle of three strengths, not the best (8 % had -0.0093). Tried on the way: about 20 variants of blocks and ridges and 45 of `kinds.py` (ridge, Gaussian process,
 elastic net, XGBoost, LightGBM; everything, six families, shots). Primary: the bold row on 2025-2026, 960 matches, once. The other rows are reported beside it whatever they say.
 A departure from the protocol to be read with the result: the family tests used all seasons 2017-2026, so that shots matter was not found blind to 2025-2026. On 2020-2024
 alone the same family comes out first.
+
+## Result
+
+2025-2026, opened once: -0.0015 [-0.0076, +0.0048], t -0.5. **Not confirmed.** The companions: anchor +0.0035, shots without other leagues -0.0030 (t -1.5), six families
+-0.0032 (t -1.1), every family +0.0014. Done after this and labelled so: `shots_model.py`, `on_shipped.py`, `totals.py`, and the forests and networks of `kinds.py`.
