@@ -1141,7 +1141,7 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] The qualifying matches, on the page, the Overview and the club pages, and read by the refresh from July ("European qualifying on the page").
 - [ ] July 2027: see that fotmob lists the first draws as this season's file has them, and how it writes a side not known yet (`parse_page` leaves
   out names that begin with Winner, Loser or TBD; not seen in a real list), and that fotmob serves the crests to the runner (not tried from there).
-- [ ] The shots correction on v9.1 (-0.0027, t -3.3): ship it, or log it beside the model through 2027 first? The owner decides; it needs NIFS's shots after each round
+- [ ] The shots correction on v9.1, now for OBOS-ligaen alone (-0.0047 there; Eliteserien -0.0007 is noise, and shots add nothing to xT in 27 other leagues): ship it, or log it beside the model through 2027 first? The owner decides; it needs NIFS's shots after each round
   (one more request a match to an API the refresh already uses for attendance).
 - [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
@@ -6580,6 +6580,66 @@ Eliteserien, -0.005 to -0.007 in OBOS-ligaen), where v9.1's replay had shown not
 
 **Limits.** Weather is the one signal not tested for Norway (not on file; it added nothing in 7,200 European matches). The family tests used 2017-2026, so shots were not found blind to 2025-2026, though they
 come first on 2020-2024 alone too. The NIFS shots are a one-time backfill: using them live needs a fetch after each round, which the refresh does not do.
+
+## Every signal in Europe's leagues and competitions, with xT (2026-12-31) - research, nothing published
+
+**Question.** The owner: "Try on European leagues as well", and whether xT was fetched there (it was not). Do the signals and learners of the section above hold outside Norway, and does what
+they learn there help here? Protocol and every addition to it, each committed before its own score: `experiments/improvements/ml/europe.md`. Code: `europe_signals.py`, `europe_learn.py`.
+
+**Data.** PitchAPI's team statistics for 31,944 league matches (27 top divisions and 1,440 of Eliteserien) and 3,707 of UEFA's competitions proper (none for qualifying), 2021 on, and xT, VAEP, box entries, pressing and pace for 27,088 (nearly
+all from 2024; 33-62 % of the league matches in 2021-2023; about 30 % of UEFA's then). 858 features a league match, 1,277 a UEFA match. Noise from five days on moved 0 of some 33 million values up to the day; a planted
+leak was caught; made-up statistics gave no gain. Norway is in none of the training.
+
+**1. The leagues.** Log loss on top of a ridge on goals, xG, form and rest (0.9813); minus is better.
+
+| | matches | | leagues better |
+|---|---|---|---|
+| the 50 shot features as locked for Norway, 2022-2026 | 32,149 | +0.0003 [-0.0001, +0.0006] | 14 of 27 |
+| **xT alone (13), 2023-2026** | 19,929 | **-0.0009 [-0.0013, -0.0005] (t -4.4)** | 22 of 27 |
+| shots alone, the same matches | 19,929 | -0.0006 [-0.0011, -0.0002] (t -2.6) | 21 of 27 |
+| shots and xT, the same matches | 19,929 | -0.0008 (t -3.1); over xT alone +0.0002 (t +1.0) | 20 of 27 |
+| **every statistic, ridge, 2023-2026** | 25,052 | **-0.0014 [-0.0020, -0.0008] (t -4.7)** | 23 of 27 |
+| the same, neural network | 25,052 | -0.0012 (t -3.5) | 22 of 27 |
+| the same, LightGBM / XGBoost / extra trees | 25,052 | -0.0010 (t -3.8 to -4.8), each behind the ridge (t +2.0 to +2.2) | 21-23 of 27 |
+| the same, the five averaged | 25,052 | -0.0013 (t -5.2) | 24 of 27 |
+
+- **xT is real.** The first test of it on matches that had no part in choosing it. v8.0 shipped it on -0.0024 (t -2.25) in sample. With xT in, shots add nothing.
+- **Shots are a stand-in for better numbers.** With xG in the baseline they fail the test set for them (2022 +0.0017, 2023-2025 about 0, 2026 -0.0024). On the matches with an xT history they do give -0.0006, but nothing xT does not. With xG
+  hidden (`europe_why.py`, thought of afterwards) they give -0.0030 (t -7.4), 22 of 27.
+- **The plain ridge is the best learner,** with 32,000 matches too. The gain is linear; trees and networks find no more in it.
+- **Families, 2022-2024, results only** (Holm over 11): all but luck (goals beyond xG, 0.89) say something the baseline misses. By mean t2: xT 19, where the shots come from 16, territory 14, how the team plays 12, shots 11;
+  VAEP and shot creation 6, xG 5, cards 4. The strongest single feature is the share of the match's touches in the box, last 8 matches (t +8.1).
+
+**2. Norway.**
+
+| learnt abroad, put on | Eliteserien | OBOS-ligaen |
+|---|---|---|
+| shots, on v9.1, 2022-2026 | +0.0010 (t +0.7) | -0.0022 (t -1.9); learnt in Norway -0.0053 (t -3.8) |
+| every statistic, on the leak-free model (1,200) | -0.0009 [-0.0041, +0.0024] (t -0.5) | not in PitchAPI |
+| every statistic, on v9.1 | -0.0010 (t -0.6) | |
+| xT, on the leak-free model / v9.1, which have it | -0.0000 / -0.0010 (t -1.0) | |
+
+The gain in Eliteserien is about the size of the one abroad, and five seasons are far too few to see it: a gain of 0.0009 with this spread needs some 16,000 matches to reach t 2. Not shipped.
+
+**The shots correction is now a case for OBOS-ligaen alone.** Eliteserien 2020-2026 -0.0007 (t -0.6). OBOS-ligaen 2020-2023 -0.0045 (t -3.2), and with xG on file, 2024-2026, still -0.0050 (t -2.7);
+corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
+
+**3. UEFA's competitions.** Learnt on the misses of round five's odds. 45 combinations of learner and features on 2022/23-2024/25; the lowest log loss was written down and scored once.
+
+| | 2022/23-2024/25 (2,565) | 2025/26-2026/27 (1,713) | proper (855) | qualifying (858) |
+|---|---|---|---|---|
+| **the choice: LightGBM, everything, 60 trees** | -0.0004 (t -0.4) | **-0.0012 [-0.0028, +0.0003] (t -1.4)** | -0.0009 | -0.0016 (t -1.2) |
+| ridge 3 %, shots | +0.0002 | -0.0002 | -0.0009 | +0.0005 |
+| ridge 3 %, everything | -0.0000 | -0.0008 (t -1.2) | -0.0016 (t -1.3) | -0.0000 |
+| ratings over all of Europe alone (afterwards) | -0.0021 (t -2.6) | -0.0004 (t -0.5) | -0.0012 | +0.0004 |
+
+- **No.** 36 of the 45 were worse than nothing on the first span, networks by up to 0.027. xT says nothing here (p 0.52 to 0.98). Ratings of territory, defending and shot places over all of Europe at once did stand out
+  on 2021/22-2024/25 (Holm 0.009 each) and did not hold in the seasons after.
+- **Qualifying keeps the 35 % trees:** -0.0056 against -0.0016 for the choice, which is worse than them by 0.0040 (t +2.2) and adds -0.0007 (t -0.8) under them.
+- **Norsk Tipping, last:** proper +0.0099 (from +0.0107), qualifying +0.0175 (from +0.0204; the trees +0.0134). Still behind.
+
+**Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
+seasons had been looked at in earlier rounds.
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

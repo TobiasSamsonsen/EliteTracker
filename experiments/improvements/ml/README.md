@@ -31,3 +31,10 @@ with `PYTHONPATH=src`, M = the environment above. In this order:
 - `learn.py`, `blocks.py`, `kinds.py`, `compact.py`, `pooled_score.py` M: the comparisons on 2020-2024. `totals.py` M: goals in the match.
 - `final.py predict`, then `score` M: the locked choice. `close.py` P: the bookmakers. `on_shipped.py` P: shots on v9.1. `shots_model.py` P: shots inside the engine.
 - `rescore.py FOLDER` M: the earlier rounds' predictions against the leak-free model.
+
+The same for Europe's leagues and competitions (`europe.md` is the protocol; results in `PROJECT_STATUS.md`, "Every signal in Europe's leagues"). Output in `out/ml/europe/`:
+
+- `fetch_europe_stats.py`, `fetch_europe_advanced.py` (xT and the rest made from every action), `fetch_eliteserien_stats.py`, one folder up, P: PitchAPI, one request a match, resumable, into `data/raw/` (not in git).
+- `europe_signals.py join FOLDER` P, then `build` and `scramble` M: the statistics on our matches, the features, and the test for leaks.
+- `europe_learn.py` M: `leagues` (A), `threat` (A2), `kinds` (A3), `norway` (B), `eliteserien` (B2), `families A|C`, `europe dev`, `europe final KIND SET STRENGTH` (C), `ratings` (C2).
+- `europe_against.py` M: C beside the 35 % trees and Norsk Tipping. `europe_why.py`, `obos_xg.py` M: why shots help where they do.

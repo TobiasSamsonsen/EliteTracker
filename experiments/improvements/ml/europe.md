@@ -56,3 +56,8 @@ From the families on 2021/22-2024/25 (results only): ratings of a statistic over
 **B2, what 27 leagues teach put on Eliteserien.** A3's ridge on every statistic was the best learner abroad (-0.0014, t -4.7). Learnt there on the seasons before (3 %, no Norwegian match in it) and added to Eliteserien's odds, 2022-2026
 (1,200 matches; PitchAPI has no OBOS-ligaen). Norwegian matches before each season are used for the scale of a statistic only. Primary: every statistic on the leak-free model. Beside it: xT alone, the same on v9.1, and "learnt from both".
 **C2, the ratings over all of Europe alone** (families "..., all of Europe", ridge at 3 %), on 2022/23-2024/25 and on 2025/26-2026/27. Exploratory: the families were chosen on the first span and the second has been opened for C.
+
+## Results
+
+In `PROJECT_STATUS.md`, "Every signal in Europe's leagues and competitions, with xT". In short: A shots no, where xG is on file; A2 xT yes (-0.0009, t -4.4) and shots add nothing to it; A3 the ridge is best (-0.0014, t -4.7);
+B and B2 nothing that can be seen in Eliteserien, a little in OBOS-ligaen; C -0.0012 (t -1.4) on the final seasons, so no; C2 did not hold.
