@@ -297,11 +297,13 @@ def cup_line(D, q, label, years, ref=None):
 def europe(part, pick):
     D = cups(); years = (2022, 2023, 2024) if part == "dev" else (2025, 2026)
     sets = ("shots", "shots and chances", "shots, chances and xT", "every statistic", "everything")
-    todo = [("ridge", n, h) for n in sets for h in (.01, .03, .08)] + [("lightgbm", n, h) for n in sets for h in (60, 150)] + [(k, n, KINDS[k]) for n in sets for k in ("xgboost", "extra trees", "network")] + [("mean of five", n, 0) for n in sets] if part == "dev" else [pick] + [x for x in (("ridge", "shots", .03), ("ridge", "everything", .03)) if x != pick]
+    todo = [("ridge", n, h) for n in sets for h in (.01, .03, .08)] + [("lightgbm", n, h) for n in sets for h in (60, 150)] + [(k, n, KINDS[k]) for n in sets for k in ("xgboost", "extra trees", "network")] if part == "dev" else [pick] + [x for x in (("ridge", "shots", .03), ("ridge", "everything", .03)) if x != pick]
     adds = {}
     with ProcessPoolExecutor(6) as pool:
         for (kind, n, h, T), te, add in pool.map(cup_job, [(*t, T) for t in todo for T in years]):
             adds.setdefault((kind, n, h), np.zeros(len(D["y"])))[te] = add
+    for n in sets if part == "dev" else ():
+        adds["mean of five", n, 0] = sum(adds[k, n, h] for k, h in KINDS.items()) / len(KINDS)       # the five are fitted above already
     good = ~np.isnan(D["base"][:, 0]); odds = {}
     for key, add in adds.items():
         q = np.full_like(D["base"], np.nan); q[good] = L.moved(D["base"][good], D["base_diff"][good], D["base_total"][good], add[good]); odds[key] = q

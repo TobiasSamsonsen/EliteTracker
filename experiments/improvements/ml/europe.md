@@ -43,3 +43,10 @@ Part A's shot test and the exploration after it are known at this point; nothing
 and a neural network (16 nets of 24 units averaged, decay 3), all at the settings `kinds.py` had for Norway, and the plain mean of the five. No setting is picked. Is any of them better than the ridge?
 
 **C** gets the same kinds beside those named: XGBoost, extra trees and the network, at the same settings, and the mean of the five on each set of features. The choice is still the lowest log loss on 2022/23-2024/25.
+
+## Choice for C, written before 2025/26-2026/27 is scored
+
+**LightGBM, everything, 60 trees**: the lowest log loss of the 45 on 2022/23-2024/25, at -0.0004 (t -0.4) against the odds without it (proper -0.0003, qualifying -0.0005, 2,565 matches). That is no gain worth the name, the best of 45
+is flattered by having been picked, and 36 of the 45 were worse than nothing. The expectation is therefore about 0 on the final seasons. It is scored once, with ridges at 3 % on shots and on everything beside it as named in the script.
+
+From the families on 2021/22-2024/25 (results only): ratings of a statistic over all of Europe at once carry something the odds lack (territory, defending, where the shots come from; Holm 0.009 each), form in the league and xT in any form do not.
