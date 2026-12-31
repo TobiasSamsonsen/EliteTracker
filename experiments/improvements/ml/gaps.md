@@ -47,3 +47,8 @@ Lowest log loss to 2024, now scored once on 2025 and 2026:
 - **R:** load, LightGBM (-0.0011, t -6.3).
 - **S:** the eleven's load, ridge (-0.0007, t -4.8). Beside it R's choice and the load metric with a ridge (-0.0007, t -4.4).
 - **N** waits for the weather; its choice is made by the same rule before its last seasons are opened.
+
+## The rating told who played (written before its score)
+
+The unified rating moves by a result as if every eleven were the usual one. `unified_lineups.py` gives its league filter the load metric's `used to` and `after Europe` before each result, in the expected gap, so that a weakened side's defeat counts for less. The two weights are
+fitted on 2020-2022 (what they explain of the misses there) and nothing else. Scored on 2023-2026, leagues and UEFA: told in the forecast only, in the update only, and in both. The question is "both" against "forecast only": does the rating itself get better?
