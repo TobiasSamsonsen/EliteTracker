@@ -50,3 +50,6 @@ Time since a player came back from a long absence (`back.md`; results in `PROJEC
 
 Seven ideas nobody had tested (`seven.md`; results in `PROJECT_STATUS.md`, "Seven ideas nobody had tested"), after `back.py squads`: `fetch_world_cups.py ENV_FILE`, one folder up, P; `seven_data.py FOLDER DATASET` P; `seven.py` M: `build`, `scramble DAY PLANTED`, `ahead`,
 `dev MODEL [null]`, `final MODEL`, `after MODEL`.
+
+All of the above taught only by the seasons that have the data (`recheck.md`; results in `PROJECT_STATUS.md`, "The learners rechecked on the seasons that have the data"). `recheck.py`, M: `base` first, then `sets N|U|L|R|S [ridge|lightgbm]`, `europe old|new`, `cups`,
+`shots shipped|full`, `why shipped|full`, `differ N|L`, `nothing N|U FIRST LAST`, `check [N|U|L]`.

@@ -6554,7 +6554,7 @@ features with every kind, and a network given everything learns noise (+0.038 or
 
 **The choice did not hold up**: a sixth of its gain was left. The part learnt from other leagues turned round. The shots part kept its size.
 
-**3. Shots on v9.1 itself** (`on_shipped.py`, looked at afterwards). A ridge on the 50 shot features that corrects the expected goal difference, learnt on earlier seasons only:
+**3. Shots on v9.1 itself** (`on_shipped.py`, looked at afterwards). **Does not stand:** taught only by seasons with xG it gives OBOS-ligaen -0.0014 (t -0.8), see "The learners rechecked on the seasons that have the data". A ridge on the 50 shot features that corrects the expected goal difference, learnt on earlier seasons only:
 
 | | 2020-2024 | 2025-2026 | 2020-2026 | Eliteserien / OBOS-ligaen |
 |---|---|---|---|---|
@@ -6621,7 +6621,7 @@ leak was caught; made-up statistics gave no gain. Norway is in none of the train
 
 The gain in Eliteserien is about the size of the one abroad, and five seasons are far too few to see it: a gain of 0.0009 with this spread needs some 16,000 matches to reach t 2. Not shipped.
 
-**The shots correction is now a case for OBOS-ligaen alone.** Eliteserien 2020-2026 -0.0007 (t -0.6). OBOS-ligaen 2020-2023 -0.0045 (t -3.2), and with xG on file, 2024-2026, still -0.0050 (t -2.7);
+**The shots correction is now a case for OBOS-ligaen alone** (and no longer: taught by seasons with xG only, 2024-2026 is -0.0014, t -0.8; see "The learners rechecked on the seasons that have the data"). Eliteserien 2020-2026 -0.0007 (t -0.6). OBOS-ligaen 2020-2023 -0.0045 (t -3.2), and with xG on file, 2024-2026, still -0.0050 (t -2.7);
 corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 
 **3. UEFA's competitions.** Learnt on the misses of round five's odds. 45 combinations of learner and features on 2022/23-2024/25; the lowest log loss was written down and scored once.
@@ -6640,6 +6640,61 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
+
+## The learners rechecked on the seasons that have the data (2026-12-31) - research, nothing published
+
+**Question.** The owner: "Are you certain that you've done everything correctly? Much of the data is not available until 2023, so training on data before that would be training on the wrong data." Right for much of it. The load, injury and
+seven-ideas rounds were taught by 2018 on and Norway's feature round by 2016-2017 on, though Eliteserien has xG from 2020 and line-ups from 2021, OBOS-ligaen xG from 2023 and the rest of Europe both from 2021. "Every signal in Europe's
+leagues" was taught by 2021 on, but the league baseline under it by 2015 on, with its xG columns empty. Protocol, committed before any number: `experiments/improvements/ml/recheck.md`; code `recheck.py`. A recheck, not a clean test: 2025-2026 had been scored before.
+
+**Now:** taught by Eliteserien 2021 on, OBOS-ligaen 2023 on, the others 2021 on, and only by matches where the features are known; chosen on 2023-2024. Run the old way the code gives the logged numbers back. Noise from a season's first day on
+changed 0 predictions of it; a planted leak was caught.
+
+**1. The shots correction for OBOS-ligaen does not stand: the one gain that had been put forward for the site.** 50 shot features, OBOS-ligaen 2024-2026 (720 matches, all with xG behind them):
+
+| taught by | on v9.1 | on the leak-free model |
+|---|---|---|
+| all seasons, as logged | -0.0050 [-0.0088, -0.0013] (t -2.7) | -0.0055 (t -2.4) |
+| **the right seasons** | **-0.0014 [-0.0047, +0.0019] (t -0.8)** | **-0.0033 [-0.0088, +0.0020] (t -1.3)** |
+| only seasons without xG | -0.0054 (t -2.5) | -0.0032 (t -1.3) |
+
+- By season, right seasons on v9.1: -0.0034, -0.0019, +0.0011. The gain comes from what was learnt before the division had xG. Eliteserien 2022-2026: -0.0003 before, -0.0005 (t -0.4) now.
+- Wrong lesson or too few matches? (`why`, thought of afterwards.) Not settled. As few matches drawn from the seasons without xG teach v9.1 more than the right seasons do in 39 draws of 40, and the leak-free model less in 39 of 40. What the two spans teach hardly agrees (r 0.24 and 0.15).
+- The -0.0047 over 2020-2026 counted 2020-2023, when OBOS-ligaen's baseline had no xG or no history of it. **Not to be shipped on this;** a new season's odds, logged before kick-off, can settle it.
+
+**2. The other rounds.** Log loss on 2025-2026, each taught the old and the right way:
+
+| | logged | right seasons | |
+|---|---|---|---|
+| Norway: the choice (weather / age / time since return, before; everything new, LightGBM, now) | +0.0010 / +0.0001 / -0.0002 | +0.0012 (t +0.7); before that -0.0019 on 2023-2024 | still nothing: 0 of 34 sets have an interval below 0 |
+| UEFA: the choice (load metric / national teams, before; time since return, now) | +0.0002 / -0.0010 | -0.0005 (t -0.5) | still nothing: 0 of 30 |
+| UEFA proper, every signal, LightGBM | -0.0009 (t -0.7) | -0.0003 (t -0.3), taught by matches with statistics | weaker still |
+| other leagues, the load metric | -0.0005 (t -1.9) | **-0.0006 [-0.0011, -0.0000] (t -2.1)** | stands, just |
+| other leagues, national teams | -0.0004 (t -2.3) | **-0.0004 [-0.0008, -0.0001] (t -2.4)**; 2023-2024 -0.0004 (t -3.7) | stands |
+| other leagues, the choice now: all seven ideas | | -0.0005 [-0.0010, +0.0001] (t -1.7) | weak |
+| unified rating, load, LightGBM | -0.0019 (t -6.7) | **-0.0018 [-0.0024, -0.0012] (t -6.0)** | stands |
+| ... each league put right, the eleven's load / load metric | -0.0013 / -0.0012 | **-0.0013 (t -3.9) / -0.0012 (t -3.5)** | stands |
+| ... all seven ideas (the choice now) | -0.0008 (t -2.0) | **-0.0010 [-0.0016, -0.0004] (t -2.9)**; beside the load metric -0.0002 (t -0.5) | stands, alone |
+| time since return, beside the load metric | 0.0000 to +0.0001 | +0.0001 | still nothing |
+
+From 2023 on alone the same picture: the load metric in the other leagues -0.0007 (t -2.7), unified -0.0014 (t -4.0).
+
+**3. xT and the statistics abroad stand, and are a little stronger.** 27 leagues, 2023-2026, on a baseline that may weigh goals and xG afresh where there is an xG history:
+
+| | old baseline | new baseline |
+|---|---|---|
+| xT (19,929) | -0.0009 (t -4.4) | **-0.0011 [-0.0016, -0.0006] (t -4.4)**, 22 of 27 leagues |
+| 50 shot features, the same matches | -0.0006 (t -2.6) | -0.0009 (t -3.3); beside xT nothing more |
+| every statistic, ridge (21,755 with statistics) | -0.0016 (t -4.6) | **-0.0022 [-0.0029, -0.0015] (t -6.0)**, 22 of 27 |
+
+The baseline itself hardly moved: -0.0001 on 2023-2024, +0.0002 (t +1.4) on 2025-2026. So the statistics were not mending a baseline taught on empty columns. (The logged -0.0014 for every statistic also counted 3,297 matches without any.)
+
+**4. Do clubs differ?** On the right seasons the same: other leagues only against stronger or weaker sides (0.06, Holm 0.027; before 0.06, 0.027), Norway nothing (heat nearest, Holm 0.97; rain p 0.96, matches in 14 days p 0.98).
+
+**What the old way did.** With LightGBM on UEFA's competitions every one of 13 sets looked like a gain on 2025-2026 (-0.0003 to -0.0023), useless ones too; on the right seasons they run from -0.0015 to +0.0006 with none past t -1.5. The trees had learnt
+the level of seasons without xG. For a ridge on line-up features it made little difference: those are empty before 2021 and an empty column teaches nothing. Made-up results cost the same both ways (Norway, 20 sets: time since return +0.0011 where line-ups are known), so the +0.0066 of one set in the injury round was mostly bad luck.
+
+**Verdict.** Nothing at all for v9.1. Abroad the findings hold. **Rule from now on:** a learner is taught only by seasons in which the baseline and the features had what they have today.
 
 ## Seven ideas nobody had tested (2026-12-31) - research, nothing published
 
@@ -6675,7 +6730,7 @@ Beside the load metric none adds for certain: national teams -0.0002 to -0.0004 
 
 **Limits.** Who was called up for an ordinary break is on no free source found, so tournament men stand in; Norway has almost none of them. Fotmob's injury reports are saved only since 12 December 2026: test them after a season. Euro 2021 and tournaments before 2022 are not in. Norway's 460 last matches with squads cannot show a gain under about 0.003.
 
-**Verdict.** Nothing for v9.1 or UEFA. For the other leagues, if they are ever priced: tournament men beside the load metric.
+**Verdict.** Nothing for v9.1 or UEFA. For the other leagues, if they are ever priced: tournament men beside the load metric. (Taught by 2018 on, before the data began; the verdict held in "The learners rechecked on the seasons that have the data".)
 
 ## Time since injury when on the pitch (2026-12-31) - research, nothing published
 
@@ -6710,7 +6765,7 @@ way but too few matches (1,255 and 770) to be sure; Norway +0.06 and +0.11 (t +1
 
 **Limits.** An absence is not a diagnosis: suspensions, quarrels and national-team tournaments are in it, and a first match back in a domestic cup is not seen. A Norwegian side has a starter on his first start back in few matches, so a small effect could hide.
 
-**Verdict.** Not for v9.1: the load metric already holds what there is to know. Worth another look for UEFA's competitions when more seasons have line-ups.
+**Verdict.** Not for v9.1: the load metric already holds what there is to know. Worth another look for UEFA's competitions when more seasons have line-ups. (Taught by 2018 on, before the data began; the verdict held in "The learners rechecked on the seasons that have the data".)
 
 ## Clubs' own answers, a load metric and the weather, on four models (2026-12-31) - research, nothing published
 
@@ -6762,7 +6817,7 @@ a little off and so held possession itself; put right, t 0.3 to 1.6.
 **Limits.** The weather is a reanalysis of what it was at the home club's usual ground, on a grid of 9 to 25 km, not a forecast. No cup matches outside Norway, no line-ups in qualifying. A spread between Norwegian clubs under about 0.06 goals cannot be seen. A league's
 line-up is known about an hour before kick-off.
 
-**Verdict.** Nothing for v9.1 or the European odds. If the site ever prices other leagues' matches, the unified rating should be given each league's own slope and how regular the eleven is.
+**Verdict.** Nothing for v9.1 or the European odds. If the site ever prices other leagues' matches, the unified rating should be given each league's own slope and how regular the eleven is. (Taught by 2018 on, before the data began; the verdict held in "The learners rechecked on the seasons that have the data".)
 
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 

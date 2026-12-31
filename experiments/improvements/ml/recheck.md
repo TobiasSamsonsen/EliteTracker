@@ -28,3 +28,14 @@ too much on goals, and shots, xT and team statistics then look good by mending t
 - **Shots in Norway** (the only gain recommended for the site): on v9.1 and on the leak-free model, taught by (a) all seasons as logged, (b) the right seasons, (c) only seasons without xG. Scored on seasons with xG behind them: OBOS-ligaen 2024-2026, Eliteserien 2022-2026.
 - **Checks.** Noise in every result, xG and feature from a season's first day on must change nothing predicted from what was before; a planted leak must be caught. Twenty sets of made-up results, old way and right seasons, to see what learning from nothing costs.
 - **A claim stands** if its 95 % interval on 2025-2026 (shots: the seasons above) stays below 0; it is **weakened** if it is below 0 with an interval that holds 0; it **falls** if it is at 0 or above.
+
+## Results
+
+In `PROJECT_STATUS.md`, "The learners rechecked on the seasons that have the data". In short, by the rule above:
+
+- **Falls to weakened:** the shots correction for OBOS-ligaen (v9.1 -0.0050 to -0.0014, t -0.8; leak-free -0.0055 to -0.0033, t -1.3).
+- **Stands:** the load metric and national teams in the other leagues; load, the load metric and all seven ideas on the unified rating; xT and every statistic abroad; clubs differ only against stronger or weaker sides.
+- **Nothing before, nothing now:** Norway and UEFA, every set.
+- **League baseline:** `knows` by a hair on 2023-2024 (0.97724; `own` 0.97725, old 0.97732), no better on 2025-2026. **Unified:** put right from the start on (level with 2021 on in 2023-2024, 0.0002 behind it in 2025-2026).
+
+Added after the first numbers: `why` (is the shots lesson wrong, or are the right seasons too few? not settled) and `differ` (clubs' differences on the right seasons).

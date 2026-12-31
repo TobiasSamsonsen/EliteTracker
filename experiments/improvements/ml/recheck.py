@@ -2,8 +2,10 @@
 
     recheck.py base                    # the league baseline three ways -> out/ml/recheck/league.npz; the unified rating put right two ways
     recheck.py sets N|U|L|R|S [B]      # every set of the three rounds, right seasons, old way and late seasons; B: one learner only
+    recheck.py differ N|L              # do clubs differ, on the right seasons
     recheck.py europe old|new          # every signal abroad, on the old and the new league baseline
     recheck.py cups | shots shipped|full     # UEFA's choice; the shots correction in Norway
+    recheck.py why shipped|full        # afterwards: is the shots correction's lesson wrong, or are the right seasons too few?
     recheck.py nothing N|U FIRST LAST  # sets of made-up results
     recheck.py check [N|U|L]           # noise from a day on, and a planted leak
 """
@@ -252,6 +254,20 @@ def sets(model, only=None):
             print("  scored before:", k, "->", line(got[k], day[fin]))
 
 
+def differ(model):
+    """gaps.differ on the right seasons alone, for the other leagues on the baseline chosen here and each league's own slope out."""
+    keep = g.world
+
+    def world(m, made=False):
+        D = keep(m, made)
+        D = newbase(D) if m == "L" else D
+        k = start(D, m, "right") & ~np.isnan(D["base_diff"])
+        return {a: v[k] if isinstance(v, np.ndarray) and len(v) == len(k) else v for a, v in D.items()}
+    g.world = world
+    g.differ(model, league=model == "L")
+    g.world = keep
+
+
 def nothing(model, first, last):
     """What learning from results without anything to learn costs, old way and right seasons."""
     D0, S, _ = everything(model)
@@ -327,6 +343,52 @@ def shots(arm):
             print(f"{'v9.1' if arm == 'shipped' else 'leak-free':10s}+ {name:17s}{lab:23s}" + " | ".join(out), flush=True)
 
 
+def why(arm):
+    """Thought of after `shots`: is the lesson of the seasons without xG wrong today, or are the right seasons too few? OBOS-ligaen 2024-2026, 50 shot features."""
+    from final import ridge
+    N = L.load()
+    z = np.load(H / "shipped_base.npz")
+    N |= {a: z[a] for a in z.files}
+    s, y, o = N["season"], N["y"], N["obos"].astype(bool)
+    cols = np.nonzero(np.isin(N["kind"], ("tilt", "both")) & (N["family"] == "shots"))[0]
+    day = np.array([np.datetime64(str(x)[:10]).astype(int) for x in N["date"]])
+    first, k = 2016 if arm == "shipped" else 2017, np.nonzero(o & (s >= 2024))[0]
+    right, bare = (s >= 2021) & ((s >= 2023) | ~o), (s >= first) & ((s <= 2019) | (o & (s <= 2022)))
+
+    def taught(good):
+        """`good`: rows, or a season -> rows."""
+        add = np.zeros(len(y))
+        for T in (2024, 2025, 2026):
+            rows = good(T) if callable(good) else good
+            te, a = ridge(N | {arm + "_diff": np.where(rows, N[arm + "_diff"], np.nan)}, cols, arm, first, T)
+            add[te] = a
+        return add
+
+    def won(add):
+        return L.ll(L.moved(N[arm][k], N[arm + "_diff"][k], N[arm + "_total"][k], add[k]), y[k]) - L.ll(N[arm][k], y[k])
+    A = {"as logged": taught(s >= first), "right seasons": taught(right), "seasons without xG": taught(bare)}
+    r, w = L.looks(N, k, arm)
+    for lab, a in A.items():
+        x = a[k] - a[k].mean()
+        b = (w * x) @ (r - np.average(r, weights=w)) / ((w * x) @ x)
+        se = (1 / ((w * x) @ x)) ** .5 * ((w * (r - np.average(r, weights=w) - b * x) ** 2).mean()) ** .5
+        print(f"{arm}, taught by {lab:19s}{line(won(a), day[k])} | adds sd {a[k].std():.3f} goals; for each goal added the sides did {b:+.2f} better (se {se:.2f}; 1 = the right size)")
+    print(f"  right seasons less seasons without xG: {line(won(A['right seasons']) - won(A['seasons without xG']), day[k])}; the two corrections correlate {np.corrcoef(A['right seasons'][k], A['seasons without xG'][k])[0, 1]:.2f}")
+    draws = []
+    for seed in range(40):                                       # as many matches of each division as the right seasons have, from the seasons without xG
+        rng = np.random.default_rng(seed)
+
+        def few(T):
+            out = np.zeros(len(y), bool)
+            for g_ in (False, True):
+                pool = np.nonzero(bare & (o == g_) & (s < T) & ~np.isnan(N[arm + "_diff"]))[0]
+                out[rng.choice(pool, min(len(pool), int((right & (o == g_) & (s < T)).sum())), replace=False)] = True
+            return out
+        draws.append(won(taught(few)).mean())
+    d = np.array(draws)
+    print(f"  as few matches from the seasons without xG, 40 draws: mean {d.mean():+.5f}, sd {d.std(ddof=1):.5f}, from {d.min():+.5f} to {d.max():+.5f}; the right seasons do worse than {(d < won(A['right seasons']).mean()).sum()} of 40", flush=True)
+
+
 def check(model=None):
     """Nothing predicted for a season may move when that season's results, and all after them, turn to noise."""
     rng, worst = np.random.default_rng(3), 0.0
@@ -363,4 +425,4 @@ def check(model=None):
 if __name__ == "__main__":
     O.mkdir(parents=True, exist_ok=True)
     a = sys.argv[1:]
-    {"base": base, "sets": lambda: sets(*a[1:3]), "nothing": lambda: nothing(a[1], int(a[2]), int(a[3])), "europe": lambda: europe(a[1]), "cups": cups, "shots": lambda: shots(a[1]), "check": lambda: check(*a[1:2])}[a[0]]()
+    {"base": base, "sets": lambda: sets(*a[1:3]), "differ": lambda: differ(a[1]), "nothing": lambda: nothing(a[1], int(a[2]), int(a[3])), "europe": lambda: europe(a[1]), "cups": cups, "shots": lambda: shots(a[1]), "why": lambda: why(a[1]), "check": lambda: check(*a[1:2])}[a[0]]()
