@@ -187,10 +187,16 @@ def test_referee_pages_for_ten_eliteserien_matches_with_their_seasons_and_matche
     assert [p["path"] for p in found] == ["/dommer/marius-hansen-grotta/"]   # Kari: 9 in Eliteserien
     page = found[0]
     assert page["title"] == "Dommer Marius Hansen Grøtta: kort og statistikk i Eliteserien"
+    assert 'href="/kamp/2025/m9/">Viking 2–1 Brann</a>' in page["block"] and 'href="/utforsk/dommere/"' in page["block"]
+    assert '<th scope="row">2025</th><td>10</td><td>30</td><td>10</td><td><b>4.0</b></td>' in page["block"]
     assert page["description"] == ("Dømmer HamKam–Brann 6. april 2026. Marius Hansen Grøtta har dømt 10 kamper "
                                    "i Eliteserien siden 2025: 4.0 kort per kamp (snittet er 4.0).")
-    assert page["items"][:2] == ["Neste kamp: HamKam–Brann 6. april 2026", "2025: 10 kamper, 4.0 kort per kamp"]
-    assert page["items"][2] == "10. mai 2025: Viking 2–1 Brann, 3 gule og 1 røde kort"
+    assert 'href="/kamp/2026/f1/">HamKam–Brann 6. april 2026</a>' in page["block"]
+    # Without an appointment the description ends with the latest match instead.
+    assert pages._referee_pages(tmp_path, {"league": {"season": 2026}})[0]["description"].endswith("Siste kamp: Viking–Brann 2–1, 10. mai 2025.")
+    # A match page names its referee, with a link to the page where there is one.
+    assert pages._referees(tmp_path)["m1"] == ("Marius Hansen Grøtta", "/dommer/marius-hansen-grotta/")
+    assert pages._referees(tmp_path)["k1"] == ("Kari Dommer", None) and pages._referees(tmp_path)["f1"][0] == "Marius Hansen Grøtta"
     assert pages._referee_pages(tmp_path / "missing", body) == []
 
 
@@ -308,7 +314,7 @@ def test_rounds_show_the_odds_before_and_the_eve_odds_with_the_result(tmp_path):
     pages.build_pages(site, data)
 
     first = (site / "eliteserien" / "2026" / "runde-1" / "index.html").read_text(encoding="utf-8")
-    assert "Eliteserien runde 1 2026: resultater og oppsummering" in first
+    assert "Eliteserien runde 1 2026: alle resultatene" in first
     assert "Viking 0–2 HamKam" in first and "10 % sjanse før kampen" in first
     second = (site / "eliteserien" / "2026" / "runde-2" / "index.html").read_text(encoding="utf-8")
     assert "kamper og odds" in second and "Hjemmeseier 50 %, uavgjort 30 %, borteseier 20 %" in second
@@ -434,3 +440,52 @@ def test_the_own_pages_paths_are_ones_the_app_knows():
     for path in (sh.fixtures_path(), sh.fixtures_path("obosligaen"), sh.fixtures_path(team="Bodø/Glimt"),
                  sh.round_path("eliteserien", 2027, 1), sh.round_path("obosligaen", 2026, 30)):
         assert re.match(pattern, path), path
+
+def _ended(up=("Strømsgodset", "FK Haugesund")):
+    """A season that is over, its play-off included, and the next one's divisions."""
+    row = lambda team, place, points, up=0.0, down=0.0: {"team": team, "team_id": team.lower(), "position": place, "points": points, "played": 30,  # noqa: E731
+                                                         "rating": 1500.0, "position_probabilities": [1.0], "promotion_probability": up, "relegation_probability": down}
+    es = _table([row("Bodø/Glimt", 1, 74), row("Viking", 2, 71), row("Hamarkameratene", 3, 32), row("Start", 4, 25, down=1.0)], "eliteserien", "Eliteserien")
+    obos = _table([row("Strømsgodset", 1, 66, up=1.0), row("FK Haugesund", 2, 65, up=1.0), row("Kongsvinger", 3, 59), row("Raufoss", 4, 20, down=1.0)], "obosligaen", "OBOS-ligaen")
+    tie = {"teams": {"hamkam": "Hamarkameratene", "kil": "Kongsvinger"}, "pairs": [{"top": "hamkam", "bottom": "kil", "p": 1.0, "stay": 1.0}],
+           "matches": [{"home": "kil", "away": "hamkam", "date": "2026-12-17", "home_goals": 1, "away_goals": 1},
+                       {"home": "hamkam", "away": "kil", "date": "2026-12-21", "home_goals": 1, "away_goals": 0}]}
+    for body in (es, obos):
+        body["model"], body["relegation_playoff"] = {"matches_remaining": 0}, tie
+    club = lambda team: {"team": team, "team_id": team.lower()}  # noqa: E731
+    after = {"eliteserien": _table([club(t) for t in ("Bodø/Glimt", "Viking", "Hamarkameratene", *up)], "eliteserien", "Eliteserien"),
+             "obosligaen": _table([club(t) for t in ("Kongsvinger", "Start", "Jerv")], "obosligaen", "OBOS-ligaen")}
+    return {"eliteserien": es, "obosligaen": obos}, after
+
+
+def test_a_season_that_is_over_is_told_as_it_went():
+    report, after = _ended()
+    short, whole = pages._moves(report, after)
+    assert short == ("Strømsgodset og Haugesund rykket opp fra OBOS-ligaen 2026. Raufoss rykket ned, og Jerv kommer opp fra 2. divisjon.")
+    assert whole == short + " HamKam beholdt plassen i Eliteserien i kvaliken mot Kongsvinger (2–1 sammenlagt)."
+    assert pages._playoff_result(report["obosligaen"]) == ("HamKam", "Kongsvinger", True, "2–1")
+    assert pages._tool_search("playoff", report["eliteserien"], "x")[0].startswith("HamKam beholdt plassen i Eliteserien etter kvaliken mot Kongsvinger i 2026, 2–1 sammenlagt.")
+    assert pages._playoff_items(report["eliteserien"]) == ["Kvalikkamp 17. desember 2026: Kongsvinger 1–1 HamKam", "Kvalikkamp 21. desember 2026: HamKam 1–0 Kongsvinger"]
+    assert pages._podium(report["eliteserien"]) == "Bodø/Glimt vant Eliteserien 2026 med 74 poeng, foran Viking (71) og HamKam (32)."
+    # A club that went up meets its next opponent in the other division.
+    after["eliteserien"]["fixtures"] = [{"match_id": "a", "date": "2027-03-14", "time": "14:30", "home": "Strømsgodset", "away": "Hamarkameratene", "home_id": "strømsgodset", "away_id": "x"}]
+    title, description = pages._club_copy(report["obosligaen"]["table"][0], report["obosligaen"], "OBOS-ligaen", after["eliteserien"])
+    assert title == "Strømsgodset: neste kamp, tabell og rating — EliteTracker"
+    assert description == "Strømsgodset vant OBOS-ligaen 2026 med 66 poeng. Neste kamp: Strømsgodset–HamKam 14. mars kl. 14:30. Elo-rating 1500 og odds for hver kamp."
+
+
+def test_nothing_is_told_as_over_before_it_is():
+    report, after = _ended()
+    report["obosligaen"]["relegation_playoff"]["pairs"][0]["stay"] = 0.62          # the play-off is still to come
+    short, whole = pages._moves(report, after)
+    assert short == whole and pages._playoff_result(report["obosligaen"]) is None
+    for body in report.values():
+        body["model"]["matches_remaining"] = 1
+    assert pages._moves(report, after) is None and not pages._over(report["eliteserien"])
+
+
+def test_the_browser_keeps_a_match_pages_own_title_and_description():
+    # The route is written with this spacing (json.dumps); app.js looks for it to know a match page from hosting's fallback.
+    page = pages.render_page(TEMPLATE, path="/kamp/2026/a/", title="T", description="D", route={"view": "match", "match": "a"}, block="")
+    assert '"view": "match"' in re.search(r"name=\"et-route\" content='([^']*)'", page)[1].replace("&quot;", '"')
+    assert """.includes('"view": "match"')""" in APP

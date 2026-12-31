@@ -3,7 +3,7 @@
 Run on CI's checkout only (deploy.yml): it rewrites the committed files in place, so it asks for
 `--yes` anywhere else. A local site and the dev server use the files as they are.
 
-1. The front page gets its own HTML (`pages.front_block`), as the route pages got theirs in the build.
+1. The front page gets its own HTML (`pages.front_page`), as the route pages got theirs in the build.
 2. Every script and stylesheet is minified by esbuild. It is a deploy tool, not a dependency of the
    site: about 450 KB of compressed code on a first visit becomes 260 KB, which Python's standard
    library has no safe way to do (template literals and regexes). Without it on the PATH the step
@@ -36,7 +36,7 @@ from pathlib import Path
 from typing import Any
 
 from elitetracker.css_split import font_faces, page_words, script_words, usable
-from elitetracker.pages import front_block, with_block
+from elitetracker.pages import front_page
 
 _STYLES = re.compile(r'(?:<link rel="stylesheet" href="/(?!assets/)[\w./-]+\.css">\s*)+')
 _SCRIPTS = re.compile(r'(?:<script src="/(?!assets/)[\w./-]+\.js" defer></script>\s*)+')
@@ -246,7 +246,7 @@ def bundle(site: Path) -> int:
 def publish(site: Path) -> None:
     front = site / "index.html"
     if (site / "data" / "report.json").exists():
-        front.write_text(with_block(front.read_text(encoding="utf-8"), front_block(site / "data")), encoding="utf-8")
+        front.write_text(front_page(front.read_text(encoding="utf-8"), site / "data"), encoding="utf-8")
     clock = [time.perf_counter()]
 
     def took(step: str) -> None:

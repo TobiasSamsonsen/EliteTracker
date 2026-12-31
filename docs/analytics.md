@@ -144,6 +144,43 @@ next one or, before the season, when it starts ("når begynner obos ligaen 2027"
 the round or the season, and breadcrumb data without the `?league=` address. Addresses and H1 unchanged. No event data on
 the lists: Google wants it on the match's own page, where it is. Compare in 2-4 weeks: the clicks on "<club> kamper 2027".
 
+## The whole site, 2026-12-31
+
+Before (Search Console, 2 to 29 December): 80 clicks, 3,700 impressions, 2.2 % CTR, position 9.4. 1,720 pages indexed (73 on
+25 December), 10 crawled but not indexed; the Events report has no errors left. Too little traffic for Core Web Vitals.
+
+| Pages | Clicks | Impressions | CTR | Position |
+| --- | --- | --- | --- | --- |
+| `/utforsk/dommere/` | 25 | 416 | 6.0 % | 5.8 |
+| `/terminliste/...` | 18 | 383 | 4.7 % | 6.4 |
+| `/dommer/<name>/` | 12 | 1,060 | 1.1 % | 7.9 |
+| `/obos-ligaen/` | 10 | 723 | 1.4 % | 13.6 |
+| `/utforsk/nedrykkskvalik/` | 5 | 423 | 1.2 % | 8.6 |
+| `/` | 4 | 114 | 3.5 % | 13.2 |
+| `/klubb/<club>/` | 3 | 397 | 0.8 % | 12.7 |
+| `/kamp/...` | 1 | 55 | 1.8 % | 8.5 |
+| `/model.html` | 0 | 62 | 0 % | 6.6 |
+| `/tabell/` | 0 | 56 | 0 % | 16.5 |
+
+- "hvem rykker opp fra obos ligaen" had 400 impressions at 7.0 and 3 clicks, shared by `/obos-ligaen/` and `/utforsk/nedrykkskvalik/`;
+  with "til", "ned fra" and "rykket opp" over 500. The season was over and both pages still offered chances.
+- Referees are searched by name ("hagenes dommer" 77 at 9.7, "higraff dommer" 69 at 10.4, "mohammad usman aslam" 60 at 7.2).
+- "obos ligaen odds" and "obosligaen odds": 129 impressions at 37 and 45, no clicks. "eliteserien odds": 32 at 18.7.
+- Umami, 30 days: 308 visitors, 80 % bounce, 24 s; 51 % from the United States, so some are probably crawlers.
+
+Changes:
+- A season that is over is told as it went, in the description and the page's own HTML: who went up and down, the play-off, the
+  champion, a club's place and its next match (`_moves`, `_playoff_result`, `_podium`, `_club_copy` in `pages.py`). Until then the
+  chances, as before. This turns round "no final results" in search copy (4 December); the question titles stay.
+- Titles: "Tabell, odds og kvalik" for OBOS-ligaen, "odds, tabell og prognose" for the front page, and the words readers use for the
+  tools ("Tabellkalkulator", "xG-tabell", "Restprogram", "Tabelltips"). The tools' have few impressions behind them. None over 65 letters.
+- Match pages keep their own title and description once the app has started: it had put the division's one description on all 1,440.
+- A match page names its referee with a link, and a referee's page links to the latest 20 matches and has the seasons in a table;
+  the Dommere page links to every referee it lists. Referee and match pages have an H1. Event data names the match's picture.
+- The sitemap's date counts the play-offs.
+
+Compare in 2-4 weeks: "hvem rykker opp fra obos ligaen", the `/dommer/` pages' position, and CTR on `/klubb/`.
+
 ## Sesongoppsummering (Season Review)
 
 Removed on 2026-12-21 for data minimisation (GDPR Art. 5(1)(c)): `review_open`, `review_start`, `review_complete`, `review_exit`, `review_audio`, `review_interact`, and `review_share`.

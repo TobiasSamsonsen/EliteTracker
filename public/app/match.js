@@ -61,7 +61,7 @@ function matchHeader(report, match, played, priced) {
   const title = [report.league.name, match.round ? t('played.round', { n: match.round }) : ''].filter(Boolean).join(' · ');
   const matchShare = shareButton({ title: `${match.home} – ${match.away}` });
   top.append(back, el('span', 'match-head__title', title), matchShare);
-  head.appendChild(top);
+  head.append(top, el('h1', 'visually-hidden', `${match.home}–${match.away}`));
   // The kick-off once: between the clubs before the match, beside the date after it (the score takes the middle).
   head.appendChild(el('div', 'match-head__date', longDate(match.date) + (played && match.time ? ` · ${match.time}` : '')));
 

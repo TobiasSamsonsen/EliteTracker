@@ -387,6 +387,8 @@ const SHIPPED_HEAD = {
   path: window.location.pathname,
   title: document.title,
   desc: document.querySelector('meta[name=description]')?.content || '',
+  // A match's page is right in any season; one without a page (hosting answers with index.html) has no copy of its own.
+  match: (document.querySelector('meta[name="et-route"]')?.content || '').includes('"view": "match"'),
 };
 /* A page whose content is its own HTML (a fixture list, a round; pages.py): the tab it
    belongs under and its English title, else null. The app draws only its header there (the view `page`),
@@ -1228,7 +1230,7 @@ function render() {
     document.title = currentLang === 'no' ? SHIPPED_HEAD.title : OWN_PAGE.title_en;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
   } else if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
-      && report.league.season === report.league.current_season && state.activeView !== 'match') {
+      && (state.activeView === 'match' ? SHIPPED_HEAD.match : report.league.season === report.league.current_season)) {
     document.title = SHIPPED_HEAD.title;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
   }

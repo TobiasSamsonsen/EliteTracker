@@ -228,9 +228,36 @@ def ratings(rows: list[dict[str, Any]]) -> str:
     return f'<table class="static-table"><thead><tr><th scope="col">#</th><th scope="col">{bi("Lag", "Team")}</th><th scope="col">Elo</th></tr></thead><tbody>{body}</tbody></table>'
 
 
-def paragraphs(items: Iterable[str]) -> str:
-    """The plain lines a page has always had for a reader without scripts."""
-    rows = "".join(f"<li>{esc(item)}</li>" for item in items)
+def _figures(heads: Iterable[tuple[str, str]], rows: Iterable[str]) -> str:
+    head = "".join(f'<th scope="col">{bi(no, en)}</th>' for no, en in heads)
+    return f'<table class="static-table"><thead><tr>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table>'
+
+
+def referee_seasons(seasons: dict[int, list[int]]) -> str:
+    """Season -> [matches, yellow cards, red cards], newest first."""
+    return _figures((("Sesong", "Season"), ("Kamper", "Matches"), ("Gule", "Yellow"), ("Røde", "Red"), ("Kort per kamp", "Cards a match")),
+                    (f'<tr><th scope="row">{season}</th><td>{n}</td><td>{yellow}</td><td>{red}</td><td><b>{(yellow + red) / n:.1f}</b></td></tr>'
+                     for season, (n, yellow, red) in sorted(seasons.items(), reverse=True)))
+
+
+def referee_matches(rows: Iterable[list[Any]], team: Callable[[Any], str]) -> str:
+    """A referee's matches (rows of `referees.json`), each a link to its page."""
+    return _figures((("Kamp", "Match"), ("Dato", "Date"), ("Gule", "Yellow"), ("Røde", "Red")),
+                    (f'<tr><th scope="row"><a href="/kamp/{row[2]}/{esc(row[0])}/">{esc(team(row[5]))} {row[7]}–{row[8]} {esc(team(row[6]))}</a></th>'
+                     f'<td><time datetime="{row[1]}">{bi(day(row[1]), day_en(row[1]))}</time></td><td>{sum(row[11:13])}</td><td>{sum(row[13:15])}</td></tr>'
+                     for row in rows))
+
+
+def paragraphs(items: Iterable[str], links: dict[str, str | None] | None = None) -> str:
+    """The plain lines a page has always had for a reader without scripts. `links` gives a name (a line's first
+    or last words, by the colon) the page it leads to."""
+    def line(item: str) -> str:
+        first, colon, rest = item.partition(": ")
+        for name in (first, rest):
+            if colon and (links or {}).get(name):
+                return esc(item).replace(esc(name), f'<a href="{esc(links[name])}">{esc(name)}</a>', 1)
+        return esc(item)
+    rows = "".join(f"<li>{line(item)}</li>" for item in items)
     return f'<ul class="static-lines">{rows}</ul>' if rows else ""
 
 
@@ -351,7 +378,7 @@ def round_page(body: dict[str, Any], number: int, rounds: dict[int, list[dict[st
     heading, heading_en = f"{league} runde {number}, {season}", f"{league} round {number}, {season}"
     if done:
         goals = sum(m["home_goals"] + m["away_goals"] for m in matches)
-        title = f"{league} runde {number} {season}: resultater og oppsummering"
+        title = f"{league} runde {number} {season}: alle resultatene"
         lead = f"{len(matches)} kamper, {goals} mål. Spilt {when_no}."
         lead_en = f"{len(matches)} matches, {goals} goals. Played {when_en}."
         description = f"Alle resultatene i runde {number} av {league} {season} ({when_no}): {goals} mål, xG og hvor overraskende hver kamp var."
@@ -480,9 +507,11 @@ def club_block(row: dict[str, Any], body: dict[str, Any], heading: str, lead: st
 
 
 def match_block(match: dict[str, Any], body: dict[str, Any], heading: str, lead: str,
-                earlier: list[tuple[int, dict[str, Any]]], recent: Any, listed: bool = True) -> str:
+                earlier: list[tuple[int, dict[str, Any]]], recent: Any, listed: bool = True,
+                referee: tuple[str, str | None] | None = None) -> str:
     """One match: its odds or score, how the two clubs stand, their latest matches and earlier meetings.
-    `earlier` is (season, match); `recent(team_id)` gives a club's latest as the same pairs."""
+    `earlier` is (season, match); `recent(team_id)` gives a club's latest as the same pairs;
+    `referee` is the referee's name and page."""
     season, slug = body["league"]["season"], body["league"]["slug"]
     rows = {str(r.get("team_id")): r for r in body["table"]}
     home, away = rows.get(str(match.get("home_id"))), rows.get(str(match.get("away_id")))
@@ -499,6 +528,9 @@ def match_block(match: dict[str, Any], body: dict[str, Any], heading: str, lead:
         tiles.append(("Mest sannsynlige resultat", "Likeliest score", f"{s['home_goals']}–{s['away_goals']}<small>{percent(s['probability'])}</small>"))
     if match.get("xg"):
         tiles.append(("Forventede mål (xG)", "Expected goals (xG)", f"{match['xg'][0]:.1f}–{match['xg'][1]:.1f}"))
+    if referee:
+        name, page = referee
+        tiles.append(("Dommer", "Referee", f'<a href="{esc(page)}">{esc(name)}</a>' if page else esc(name)))
     parts.append(facts(tiles))
     for row in (home, away):
         if row and recent:
