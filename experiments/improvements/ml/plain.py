@@ -5,6 +5,7 @@
     PYTHONPATH=src python experiments/improvements/ml/plain.py weights [both]   # shots, on target and touches in the box in the goals model
     PYTHONPATH=src python experiments/improvements/ml/plain.py fit NAME TERM[,TERM] [WEIGHT]   # every constant again, each winter
     PYTHONPATH=src python experiments/improvements/ml/plain.py refitted NAME
+    PYTHONPATH=src python experiments/improvements/ml/plain.py fair ref|shots|target|box|both|boxshare     # the refit from shared starting points, ref first; then fair_score
     PYTHONPATH=src python experiments/improvements/ml/plain.py luck TERM
 """
 import json
@@ -130,7 +131,8 @@ def ready():
     """The two baselines: an engine and the constants of every season."""
     world = sm.load_world()
     off = {**sm.OFF}
-    free = {T: {**json_constants(T), **off} for T in range(2021, 2027)}
+    better = lambda T: H / "fair" / f"ref_{T}.json"
+    free = {T: {**(json.loads(better(T).read_text())["constants"] if better(T).exists() else json_constants(T)), **off} for T in range(2021, 2027)}
     return {"v9.1": (Engine(world, vlag=1, shipped=True), dict.fromkeys(range(2021, 2027), {**mo.SHIPPED, **off})), "leak-free": (Engine(world), free)}
 
 
@@ -222,6 +224,75 @@ def fit(name, terms, weight=None):
     (out / "what.json").write_text(json.dumps([terms, weight]))
 
 
+ARMS = {"ref": ([], None), "shots": ([], "shots"), "target": ([], "on target"), "box": ([], "box"), "both": ([], "both"), "boxshare": (["box share"], None), "boxshare and shots": (["box share"], "shots")}
+
+
+def descend(a):
+    """`mo.fit_one`'s search from given constants. -> cost on the past, constants."""
+    season, p, terms, weight = a
+    mo.no_odds()
+    space(terms, weight)
+    Engine.year, mo.Engine = season, Engine
+    world = mo.load_world().before(season)
+    assert max(s.season for s in world.slices) == season - 1
+    e = Engine(world, vlag=2)
+    k = np.nonzero((e.season >= mo.FIT_FROM) & (e.y >= 0))[0]
+    cost = lambda q: -np.log(e.odds(q)[k, e.y[k]]).sum() + mo.penalty(q)
+    p = {n: p.get(n, s[1]) for n, s in mo.SPACE.items()}
+    best = cost(p)
+    for _ in range(12):
+        moved = False
+        for name, (values, *_, needs) in mo.SPACE.items():
+            if needs and not any(p[x] for x in needs.split()):
+                continue
+            for v in values:
+                if v != p[name] and (c := cost({**p, name: v})) < best - 1e-9:
+                    best, p, moved = c, {**p, name: v}, True
+        if not moved:
+            break
+    return season, float(best), p
+
+
+def fair(name):
+    """An arm from the shared starting points; with a signal also from the best place without it, the signal at 0 and at its middle value."""
+    terms, weight = ARMS[name]
+    new = ["t_" + t for t in terms] + ["sh"] * bool(weight)
+    jobs = []
+    for T in SEASONS:
+        pool = [json.loads(f.read_text())["constants"] for d in (sm.PLAIN, *(H / a for a in ("shots", "box", "target", "both", "boxshare"))) for f in sorted(d.glob(f"fit_full_{T}_*.json"))]
+        assert len(pool) == 12
+        pool = [{k: v for k, v in c.items() if k != "sh" and not k.startswith("t_")} for c in pool]
+        if new:
+            top = json.loads((H / "fair" / f"ref_{T}.json").read_text())["constants"]
+            pool = [{**c, **{n: .2 if n == "sh" else 1 for n in new}} for c in [*pool, top]] + [{**top, **dict.fromkeys(new, 0)}]
+        jobs += [(T, c, terms, weight) for c in pool]
+    (H / "fair").mkdir(exist_ok=True)
+    got = {}
+    with ProcessPoolExecutor(7) as pool:
+        for T, c, p in pool.map(descend, jobs):
+            got.setdefault(T, []).append((c, p))
+    for T, v in got.items():
+        c, p = min(v, key=lambda x: x[0])
+        (H / "fair" / f"{name}_{T}.json").write_text(json.dumps({"cost": c, "constants": p}, indent=1))
+        print(name, T, f"cost {c:.2f}, places ended in {min(x[0] for x in v):.2f} to {max(x[0] for x in v):.2f};", {n: p[n] for n in new}, flush=True)
+
+
+def fair_score(name):
+    terms, weight = ARMS[name]
+    if weight:
+        Engine.signal = weight
+    e = Engine(sm.load_world())
+    v, used, gained = np.zeros(len(e.y)), {}, {}
+    for T in SEASONS:
+        e.year, k = T, e.season == T
+        a, b = (json.loads((H / "fair" / f"{n}_{T}.json").read_text()) for n in (name, "ref"))
+        old = {**json_constants(T), **sm.OFF} if name == "ref" else {**sm.OFF, **b["constants"]}
+        used[T], gained[T] = {n: x for n, x in a["constants"].items() if n.startswith("t_") or (n == "sh" and weight)}, round(b["cost"] - a["cost"], 2)
+        v[k] = (loss(e, e.odds({**sm.OFF, **a["constants"]})) - loss(e, e.odds(old)))[k]
+    print(f"picked each winter: {used}; better on the past by {gained}")
+    report(f"{name}, fair refit" + (" against the old reference" if name == "ref" else ""), e, v)
+
+
 def refitted(name, against=None):
     terms, weight = json.loads((H / name / "what.json").read_text())
     if weight:
@@ -266,4 +337,4 @@ def luck(name):
 if __name__ == "__main__":
     mo.no_odds()
     a = sys.argv[1:]
-    {"identity": identity, "terms": terms, "weights": lambda: weights(*a[1:2]), "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1])}[a[0]]()
+    {"identity": identity, "terms": terms, "weights": lambda: weights(*a[1:2]), "fit": lambda: fit(a[1], [x for x in a[2].split(",") if x != "-"], *a[3:4]), "refitted": lambda: refitted(*a[1:3]), "luck": lambda: luck(a[1]), "fair": lambda: fair(a[1]), "fair_score": lambda: fair_score(a[1])}[a[0]]()

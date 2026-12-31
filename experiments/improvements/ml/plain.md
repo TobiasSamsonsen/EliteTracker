@@ -36,4 +36,10 @@ Written before any score. No odds. 2023-2026 has been scored for other forms of 
 ## What goes on (after the first scores, before any refit)
 
 By the rule: the weights of shots, shots on target and touches in the box, and the term box share. The rest does not: shot share, on target and xG form as terms are above 0 on v9.1; xT form, territory, regular eleven, under 22 and first start back are too; tournament men and heat are not below 0 on 2025-2026.
-Refitted: each of the four alone, and *both*, one weight for touches in the box in Eliteserien and shots in OBOS-ligaen (PitchAPI has no OBOS-ligaen). Touches in the box are on file for 52 matches before 2023, so a weight for them can hardly be picked before 2025.
+Refitted: each of the four alone, and *both*, one weight for touches in the box in Eliteserien and shots in OBOS-ligaen (PitchAPI has no OBOS-ligaen). Touches in the box are on file for 200 of the 480 matches of 2021-2022, 92 of 240 in 2023 and every one from 2024 (the site has them already, `match_extras.json`), so the weight for them is picked on few matches before 2025.
+
+## The refit had to be done again (after its first scores)
+
+Shots refitted gave -0.0120 in 2024 and -0.0064 in 2023 with a weight of 0 picked in both: the same model with other constants. The search for constants (one at a time, two starts) stops in different places, and the reference's place for 2024 was a poor one. So that comparison measured the search, not the signal.
+Again, fairly: every season gets one pool of starting points, the 12 places all fits so far ended in; the model without a signal and with each signal start from all of them, and the best on the past counts. With a signal the search also starts from the best place without it, so a signal picked at 0 gives exactly 0.
+The scores on "the leak-free model" above are then redone on the better reference (`ref`). Same rule: a signal is worth proposing if the full refit is below 0.
