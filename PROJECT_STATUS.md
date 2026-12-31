@@ -1139,7 +1139,7 @@ entertainment rating ("Match value: the European matches") are on.
   round two": 0.0229 log loss behind Norsk Tipping on 3,084 matches).
 - [x] Round five's model on the page ("European matches: round five on the page").
 - [ ] Before July 2027: 35 % trees in the odds of the qualifying matches, if the page is to show them ("Machine learning beside the models").
-- [ ] The line-ups of the qualifying matches as a signal, once `fetch_europe_qualifying_lineups.py` has them all.
+- [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [ ] The strengths need a home in the refresh: today they are a file made by hand from raw data outside the repo, and would stand still from round to round.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6309,6 +6309,25 @@ Conference League 0.8665 -> 0.8637 (108 each).
 **What moved:** Viking's top 24 57.6 -> 47.4 %, Bodø/Glimt's 44.0 -> 38.1 %, Brann's last 16 39.9 -> 36.1 %, Lillestrøm's top 24 0.4 -> 0.3 %.
 Bodø/Glimt - Atlético Madrid 45.7 / 24.9 / 29.3 -> 39.2 / 26.5 / 34.3 %. The entertainment ratings stay close to what they were
 (correlation 0.90, 0.84 and 0.95 in the three competitions).
+
+## The line-ups of the qualifying matches (2026-12-31) - not shipped
+
+PitchAPI has no line-ups for qualifying, so round five knew the usual starters and the player ratings there only from the clubs' other matches.
+Fotmob's match pages have them: 2,489 matches since 2021 asked for, 128 without line-ups, 2,307 joined to ours, 94 % of the players matched
+to PitchAPI's by name. `europe_qualifying_lineups.py` adds them to the two line-up signals, refitted on the past as before. Log loss against round
+five, in the qualifying matches that have line-ups:
+
+| | to 2024 (1,449) | 2025-2026 (858) | Norsk Tipping, 2025-2026 (683) |
+|---|---|---|---|
+| now | 0.9388 | 0.9619 | +0.0204 |
+| with the usual starters | +0.0010 (t +1.5) | -0.0006 (t -0.5) | +0.0203 |
+| with the player ratings | +0.0006 (t +0.6) | -0.0000 (t -0.0) | +0.0200 |
+| with both | +0.0017 (t +1.4) | -0.0004 (t -0.2) | +0.0201 |
+
+The competitions proper do not gain either (both: +0.0007 to 2024, +0.0002 after). **No.** Even with these line-ups both
+clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-2026 matches were looked at once with a
+sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
+odds shown days ahead.
 
 ## Machine learning beside the models (2026-12-31) - research, nothing published
 
