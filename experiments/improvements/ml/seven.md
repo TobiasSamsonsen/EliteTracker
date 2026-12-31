@@ -36,3 +36,8 @@ By the rule above, from 2020-2024 (the first of each is the model's lowest log l
 - **R:** all of them, ridge (-0.0010, t -5.1); who came and went, LightGBM (-0.0005, t -3.2); out of position, LightGBM (-0.0002); age, LightGBM (-0.0003); national teams, ridge (-0.0004, t -5.4); missing days ahead, LightGBM (-0.0004).
 - **S:** all of them, ridge (-0.0008, t -4.3); who came and went, ridge (-0.0002); out of position, LightGBM (0.0000); age, LightGBM (-0.0001); national teams, ridge (-0.0003, t -4.9); missing days ahead, ridge (-0.0003, t -2.9).
 Sixteen of the eighteen are R's, S's and L's; with that many, one 95 % interval below 0 by chance is to be expected, so R and S (the same matches) must agree for a family to count there.
+
+## Thought of after 2025-2026 were opened, so a lead and no proof
+
+Taken apart (`seven.py after`), two numbers point the same way in both periods: the share of last year's starts by men who are gone, early in the season (other leagues t -3.5 and -3.2, unified rating -4.1 and -4.4, Norway -2.2 and -1.1), and in UEFA's competitions men who have been at a
+tournament, after a break (t +2.5 and +2.5). Each is now priced alone, one number with the ridge, on both periods, and the first by how far the season is. Only seasons to come can confirm them.

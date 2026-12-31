@@ -3,6 +3,7 @@
     seven.py build | scramble DAY PLANTED | ahead
     seven.py dev N|U|L|R|S [null]          # questions A and B to 2024; writes what is to be scored -> out/ml/gaps/seven_MODEL.json
     seven.py final N|U|L|R|S               # that, once, on 2025-2026
+    seven.py after N|U|L|S                 # two single numbers, thought of afterwards
 """
 import json
 import sys
@@ -233,5 +234,31 @@ def run(model, part, null=False):
             pick = [min(got, key=lambda k: got[k].mean())]; pick += [k for f in strong if (k := min(((f, b) for b in ("ridge", "lightgbm")), key=lambda k: got[k].mean())) not in pick]; (G / f"seven_{model}.json").write_text(json.dumps(pick)); print("to be scored:", pick)
 
 
+def after(model):
+    """Two single numbers, thought of after the last seasons were opened."""
+    import gaps as g
+    import learn as L
+    D = load(model); N = D["names"].tolist(); s = D["season"]; z = np.load(G / "seven.npz"); V = g.world("V") if model == "N" else None
+    if V is not None:
+        j = {i: q for q, i in enumerate(V["id"].tolist())}; vm = np.array([j[i] for i in D["id"].tolist()]); V = {k: V[k][vm] for k in ("base", "base_diff", "base_total", "y")}
+    for lab, c in (("gone, early in the season", "gone_early"), ("been at a tournament, after a break", "capped_after_break")):
+        x = D["seven"][:, [N.index(c)]]
+        for years in (range(2020, 2025), range(2025, 2027)):
+            rows = np.nonzero(np.isin(s, years))[0]; known = ~np.isnan(x[rows, 0]); add = fitted(D, x, "ridge", years); say(f"{model} {years[0]}-{years[-1]} {lab}", score(D, add, rows) - score(D, 0 * add, rows), D, rows, known, years)
+            if V is not None:
+                say("   on v9.1", score(V, add, rows) - score(V, 0 * add, rows), D, rows, known, years)
+    e = {i: k for k, i in enumerate(z["id"].tolist())}; r = np.array([e[i] for i in D["id"].tolist()]); gone, early = z["X"][r][:, :, AT["gone"]], z["X"][r][:, :, AT["gone_early"]]; d = gone[:, 0] - gone[:, 1]
+    with np.errstate(all="ignore"):
+        n = np.nanmean(-8 * np.log(early / gone), 1)                                       # league matches played this season, both sides' mean
+    for lab, a, b in (("matches 1-5", -1, 4.6), ("6-10", 4.6, 9.6), ("11-20", 9.6, 19.6), ("after 20", 19.6, 99)):
+        out = []
+        for lo, hi in ((2021, 2024), (2025, 2026)):
+            k = np.nonzero((n > a) & (n <= b) & ~np.isnan(d) & (s >= lo) & (s <= hi))[0]
+            if len(k) < 60:
+                continue
+            rr, w = L.looks(D, k, "base"); X = np.column_stack([d[k], np.ones(len(k)), D["base_diff"][k]]) * np.sqrt(w)[:, None]; y = rr * np.sqrt(w); q = np.linalg.lstsq(X, y, rcond=None)[0]; se = np.sqrt(np.linalg.inv(X.T @ X)[0, 0] * ((y - X @ q) ** 2).mean()); out.append(f"{lo}-{hi}: {q[0] * .1:+.3f} goals for a tenth of last year's starts gone (t {q[0] / se:+.1f}, n {len(k)}, a side has {np.nanmean(gone[k]):.2f} gone)")
+        print(f"  {lab:12s}", " | ".join(out))
+
+
 if __name__ == "__main__":
-    a = sys.argv[1:]; null = "null" in a; {"build": build, "scramble": lambda: scramble(int(a[1]), int(a[2])), "ahead": ahead, "dev": lambda: run(a[1], "dev", null), "final": lambda: run(a[1], "final")}[a[0]]()
+    a = sys.argv[1:]; null = "null" in a; {"build": build, "scramble": lambda: scramble(int(a[1]), int(a[2])), "ahead": ahead, "dev": lambda: run(a[1], "dev", null), "final": lambda: run(a[1], "final"), "after": lambda: after(a[1])}[a[0]]()
