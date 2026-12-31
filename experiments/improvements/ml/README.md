@@ -47,3 +47,6 @@ Clubs' own answers, load and weather on four models (`gaps.md`; results in `PROJ
 
 Time since a player came back from a long absence (`back.md`; results in `PROJECT_STATUS.md`, "Time since injury when on the pitch"). `back.py`: `squads FOLDER` P, `build` M, `scramble` M, `check` P, `player [null]` M, `side [FIRST LAST]` M,
 `odds N|U|L|R|S dev|final [null]` M.
+
+Seven ideas nobody had tested (`seven.md`; results in `PROJECT_STATUS.md`, "Seven ideas nobody had tested"), after `back.py squads`: `fetch_world_cups.py ENV_FILE`, one folder up, P; `seven_data.py FOLDER DATASET` P; `seven.py` M: `build`, `scramble DAY PLANTED`, `ahead`,
+`dev MODEL [null]`, `final MODEL`, `after MODEL`.

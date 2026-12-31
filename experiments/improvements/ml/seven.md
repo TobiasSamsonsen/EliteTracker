@@ -41,3 +41,8 @@ Sixteen of the eighteen are R's, S's and L's; with that many, one 95 % interval 
 
 Taken apart (`seven.py after`), two numbers point the same way in both periods: the share of last year's starts by men who are gone, early in the season (other leagues t -3.5 and -3.2, unified rating -4.1 and -4.4, Norway -2.2 and -1.1), and in UEFA's competitions men who have been at a
 tournament, after a break (t +2.5 and +2.5). Each is now priced alone, one number with the ridge, on both periods, and the first by how far the season is. Only seasons to come can confirm them.
+
+## Results
+
+In `PROJECT_STATUS.md`, "Seven ideas nobody had tested". In short: nothing for Norway or UEFA. National teams (in fact: men good enough to have been at a tournament) hold in the other leagues (-0.0004, t -2.3) and on the unified rating (-0.0006, t -2.2), and nearly with its leagues put right
+(-0.0004, t -1.7). Losing men costs goals early in the season, too little to price. The two leads priced alone gave nothing certain on 2025-2026.

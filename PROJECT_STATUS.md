@@ -6641,6 +6641,42 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
 
+## Seven ideas nobody had tested (2026-12-31) - research, nothing published
+
+**Question.** The owner: are there features not tested yet; then "Test all". Checked first against the 2,436 names of the feature round and this log. Protocol, data checks and what was to be scored, each committed before its score: `experiments/improvements/ml/seven.md`; code `seven_data.py`, `seven.py`.
+
+New data: every club's level at the time on one scale, following its players; birth dates and heights from the open `transfermarkt-datasets` (CC0, nothing asked of Transfermarkt; 78 % of Eliteserien's starters, 84 % abroad; names and matches agree on the man for 99.1 %); the World Cup squads of 2022
+and 2026 (PitchAPI, 168 requests). Wikidata was left alone: its robots.txt bars scripts. Noise after a day changed nothing up to it, a planted leak was caught, made-up results gave no gain.
+
+**Odds.** Ridge or LightGBM, whichever was better on 2020-2024, scored once on 2025-2026 (minus is better); "known" matches only from 2021. N: 2,400 and 960 matches; UEFA 3,916 and 1,713; other leagues 43,854 and 17,674; unified rating 50,170 and 20,347, and with each league put right (S).
+
+| | Norway, leak-free, 2020-2024 | UEFA 2020-2024 | other leagues 2025-2026 | unified rating 2025-2026 | S 2025-2026 |
+|---|---|---|---|---|---|
+| who came and who went | -0.0003 (t -0.9) | +0.0001 | -0.0002 (t -1.5) | -0.0010 (t -3.7) | 0.0000 |
+| flanks | +0.0003 (t +1.0) | no data | no data | no data | no data |
+| out of position | -0.0001 (t -0.5) | -0.0001 | -0.0000 (dev) | -0.0007 (t -2.8) | 0.0000 |
+| takers missing | -0.0001 (t -0.3) | no data | no data | no data | no data |
+| age and height | -0.0003 (t -1.0), chosen: **+0.0001** on 2025-2026, v9.1 +0.0009 (t +0.8) | +0.0001 | -0.0001 | -0.0006 (t -2.9) | -0.0001 |
+| national teams | -0.0001 (t -0.5) | -0.0001, chosen: -0.0010 (t -1.4) on 2025-2026 | **-0.0004 [-0.0007, -0.0001] (t -2.3)** | -0.0006 (t -2.2) | -0.0004 (t -1.7) |
+| missing, known days ahead | +0.0003 (t +0.9) | +0.0000 | +0.0000 | -0.0008 (t -3.1) | -0.0003 (t -1.4) |
+| all | +0.0001 | +0.0001 | -0.0001 (dev) | -0.0011 (t -2.5) | -0.0008 (t -2.0) |
+
+Beside the load metric none adds for certain: national teams -0.0002 to -0.0004 (t -1.4 to -1.8), all of them -0.0004 to -0.0005 (t -1.1 to -1.4). Much of what R gains is its leagues' scale, as before: S gains less.
+
+**What the ideas are worth in goals** (each alone; other leagues, 2020-2024 then 2025-2026):
+- **Who went:** a tenth of last year's starts gone costs 0.06 and 0.04 goals in the first five matches (t -2.3, -2.0; unified rating 0.09 and 0.06, t -3.5, -3.1), half of that later. Eliteserien 0.15 and 0.11 (t -1.7, -1.0; 103 and 73 matches), where a side has 24 to 29 % gone. By itself, thought of after the last seasons were opened, it
+  gives the odds nothing (Norway +0.0004 and +0.0006; other leagues -0.0001 both).
+- **Who came:** a new man from a better club helps (+0.03, +0.02 per unit of level, t +3.0, +2.2); one from no club on file costs 0.03 and 0.01.
+- **Out of position:** a defender further up -0.03 and -0.09 (t -1.2, -3.5); a man on his other side -0.02 and -0.05. Norway unclear.
+- **Age:** the eleven's mean says nothing (t +1.7, -1.0). A man under 22 -0.03, then -0.01. Old legs on short rest or in a crowded fortnight: nothing (t -0.8, -1.2; -0.2, -0.1). Height: nothing.
+- **National teams:** each starter who has been at a tournament +0.03 (t +3.6, +3.7; UEFA +0.04, t +2.0, +1.9): quality the rating lacks. The first match after a break is no worse for sides with many of them; in UEFA's competitions they do better (+0.07, +0.08, t +2.5 both), not planned for and so only a lead.
+- **Missing:** a regular out today -0.04 and -0.03 (t -9.9, -6.3). Who was out of the last squad says most of it (r 0.77), but gave only about 40 % of the gain in the odds on 2020-2024, and neither gained in the leagues on 2025-2026.
+- **Flanks and takers** (Eliteserien only, 826 and 460 matches): no sign, and the ridge made the odds worse with flanks (+0.0009, t +2.5).
+
+**Limits.** Who was called up for an ordinary break is on no free source found, so tournament men stand in; Norway has almost none of them. Fotmob's injury reports are saved only since 12 December 2026: test them after a season. Euro 2021 and tournaments before 2022 are not in. Norway's 460 last matches with squads cannot show a gain under about 0.003.
+
+**Verdict.** Nothing for v9.1 or UEFA. For the other leagues, if they are ever priced: tournament men beside the load metric.
+
 ## Time since injury when on the pitch (2026-12-31) - research, nothing published
 
 **Question.** The owner: "Time since injury when on pitch?" The section below called injuries untestable, wrongly: line-ups with benches show them. Protocol, committed before any score, and the choices before 2025-2026: `experiments/improvements/ml/back.md`; code `back.py`.
@@ -6683,7 +6719,7 @@ rating (`europe_state.py`, every club in Europe on one scale). Protocol, with ea
 
 **What was missing.** In the 2,436 + 858 + 1,277 features of the two sections above a condition meant the same for every club; Norway had no weather; load was matches and minutes in the last days. New: the weather at all 5,760
 Norwegian matches (`fetch_norway_weather.py`); for the club and for its eleven, starts lately (half-life 5 days) and what they are used to (28 days), UEFA's matches in; a slope of its own for every club in up to 43 conditions;
-conditions that meet a style. Not testable, no data: age, call-ups (injuries can be read off the line-ups: the section above).
+conditions that meet a style. Not testable then: age (tested since: "Seven ideas nobody had tested"), call-ups (no data), injuries (read off the line-ups: "Time since injury").
 Checks: noise from a day on moved 0 values up to it (two leaks were found this way and mended before any score), a planted leak was caught, and 40 sets of made-up results gave a mean t2 of 0.8 to 1.2 on all four models (chance 1).
 
 **1. Odds.** Lowest log loss on 2020-2024 of load, weather, clubs' own answers and everything new, with a ridge and LightGBM; that one scored once on 2025-2026.
