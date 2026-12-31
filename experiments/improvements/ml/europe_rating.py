@@ -259,21 +259,27 @@ def filter_one(folder, share):
             due[nat].append((r["day"], club, sign * z, noise))
     for v in due.values():
         v.sort()
-    beta = st.EURO["beta"]
+    beta, members = st.EURO["beta"], defaultdict(set)
+    for m in matches:
+        if m["comp"] is None:
+            members[m["country"], m["season"]].update((m["h"], m["a"]))
 
-    def from_europe(k, day, at, x, P, seen):
+    def from_europe(k, season, day, at, x, P, seen):
         v = due.get(k, ())
         while seen[0] < len(v) and v[seen[0]][0] < day:
             _, club, z, noise = v[seen[0]]
             seen[0] += 1
-            if club in at and share:
-                i = at[club]
-                gain = P[:, i] * beta / (beta ** 2 * P[i, i] + noise / share)
-                x, P = x + gain * z, P - np.outer(gain, P[i] * beta)
+            if club in at and club in members[k, season] and share:                            # news of the club against the mean of its league
+                h = np.zeros(len(x))
+                league = [at[c] for c in members[k, season] if c in at]
+                h[league] = -beta / len(league)
+                h[at[club]] += beta
+                gain = P @ h
+                x, P = x + gain * z / (h @ gain + noise / share), P - np.outer(gain, gain) / (h @ gain + noise / share)
         return x, P
     src = inspect.getsource(st.home)
     for old, new in (("        season, first, base,", "        upto = [0]\n        season, first, base,"),
-                     ("            H, z, noise = np.zeros((len(batch), len(x)))", "            x, P = from_europe(k, day, at, x, P, upto)\n            H, z, noise = np.zeros((len(batch), len(x)))")):
+                     ("            H, z, noise = np.zeros((len(batch), len(x)))", "            x, P = from_europe(k, season, day, at, x, P, upto)\n            H, z, noise = np.zeros((len(batch), len(x)))")):
         assert src.count(old) == 1, old
         src = src.replace(old, new)
     space = {**vars(st), "from_europe": from_europe}
