@@ -157,8 +157,10 @@ function openMatchView(id, origin = null, from = null) {
   switchView('match', { origin });
 }
 
-function linkToMatch(node, id) {
+/* `season`: the match's own, where it may not be the one on show (next season's fixtures on a club's page). */
+function linkToMatch(node, id, season = null) {
   if (!id) return;
+  const open = () => (season && !findMatch(id) ? openMatchInSeason(id, season, state.activeView || 'unknown') : openMatchView(id, node));
   node.classList.add('is-match-link');
   // The card the match view shrinks back into when it closes (matchCardOnPage).
   node.dataset.matchOpen = String(id);
@@ -167,18 +169,18 @@ function linkToMatch(node, id) {
   // is the target for a pointer (a new tab with Ctrl, Cmd or the middle button, as on any link).
   const found = typeof findMatch === 'function' ? findMatch(id) : null;
   const a = el('a', 'visually-hidden match-link', found ? `${found.match.home}–${found.match.away}` : t('match.open'));
-  a.href = `/kamp/${found?.report.league.season || state.season}/${id}/`;
+  a.href = `/kamp/${found?.report.league.season || season || state.season}/${id}/`;
   const newTab = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.button === 1;
   a.addEventListener('click', (event) => {
     if (newTab(event)) return;
     event.preventDefault();
-    openMatchView(id, node);
+    open();
   });
   node.appendChild(a);
   node.addEventListener('click', (event) => {
     if (event.target.closest('button, a, input, select')) return;
     if (newTab(event)) window.open(a.href, '_blank', 'noopener');
-    else openMatchView(id, node);
+    else open();
   });
   node.addEventListener('auxclick', (event) => {
     if (event.button === 1 && !event.target.closest('button, a, input, select')) window.open(a.href, '_blank', 'noopener');
@@ -411,7 +413,7 @@ function teamMatchRow(match, teamId, report, ratingChanges) {
       label.appendChild(chev);
     }
   }
-  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id);
+  if (typeof linkToMatch === 'function') linkToMatch(row, match.match_id, report.league.season);
   return row;
 }
 
@@ -1162,21 +1164,25 @@ async function openMeeting(m, from = null) {
       if (r) { id = String(r.match_id); break; }
     }
   } catch { /* the season load below reports a failure itself */ }
-  if (!id) return;
+  if (id) await openMatchInSeason(id, m.season, source);
+}
+
+/* A match of a season that is not on show: its season is loaded with the match already set. */
+async function openMatchInSeason(id, season, source) {
   // The new entry is pushed here, before anything draws: a draw while the old
   // season is still up then only rewrites this entry (the season load's own
   // draw gives it its ?season=), never the match the reader came from.
   const params = new URLSearchParams(window.location.search);
   params.set('view', 'match');
   params.set('match', id);
-  params.set('season', String(m.season));
+  params.set('season', String(season));
   window.history.replaceState({ ...(window.history.state || {}), y: window.scrollY }, '');
   window.history.pushState({ n: historyDepth() + 1 }, '', `${window.location.pathname}?${params.toString()}`);
   lastPageKey = pageKeyOf(params);
-  state.matchId = id;
+  state.matchId = String(id);
   state.activeView = 'match';
   if (typeof track === 'function') track('match_open', { from: source });
-  await loadSeason(Number(m.season));
+  await loadSeason(Number(season));
   window.scrollTo({ top: 0, behavior: 'instant' });
   const found = findMatch(id);
   if (found && found.slug !== state.league) { state.league = found.slug; render(); }
