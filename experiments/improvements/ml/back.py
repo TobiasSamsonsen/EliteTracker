@@ -3,7 +3,7 @@
     P back.py squads FOLDER            # who was in the eleven and on the bench, every match -> out/ml/gaps/squads.npz
     M back.py build | scramble         # the features -> out/ml/gaps/back.npz; the leak check
     P back.py check                    # against the injury reports in data/squads.json
-    M back.py player [null] | side     # questions 1 and 2
+    M back.py player [null] | side [FIRST LAST]        # questions 1 and 2
     M back.py odds N|U|L|R|S dev|final [null]          # question 3; final reads the choice in out/ml/gaps/back_MODEL.json
 """
 import json
@@ -155,6 +155,8 @@ def player(null=False):
     long = np.column_stack([stage[:, [0]]] + [stage[:, [j]] * f[:, None] for f in ((gap < 8), (gap >= 8)) for j in (1, 2, 3, 4)])
     for lab, c in (("rating", 5), ("minutes", 6), ("VAEP per 90", 7), ("xT per 90", 8)):
         y = R[:, c]; ok = ~np.isnan(y) & ((R[:, 6] >= 20) | (c == 6)) & ((R[:, 9] == 0) | (c < 7)); print(f"{lab:12s} sd {np.nanstd(y[ok]):.3f} n {ok.sum()} | before, 1, 2-3, 4-6, 7-11: {fit(stage, y, ok)}"); print(f"{'':12s} 3-7 missed: 1, 2-3, 4-6, 7-11, then 8 or more: {fit(long, y, ok).split('  ', 1)[1]}")
+        if c != 6:                                                                                      # thought of afterwards: fewer minutes make a lower rating by themselves
+            t = R[:, 6] / 90; print(f"{'':12s} minutes held equal | before, 1, 2-3, 4-6, 7-11: {'  '.join(fit(np.column_stack([stage, t, t ** 2, t >= .99]), y, ok).split('  ')[:5])}")
 
 
 def load(model, made_up=False):
@@ -164,10 +166,10 @@ def load(model, made_up=False):
     D["metric"] = np.stack([side(used), side(C[:, :, A["p_acute"]]), side(C[:, :, A["p_rusty"]]), side(C[:, :, A["after_europe"]])], 1); D["return"] = D["back"][:, 0] - D["back"][:, 1]; return D
 
 
-def side():
+def side(first=2020, last=2024):
     import learn as L
     for model in ("L", "S", "U", "N"):
-        D = load(model); s = D["season"]; k = np.nonzero((s >= 2020) & (s <= 2024) & ~np.isnan(D["return"]).any(1) & ~np.isnan(D["metric"][:, :3]).any(1))[0]; r, w = L.looks(D, k, "base"); d = D["base_diff"][k]; J = np.unique(s[k] * 1000 + D["group"][k], return_inverse=True)[1]; J = np.eye(J.max() + 1)[J]; W = np.sqrt(w)[:, None]
+        D = load(model); s = D["season"]; k = np.nonzero((s >= first) & (s <= last) & ~np.isnan(D["return"]).any(1) & ~np.isnan(D["metric"][:, :3]).any(1))[0]; r, w = L.looks(D, k, "base"); d = D["base_diff"][k]; J = np.unique(s[k] * 1000 + D["group"][k], return_inverse=True)[1]; J = np.eye(J.max() + 1)[J]; W = np.sqrt(w)[:, None]
         B = np.column_stack([J, J * d[:, None]]) * W; U, S, _ = np.linalg.svd(B, full_matrices=False); Q = U[:, S > 1e-6 * S[0]]; out = lambda v: v - Q @ (Q.T @ v); y = out(r * W[:, 0])
 
         def fit(X):
@@ -203,4 +205,4 @@ def odds(model, part, null=False):
 
 if __name__ == "__main__":
     a = sys.argv[1:]; null = "null" in a; a = [x for x in a if x != "null"]
-    {"squads": lambda: squads(a[1]), "build": build, "scramble": scramble, "check": check, "player": lambda: player(null), "side": side, "odds": lambda: odds(a[1], a[2], null)}[a[0]]()
+    {"squads": lambda: squads(a[1]), "build": build, "scramble": scramble, "check": check, "player": lambda: player(null), "side": lambda: side(*map(int, a[1:3])), "odds": lambda: odds(a[1], a[2], null)}[a[0]]()

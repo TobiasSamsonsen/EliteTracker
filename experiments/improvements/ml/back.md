@@ -22,3 +22,10 @@ Leaks: noise for every line-up after a day must change nothing up to it, a plant
 
 11,834 comebacks in 34,534 matches (May 2021 on), 368 with a start in Eliteserien; half were out for 28 to 96 days and 3 to 8 matches. Against fotmob's injury reports of 12 December 2026: 12 of the 15 regulars reported hurt were out by this definition, and 8 of the 207
 who were not. Noise for every line-up after a day changed nothing up to it, a planted leak was caught. Made-up results: no gain on any model (Norway's ridge loses 0.002, too few matches for it); the same comebacks put at other starts of the same players: no stage beyond t 1.9.
+
+## The choices, written before 2025 and 2026 are scored for this
+
+Lowest log loss on 2020-2024: **N** time since return, ridge (-0.0001, t -0.2); **U** the same (-0.0004, t -1.0); **L** load and return, ridge (-0.0003, t -2.3); **R** the same (-0.0009, t -4.9); **S** the same (-0.0008, t -4.5). Added to the load metric it gave
+-0.0006 to +0.0004, none past t 1.7: about 0 is expected.
+Question 2's two stages that stand out of 16 must show again on 2025-2026 to count: UEFA, a starter on his first start back, -0.19 goals (t -2.7); Norway, seventh to eleventh start, +0.16 (t +3.2), which nobody would have guessed.
+Thought of after question 1: the first start back is 7 minutes shorter, and a short match alone lowers fotmob's rating, so the rating is also read with the minutes held equal.
