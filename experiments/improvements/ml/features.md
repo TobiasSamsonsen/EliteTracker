@@ -52,3 +52,20 @@ cohesion, bench, who is missing). In families, so that "nothing here" can be sai
 
 2022-2024 has been seen by the general models, and 2025-2026 by the first round's trees. The list of ideas comes from work on all these seasons. A gain
 under about 0.004 cannot be told from noise in the final 960 matches; 2027 is the real test.
+
+## The choice, locked before 2025-2026 was scored
+
+Development seasons 2020-2024 (2,400 matches), log loss against arm `full`; t in brackets.
+
+| | both | Eliteserien | OBOS-ligaen |
+|---|---|---|---|
+| anchor: half the leak-free model, half learners taught on every league (`leagues.py`) | -0.0042 (-2.8) | -0.0048 | -0.0037 |
+| **anchor + the shots family, ridge explaining 3 % (the choice)** | **-0.0086 (-4.5)** | **-0.0063** | **-0.0109** |
+| the leak-free model + the shots family, no other leagues | -0.0033 (-3.0) | -0.0008 | -0.0058 |
+| anchor + six families (shots, ratings, table, the elevens), same ridge | -0.0076 (-4.4) | -0.0063 | -0.0089 |
+| anchor + all 36 families, same ridge | -0.0050 (-3.2) | -0.0049 | -0.0051 |
+
+The middle of three strengths, not the best (8 % had -0.0093). Tried on the way: about 20 variants of blocks and ridges and 45 of `kinds.py` (ridge, Gaussian process,
+elastic net, XGBoost, LightGBM; everything, six families, shots). Primary: the bold row on 2025-2026, 960 matches, once. The other rows are reported beside it whatever they say.
+A departure from the protocol to be read with the result: the family tests used all seasons 2017-2026, so that shots matter was not found blind to 2025-2026. On 2020-2024
+alone the same family comes out first.
