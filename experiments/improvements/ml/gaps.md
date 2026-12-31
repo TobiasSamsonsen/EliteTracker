@@ -52,3 +52,8 @@ Lowest log loss to 2024, now scored once on 2025 and 2026:
 
 The unified rating moves by a result as if every eleven were the usual one. `unified_lineups.py` gives its league filter the load metric's `used to` and `after Europe` before each result, in the expected gap, so that a weakened side's defeat counts for less. The two weights are
 fitted on 2020-2022 (what they explain of the misses there) and nothing else. Scored on 2023-2026, leagues and UEFA: told in the forecast only, in the update only, and in both. The question is "both" against "forecast only": does the rating itself get better?
+
+## The choice for N, written before 2025 and 2026 are scored
+
+**Weather, ridge**: the lowest log loss on 2020-2024 on the leak-free model (-0.0002, t -0.2), which is nothing. No family stands out (weather the nearest, Holm 0.51) and clubs differ in none of 35 conditions (Holm 1.00). Expected: about 0. The load metric is
+scored beside it because the other models chose it.
