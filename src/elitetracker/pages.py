@@ -481,7 +481,16 @@ class _Matches:
                 if away in (str(pair[1].get("home_id")), str(pair[1].get("away_id")))]
 
 
-def _match_pages(report: dict[str, Any], around: _Matches | None = None) -> list[tuple[str, dict[str, Any]]]:
+def _is_listed(listed: dict[str, int] | None, body: dict[str, Any]) -> bool:
+    """Whether the division's fixture list holds this season (`listed`: division -> season; none given: it does)."""
+    return listed is None or listed.get(body["league"]["slug"]) == body["league"]["season"]
+
+
+def _season_crumbs(body: dict[str, Any], listed: dict[str, int] | None) -> list[tuple[str, str]]:
+    return [("/", "EliteTracker"), *((href, name) for href, name, _ in sh.season_steps(body, _is_listed(listed, body)))]
+
+
+def _match_pages(report: dict[str, Any], around: _Matches | None = None, listed: dict[str, int] | None = None) -> list[tuple[str, dict[str, Any]]]:
     """A page per match in a season's report: the odds before it, the score after."""
     around = around or _Matches([report])
     pages = []
@@ -510,8 +519,8 @@ def _match_pages(report: dict[str, Any], around: _Matches | None = None) -> list
                     card["odds"] = odds
             path = sh.match_path(season, match)
             block = sh.match_block(match, body, f"{home}–{away}", description, around.meetings(match)[:5],
-                                   lambda tid, date=match["date"]: around.before(tid, date)[:5])
-            trail = [("/", "EliteTracker"), (sh.fixtures_path(slug), "Terminliste")]
+                                   lambda tid, date=match["date"]: around.before(tid, date)[:5], _is_listed(listed, body))
+            trail = _season_crumbs(body, listed)
             if match.get("round"):
                 trail.append((sh.round_path(slug, season, match["round"]), f"Runde {match['round']}"))
             pages.append((path, {
@@ -543,18 +552,18 @@ def _eve_odds(data_dir: Path, report: dict[str, Any]) -> dict[str, tuple[float, 
     return odds
 
 
-def _round_pages(report: dict[str, Any], eve: dict[str, tuple[float, float, float]]) -> list[tuple[str, dict[str, Any]]]:
+def _round_pages(report: dict[str, Any], eve: dict[str, tuple[float, float, float]], listed: dict[str, int] | None = None) -> list[tuple[str, dict[str, Any]]]:
     pages = []
     for slug, body in report.items():
         season, rounds = body["league"]["season"], sh.rounds_of(body)
         for number in rounds:
             path = sh.round_path(slug, season, number)
-            page = sh.round_page(body, number, rounds, eve)
+            page = sh.round_page(body, number, rounds, eve, _is_listed(listed, body))
             heading = page["heading"]
             pages.append((path, {
                 "title": page["title"], "description": page["description"], "block": page["block"],
                 "card": {"kind": "page", "title": heading, "line": page["when"] if page["done"] else f"{page['when']}. Odds for hver kamp"},
-                "jsonld": [breadcrumbs([("/", "EliteTracker"), (sh.fixtures_path(slug), "Terminliste"), (path, f"Runde {number}")])],
+                "jsonld": [breadcrumbs([*_season_crumbs(body, listed), (path, f"Runde {number}")])],
                 "lastmod": max(m["date"] for m in rounds[number]) if page["done"] else None,
                 "route": {"view": "page", "tab": "matches", "league": slug, "title_en": page["title_en"]}}))
     return pages
@@ -566,11 +575,10 @@ def _fixture_list_pages(report: dict[str, Any]) -> list[tuple[str, dict[str, Any
         season, league_name = body["league"]["season"], LEAGUE_NAMES.get(slug, body["league"]["name"])
         if not sh.all_matches(body):
             continue
-        top = (sh.fixtures_path(slug), "Terminliste")
         for team in [None, *body["table"]]:
             path = sh.fixtures_path(slug, team["team"] if team else None)
             page = sh.fixtures_page(body, team)
-            crumbs = [("/", "EliteTracker"), top] + ([(path, short_name(team["team"]))] if team else [])
+            crumbs = _season_crumbs(body, None) + ([(path, short_name(team["team"]))] if team else [])
             pages.append((path, {
                 "title": page["title"], "description": page["description"], "block": page["block"],
                 "card": {"kind": "page", "title": page["heading"], "line": f"Alle kampene i {league_name} {season}, med odds"},
@@ -583,8 +591,9 @@ _ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|e
 
 
 def _live_links(block: str, known: set[str]) -> str:
-    """`block` without the links to pages this build does not write (a club that has left the divisions)."""
-    return _ANCHOR.sub(lambda m: m[0] if m[1] in known else f"<span>{m[2]}</span>", block)
+    """`block` without the links to pages this build does not write (a club that has left the divisions).
+    A name keeps its words; a link that is only a way on (`static-more`) goes with its page."""
+    return _ANCHOR.sub(lambda m: m[0] if m[1] in known else "" if m[0].startswith('<a class="static-more"') else f"<span>{m[2]}</span>", block)
 
 
 def front_block(data_dir: Path) -> str:
@@ -745,6 +754,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     # The fixture lists follow the season being played; once it is over, each division's next one.
     listed = {slug: body if body.get("fixtures") or not (following or {}).get(slug) else following[slug] for slug, body in report.items()}
     pending += _fixture_list_pages(listed)
+    listed_seasons = {slug: body["league"]["season"] for slug, body in listed.items()}
 
     view_links = [
         (f"/{VIEWS['table']}/", "Tabell", "tab.table"),
@@ -773,7 +783,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     seasons = [r for r in (earlier, report, following) if r]
     around = _Matches(seasons)
     for one in seasons:
-        own = _round_pages(one, _eve_odds(data_dir, one)) + _match_pages(one, around)
+        own = _round_pages(one, _eve_odds(data_dir, one), listed_seasons) + _match_pages(one, around, listed_seasons)
         if one is earlier:
             for _, page in own:
                 page["card"] = None

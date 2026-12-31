@@ -35,7 +35,12 @@ the scripts have run. Two uses:
   a view leads with means looking at its block too.
 - **Pages of their own** (fixture lists, rounds): `et-route` says `view: 'page'` and the `tab` it belongs under.
   The app adds its header and draws nothing else; links to them are plain links (`fixtureListPath`, `roundPath`
-  in `match.js`), and `OWN_PAGE` in `app.js` is null everywhere else.
+  in `shared.js`), and `OWN_PAGE` in `app.js` is null everywhere else. A fixture list starts with what is to come,
+  the rounds played after it. Its numbers stick under the masthead, go to the round further down and follow the
+  reader (`wireOwnPage`); a round's own page is behind *Se runden*. The trail (`season_steps`) is Kamper, the list,
+  the round or club; a round of a season the list no longer holds hangs under *Kamper* and that season instead.
+  A link to a list names its season where the app knows it (`fixtureListSeason`). Back finds the place the list was
+  left at (`ownPagePlace`), and the arrow on a match or a club goes back to the list it was opened from (`goBackOr`).
 
 The text is Norwegian with its English in `data-en`, swapped by `applyTranslations`. `index.html`'s own `data-i18n`
 elements ship with the Norwegian words. A match card holds a real, visually hidden link to its match

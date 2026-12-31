@@ -296,7 +296,6 @@ const translationsEnClub = {
   'best.matchRank': 'No. {rank} of {n} matches since 2015',
   'team.recentResults': 'Latest matches',
   'team.nextMatches': 'Next matches',
-  'team.nextSeason': 'Fixtures {season}',
   'team.allFixtures': 'All matches →',
   'team.fullTable': 'Full table →',
   'team.tab.squad': 'Squad',

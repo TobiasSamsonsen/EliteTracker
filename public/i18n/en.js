@@ -463,6 +463,7 @@ const translationsEn = {
   'consent.privacy': 'Privacy',
   'footer.predict': 'Predict: tip the matches',
   'footer.fixtures': 'Fixtures',
+  'fixtures.season': 'Fixtures {season}',
   'footer.fixturesObos': 'OBOS-ligaen fixtures',
   'footer.referees': 'Referees',
   'footer.model': 'The model',

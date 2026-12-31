@@ -193,6 +193,14 @@ function fixtureListPath(league, team = null) {
   return league === 'obosligaen' ? '/terminliste/obos-ligaen/' : '/terminliste/';
 }
 
+/* The season the fixture lists hold (pages.py): the current one while it has matches left, then the next.
+   Null where the report on show cannot tell: another season's, or a rewound one. */
+function fixtureListSeason(report) {
+  const { season, current_season: current, seasons } = report.league;
+  if (season !== current || state.asof) return null;
+  return !(report.fixtures || []).length && (seasons || []).map(Number).includes(current + 1) ? current + 1 : current;
+}
+
 const roundPath = (league, season, round) => `/${league === 'obosligaen' ? 'obos-ligaen' : 'eliteserien'}/${season}/runde-${round}/`;
 
 /* Show the division the club plays in this season. Clubs move between the

@@ -329,11 +329,53 @@ def test_the_fixture_list_moves_on_to_the_next_season_and_links_only_to_pages_th
     listed = (site / "terminliste" / "index.html").read_text(encoding="utf-8")
     assert "<h1>" in listed and "Terminliste Eliteserien 2027" in listed and 'href="/kamp/2027/c/"' in listed
     own = re.search(r'<article class="static".*?</article>', (site / "terminliste" / "ny-klubb" / "index.html").read_text(encoding="utf-8"), re.DOTALL)[0]
-    assert "/klubb/ny-klubb/" not in own and "Ny Klubb: klubbsiden" in own   # no club page this season: the words, no link
+    assert "/klubb/ny-klubb/" not in own and "Klubbsiden" not in own   # no club page this season: no way on to it
     for path in written:
         block = re.search(r'<article class="static".*?</article>', (site / path.strip("/") / "index.html").read_text(encoding="utf-8"), re.DOTALL)[0]
-        for href in re.findall(r'href="(/[^"]*)"', block):
+        for href in re.findall(r'href="(/[^"?]*)', block):
             assert (site / href.strip("/") / "index.html").exists(), (path, href)
+
+
+def test_an_earlier_seasons_round_leads_to_its_own_matches_not_to_the_list_of_the_next(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    odds = {"home_win": 0.5, "draw": 0.3, "away_win": 0.2}
+    (data / "report.json").write_text(json.dumps(_season(2026, [_match("a", "2026-05-09", 1, home_goals=0, away_goals=2)])), encoding="utf-8")
+    following = _season(2027, [], [_match("c", "2027-03-13", 1, **odds)])
+    following["eliteserien"]["league"]["current_season"] = 2026
+    (data / "report-2027.json").write_text(json.dumps(following), encoding="utf-8")
+
+    pages.build_pages(site, data)
+
+    block = lambda path: re.search(r'<article class="static".*?</article>', (site / path / "index.html").read_text(encoding="utf-8"), re.DOTALL)[0]  # noqa: E731
+    for path in ("eliteserien/2026/runde-1", "kamp/2026/a"):
+        assert 'href="/terminliste/"' not in block(path) and "Kamper 2026" in block(path)
+    for path in ("eliteserien/2027/runde-1", "kamp/2027/c"):
+        assert 'href="/terminliste/"' in block(path) and "Terminliste 2027" in block(path)
+    listed = block("terminliste")
+    assert 'href="/kamper/"' in listed and '<a href="/terminliste/obos-ligaen/"' not in listed   # not built here: a word, no link
+
+
+def test_the_fixture_list_starts_with_what_is_to_come(tmp_path):
+    from elitetracker import static_html as sh
+    odds = {"home_win": 0.5, "draw": 0.3, "away_win": 0.2}
+    results = [_match("a", "2026-05-01", 1, home_goals=1, away_goals=0), _match("b", "2026-05-08", 2, home_goals=1, away_goals=0),
+               _match("c", "2026-05-15", 3, home_goals=1, away_goals=0)]
+    ahead = [_match("d", "2026-06-20", 2, **odds), _match("e", "2026-05-22", 4, **odds), _match("f", "2026-06-27", 5, **odds)]
+    body = _season(2026, results, ahead)["eliteserien"]
+
+    block = sh.fixtures_page(body)["block"]
+    # A round with a postponed match stands at that match's date; the rounds played follow, latest first.
+    assert re.findall(r'<section id="runde-(\d+)"', block) == ["4", "2", "5", "3", "1"]
+    assert re.findall(r'href="#runde-(\d+)"', block) == ["1", "2", "3", "4", "5"]
+    assert 'Neste:</span> <a href="/kamp/2026/e/">Viking–HamKam</a>' in block
+
+    early = [_match("g", "2026-05-20", 6, **odds), _match("h", "2026-07-04", 6, **odds), _match("i", "2026-07-05", 6, **odds)]
+    moved = sh.fixtures_page(_season(2026, results, [*ahead, *early])["eliteserien"])["block"]
+    assert re.findall(r'<section id="runde-(\d+)"', moved)[:4] == ["4", "2", "5", "6"]   # one brought forward leaves its round
+
+    club = sh.fixtures_page(body, body["table"][0])["block"]
+    assert re.findall(r'<a class="static-match" href="/kamp/2026/(\w)/"', club) == ["e", "d", "f", "c", "b", "a"]
+    assert club.index("Kampene som gjenstår") < club.index("Spilte kamper")
 
 
 def test_the_europe_page_arrives_with_the_clubs_their_matches_and_the_tables(tmp_path):

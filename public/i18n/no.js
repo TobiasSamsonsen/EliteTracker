@@ -457,6 +457,7 @@ const translationsNo = {
   'consent.privacy': 'Personvern',
   'footer.predict': 'Predict: tipp kampene',
   'footer.fixtures': 'Terminliste',
+  'fixtures.season': 'Terminliste {season}',
   'footer.fixturesObos': 'Terminliste OBOS-ligaen',
   'footer.referees': 'Dommere',
   'footer.model': 'Modellen',
