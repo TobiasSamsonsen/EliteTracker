@@ -27,3 +27,12 @@ Leaks: noise for every squad, place, shot and level after a day must change noth
 30,445 matches with both squads known to the features, 3,287 of them right after a national-team break (4 a year). Players matched to the open dataset by the matches both list them in; where a unique name could check it, it named the same man for 99.1 %, and fotmob's ages agree within a
 year for 99.1 %. Tournaments: World Cups 2022 and 2026 from PitchAPI (`fetch_world_cups.py`), from 2024 the others from the dataset; Euro 2021 is missing. Noise for every squad, place, shot and level after a day changed nothing up to it, a planted leak was caught. A first build had the
 tournaments in the wrong order, so nobody had been at one; found because the columns were empty, before any score. Made-up results: no family below Holm 0.05 and no gain on any model.
+
+## What is scored on 2025-2026, written before it is
+
+By the rule above, from 2020-2024 (the first of each is the model's lowest log loss, the others the families with Holm below 0.05, each with its better learner):
+- **N:** age, LightGBM (-0.0003, t -1.0). No family stands out (Holm 1.00 for all seven). **U:** national teams, LightGBM (-0.0001, t -0.6; Holm 0.12). Both: about 0 is expected.
+- **L:** missing days ahead, ridge (-0.0001, t -1.7); who came and went, LightGBM (+0.0000); age, LightGBM (-0.0001); national teams, ridge (-0.0001, t -1.7).
+- **R:** all of them, ridge (-0.0010, t -5.1); who came and went, LightGBM (-0.0005, t -3.2); out of position, LightGBM (-0.0002); age, LightGBM (-0.0003); national teams, ridge (-0.0004, t -5.4); missing days ahead, LightGBM (-0.0004).
+- **S:** all of them, ridge (-0.0008, t -4.3); who came and went, ridge (-0.0002); out of position, LightGBM (0.0000); age, LightGBM (-0.0001); national teams, ridge (-0.0003, t -4.9); missing days ahead, ridge (-0.0003, t -2.9).
+Sixteen of the eighteen are R's, S's and L's; with that many, one 95 % interval below 0 by chance is to be expected, so R and S (the same matches) must agree for a family to count there.
