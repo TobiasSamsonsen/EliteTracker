@@ -6355,6 +6355,61 @@ top as before.
 **Use.** The page shows no qualifying, so there is nowhere to put it before July 2027. Then the blend can be worked out where the strengths are
 made (`europe_strengths.py`), and the site itself needs no new dependency.
 
+## One general model from every league (2026-12-31) - research, nothing published
+
+**Question.** The models above learnt from Norwegian or European matches alone. Does one trained on every league at once, with xG, and then leaned
+towards Eliteserien or the European matches, do better? 116,929 matches, 35,664 with xG. Each season is predicted by a model that has seen
+nothing after its first day. Kinds and settings were compared on 2022-2024; a few went on to 2025 and 2026. Log loss against the current model
+(v9.1; for Europe round five with line-ups), so plus is worse. `experiments/improvements/ml/`, "General models".
+
+**Only the seasons with xG first** (`xg_seasons.py`, XGBoost trained on Norwegian or European matches, 50 % of it, 2023-2026): all seasons / xG
+seasons only / all seasons with more made of the xG: Eliteserien +0.0043 / +0.0064 / +0.0070, OBOS-ligaen +0.0024 / +0.0035 / +0.0024, European
+proper +0.0009 / +0.0052 / +0.0018, qualifying -0.0062 / -0.0036 / -0.0065. Fewer matches cost more than the xG gives.
+
+**What they were given.** First goals, xG, form, rest and ratings of their own. Then, for every league, what the current models know
+(`export_rich.py`): the club ratings and how certain they are, missing regulars and player ratings from the line-ups (Eliteserien from 2021, none
+in OBOS-ligaen), squad values, points, position, last season's finish, promoted clubs, busy weeks, European matches just before, and the league's home
+edge and goals. Not given, since only Norway has them: xT, red cards, artificial turf, table stakes. Norwegian matches are 6 to 9 % of the training.
+
+| Full data, 2022-2024, leaned on nothing | Eliteserien (720): alone / 15 % | OBOS-ligaen (720): alone / 15 % |
+|---|---|---|
+| Poisson, a handful of numbers, xG matches | +0.0125 / +0.0002 | +0.0108 / +0.0001 |
+| Poisson, everything | +0.0129 / +0.0006 | +0.0049 / -0.0001 |
+| logistic regression | +0.0153 / +0.0007 | +0.0087 / +0.0003 |
+| neural network | +0.0155 / +0.0007 | +0.0064 / +0.0000 |
+| transformer | +0.0149 / +0.0004 | +0.0078 / +0.0000 |
+| LightGBM | +0.0149 / +0.0007 | +0.0082 / -0.0000 |
+| extra trees | +0.0171 / +0.0011 | +0.0125 / +0.0002 |
+| random forest | +0.0177 / +0.0011 | +0.0073 / -0.0002 |
+| CatBoost | +0.0148 / +0.0007 | +0.0049 / -0.0003 |
+| logistic regression on curves | +0.0150 / +0.0007 | +0.0087 / +0.0000 |
+
+(All matches unless it says xG.) The added data did not help in Eliteserien: before it, Poisson had +0.0113, extra trees +0.0133, LightGBM +0.0134.
+Without line-ups the results are the same within 0.003. Nearest neighbours and a kernel model were tried on the first data only (+0.0151 and
++0.0149); a factorisation machine did not finish in its time and has no result.
+
+**Eliteserien: no.** Every kind is worse alone and none helps in a blend. Leaning on Norwegian matches (6 times the weight, or fine-tuning) makes
+nearly all of them worse. 2025-2026 say so more clearly: 15 % costs 0.0016 (Poisson), 0.0020 (LightGBM, neural network), 0.0024 (CatBoost), t 1.7 to 2.8.
+v9.1's constants are fitted on some of these seasons, which helps it a little.
+
+**OBOS-ligaen: no.** The best on 2022-2024 were LightGBM and CatBoost on xG matches, 30 % -0.0019 to -0.0044 (t -1.5 at most) out of some 60
+tries. Neither held in 2025-2026: LightGBM +0.0011 to +0.0018, CatBoost +0.0021 to +0.0030. The neural network is level (-0.0003 to -0.0008 at 30 %).
+
+**European competitions proper: no.** Between -0.0013 and +0.0023 at 30 %, all within noise.
+
+**European qualifying: they help, but not more than the trees above.** Same matches for all rows:
+
+| | 2022-2024 (1,220) | 2025-2026 (858) | Norsk Tipping, 2025-2026 (683) |
+|---|---|---|---|
+| current | 0.9353 | 0.9619 | +0.0204 |
+| 35 % trees, the choice above | -0.0046 (t -3.1) | -0.0056 (t -2.9) | +0.0134 |
+| 35 % of six general models averaged | -0.0053 (t -3.3) | -0.0036 (t -1.8) | +0.0156 |
+| 35 % trees and 20 % of the six | -0.0067 (t -3.0) | -0.0068 (t -2.4) | +0.0116 |
+
+The last row beats the trees alone by 0.0021 (t -2.3) and then by 0.0012 (t -1.0). These blends were put together after 2025-2026 had been seen for each
+model, so it is no clean test. The choice stays at 35 % trees, which needs less upkeep. Qualifying is where the current model is weakest, and that
+quite different models all help there says it is the model that lacks something, not that one kind is special.
+
 ## Rest days and European weeks, a third time (2026-12-30) - nothing shipped, no version
 
 Asked again now that the European matches are on file. `rest_days.py` on v9.1, Eliteserien 2016-2026 (2,640 matches), calendar with
