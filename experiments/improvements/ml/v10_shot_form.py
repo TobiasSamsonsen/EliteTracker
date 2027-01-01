@@ -1,6 +1,6 @@
 """Recent shot form as one plain term on OBOS-ligaen's odds, on top of v10.0. Protocol: v10.md, "Shot form". After v10_on_top.py base. No odds of a bookmaker.
 
-    PYTHONPATH=src python experiments/improvements/ml/v10_shot_form.py [check]
+    PYTHONPATH=src python experiments/improvements/ml/v10_shot_form.py [check | eliteserien]
 """
 import sys
 from pathlib import Path
@@ -25,12 +25,13 @@ def share(rows, counts, half):
     return plain_box.forms(rows, counts)
 
 
-def load():
-    from elitetracker.pipeline import load_slices, shot_count_table
-    N, z = t.norway(), np.load(H / "v10_base.npz")
+def load(what="shots", league="obosligaen", base="v10_base"):
+    import json
+    from elitetracker.pipeline import load_slices, touches_table
+    N, z = t.norway(), np.load(H / f"{base}.npz")
     N |= {k: z[k] for k in z.files}
     D = R.newbase(t.E.baseline())
-    a, s = np.load(H / "general/all2.npz"), np.load(H / "europe/stats.npz")["S"][:, S.AT["shots"]]
+    a, s = dict(np.load(H / "general/all2.npz")), np.load(H / "europe/stats.npz")["S"][:, S.AT[what]]
     at = {k: i for i, k in enumerate(a["id"].tolist())}
     row = np.array([at[i] for i in D["id"].tolist()])
     abroad = {}
@@ -39,8 +40,10 @@ def load():
         k = k[np.argsort(D["day"][k], kind="stable")]
         abroad[g] = ([(int(D["day"][i]), int(D["season"][i]), D["id"][i], int(a["h"][row[i]]), int(a["a"][row[i]])) for i in k],
                      {D["id"][i]: s[row[i]] for i in k if np.isfinite(s[row[i]]).all() and s[row[i]].sum() > 0})
-    home = sorted((m.date, x.season, m.match_id, m.home_id, m.away_id) for x in load_slices() if x.league == "obosligaen" and x.season >= 2021 for m in x.matches if m.played)
-    return N, D, abroad, (home, shot_count_table())
+    home = sorted((m.date, x.season, m.match_id, m.home_id, m.away_id) for x in load_slices() if x.league == league and x.season >= 2021 for m in x.matches if m.played)
+    shots = json.loads(Path("data/raw/nifs_shots.json").read_text(encoding="utf-8"))
+    counts = {i: (v[0][0], v[1][0]) for i, v in shots["matches"].items() if i not in set(shots["suspect"]) and v[0][0] + v[1][0] > 0} if what == "shots" else touches_table()
+    return N, D, abroad, (home, counts)
 
 
 def term(N, D, abroad, home, half):
@@ -70,6 +73,19 @@ def main():
         print("   taught abroad, each winter: " + ", ".join(f"{T}: {g[0]:+.3f} (t {g[3]:+.1f}, n {g[4]})" for T, g in got.items()) + f"; a {got[2026][1]:+.4f} b {got[2026][2]:+.4f}; one sd of it {np.std(add[rows]):.3f} goals", flush=True)
 
 
+def eliteserien():
+    for lab, what, base, halves in (("shot form on v10.0", "shots", "v10_base", (3,)), ("box share on v10.0 without it", "box_touches", "v10_nobox", (3, 8))):
+        N, D, abroad, home = load(what, "eliteserien", base)
+        s = N["season"]
+        o = ~N["obos"] & ~np.isnan(N["shipped_diff"])
+        rows, fin = np.nonzero(o & (s >= 2023))[0], np.nonzero(o & (s >= 2025))[0]
+        for half in halves:
+            add, got = term(N, D, abroad, home, half)
+            for m in (.5, 1):
+                v = t.won(N, "shipped", m * add, rows)
+                print(f"{lab}, half-life {half}, {m} of it n {len(rows)} {R.line(v, N['day'][rows])} | " + " ".join(f"{v[s[rows] == T].mean():+.4f}" for T in YEARS) + f" | 2025-2026 {R.line(t.won(N, 'shipped', m * add, fin), N['day'][fin])} | coefficient {got[2026][0]:+.3f} (t {got[2026][3]:+.1f})", flush=True)
+
+
 def check():
     """Noise in every result and count from 2025's first day on must change nothing predicted for that day; a count of the match itself put in must."""
     N, D, abroad, home = load()
@@ -88,4 +104,4 @@ def check():
 
 
 if __name__ == "__main__":
-    check() if sys.argv[1:] == ["check"] else main()
+    {"check": check, "eliteserien": eliteserien}.get("".join(sys.argv[1:]), main)()

@@ -14,13 +14,13 @@ import learn as L  # noqa: E402
 OUT = Path("experiments/improvements/out/ml/v10_base.npz")
 
 
-def make():
+def make(out_path=OUT, box=True):
     import base
     from elitetracker import pipeline as p
     from elitetracker.model.backtest import shipped_cards
     goals = {}
     _, card = shipped_cards(p.load_slices(), {t: s.rating for t, s in p.seed_ratings().items()}, score_from_season=2016, shots=p.shot_table(), values=p.market_values(), stakes=p.prediction_shifts(),
-                            playoffs=p.playoff_played(), reds=p.red_table(), threat=p.threat_table(), counts=p.shot_count_table(), box_gaps=p.box_gap_table(),
+                            playoffs=p.playoff_played(), reds=p.red_table(), threat=p.threat_table(), counts=p.shot_count_table(), box_gaps=p.box_gap_table() if box else {},
                             europe=p.europe_events(), goals=goals)
     ids = L.load()["id"].tolist()
     has = np.array([i in goals for i in ids])
@@ -31,7 +31,7 @@ def make():
     for k, v in (("", q), ("_total", total), ("_diff", d), ("_slope", slope)):
         out["shipped" + k] = np.full((len(ids), *v.shape[1:]), np.nan)
         out["shipped" + k][has] = v
-    np.savez(OUT, **out)
+    np.savez(out_path, **out)
     print(has.sum(), "of", len(ids), "matches")
 
 
@@ -48,4 +48,8 @@ def score():
 
 
 if __name__ == "__main__":
-    make() if sys.argv[1:] == ["base"] else score()
+    if sys.argv[1:] == ["base"]:
+        make()
+        make(OUT.with_name("v10_nobox.npz"), False)
+    else:
+        score()
