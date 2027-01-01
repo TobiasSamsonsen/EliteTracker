@@ -6491,7 +6491,7 @@ pitchapi provides?" No good reason: fotmob was first because it has all 48 leagu
 - **Played again:** the 110 matches since 20 December taken out and fetched anew: all results, xG and touches as they were (237 requests, a minute). UEFA's pages made anew: identical.
   Ratings and odds worked out by the old code and the new: the same files, byte for byte.
 - **Extra time.** PitchAPI's score is the one after it; its goals give the one after 90 minutes (`pitchapi.after_ninety`), which matched ours in seven of last season's eight. The eighth, Fiorentina - Jagiellonia on
-  26 February 2026, was 0-3 after 90 by the goals; ours says 1-4, worked out from the two legs, and stands in `data/europe_history.json` still. The touches of such a match are of 120 minutes and are left out; before, they would have counted.
+  26 February 2026, was 0-3 after 90 by the goals; ours said 1-4, worked out from the two legs, and is corrected in `data/europe_history.json` (the same margin, so no rating and no odds move). The touches of such a match are of 120 minutes and are left out; before, they would have counted.
 - **Cost:** about 700 requests a week. The free plan allows 15,000 a day.
 
 ## v10.0: shots, box share, European matches, and one rating for every club in Europe (2026-12-31)
