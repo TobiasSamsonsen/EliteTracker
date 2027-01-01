@@ -87,7 +87,7 @@ projection as it stood on earlier dates for the history charts.
 
 ## One rating for every club in Europe
 
-`model/europe_rating.py`, from results, xG and touches in the box, which stand for half of the xG where both are known (v11.0), at what a touch has
+`model/europe_rating.py`, from results, xG and touches in the box, which stand for half of the xG where both are known (v10.0), at what a touch has
 been worth in that league. Two Kalman filters: one follows each of 49 top divisions by itself, each
 club against its league's mean; the other follows, from UEFA's competitions, each league's level and what a club is there beyond its
 form at home. The three together are a club's strength. It has two uses: how good the Norwegian clubs' opponents are (above), and

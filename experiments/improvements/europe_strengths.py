@@ -4,7 +4,7 @@ from round to round the refresh works out itself (`model/europe_odds.py`, `sourc
     PYTHONPATH=src python experiments/improvements/europe_strengths.py FOLDER            # the walk forward: every season priced by the six before it
     PYTHONPATH=src python experiments/improvements/europe_strengths.py FOLDER write      # the weights for SEASON, by the six before it
 
-The results, xG and touches are the site's own files; FOLDER holds data/raw/europe_values.json and europe_matches.json. Numbers: PROJECT_STATUS.md, "v11.0".
+The results, xG and touches are the site's own files; FOLDER holds data/raw/europe_values.json and europe_matches.json. Numbers: PROJECT_STATUS.md, "v10.0, part two".
 """
 import json
 import os

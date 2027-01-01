@@ -1,4 +1,4 @@
-"""One rating for every club in Europe, and what each Norwegian club's European match showed (v10.0; the touches from v11.0).
+"""One rating for every club in Europe, and what each Norwegian club's European match showed (v10.0).
 
 Two Kalman filters over the matches alone, no odds: what one showed is its goals and its xG, half of the xG by the touches in the two
 boxes where they are known (`seen_play`). `league_forms` follows each top division by itself, every club
@@ -17,7 +17,7 @@ Two uses:
 
 The leagues' constants were chosen on 36,000 league matches of 2018/19 to 2022/23 and judged on the 41,000 after them, the touches'
 share and the noise beside xG on 27 leagues 2022-2024 and judged on 2025-2026, Europe's in the research on the Europe page's odds
-(PROJECT_STATUS.md, "European odds"); the uses in "Should UEFA's competitions move a club's rating?", "v10.0" and "v11.0".
+(PROJECT_STATUS.md, "European odds"); the uses in "Should UEFA's competitions move a club's rating?", "v10.0" and "v10.0, part two".
 """
 
 from __future__ import annotations

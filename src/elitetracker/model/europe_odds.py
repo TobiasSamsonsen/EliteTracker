@@ -1,4 +1,4 @@
-"""What the odds of UEFA's matches are made of beside the rating of every club in Europe (`model.europe_rating`), v11.0.
+"""What the odds of UEFA's matches are made of beside the rating of every club in Europe (`model.europe_rating`), v10.0.
 
 A club's strength there is its rating and two things more: a lead at home says more in a strong league (`dominance`), and a squad
 can be dearer than the club's results so far (`value`). Artificial turf gives a Norwegian club more at home, and a lead from the
@@ -106,7 +106,7 @@ def paces(results: Iterable[Result], gaps: dict[tuple[str, str, str], float]) ->
 
 # -- the qualifying ----------------------------------------------------------------------------------
 # The strengths are least sure there, and small trees taught on the European matches of earlier seasons see what they miss
-# (PROJECT_STATUS.md, "v11.0"): `TREES` of their chances in the odds. They are taught by hand with the weights
+# (PROJECT_STATUS.md, "v10.0, part two"): `TREES` of their chances in the odds. They are taught by hand with the weights
 # (`experiments/improvements/ml/europe_qualifying.py` -> ``data/europe_trees.json``) and read here.
 TREES = 0.35
 STAGES = {"cl": 0, "el": 1, "ecl": 2}

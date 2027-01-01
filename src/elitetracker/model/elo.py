@@ -256,12 +256,10 @@ from dataclasses import dataclass, replace
 # (`ADConfig.shots_weight`); the clubs' share of the play lately, touches in the box in Eliteserien and shots
 # in OBOS-ligaen, moves the odds (`model.box_share`); and a club's matches in Europe move its ratings, half as much as a league match,
 # against opponents rated by one rating of every club in Europe (`model.europe_rating`). See
-# PROJECT_STATUS.md, "v10.0".
-#
-# v11.0: touches in the box stand for half of a match's xG in the rating of every club in Europe, where they are
-# counted (`europe_rating.seen_play`). The Norwegian clubs' ratings read those of the clubs they meet there. See
-# PROJECT_STATUS.md, "v11.0".
-MODEL_VERSION = "v11.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+# PROJECT_STATUS.md, "v10.0". Part two, later the same day: touches in the box stand for half of a match's xG in
+# that rating, where they are counted (`europe_rating.seen_play`), and the odds of UEFA's matches rest on it
+# ("v10.0, part two").
+MODEL_VERSION = "v10.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

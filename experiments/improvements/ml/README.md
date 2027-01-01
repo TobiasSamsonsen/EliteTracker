@@ -62,6 +62,6 @@ European matches as rating changes (`europe_rating.md`; results in `PROJECT_STAT
 
 The statistics inside the ratings of Europe's leagues, and what they and recent play give the European odds (`europe_better.md`; results in `PROJECT_STATUS.md`, "Better ratings of Europe's leagues"). `europe_better.py`, P: `build FOLDER`, `check`, `choose`, `leagues`, `europe`, `recent`, `rest`, `live`; about a minute each. `build` needs `general/all2.npz`, `europe/stats.npz` and `v10/europe_home_2.json`.
 
-The trees on the site (`data/europe_trees.json`, v11.0; `docs/operations.md`, "The European odds, once a summer"):
+The trees on the site (`data/europe_trees.json`, v10.0; `docs/operations.md`, "The European odds, once a summer"):
 
 - `europe_qualifying.py export FOLDER` P, then `score` and `write` M.

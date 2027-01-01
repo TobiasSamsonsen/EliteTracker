@@ -96,8 +96,7 @@ reports and `careers.json` carry them).
 | v8.1 | 2026-12-11 | c5f4e86 | minor | table stakes fitted to the closing line of both divisions: 31 Elo (was 30), x 2.33 (72 Elo) when a side has two or fewer matches left (`model.stakes`, `STAKES_LAST_BOOST`; the season simulation reads the same). First version under the revised numbering: a refit (the OBOS-ligaen odds are research data the model does not read) |
 | v9.0 | 2026-12-12 | e063be1 | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
-| v10.0 | 2027-01-01 | 10724dd | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. See "v10.0" |
-| v11.0 | (release) | (release) | major | touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in the rating of every club in Europe (`europe_rating.seen_play`), which the Norwegian clubs' ratings read after a European match. The odds of UEFA's matches, which the version does not count, now rest on those ratings, follow every round by themselves and cover the qualifying. See "v11.0" |
+| v10.0 | 2027-01-01 | 10724dd, part two (version) | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. Part two, later the same day: touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in that rating (`europe_rating.seen_play`); the odds of UEFA's matches, which the version does not count, rest on it, follow every round by themselves and cover the qualifying. See "v10.0" and "v10.0, part two" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -143,8 +142,7 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v8.0 (elo-v20.0) | 0.99879 | 6.0 % | 6.2 % | 7.6 % | -0.00055 (-1.96) |
 | v8.1 | 0.99842 | 6.0 % | 6.2 % | 7.6 % | -0.00037 (-1.87) |
 | v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
-| v10.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | -0.00153 (-3.19) |
-| v11.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | +0.00001 (+1.15) |
+| v10.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | -0.00153 (-3.17) |
 
 v10.0's new data starts in 2021 (box share) and 2023 (shots), so most of the 4,800 matches move only with the
 matches in Europe. The v9.1 run (main's `src`) reproduced v9.0's stored row to the last digit.
@@ -1150,9 +1148,9 @@ entertainment rating ("Match value: the European matches") are on.
   out names that begin with Winner, Loser or TBD; not seen in a real list), and that fotmob serves the crests to the runner (not tried from there).
 - [ ] The shots correction on v9.1, now for OBOS-ligaen alone (-0.0047 there; Eliteserien -0.0007 is noise, and shots add nothing to xT in 27 other leagues): ship it, or log it beside the model through 2027 first? The owner decides; it needs NIFS's shots after each round
   (one more request a match to an API the refresh already uses for attendance).
-- [x] 35 % trees in the odds of the qualifying matches ("v11.0").
+- [x] 35 % trees in the odds of the qualifying matches ("v10.0, part two").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
-- [x] The strengths have a home in the refresh ("v11.0").
+- [x] The strengths have a home in the refresh ("v10.0, part two").
 - [ ] June 2027, before the first qualifying draw: the squads' prices, the weights and the trees for 2027/28 (`docs/operations.md`, "The European odds, once a summer"). Without it last season's go on.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6424,7 +6422,9 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
-## v11.0: touches in Europe's ratings, European odds that follow every round, and odds for the qualifying (2027-01-01)
+## v10.0, part two: touches in Europe's ratings, European odds that follow every round, and odds for the qualifying (2027-01-01)
+
+Made as v11.0, since it reads new data; the owner had it released as v10.0, where it should have been from the start. Where v10.0 is a yardstick in this section, it is v10.0 as it first went live (10724dd).
 
 The owner, on the findings below ("Better ratings of Europe's leagues"): go ahead, and more accurate league ratings give a more accurate
 rating of all the teams, so include that. Protocol and every number: `experiments/improvements/ml/europe_better.md`, R1-R3.
@@ -6803,7 +6803,7 @@ Nothing was worth adding beside the touches. xT helps less here than on top of o
 | v10.0's with the touches, in UEFA's own matches too, against the page | -0.0013 (t -1.2) | -0.0006 | -0.0025 (t -1.5) | -0.0018 | -0.0009 |
 
 - **What the touches know does not travel.** The interval leaves no room for a gain of the size they have at home, and it is not that clubs lack the count: where both have it, it is no better. Why is not settled.
-- **The page's odds still stand on the leagues' old constants** (until v11.0, which the owner asked for after this). v10.0's are a little better in both halves, which the rule written before asked for, but the gain is from two seasons (2022 -0.0028, 2026 -0.0060; 2023-2025 +0.0014, 0.0000, -0.0001) and not certain.
+- **The page's odds still stand on the leagues' old constants** (until v10.0's part two, which the owner asked for after this). v10.0's are a little better in both halves, which the rule written before asked for, but the gain is from two seasons (2022 -0.0028, 2026 -0.0060; 2023-2025 +0.0014, 0.0000, -0.0001) and not certain.
 
 **3. Recent play on the European odds: no.** The term v10.0 has in Norway (half-life 3), a club's number taken against what its rating at home goes with: shots +0.0002 (t +0.3; 2022-2024 +0.0003, 2025-2026 0.0000), touches in the box +0.0013 (t +1.8; +0.0022, -0.0001). Competitions proper -0.0011 (t -1.2) and +0.0006,
 qualifying +0.0016 (t +2.4) and +0.0020 (t +2.3). Half of it -0.0001 and +0.0003; half-lives of 2, 5 and 8 +0.0001, +0.0004, +0.0007 for shots and +0.0009, +0.0014, +0.0018 for touches. In the leagues that taught it, the same term is worth t +14 and +17.

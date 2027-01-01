@@ -56,7 +56,7 @@ before pushing.
   `data/europe_results.json` and `data/europe_ratings.json` (v10.0): the results of Europe's leagues and
   UEFA's competitions and the clubs' ratings from them, which the Norwegian clubs' own ratings read. A European match night
   asks for UEFA's page as soon as the matches should be over; the leagues are asked for in the squads' step, 6 a run.
-  `data/europe_strength.json` (v11.0): the European pages' odds, worked out again with them.
+  `data/europe_strength.json` (v10.0): the European pages' odds, worked out again with them.
   `data/raw/nifs_crowds.json` is committed too: the current season's attendance from NIFS.
 - **`deploy.yml`**, on every push to `main` (the refresh's commits too) and
   on pull requests (a preview channel): unpacks the `past-seasons` and
