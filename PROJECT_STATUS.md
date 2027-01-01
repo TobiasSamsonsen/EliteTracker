@@ -6490,6 +6490,7 @@ abroad before each season (protocols committed before the scores, `v10.md`; `v10
 - **Not a clean test of OBOS-ligaen:** the half-life was read off weights taught abroad, but only after the correction had been seen to help there. The gain shrinks by season and was 0.001 in 2026, so expect less than 0.0045.
 - **For 60 days only.** Priced 1-60 days ahead it helps in both divisions (1-7 days: -0.0040 and -0.0036), later not (Eliteserien +0.0001 and +0.0009). In the season's chances, the next 60 days alone against every match left: RPS -0.0001, log loss of the final place -0.0015 (t -0.6 both),
   which the rule written before asked for. The chances themselves are level with what they were (+0.0001, t +0.2): it is the match odds that gain.
+- **After a winter** last season's form is worth little in the opening round (abroad, shots +0.2 of the usual +2.1 goals a unit, t +0.2; touches +0.9 of +2.3), but letting it fade faster told the first six matches no better (t -0.6 to +1.2 where it was chosen, -0.8 to +0.3 after). Left as it is: 0.8.
 - **v10.0 against v9.1 now,** 2023-2026 (1,920), the seasons in view: **-0.0049 [-0.0076, -0.0024] (t -3.7)**, was -0.0019. Eliteserien -0.0018 (t -1.5), OBOS-ligaen -0.0081 (t -3.4), 2025-2026 -0.0052 (t -2.8). On the version table's 4,800 matches -0.0015 (t -3.2).
 
 **Limits.** Five countries (Andorra, Gibraltar, Kosovo, Malta, San Marino) have clubs from Europe but no league. Russia's level rests on European matches before 2022. No cup matches. The top divisions only, so a club that goes down leaves the page.
