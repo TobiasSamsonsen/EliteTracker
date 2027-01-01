@@ -1,26 +1,27 @@
-"""A strength for every club of this season's CL, EL and ECL, for the page's odds (`simulation/europe.py`): `europe_level.py`'s model
-without what is not known days ahead (the line-ups) or belongs to one tie (the first leg's lead). No odds are read.
+"""The weights behind the odds of UEFA's matches, and the squads' prices -> `data/europe_model.json`. By hand once a summer, and after a window with new prices (`fetch_europe_values.py`); what moves
+from round to round the refresh works out itself (`model/europe_odds.py`, `sources/europe_results.py`). No odds are read.
 
-    PYTHONPATH=src python experiments/improvements/europe_strengths.py out.json
+    PYTHONPATH=src python experiments/improvements/europe_strengths.py FOLDER            # the walk forward: every season priced by the six before it
+    PYTHONPATH=src python experiments/improvements/europe_strengths.py FOLDER write      # the weights for SEASON, by the six before it
 
-{"asof", "model": {goals, slope, home, shock, rho, draws}, "clubs": {PitchAPI id: {"s": strength in log goals, "nat", "pace": log goals a side
-its matches have beyond the usual, "turf": more at home}}, "played": {PitchAPI match id: [home, away] expected goals before kick-off},
-"eve": {"model", "turf", "s": {match id: the two clubs' strengths before it}}}. `played` is this season's matches as they stood: the weights
-from the seasons before, everything about the clubs from the matches before that one.
+The results, xG and touches are the site's own files; FOLDER holds data/raw/europe_values.json and europe_matches.json. Numbers: PROJECT_STATUS.md, "v11.0".
 """
 import json
+import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
-import numpy as np
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_k, "4")
+import numpy as np  # noqa: E402
 
 sys.path.insert(0, "experiments/improvements")
-import europe_level as lv  # noqa: E402
-import europe_odds2 as q  # noqa: E402
 import europe_state as st  # noqa: E402
 
-COMPS = {"l_0bfbkO": "cl", "l_38d9HA": "el", "l_2WZ2tt": "ecl"}
-SEASON, ASOF, ASK = 2026, "2026-12-30", "2027-01-19"
-PARTS = ("dominance", "value", "europe", "turf")
+SEASON = 2026
+SCALE = dict(dominance=0.54, value=0.73, turf=0.3)        # about each part's spread, so that one number holds all the weights
+PARTS = ("dominance", "value", "turf")
 #         goals slope rho spread tempo draws, then PARTS
 START = np.array([0.0, 1.4, 0.04, 1.0, 0.7, 0.0] + [0.0] * len(PARTS))
 SPREAD = np.array([1, 1, 0.05, 0.1, 1, 0.3] + [0.1] * len(PARTS))
@@ -55,84 +56,89 @@ def fit(gap, var, level, x, proper, y, scored, k):
     return w
 
 
-def main(out):
-    sys.stdout.reconfigure(encoding="utf-8")
+def known(folder):
+    """Every European match since 2015 as it stood before its day, from the site's own files and code."""
+    from elitetracker import pipeline as pl
+    from elitetracker.model import europe_odds, europe_rating as rating
     from elitetracker.normalize.surfaces import is_grass
-    from elitetracker.simulation.europe import match_odds, rates, score_odds
-    pitch = json.loads((lv.e.RAW / "europe_pitchapi.json").read_text(encoding="utf-8"))
-    foto = json.loads((lv.e.RAW / "europe_matches.json").read_text(encoding="utf-8"))
-    club, pages = q.join(pitch, foto), {comp: pitch["pages"][f"{lid}:{SEASON}/{SEASON + 1}"] for lid, comp in COMPS.items()}
-    now = {r[i]: (club[r[i]], r[i + 2], comp) for comp, rows in pages.items() for r in rows for i in (2, 3)}
-    matches, coef, country = st.load()
-    values = json.loads((lv.e.RAW / "europe_values.json").read_text(encoding="utf-8"))
-    last = {m[side]: v for m in matches for side, v in zip("ha", values.get(m["id"], ())) if v is not None}
-    # Every club asked about once, after the last league round, in a match that is not played.
-    for i, (pid, (c, name, comp)) in enumerate(now.items()):
-        matches.append(dict(id=f"ask{i}", utc=ASK + "T12:00:00Z", h=c, a=c, hn=name, an=name, hg=0, ag=0, comp=comp, season=SEASON, country=None, neutral=True,
-                            xg=None, first=None))
-        values[f"ask{i}"] = [last.get(c)] * 2
-    ids, raw_xg = lv.our_ids(matches)
-    xg = lv.league_xg(matches, ids, raw_xg)
-    rows = [m for m in matches if m["comp"]]
-    state = st.run(matches, coef, country, st.home(matches, xg=xg))
-    assert [m["id"] for m in rows] == list(state["id"])
-    level = st.tempo(matches, country, dict(zip(state["id"], state["m"])), xg=xg)
-    level = np.array([level[m["id"]] for m in rows])
-    season, ask = np.array([m["season"] for m in rows]), np.array([m["id"].startswith("ask") for m in rows])
-    proper = np.array([m["comp"] in lv.MAIN for m in rows])
-    y = np.array([0 if m["hg"] > m["ag"] else 1 if m["hg"] == m["ag"] else 2 for m in rows])
-    scored = np.array([m["hg"] + m["ag"] for m in rows], float)
-    own = lv.of_the_clubs(rows, state, values)
-    sides = np.stack([own[k] / lv.SIGNALS[k] for k in PARTS[:-1]], 2)                    # match, side, part
-    turf = np.array([not m["neutral"] and country.get(m["h"]) == "NOR" and not is_grass(m["h"], m["utc"][:10]) for m in rows]) / lv.SIGNALS["turf"]
-    x = np.column_stack([sides[:, 0] - sides[:, 1], turf])
-    base = st.EURO["beta"] * state["devs"] + state["eurs"] + state["levs"]                # both sides' strength
-    ground = np.array([0.0 if m["neutral"] else 1.0 for m in rows])
-    edge = float(np.mean((state["m"] - (base[:, 0] - base[:, 1]))[(ground > 0) & (season == SEASON)]))
+    from elitetracker.sources import europe_results as live
+    root = Path("data/normalized")
+    world = live.world(Path("data"), [(s.season, s.matches) for s in pl.load_slices(root) if s.league == "eliteserien"],
+                       json.loads(Path("data/xg.json").read_text(encoding="utf-8"))["matches"], pl.touches_table(root))
+    rows = [m for m in world.found.meetings if m.result.home_goals is not None]
+    key = [(m.result.day, m.result.home, m.result.away) for m in rows]
+    raw = Path(folder) / "data/raw"
+    prices, held = json.loads((raw / "europe_values.json").read_text(encoding="utf-8")), {}
+    for page in json.loads((raw / "europe_matches.json").read_text(encoding="utf-8"))["pages"].values():
+        held |= {(r[1][:10], str(r[2]), str(r[3])): prices[str(r[0])] for r in page if r[1] and str(r[0]) in prices}
+    worth = np.array([[np.nan if v is None else v for v in held.get(k, (None, None))] for k in key], float)
+    level, _ = europe_odds.paces(world.results, {k: m.gap for k, m in zip(key, rows)})
+    of = lambda f: np.array([[f(m.home), f(m.away)] for m in rows])
+    season, base = np.array([m.result.season for m in rows]), of(lambda s: s.strength)
+    lines, extra = {}, np.zeros_like(worth)
+    for t in range(2016, SEASON + 1):                         # a squad's price against the club's strength, by the five seasons before
+        k = np.repeat((season < t) & (season >= t - 5), 2) & ~np.isnan(worth.ravel())
+        lines[t] = np.polyfit(base.ravel()[k], worth.ravel()[k], 1)
+        now = season == t
+        extra[now] = np.nan_to_num(worth[now] - lines[t][0] * base[now] - lines[t][1])
+    lead = of(lambda s: s.level * s.form)
+    turf = np.array([not m.result.neutral and world.country.get(m.result.home) == "NOR" and not is_grass(m.result.home, m.result.day) for m in rows])
+    ground = np.array([0.0 if m.result.neutral else 1.0 for m in rows])
+    return dict(key=key, season=season, gap=np.array([m.gap for m in rows]), var=np.array([m.doubt for m in rows]), level=np.array([level[k] for k in key]), base=base, worth=worth, lines=lines, ground=ground,
+                x=np.column_stack([(lead[:, 0] - lead[:, 1]) / SCALE["dominance"], (extra[:, 0] - extra[:, 1]) / SCALE["value"], turf / SCALE["turf"]]),
+                proper=np.array([m.result.comp in ("cl", "el", "ecl") for m in rows]), y=np.array([0 if m.result.home_goals > m.result.away_goals else 1 if m.result.home_goals == m.result.away_goals else 2 for m in rows]),
+                scored=np.array([m.result.home_goals + m.result.away_goals for m in rows], float), nor=np.array([(world.country.get(m.result.home) == "NOR") != (world.country.get(m.result.away) == "NOR") for m in rows]))
 
-    def shaped(w, k):
-        """`simulation/europe.py`'s model from the weights, and the clubs' strengths and paces of the matches in k"""
-        shock = w[3] * np.sqrt(state["v"][(season == SEASON) & proper & ~ask].mean() / 2)
-        model = dict(goals=w[0], slope=w[1] / 2, home=w[1] * edge, shock=shock, rho=w[2], draws=w[5])
-        return {n: round(float(v), 4) for n, v in model.items()}, base[k] + sides[k] @ w[6:-1], w[4] * level[k] / 2, float(w[-1] / lv.SIGNALS["turf"])
 
-    # As they stood: this season's matches, and last season's as a check of the page's own arithmetic
-    held = {}
-    for test in (SEASON - 1, SEASON):
-        w = fit(state["m"], state["v"], level, x, proper, y, scored, (season < test) & (season >= test - 6))
-        k = np.flatnonzero((season == test) & proper & ~ask)
-        then, s, pace, more = shaped(w, k)
-        held[test] = [then, more, {}]
-        p, exact = [], price(w, *(v[k] for v in (state["m"], state["v"], level, x, proper)))
-        for i, pair, open_play in zip(k, s, 2 * pace):
-            goals = rates(pair[0] - pair[1] + more * (turf[i] > 0), ground[i], then, open_play)
-            p.append(score_odds(*map(float, goals), then))
-            held[test][2][i] = (goals, pair)
-        print(f"{test}/{test - 1999}: competitions proper n {len(k)}, log loss by the page's arithmetic {st.loss(np.array(p), y[k]).mean():.4f},",
-              f"by the model itself {st.loss(exact, y[k]).mean():.4f}; goals said {np.mean([sum(v[0]) for v in held[test][2].values()]):.2f}, were {scored[k].mean():.2f}; draws said {np.mean([v[1] for v in p]):.3f}, were {np.mean(y[k] == 1):.3f}")
-    # From here on: every match so far
-    w = fit(state["m"], state["v"], level, x, proper, y, scored, ~ask & (season > SEASON - 6))
-    k = np.flatnonzero(ask)
-    model, s, pace, more = shaped(w, k)
-    middle, clubs = float(s[:, 0].mean()), {}
-    for (pid, (c, name, comp)), i, pair, mine in zip(now.items(), k, s, pace):
-        clubs[pid] = {"s": round(float(pair[0]) - middle, 4), "nat": country.get(c), "pace": round(float(mine), 4)}
-        if country.get(c) == "NOR" and not is_grass(c, ASK):
-            clubs[pid]["turf"] = round(more, 4)
-    then, more, before = held[SEASON]
-    listed = {(r[1][:10], club[r[2]], club[r[3]]): r[0] for rs in pages.values() for r in rs}
-    played, eve = {}, {"model": then, "turf": round(more, 4), "s": {}}
-    for i, (goals, pair) in before.items():
-        if mid := listed.get((rows[i]["utc"][:10], rows[i]["h"], rows[i]["a"])):
-            played[mid] = [round(float(v), 3) for v in goals]
-            eve["s"][mid] = [round(float(v) - middle, 4) for v in pair]
-    print("played", len(played), "of", sum(r[8] == "finished" for rs in pages.values() for r in rs), "| clubs", len(clubs), "| without a squad value",
-          [name for c, name, _ in now.values() if c not in last])
-    print("model", model, "| before this season", then)
-    print([(now[p][1], v["nat"], v["s"], v["pace"]) for p, v in sorted(clubs.items(), key=lambda i: -i[1]["s"])])
-    print("two middling clubs", [round(v, 3) for v in match_odds(0, 1, model, 2 * float(np.mean([v["pace"] for v in clubs.values()])))])
-    json.dump({"asof": ASOF, "model": model, "clubs": clubs, "played": played, "eve": eve}, open(out, "w", encoding="utf-8"), indent=1)
+def one(a):
+    D, T = a
+    s = D["season"]
+    w = fit(*(D[k] for k in ("gap", "var", "level", "x", "proper", "y", "scored")), (s < T) & (s >= T - 6))
+    now = s == T
+    return w, price(w, *(D[k][now] for k in ("gap", "var", "level", "x", "proper")))
+
+
+def walk(D, years):
+    """-> the weights of every year, and each match's odds by its year's."""
+    p = np.full((len(D["y"]), 3), np.nan)
+    with ProcessPoolExecutor(4) as pool:
+        got = list(pool.map(one, [(D, T) for T in years]))
+    for T, (_, q) in zip(years, got):
+        p[D["season"] == T] = q
+    return dict(zip(years, (w for w, _ in got))), p
+
+
+def write(D, w):
+    """The page's numbers from the weights: `simulation/europe.py`'s model, each part's weight and the squads' prices this season."""
+    last = (D["season"] == SEASON - 1) & D["proper"]                # a new season has no matches to measure on yet
+    edge = float(np.mean((D["gap"] - (D["base"][:, 0] - D["base"][:, 1]))[last & (D["ground"] > 0)]))
+    shock = w[3] * np.sqrt(D["var"][last].mean() / 2)
+    worth = {}
+    for (day, *clubs), prices, on in zip(D["key"], D["worth"], D["season"] >= SEASON - 1):
+        for club, v in zip(clubs, prices):
+            v = None if np.isnan(v) else round(float(v), 3)          # null: too few of its players are priced, until it says otherwise
+            if on and v != (worth[club][-1][1] if club in worth else None):
+                worth.setdefault(club, []).append([day, v])
+    r = lambda v: round(float(v), 4)
+    data = {"season": SEASON, "model": dict(goals=r(w[0]), slope=r(w[1] / 2), home=r(w[1] * edge), shock=r(shock), rho=r(w[2]), draws=r(w[5])),
+            **{k: r(v / SCALE[k]) for k, v in zip(PARTS, w[6:])}, "pace": r(w[4]), "line": [r(v) for v in D["lines"][SEASON]], "worth": dict(sorted(worth.items()))}
+    short = lambda v: json.dumps(v, separators=(",", ":"))
+    Path("data/europe_model.json").write_text("{\n" + ",\n".join(f"{short(k)}:" + ("{\n" + ",\n".join(f"{short(c)}:{short(p)}" for c, p in v.items()) + "\n}" if k == "worth" else short(v)) for k, v in data.items()) + "\n}\n", encoding="utf-8", newline="\n")
+    print({k: v for k, v in data.items() if k != "worth"}, len(worth), "squads")
+
+
+def main(folder, *what):
+    sys.stdout.reconfigure(encoding="utf-8")
+    D = known(folder)
+    if what:
+        return write(D, one((D, SEASON))[0])
+    weights, p = walk(D, range(2018, SEASON + 1))
+    loss, s = st.loss(p, D["y"]), D["season"]
+    for lab, k in (("2018-2026", s >= 2018), ("2022-2026", s >= 2022), ("  proper", (s >= 2022) & D["proper"]), ("  qualifying", (s >= 2022) & ~D["proper"]), ("  Norwegian clubs", (s >= 2022) & D["nor"])):
+        print(f"{lab:18s} n {k.sum()} {loss[k].mean():.4f}; draws said {p[k, 1].mean():.3f}, were {(D['y'][k] == 1).mean():.3f}")
+    np.savez("experiments/improvements/out/ml/better/odds.npz", p=p, loss=loss, **{k: D[k] for k in ("season", "proper", "nor", "y")}, key=np.array(["|".join(k) for k in D["key"]]))
+    print("weights", {T: [round(float(v), 3) for v in w] for T, w in weights.items() if T >= 2024})
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

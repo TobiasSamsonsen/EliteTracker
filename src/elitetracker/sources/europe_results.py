@@ -29,18 +29,23 @@ import os
 import time
 from collections import defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from random import uniform
 from typing import Any
 
-from elitetracker.model import europe_rating as rating
+from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.normalize.matches import Match, on_pitch
+from elitetracker.normalize.surfaces import is_grass
+from elitetracker.simulation import europe as sim
 from elitetracker.sources import fotmob
+from elitetracker.sources.europe import matches_of
 from elitetracker.sources.europe_details import match_key
 from elitetracker.sources.fotmob import FetchError
 
 HISTORY_PATH, RESULTS_PATH, RATINGS_PATH = Path("data/europe_history.json"), Path("data/europe_results.json"), Path("data/europe_ratings.json")
+MODEL_PATH, STRENGTH_PATH = Path("data/europe_model.json"), Path("data/europe_strength.json")      # the odds' weights, by hand; what the pages price with
 UEFA = {"clq": "10611", "cl": "42", "elq": "10613", "el": "73", "eclq": "10615", "ecl": "10216"}
 OVER = timedelta(minutes=150)                  # after kick-off a result is there, extra time and all
 LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's page; a page whose match has no result yet (postponed)
@@ -370,25 +375,70 @@ def ratings_due(data_dir: Path, now: datetime) -> bool:
     return any(len(r) == 8 and r[0] >= recent and (r[0], r[1]) in own for r in _read(data_dir / RATINGS_PATH.name).get("matches", []))
 
 
-def update_ratings(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any], *, now: datetime) -> int:
-    """Work every club's strength out again and add the Norwegian clubs' new European matches; how many were added."""
+@dataclass(frozen=True)
+class World:
+    """Every result there is, UEFA's matches still without one, and what the ratings' filters make of them."""
+
+    results: list[rating.Result]
+    country: dict[str, str]
+    names: dict[str, str]
+    leagues: dict[str, str]
+    forms: dict[str, rating.Form]
+    found: rating.Europe
+
+
+def club_of(held: dict[str, Any], names: dict[str, str]) -> dict[str, str | None]:
+    """A club's id in ``europe.json`` -> its id here. Both sources call a club the same."""
+    called = {name: club for club, name in names.items()}
+    return {club: held["clubs"].get(club) or called.get(name) for club, (name, *_) in held.get("names", {}).items()}
+
+
+def same_match(r: rating.Result, day: str) -> bool:
+    return abs((date.fromisoformat(r.day) - date.fromisoformat(day)).days) <= 3
+
+
+def fixtures(data_dir: Path, results: list[rating.Result], names: dict[str, str]) -> list[rating.Result]:
+    """UEFA's matches, the qualifying's too, that have no result here yet: still to be played, or its page not read since."""
+    held, before = _read(data_dir / "europe.json"), _read(data_dir / "europe_qualifying.json")
+    have, ours, out = defaultdict(list), club_of(held, names), []
+    for r in results:
+        if r.comp:
+            have[r.comp, r.home, r.away].append(r)
+    for comp, rows in held.get("all", {}).items():
+        last = sim.bracket(comp, matches_of(held, comp))["ties"]["final"]
+        for utc, home, away, *_ in rows:
+            out.append((utc[:10], ours.get(home), ours.get(away), held["season"], comp, bool(last) and utc == last[0]["legs"][0]["utc"]))
+    for comp, rows in before.get("matches", {}).items():
+        out += [(utc[:10], home, away, before["season"], f"{comp}q", False) for utc, home, away, *_ in rows]
+    return [rating.Result(day, home, away, None, None, season, None, comp, None, neutral) for day, home, away, season, comp, neutral in out
+            if home and away and not any(same_match(r, day) for r in have[comp, home, away])]
+
+
+def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any]) -> World | None:
     history, live = _read(data_dir / HISTORY_PATH.name), _read(data_dir / RESULTS_PATH.name)
     if not history or not live:
-        return 0
-    path = data_dir / RATINGS_PATH.name
-    before = _read(path)
+        return None
     clubs = history["clubs"] | live["clubs"]
     results = sorted([*results_of(history), *results_of(live), *norwegian(slices, xg, touches)], key=lambda r: (r.day, r.home))
     country = {c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)}
     names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in slices for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
     forms = rating.league_forms(results)
-    found = rating.europe(results, country, forms, history["coefficients"])
+    results = sorted([*results, *fixtures(data_dir, results, names)], key=lambda r: (r.day, r.home))
+    return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"},
+                 forms, rating.europe(results, country, forms, history["coefficients"]))
+
+
+def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
+    """Work every club's strength out again and add the Norwegian clubs' new European matches; how many were added."""
+    results, country, names, leagues, forms, found = (getattr(known, f) for f in known.__dataclass_fields__)
+    path = data_dir / RATINGS_PATH.name
+    before = _read(path)
     strength = rating.strengths(results, country, forms, found)
 
     rows = {(r[0], r[1]): r for r in before.get("matches", [])}
     fresh, own = 0, own_xg(data_dir)
     recent = (now - XG_WITHIN).date().isoformat()
-    for r, gap in found.gaps:
+    for r, gap in ((m.result, m.gap) for m in found.meetings if m.result.home_goals is not None):
         for club, other, sign in ((r.home, r.away, 1), (r.away, r.home, -1)):
             if country.get(club) != "NOR":
                 continue
@@ -399,8 +449,7 @@ def update_ratings(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: di
                 fresh += 1
             elif len(held) == 8 and seen and r.day >= recent:
                 rows[r.day, club] = held + [round(v, 3) for v in seen]
-    leagues = {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"}
-    last = max(r.day for r in results)
+    last = max(r.day for r in results if r.home_goals is not None)
     data = {"asof": last, "countries": {n: leagues.get(n) for n in sorted({country[c] for c in strength})},
             "clubs": {c: [names.get(c, c), country[c], round(s, DECIMALS)] for c, s in sorted(strength.items(), key=lambda t: -t[1])},
             "matches": [rows[k] for k in sorted(rows)]}
@@ -410,6 +459,57 @@ def update_ratings(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: di
                + ",\n".join(f"{short(c)}:{short(v)}" for c, v in data["clubs"].items()) + '\n},\n"matches":[\n'
                + ",\n".join(short(r) for r in data["matches"]) + "\n]\n}\n")
     return fresh
+
+
+# -- what the odds are made of ---------------------------------------------
+def strengths_due(data_dir: Path, now: datetime) -> bool:
+    """A match has begun without its odds kept, or a club is new among the league phases'."""
+    held, known = _read(data_dir / "europe.json"), _read(data_dir / STRENGTH_PATH.name)
+    rows = [row for listed in held.get("all", {}).values() for row in listed]
+    return (data_dir / MODEL_PATH.name).exists() and (any(c not in known.get("clubs", {}) for row in rows for c in row[1:3])
+                                                      or any(row[5] not in known["played"] for row in rows if len(row) > 5 and begun(row[0], now)))
+
+
+def begun(utc: str, now: datetime) -> bool:
+    return datetime.fromisoformat(utc.replace("Z", "+00:00")) <= now
+
+
+def update_strengths(data_dir: Path, known: World, *, now: datetime) -> int:
+    """The league phases' clubs as they stand now, and the odds' parts of each match that has begun, as they stood before its day:
+    those are written once. 1 if anything is new."""
+    held, made, path = _read(data_dir / "europe.json"), _read(data_dir / MODEL_PATH.name), data_dir / STRENGTH_PATH.name
+    if not made or not held.get("all"):
+        return 0
+    parts, before, ours = europe_odds.Parts.read(made), _read(path), club_of(held, known.names)
+    met = defaultdict(list)
+    for m in known.found.meetings:
+        met[m.result.comp, m.result.home, m.result.away].append(m)
+    key = lambda r: (r.day, r.home, r.away)
+    paces, pace_of = europe_odds.paces(known.results, {key(m.result): m.gap for m in known.found.meetings})
+    tomorrow, clubs, played = (now + timedelta(days=1)).date().isoformat(), {}, {}
+    on_turf = lambda club, day: known.country.get(club) == "NOR" and not is_grass(club, day)
+    for comp, rows in held["all"].items():
+        for utc, home, away, _, _, *rest in rows:
+            for c in (home, away):
+                if c not in clubs and ours.get(c):
+                    strength = parts.strength(ours[c], known.found.side(ours[c], tomorrow), tomorrow)
+                    clubs[c] = {"s": round(strength, DECIMALS), "nat": known.country.get(ours[c]), "pace": round(parts.pace * pace_of(ours[c], comp), DECIMALS),
+                                **({"turf": parts.turf} if on_turf(ours[c], tomorrow) else {})}
+            if not rest or not begun(utc, now):
+                continue
+            m = next((m for m in met[comp, ours.get(home), ours.get(away)] if same_match(m.result, utc[:10])), None)
+            if rest[0] in before.get("played", {}):
+                played[rest[0]] = before["played"][rest[0]]
+            elif m:
+                pair = [parts.strength(c, side, m.result.day) for c, side in ((m.result.home, m.home), (m.result.away, m.away))]
+                goals = parts.goals(*pair, 0 if m.result.neutral else 1, paces[key(m.result)], not m.result.neutral and on_turf(m.result.home, m.result.day))
+                played[rest[0]] = [*(round(v, 3) for v in goals), *(round(v, DECIMALS) for v in pair)]
+    data = {"asof": max(r.day for r in known.results if r.home_goals is not None), "model": parts.model, "clubs": clubs, "played": played}
+    if data == before:
+        return 0
+    short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+    _write(path, "{\n" + ",\n".join(f"{short(k)}:" + ("{\n" + ",\n".join(f"{short(c)}:{short(x)}" for c, x in v.items()) + "\n}" if k in ("clubs", "played") else short(v)) for k, v in data.items()) + "\n}\n")
+    return 1
 
 
 def load_ratings(path: Path = RATINGS_PATH) -> dict[str, Any]:

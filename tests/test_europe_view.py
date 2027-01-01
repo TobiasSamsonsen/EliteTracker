@@ -158,7 +158,7 @@ def test_strengths_for_the_places_alone(tmp_path):
 def test_the_committed_strengths_show_everything():
     held = json.loads((Path(__file__).parents[1] / "data" / "europe_strength.json").read_text(encoding="utf-8"))
     # The owner wants the match odds, the forecast and the entertainment ratings: ask before taking any of them off.
-    assert "show" not in held and held["played"] and held["eve"]["s"]
+    assert "show" not in held and held["played"] and all(len(v) == 4 for v in held["played"].values())
 
 
 def test_every_match_has_its_own_page(tmp_path):
@@ -203,7 +203,7 @@ def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):
     write(tmp_path, rows)
     path = tmp_path / "europe_strength.json"
     held = json.loads(path.read_text(encoding="utf-8"))
-    held |= {"asof": "2026-01-05", "played": {"m0": [2.0, 0.5]}}
+    held |= {"asof": "2026-01-05", "played": {"m0": [2.0, 0.5, 0.4, -0.4]}}
     path.write_text(json.dumps(held), encoding="utf-8")
     matches = {m["id"]: m for m in europe_view.competition_payload("cl", tmp_path)["matches"]}
     first = matches[europe_details.match_key("m0")]

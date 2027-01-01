@@ -1,7 +1,7 @@
 """The pages of the Champions League, the Europa League and the Conference League (``/data/europe-cl.json`` and so on).
 
 From ``data/europe.json`` (every match, `sources/europe.py`) and, when it is there, ``data/europe_strength.json``: a
-strength per club and the goals model. With ``"show": "places"`` in it the page has each club's chance of every place in the
+strength per club and the goals model, which the refresh works out after every round (`sources/europe_results.py`). With ``"show": "places"`` in it the page has each club's chance of every place in the
 league phase and no other odds. Without the strengths, or with a club missing from them, the page has its table, its
 matches and its bracket, and no odds: nothing is guessed. Clubs are numbered by their place in ``clubs``. `match_payloads`
 makes each match's own file (``/data/europe-match/<id>.json``) from the same page and what was read of the match itself.
@@ -30,7 +30,6 @@ from elitetracker.sources import europe_results
 from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe, matches_of, standings
 from elitetracker.sources.europe_details import CREST_DIR, crest_key, load_details, match_key
 
-STRENGTH_PATH = Path("data/europe_strength.json")
 COMPS = tuple(sim.ROUNDS)
 _OSLO = ZoneInfo("Europe/Oslo")
 TOP = 5             # likely clubs named for one side of a tie
@@ -220,7 +219,7 @@ def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dic
     clubs = [r["club"] for r in state["table"]]
     at = {c: i for i, c in enumerate(clubs)}
     ours = [c for c in clubs if c in data["clubs"]]
-    odds = _odds(data_dir / STRENGTH_PATH.name, clubs)
+    odds = _odds(data_dir / europe_results.STRENGTH_PATH.name, clubs)
     places = None
     if odds and odds["show"] == "places":       # where the league phase can end, and nothing else
         places, odds = (None if state["done"] else sim.project(state, odds["strength"], odds["model"], edge=odds["edge"], pace=odds["pace"], runs=times)), None
@@ -236,9 +235,8 @@ def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dic
             if m.get("id") and (xg := _xg(load_details(data_dir, m["id"]))):
                 row["xg"] = xg
         if goals := _goals(odds, m, neutral):
-            before = m.get("id") in odds["played"]
             row["goals"] = [_round(v, 3) for v in goals]
-            row["p"] = [_round(v, 3) for v in sim.score_odds(*goals, odds["eve"]["model"] if before else odds["model"])]
+            row["p"] = [_round(v, 3) for v in sim.score_odds(*goals, odds["model"])]
         return row
 
     table = []
@@ -326,8 +324,8 @@ def _scorers(matches: list[dict[str, Any]], at: dict[str, int], ours: list[str],
 
 
 def _goals(odds: dict[str, Any] | None, m: dict[str, Any], neutral: bool) -> tuple[float, float] | None:
-    """The two sides' expected goals before kick-off. A match played by the day the strengths are from has them only if they were
-    worked out before it (`played`): the strengths themselves have seen its result."""
+    """The two sides' expected goals before kick-off. A match that has begun has them as they stood before its day (`played`); without
+    those, one played by the day the strengths are from has none: they have seen its result."""
     if not odds:
         return None
     if held := odds["played"].get(m.get("id")):
@@ -342,9 +340,13 @@ def _goals(odds: dict[str, Any] | None, m: dict[str, Any], neutral: bool) -> tup
 def _entertainment(comp: str, state: dict[str, Any], odds: dict[str, Any], league: list[dict[str, Any]],
                    ties: dict[str, list[dict[str, Any]]], data_dir: Path, times: int) -> None:
     """`fun` on every match with odds: its raw entertainment score before kick-off, and after once played (`europe_excitement`).
-    A played league match is judged on its round's eve, with the strengths the clubs had then."""
+    A league match is judged on its round's eve, with the strengths the clubs had then."""
     names = [r["club"] for r in state["table"]]
     floor = odds["floor"]
+
+    def sides(m: dict[str, Any]) -> tuple[float, float]:
+        held = odds["played"].get(m.get("id"))
+        return (held[2], held[3]) if held else (odds["strength"][m["home"]], odds["strength"][m["away"]])
 
     def rate(row: dict[str, Any], m: dict[str, Any], races: list, pair: tuple[float, float], field: list[float], left: float, weight: float) -> None:
         score = row.get("score")
@@ -360,28 +362,20 @@ def _entertainment(comp: str, state: dict[str, Any], odds: dict[str, Any], leagu
     ahead = None                                                               # one run of the rounds not yet started
     for n in range(1, sim.ROUNDS[comp] + 1):
         mine = [i for i, m in enumerate(state["league"]) if m["round"] == n]
-        held = [odds["eve"]["s"].get(state["league"][i].get("id")) for i in mine]
-        if mine and all(held):
-            strength = {c: v for i, pair in zip(mine, held) for c, v in zip((state["league"][i]["home"], state["league"][i]["away"]), pair)}
-            model, edge = odds["eve"]["model"], {c: odds["eve"]["turf"] if odds["edge"].get(c) else 0.0 for c in names}
-        elif all(state["league"][i]["utc"][:10] > odds["asof"] for i in mine):
-            strength, model, edge = odds["strength"], odds["model"], odds["edge"]
-        else:
+        strength = {c: v for i in mine for c, v in zip((state["league"][i]["home"], state["league"][i]["away"]), sides(state["league"][i]))}
+        if len(strength) < len(names) or not all("p" in league[i] for i in mine):
             continue
         played = any(state["league"][i]["hg"] is not None for i in mine)
-        if len(strength) < len(names):
-            continue
         if played or ahead is None:
             eve = {**state, "done": False, "league": [{**m, "hg": None, "ag": None} if m["round"] >= n else m for m in state["league"]]}
-            stakes = sim.league_stakes(eve, strength, model, edge=edge, pace=odds["pace"], runs=times)
+            stakes = sim.league_stakes(eve, strength, odds["model"], edge=odds["edge"], pace=odds["pace"], runs=times)
             ahead = None if played else stakes
         else:
             stakes = ahead
         for i in mine:
             m = state["league"][i]
-            if "p" in league[i]:
-                rate(league[i], m, fun.league_races(stakes[i]), (strength[m["home"]], strength[m["away"]]), list(strength.values()),
-                     (sim.ROUNDS[comp] - n + 1) * fun.SEASON / sim.ROUNDS[comp], weight)
+            rate(league[i], m, fun.league_races(stakes[i]), (strength[m["home"]], strength[m["away"]]), list(strength.values()),
+                 (sim.ROUNDS[comp] - n + 1) * fun.SEASON / sim.ROUNDS[comp], weight)
     for stage, rows in ties.items():
         for tie, listed in zip(rows, state["ties"][stage]):
             legs = [(row, m) for row, m in zip(tie["legs"], listed["legs"]) if "p" in row]
@@ -394,8 +388,7 @@ def _entertainment(comp: str, state: dict[str, Any], odds: dict[str, Any], leagu
                         continue                                                # not known before the first leg is played
                     lead = listed["legs"][0]["ag"] - listed["legs"][0]["hg"]
                 races = fun.tie_races(row["goals"], lead, back[::-1] if first else None)
-                pair = odds["eve"]["s"].get(m.get("id")) or (odds["strength"][m["home"]], odds["strength"][m["away"]])
-                rate(row, m, races, pair, list(odds["strength"].values()), 2 if first else 1, weight * fun.STAGE_WEIGHT[stage])
+                rate(row, m, races, sides(m), list(odds["strength"].values()), 2 if first else 1, weight * fun.STAGE_WEIGHT[stage])
 
 
 def _xg(details: dict[str, Any] | None) -> list[float] | None:
@@ -452,7 +445,7 @@ def _odds(path: Path, clubs: list[str]) -> dict[str, Any] | None:
         print(f"Europe: no odds, no strength for {[c for c in clubs if c not in held['clubs']]}")
         return None
     return {"model": held["model"], "show": held.get("show"), "asof": held.get("asof", "9999"), "played": held.get("played", {}),
-            "eve": {"model": held["model"], "s": {}} | held.get("eve", {}), "floor": float(np.percentile([v["s"] for v in held["clubs"].values()], 5)), "strength": {c: held["clubs"][c]["s"] for c in clubs},
+            "floor": float(np.percentile([v["s"] for v in held["clubs"].values()], 5)), "strength": {c: held["clubs"][c]["s"] for c in clubs},
             "edge": {c: held["clubs"][c].get("turf", 0.0) for c in clubs}, "pace": {c: held["clubs"][c].get("pace", 0.0) for c in clubs}}
 
 

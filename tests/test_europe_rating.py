@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from elitetracker import europe_view, pipeline
-from elitetracker.model import europe_rating as rating
+from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
 from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay
 from elitetracker.model.elo import era_config
@@ -293,7 +293,8 @@ def test_a_match_to_come_is_foretold_and_teaches_nothing(world):
     before, after = rating.europe(results, country, forms, coefficients), rating.europe(ahead, country, forms, coefficients)
     last = after.meetings[-1]
     assert after.levels == before.levels and after.beyond == before.beyond
-    assert last.gap == pytest.approx(last.home.strength - last.away.strength + after.edge) and last.gap > 0 and last.doubt > 0
+    assert last.home == after.side("1", "2025-06-01") and last.doubt > 0
+    assert last.gap > last.home.strength - last.away.strength > 0                  # at home
 
 
 def test_the_touches_come_from_the_list_the_leagues_page_links_to(monkeypatch):
@@ -380,7 +381,7 @@ def data_dir(tmp_path, world):
 def test_a_norwegian_clubs_match_is_added_once_and_gets_its_xg_later(data_dir):
     folder, slices = data_dir
     ratings = folder / "europe_ratings.json"
-    assert live.update_ratings(folder, slices, {}, {}, now=NOW) == 17            # sixteen of spring 2025, and the new one
+    assert live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW) == 17            # sixteen of spring 2025, and the new one
     first = json.loads(ratings.read_text(encoding="utf-8"))
     row = first["matches"][-1]
     assert row[:5] == ["2026-09-17", "5", "cl", "1", "n1"] and row[5] < 0 and row[6:] == [1, 2]      # from the club's side, away
@@ -395,7 +396,7 @@ def test_a_norwegian_clubs_match_is_added_once_and_gets_its_xg_later(data_dir):
     history = json.loads((folder / "europe_history.json").read_text(encoding="utf-8"))
     history["pages"]["AAA:2024"]["rows"][0][3:5] = [0, 9]
     (folder / "europe_history.json").write_text(json.dumps(history), encoding="utf-8")
-    assert live.update_ratings(folder, slices, {}, {}, now=NOW) == 0
+    assert live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW) == 0
     second = json.loads(ratings.read_text(encoding="utf-8"))
     assert second["matches"][-1] == [*row, 0.6, 2.0]
     assert second["matches"][:-1] == first["matches"][:-1] and second["clubs"] != first["clubs"]
@@ -404,9 +405,54 @@ def test_a_norwegian_clubs_match_is_added_once_and_gets_its_xg_later(data_dir):
     assert (last.team_id, last.goals, last.xg) == ("5", (1.0, 2.0), (0.6, 2.0)) and last.expected[0] < last.expected[1]
 
 
+def test_the_strengths_move_with_the_results_and_a_begun_match_keeps_its_odds(data_dir):
+    """Every league-phase club as it stands now; a match that has begun as it stood before its day, whatever comes later."""
+    folder, slices = data_dir
+    path = folder / "europe_strength.json"
+    made = {"season": 2026, "model": {"goals": 0.09, "slope": 0.57, "home": 0.3, "shock": 0.3, "rho": 0.0, "draws": 0.0}, "dominance": 0.2, "value": 0.15, "turf": 0.5,
+            "pace": 0.5, "line": [2.4, 12.8], "worth": {"1": [["2026-08-01", 14.0], ["2026-09-18", 20.0]]}}
+    rows = [["2026-09-17T17:00:00Z", "t_one", "t_five", None, None, "m_x"], ["2026-09-30T17:00:00Z", "t_five", "t_one", None, None, "m_y"]]
+    def listed():
+        (folder / "europe.json").write_text(json.dumps({"season": 2026, "clubs": {"t_five": "5"}, "names": {"t_one": ["n1", "AAA"], "t_five": ["n5", "NOR"]}, "all": {"cl": rows}}), encoding="utf-8")
+    world = lambda: live.world(folder, slices, {}, {})
+    at = lambda day: datetime.fromisoformat(f"{day}T20:00:00+00:00")
+    listed()
+    results_file(folder / "europe_results.json", clubs={c: [f"n{c}", "AAA"] for c in "1234"}, pages={"cl:2026": live.pack([])})
+    assert not live.strengths_due(folder, NOW) and live.update_strengths(folder, world(), now=NOW) == 0          # without the weights there are no odds
+    (folder / "europe_model.json").write_text(json.dumps(made), encoding="utf-8")
+    assert live.strengths_due(folder, at("2026-09-16")) and live.update_strengths(folder, world(), now=at("2026-09-16")) == 1
+    eve = json.loads(path.read_text(encoding="utf-8"))
+    assert eve["played"] == {} and eve["clubs"]["t_one"]["s"] > eve["clubs"]["t_five"]["s"] and eve["clubs"]["t_one"]["nat"] == "AAA"
+    # It has begun: its odds are kept, without its result.
+    assert live.strengths_due(folder, at("2026-09-17")) and live.update_strengths(folder, world(), now=at("2026-09-17")) == 1
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["played"]["m_x"][2:] == [eve["clubs"]["t_one"]["s"], eve["clubs"]["t_five"]["s"]] and held["played"]["m_x"][0] > held["played"]["m_x"][1]
+    assert not live.strengths_due(folder, at("2026-09-17")) and live.update_strengths(folder, world(), now=at("2026-09-17")) == 0
+    # The away side wins 0-5: it is stronger from then on, the odds kept stay, and the dearer squad counts from its day.
+    results_file(folder / "europe_results.json", clubs={c: [f"n{c}", "AAA"] for c in "1234"}, pages={"cl:2026": live.pack([["2026-09-17", "1", "5", 0, 5, None, False, None]])})
+    rows[0][3:5] = [0, 5]
+    listed()
+    assert live.update_strengths(folder, world(), now=at("2026-09-17")) == 1
+    after = json.loads(path.read_text(encoding="utf-8"))
+    assert after["played"] == held["played"] and after["asof"] == "2026-09-17"
+    assert after["clubs"]["t_five"]["s"] > held["clubs"]["t_five"]["s"]
+    made["worth"] = {"1": [*made["worth"]["1"][:1], ["2026-09-18", None]]}
+    (folder / "europe_model.json").write_text(json.dumps(made), encoding="utf-8")
+    live.update_strengths(folder, world(), now=at("2026-09-17"))
+    assert json.loads(path.read_text(encoding="utf-8"))["clubs"]["t_one"]["s"] < after["clubs"]["t_one"]["s"]
+
+
+def test_goals_a_match_follow_the_clubs_and_what_is_said_comes_before_the_day():
+    rows = [R(f"2026-01-{1 + i:02d}", *(("1", "2") if i % 2 else ("3", "4")), *((4, 3) if i % 2 else (0, 0)), 2026, "AAA") for i in range(28)]
+    rows += [R("2026-02-01", "1", "3", 2, 2, 2026, None, "cl"), R("2026-02-01", "2", "4", None, None, 2026, None, "cl")]
+    said, now = europe_odds.paces(rows, {})
+    more, _ = europe_odds.paces([*rows[:-2], R("2026-02-01", "1", "3", 9, 9, 2026, None, "cl"), rows[-1]], {})
+    assert said == more and now("1", "cl") > now("3", "cl")                       # a match's own goals are not in what is said of it
+
+
 def test_the_page_shows_ours_as_the_site_does_and_every_league(data_dir):
     folder, slices = data_dir
-    live.update_ratings(folder, slices, {}, {}, now=NOW)
+    live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW)
     page = europe_view.ratings_payload(folder, {"5": ("Femmeren", 1711.4), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "8": ("n8", 1480.0)})
     clubs = {c[0]: c for c in page["clubs"]}
     assert clubs["Femmeren"] == ["Femmeren", "NOR", 1711, "5", None]

@@ -504,7 +504,7 @@ def _refresh_tie(
 def _europe_step(data_dir: Path, step: Callable[[], int]) -> int:
     """One European step on its own: whatever goes wrong in it is said and left, so it never stops the Norwegian leagues' refresh,
     and what it stored is put back if the site's pages cannot be made of it (one such file would stop every deploy)."""
-    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name)}
+    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name, data_dir / europe_results.STRENGTH_PATH.name)}
     pages = data_dir / DETAILS_DIR
     before = set(pages.glob("*.json"))
     try:
@@ -576,10 +576,15 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
             print(f"Europe's results: {gained} new")
         if filled := europe_results.fill_uefa(data_dir):
             print(f"Europe's results: xG of {filled} UEFA match(es)")
-        if gained or filled or europe_results.ratings_due(data_dir, now):
+        if gained or filled or europe_results.ratings_due(data_dir, now) or europe_results.strengths_due(data_dir, now):
             slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
-            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root), now=now)
+            known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root))
+            if known is None:
+                return
+            added = europe_results.update_ratings(data_dir, known, now=now)
             print(f"Europe's ratings worked out again, {added} match(es) of ours added")
+            if _europe_step(data_dir, lambda: europe_results.update_strengths(data_dir, known, now=now)):
+                print("Europe's odds: the clubs' strengths are new")
     except Exception as exc:                            # noqa: BLE001 - the next run asks again
         print(f"::warning::Europe's ratings: skipped: {exc!r}")
 

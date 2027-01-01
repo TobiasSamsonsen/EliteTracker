@@ -28,7 +28,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from itertools import groupby
-from typing import Iterable
+from typing import Callable, Iterable
 
 import numpy as np
 
@@ -202,7 +202,7 @@ class Europe:
     meetings: list[Meeting]             # every European match, in order
     beyond: dict[str, float]            # a club in Europe beyond its league form
     levels: dict[str, float]            # country -> its league's level
-    edge: float                         # the home edge
+    side: Callable[[str, str], Side]    # a club of theirs on a day after them all
 
     @property
     def gaps(self) -> list[tuple[Result, float]]:
@@ -244,6 +244,9 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
             return mean[i], var[i] + 0.0009 * _days(days[i], day) / 7
         return E_TOP, E_S_TOP ** 2
 
+    def side(club: str, day: str) -> Side:
+        return Side(*form(club, day), float(x[at[club]]), float(x[level[country.get(club, "?")]]))
+
     meetings, season, clock = [], rows[0].season, rows[0].day
     for day, batch in groupby(rows, key=lambda r: r.day):
         batch = list(batch)
@@ -256,12 +259,12 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
             P[:, own] *= KEEP_EUR
             P[own, own] += (1 - KEEP_EUR ** 2) * S_EUR ** 2
         H, z, noise = np.zeros((len(batch), ground + 1)), np.zeros(len(batch)), np.zeros(len(batch))
-        for i, r in enumerate(batch):
-            h, a, worth = level[country.get(r.home, "?")], level[country.get(r.away, "?")], next(play)
-            home, away = (Side(*form(c, day), float(x[at[c]]), float(x[n])) for c, n in ((r.home, h), (r.away, a)))
-            H[i, at[r.home]], H[i, at[r.away]], H[i, ground] = 1, -1, 0.0 if r.neutral else 1.0
-            H[i, h] += 1
-            H[i, a] -= 1
+        for i, (r, worth) in enumerate(zip(batch, play)):
+            home, away = side(r.home, day), side(r.away, day)
+            for club, sign in ((r.home, 1), (r.away, -1)):
+                H[i, at[club]] += sign
+                H[i, level[country.get(club, "?")]] += sign
+            H[i, ground] = 0.0 if r.neutral else 1.0
             gap, doubt = BETA * (home.form - away.form) + float(H[i] @ x), BETA ** 2 * (home.doubt + away.doubt)
             meetings.append(Meeting(r, gap, doubt + float(H[i] @ P @ H[i]), home, away))
             if r.home_goals is not None:
@@ -270,7 +273,7 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
         told = [i for i, r in enumerate(batch) if r.home_goals is not None]
         if told:
             x, P = _update(x, P, H[told], z[told], noise[told])
-    return Europe(meetings, {c: float(x[i]) for c, i in at.items()}, {n: float(x[i]) for n, i in level.items()}, float(x[ground]))
+    return Europe(meetings, {c: float(x[i]) for c, i in at.items()}, {n: float(x[i]) for n, i in level.items()}, side)
 
 
 def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], found: Europe) -> dict[str, float]:
