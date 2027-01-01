@@ -6,7 +6,8 @@ opponent. A club's form is the mean of its last matches (half-life `Signal.half_
 about the coming match than the goals and xG the ratings learn from have caught up with: the home side's form less the
 away side's, beyond what the model's own expected goal difference already implies, moves the odds by
 `Signal.goals_per_share` goals a unit. Those numbers are learnt on 27 leagues abroad, 2021 to 2026 (t +18.7 and +15.5),
-with no Norwegian match among them; half of it is used in Eliteserien, the amount its own seasons pick.
+with no Norwegian match among them; half of it is used in Eliteserien, the amount its own seasons pick. It holds for
+the matches of the next `DAYS_AHEAD` days, in the season simulation too.
 
 The touches come with PitchAPI's team statistics (`data/match_extras.json`), for a match it lacks from fotmob's page
 (`data/box_touches.json`), the shots from NIFS (`data/raw/nifs_shots.json`). It never moves the ratings, only the odds,
@@ -42,6 +43,7 @@ LONG_HALF_LIFE = 50                      # matches: what a club's opponents are 
 HOME_HALF_LIFE = 300                     # league matches: the usual home edge
 PRIOR_MATCHES = 1.5                      # matches of an even share a mean is held toward
 SEASON_KEEPS = 0.8                       # what the matches of earlier seasons count after a winter
+DAYS_AHEAD = 60                          # how long a form says anything: no later match is moved by it
 POINTS_PER_GOAL = 210.0                  # rating points to a goal of expected difference
 GOALS_PER_POINT = 0.0517 / 31            # log goals a side per rating point, as v9.1's table stakes
 

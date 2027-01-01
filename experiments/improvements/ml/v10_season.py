@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-ARMS = {"v10": {}, "none": {"off": True}, "cut": {"cut": 60}, "old": {"old": True}}
+ARMS = {"v10": {"cut": 9999}, "none": {"off": True}, "cut": {}, "old": {"old": True, "cut": 9999}}  # "cut" is the live code since
 CUTS = ("pre", "q1", "q2", "q3")
 
 
@@ -34,14 +34,7 @@ def job(task):
     if how.get("old"):
         box_share.SIGNALS = {"eliteserien": box_share.Signal(2021, 8, .5 * 2.8578, -.0349, .1048), "obosligaen": box_share.Signal(9999, 8, 0, 0, 0)}
     if how.get("cut"):
-        whole = pl.fixture_box_gaps
-
-        def near(slug, season, matches, root=pl.NORMALIZED_DIR):
-            day = max((m.date for m in matches if m.played), default=min(m.date for m in matches))
-            last = str(date.fromisoformat(day) + timedelta(days=how["cut"]))
-            coming = {m.match_id for m in matches if m.date <= last}
-            return {i: g for i, g in whole(slug, season, matches, root).items() if i in coming}
-        pl.fixture_box_gaps = near
+        box_share.DAYS_AHEAD = how["cut"]
     careers = pl.build_all_careers()
     matches = pl.load_matches(pl.NORMALIZED_DIR / f"{slug}_{season}_matches.json")
     final = {r.team_id: i for i, r in enumerate(table_from_matches(matches))}

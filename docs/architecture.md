@@ -58,7 +58,7 @@ shadow computation: `pricing.py` has no crowd term.
 | `model/attack_defence.py` | the goals model: attack, defence, finishing, keeping; the score grid; the blend |
 | `model/probabilities.py` | three-way Elo odds with the draw model |
 | `model/stakes.py` | the run-in's table-stakes term |
-| `model/box_share.py` | the clubs' share of the play in the two boxes, on Eliteserien's odds |
+| `model/box_share.py` | the clubs' share of the play lately, on the odds: touches in the box in Eliteserien, shots in OBOS-ligaen |
 | `model/europe_rating.py` | one rating for every club in Europe; what a Norwegian club's European match showed |
 | `model/pricing.py` | **how one match is priced**, for every caller (see [model.md](model.md)) |
 | `model/backtest.py`, `benchmark.py`, `fit_params.py` | walk-forward scoring, the closing line, parameter fits |

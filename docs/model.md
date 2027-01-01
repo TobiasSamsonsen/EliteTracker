@@ -45,10 +45,11 @@ Its rates make a Dixon-Coles score grid (0-8 goals a side).
    match's table) and, once both XIs are confirmed before kick-off, the
    lineups (`model/lineup.py`, v9.0: missing regulars and the rating gap to
    their stand-ins, against the club's usual rotation; through the stakes
-   term, so on the goals too) and, in Eliteserien, the clubs' box share
-   (`model/box_share.py`, v10.0: the share of the touches in the two boxes
-   lately, beyond what the expected goal difference implies; on the goals too,
-   for every match left, so in the season simulation as well) -- into the
+   term, so on the goals too) and the clubs' share of the play lately
+   (`model/box_share.py`, v10.0: the touches in the two boxes in Eliteserien,
+   the shots in OBOS-ligaen, beyond what the expected goal difference implies;
+   on the goals too, for the matches of the next 60 days, so in the season
+   simulation as well) -- into the
    three-way Elo odds (`model/probabilities.py`).
 2. **Goals side**: the goals model's rates at the gap the Elo odds were priced
    at, with the stakes on the goals too, into the score grid.

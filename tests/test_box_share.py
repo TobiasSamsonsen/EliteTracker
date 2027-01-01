@@ -91,6 +91,19 @@ def test_the_fixture_list_and_the_backtest_read_the_same_form(slug, day):
     assert todays and all(gaps[mid].share == pytest.approx(table[mid].share, abs=1e-12) and gaps[mid].signal == box_share.SIGNALS[slug] for mid in todays)
 
 
+def test_a_form_says_nothing_about_a_match_far_ahead():
+    (season,) = [s for s in pipeline.load_slices() if s.league == "obosligaen" and s.season == 2025]
+    from elitetracker.simulation.history import as_of_date
+    ours = as_of_date(season.matches, "2025-05-20")
+    last, until = max(m.date for m in ours if m.played), pipeline.box_until(ours)
+    assert (date.fromisoformat(until) - date.fromisoformat(last)).days == box_share.DAYS_AHEAD
+    dated = {m.match_id: m.date for m in ours if not m.played}
+    moved = {dated[mid] for mid in pipeline.fixture_box_gaps("obosligaen", 2025, ours)}
+    assert moved == {day for day in dated.values() if day <= until} and max(dated.values()) > until
+    before = as_of_date(season.matches, "2025-01-01")
+    assert pipeline.box_until(before) > min(m.date for m in before)
+
+
 def test_obos_ligaen_has_it_from_its_first_season_with_xg():
     assert pipeline.fixture_box_gaps("obosligaen", 2022, []) == {} and pipeline.box_state("obosligaen", 2022, []) is None
     seasons = {m.match_id: s.season for s in pipeline.load_slices() if s.league == "obosligaen" for m in s.matches}

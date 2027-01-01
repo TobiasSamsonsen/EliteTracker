@@ -253,8 +253,8 @@ from dataclasses import dataclass, replace
 # untouched. See PROJECT_STATUS.md, "v9.0: the starting XIs on the odds".
 #
 # v10.0: new data in three places. In OBOS-ligaen half of the xG the goals model learns from is shots
-# (`ADConfig.shots_weight`); in Eliteserien the clubs' share of the play in the two boxes lately moves the
-# odds (`model.box_share`); and a club's matches in Europe move its ratings, half as much as a league match,
+# (`ADConfig.shots_weight`); the clubs' share of the play lately, touches in the box in Eliteserien and shots
+# in OBOS-ligaen, moves the odds (`model.box_share`); and a club's matches in Europe move its ratings, half as much as a league match,
 # against opponents rated by one rating of every club in Europe (`model.europe_rating`). See
 # PROJECT_STATUS.md, "v10.0".
 MODEL_VERSION = "v10.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)

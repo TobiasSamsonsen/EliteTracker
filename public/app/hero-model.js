@@ -541,7 +541,8 @@ function scoreResult(report, match, eve) {
     hr = ratingBefore(match.home_id, match.date);
     ar = ratingBefore(match.away_id, match.date);
     if (hr != null && ar != null) {
-      const bo = blendOdds(model, matchOdds(model, hr + surfaceEdge(model, match.home_id, match.away_id), ar), match.home_id, match.away_id);
+      // Without the clubs' recent play, which is today's and not the day's.
+      const bo = blendOdds({ ...model, box_share: null }, matchOdds(model, hr + surfaceEdge(model, match.home_id, match.away_id), ar), match.home_id, match.away_id);
       odds = bo;
       gap = bo.gap;
     }

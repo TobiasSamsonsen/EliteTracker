@@ -73,7 +73,9 @@ function whatIfPrice(report, prepared, rated, indices = null) {
     const homeRating = rated ? rated.elo[game.home_id] : game.home_rating;
     const awayRating = rated ? rated.elo[game.away_id] : game.away_rating;
     const odds = matchOdds(model, homeRating + surfaceEdge(model, game.home_id, game.away_id), awayRating);
-    const blended = blendOdds(model, odds, game.home_id, game.away_id);
+    // A club's recent play says nothing about a match this far ahead (pipeline.box_until).
+    const late = model.box_share && game.date > model.box_share.until;
+    const blended = blendOdds(late ? { ...model, box_share: null } : model, odds, game.home_id, game.away_id);
     return { home, away, win: blended.home_win, draw: blended.draw, grid: scoreGrid(model, game.home_id, game.away_id, odds.gap / 400), odds, model };
   });
 }
@@ -827,5 +829,5 @@ function renderWhatIf(report, body) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { whatIfShown, whatIfRows, whatIfSwing };
+  module.exports = { whatIfPrice, whatIfShown, whatIfRows, whatIfSwing };
 }

@@ -430,7 +430,7 @@ def simulate_season(
     runs' outcome and band indicators a chunk, so it costs a fraction of the
     per-fixture position tallies above. `keep_runs` keeps every run's finishing
     order and shocks (`run_order`, `run_shock`) for `play_postseason`. `shifts` as in `_fixtures`: the
-    confirmed XIs' term for a fixture about to kick off; `box_gaps` too, the clubs' box share today."""
+    confirmed XIs' term for a fixture about to kick off; `box_gaps` too, the clubs' share of the play lately, for the matches it still says something about."""
     config = config or SimulationConfig()
     elo_config = elo_config or EloConfig()
     blend = ad is not None

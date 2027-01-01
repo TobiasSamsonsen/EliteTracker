@@ -462,10 +462,19 @@ def box_state(slug: str, season: int, matches: list[Match], root: Path = NORMALI
 
 
 def fixture_box_gaps(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> dict[str, box_share.Gap]:
-    """match_id -> the home side's share of the play lately less the away side's for every unplayed fixture, as it stands."""
+    """match_id -> the home side's share of the play lately less the away side's, as it stands, for every unplayed
+    fixture it still says something about (`box_until`)."""
     state = box_state(slug, season, matches, root)
-    gaps = {m.match_id: state.gap(*team_ids(m)) for m in matches if not m.played} if state else {}
+    until = box_until(matches) if state and matches else ""
+    gaps = {m.match_id: state.gap(*team_ids(m)) for m in matches if not m.played and m.date <= until}
     return {match_id: gap for match_id, gap in gaps.items() if gap is not None}
+
+
+def box_until(matches: list[Match]) -> str:
+    """The last day a club's form now moves the odds: `box_share.DAYS_AHEAD` after the last match played, or after the
+    first of the season before it starts."""
+    last = max((m.date for m in matches if m.played), default=None) or min(m.date for m in matches)
+    return (date.fromisoformat(last) + timedelta(days=box_share.DAYS_AHEAD)).isoformat()
 
 
 def stakes_lines(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> tuple[int, ...]:
@@ -1018,7 +1027,7 @@ def build_report(
                            "from": lineup_model.MIN_MATCHES + 1}} if slug == "eliteserien" else {}),
             # The clubs' share of the play lately on the odds (model.box_share, v10.0): the compare tool prices with it too.
             **({"box_share": {
-                "of": "touches" if slug == "eliteserien" else "shots", "half_life": box.signal.half_life,
+                "of": "touches" if slug == "eliteserien" else "shots", "half_life": box.signal.half_life, "until": box_until(matches),
                 "points": round(box_share.POINTS_PER_GOAL * box.signal.goals_per_share, 2), "usual": box.signal.usual,
                 "per_goal": box.signal.per_goal, "points_per_goal": box_share.POINTS_PER_GOAL,
                 "goals_per_point": round(box_share.GOALS_PER_POINT, 7),
