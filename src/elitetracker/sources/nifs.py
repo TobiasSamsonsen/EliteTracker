@@ -1,5 +1,6 @@
 """Attendance and stadium capacity from NIFS (api.nifs.no), for the crowd part of
-the excitement scoring (display only).
+the excitement scoring (display only), and OBOS-ligaen's shots, which the goals
+model learns from beside its xG (v10.0, `update_shots`).
 
 `data/raw/nifs_crowds.json` was backfilled once for 2015-2026
 (`experiments/improvements/fetch_nifs_crowds.py`); `update_crowds` keeps the
@@ -27,6 +28,7 @@ from elitetracker.normalize.matches import Match
 BASE = "https://api.nifs.no/"
 TOURNAMENTS = {"eliteserien": 5, "obosligaen": 6}
 CROWDS_FILE = "nifs_crowds.json"
+SHOTS_FILE = "nifs_shots.json"
 RETRY_BLANK_DAYS = 7
 
 
@@ -98,13 +100,10 @@ def update_crowds(by_league: dict[str, list[Match]], season: int, path: Path, *,
         if not todo:
             continue
         key = f"{league}-{season}"
-        if key not in stage_ids:
-            stages = [s for s in fetch(f"tournaments/{tid}/stages/")
-                      if s.get("yearStart") == season and "kval" not in (s.get("fullName") or "").lower()]
-            if not stages:
-                continue
-            stage_ids[key] = stages[0]["id"]
-            changed = True
+        known = key in stage_ids
+        if not _stage(stage_ids, league, season, fetch):
+            continue
+        changed = changed or not known
         listing = fetch(f"stages/{stage_ids[key]}/matches/")
         paired = pair_listing(listing, todo)
         for m in todo:
@@ -127,9 +126,67 @@ def update_crowds(by_league: dict[str, list[Match]], season: int, path: Path, *,
         if key not in data.setdefault("seasons", []):
             data["seasons"].append(key)
     if changed:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n",
-                       encoding="utf-8", newline="\n")
-        tmp.replace(path)
+        _save(data, path)
     return gained
+
+
+def _save(data: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n",
+                   encoding="utf-8", newline="\n")
+    tmp.replace(path)
+
+
+def _stage(stage_ids: dict, league: str, season: int, fetch: Callable[[str], Any]) -> int | None:
+    """NIFS's id for a league's season, looked up once and kept in `stage_ids`."""
+    key = f"{league}-{season}"
+    if key not in stage_ids:
+        stages = [s for s in fetch(f"tournaments/{TOURNAMENTS[league]}/stages/")
+                  if s.get("yearStart") == season and "kval" not in (s.get("fullName") or "").lower()]
+        if not stages:
+            return None
+        stage_ids[key] = stages[0]["id"]
+    return stage_ids[key]
+
+
+def _shots(team: dict) -> list[int] | None:
+    stats = team.get("matchStatistics") or {}
+    total, on = stats.get("totalShots"), stats.get("shotsOnGoal")
+    return None if total is None or on is None else [int(total), int(on)]
+
+
+def update_shots(matches: list[Match], season: int, path: Path, *, league: str = "obosligaen",
+                 fetch: Callable[[str], Any] = get, today: date | None = None) -> int:
+    """Store each side's shots and shots on target for the season's played matches that lack them: the season's
+    match list once, then one match page each. A match without the numbers is asked again for RETRY_BLANK_DAYS,
+    then left as empty. Returns how many were stored; saved even when NIFS stops answering half-way."""
+    data = (json.loads(path.read_text(encoding="utf-8")) if path.exists()
+            else {"matches": {}, "empty": [], "suspect": [], "unmatched": []})
+    old = ((today or date.today()) - timedelta(days=RETRY_BLANK_DAYS)).isoformat()
+    todo = [m for m in matches if m.played and m.match_id not in data["matches"] and m.match_id not in data["empty"]
+            and m.match_id not in data["unmatched"]]
+    if not todo:
+        return 0
+    stored = settled = 0
+    try:
+        stage = _stage(data.setdefault("stage_ids", {}), league, season, fetch)
+        if stage is None:
+            return 0
+        paired = pair_listing(fetch(f"stages/{stage}/matches/"), todo)
+        for match in todo:
+            listed = paired.get(match.match_id)
+            page = fetch(f"matches/{listed['id']}/") if listed else {}
+            sides = [_shots(page.get(side) or {}) for side in ("homeTeam", "awayTeam")]
+            if all(sides):
+                data["matches"][match.match_id] = sides
+                stored += 1
+                if any(on > total for total, on in sides):
+                    data["suspect"].append(match.match_id)
+            elif match.date < old:
+                data["empty" if listed else "unmatched"].append(match.match_id)
+                settled += 1
+    finally:
+        if stored or settled:
+            _save(data, path)
+    return stored

@@ -45,7 +45,7 @@ from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
     playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
 )
-from elitetracker.sources import nifs, pitchapi
+from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
     SQUADS_PATH, fetch_match_payload, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
@@ -88,7 +88,8 @@ PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this l
 FOTMOB_ONLY = ("obosligaen",)
 
 
-SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes (`_squads_only`)
+SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one (`_squads_only`)
+RATED_CRESTS = 5                        # crests asked for at a time for clubs new on the rating page
 
 
 def _probe_minutes(stale_after: timedelta = STALE_AFTER) -> list[int]:
@@ -561,6 +562,26 @@ def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_seas
     ):
         if count := _europe_step(data_dir, step):
             print(f"Europe: {count} {what}")
+    refresh_ratings(root, now, only=tuple(europe_results.UEFA), fotmob=fotmob)
+
+
+def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None = None, fotmob: bool = True) -> None:
+    """The results behind the ratings of Europe's clubs, and those ratings where there is something new (`sources/europe_results.py`);
+    never raises. UEFA's competitions with the results, since the Norwegian clubs' matches there move their ratings; the leagues'
+    pages (`only` None) last in a run."""
+    data_dir = root.parent
+    try:
+        gained = europe_results.update_results(data_dir / europe_results.RESULTS_PATH.name, now=now, only=only) if fotmob else 0
+        if gained:
+            print(f"Europe's results: {gained} new")
+        if filled := europe_results.fill_uefa(data_dir):
+            print(f"Europe's results: xG of {filled} UEFA match(es)")
+        if gained or filled or europe_results.ratings_due(data_dir, now):
+            slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
+            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], now=now)
+            print(f"Europe's ratings worked out again, {added} match(es) of ours added")
+    except Exception as exc:                            # noqa: BLE001 - the next run asks again
+        print(f"::warning::Europe's ratings: skipped: {exc!r}")
 
 
 def _in_ci() -> bool:
@@ -675,10 +696,12 @@ def main(argv: list[str] | None = None) -> int:
         crowds = nifs.update_crowds(crowd_leagues, season, args.root.parent / "raw" / nifs.CROWDS_FILE)
         if crowds:
             print(f"NIFS attendance: {crowds} new match(es) recorded")
-    except nifs.NifsBlocked as exc:
-        print(f"NIFS attendance skipped: {exc}")
-    except (OSError, ValueError, KeyError) as exc:
-        print(f"NIFS attendance skipped: {exc}")
+        # OBOS-ligaen's shots for the goals model (v10.0): one match page for each newly played match.
+        shots = nifs.update_shots(crowd_leagues.get("obosligaen", []), season, args.root.parent / "raw" / nifs.SHOTS_FILE)
+        if shots:
+            print(f"NIFS shots: {shots} new OBOS-ligaen match(es) recorded")
+    except (nifs.NifsBlocked, OSError, ValueError, KeyError) as exc:
+        print(f"NIFS attendance and shots skipped: {exc}")
     # The referee appointed to each match of the coming week (display only; at most one page a match
     # every 12 hours until named, then once a day).
     # Beside the data root, where pipeline.py and build_site.py read it (data/ for the default
@@ -764,6 +787,12 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
             if crests := fetch_crests(qualifying):
                 print(f"Europe: {crests} crest(s) recorded")
         except Exception as exc:                        # noqa: BLE001 - a crest never fails the run
+            print(f"::warning::Europe: crests skipped: {exc!r}")
+    refresh_ratings(root, now)
+    if now.hour in STALE_CHECK_HOURS:
+        try:                                            # the crests of clubs new in Europe's top divisions
+            fetch_crests({"names": europe_view.rated_crests(root.parent), "clubs": []}, limit=RATED_CRESTS)
+        except Exception as exc:                        # noqa: BLE001 - as above
             print(f"::warning::Europe: crests skipped: {exc!r}")
     return 0
 

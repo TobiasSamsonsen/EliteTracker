@@ -21,8 +21,10 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from elitetracker.model.attack_defence import ADConfig, AttackDefence, conditional_scorelines
+from elitetracker.model.box_share import Gap
 from elitetracker.model.career import SeasonSlice, replay
 from elitetracker.model.elo import EloConfig, era_config
+from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.pricing import elo_odds, match_odds
 from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN, MatchProbabilities, outcome_of
 from elitetracker.model.scores import brier as brier_score, rps as rps_score
@@ -135,11 +137,13 @@ def walk_forward(
     values: dict[int, dict[str, float]] | None = None,
     stakes: dict[str, float] | None = None,
     playoffs: dict[int, list[Match]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
 ) -> Scorecard:
     """Replay every season in order, scoring only from `score_from_season` on.
 
     ``playoffs`` (season -> the play-off matches after it, `pipeline.playoff_played`)
-    move the ratings as in production (elo-v18.0) but are never scored.
+    move the ratings as in production (elo-v18.0) but are never scored; so do
+    the clubs' matches in Europe (``europe``, `pipeline.europe_events`, v10.0).
 
     Both divisions share one rating pool and the offseason regression is applied
     per division, exactly as in production (see `career.replay`).
@@ -168,7 +172,7 @@ def walk_forward(
     card = Scorecard(name=name)
     match_league = {m.match_id: s.league for s in slices for m in s.matches}
     for season, _, _, matches in replay(slices, seeds, config, shots=shots, config_for=config_for, values=values,
-                                        playoffs=playoffs):
+                                        playoffs=playoffs, europe=europe):
         for match, (home_before, away_before) in matches:
             if match.match_id not in match_league:
                 continue  # a play-off match: rated, not scored
@@ -197,6 +201,9 @@ def shipped_cards(
     goals: dict[str, tuple[float, float]] | None = None,
     reds: dict[str, float] | None = None,
     threat: dict[str, tuple[float, float]] | None = None,
+    counts: dict[str, tuple[int, int]] | None = None,
+    box_gaps: dict[str, Gap] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
 ) -> tuple[Scorecard, Scorecard]:
     """Elo alone and the odds the site shows (Elo blended with the
     attack/defence grid), walk-forward on the same matches.
@@ -206,15 +213,18 @@ def shipped_cards(
     the times it happened] over the scored matches (or `scoreline_ids` when
     given): the site's scoreline model (`conditional_scorelines`) against the
     results. `stakes` as in `walk_forward`, in both models; `playoffs` in Elo
-    only, as in production."""
+    only, as in production. `box_gaps` (`pipeline.box_gap_table`) in the shown odds only; `europe` as in `walk_forward`, in both."""
     stakes = stakes or {}
+    box_gaps = box_gaps or {}
     elo = walk_forward(slices, seeds, EloConfig(), score_from_season=score_from_season, name="elo",
-                       shots=shots, league=league, values=values, stakes=stakes, playoffs=playoffs)
+                       shots=shots, league=league, values=values, stakes=stakes, playoffs=playoffs, europe=europe)
     shipped = Scorecard(name="elo + attack/defence")
-    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat)
+    ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat, counts=counts,
+                                   europe=europe)
     for match in sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key):
         if match.match_id in elo.predictions:
-            priced = match_odds(elo.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0))
+            priced = match_odds(elo.predictions[match.match_id][0], ad, match, stakes=stakes.get(match.match_id, 0.0),
+                                box_gap=box_gaps.get(match.match_id))
             shipped.observe(priced.odds, outcome_of(match), match.match_id)
             if goals is not None:
                 goals[match.match_id] = (

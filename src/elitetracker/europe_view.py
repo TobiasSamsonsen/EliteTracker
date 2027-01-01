@@ -23,8 +23,10 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from elitetracker import europe_excitement as fun
+from elitetracker.model.europe_rating import on_the_scale
 from elitetracker.simulation import europe as sim
 from elitetracker.sources import europe_qualifying as quali
+from elitetracker.sources import europe_results
 from elitetracker.sources.europe import EUROPE_PATH, SHORT_NAMES, load_europe, matches_of, standings
 from elitetracker.sources.europe_details import CREST_DIR, crest_key, load_details, match_key
 
@@ -163,6 +165,40 @@ def europe_payload(path: Path = EUROPE_PATH) -> dict[str, Any] | None:
 
 
 # ---------- the competitions --------------------------------------------------------------------------
+
+def rated_crests(data_dir: Path) -> dict[str, list[str]]:
+    """Each rated club from abroad -> [name, its crest's file]: the one held for Europe's matches, or its own by its fotmob id."""
+    held = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name)
+    listed = {name: crest_key(club) for club, (name, _) in load_europe(data_dir / EUROPE_PATH.name).get("names", {}).items()}
+    seen = quali.load_qualifying(data_dir / quali.QUALIFYING_PATH.name)["names"]
+    return {club: [name, seen[club][1] if club in seen else listed.get(name) or crest_key(f"fotmob/{club}")]
+            for club, (name, country, _) in held.get("clubs", {}).items() if country != "NOR"}
+
+
+def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]]) -> dict[str, Any] | None:
+    """Every club in Europe and every league by one rating (``/data/europe-ratings.json``), from `europe_results`' strengths.
+
+    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows): shown as it is, and what places the others.
+    ``clubs``: [name, country, rating, our id or null, crest or null], the best first; ``leagues``: [country, league, rating, clubs,
+    the best one's place in ``clubs``], a league's rating its clubs' mean. A country without a league here has clubs and no league."""
+    held = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name)
+    if not held or not ours:
+        return None
+    crests = {club: key for club, (_, key) in rated_crests(data_dir).items()}
+    names = {club: (name, country) for club, (name, country, _) in held["clubs"].items()} | {club: (name, "NOR") for club, (name, _) in ours.items()}
+    rated = on_the_scale({club: s for club, (_, country, s) in held["clubs"].items() if country != "NOR" or club in ours}, {club: r for club, (_, r) in ours.items()})
+    clubs = []
+    for club, rating in sorted(rated.items(), key=lambda item: (-item[1], names[item[0]][0])):
+        name, country = names[club]
+        crest = crests.get(club) if club not in ours else None
+        clubs.append([name, country, round(rating), club if club in ours else None, f"europe/{crest}" if crest and (CREST_DIR / f"{crest}.webp").exists() else None])
+    leagues = []
+    for country, league in held["countries"].items():
+        at = [i for i, club in enumerate(clubs) if club[1] == country]
+        if league and at:
+            leagues.append([country, league, round(sum(rated[c] for c in rated if names[c][1] == country) / len(at)), len(at), at[0]])
+    return {"asof": held["asof"], "clubs": clubs, "leagues": sorted(leagues, key=lambda row: -row[2])}
+
 
 def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str, Any]:
     """``europe.json`` with each of our clubs' chance of every place (``places``), while its league phase is on."""

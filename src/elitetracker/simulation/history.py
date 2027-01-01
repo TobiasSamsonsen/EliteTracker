@@ -22,9 +22,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
+from typing import Callable, Iterable
 
 from elitetracker.model.attack_defence import AttackDefence
+from elitetracker.model.box_share import Gap
 from elitetracker.model.elo import EloConfig
+from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.model.ratings import build_rating_table
 from elitetracker.normalize.matches import Match
@@ -139,8 +142,11 @@ def build_snapshot(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
+    box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
 ) -> HistorySnapshot:
-    """One history snapshot as of `on`, rewound from `league_matches` and `all_matches`."""
+    """One history snapshot as of `on`, rewound from `league_matches` and `all_matches`. `box_gaps` works out the
+    unplayed fixtures' box share from the rewound list. `europe`: the clubs' matches in Europe, those to `on` counted."""
     elo_config = elo_config or EloConfig()
     config = config or HistoryConfig()
     prior = prior or AttackDefence()
@@ -148,16 +154,17 @@ def build_snapshot(
     rewound_all = as_of_date(all_matches, on)
     rewound_league = as_of_date(league_matches, on)
 
-    ratings = build_rating_table(seeds, rewound_all, config=elo_config, shots=shots)
+    ratings = build_rating_table(seeds, rewound_all, config=elo_config, shots=shots, europe=[event for event in europe if event.day <= on])
     projection = simulate_season(
         rewound_league,
         ratings,
-        ad=prior.copy().replay(rewound_all),
+        ad=prior.copy().replay(rewound_all).through(on),
         config=SimulationConfig(simulations=config.simulations, seed=config.seed),
         elo_config=elo_config,
         tally_conditionals=False,  # a snapshot keeps only the finishing odds
         league=league,
         stakes_lines=stakes_lines,
+        box_gaps=box_gaps(rewound_league) if box_gaps else None,
     )
     return HistorySnapshot(
         date=on,
@@ -179,6 +186,8 @@ def build_history(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
+    box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
+    europe: Iterable[EuropeanEvent] = (),
     cache: dict[SnapshotKey, HistorySnapshot] | None = None,
 ) -> list[HistorySnapshot]:
     """One snapshot per sampled date, oldest first.
@@ -215,6 +224,8 @@ def build_history(
             shots=shots,
             league=league,
             stakes_lines=stakes_lines,
+            box_gaps=box_gaps,
+            europe=europe,
         )
         if cache is not None:
             cache[key] = snap

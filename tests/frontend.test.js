@@ -34,7 +34,7 @@ const {
 globalThis.excitingScoreLookup = excitingScoreLookup;
 globalThis.excitingScoreFor = excitingScoreFor;
 const {
-  matchOdds, scoreGrid, topScorelines, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
+  matchOdds, scoreGrid, topScorelines, boxSharePoints, blendOdds, priceCompare, expandH2h, expectedFinish, timelineReports, trendDegree,
   bandChance, bandWithPlayoff, seasonOutcomes, predictInviteRound, rowIn, parseLocks, lockParam,
 } = sharedMod;
 const { favMatchesPage } = require('../public/app/matches-view.js');
@@ -64,7 +64,7 @@ const {
   scorecardRows, scorecardLastSeason, scorecardHits, calibrationPool, calibrationInterval, calibrationRange,
   versionSkill, versionShort,
 } = require('../public/app/model-accuracy.js');
-const { whatIfRows, whatIfSwing, whatIfShown } = require('../public/app/explore-whatif.js');
+const { whatIfPrice, whatIfRows, whatIfSwing, whatIfShown } = require('../public/app/explore-whatif.js');
 const {
   PLAYOFF_MIN_SHARE, playoffGrid, playoffOf100, playoffCards, playoffWinners, playoffLikely,
   playoffFixtures, playoffNextMatch, playoffLeg2State, playoffBracketWinner, playoffSpotOdds,
@@ -108,6 +108,16 @@ test('odds match model/probabilities.py exactly', () => {
 test('the compare tool prices a match the way model/pricing.py does', () => {
   const odds = blendOdds(MODEL, matchOdds(MODEL, ...GOLDEN.app.ratings), 'A', 'B');
   triple(odds).forEach((p, i) => assert.ok(Math.abs(p - GOLDEN.app.odds[i]) < 1e-12));
+});
+
+test('the compare tool moves the odds by the box share as model/pricing.py does', () => {
+  const b = GOLDEN.app.box_share;
+  const model = { ...MODEL, box_share: b.model };
+  const elo = matchOdds(model, ...GOLDEN.app.ratings);
+  assert.ok(Math.abs(boxSharePoints(model, elo, 'A', 'B') - b.points) < 1e-9);
+  triple(blendOdds(model, elo, 'A', 'B')).forEach((p, i) => assert.ok(Math.abs(p - b.odds[i]) < 1e-12));
+  // A club without a form yet (just promoted): the odds as before.
+  assert.equal(boxSharePoints({ ...MODEL, box_share: { ...b.model, teams: { A: 0.06 } } }, elo, 'A', 'B'), 0);
 });
 
 test('home_win + half the draw reproduces the ELO expectation', () => {
@@ -1612,6 +1622,15 @@ test('a home side priced up by the re-rating gains the same share on the card', 
   assert.ok(shown.home_win > 0.2 && shown.away_win < 0.55);
   assert.ok(Math.abs(shown.home_win + shown.draw + shown.away_win - 1) < 1e-12);
 });
+
+test('the clubs\' recent play moves the what-if\'s matches up to its last day and none after', () => {
+  const report = { model: { ...MODEL, box_share: { ...GOLDEN.app.box_share.model, until: '2026-06-01' } } };
+  const at = (date) => ({ home: 0, away: 1, game: { home_id: 'A', away_id: 'B', home_rating: 1500, away_rating: 1500, date } });
+  const [near, far] = whatIfPrice(report, { games: [at('2026-06-01'), at('2026-06-02')] }, null);
+  const plain = blendOdds(MODEL, far.odds, 'A', 'B');
+  assert.ok(Math.abs(far.win - plain.home_win) < 1e-12 && Math.abs(near.win - plain.home_win) > 1e-4);
+});
+
 /* Which locks a fixture is priced after: those of earlier weeks only. */
 
 test('weeks start on Monday, in order as text', () => {

@@ -45,7 +45,10 @@ function matchOdds(model, homeRating, awayRating) {
   const gap = (homeRating - awayRating) / 400;
   const beta = model.home_advantage_beta || 0;
   const effective_ha = model.home_advantage * (1 + beta * gap);
-  const effectiveGap = homeRating + effective_ha - awayRating;
+  return oddsAtGap(model, homeRating + effective_ha - awayRating);
+}
+
+function oddsAtGap(model, effectiveGap) {
   // The ELO expectation of that gap against an even 1500 baseline. Half the
   // draw mass comes off each side, so home_win + 0.5*draw reproduces it exactly.
   const expected = 1 / (1 + 10 ** (-effectiveGap / 400));
@@ -61,7 +64,24 @@ function matchOdds(model, homeRating, awayRating) {
 /* Scoreline grid ported from model/attack_defence.py: Poisson goals at each
    side's expected rate with the Dixon-Coles low-score correction, 0-8 goals
    each way, renormalised. */
-function scoreGrid(model, homeId, awayId, eloGap, forOdds = false) {
+function scoreGrid(model, homeId, awayId, eloGap, forOdds = false, lift = 0) {
+  let [lam, mu] = goalRates(model, homeId, awayId, eloGap, forOdds);
+  lam *= Math.exp(lift);
+  mu *= Math.exp(-lift);
+  const { rho } = model.attack_defence;
+  const fact = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
+  const pois = (k, rate) => Math.exp(-rate) * rate ** k / fact[k];
+  const tau = (i, j) => (i === 0 && j === 0 ? 1 - lam * mu * rho
+    : i === 0 && j === 1 ? 1 + lam * rho
+    : i === 1 && j === 0 ? 1 + mu * rho
+    : i === 1 && j === 1 ? 1 - rho : 1);
+  const grid = fact.map((_, i) => fact.map((__, j) => pois(i, lam) * pois(j, mu) * Math.max(tau(i, j), 0)));
+  const total = grid.reduce((sum, row) => sum + row.reduce((s, v) => s + v, 0), 0);
+  return grid.map((row) => row.map((v) => v / total));
+}
+
+/* Each side's expected goals (AttackDefence.rates_at). */
+function goalRates(model, homeId, awayId, eloGap, forOdds = false) {
   const ad = model.attack_defence;
   // [attack, defence, finishing, keeping]; reports before elo-v14.0 carry no keeping.
   const [homeAttack, homeDefence, homeFinishing, homeKeeping] = ad.teams[homeId] || [0, 0, 0, 0];
@@ -81,22 +101,29 @@ function scoreGrid(model, homeId, awayId, eloGap, forOdds = false) {
     lam *= shift;
     mu *= shift;
   }
-  const fact = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
-  const pois = (k, rate) => Math.exp(-rate) * rate ** k / fact[k];
-  const tau = (i, j) => (i === 0 && j === 0 ? 1 - lam * mu * ad.rho
-    : i === 0 && j === 1 ? 1 + lam * ad.rho
-    : i === 1 && j === 0 ? 1 + mu * ad.rho
-    : i === 1 && j === 1 ? 1 - ad.rho : 1);
-  const grid = fact.map((_, i) => fact.map((__, j) => pois(i, lam) * pois(j, mu) * Math.max(tau(i, j), 0)));
-  const total = grid.reduce((sum, row) => sum + row.reduce((s, v) => s + v, 0), 0);
-  return grid.map((row) => row.map((v) => v / total));
+  return [lam, mu];
+}
+
+/* Rating points the clubs' share of the play lately moves the odds by, the home side's way: the touches in
+   the box in Eliteserien, the shots in OBOS-ligaen (report.model.box_share, v10.0), ported from model/pricing.py with_box_share. */
+function boxSharePoints(model, odds, homeId, awayId) {
+  const box = model.box_share;
+  const home = box?.teams[homeId];
+  const away = box?.teams[awayId];
+  if (home == null || away == null) return 0;
+  const [lam, mu] = goalRates(model, homeId, awayId, odds.gap / 400, true);
+  const w = model.attack_defence.outcome_blend;
+  const expected = (1 - w) * (lam - mu) + w * odds.gap / box.points_per_goal;
+  return box.points * (home - away - box.usual - box.per_goal * expected);
 }
 
 /* The shipped outcome odds: a geometric blend of the Elo odds and the grid's
-   own win/draw/loss sums, weight on Elo from the report. Ported from
-   model/attack_defence.py blend_outcomes. */
-function blendOdds(model, odds, homeId, awayId) {
-  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400, true);
+   own win/draw/loss sums, weight on Elo from the report, both moved by the clubs'
+   box share first. Ported from model/attack_defence.py blend_outcomes. */
+function blendOdds(model, elo, homeId, awayId) {
+  const points = boxSharePoints(model, elo, homeId, awayId);
+  const odds = points ? oddsAtGap(model, elo.gap + points) : elo;
+  const grid = scoreGrid(model, homeId, awayId, odds.gap / 400, true, points ? points * model.box_share.goals_per_point : 0);
   const own = { home_win: 0, draw: 0, away_win: 0 };
   grid.forEach((row, i) => row.forEach((p, j) => { own[i > j ? 'home_win' : i === j ? 'draw' : 'away_win'] += p; }));
   const gamma = model.attack_defence.blend_gamma || 0;
@@ -1615,7 +1642,7 @@ function lineupRatingClass(r) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
-    surfaceEdge, matchOdds, scoreGrid, blendOdds, topScorelines, priceCompare, expandH2h, findMatch, trendDegree,
+    surfaceEdge, matchOdds, scoreGrid, boxSharePoints, blendOdds, topScorelines, priceCompare, expandH2h, findMatch, trendDegree,
     bandChance, bandWithPlayoff, seasonOutcomes, parseLocks, lockParam, predictInviteRound, rowIn, expectedFinish, timelineReports, lineupRatingClass, europeSplit,
   };
 }

@@ -316,6 +316,22 @@
    "t_vs_previous": -2.34,
    "vs_previous_xg": -0.00154,
    "t_vs_previous_xg": -2.34
+  },
+  {
+   "version": "v10.0",
+   "was": "v10.0",
+   "released": "2027-01-01",
+   "log_loss": 0.9962,
+   "brier": 0.59473,
+   "rps": 0.20642,
+   "log_loss_eliteserien": 0.99105,
+   "log_loss_xg": 0.97633,
+   "log_loss_eliteserien_xg": 0.96498,
+   "log_loss_priced": 0.99105,
+   "vs_previous": -0.00153,
+   "t_vs_previous": -3.19,
+   "vs_previous_xg": -0.00341,
+   "t_vs_previous_xg": -3.27
   }
  ],
  "market_log_loss_priced": 0.98758,

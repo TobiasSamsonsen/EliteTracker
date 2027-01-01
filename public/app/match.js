@@ -28,7 +28,8 @@ function priceMatch(report, match, played) {
   }
   if (homeRating == null || awayRating == null || !model?.attack_defence) return null;
   const elo = matchOdds(model, homeRating + surfaceEdge(model, match.home_id, match.away_id), awayRating);
-  const odds = played ? blendOdds(model, elo, match.home_id, match.away_id)
+  // Without the clubs' recent play, which is today's and not the day's.
+  const odds = played ? blendOdds({ ...model, box_share: null }, elo, match.home_id, match.away_id)
     : { gap: elo.gap, home_win: match.home_win, draw: match.draw, away_win: match.away_win };
   const raw = scoreGrid(model, match.home_id, match.away_id, odds.gap / 400);
   const outcome = (i, j) => (i > j ? 'home_win' : i === j ? 'draw' : 'away_win');

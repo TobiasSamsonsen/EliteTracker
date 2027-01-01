@@ -117,6 +117,9 @@ const translationsNo = {
   'model.lineupValue': '{elo} poeng per fast spiller borte',
   'model.lineupScope': 'Lagoppstillinger i publiserte odds',
   'model.lineupScopeValue': 'Når begge er bekreftet',
+  'model.boxShare': 'Andel ballberøringer i feltet',
+  'model.shotShare': 'Andel av skuddene',
+  'model.boxShareValue': 'siste kamper, halveringstid {n} kamper',
   'model.tiebreak': 'Rekkefølge ved likt i simuleringen',
   'model.tiebreakValue': 'Poeng, målforskjell, scorede mål, så dagens tabell',
   'model.expectedPoints': 'Forventede poeng',
@@ -297,6 +300,8 @@ const translationsNo = {
   'fixture.surfaceTag': 'Underlagsfordel for {team}: +{elo} Elo',
   'fixture.stakesTag': 'Tabellpress for {team}: +{elo} Elo',
   'fixture.lineupTag': 'Lagoppstillingene for {team}: +{elo} Elo',
+  'fixture.boxTag': 'Ballberøringer i feltet for {team}: +{elo} Elo',
+  'fixture.shotTag': 'Skudd i det siste for {team}: +{elo} Elo',
 
   // Matches: results
   'played.empty': 'Ingen spilte kamper ennå.',

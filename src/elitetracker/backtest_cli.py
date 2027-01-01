@@ -31,7 +31,7 @@ from pathlib import Path
 
 from elitetracker.model.backtest import Scorecard, compare, paired, walk_forward
 from elitetracker.model.elo import EloConfig, MODERN_CONFIG, era_config
-from elitetracker.pipeline import load_slices, market_values, red_table, seed_ratings, shot_table, stakes_table, threat_table
+from elitetracker.pipeline import europe_events, load_slices, market_values, red_table, seed_ratings, shot_count_table, shot_table, stakes_table, threat_table
 
 
 def _frange(start: float, stop: float, step: float) -> list[float]:
@@ -57,7 +57,7 @@ def _blend_forward_split(slices, seeds, shots, score_from, split_season, gamma_v
     for gamma in gamma_values:
         ad_config = replace(ADConfig(), blend_gamma=gamma)
         ad = AttackDefence.from_slices(slices, ad_config, shots=shots, values=market_values(), reds=red_table(),
-                                       threat=threat_table())
+                                       threat=threat_table(), counts=shot_count_table(), europe=europe_events())
         card = Scorecard(name=f"g={gamma:.2f}")
         for match in sorted((m for s in slices for m in s.matches if m.played), key=Match.sort_key):
             if match.match_id not in elo_card.predictions:

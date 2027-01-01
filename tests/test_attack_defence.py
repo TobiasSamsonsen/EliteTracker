@@ -418,3 +418,23 @@ def test_man_advantage_is_the_share_of_the_match_left_after_each_red():
     assert man_advantage([[30, 1]]) == pytest.approx(60 / 90)
     assert man_advantage([[30, 0], [75, 1]]) == pytest.approx(-60 / 90 + 15 / 90)
     assert man_advantage([[94, 0]]) == 0.0  # stoppage time counts as the 90th minute
+
+
+def test_shots_join_the_signal_at_what_a_shot_has_been_worth():
+    divisions = {(2023, "A"): "obosligaen", (2023, "B"): "obosligaen"}
+    shots = {str(i): (1.0, 1.0) for i in range(62)}
+    counts = {str(i): (10, 10) for i in range(61)} | {"61": (20, 0)}
+    model = AttackDefence(config=ADConfig(shots_weight=0.5), divisions=divisions, shots=shots, counts=counts)
+    for i in range(61):
+        model.observe(match(str(i), f"2023-04-{1 + i % 28:02d}", "A", "B", 1, 1))
+    # 2 goals to 20 shots: a shot is worth 0.1, so 20 shots read as 2 goals.
+    home, away, _ = model.observed(match("61", "2023-06-01", "A", "B", 1, 1))
+    a = model.config.alpha
+    assert home == pytest.approx((1 - a) * 1 + a * (0.5 * 1.0 + 0.5 * 2.0))
+    assert away == pytest.approx((1 - a) * 1 + a * (0.5 * 1.0))
+    # Too few matches, no xG, or weight 0: shots are not read.
+    early = AttackDefence(config=ADConfig(shots_weight=0.5), divisions=divisions, shots=shots, counts=counts)
+    assert early.observed(match("61", "2023-06-01", "A", "B", 1, 1))[0] == pytest.approx(1.0)
+    assert model.copy()._count_sums == model._count_sums and model.copy()._count_sums is not model._count_sums
+    model.shots = {}
+    assert model.observed(match("61", "2023-06-01", "A", "B", 1, 1))[0] == 1.0

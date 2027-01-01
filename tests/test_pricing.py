@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from elitetracker.model import box_share
 from elitetracker.model.attack_defence import (
     ADConfig, AttackDefence, blend_outcomes, conditional_scorelines, outcome_probabilities, score_grid, scoreline_rates,
     top_scorelines,
@@ -84,6 +85,8 @@ def golden() -> dict:
             "odds": odds(match_odds(elo, ad, match).odds),
             # elo-v19.1: the scorelines' own grid at total_spread 0.8 (the odds unchanged).
             "scoreline_grid": scoreline_case(ad, elo, match),
+            # v10.0: the clubs' box share, form 0.06 at home against -0.03.
+            "box_share": box_share_case(ad, elo, match),
         },
         "page": {
             "config": PAGE_CONFIG,
@@ -99,6 +102,17 @@ def golden() -> dict:
             "stakes": stakes_case(page),
         },
     }
+
+
+TOUCHES = box_share.SIGNALS["eliteserien"]
+
+
+def box_share_case(ad, elo, match):
+    priced = match_odds(elo, ad, match, box_gap=box_share.Gap(0.06 - -0.03, TOUCHES), config=app_state()[0])
+    return {"model": {"points": box_share.POINTS_PER_GOAL * TOUCHES.goals_per_share, "usual": TOUCHES.usual,
+                      "per_goal": TOUCHES.per_goal, "points_per_goal": box_share.POINTS_PER_GOAL,
+                      "goals_per_point": box_share.GOALS_PER_POINT, "teams": {"A": 0.06, "B": -0.03}},
+            "points": priced.box_elo, "odds": [priced.odds.home_win, priced.odds.draw, priced.odds.away_win]}
 
 
 def scoreline_case(ad, elo, match):

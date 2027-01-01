@@ -118,6 +118,9 @@ const translationsEn = {
   'model.lineupValue': '{elo} pts per missing regular',
   'model.lineupScope': 'Lineups on published odds',
   'model.lineupScopeValue': 'Once both are confirmed',
+  'model.boxShare': 'Share of touches in the box',
+  'model.shotShare': 'Share of the shots',
+  'model.boxShareValue': 'recent form, half-life {n} matches',
   'model.tiebreak': 'Tie order in the simulation',
   'model.tiebreakValue': 'Points, goal difference, goals scored, then today’s table',
   'model.expectedPoints': 'Expected points',
@@ -303,6 +306,8 @@ const translationsEn = {
   'fixture.surfaceTag': 'Surface edge for {team}: +{elo} Elo',
   'fixture.stakesTag': 'Table pressure for {team}: +{elo} Elo',
   'fixture.lineupTag': 'Lineups for {team}: +{elo} Elo',
+  'fixture.boxTag': 'Touches in the box for {team}: +{elo} Elo',
+  'fixture.shotTag': 'Recent shots for {team}: +{elo} Elo',
 
   // Matches: results
   'played.empty': 'No played matches yet.',

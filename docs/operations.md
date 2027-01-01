@@ -53,6 +53,9 @@ before pushing.
   refresh is due within five minutes.
   PitchAPI's speed was measured on round 30 of 2026 with temporary `[latency]` log lines, since removed
   (results and match-end stats in the first run after full time; `PROJECT_STATUS.md`, Open items).
+  `data/europe_results.json` and `data/europe_ratings.json` (v10.0): the results of Europe's leagues and
+  UEFA's competitions and the clubs' ratings from them, which the Norwegian clubs' own ratings read. A European match night
+  asks for UEFA's page as soon as the matches should be over; the leagues are asked for in the squads' step, 6 a run.
   `data/raw/nifs_crowds.json` is committed too: the current season's attendance from NIFS.
 - **`deploy.yml`**, on every push to `main` (the refresh's commits too) and
   on pull requests (a preview channel): unpacks the `past-seasons` and

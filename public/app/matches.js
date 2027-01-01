@@ -142,14 +142,14 @@ function stakeDot(entry, count) {
 
 
 /* What moved a fixture's odds beyond the ratings, as short tags: the surface
-   edge and the run-in's table pressure, in Elo points for the side they favour.
+   edge, the run-in's table pressure, the lineups and the clubs' share of the play lately, in Elo points for the side they favour.
    The report leaves a term out when it moved nothing (and older ones lack both). */
 function fixtureModifiers(fixture) {
   const tag = (key, elo) => (elo
     ? t(key, { team: elo > 0 ? fixture.home : fixture.away, elo: num(Math.abs(elo)) })
     : null);
   return [tag('fixture.surfaceTag', fixture.surface_elo), tag('fixture.stakesTag', fixture.stakes_elo),
-    tag('fixture.lineupTag', fixture.lineup_elo)].filter(Boolean);
+    tag('fixture.lineupTag', fixture.lineup_elo), tag('fixture.boxTag', fixture.box_elo), tag('fixture.shotTag', fixture.shot_elo)].filter(Boolean);
 }
 
 const excitingLookupCache = new WeakMap();

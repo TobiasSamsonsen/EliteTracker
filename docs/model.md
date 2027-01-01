@@ -16,12 +16,21 @@ pulls clubs toward their division (`season_regression`, and squad values for
 clubs relegated into OBOS-ligaen). From `BOUNDARY_SEASON` on the modern
 config applies (`era_config`).
 
+A club's matches in UEFA's competitions move its ratings too (v10.0), the Elo
+and the goals model's, by `EUROPE_SHARE` 0.5 of what a league match would, from
+what the match showed beyond the expected. Only the Norwegian club moves; how
+good the opponent is comes from the rating of every club in Europe, below.
+Each match's gap is fixed once it is written (`data/europe_ratings.json`), so a
+replay gives the same ratings again.
+
 ## The goals model
 
 Four ratings per club on the log-goals scale: attack, defence, finishing and
 keeping (`model/attack_defence.py`, `ADConfig`). Learnt online from goals and
 xG, with PitchAPI's expected threat (xT) as 0.3 of the shot signal for
-Eliteserien from 2021 (`xt_weight`, `pipeline.threat_table`, elo-v20.0); the
+Eliteserien from 2021 (`xt_weight`, `pipeline.threat_table`, elo-v20.0) and
+the shots, in goals at the division's recent rate, as 0.5 of it for OBOS-ligaen from
+2023 (`shots_weight`, `pipeline.shot_count_table`, v10.0); the
 offseason pull aims at the division average shifted by squad value.
 Its rates make a Dixon-Coles score grid (0-8 goals a side).
 
@@ -36,8 +45,12 @@ Its rates make a Dixon-Coles score grid (0-8 goals a side).
    match's table) and, once both XIs are confirmed before kick-off, the
    lineups (`model/lineup.py`, v9.0: missing regulars and the rating gap to
    their stand-ins, against the club's usual rotation; through the stakes
-   term, so on the goals too) -- into the three-way Elo odds
-   (`model/probabilities.py`).
+   term, so on the goals too) and the clubs' share of the play lately
+   (`model/box_share.py`, v10.0: the touches in the two boxes in Eliteserien,
+   the shots in OBOS-ligaen, beyond what the expected goal difference implies;
+   on the goals too, for the matches of the next 60 days, so in the season
+   simulation as well) -- into the
+   three-way Elo odds (`model/probabilities.py`).
 2. **Goals side**: the goals model's rates at the gap the Elo odds were priced
    at, with the stakes on the goals too, into the score grid.
 3. **Blend** (`match_odds`): Elo odds and the grid's own, geometrically, at
@@ -72,10 +85,21 @@ season's ratings and the career replay, so it carries into the next season;
 the goals model leaves it out), which reprices the matches after it. `simulation/history.py` re-runs the
 projection as it stood on earlier dates for the history charts.
 
+## One rating for every club in Europe
+
+`model/europe_rating.py`, from results and xG. Two Kalman filters: one follows each of 49 top divisions by itself, each
+club against its league's mean; the other follows, from UEFA's competitions, each league's level and what a club is there beyond its
+form at home. The three together are a club's strength. It has two uses: how good the Norwegian clubs' opponents are (above), and
+the page of every club and league (`/data/europe-ratings.json`, `europe_view.ratings_payload`), where a strength is put on the site's
+own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the site's ratings have it, our clubs at their own rating, this season's as the table has it.
+257 is what fits 7,085 European matches, so 100 points between two clubs mean the same as in Eliteserien, and the best clubs come out
+around 2100; the scale was not moved (PROJECT_STATUS.md, "v10.0"). A country without a league there (Andorra, Gibraltar, Kosovo, Malta,
+San Marino) has its clubs in Europe only.
+
 ## The European league phases
 
 A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the Norwegian ratings do not
-read it, and `MODEL_VERSION` does not count it. A club's strength comes from its league's level in Europe, how far it
+read it, `MODEL_VERSION` does not count it, and it is not the rating above (it reads squad values, and gives chances and odds). A club's strength comes from its league's level in Europe, how far it
 stands over that league (results and expected goals), its own European results and its squad's market value; Norwegian clubs on
 artificial turf get something at home. It is fitted to results and goals, never to odds
 (`experiments/improvements/europe_strengths.py`). The rest of the league phase is played 20,000 times by two Poissons on the
