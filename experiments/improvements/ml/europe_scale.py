@@ -19,7 +19,7 @@ W = {}
 def start():
     history, now = live._read(live.HISTORY_PATH), live._read(live.RESULTS_PATH)
     slices = [(s.season, s.matches) for s in pl.load_slices(ROOT) if s.league == "eliteserien"]
-    results = sorted([*live.results_of(history), *live.results_of(now), *live.norwegian(slices, json.loads(Path("data/xg.json").read_text(encoding="utf-8"))["matches"])], key=lambda r: (r.day, r.home))
+    results = sorted([*live.results_of(history), *live.results_of(now), *live.norwegian(slices, json.loads(Path("data/xg.json").read_text(encoding="utf-8"))["matches"], pl.touches_table(ROOT))], key=lambda r: (r.day, r.home))
     clubs = history["clubs"] | now["clubs"]
     W.update(results=results, country={c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)},
              coef=history["coefficients"], names={c: v[0] for c, v in clubs.items()}, days=[r.day for r in results],

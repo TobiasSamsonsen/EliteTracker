@@ -43,7 +43,7 @@ from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_m
 from elitetracker.normalize.matches import Match, NormalizationError, dump
 from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
-    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
+    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner, touches_table,
 )
 from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
@@ -88,7 +88,7 @@ PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this l
 FOTMOB_ONLY = ("obosligaen",)
 
 
-SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one (`_squads_only`)
+SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one and a half (`_squads_only`)
 RATED_CRESTS = 5                        # crests asked for at a time for clubs new on the rating page
 
 
@@ -578,7 +578,7 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
             print(f"Europe's results: xG of {filled} UEFA match(es)")
         if gained or filled or europe_results.ratings_due(data_dir, now):
             slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
-            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], now=now)
+            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root), now=now)
             print(f"Europe's ratings worked out again, {added} match(es) of ours added")
     except Exception as exc:                            # noqa: BLE001 - the next run asks again
         print(f"::warning::Europe's ratings: skipped: {exc!r}")

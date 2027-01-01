@@ -38,7 +38,7 @@ def use_fotmob(pages, name):
     for key, page in found.items():
         xg = {(r[0], r[1]): r[5] for r in pages.get(key, [])}
         print(key, len(pages.get(key, [])), "->", len(page["rows"]), "with xG", sum((r[0], r[1]) in xg and xg[r[0], r[1]] is not None for r in page["rows"]))
-        pages[key] = [[*r[:5], xg.get((r[0], r[1])), False] for r in page["rows"]]
+        pages[key] = [[*r[:5], xg.get((r[0], r[1])), False, None] for r in page["rows"]]
     return club, {k.split(":")[0]: p["next"] for k, p in found.items() if int(k.split(":")[1]) >= LIVE_FROM}
 
 
@@ -60,7 +60,7 @@ def main(folder: str) -> None:
         where = m["comp"] or m["country"]
         if where == "NOR":
             continue                                          # the site's own matches
-        pages[f"{where}:{m['season']}"].append([m["utc"][:10], m["h"], m["a"], m["hg"], m["ag"], m["xg"] if m["comp"] else xg.get(m["id"]), bool(m["neutral"])])
+        pages[f"{where}:{m['season']}"].append([m["utc"][:10], m["h"], m["a"], m["hg"], m["ag"], m["xg"] if m["comp"] else xg.get(m["id"]), bool(m["neutral"]), None])      # the touches: europe_touches.py
     club, waiting_for = use_fotmob(pages, name)
     country |= {club[c]: n for c, n in country.items() if c in club}
     countries |= JOINED
