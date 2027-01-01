@@ -24,7 +24,7 @@ ML = Path("experiments/improvements/out/ml")
 O = ML / "better"
 COUNTS = ("xt", "box_touches", "shots", "on_target", "big_chances", "inside_box", "passes_forward", "corners")
 SHARES = (0, .1, .2, .3, .5)
-GRID = dict(xg=(.5, .6, .7, .75, .8, .9, 1), r=(1.4, 1.7, 2, 2.4, 2.9), r_xg=(.3, .4, .5, .6, .7, .85))
+GRID = dict(xg=(.5, .6, .7, .75, .8, .9, 1), r=(1.4, 1.7, 2, 2.4, 2.9, 3.5, 4.2), r_xg=(.3, .4, .5, .6, .7, .85))
 RATE, ENOUGH = .5 ** (1 / 120), 20
 HOME = json.loads((ML / "v10/europe_home_2.json").read_text())["home"]
 WORKERS = 12
@@ -128,19 +128,10 @@ def league(n, setting, want_forms=False, noise=None):
     return (a, [m["id"] for m, _, _ in told], forms) if want_forms else a
 
 
-def _job(args):
-    return league(*args)
-
-
-def every(pool, settings, leagues):
-    """Each setting on every league -> one array a setting: gap, variance, season, day, outcome, league."""
-    jobs = [(n, s) for n in leagues for s in settings]
-    got = list(pool.map(_job, jobs, chunksize=1))
-    out = []
-    for i in range(len(settings)):
-        part = [np.column_stack([got[k * len(settings) + i], np.full(len(got[k * len(settings) + i]), k)]) for k in range(len(leagues))]
-        out.append(np.concatenate(part))
-    return out
+def rated(setting):
+    """The 27 leagues under one setting: gap, variance, season, day, outcome, league."""
+    start()
+    return np.concatenate([np.column_stack([a, np.full(len(a), k)]) for k, a in enumerate(league(n, setting) for n in W["with"])])
 
 
 def losses(a, years):
@@ -164,16 +155,20 @@ def line(d, day, draws=4000):
 
 
 # ------------------------------------------------------------ A
-def cost(a):
-    return float(np.nanmean(losses(a, (2022, 2023, 2024))))
+def cost(setting):
+    return float(np.nanmean(losses(rated(setting), (2022, 2023, 2024))))
+
+
+def scored(setting):
+    a = rated(setting)
+    return a, losses(a, range(2022, 2027))
 
 
 def descend(pool, now, grid, best, sweeps=3):
     for sweep in range(sweeps):
         moves = [(k, v) for k, vs in grid.items() for v in vs if v != now.get(k, 0) and sum(now.get(c, 0) for c in COUNTS if c != k) + (v if k in COUNTS else 0) <= 1]
         gains = {}
-        for a, (k, v) in zip(every(pool, [now | {k: v} for k, v in moves], W["with"]), moves):
-            c = cost(a)
+        for c, (k, v) in zip(pool.map(cost, [now | {k: v} for k, v in moves]), moves):
             if c < best - 5e-6 and c < gains.get(k, (9,))[0]:
                 gains[k] = (c, v)
         if not gains:
@@ -181,7 +176,7 @@ def descend(pool, now, grid, best, sweeps=3):
         order = sorted(gains.items(), key=lambda t: t[1][0])
         tries = [now | {k: v for k, (_, v) in order[:n]} for n in range(1, len(order) + 1)]
         tries = [t for t in tries if sum(t.get(c, 0) for c in COUNTS) <= 1]
-        got = [cost(a) for a in every(pool, tries, W["with"])]
+        got = list(pool.map(cost, tries))
         i = int(np.argmin(got))
         best, now = got[i], tries[i]
         print(f"sweep {sweep + 1}: {best:.5f}", {k: v for k, v in now.items() if v}, flush=True)
@@ -198,7 +193,7 @@ def choose(part="all"):
         t0 = time.time()
         now = {k: HOME[k] for k in GRID}
         if "reference" not in got:
-            first = cost(every(pool, [now], W["with"])[0])
+            first = cost(now)
             print(f"v10.0's constants: {first:.5f} ({time.time() - t0:.0f} s)", flush=True)
             ref, best = descend(pool, now, GRID, first, sweeps=4)
             keep(reference=ref, reference_cost=best, v10=now, v10_cost=first)
@@ -206,8 +201,8 @@ def choose(part="all"):
         if "alone" not in got:
             tries = [(c, z) for c in COUNTS for z in SHARES[1:] + (.75, 1)]
             table = defaultdict(dict)
-            for (c, z), a in zip(tries, every(pool, [ref | {c: z} for c, z in tries], W["with"])):
-                table[c][z] = cost(a) - best
+            for (c, z), v in zip(tries, pool.map(cost, [ref | {c: z} for c, z in tries])):
+                table[c][z] = v - best
             keep(alone=table)
             for c, v in table.items():
                 print(f"  {c:14s}", " ".join(f"{z}: {d:+.5f}" for z, d in v.items()), flush=True)
@@ -224,8 +219,8 @@ def leagues():
     alone = {c: got["reference"] | {c: float(min(v, key=v.get))} for c, v in got["alone"].items()}
     names = ["v10", "reference", "candidate", *alone]
     with ProcessPoolExecutor(WORKERS) as pool:
-        arrays = dict(zip(names, every(pool, [got["v10"], got["reference"], got["candidate"], *alone.values()], W["with"])))
-    L = {k: losses(a, range(2022, 2027)) for k, a in arrays.items()}
+        both = dict(zip(names, pool.map(scored, [got["v10"], got["reference"], got["candidate"], *alone.values()])))
+    arrays, L = {k: a for k, (a, _) in both.items()}, {k: v for k, (_, v) in both.items()}
     a = arrays["reference"]
     s, day, where = a[:, 2], a[:, 3].astype(int), a[:, 5].astype(int)
     base = L["reference"]
@@ -278,6 +273,200 @@ def every_plain():
     return f"largest difference {worst:.1e}"
 
 
+# ------------------------------------------------------------ B: the European odds on other ratings
+PARTS = ("dominance", "value", "europe", "turf")
+
+
+def europe_in_goals():
+    """`in_goals` for UEFA's own matches: one rate for them all."""
+    rows = [m | dict(comp=None) for m in W["matches"] if m["comp"] and m["xg"]]
+    return in_goals(rows, W["stats"], {m["id"]: tuple(map(float, m["xg"])) for m in rows})
+
+
+def rounds(name, own_matches=False):
+    """Everything the page's model needs of every European match, on the ratings of setting `name` (`today`: the leagues' old constants)."""
+    import europe_level as lv
+    from elitetracker.normalize.surfaces import is_grass
+    start()
+    got = json.loads((O / "settings.json").read_text())
+    setting = {} if name == "today" else got[name]
+    shares = {k: v for k, v in setting.items() if k in COUNTS and v}
+    change = None if name == "today" else HOME | {k: v for k, v in setting.items() if k not in COUNTS}
+    xg, matches, country = W["xg"], W["matches"], W["country"]
+    if shares:
+        for n in [*W["with"], "NOR"]:
+            g = in_goals(W["by"][n], W["stats"], W["xg"])
+            xg = xg | mixed({i: W["xg"][i] for i in g}, g, shares)
+        if own_matches:
+            g = europe_in_goals()
+            put = mixed({m["id"]: tuple(map(float, m["xg"])) for m in matches if m["comp"] and m["xg"]}, g, shares)
+            matches = [m | dict(xg=put[m["id"]]) if m["comp"] and m["id"] in g else m for m in matches]
+    forms = st.home(matches, change, xg)
+    state = st.run(matches, W["coef"], country, forms)
+    level = st.tempo(matches, country, dict(zip(state["id"], state["m"])), xg=W["xg"])
+    rows = [m for m in matches if m["comp"]]
+    own = lv.of_the_clubs(rows, state, W["values"])
+    sides = np.stack([own[k] / lv.SIGNALS[k] for k in PARTS[:-1]], 2)
+    turf = np.array([not m["neutral"] and country.get(m["h"]) == "NOR" and not is_grass(m["h"], m["utc"][:10]) for m in rows]) / lv.SIGNALS["turf"]
+    return dict(gap=state["m"], var=state["v"], level=np.array([level[m["id"]] for m in rows]), x=np.column_stack([sides[:, 0] - sides[:, 1], turf]), season=np.array([m["season"] for m in rows]),
+                proper=np.array([m["comp"] in lv.MAIN for m in rows]), y=np.array([0 if m["hg"] > m["ag"] else 1 if m["hg"] == m["ag"] else 2 for m in rows]), scored=np.array([m["hg"] + m["ag"] for m in rows], float),
+                day=np.array([np.datetime64(m["utc"][:10]).astype(int) for m in rows]), nor=np.array([(country.get(m["h"]) == "NOR") != (country.get(m["a"]) == "NOR") for m in rows]), id=np.array([m["id"] for m in rows])), forms
+
+
+def page(D, more=None, years=range(2022, 2027)):
+    """The page's odds (`europe_strengths.py`), walked forward: each season by the six before it. `more`: added to the gap."""
+    import europe_strengths as es
+    gap, s, out = D["gap"] + (0 if more is None else more), D["season"], np.full(len(D["y"]), np.nan)
+    for T in years:
+        k, now = (s < T) & (s >= T - 6), s == T
+        w = es.fit(gap, D["var"], D["level"], D["x"], D["proper"], D["y"], D["scored"], k)
+        out[now] = st.loss(es.price(w, *(v[now] for v in (gap, D["var"], D["level"], D["x"], D["proper"]))), D["y"][now])
+    return out
+
+
+def table(label, d, D):
+    s, pr = D["season"], D["proper"]
+    for lab, on in (("all", s >= 2022), ("proper", (s >= 2022) & pr), ("qualifying", (s >= 2022) & ~pr), ("Norwegian clubs", (s >= 2022) & D["nor"])):
+        cells = [f"{line(d[on], D['day'][on])} n {on.sum()}"] + [f"{d[on & g].mean():+.4f} (t {st.tstat(d[on & g]):+.1f})" for g in (s < 2025, s >= 2025)]
+        print(f"{label:44s} {lab:16s}", " | ".join(cells), flush=True)
+
+
+def _page_job(a):
+    D, _ = rounds(*a)
+    return D, page(D), st.loss(st.odds(D["gap"], D["var"], [0.0, 1.4, 0, .04, 1]), D["y"])
+
+
+def europe():
+    jobs = [("today",), ("v10",), ("reference",), ("candidate",), ("candidate", True)]
+    with ProcessPoolExecutor(5) as pool:
+        got = dict(zip(jobs, pool.map(_page_job, jobs)))
+    D, base, _ = got[jobs[0]]
+    print("the page's model today, 2022-2026:", round(float(np.nanmean(base[D["season"] >= 2022])), 4))
+    for j in jobs[1:]:
+        table(" ".join(map(str, j)).replace("True", "+ in UEFA's own matches") + " against today", got[j][1] - base, D)
+    table("candidate against its reference", got[jobs[3]][1] - got[jobs[2]][1], D)
+    np.savez(O / "europe.npz", **{"_".join(map(str, j)): got[j][1] for j in jobs}, **{k: D[k] for k in ("season", "proper", "nor", "day", "id")})
+
+
+# ------------------------------------------------------------ C: recent play
+FRESH = 60                                        # days a club's form holds (`model/box_share.py`)
+
+
+def club_forms(rows, counts, half):
+    """`plain_box.forms`, each club's own number: match -> (home, away) before it, and club -> (days, number after that day's matches)."""
+    import plain_box as pb
+    short, out, after = .5 ** (1 / half), {}, defaultdict(lambda: ([], []))
+    club, home, seen, season = defaultdict(lambda: [0.0] * 4), 0.0, 0.0, None
+    say = lambda t: club[t][0] / (club[t][1] + pb.K) if club[t][1] >= .5 else np.nan
+    i = 0
+    while i < len(rows):
+        j = i
+        while j < len(rows) and rows[j]["utc"][:10] == rows[i]["utc"][:10]:
+            j += 1
+        same, i = rows[i:j], j
+        if same[0]["season"] != season:
+            season = same[0]["season"]
+            for c in club.values():
+                c[:] = [v * pb.SEASON for v in c]
+        for m in same:
+            out[m["id"]] = say(m["h"]), say(m["a"])
+        for m in same:
+            h, a = m["h"], m["a"]
+            if m["id"] in counts:
+                x, y = counts[m["id"]]
+                edge, more = home / seen if seen else 0.0, (x + 2) / (x + y + 4) - .5
+                usual = {t: club[t][2] / (club[t][3] + pb.K) if club[t][3] >= .5 else 0.0 for t in (h, a)}
+                for t, v in ((h, more - edge + usual[a]), (a, -more + edge + usual[h])):
+                    c = club[t]
+                    c[:] = [c[0] * short + v, c[1] * short + 1, c[2] * pb.LONG + v, c[3] * pb.LONG + 1]
+                home, seen = home * pb.MEAN + more, seen * pb.MEAN + 1
+            else:
+                for t in (h, a):
+                    c = club[t]
+                    c[:] = [c[0] * short, c[1] * short, c[2] * pb.LONG, c[3] * pb.LONG]
+                home, seen = home * pb.MEAN, seen * pb.MEAN
+            for t in (h, a):
+                after[t][0].append(m["utc"][:10])
+                after[t][1].append(say(t))
+    return out, dict(after)
+
+
+def recent(name="today", what="all"):
+    """Main numbers of C, then what is printed beside them."""
+    import bisect
+    start()
+    D, forms = rounds(name)
+    got = json.loads((O / "settings.json").read_text())
+    rate = got["v10"] if name == "today" else got[name]
+    base = page(D)
+    rows = [m for m in W["matches"] if m["comp"]]
+    league_rows = {n: [m for m in W["by"][n] if m["comp"] is None and m["season"] >= 2021] for n in [*W["with"], "NOR"]}
+    arrays = {n: league(n, rate, True) for n in W["with"]}
+    for count, half in [(c, h) for h in (3, 2, 5, 8) for c in ("shots", "box_touches")]:
+        j, before, after = COUNTS.index(count), {}, {}
+        for n, rs in league_rows.items():
+            counts = {m["id"]: W["stats"][m["id"]][j] for m in rs if m["id"] in W["stats"] and np.isfinite(W["stats"][m["id"]][j]).all() and W["stats"][m["id"]][j].sum() > 0}
+            b, a = club_forms(rs, counts, half)
+            before |= b
+            after |= a
+        L = []
+        for n, (a, ids, _) in arrays.items():
+            for (g, v, s, day, y), i in zip(a, ids):
+                f = before.get(i)
+                if f and None not in f and np.isfinite(f).all():
+                    m = W["told"][i]
+                    x = W["xg"].get(i)
+                    L.append((day, g, f[0] - f[1], m["hg"] - m["ag"] if not x else .25 * (m["hg"] - m["ag"]) + .75 * (x[0] - x[1]), m["hg"] - m["ag"]))
+        L = np.array(L)
+        add, taught = np.zeros(len(rows)), {}
+        known = np.zeros((len(rows), 2), bool)
+        excess = np.full((len(rows), 2), np.nan)
+        for T in range(2022, 2027):
+            now = D["season"] == T
+            k = L[:, 0] < D["day"][now].min()
+            d, g, x, margin, goals = L[k].T
+            b = np.polyfit(g, x, 1)[0]
+            bend = 1.33 * np.cosh(g / 2)
+            A = np.column_stack([np.ones(len(g)), g, x]) * bend[:, None] ** .5
+            z = (margin - 2 * 1.33 * np.sinh(g / 2)) / bend * bend ** .5
+            q, *_ = np.linalg.lstsq(A, z, rcond=None)
+            e = z - A @ q
+            taught[T] = q[2], q[2] / (np.linalg.inv(A.T @ A)[2, 2] * e.var()) ** .5, len(g), b
+            for i in np.flatnonzero(now):
+                m, day = rows[i], rows[i]["utc"][:10]
+                for side, c in enumerate((m["h"], m["a"])):
+                    if c in after and c in forms:
+                        u, v = bisect.bisect_left(after[c][0], day) - 1, bisect.bisect_left(forms[c][0], day) - 1
+                        if u >= 0 and v >= 0 and D["day"][i] - np.datetime64(after[c][0][u]).astype(int) <= FRESH and np.isfinite(after[c][1][u]):
+                            excess[i, side], known[i, side] = after[c][1][u] - b * forms[c][1][v], True
+            add[now] = .8 * q[2] * (np.nan_to_num(excess[now, 0]) - np.nan_to_num(excess[now, 1]))
+        print(f"{count}, half-life {half}: taught " + ", ".join(f"{T}: {v[0]:+.2f} (t {v[1]:+.1f}, n {v[2]}, b {v[3]:+.3f})" for T, v in taught.items() if T in (2022, 2024, 2026))
+              + f"; known for both sides in {known.all(1)[D['season'] >= 2022].sum()}, one in {(known.sum(1) == 1)[D['season'] >= 2022].sum()}; sd {add[known.any(1)].std():.3f}")
+        for part in ((1, .5, 1.5) if half == 3 else (1,)):
+            d = page(D, part * add) - base
+            star = "*" if (half, part) == (3, 1) else " "
+            if star == "*":
+                table(f"{star} {count}, half-life {half}, {part} of it", d, D)
+            else:
+                s = D["season"]
+                print(f"  {count}, half-life {half}, {part} of it: {d[s >= 2022].mean():+.4f} (t {st.tstat(d[s >= 2022]):+.1f}) | {d[(s >= 2022) & (s < 2025)].mean():+.4f} | {d[s >= 2025].mean():+.4f}", flush=True)
+        if half == 3:
+            np.savez(O / f"recent_{count}_{name}.npz", add=add, known=known, id=D["id"])
+
+
+def same_forms():
+    """`club_forms` against `plain_box.forms` on one league."""
+    import plain_box as pb
+    start()
+    rs = [m for m in W["by"]["ENG"] if m["comp"] is None and m["season"] >= 2021]
+    j = COUNTS.index("box_touches")
+    counts = {m["id"]: W["stats"][m["id"]][j] for m in rs if m["id"] in W["stats"] and np.isfinite(W["stats"][m["id"]][j]).all()}
+    a, _ = club_forms(rs, counts, 8)
+    b = pb.forms([(m["utc"][:10], m["season"], m["id"], m["h"], m["a"]) for m in rs], counts)
+    d = np.array([(x[0] - x[1], b[i]) for i, x in a.items()])
+    print("recent play here and in plain_box.py: largest difference", np.nanmax(abs(d[:, 0] - d[:, 1])), "on", np.isfinite(d).all(1).sum())
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"build": build, "check": check, "choose": choose, "leagues": leagues}[a[0]](*a[1:])
+    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms}[a[0]](*a[1:])

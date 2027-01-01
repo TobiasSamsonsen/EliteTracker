@@ -27,7 +27,7 @@ Also with the same shares in the European matches' own xG, where they have the s
 ## C. Recent play on the European odds
 
 Box share's formula (`plain_box.forms`), half-life 3, on shots and on touches in the box, from league matches alone. A club's number is taken against what its own rating in its league usually goes with (f - b * rating), so that a side which always has the ball in a weak league gets nothing for it. The coefficient is
-taught by the 27 leagues' matches from 2021 to before each season, never by a European match, and counts 0.8 (`beta`, what a lead at home is worth in Europe). A club without the count is as usual: 0.
+taught by the 27 leagues' matches from 2021 to before each season, never by a European match, and counts 0.8 (`beta`, what a lead at home is worth in Europe). A club without the count is as usual: 0. So is one whose last league match is more than 60 days back, as in v10.0 (written before any score of C).
 
 - **Main numbers:** shots and touches in the box, each whole, on the page's model, European matches 2022-2026. Two tries: the stricter bar is t -2.24.
 - **Goes to the owner** if below 0 over all and in both halves. Half and one and a half, half-lives of 2, 5 and 8, and line-ups and first legs in the model, are printed and not chosen from.
