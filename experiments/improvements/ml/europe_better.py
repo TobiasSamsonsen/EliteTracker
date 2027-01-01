@@ -564,7 +564,67 @@ def results():
             s, v = d[r][0][:, 2], d[r][1] - d[ref][1]
             print(f"{lab}, {r} against {ref}: " + "; ".join(f"{t} n {(k & ~np.isnan(v)).sum()} {np.nanmean(v[k]):+.5f} (t {st.tstat(v[k & ~np.isnan(v)]):+.1f})" for t, k in (("2022-2024", (s >= 2022) & (s < 2025)), ("2025-2026", s >= 2025))))
 
+    keep = of(2)
+    (O / "settings.json").write_text(json.dumps(got | {"final": keep}, indent=1))
+
+
+def _parts_job(a):
+    """One way of making the odds: which parts, and tempo or not -> log loss and the squared error of the goals, season by season on the six before."""
+    import europe_strengths as es
+    parts, tempo, years = a
+    with (O / "final.pkl").open("rb") as f:
+        D = pickle.load(f)
+    x, level, s = D["x"] * np.array([p in parts for p in PARTS]), D["level"] if tempo else D["level"] * 0, D["season"]
+    out = np.full((2, len(s)), np.nan)
+    for T in years:
+        k, now = (s < T) & (s >= T - 6), s == T
+        w = es.fit(D["gap"], D["var"], level, x, D["proper"], D["y"], D["scored"], k)
+        out[0, now] = st.loss(es.price(w, *(v[now] for v in (D["gap"], D["var"], level, x, D["proper"]))), D["y"][now])
+        out[1, now] = (es.total(w, D["gap"][now], D["var"][now], level[now], x[now]) - D["scored"][now]) ** 2
+    return out
+
+
+def parts(*out_together):
+    """R2: the odds without each part. With names: those left out together."""
+    if not (O / "final.pkl").exists():
+        D, _ = rounds("final", True)
+        pickle.dump(D, (O / "final.pkl").open("wb"))
+    every_, years = (*PARTS, "tempo"), range(2022, 2027)
+    ways = {"everything": ()} | ({" and ".join(out_together): out_together} if out_together else {k: (k,) for k in every_})
+    jobs = [(w, T) for w in ways for T in years]
+    with ProcessPoolExecutor(WORKERS) as pool:
+        got = list(pool.map(_parts_job, [(tuple(p for p in PARTS if p not in ways[w]), "tempo" not in ways[w], (T,)) for w, T in jobs]))
+    whole = {w: np.nansum([g for (v, _), g in zip(jobs, got) if v == w], 0) for w in ways}
+    D = pickle.load((O / "final.pkl").open("rb"))
+    print("everything:", round(float(whole["everything"][0][D["season"] >= 2022].mean()), 4))
+    for w in list(ways)[1:]:
+        table(f"without {w}", whole[w][0] - whole["everything"][0], D)
+        d = (whole[w][1] - whole["everything"][1])[D["season"] >= 2022]
+        print(f"{'':44s} the goals' squared error {d.mean():+.4f} (t {st.tstat(d):+.1f})")
+
+
+def same_as_live():
+    """The site's own code (`model/europe_rating.py`) on the same matches, against this file's: the gaps of every league match and European one."""
+    from elitetracker.model import europe_rating as rating
+    start()
+    j, xg = COUNTS.index("box_touches"), W["xg"]
+    def row(m):
+        x = m["xg"] if m["comp"] else xg.get(m["id"])
+        v = W["stats"].get(m["id"])
+        on = v is not None and np.isfinite(v[j]).all() and (m["comp"] or m["country"] in [*W["with"], "NOR"])
+        return rating.Result(m["utc"][:10], m["h"], m["a"], m["hg"], m["ag"], m["season"], m["country"], m["comp"], tuple(map(float, x)) if x else None, bool(m["neutral"]), tuple(map(float, v[j])) if on else None)
+    rows = [row(m) for m in W["matches"]]
+    t0 = time.time()
+    forms = rating.league_forms(rows)
+    found = rating.europe(rows, W["country"], forms, W["coef"][min(W["coef"])])
+    t1 = time.time()
+    with (O / "final.pkl").open("rb") as f:
+        D = pickle.load(f)
+    mine = np.array([(m.gap, m.doubt) for m in found.meetings])
+    print(f"{len(mine)} European matches, {t1 - t0:.1f} s: largest difference in the gap {np.abs(mine[:, 0] - D['gap']).max():.1e}, in its variance {np.abs(mine[:, 1] - D['var']).max():.1e}")
+    pickle.dump(dict(rows=rows, found=found, ids=[m["id"] for m in W["matches"] if m["comp"]]), (O / "live.pkl").open("wb"))
+
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms, "rest": rest, "live": live, "results": results}[a[0]](*a[1:])
+    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms, "rest": rest, "live": live, "results": results, "parts": parts, "live_code": same_as_live}[a[0]](*a[1:])

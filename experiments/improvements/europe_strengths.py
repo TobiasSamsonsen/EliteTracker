@@ -51,7 +51,7 @@ def fit(gap, var, level, x, proper, y, scored, k):
         w = whole(st.newton(lambda part: st.loss(price(whole(part), gap, var, level, x, proper), y), w[rest], 1 / (2 * SPREAD[rest] ** 2 * len(y))))
         for _ in range(20):
             mu = total(w, gap, var, level, x)
-            w[amount] += np.linalg.solve(z.T @ (z * mu[:, None]), z.T @ (scored - mu))
+            w[amount] += np.linalg.lstsq(z.T @ (z * mu[:, None]), z.T @ (scored - mu), rcond=None)[0]      # no tempo: a column of zeros
     return w
 
 
