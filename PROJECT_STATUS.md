@@ -6721,6 +6721,46 @@ corrections made from its xG give nothing there (`obos_xg.py`, afterwards).
 **Limits.** The league baseline is simpler than v9.1, so part of what the statistics give there is in v9.1 already. 2026 gives the most of every gain (-0.0043 of the ridge's), a half season in most leagues. The final UEFA
 seasons had been looked at in earlier rounds.
 
+## Better ratings of Europe's leagues, and do they give better European odds? (2027-01-01) - research, nothing published
+
+**Question.** The owner, on the findings from abroad that are in no model: "Check it. Do we not get more accurate ratings of the European leagues that we do not publish gets more accurate odds?" Protocol, committed before the scores: `experiments/improvements/ml/europe_better.md`; code
+`europe_better.py`. No odds are read. 2025-2026 had been scored before for other forms of the same statistics.
+
+**1. Better ratings of the leagues: yes, with touches in the box.** In the filter that rates every club (v10.0), parts of a match's xG are replaced by other counts, in goals at the league's rate. Shares chosen on 27 leagues 2022-2024 (21,281 matches), scored once on 2025-2026 (10,868), against the same
+filter with how much xG counts and how noisy a result is chosen again on the same seasons:
+
+| log loss of the next league match | chosen share | 2022-2024 | 2025-2026 | leagues better |
+|---|---|---|---|---|
+| **the choice: touches in the box for half of the xG, results trusted more** | .5 | -0.0007 (t -2.5) | **-0.0018 [-0.0027, -0.0009] (t -3.8)** | 17 of 27 |
+| touches in the box alone | .5 | -0.0005 (t -1.7) | -0.0015 (t -3.2) | 19 |
+| shots inside the box | .3 | -0.0003 (t -1.8) | -0.0008 (t -3.3) | 19 |
+| xT | .2 | -0.0001 (t -0.6) | -0.0006 (t -3.1) | 20 |
+| passes in the other half / shots / corners / on target / big chances | .1 / .2 / .1 / .1 / .1 | -0.0001 to +0.0001 | -0.0006 / -0.0005 / -0.0004 / -0.0003 / +0.0000 | 13 to 19 |
+
+Nothing was worth adding beside the touches. xT helps less here than on top of odds (-0.0011), and is on file for about half of the matches with xG before 2024. The noise a result has beside its xG (0.3) stands at the end of its grid.
+
+**2. Better European odds from them: no.** The page's whole model (`europe_strengths.py`, walked forward) on the European matches 2022/23 to 2026/27:
+
+| | all (4,278) | 2022-2024 | 2025-2026 | proper | qualifying |
+|---|---|---|---|---|---|
+| **with the touches, against the same ratings without** | **+0.0003 [-0.0002, +0.0009] (t +1.1)** | +0.0004 | +0.0003 | +0.0004 | +0.0003 |
+| ... both clubs from the 27 leagues (2,158) | +0.0010 (t +2.0) | +0.0010 | +0.0010 | | |
+| **v10.0's league ratings in place of the ones the page's odds use** | **-0.0013 [-0.0034, +0.0009] (t -1.2)** | -0.0004 | -0.0027 (t -1.6) | -0.0016 | -0.0010 |
+| v10.0's with the touches, in UEFA's own matches too, against the page | -0.0013 (t -1.2) | -0.0006 | -0.0025 (t -1.5) | -0.0018 | -0.0009 |
+
+- **What the touches know does not travel.** The interval leaves no room for a gain of the size they have at home, and it is not that clubs lack the count: where both have it, it is no better. Why is not settled.
+- **The page's odds still stand on the leagues' old constants.** v10.0's are a little better in both halves, which the rule written before asked for, but the gain is from two seasons (2022 -0.0028, 2026 -0.0060; 2023-2025 +0.0014, 0.0000, -0.0001) and not certain.
+
+**3. Recent play on the European odds: no.** The term v10.0 has in Norway (half-life 3), a club's number taken against what its rating at home goes with: shots +0.0002 (t +0.3; 2022-2024 +0.0003, 2025-2026 0.0000), touches in the box +0.0013 (t +1.8; +0.0022, -0.0001). Competitions proper -0.0011 (t -1.2) and +0.0006,
+qualifying +0.0016 (t +2.4) and +0.0020 (t +2.3). Half of it -0.0001 and +0.0003; half-lives of 2, 5 and 8 +0.0001, +0.0004, +0.0007 for shots and +0.0009, +0.0014, +0.0018 for touches. In the leagues that taught it, the same term is worth t +14 and +17.
+
+**4. From what the site keeps up to date by itself (thought of afterwards).** The page's strengths are a file made by hand (open item). On v10.0's live ratings with every part -0.0013 as above; without squad values +0.0014 (t +0.9; 2022-2024 +0.0036, t +1.8), the ratings alone +0.0019 (t +1.1). So the squad values,
+which change twice a year, should stay.
+
+**Checks.** With every share at 0 the filter is v10.0's to the last bit. Noise from 2025's first day on changed 0 of 10,060 gaps and 0 of 3,708 numbers of recent play up to it. Touches dealt to other matches of the league and season: +0.0081. The home side's next result hidden in them: -0.0023, so a leak shows.
+
+**Verdict.** Touches in the box make the ratings of every club better and the European odds no better. Fotmob lists them by club for a season (`touches_in_opp_box_team`), so they can be had as the xG is, by what has been added since the last visit: one request more a league. Nothing is changed yet; the owner decides.
+
 ## Should UEFA's competitions move a club's rating? (2026-12-31) - research, nothing published
 
 **Question.** The owner: "Also check if we should use Uefa leagues for rating changes". Today a league rating moves on league matches alone; European results are read only by the European odds (-0.0097 there, t -4.7). Never tested before: do they say anything about the club's next *league* matches?

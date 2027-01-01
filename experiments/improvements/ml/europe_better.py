@@ -391,8 +391,8 @@ def club_forms(rows, counts, half):
     return out, dict(after)
 
 
-def recent(name="today", what="all"):
-    """Main numbers of C, then what is printed beside them."""
+def recent(half=None, name="today"):
+    """Main numbers of C, then what is printed beside them; `half`: one half-life alone, so that they can run side by side."""
     import bisect
     start()
     D, forms = rounds(name)
@@ -402,7 +402,7 @@ def recent(name="today", what="all"):
     rows = [m for m in W["matches"] if m["comp"]]
     league_rows = {n: [m for m in W["by"][n] if m["comp"] is None and m["season"] >= 2021] for n in [*W["with"], "NOR"]}
     arrays = {n: league(n, rate, True) for n in W["with"]}
-    for count, half in [(c, h) for h in (3, 2, 5, 8) for c in ("shots", "box_touches")]:
+    for count, half in [(c, h) for h in (3, 2, 5, 8) for c in ("shots", "box_touches") if half in (None, str(h))]:
         j, before, after = COUNTS.index(count), {}, {}
         for n, rs in league_rows.items():
             counts = {m["id"]: W["stats"][m["id"]][j] for m in rs if m["id"] in W["stats"] and np.isfinite(W["stats"][m["id"]][j]).all() and W["stats"][m["id"]][j].sum() > 0}
@@ -467,6 +467,81 @@ def same_forms():
     print("recent play here and in plain_box.py: largest difference", np.nanmax(abs(d[:, 0] - d[:, 1])), "on", np.isfinite(d).all(1).sum())
 
 
+# ------------------------------------------------------------ the rest of the checks, and why
+def _dealt(how):
+    def change(rows, xg, stats):
+        rng, out = np.random.default_rng(7), dict(stats)
+        mine = [m for m in rows if m["comp"] is None and m["id"] in stats]
+        if how == "made up":                                      # another match's numbers, same league and season
+            for T in {m["season"] for m in mine}:
+                ids = [m["id"] for m in mine if m["season"] == T]
+                out |= dict(zip(ids, [stats[i] for i in rng.permutation(ids)]))
+        else:                                                     # the home side's next result hidden in this match's touches
+            ahead = {}
+            for m in reversed([m for m in rows if m["comp"] is None]):
+                if m["id"] in stats and m["h"] in ahead:
+                    v = stats[m["id"]].copy()
+                    v[COUNTS.index("box_touches")] = 25 + 6 * ahead[m["h"]], 25 - 6 * ahead[m["h"]]
+                    out[m["id"]] = np.maximum(v, 0)
+                ahead[m["h"]], ahead[m["a"]] = m["hg"] - m["ag"], m["ag"] - m["hg"]
+        return rows, xg, out
+    return change
+
+
+def _dealt_job(how):
+    start()
+    got = json.loads((O / "settings.json").read_text())
+    a = np.concatenate([league(n, got["candidate"], noise=_dealt(how) if how else None) for n in W["with"]])
+    return losses(a, range(2022, 2027)), a[:, 2]
+
+
+def rest():
+    with ProcessPoolExecutor(3) as pool:
+        (true, s), (made, _), (leak, _) = pool.map(_dealt_job, (None, "made up", "leak"))
+    for lab, v in (("touches dealt to other matches", made), ("the next result hidden in them", leak)):
+        print(f"{lab}: {np.nanmean((v - true)[s >= 2022]):+.5f} against the true ones, {np.nanmean((v - true)[s >= 2025]):+.5f} on 2025-2026")
+    start()
+    moved = after = n = 0
+    for c in ("ENG", "SWE", "POL"):                               # recent play: noise from 2025's first day on
+        rows = [m for m in W["by"][c] if m["comp"] is None and m["season"] >= 2021]
+        first = min(m["utc"][:10] for m in rows if m["season"] == 2025)
+        _, _, odd = _noise(first)(rows, {}, W["stats"])
+        j = COUNTS.index("shots")
+        pick = lambda q: {m["id"]: q[m["id"]][j] for m in rows if m["id"] in q and np.isfinite(q[m["id"]][j]).all()}
+        a, b = club_forms(rows, pick(W["stats"]), 3)[0], club_forms(rows, pick(odd), 3)[0]
+        for m in rows:
+            same = np.array_equal(a[m["id"]], b[m["id"]], equal_nan=True)
+            if m["utc"][:10] <= first:
+                moved, n = moved + (not same), n + 1
+            else:
+                after += not same
+    print(f"recent play, noise from 2025's first day on: {moved} of {n} changed up to it, {after} after it")
+    z, rows = np.load(O / "europe.npz"), {m["id"]: m for m in W["matches"] if m["comp"]}
+    both = np.array([all(W["country"].get(rows[i][t]) in W["with"] for t in "ha") for i in z["id"].tolist()])
+    D = {k: z[k] for k in ("season", "proper", "nor", "day")}
+    table("candidate against reference, both clubs with counts", np.where(both, z["candidate"] - z["reference"], np.nan)[both], {k: v[both] for k, v in D.items()})
+    for T in range(2022, 2027):
+        on = D["season"] == T
+        print(T, on.sum(), f"v10 against today {(z['v10'] - z['today'])[on].mean():+.4f}", f"candidate against today {(z['candidate'] - z['today'])[on].mean():+.4f}")
+
+
+def _live_job(a):
+    name, parts = a
+    D, _ = rounds(name)
+    D["x"] = D["x"] * np.array([p in parts for p in PARTS])
+    return D, page(D)
+
+
+def live():
+    """Thought of after B's scores: the page's odds from what the site keeps up to date by itself (v10.0's ratings; no squad values, which are a file made by hand)."""
+    jobs = [("today", PARTS), ("v10", PARTS), ("v10", ("dominance", "europe", "turf")), ("v10", ())]
+    with ProcessPoolExecutor(4) as pool:
+        got = list(pool.map(_live_job, jobs))
+    D, base = got[0]
+    for (name, parts), (_, v) in zip(jobs[1:], got[1:]):
+        table(f"{name}, {'every part' if parts == PARTS else 'no squad value' if parts else 'the ratings alone'}, against today", v - base, D)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms}[a[0]](*a[1:])
+    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms, "rest": rest, "live": live}[a[0]](*a[1:])

@@ -59,3 +59,5 @@ A general model taught abroad by seasons with xG, then tuned to Norway (`tuned.m
 The most promising signals as plain terms, no machine learning (`plain.md`; results in `PROJECT_STATUS.md`, "The most promising signals as plain terms"). `plain_terms.py build`, M, after `recheck.py base`; then P: `plain.py identity`, `terms`, `weights [both]`, `fit`, `fair` and `fair_score`, `nested` and `nested_score`, `luck`. `plain_box.py`, P: box share from the site's own file.
 
 European matches as rating changes (`europe_rating.md`; results in `PROJECT_STATUS.md`, "Should UEFA's competitions move a club's rating?"). `europe_rating.py`, P: `surprises FOLDER`, `check`, `norway v9.1|leak-free`, `filter FOLDER SHARE`, `abroad`, `filter FOLDER .5 - DEAL`, `why`.
+
+The statistics inside the ratings of Europe's leagues, and what they and recent play give the European odds (`europe_better.md`; results in `PROJECT_STATUS.md`, "Better ratings of Europe's leagues"). `europe_better.py`, P: `build FOLDER`, `check`, `choose`, `leagues`, `europe`, `recent`, `rest`, `live`; about a minute each. `build` needs `general/all2.npz`, `europe/stats.npz` and `v10/europe_home_2.json`.

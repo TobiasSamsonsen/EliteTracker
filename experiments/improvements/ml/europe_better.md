@@ -35,3 +35,9 @@ taught by the 27 leagues' matches from 2021 to before each season, never by a Eu
 ## Checks
 
 With every share at 0 the filter is v10.0's to the last bit. Noise in every result and count from 2025's first day on changes no rating and no term up to that day; a match's own count put in before it must change them. Made-up counts (dealt to other matches of the league and season) must not gain.
+
+## Results
+
+In `PROJECT_STATUS.md`, "Better ratings of Europe's leagues". In short: A yes, touches in the box for half of the xG, -0.0018 (t -3.8) on 2025-2026; B the touches give the European odds nothing (+0.0003), v10.0's league ratings in place of the old ones -0.0013 (t -1.2), below 0 in both halves; C no (+0.0002 and +0.0013).
+
+Changed on the way: `r`'s grid went to 2.9 and the reference stood at its end, so 3.5 and 4.2 were added before the candidate was searched for. `live` (section 4 of the log) was thought of after B's scores.
