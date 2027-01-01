@@ -67,8 +67,8 @@ reads the working copy's data.
 - **Sofascore**: OBOS-ligaen xG, which fotmob lacks (`sources/sofascore.py`).
   Run by hand (`research xg-obos`): every request from a GitHub Actions runner
   answers 403 (`sources/sofascore.py`).
-- **Transfermarkt**: squad values for the goals model's offseason pull
-  (`sources/transfermarkt.py`).
+- **Transfermarkt**: squad values for the goals model's offseason pull, and the Norwegian clubs' in the European odds
+  (`sources/transfermarkt.py`). Its robots.txt bars AI agents by name (read 2027-01-01), so a person runs the command, not an agent.
 - **football-data.co.uk**: Eliteserien closing odds, for the benchmark
   (`model/benchmark.py`).
 - **UEFA**: Norway's association rank (`sources/uefa.py`).

@@ -81,3 +81,14 @@ Fresh prices are worth having if they are better on the proper matches from Janu
 **R4c. Is it fair to renew some clubs only?** The mean change in the measure from July to January over the clubs of the league phases, and over clubs from leagues that run by the calendar year. If fresh prices drift, a renewed club gains on the others for no reason, and the drift is taken off.
 
 **Used from 1 January 2027 on, never for a match before**: for the Norwegian clubs in the league phases, if R4b holds. A club without a price gets one; a club with June's gets the new one if R4a says fresh is better.
+
+### Results of R4 (2027-01-01)
+
+**R4a.** July's prices with the weights taught on fresh ones (as the site has it this season), against fresh: all +0.0001 (t +0.4, 6,333), proper -0.0003 (t -0.5, 3,255), proper from January on +0.0004 (t +0.4, 999; 2018-2024 +0.0006, 2025 -0.0002), Norwegian clubs +0.0081 (t +1.2, 120). Better fresh by the rule, but by no more than noise. No prices at
+all: +0.0011 (t +1.1) and, from January on, +0.0028 (t +1.0).
+
+**R4b.** 580 squads, 2017-2025: median 2.961, spread 0.040 (under 150 million euros 2.973 and 0.046). Holds; 2.97 is used.
+
+**R4c.** From July to a club's first match after New Year +0.087 (465 clubs, spread 0.161), above 0 in every season. Taken off.
+
+**Used:** Viking, Bodø/Glimt, Brann and Lillestrøm.

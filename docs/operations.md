@@ -242,6 +242,9 @@ PYTHONPATH=src python experiments/improvements/ml/europe_qualifying.py export . 
 python experiments/improvements/ml/europe_qualifying.py write                           # data/europe_trees.json, with the environment that has xgboost
 ```
 
+The open dataset has too few players of Norway's clubs, and its prices can be months old. So `europe_strengths.py . write` gives the Norwegian clubs in the league phases the totals in `data/market_values.json` for SEASON, from the day `RENEWED` says (the day after they were read; `None`: not).
+It ends by naming the league phases' clubs that have no price: those are judged by their results alone.
+
 `europe_strengths.py .` and `europe_qualifying.py score` walk every season forward first, which says whether the new weights and trees are as good as the old. A match that has begun keeps its odds
 through all of it; to make a season's again from the start, delete `data/europe_strength.json` before the next refresh.
 

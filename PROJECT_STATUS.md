@@ -6451,8 +6451,13 @@ them out whenever a result comes in (`europe_results.update_strengths`), and eac
   them worse by 0.0003 (t +0.9) and is gone: a club's own results there are in the rating.
 - **A lead from the first leg (tried after the protocol):** the side ahead gets 0.088 less of the gap per goal, three at most, in the second leg. -0.0009 (t -2.3) on all 7,085; second legs in the qualifying -0.0010 and
   -0.0068 (2018-2024, 2025-2026), in the knockouts -0.0040 and -0.0161. Every sign the same. The season's simulation plays its second legs with it too.
-- **A squad without a price** (46 % of the sides; Viking this season) counts as what its results say. Its last known price instead, up to 400 days old: 0.0000 on 2018-2024, +0.0011 (t +2.0) on 2025-2026. No.
+- **A squad without a price** (46 % of the sides) counts as what its results say. Its last known price instead, up to 400 days old: 0.0000 on 2018-2024, +0.0011 (t +2.0) on 2025-2026. No.
   Norwegian clubs alone -0.0038 (t -1.4, 335 matches), which is too few to go by.
+- **The Norwegian clubs' prices are December's, for matches from 1 January 2027 on** (the owner: "viking market values were updated a few weeks ago"). The open dataset stops in June 2026 and has 7 of the 26 players in Viking's squads, and nothing for Lillestrøm, so both counted as unpriced although
+  `data/market_values.json` had them (Viking 69.8 million euros on 31 December). A total is 2.97 above the model's measure in logs (580 squads, spread 0.04), less 0.087, what prices rise from July to January and the other clubs have not been given. Viking - PSV 55 -> 51 % home: the squad is worth
+  less than what is usual for a club with those results. Bodø/Glimt - Atlético 43 -> 44 %.
+- **What prices that stand still since July cost** (`ml/europe_prices.py`, 2018-2025): +0.0001 (t +0.4) over all 6,333; the proper matches from January on +0.0004 (t +0.4, 999), Norwegian clubs +0.0081 (t +1.2, 120). No price at all: +0.0011 (t +1.1), +0.0028 (t +1.0). Little, so the other clubs' June prices can stand.
+  32 of the 108 clubs in the league phases still have none (Slavia Prague, Salzburg, Ferencváros, Sunderland, ...).
 
 **3. The qualifying has odds.** 35 % of XGBoost's trees on what the site knows days ahead, taught on every European match of the seasons before:
 

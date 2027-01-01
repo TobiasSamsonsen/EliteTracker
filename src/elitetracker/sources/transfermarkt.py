@@ -6,7 +6,7 @@ with `python -m elitetracker.research market-values --season YYYY`, never by
 `refresh` or CI. Politely: one request at a time, 4-8 s of jittered wait
 between them, a browser fingerprint, and a stop at the first 403 or 429 --
 the scraping rules in docs/data.md. robots.txt allows the competition
-pages.
+pages, but bars AI agents by name: a person runs this, not an agent.
 
 Season S is stored from the page Transfermarkt files under saison_id S - 1,
 the convention the file was built with (checked 2026-10-16: the stored 2026
