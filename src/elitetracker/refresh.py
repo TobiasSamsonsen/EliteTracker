@@ -48,7 +48,7 @@ from elitetracker.pipeline import (
 from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
-    SQUADS_PATH, fetch_match_payload, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
+    SQUADS_PATH, XG_PATH, fetch_match_payload, load_xg, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,

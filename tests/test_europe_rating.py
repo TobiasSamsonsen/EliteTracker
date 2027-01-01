@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from elitetracker import europe_view, pipeline
+from elitetracker import europe_view, pipeline, refresh
 from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
 from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay
 from elitetracker.model.elo import era_config
 from elitetracker.model.initial_ratings import TeamRating
-from elitetracker.normalize.matches import Match
+from elitetracker.normalize.matches import Match, dump
 from elitetracker.sources import europe_results as live
 from elitetracker.sources.europe_details import match_key
 from elitetracker.sources.fotmob import FetchError
@@ -449,6 +449,20 @@ def test_goals_a_match_follow_the_clubs_and_what_is_said_comes_before_the_day():
     said, now = europe_odds.paces(rows, {})
     more, _ = europe_odds.paces([*rows[:-2], R("2026-02-01", "1", "3", 9, 9, 2026, None, "cl"), rows[-1]], {})
     assert said == more and now("1", "cl") > now("3", "cl")                       # a match's own goals are not in what is said of it
+
+
+def test_the_refresh_works_the_ratings_and_the_strengths_out(data_dir, capsys, monkeypatch):
+    """The whole step as a run takes it, whose errors are only said: none is."""
+    folder, slices = data_dir
+    root = folder / "normalized"
+    root.mkdir()
+    dump(slices[0][1], root / "eliteserien_2024_matches.json")
+    (folder / "xg.json").write_text(json.dumps({"matches": {}}), encoding="utf-8")
+    due = lambda *a: not (folder / "europe_ratings.json").exists()
+    monkeypatch.setattr(live, "ratings_due", due)
+    refresh.refresh_ratings(root, NOW, fotmob=False)
+    said = capsys.readouterr().out
+    assert "::warning::" not in said and "17 match(es) of ours added" in said and (folder / "europe_ratings.json").exists()
 
 
 def test_the_qualifyings_matches_have_odds_from_the_draw_and_keep_them(data_dir):
