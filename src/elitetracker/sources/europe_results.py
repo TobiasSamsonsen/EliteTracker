@@ -6,10 +6,15 @@
 Both: ``{"countries": {code: [league, fotmob id, "autumn" | "spring"]}, "clubs": {id: [name, country]}, "pages": {"ENG:2026": {"from": day,
 "rows": [[days after it, home, away, home goals, away goals, xG or null, neutral]]}}}``, a page's name its country, or UEFA's
 competition, and the year the season begins in; a row's last parts are left out when there is nothing in them. The live one also has
-``asked`` (country or competition -> when) and ``next`` (-> its first kick-off without a result). Ids are fotmob's, the Norwegian clubs' ours.
+``asked`` (country or competition -> when), ``next`` (-> its first kick-off without a result) and ``xg`` (below). Ids are fotmob's, the
+Norwegian clubs' ours.
 
 A page is asked for only when a match on it should be over (`due`): UEFA's competitions on the next run, a league at most every third
 day, a few leagues a run. Eliteserien is not asked for: its matches are the site's own.
+
+A league's page has no match's xG, but its table has each club's for the season so far, where fotmob has xG at all. What a club's has grown
+by since the page was last read (``xg``: page -> club -> [its matches then, played, xG for, against]) is its new match's (`new_xg`).
+UEFA's matches have theirs on their own pages here (`fill_uefa`), which PitchAPI gave.
 
 ``data/europe_ratings.json`` is what comes of them (`update_ratings`): every club's strength, and each Norwegian club's European matches
 with the gap expected before them. A match's gap is written once and never again, so a result found late changes no rating backwards.
@@ -20,6 +25,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -39,6 +45,7 @@ LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's p
 NEW_SEASON_EVERY = timedelta(days=7)           # a finished season's page: is the next one listed?
 LEAGUES_A_RUN = 6
 XG_WITHIN = timedelta(days=7)                  # a Norwegian club's match is looked at again this long for its xG
+XG_APART = 0.5                                 # the two clubs' tables may say this different things of one match (an older one corrected)
 DECIMALS = 4
 
 
@@ -58,7 +65,7 @@ def _text(data: dict[str, Any]) -> str:
     short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     lines = lambda d, each: "{\n" + ",\n".join(f"{short(k)}:{each(v)}" for k, v in sorted(d.items())) + "\n}"
     page = lambda p: '{"from":' + short(p["from"]) + ',"rows":[\n' + ",\n".join(short(r) for r in p["rows"]) + "\n]}"
-    each = {"clubs": short, "pages": page, "countries": short, "asked": short, "next": short}
+    each = {"clubs": short, "pages": page, "countries": short, "asked": short, "next": short, "xg": short}
     return "{\n" + ",\n".join(f"{short(k)}:{lines(v, each[k]) if k in each else short(v)}" for k, v in data.items()) + "\n}\n"
 
 
@@ -96,7 +103,11 @@ def season_name(where: str, calendar: str, now: datetime) -> tuple[int, str]:
     return year, f"{year}/{year + 1}"
 
 
-def fetch(league: str, season: str) -> list[dict[str, Any]]:
+Totals = dict[str, tuple[int, float, float]]   # club -> matches played, xG and xG against, the season so far
+
+
+def fetch(league: str, season: str) -> tuple[list[dict[str, Any]], Totals]:
+    """A league's matches, and its clubs' xG from its table."""
     time.sleep(uniform(4, 8))
     url = f"https://www.fotmob.com/leagues/{league}/matches/x?season={season}"
     props = fotmob._page_props(fotmob._download(url), url)
@@ -104,7 +115,50 @@ def fetch(league: str, season: str) -> list[dict[str, Any]]:
     matches = (props.get("fixtures") or {}).get("allMatches")
     if not isinstance(matches, list):
         raise FetchError(f"{url}: matches are not a list")
-    return matches
+    return matches, totals(props.get("table"))
+
+
+def totals(tables: Any) -> Totals:
+    """The xG table of a league's page, nothing where it has none. A league split in two in the spring has the table from before the split
+    too: a club's row with the most matches is the season so far."""
+    rows = [row for table in tables or [] if (data := table.get("data") or {})
+            for part in ([data] if data.get("table") else data.get("tables") or []) for row in (part.get("table") or {}).get("xg") or []]
+    return {str(row["id"]): (int(row["played"]), float(row["xg"]), float(row["xgConceded"])) for row in sorted(rows, key=lambda row: row["played"])}
+
+
+def new_xg(rows: list[list[Any]], now: Totals, before: dict[str, list[float]] | None) -> dict[str, list[float]]:
+    """Give the matches of `rows` (`pack`'s) that came since ``before`` their xG, from what each club's total has grown by; -> the totals to
+    hold. A club with one new match tells that match's, and then its opponent's other one. No ``before``: a page not read with its table yet."""
+    of: dict[str, list[list[Any]]] = defaultdict(list)
+    for row in sorted(rows, key=lambda r: r[0]):
+        of[row[1]].append(row)
+        of[row[2]].append(row)
+    held = {club: [len(of[club]), played, round(xg, 2), round(against, 2)] for club, (played, xg, against) in now.items()}
+    if before is None:
+        return held
+    grown = {}
+    for club, (matches, played, xg, against) in held.items():
+        then = before.get(club, [0, 0, 0.0, 0.0])
+        new = of[club][then[0]:]
+        if len(new) == played - then[1]:
+            grown[club] = (new, xg - then[2], against - then[3])
+        elif len(new) <= 3:                     # the table is behind the matches: from the same place next time
+            held[club] = then
+    while True:
+        told: dict[int, tuple[list[Any], list[tuple[float, float]]]] = {}
+        for club, (new, xg, against) in grown.items():
+            if len(missing := [row for row in new if row[5] is None]) == 1:
+                row = missing[0]
+                mine = [(r[5] if r[1] == club else r[5][::-1]) for r in new if r is not row]
+                pair = (xg - sum(m[0] for m in mine), against - sum(m[1] for m in mine))
+                told.setdefault(id(row), (row, []))[1].append(pair if row[1] == club else pair[::-1])
+        found = False
+        for row, pairs in told.values():
+            home, away = (sum(p[side] for p in pairs) / len(pairs) for side in (0, 1))
+            if min(home, away) > -0.05 and home + away > 0.1 and all(abs(p[side] - v) <= XG_APART / 2 for p in pairs for side, v in ((0, home), (1, away))):
+                row[5], found = (max(home, 0.0), max(away, 0.0)), True
+        if not found:
+            return held
 
 
 def parse(raw: list[dict[str, Any]], uefa: bool) -> tuple[list[list[Any]], dict[str, str], str | None]:
@@ -155,7 +209,7 @@ def due(data: dict[str, Any], now: datetime) -> list[str]:
 
 
 def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str, ...] | None = None,
-                   get: Callable[[str, str], list[dict[str, Any]]] = fetch) -> int:
+                   get: Callable[[str, str], tuple[list[dict[str, Any]], Totals]] = fetch) -> int:
     """The pages that can have something new; the matches gained. `only`: these pages alone, when due (UEFA's, on the runs that wait
     for a result). Stops at a refusal (403, 429), and never raises on a failed page: it is asked again when it is next due."""
     data = _read(path)
@@ -167,7 +221,8 @@ def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str,
         year, season = season_name(where, calendar, now)
         stamp = now.strftime("%Y-%m-%dT%H:%MZ")
         try:
-            rows, names, coming = parse(get(str(league), season), where in UEFA)
+            matches, table = get(str(league), season)
+            rows, names, coming = parse(matches, where in UEFA)
         except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
             print(f"Europe's results: {where} skipped: {exc}")
             if "HTTP 403" in str(exc) or "HTTP 429" in str(exc):
@@ -179,7 +234,12 @@ def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str,
             print(f"Europe's results: {where} skipped: {len(rows)} results where {len(held['rows'])} are held")
         elif rows:
             xg = {(r.day, r.home): r.xg for r in results_of({"pages": {name: held}}) if r.xg} if held["rows"] else {}
-            data["pages"][name] = pack([[*row[:5], xg.get((row[0], row[1])), row[6]] for row in rows])
+            rows = [[*row[:5], xg.get((row[0], row[1])), row[6]] for row in rows]
+            if table and where not in UEFA:
+                grown = data.setdefault("xg", {})
+                now_held = new_xg(rows, table, grown.get(name) if held["rows"] else {})
+                data["xg"] = {page: v for page, v in grown.items() if not page.startswith(f"{where}:")} | {name: now_held}
+            data["pages"][name] = pack(rows)
             gained += len(rows) - len(held["rows"])
         for club, called in names.items():
             country = where if where not in UEFA else (data["clubs"].get(club) or [None, None])[1]
@@ -189,6 +249,33 @@ def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str,
     if data != _read(path):
         _write(path, _text(data))
     return gained
+
+
+def page_xg(data_dir: Path, match_id: str) -> list[float] | None:
+    """The home side's xG and the away side's over 90 minutes, from a UEFA match's own page (`europe_details`). Its result counts as it stood
+    then too, and the shots after them are extra time's and a shoot-out's."""
+    shots = (_read(data_dir / "europe" / f"{match_key(match_id)}.json").get("extras") or {}).get("shots")
+    return [round(sum(float(s[4] or 0) for s in shots if s[1] == side and s[0] <= 90), 3) for side in (0, 1)] if shots else None
+
+
+def fill_uefa(data_dir: Path) -> int:
+    """UEFA's matches here without xG get it from their own pages, told apart by day and names; how many did."""
+    path, held = data_dir / RESULTS_PATH.name, _read(data_dir / "europe.json")
+    data, filled = _read(path), 0
+    for comp, listed in held.get("all", {}).items() if data else ():
+        page = data["pages"].get(f"{comp}:{held['season']}")
+        if not page or not page["rows"]:
+            continue
+        start, called = date.fromisoformat(page["from"]), lambda club: (data["clubs"].get(str(club)) or [None])[0]
+        lacking = {((start + timedelta(days=row[0])).isoformat(), called(row[1]), called(row[2])): row for row in page["rows"] if len(row) < 6 or not row[5]}
+        for utc, home, away, goals, _, *rest in listed:
+            row = lacking.get((utc[:10], *((held["names"].get(club) or [""])[0] for club in (home, away)))) if goals is not None and rest else None
+            if row and (xg := page_xg(data_dir, rest[0])):
+                row[5:6] = [[round(v, 2) for v in xg]]
+                filled += 1
+    if filled:
+        _write(path, _text(data))
+    return filled
 
 
 # -- the ratings -----------------------------------------------------------
@@ -212,13 +299,8 @@ def own_xg(data_dir: Path) -> dict[tuple[str, str], tuple[float, float]]:
             ours = [(held["clubs"][c], c == home) for c in (home, away) if c in held.get("clubs", {})]
             if hg is None or not rest or not ours:
                 continue
-            page = _read(data_dir / "europe" / f"{match_key(rest[0])}.json")
-            shots = (page.get("extras") or {}).get("shots")
-            if not shots:
-                continue
-            totals = [round(sum(float(s[4] or 0) for s in shots if s[1] == side), 3) for side in (0, 1)]          # 0: the home side
-            for club, at_home in ours:
-                out[utc[:10], club] = tuple(totals if at_home else totals[::-1])
+            for club, at_home in ours if (xg := page_xg(data_dir, rest[0])) else ():
+                out[utc[:10], club] = tuple(xg if at_home else xg[::-1])
     return out
 
 

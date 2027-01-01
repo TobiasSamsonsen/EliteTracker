@@ -2528,9 +2528,11 @@ def players_payload(season: int, root: Path = NORMALIZED_DIR) -> dict[str, Any] 
 
 
 def eliteserien_ratings(careers: dict[str, TeamCareer], root: Path = NORMALIZED_DIR) -> dict[str, tuple[str, float]]:
-    """This season's clubs in Eliteserien, id -> (name, the rating the site shows): what places Europe's clubs beside them."""
-    matches = load_matches(_matches_path("eliteserien", current_season(root), root))
-    return {team: (careers[team].team, careers[team].current_rating) for m in matches for team in team_ids(m) if team in careers}
+    """This season's clubs in Eliteserien, id -> (name, the rating the table shows): what places Europe's clubs beside them. The season's
+    own, so from New Year on it is after the winter's pull for every club, not only for those that have played again."""
+    season = current_season(root)
+    return {team: (career.team, record.rating_end) for team, career in careers.items() for record in career.seasons
+            if record.season == season and record.league == "eliteserien"}
 
 
 def careers_payload(careers: dict[str, TeamCareer], *, root: Path = NORMALIZED_DIR) -> dict[str, Any]:

@@ -574,7 +574,9 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
         gained = europe_results.update_results(data_dir / europe_results.RESULTS_PATH.name, now=now, only=only) if fotmob else 0
         if gained:
             print(f"Europe's results: {gained} new")
-        if gained or europe_results.ratings_due(data_dir, now):
+        if filled := europe_results.fill_uefa(data_dir):
+            print(f"Europe's results: xG of {filled} UEFA match(es)")
+        if gained or filled or europe_results.ratings_due(data_dir, now):
             slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
             added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], now=now)
             print(f"Europe's ratings worked out again, {added} match(es) of ours added")

@@ -86,11 +86,11 @@ projection as it stood on earlier dates for the history charts.
 
 ## One rating for every club in Europe
 
-`model/europe_rating.py`, from results alone. Two Kalman filters: one follows each of 49 top divisions by itself, each
+`model/europe_rating.py`, from results and xG. Two Kalman filters: one follows each of 49 top divisions by itself, each
 club against its league's mean; the other follows, from UEFA's competitions, each league's level and what a club is there beyond its
 form at home. The three together are a club's strength. It has two uses: how good the Norwegian clubs' opponents are (above), and
 the page of every club and league (`/data/europe-ratings.json`, `europe_view.ratings_payload`), where a strength is put on the site's
-own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the site's ratings have it, our clubs at their own rating.
+own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the site's ratings have it, our clubs at their own rating, this season's as the table has it.
 257 is what fits 7,085 European matches, so 100 points between two clubs mean the same as in Eliteserien, and the best clubs come out
 around 2100; the scale was not moved (PROJECT_STATUS.md, "v10.0"). A country without a league there (Andorra, Gibraltar, Kosovo, Malta,
 San Marino) has its clubs in Europe only.

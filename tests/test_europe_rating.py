@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from elitetracker import europe_view
+from elitetracker import europe_view, pipeline
 from elitetracker.model import europe_rating as rating
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
-from elitetracker.model.career import SeasonSlice, build_careers, europe_points, replay
+from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay
 from elitetracker.model.elo import era_config
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.normalize.matches import Match
@@ -206,7 +206,7 @@ def test_a_refresh_keeps_what_it_holds(tmp_path):
         asked.append((league, season))
         if league == live.UEFA["el"]:
             raise FetchError("https://x: HTTP 403")
-        return [page_row(1, 2, "1 - 0", day="2026-09-10"), page_row(2, 3, "0 - 0")]
+        return [page_row(1, 2, "1 - 0", day="2026-09-10"), page_row(2, 3, "0 - 0")], {}
 
     assert live.update_results(path, now=NOW, only=tuple(live.UEFA), get=get) == 1
     assert asked == [("42", "2026/2027"), ("73", "2026/2027")]               # refused: nothing more is asked for
@@ -215,8 +215,73 @@ def test_a_refresh_keeps_what_it_holds(tmp_path):
     assert held["clubs"]["1"] == ["n1", "NOR"] and held["clubs"]["3"] == ["n3", None]
     data = held | {"asked": held["asked"] | {"cl": "2026-09-01T06:00Z"}, "next": held["next"] | {"cl": "2026-09-17T17:00:00Z"}}
     path.write_text(json.dumps(data), encoding="utf-8")
-    assert live.update_results(path, now=NOW, only=("cl",), get=lambda *_: []) == 0
+    assert live.update_results(path, now=NOW, only=("cl",), get=lambda *_: ([], {})) == 0
     assert len(json.loads(path.read_text(encoding="utf-8"))["pages"]["cl:2026"]["rows"]) == 2       # an empty page takes nothing away
+
+
+def table(*rows):
+    return [{"data": {"table": {"all": [], "xg": [{"id": i, "played": n, "xg": xg, "xgConceded": against} for i, n, xg, against in rows]}}}]
+
+
+def test_a_leagues_table_gives_its_clubs_xg():
+    assert live.totals(table((1, 2, 3.21, 1.0), (2, 2, 1.0, 3.21))) == {"1": (2, 3.21, 1.0), "2": (2, 1.0, 3.21)}
+    assert live.totals([{"data": {"tables": [{"table": {"xg": []}}, {"table": {}}]}}]) == {} == live.totals(None)
+    assert live.totals([*table((1, 32, 50.6, 41.0)), *table((1, 22, 34.0, 30.0))]) == {"1": (32, 50.6, 41.0)}      # a league split in two: the season so far
+
+
+def test_a_new_matchs_xg_is_what_the_totals_grew_by():
+    def row(day, home, away, xg=None):
+        return [day, home, away, 1, 0, xg, False]
+    first = [row("2026-08-01", "1", "2"), row("2026-08-01", "3", "4")]
+    held = live.new_xg(first, {"1": (1, 1.5, 0.5), "2": (1, 0.5, 1.5), "3": (1, 2.0, 1.0), "4": (1, 1.0, 2.0)}, None)
+    assert [r[5] for r in first] == [None, None] and held["1"] == [1, 1, 1.5, 0.5]                      # read for the first time: nothing to compare with
+    # 1 has played twice since, 2 and 3 once and 4 twice: 2's match and 3's first, then the other one.
+    rows = [*first, row("2026-08-08", "2", "1"), row("2026-08-08", "4", "3"), row("2026-08-11", "1", "4")]
+    now = {"1": (3, 4.0, 1.85), "2": (2, 1.25, 2.25), "3": (2, 2.4, 2.9), "4": (3, 3.5, 4.15)}
+    held = live.new_xg(rows, now, held)
+    assert [[round(v, 2) for v in r[5]] for r in rows[2:]] == [[0.75, 0.75], [1.9, 0.4], [1.75, 0.6]]
+    # A table behind the matches gives nothing, and the next one both.
+    rows.append(row("2026-08-15", "1", "3"))
+    same = live.new_xg(rows, now, held)
+    assert rows[-1][5] is None and same == held
+    live.new_xg(rows, now | {"1": (4, 5.0, 2.05), "3": (3, 2.6, 3.9)}, same)
+    assert [round(v, 2) for v in rows[-1][5]] == [1.0, 0.2]
+    # The two clubs' tables far apart: an older match was corrected, and the new one stays without.
+    rows = [row("2026-08-01", "1", "2")]
+    live.new_xg(rows, {"1": (1, 1.5, 0.5), "2": (1, 0.5, 2.6)}, {})
+    assert rows[0][5] is None
+
+
+def test_a_refresh_reads_a_leagues_xg_from_its_table(tmp_path):
+    path = tmp_path / "r.json"
+    results_file(path, asked=dict.fromkeys([*live.UEFA, "SWE"], "2026-09-17T06:00Z"), next={"ENG": "2026-09-17T17:00:00Z"} | dict.fromkeys([*live.UEFA, "SWE"], "2026-10-01T17:00:00Z"))
+    page = [page_row(1, 2, "1 - 0")], {"1": (1, 1.8, 0.3), "2": (1, 0.3, 1.8)}
+    assert live.update_results(path, now=NOW, get=lambda *_: page) == 1
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["pages"]["ENG:2026"]["rows"] == [[0, 1, 2, 1, 0, [1.8, 0.3]]] and held["xg"] == {"ENG:2026": {"1": [1, 1, 1.8, 0.3], "2": [1, 1, 0.3, 1.8]}}
+
+
+def test_uefas_matches_get_their_xg_from_their_own_pages_over_ninety_minutes(tmp_path):
+    results_file(tmp_path / "europe_results.json", clubs={"1": ["n1", "ENG"], "2": ["n2", "SWE"]},
+                 pages={"cl:2026": live.pack([["2027-02-24", "1", "2", 1, 1, None, False], ["2027-02-25", "2", "1", 1, 0, None, False]])})
+    (tmp_path / "europe.json").write_text(json.dumps({"season": 2026, "names": {"t_a": ["n1", "ENG"], "t_b": ["n2", "SWE"]}, "all": {
+        "cl": [["2027-02-24T20:00:00Z", "t_a", "t_b", 2, 1, "m_x"], ["2027-02-25T20:00:00Z", "t_b", "t_a", None, None, "m_y"]]}}), encoding="utf-8")
+    (tmp_path / "europe").mkdir()
+    (tmp_path / "europe" / f"{match_key('m_x')}.json").write_text(json.dumps({"extras": {"shots": [
+        [12, 0, 0, 0, 0.5], [90, 1, 0, 0, 0.25], [105, 0, 0, 0, 0.9], [120, 1, 0, 0, 0.79]]}}), encoding="utf-8")       # the last two: extra time and a shoot-out
+    assert live.fill_uefa(tmp_path) == 1 and live.fill_uefa(tmp_path) == 0
+    rows = json.loads((tmp_path / "europe_results.json").read_text(encoding="utf-8"))["pages"]["cl:2026"]["rows"]
+    assert rows == [[0, 1, 2, 1, 1, [0.5, 0.25]], [1, 2, 1, 1, 0]]
+
+
+def test_the_page_has_our_clubs_as_this_seasons_table_has_them(monkeypatch):
+    """After New Year a club's last match is last season's, and only a club that has played in Europe since has a newer point."""
+    record = lambda season, league, start, end: SeasonRecord(season, league, league, 1, 0, 0, 0, start, end)
+    careers = {"1": TeamCareer("1", "Glimt", [("2026-12-13", 1939.2), ("2027-01-18", 1904.4), ("2027-01-19", 1915.9)], [record(2026, "eliteserien", 1900.0, 1939.2), record(2027, "eliteserien", 1904.4, 1915.9)]),
+               "2": TeamCareer("2", "Viking", [("2026-12-13", 1875.0)], [record(2026, "eliteserien", 1800.0, 1875.0), record(2027, "eliteserien", 1848.0, 1848.0)]),
+               "3": TeamCareer("3", "Gone down", [("2026-12-13", 1500.0)], [record(2026, "eliteserien", 1550.0, 1500.0), record(2027, "obosligaen", 1510.0, 1510.0)])}
+    monkeypatch.setattr(pipeline, "current_season", lambda root: 2027)
+    assert pipeline.eliteserien_ratings(careers) == {"1": ("Glimt", 1915.9), "2": ("Viking", 1848.0)}
 
 
 @pytest.fixture()

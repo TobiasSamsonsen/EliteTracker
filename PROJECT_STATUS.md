@@ -6465,6 +6465,14 @@ lately moves the odds, half of what it is worth in 40 leagues abroad (`model/box
   theirs are worth 73 (+-12), which misses the bar set. It is not the site's own rating that does it: by their strength alone 74 (+-13). Tried afterwards: every club's lead at home counted in full. That takes the 0.041 to 0.010, but tells every
   European match a little worse (squared error 0.1522 against 0.1510) and puts the best at 2206. Not used.
 
+**The last look before the release (2027-01-01).** The owner: are you certain that there are no other improvements to bring to v10.0? Every lead left in this log for Norway's odds was read again and none had been left out. Reading the code again found three faults, none of them in a number published so far:
+
+- **The foreign leagues' new matches had no xG.** The ratings were tested with it (27 leagues, 58 % of this season's matches), but the refresh stored the score alone. On 26,204 league matches since summer 2022, without xG +0.0035 (t +5.6) on the next match; none from January 2026 on +0.0032 (t +3.9) and the clubs off by 16 points (sd) today; on
+  European matches since 2022/23 +0.0011 (t +1.0) without either kind. Now a match's xG is what the clubs' xG in the league's table, on the page already asked for, has grown by since the last visit: no request more. Played again on 2025/26 with a visit every third to sixth day it finds 98 to 100 % of the matches, off by 0.002 on
+  average with one in ten corrected afterwards. Eighteen leagues have the table. Nine that had xG do not (Croatia, Czechia, Finland, Iceland, Israel, Latvia, Romania, Serbia, Slovakia) and go by goals: what is left of the loss is +0.0012. UEFA's matches get theirs from their own pages here (324 of 324 the same as held).
+- **Norwegian clubs stood on the page as their last match left them,** so from New Year last season's rating beside a table that has this one's (Bodo/Glimt 1939 and 1904). A club that had played in Europe since would have changed over alone: with a made-up 3-0 over Arsenal on 19 January Glimt's went down, to 1916. Now the table's own.
+- **A tie that goes past 90 minutes** would have had extra time's and the shoot-out's shots in a Norwegian club's xG beside the score after 90. The first 90 only now.
+
 **Limits.** Five countries (Andorra, Gibraltar, Kosovo, Malta, San Marino) have clubs from Europe but no league. Russia's level rests on European matches before 2022. No cup matches. The top divisions only, so a club that goes down leaves the page.
 The trend arrow and the movers count league matches only.
 
