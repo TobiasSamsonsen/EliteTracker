@@ -108,6 +108,11 @@ round. The weights are fitted to results and goals, never to odds, each season's
 gap; the match odds also count how well the clubs are known and move the low scores and the draws. The site shows the chance of each place, the match
 odds, the forecast of the knockouts and the entertainment ratings; the tests are in `PROJECT_STATUS.md`.
 
+The same runs give where Norway ends in UEFA's ranking of the associations (`europe_coefficient.py`): each run's results are turned into
+coefficient points by UEFA's regulations (annex D) for every association with a club left, over its number of clubs, cut at the
+thousandth, and added to the four seasons before. The matches played so far are counted the same way from our own files; on 2 January 2027 that gave
+UEFA's own figure for every one of the 55. The competitions are simulated apart, so their runs are shuffled before they are added.
+
 ## Changing the model
 
 1. Check `PROJECT_STATUS.md` for the idea. A logged rejection is a baseline,

@@ -98,6 +98,7 @@ def test_only_season_builds_just_that_season(stubbed, tmp_path):
         "h2h.json",
         "referees.json",           # the route pages read it and Europe's
         "europe.json",
+        "uefa.json",
         "europe-cl.json",
         "europe-el.json",
         "europe-ecl.json",

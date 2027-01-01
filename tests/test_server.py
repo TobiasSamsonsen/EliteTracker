@@ -29,7 +29,7 @@ def test_every_name_the_static_build_writes_is_served(monkeypatch, tmp_path):
     assert written
     # The European pages are the real ones, read beside the repository's own normalized files.
     for name in written:
-        payload, status = server.data_payload(build_site.NORMALIZED_DIR if name.startswith("europe") else tmp_path, name)
+        payload, status = server.data_payload(build_site.NORMALIZED_DIR if name.startswith(("europe", "uefa")) else tmp_path, name)
         assert status == 200, name
     assert server.data_payload(tmp_path, "nope.json")[1] == 404
 

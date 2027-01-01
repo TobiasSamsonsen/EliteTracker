@@ -27,6 +27,15 @@ function fetchEuropeComp(comp) {
   return europeFiles.get(comp);
 }
 
+/* UEFA's ranking of the associations (europe_coefficient.py): the same card whichever competition is up, and none without the file. */
+let uefaFile = null;
+let uefaRanking = null;
+function fetchUefa() {
+  uefaFile ||= fetch('/data/uefa.json').then((response) => (response.ok ? response.json() : null))
+    .catch(() => { uefaFile = null; return null; }).then((ranking) => { uefaRanking = ranking; });
+  return uefaFile;
+}
+
 /* ---------- what the figures say ---------- */
 
 const europeOurs = (data) => data.clubs.map((club, i) => ({ ...club, i })).filter((club) => club.id);
@@ -607,13 +616,138 @@ function europeScorers(data) {
   return card;
 }
 
+/* ---------- UEFA's ranking: Norway among its neighbours, who earned it, and the seasons that count ---------- */
+
+const uefaSeason = (year) => `${year - 1}/${String(year).slice(2)}`;
+
+/* The ranking round Norway, under a heading for what each step of it gives the Eliteserien, with Norway's chance of ending there. */
+function uefaTable(data) {
+  const ahead = data.table.some((row) => row.ends != null);
+  const table = el('table', 'eu-table eu-table--uefa');
+  const columns = [
+    ['#', 'europe.col.place', '', (row) => el('td', 'eu-table__place', num(row.rank))],
+    [t('uefa.col.country'), null, '', (row) => { const name = el('th', '', t(`country.${row.code}`)); name.scope = 'row'; return name; }],
+    [t('uefa.col.left'), 'uefa.col.leftLong', 'is-wide', (row) => el('td', 'is-wide', t('uefa.left', { n: row.left, of: row.clubs }))],
+    [uefaSeason(data.season), null, 'is-wide', (row) => el('td', 'is-wide', num(row.seasons.at(-1), 3))],
+    [t('europe.col.points'), null, '', (row) => el('td', 'eu-table__points', num(row.total, 3))],
+    ...(ahead ? [[t('uefa.col.ends'), 'uefa.col.endsLong', '', (row) => el('td', '', num(row.ends, 1))]] : []),
+  ];
+  const tr = el('tr');
+  for (const [text, label, className] of columns) {
+    const th = el('th', className, text);
+    th.scope = 'col';
+    if (label) { th.title = t(label); th.setAttribute('aria-label', t(label)); }
+    tr.append(th);
+  }
+  const thead = el('thead');
+  thead.append(tr);
+  const body = el('tbody');
+  let step = null;
+  for (const row of data.table) {
+    const at = data.steps.find(([last]) => row.rank <= last);
+    if (at && at !== step) {
+      step = at;
+      const line = el('tr', 'eu-table__zone');
+      const cell = el('td');
+      const words = el('span', 'eu-uefa__step', t(`uefa.step.${at[0]}`));
+      if (at[1] != null) words.append(el('b', '', t('uefa.chance', { p: europePct(at[1]) })));
+      cell.colSpan = columns.length;
+      cell.append(words);
+      line.append(cell);
+      body.append(line);
+    }
+    const line = el('tr', row.code === 'NOR' ? 'is-ours' : '');
+    line.append(...columns.map(([, , , cell]) => cell(row)));
+    body.append(line);
+  }
+  table.append(thead, body);
+  const part = el('div');
+  part.append(table);
+  if (ahead) part.append(el('p', 'eu-card__note', t('uefa.ends')));
+  return part;
+}
+
+const UEFA_PARTS = ['matches', 'qualifying', 'bonus'];
+
+/* What each Norwegian club has given this season, on one scale. */
+function uefaClubs(data) {
+  const part = el('div');
+  const total = (club) => UEFA_PARTS.reduce((sum, key) => sum + club[key], 0);
+  const most = Math.max(...data.ours.map(total));
+  const legend = el('ul', 'eu-legend');
+  for (const key of UEFA_PARTS) {
+    const item = el('li', '', t(`uefa.part.${key}`));
+    item.dataset.part = key;
+    legend.append(item);
+  }
+  const list = el('ul', 'eu-uefa__clubs');
+  for (const club of data.ours) {
+    const row = el('li');
+    const name = el('span', 'eu-club');
+    name.append(europeCrest(club), el('span', 'eu-club__name', club.name));
+    const bar = el('span', 'eu-uefa__bar');
+    for (const key of UEFA_PARTS) {
+      if (!club[key]) continue;
+      const piece = el('span');
+      piece.dataset.part = key;
+      piece.style.width = `${(club[key] / most) * 100}%`;
+      bar.append(piece);
+    }
+    const words = UEFA_PARTS.filter((key) => club[key]).map((key) => `${t(`uefa.part.${key}`)}: ${num(club[key], 1)}`);
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', words.join(', '));
+    attachTip(bar, () => words.map(esc).join('<br>'));
+    row.append(name, bar, el('b', '', num(total(club), 1)));
+    list.append(row);
+  }
+  part.append(el('h3', 'eu-sub', t('uefa.clubs', { season: uefaSeason(data.season) })), legend, list,
+    el('p', 'eu-card__note', t('uefa.worth', { n: data.clubs, points: num(data.points, 1), sum: num(data.seasons.at(-1), 3), win: num(2 / data.clubs, 2), draw: num(1 / data.clubs, 2) })));
+  return part;
+}
+
+/* What every season gave and Norway's rank after it: the last five are the ones added together. */
+function uefaYears(data) {
+  const part = el('div');
+  const years = Object.entries(data.history).map(([year, [rank, points]]) => ({ year: Number(year), rank, points }));
+  const most = Math.max(...years.map((one) => one.points));
+  const list = el('ol', 'eu-uefa__years');
+  for (const { year, rank, points } of years) {
+    const item = el('li', year > data.season - 5 ? 'is-counted' : '');
+    const bar = el('span', 'eu-uefa__year');
+    bar.style.setProperty('--share', (points / most).toFixed(3));
+    bar.append(el('small', '', num(points, 1)));
+    item.append(bar, el('b', '', num(rank)));
+    item.setAttribute('aria-label', t('uefa.yearAria', { season: uefaSeason(year), points: num(points, 3), rank }));
+    attachTip(item, () => `<b>${esc(uefaSeason(year))}</b><br>${esc(t('uefa.yearTip', { points: num(points, 3), rank }))}`);
+    list.append(item);
+  }
+  const ends = el('div', 'eu-uefa__ends');
+  ends.append(el('span', '', uefaSeason(years[0].year)), el('span', '', uefaSeason(data.season)));
+  part.append(el('h3', 'eu-sub', t('uefa.years')), list, ends);
+  const { rank, behind, by } = data.next;
+  part.append(el('p', 'eu-card__note', t(behind ? 'uefa.next' : 'uefa.nextFirst', { season: uefaSeason(data.season - 4), rank, country: behind && t(`country.${behind}`), by: num(by || 0, 1) })));
+  return part;
+}
+
+function uefaCard(data) {
+  if (!data) return null;
+  const card = europeCard(t('uefa.title', { rank: data.rank }), t('uefa.note', { season: data.season, when: uefaSeason(data.season + 2) }), 'eu-card--uefa');
+  const side = el('div', 'eu-uefa__side');
+  if (data.ours?.length) side.append(uefaClubs(data));
+  side.append(uefaYears(data));
+  const main = el('div', 'eu-uefa');
+  main.append(uefaTable(data), side);
+  card.append(main);
+  return card;
+}
+
 function europeOverview(data) {
   const cards = [...europeOurs(data).map((club) => europeOwn(data, club)), ...(data.road || []).filter((road) => road.now).map((road) => europeRoadCard(data, road))];
   const own = el('div', `eu-owns${cards.length > 1 ? '' : ' eu-owns--one'}`);
   own.append(...cards);
-  if (!data.table.length) return [own];
+  if (!data.table.length) return [own, uefaCard(uefaRanking)];
   // Where the odds have a view of their own, how they are worked out is told there.
-  return [own, data.done ? null : europeSpread(data), europeScorers(data), data.runs && !europeHasOdds(data) ? europeHow(data) : null];
+  return [own, uefaCard(uefaRanking), data.done ? null : europeSpread(data), europeScorers(data), data.runs && !europeHasOdds(data) ? europeHow(data) : null];
 }
 
 /* ---------- the table ---------- */
@@ -1338,7 +1472,7 @@ function renderEurope() {
   const before = europeDrawn?.match ? null : root.querySelector('.eu-page');
   before?.classList.add('is-waiting');
   show(switcher, before || europeSkeleton());
-  fetchEuropeComp(comp).then((data) => {
+  Promise.all([fetchEuropeComp(comp), fetchUefa()]).then(([data]) => {
     if (state.activeView !== 'europe' || state.europeMatch || europeComp() !== comp) return;
     document.documentElement.dataset.static = 'off';
     show(switcher, europePage(data));

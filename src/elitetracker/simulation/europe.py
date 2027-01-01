@@ -240,9 +240,18 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
     met = {st: {c: Counter() for c in follow} for st in STAGES}
     beat = {st: {c: Counter() for c in follow} for st in STAGES}
     spots = {st: [] for st in STAGES}
+    # Per run and club, for UEFA's coefficients (`europe_coefficient.py`): 2 for a win and 1 for a draw in the matches still to be
+    # played, extra time counted and a shoot-out not, and how many rounds it reaches from the last 16 on.
+    earned, rounds = np.zeros((runs, len(names)), int), np.zeros((runs, len(names)), int)
+    for i, sign in won_by.items():
+        earned[:, at[state["league"][i]["home"]]] += 1 + sign
+        earned[:, at[state["league"][i]["away"]]] += 1 - sign
 
     def count(stage, clubs):
         reach[stage] += np.bincount(clubs.ravel(), minlength=len(names)) / runs
+        if stage != "win":                                     # the final is the last round that gives something
+            for one in clubs.reshape(runs, -1).T:
+                rounds[row, one] += 1
 
     def note(stage, high, low, won):
         """Both sides of one tie, by the part of the bracket each comes from, and who went through."""
@@ -286,12 +295,21 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
                 done = next((m for m in tie["legs"] if m["hg"] is not None and (final or (at[m["home"]] == low[0]) == home_low)), None)
             if done:
                 lead += (done["hg"] - done["ag"]) * (1 if at[done["home"]] == high[0] else -1)
+                last = None
                 continue
             side = 0 if final else -1 if home_low else 1
             x, y = rates(gap + (0 if final else -ground[low] if home_low else ground[high] + held_back(lead, model)), side, model, pace_of)
-            lead += rng.poisson(x) - rng.poisson(y)
+            last = rng.poisson(x) - rng.poisson(y)
+            lead += last
+            if home_low:
+                earned[row, high] += 1 + np.sign(last)
+                earned[row, low] += 1 - np.sign(last)
         x, y = rates(gap + (0 if final else ground[high]), 0 if final else 1, model, pace_of)
         extra = rng.poisson(x / 3) - rng.poisson(y / 3)
+        if last is not None:                                   # the second leg, or the final: its result after extra time
+            last = np.sign(np.where(lead == 0, last + extra, last))
+            earned[row, high] += 1 + last
+            earned[row, low] += 1 - last
         lead = np.where(lead == 0, extra, lead)
         return np.where((lead > 0) | ((lead == 0) & (rng.random(runs) < 0.5)), high, low)
 
@@ -355,6 +373,7 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
         "met": {st: {c: sorted(((names[k], p, beat[st][c][k] / p) for k, p in v.items()), key=lambda q: -q[1]) for c, v in by.items()} for st, by in met.items()},
         "spots": {st: [[{names[k]: float(p) for k, p in enumerate(side) if p >= 0.005} for side in spot] for spot in v] for st, v in spots.items()},
         "runs": runs,
+        "each": {"clubs": names, "earned": earned, "rounds": rounds, "place": place},
     }
 
 

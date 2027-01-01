@@ -49,7 +49,8 @@ shadow computation: `pricing.py` has no crowd term.
 | `sources/sofascore.py` | OBOS-ligaen xG (by hand: `research xg-obos`) |
 | `sources/transfermarkt.py` | squad values (`research market-values`, once a year) |
 | `sources/europe_results.py` | the results of Europe's top divisions and UEFA's competitions, the ratings made of them, and what the European odds are made of (`europe_results.json`, `europe_ratings.json`, `europe_strength.json`) |
-| `sources/uefa.py` | Norway's UEFA rank (stored by `refresh` as `uefa_ranks.json`) |
+| `sources/uefa.py` | Norway's UEFA rank (stored by `refresh` as `uefa_ranks.json`) and the ranking of every association (`data/uefa.json`) |
+| `europe_coefficient.py` | `/data/uefa.json`: that ranking round Norway, each Norwegian club's points and the chance of each step in June |
 | `normalize/` | the canonical `Match` and standings schemas; `surfaces.py` the grass table and the surface edge |
 | `validation/` | consistency checks; `refresh` stops on any error |
 | `refresh.py` | the one command after a round: fetch, normalize, validate, replace |

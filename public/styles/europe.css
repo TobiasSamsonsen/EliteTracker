@@ -182,7 +182,39 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
   .eu-spread__club .team-logo { width: 24px; }
 }
 
-/* ---------- the table ---------- */
+/* ---------- UEFA's ranking ---------- */
+
+.eu-uefa { display: grid; gap: var(--space-4) 2rem; }
+@media (min-width: 960px) { .eu-uefa { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); } }
+.eu-uefa__side { display: grid; gap: var(--space-4); align-content: start; min-width: 0; }
+.eu-table.eu-table--uefa :is(th, td):first-child { padding-left: 0; text-align: left; }
+.eu-table.eu-table--uefa :is(th, td):last-child { padding-right: 0; }
+.eu-table.eu-table--uefa thead th:nth-child(2) { text-align: left; }
+.eu-table.eu-table--uefa .eu-table__place { width: 2rem; text-align: left; }
+.eu-table.eu-table--uefa tr.is-ours > th { font-weight: 700; }
+.eu-table.eu-table--uefa tr.is-ours > :first-child { box-shadow: -8px 0 0 var(--panel-sunk); }
+.eu-table.eu-table--uefa tr.is-ours > :last-child { box-shadow: 8px 0 0 var(--panel-sunk); }
+.eu-uefa__step { display: flex; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; white-space: normal; }
+.eu-uefa__step b { flex: none; color: var(--ink-muted); font-weight: 600; }
+.eu-card--uefa [data-part="matches"] { --zone: var(--comp); }
+.eu-card--uefa [data-part="qualifying"] { --zone: color-mix(in srgb, var(--comp) 45%, var(--panel)); }
+.eu-card--uefa [data-part="bonus"] { --zone: var(--rule-strong); }
+.eu-uefa__clubs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.eu-uefa__clubs li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+.eu-uefa__clubs li > b { text-align: right; }
+.eu-uefa__bar { display: flex; gap: 2px; height: 14px; }
+.eu-uefa__bar span { border-radius: 2px; background: var(--zone); }
+.eu-uefa__years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; text-align: center; font-variant-numeric: tabular-nums; }
+.eu-uefa__years li { display: grid; gap: 0.25rem; color: var(--ink-muted); }
+.eu-uefa__year { display: flex; flex-direction: column; justify-content: flex-end; height: 92px; }
+.eu-uefa__year small { font-size: 0.6875rem; line-height: 1.4; }
+.eu-uefa__year::after { content: ""; height: calc(var(--share) * 76px); border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--comp) 30%, var(--panel)); }
+.eu-uefa__years .is-counted { color: var(--ink); }
+.eu-uefa__years .is-counted .eu-uefa__year::after { background: var(--comp); }
+.eu-uefa .eu-card__note { margin-top: 0.5rem; }
+.eu-uefa__ends { display: flex; justify-content: space-between; color: var(--ink-muted); font-size: 0.75rem; }
+
+/* The table runs the card's width; the words keep to --card-x. */
 
 .eu-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin: 0; padding: 0; list-style: none; color: var(--ink-muted); font-size: 0.75rem; }
 .eu-legend li { display: inline-flex; align-items: center; gap: 0.375rem; }
