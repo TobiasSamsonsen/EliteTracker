@@ -853,8 +853,11 @@ function europeQualiTie(data, tie) {
   const sides = [europeClub(quali, tie.c[0], { className: 'eu-match__home' }), europeClub(quali, tie.c[1])];
   if (tie.won != null) sides[tie.won === tie.c[0] ? 1 : 0].classList.add('is-beaten');
   row.append(sides[0], mid, sides[1]);
+  const odds = !match.score && match.p;                   // the next match's, the club on the left first
+  if (odds) row.append(europeOdds(match.h === tie.c[0] ? odds : [...odds].reverse()));
   row.setAttribute('aria-label', [`${first.name} – ${second.name}${tie.goals ? ` ${t('europe.aggregate', { score: main })}` : ''}`,
     ...tie.legs.map((leg) => `${europeDate(leg.date)}: ${quali.clubs[leg.h].name} ${leg.score ? leg.score.join('–') : leg.time} ${quali.clubs[leg.a].name}`),
+    odds ? t('europe.oddsAria', { home: pct(odds[0], 0), draw: pct(odds[1], 0), away: pct(odds[2], 0) }) : '',
     tie.won != null ? t('europe.through', { club: quali.clubs[tie.won].name }) : ''].filter(Boolean).join('. '));
   return row;
 }
@@ -868,7 +871,8 @@ function europeQualiRound(data, step) {
   const box = el('div', 'eu-day');
   const head = el('div', 'eu-day__head');
   head.append(el('h3', 'eu-sub', days[0] === days.at(-1) ? europeDate(days[0]) : `${europeDate(days[0])} – ${europeDate(days.at(-1))}`));
-  if (ties.some((tie) => tie.goals)) head.append(el('span', 'eu-day__note', t('europe.tiesNote')));
+  const notes = [ties.some((tie) => tie.goals) && t('europe.tiesNote'), ties.some((tie) => tie.legs.some((leg) => leg.p && !leg.score)) && t('europe.tiesOdds')].filter(Boolean);
+  if (notes.length) head.append(el('span', 'eu-day__note', notes.join(' · ')));
   const list = el('div', 'eu-day__list');
   list.append(...ties.map((tie) => europeQualiTie(data, tie)));
   box.append(head, list);

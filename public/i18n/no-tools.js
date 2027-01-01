@@ -979,6 +979,7 @@ const translationsNoTools = {
   'europe.afterShort.pen': 'str.',
   'europe.through': '{club} videre',
   'europe.tiesNote': 'Sammenlagt',
+  'europe.tiesOdds': 'Odds for neste kamp',
   'europe.stage.playoff': 'Playoff',
   'europe.stage.r16': 'Åttedel',
   'europe.stage.qf': 'Kvart',

@@ -979,6 +979,7 @@ const translationsEnTools = {
   'europe.afterShort.pen': 'pens',
   'europe.through': '{club} through',
   'europe.tiesNote': 'On aggregate',
+  'europe.tiesOdds': 'Odds for the next match',
   'europe.stage.playoff': 'Play-off',
   'europe.stage.r16': 'Last 16',
   'europe.stage.qf': 'Quarter',

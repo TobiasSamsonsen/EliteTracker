@@ -56,6 +56,7 @@ before pushing.
   `data/europe_results.json` and `data/europe_ratings.json` (v10.0): the results of Europe's leagues and
   UEFA's competitions and the clubs' ratings from them, which the Norwegian clubs' own ratings read. A European match night
   asks for UEFA's page as soon as the matches should be over; the leagues are asked for in the squads' step, 6 a run.
+  `data/europe_strength.json` (v10.0): the European pages' odds, worked out again with them.
   `data/raw/nifs_crowds.json` is committed too: the current season's attendance from NIFS.
 - **`deploy.yml`**, on every push to `main` (the refresh's commits too) and
   on pull requests (a preview channel): unpacks the `past-seasons` and
@@ -226,6 +227,26 @@ season whose fixtures come after New Year turns when they arrive.
 
 Between that and the first match the overview has the review of the season before (`reviewBeforeSeason`, `overview.js`), and
 the Explore tools' own HTML has that season's figures (`tool_figures.py`).
+
+## The European odds, once a summer
+
+The refresh keeps the strengths and every match's odds going by itself. The weights, the squads' prices and the qualifying's trees are for one season,
+made by hand before its first qualifying draw (June); if nobody does, last season's go on. They need the research data in
+`data/raw/europe_*.json` (not in git) and, for the trees, xgboost in an environment of its own. From the repo root, with `SEASON` in `europe_strengths.py` set to
+the year the new season begins in:
+
+```bash
+PYTHONPATH=src python experiments/improvements/fetch_europe_values.py FOLDER            # the squads' prices, with the newest of the open dataset (its docstring)
+PYTHONPATH=src python experiments/improvements/europe_strengths.py . write              # data/europe_model.json
+PYTHONPATH=src python experiments/improvements/ml/europe_qualifying.py export .         # what the trees read
+python experiments/improvements/ml/europe_qualifying.py write                           # data/europe_trees.json, with the environment that has xgboost
+```
+
+The open dataset has too few players of Norway's clubs, and its prices can be months old. So `europe_strengths.py . write` gives the Norwegian clubs in the league phases the totals in `data/market_values.json` for SEASON, from the day `RENEWED` says (the day after they were read; `None`: not).
+It ends by naming the league phases' clubs that have no price: those are judged by their results alone.
+
+`europe_strengths.py .` and `europe_qualifying.py score` walk every season forward first, which says whether the new weights and trees are as good as the old. A match that has begun keeps its odds
+through all of it; to make a season's again from the start, delete `data/europe_strength.json` before the next refresh.
 
 ## Bundles, route pages and caching
 

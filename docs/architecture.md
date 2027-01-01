@@ -48,7 +48,7 @@ shadow computation: `pricing.py` has no crowd term.
 | `sources/fotmob.py` | fixtures and results for both divisions, Eliteserien xG (`data/xg.json`) |
 | `sources/sofascore.py` | OBOS-ligaen xG (by hand: `research xg-obos`) |
 | `sources/transfermarkt.py` | squad values (`research market-values`, once a year) |
-| `sources/europe_results.py` | the results of Europe's top divisions and UEFA's competitions, and the ratings made of them (`europe_results.json`, `europe_ratings.json`) |
+| `sources/europe_results.py` | the results of Europe's top divisions and UEFA's competitions, the ratings made of them, and what the European odds are made of (`europe_results.json`, `europe_ratings.json`, `europe_strength.json`) |
 | `sources/uefa.py` | Norway's UEFA rank (stored by `refresh` as `uefa_ranks.json`) |
 | `normalize/` | the canonical `Match` and standings schemas; `surfaces.py` the grass table and the surface edge |
 | `validation/` | consistency checks; `refresh` stops on any error |

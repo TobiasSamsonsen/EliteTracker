@@ -2,8 +2,9 @@
 (github.com/dcaribou/transfermarkt-datasets, CC0; its files, no request to Transfermarkt). Its last prices are from June 2026.
 
     PYTHONPATH=src python experiments/improvements/fetch_europe_values.py FOLDER [OUTFILE]
+    PYTHONPATH=src python experiments/improvements/fetch_europe_values.py FOLDER --june OUTFILE      # the European matches at the prices of 1 July before the season
 
-With OUTFILE every match of every league is written there instead, not only the European ones. FOLDER holds its player_valuations, appearances, transfers, games and game_lineups .csv.gz, and gets the ones missing. Writes data/raw/europe_values.json:
+With OUTFILE alone every match of every league is written there instead, not only the European ones. FOLDER holds its player_valuations, appearances, transfers, games and game_lineups .csv.gz, and gets the ones missing. Writes data/raw/europe_values.json:
 {match: [home, away]}, the log of the mean price of the 18 dearest, or null. A squad is who PitchAPI had in the club's match squads the 150 days before (its players are
 matched to the dataset's by the matches both list them in), or, without that, who last played for or moved to the club in the dataset.
 """
@@ -35,7 +36,7 @@ def shift(day, n):
 
 
 def main():
-    folder = Path(sys.argv[1])
+    folder, june = Path(sys.argv[1]), "--june" in sys.argv
 
     def rows(name):
         path = folder / f"{name}.csv.gz"
@@ -123,12 +124,13 @@ def main():
     squad, out = defaultdict(dict), {}
     for m in matches:
         day, both = m["utc"][:10], []
-        if m["comp"] or len(sys.argv) > 2:
+        at = min(day, f"{m['season']}-07-01") if june else day
+        if m["comp"] or len(sys.argv) > 2 and not june:
             for c in (m["h"], m["a"]):
                 named = [p for p, last in squad[c].items() if last >= shift(day, -FRESH)]
-                w = [x for p in named if p in pair and (x := worth(pair[p], day))]
+                w = [x for p in named if p in pair and (x := worth(pair[p], at))]
                 if len(w) < max(ENOUGH, 0.6 * len(named)):
-                    w = [x for a, b, p in stays.get(c, ()) if a < day <= b and (x := worth(p, day))]
+                    w = [x for a, b, p in stays.get(c, ()) if a < day <= b and (x := worth(p, at))]
                     if len(w) < (16 if m["season"] >= 2026 else ENOUGH):       # the dataset has no squads of 2026/27, only who was left
                         w = []
                 both.append(value(w) if w else None)
@@ -136,7 +138,7 @@ def main():
         for c, j in ((m["h"], 0), (m["a"], 1)):
             if m["id"] in elevens:
                 squad[c].update({p: day for p in [p for p, _ in elevens[m["id"]][j]] + elevens[m["id"]][j + 2] if p})
-    (Path(sys.argv[2]) if len(sys.argv) > 2 else lv.e.RAW / "europe_values.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
+    (Path(sys.argv[-1]) if len(sys.argv) > 2 else lv.e.RAW / "europe_values.json").write_text(json.dumps(out, separators=(",", ":")), encoding="utf-8")
     known = np.array([v is not None for b in out.values() for v in b])
     print("matches", len(out), f"sides with a value {known.mean():.2f}")
 

@@ -43,12 +43,12 @@ from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_m
 from elitetracker.normalize.matches import Match, NormalizationError, dump
 from elitetracker.pipeline import (
     NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
-    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner,
+    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner, touches_table,
 )
 from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
     LEAGUES, MATCH_EVENTS_PATH, FetchError, fetch_matches, fetch_qualification, fetch_survival, update_match_events,
-    SQUADS_PATH, fetch_match_payload, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
+    SQUADS_PATH, XG_PATH, fetch_match_payload, load_xg, parse_match_xi, update_match_odds, update_squads, update_upcoming_referees, update_xg,
 )
 from elitetracker.sources.sofascore import (
     SofascoreBlocked, pending_obos_xg, update_obos_xg,
@@ -88,7 +88,7 @@ PROBE_WINDOW = timedelta(minutes=2)  # a probe is due from its minute for this l
 FOTMOB_ONLY = ("obosligaen",)
 
 
-SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one (`_squads_only`)
+SQUADS_ROOM = timedelta(minutes=5)      # the squad pages take two to three minutes, the leagues of Europe after them one and a half (`_squads_only`)
 RATED_CRESTS = 5                        # crests asked for at a time for clubs new on the rating page
 
 
@@ -504,7 +504,7 @@ def _refresh_tie(
 def _europe_step(data_dir: Path, step: Callable[[], int]) -> int:
     """One European step on its own: whatever goes wrong in it is said and left, so it never stops the Norwegian leagues' refresh,
     and what it stored is put back if the site's pages cannot be made of it (one such file would stop every deploy)."""
-    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name)}
+    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name, data_dir / europe_results.STRENGTH_PATH.name)}
     pages = data_dir / DETAILS_DIR
     before = set(pages.glob("*.json"))
     try:
@@ -576,10 +576,15 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
             print(f"Europe's results: {gained} new")
         if filled := europe_results.fill_uefa(data_dir):
             print(f"Europe's results: xG of {filled} UEFA match(es)")
-        if gained or filled or europe_results.ratings_due(data_dir, now):
+        if gained or filled or europe_results.ratings_due(data_dir, now) or europe_results.strengths_due(data_dir, now):
             slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
-            added = europe_results.update_ratings(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], now=now)
+            known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root))
+            if known is None:
+                return
+            added = europe_results.update_ratings(data_dir, known, now=now)
             print(f"Europe's ratings worked out again, {added} match(es) of ours added")
+            if _europe_step(data_dir, lambda: europe_results.update_strengths(data_dir, known, now=now)):
+                print("Europe's odds: the clubs' strengths are new")
     except Exception as exc:                            # noqa: BLE001 - the next run asks again
         print(f"::warning::Europe's ratings: skipped: {exc!r}")
 

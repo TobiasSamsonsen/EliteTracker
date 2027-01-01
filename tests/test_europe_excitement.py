@@ -58,7 +58,7 @@ def test_every_match_with_odds_is_rated(tmp_path):
     first = [m for m in state["league"] if m["round"] == 1]
     ids = {(r[1], r[2], r[0]): r[5] for r in rows}
     mids = [ids[m["home"], m["away"], m["utc"]] for m in first]
-    held |= {"asof": "2026-12-01", "played": {i: [1.5, 1.2] for i in mids}, "eve": {"model": MODEL, "turf": 0.0, "s": {i: [0.0, 0.0] for i in mids}}}
+    held |= {"asof": "2026-12-01", "played": {i: [1.5, 1.2, 0.0, 0.0] for i in mids}}
     path.write_text(json.dumps(held), encoding="utf-8")
     page = europe_view.competition_payload("cl", tmp_path)
     rated = [m for m in page["matches"] if "fun" in m]
