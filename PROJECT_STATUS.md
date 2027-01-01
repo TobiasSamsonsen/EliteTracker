@@ -1151,6 +1151,7 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] 35 % trees in the odds of the qualifying matches ("v10.0, part two").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [x] The strengths have a home in the refresh ("v10.0, part two").
+- [ ] January 2027, after two or three rounds: the touches and xG the refresh reads from fotmob's totals against PitchAPI's for the same matches, and the matches still without xG (`fill_europe_xg.py`).
 - [ ] June 2027, before the first qualifying draw: the squads' prices, the weights and the trees for 2027/28 (`docs/operations.md`, "The European odds, once a summer"). Without it last season's go on.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6434,7 +6435,10 @@ days before (half-life 120 days, from 20 matches on). Every number of the site's
 
 - **A result alone keeps its weight of 2** (home and away goals), and 0.87 beside xG. The 2.9 chosen with touches was no good for the 21 leagues without xG: +0.0033 (t +6.8) on 2022-2024, +0.0025 (t +6.5) on 2025-2026.
 - **New matches' touches** come from the list fotmob's league page links to, one more request a page. It has each club's total, so a new match's are what both totals grew by (`new_touches`). Season 2025/26
-  played again with a visit every 3 to 6 days: both sides found for 6,437 of 7,043 matches (91 %), all of them right. A match without them goes by xG alone. UEFA's are on the matches' own pages.
+  played again with a visit every 3 to 6 days: both sides found for 6,437 of 7,043 matches (91 %), all of them right, but with totals summed from our own matches. fotmob's differ a little from that sum: England's 20 clubs after 18 rounds +2.8 on average (spread 4.6, of 464), its xG -0.15 (spread 0.47). What grows between
+  two reads of fotmob's has only a round's share of it. So totals are never made from our own matches: the ones first put in that way gave England's last round 4.6 touches wrong a side, and were taken out the same day, before any was used. The first visit to a league stores its totals, and that round goes by xG alone. A match without touches does too. UEFA's are on the matches' own pages.
+- **21 league matches of 29 and 30 December without xG** (England 10, Scotland 6, Israel 3, Portugal 2: played just before the first totals were stored) have theirs and their touches from PitchAPI (`experiments/improvements/fill_europe_xg.py`, 52 requests). 35 clubs moved half a point or more, 5 at most. Seven older ones are not there either: PitchAPI has no
+  shots for three and does not list four.
 - **The scale stands:** 258 points a unit of strength fits now (+-7), 257 is used.
 - **The Norwegian leagues' odds do not move:** +0.00001 (t +1.2) on the version table's 4,800 matches, the largest move of one chance 0.7 points.
 

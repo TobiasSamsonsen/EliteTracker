@@ -228,6 +228,15 @@ season whose fixtures come after New Year turns when they arrive.
 Between that and the first match the overview has the review of the season before (`reviewBeforeSeason`, `overview.js`), and
 the Explore tools' own HTML has that season's figures (`tool_figures.py`).
 
+## League matches abroad without xG
+
+The refresh finds a new match's xG from what the clubs' totals on fotmob's league page have grown by, which fails now and then. PitchAPI has most of them: `fill_europe_xg.py .` (the folder with `data/raw` and `.env`) asks for those missing this season and lists them, and with `write` puts them in
+`data/europe_results.json`. The refresh works the ratings out again with the next new result.
+
+```bash
+PYTHONPATH=src python experiments/improvements/fill_europe_xg.py . write
+```
+
 ## The European odds, once a summer
 
 The refresh keeps the strengths and every match's odds going by itself. The weights, the squads' prices and the qualifying's trees are for one season,
