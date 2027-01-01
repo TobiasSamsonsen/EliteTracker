@@ -1,0 +1,37 @@
+# Better ratings of Europe's leagues, and what they give the European odds
+
+**Why.** The owner, 2027-01-01, on the findings from abroad that are in no model ("every statistic", xT): "Check it. Do we not get more accurate ratings of the European leagues that we do not publish gets more accurate odds?" The statistics were tried as corrections on
+top of odds (`europe.md`), never inside the rating of every club. And recent play, the plain term that went into v10.0's odds (`v10.md`, "Shot form"), was never tried on the European odds.
+
+Written before any score of either. No bookmaker's odds are read. 2025-2026 has been scored for other forms of the same statistics, so this is a check of the form and no clean test. Code: `europe_better.py`.
+
+## A. The statistics inside the ratings
+
+**How.** The leagues' own filter as released in v10.0 (`europe_home_2.json`, "home"). A match moves two clubs by its margin, a quarter goals and three quarters xG. Now parts of the xG are replaced by other counts, in goals: the count times the league's xG per count over its
+matches before that day (half-life 120 matches, from 20 on). Counts: xT, touches in the box, shots, on target, big chances, shots inside the box, passes in the other half, corners. A match without a count keeps its xG for that part. Statistics are on file from 2021, for 27 leagues.
+
+- **Reference:** the same filter, how much xG counts (`xg`) and how noisy a result is (`r`, `r_xg`) chosen again on league matches 2022-2024 without any other count, so that the gain is not theirs.
+- **Candidate:** those and a share for each count (0, .1, .2, .3, .5; together at most 1), by coordinate descent on the same matches, from the reference.
+- **Loss:** log loss of win, draw and loss in the next league match; the five numbers that make chances of a gap are fitted for each season on 2021 and the seasons after it before that one.
+- **Main number:** candidate less reference on 2025-2026, the 27 leagues, scored once. Each count alone at its best share is printed beside it and decides nothing.
+- **Better ratings** if the interval over match days is below 0.
+
+## B. Do better ratings of the leagues give better European odds?
+
+Both sets of ratings through `europe_state.run` with its constants as they are, and then the page's whole model (`europe_level.py`'s, line-ups and first legs out, as `europe_strengths.py` has it). European matches 2022-2024 and 2025-2026, competitions proper and qualifying apart.
+Also with the same shares in the European matches' own xG, where they have the statistics (the competitions proper).
+
+- **Goes to the owner as a change of the odds** if the page's model is better with them over 2022-2026 and in both halves. A gain under 0.003 cannot be told from noise on some 4,000 matches, and is said to be so.
+- The page's model has the leagues' old constants today. v10.0's are tried in it beside them: the first step from the one to the other.
+
+## C. Recent play on the European odds
+
+Box share's formula (`plain_box.forms`), half-life 3, on shots and on touches in the box, from league matches alone. A club's number is taken against what its own rating in its league usually goes with (f - b * rating), so that a side which always has the ball in a weak league gets nothing for it. The coefficient is
+taught by the 27 leagues' matches from 2021 to before each season, never by a European match, and counts 0.8 (`beta`, what a lead at home is worth in Europe). A club without the count is as usual: 0.
+
+- **Main numbers:** shots and touches in the box, each whole, on the page's model, European matches 2022-2026. Two tries: the stricter bar is t -2.24.
+- **Goes to the owner** if below 0 over all and in both halves. Half and one and a half, half-lives of 2, 5 and 8, and line-ups and first legs in the model, are printed and not chosen from.
+
+## Checks
+
+With every share at 0 the filter is v10.0's to the last bit. Noise in every result and count from 2025's first day on changes no rating and no term up to that day; a match's own count put in before it must change them. Made-up counts (dealt to other matches of the league and season) must not gain.
