@@ -67,3 +67,17 @@ alone, 0.87 (2 x 0.435) beside xG.
 
 **After the protocol.** A lead from the first leg in the odds themselves: -0.0009 (t -2.3) over all 7,085 matches, kept; one number for qualifying and knockouts apart no better (-0.0008). On top of it the trees give -0.0051 (t -4.1)
 and -0.0047 (t -2.2). A squad's last known price where there is none (400 or 800 days): 0.0000 and +0.0003 on 2018-2024, +0.0011 and +0.0012 (t +2.0) on 2025-2026, not used.
+
+# R4. The squads' prices (2027-01-01)
+
+The owner: "viking market values were updated a few weeks ago". True: `data/market_values.json` has Viking at 69.8 million euros on 31 December 2026. The odds read another source, the open dataset, whose last prices are from June 2026 and which has too few of Viking's players;
+that Viking had no market price was wrong. Written before the scores below.
+
+**R4a. Prices that stand still.** Every European match again with each player's price as it was on 1 July before the season (`fetch_europe_values.py --june`), squads as now, walked forward like the page's odds. Against prices of the day: all matches, the proper ones, and the proper ones from January on, 2018-2024 and 2025 (the last season with both).
+Fresh prices are worth having if they are better on the proper matches from January on over 2018-2025.
+
+**R4b. From a squad's total to the model's measure** (the log of the mean price of the 18 dearest). In the dataset: log total less that log mean, per club and season, its median and spread. Usable if the spread is below 0.15 (the prices beyond a club's strength spread 0.73).
+
+**R4c. Is it fair to renew some clubs only?** The mean change in the measure from July to January over the clubs of the league phases, and over clubs from leagues that run by the calendar year. If fresh prices drift, a renewed club gains on the others for no reason, and the drift is taken off.
+
+**Used from 1 January 2027 on, never for a match before**: for the Norwegian clubs in the league phases, if R4b holds. A club without a price gets one; a club with June's gets the new one if R4a says fresh is better.
