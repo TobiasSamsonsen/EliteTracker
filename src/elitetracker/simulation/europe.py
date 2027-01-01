@@ -123,6 +123,11 @@ def rates(gap, home, model: dict[str, float], open_play=0.0):
     return np.exp(model["goals"] + open_play + tilt), np.exp(model["goals"] + open_play - tilt)
 
 
+def held_back(lead, model: dict[str, float]):
+    """What a lead from the first leg takes from the gap in the second: the side ahead has less to play for."""
+    return model.get("lead", 0.0) * np.clip(lead, -3, 3)
+
+
 def match_odds(gap: float, home: float, model: dict[str, float], open_play: float = 0.0) -> list[float]:
     """Home win, draw, away win."""
     return score_odds(*rates(gap, home, model, open_play), model)
@@ -283,7 +288,7 @@ def project(state: dict[str, Any], strength: dict[str, float], model: dict[str, 
                 lead += (done["hg"] - done["ag"]) * (1 if at[done["home"]] == high[0] else -1)
                 continue
             side = 0 if final else -1 if home_low else 1
-            x, y = rates(gap + (0 if final else -ground[low] if home_low else ground[high]), side, model, pace_of)
+            x, y = rates(gap + (0 if final else -ground[low] if home_low else ground[high] + held_back(lead, model)), side, model, pace_of)
             lead += rng.poisson(x) - rng.poisson(y)
         x, y = rates(gap + (0 if final else ground[high]), 0 if final else 1, model, pace_of)
         extra = rng.poisson(x / 3) - rng.poisson(y / 3)

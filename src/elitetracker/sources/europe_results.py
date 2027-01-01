@@ -45,7 +45,8 @@ from elitetracker.sources.europe_details import match_key
 from elitetracker.sources.fotmob import FetchError
 
 HISTORY_PATH, RESULTS_PATH, RATINGS_PATH = Path("data/europe_history.json"), Path("data/europe_results.json"), Path("data/europe_ratings.json")
-MODEL_PATH, STRENGTH_PATH = Path("data/europe_model.json"), Path("data/europe_strength.json")      # the odds' weights, by hand; what the pages price with
+MODEL_PATH, TREES_PATH = Path("data/europe_model.json"), Path("data/europe_trees.json")            # the odds' weights and the qualifying's trees, by hand
+STRENGTH_PATH = Path("data/europe_strength.json")                                                 # what the pages price with
 UEFA = {"clq": "10611", "cl": "42", "elq": "10613", "el": "73", "eclq": "10615", "ecl": "10216"}
 OVER = timedelta(minutes=150)                  # after kick-off a result is there, extra time and all
 LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's page; a page whose match has no result yet (postponed)
@@ -463,11 +464,13 @@ def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
 
 # -- what the odds are made of ---------------------------------------------
 def strengths_due(data_dir: Path, now: datetime) -> bool:
-    """A match has begun without its odds kept, or a club is new among the league phases'."""
-    held, known = _read(data_dir / "europe.json"), _read(data_dir / STRENGTH_PATH.name)
+    """A match has begun without its odds kept, a club is new among the league phases', or a qualifying match is newly drawn."""
+    held, before, known = _read(data_dir / "europe.json"), _read(data_dir / "europe_qualifying.json"), _read(data_dir / STRENGTH_PATH.name)
     rows = [row for listed in held.get("all", {}).values() for row in listed]
+    drawn = [str(row[5]) for listed in before.get("matches", {}).values() for row in listed] if (data_dir / TREES_PATH.name).exists() else []
     return (data_dir / MODEL_PATH.name).exists() and (any(c not in known.get("clubs", {}) for row in rows for c in row[1:3])
-                                                      or any(row[5] not in known["played"] for row in rows if len(row) > 5 and begun(row[0], now)))
+                                                      or any(row[5] not in known["played"] for row in rows if len(row) > 5 and begun(row[0], now))
+                                                      or any(match not in known.get("qualifying", {}) for match in drawn))
 
 
 def begun(utc: str, now: datetime) -> bool:
@@ -475,20 +478,27 @@ def begun(utc: str, now: datetime) -> bool:
 
 
 def update_strengths(data_dir: Path, known: World, *, now: datetime) -> int:
-    """The league phases' clubs as they stand now, and the odds' parts of each match that has begun, as they stood before its day:
-    those are written once. 1 if anything is new."""
-    held, made, path = _read(data_dir / "europe.json"), _read(data_dir / MODEL_PATH.name), data_dir / STRENGTH_PATH.name
-    if not made or not held.get("all"):
+    """What the European pages price with: the league phases' clubs as they stand now, every match that has begun as it stood before its
+    day (written once), and the qualifying's matches. 1 if anything is new."""
+    made, path = _read(data_dir / MODEL_PATH.name), data_dir / STRENGTH_PATH.name
+    held, before = _read(data_dir / "europe.json"), _read(path)
+    if not made:
         return 0
-    parts, before, ours = europe_odds.Parts.read(made), _read(path), club_of(held, known.names)
-    met = defaultdict(list)
+    parts, ours, met = europe_odds.Parts.read(made), club_of(held, known.names), defaultdict(list)
     for m in known.found.meetings:
         met[m.result.comp, m.result.home, m.result.away].append(m)
-    key = lambda r: (r.day, r.home, r.away)
-    paces, pace_of = europe_odds.paces(known.results, {key(m.result): m.gap for m in known.found.meetings})
+    key = lambda m: (m.result.day, m.result.home, m.result.away)
+    paces, pace_of = europe_odds.paces(known.results, {key(m): m.gap for m in known.found.meetings})
+    records = europe_odds.records(known.results)
     tomorrow, clubs, played = (now + timedelta(days=1)).date().isoformat(), {}, {}
     on_turf = lambda club, day: known.country.get(club) == "NOR" and not is_grass(club, day)
-    for comp, rows in held["all"].items():
+    meeting = lambda comp, home, away, utc: next((m for m in met[comp, home, away] if same_match(m.result, utc[:10])), None)
+
+    def apart(m: rating.Meeting) -> tuple[list[float], float, bool]:
+        """Both sides' strength before the match, what parts them, and whether it is on a Norwegian club's turf."""
+        pair, turf = [parts.strength(c, side, m.result.day) for c, side in ((m.result.home, m.home), (m.result.away, m.away))], not m.result.neutral and on_turf(m.result.home, m.result.day)
+        return pair, pair[0] - pair[1] + parts.turf * turf + sim.held_back(records[key(m)][0], parts.model), turf
+    for comp, rows in held.get("all", {}).items():
         for utc, home, away, _, _, *rest in rows:
             for c in (home, away):
                 if c not in clubs and ours.get(c):
@@ -497,18 +507,31 @@ def update_strengths(data_dir: Path, known: World, *, now: datetime) -> int:
                                 **({"turf": parts.turf} if on_turf(ours[c], tomorrow) else {})}
             if not rest or not begun(utc, now):
                 continue
-            m = next((m for m in met[comp, ours.get(home), ours.get(away)] if same_match(m.result, utc[:10])), None)
             if rest[0] in before.get("played", {}):
                 played[rest[0]] = before["played"][rest[0]]
-            elif m:
-                pair = [parts.strength(c, side, m.result.day) for c, side in ((m.result.home, m.home), (m.result.away, m.away))]
-                goals = parts.goals(*pair, 0 if m.result.neutral else 1, paces[key(m.result)], not m.result.neutral and on_turf(m.result.home, m.result.day))
-                played[rest[0]] = [*(round(v, 3) for v in goals), *(round(v, DECIMALS) for v in pair)]
+            elif m := meeting(comp, ours.get(home), ours.get(away), utc):
+                pair, gap, _ = apart(m)
+                played[rest[0]] = [*(round(v, 3) for v in parts.goals(gap, 0 if m.result.neutral else 1, paces[key(m)])), *(round(v, DECIMALS) for v in pair)]
     data = {"asof": max(r.day for r in known.results if r.home_goals is not None), "model": parts.model, "clubs": clubs, "played": played}
+    qualifying = {}
+    if taught := _read(data_dir / TREES_PATH.name):
+        ahead = []
+        for comp, rows in _read(data_dir / "europe_qualifying.json").get("matches", {}).items():
+            for utc, home, away, _, _, match, *_ in rows:
+                if begun(utc, now) and str(match) in before.get("qualifying", {}):
+                    qualifying[str(match)] = before["qualifying"][str(match)]
+                elif m := meeting(f"{comp}q", str(home), str(away), utc):
+                    ahead.append((str(match), m, apart(m)))
+        seen = [europe_odds.columns(m, (parts.price(m.result.home, m.result.day), parts.price(m.result.away, m.result.day)), parts.line, turf, paces[key(m)], records[key(m)])
+                for _, m, (_, _, turf) in ahead]
+        for (match, m, (_, gap, _)), trees in zip(ahead, europe_odds.Trees(taught).odds(seen) if seen else ()):
+            goals, odds = europe_odds.qualifying_odds(parts, gap, 0 if m.result.neutral else 1, paces[key(m)], trees)
+            qualifying[match] = [round(v, 3) for v in (*goals, *odds)]
+        data["qualifying"] = qualifying
     if data == before:
         return 0
     short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-    _write(path, "{\n" + ",\n".join(f"{short(k)}:" + ("{\n" + ",\n".join(f"{short(c)}:{short(x)}" for c, x in v.items()) + "\n}" if k in ("clubs", "played") else short(v)) for k, v in data.items()) + "\n}\n")
+    _write(path, "{\n" + ",\n".join(f"{short(k)}:" + ("{\n" + ",\n".join(f"{short(c)}:{short(x)}" for c, x in v.items()) + "\n}" if k in ("clubs", "played", "qualifying") else short(v)) for k, v in data.items()) + "\n}\n")
     return 1
 
 

@@ -779,7 +779,7 @@ function overviewCardHead(title, caption, go) {
   return head;
 }
 
-/* The Norwegian clubs' European matches (europe.json; no odds: the model does not price them), read once. */
+/* The Norwegian clubs' European matches (europe.json; their odds are on the competitions' own pages), read once. */
 let europeMatches = null;
 function fetchEurope() {
   europeMatches ||= fetch('/data/europe.json').then((response) => (response.ok ? response.json() : null))

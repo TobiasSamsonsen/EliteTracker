@@ -20,8 +20,8 @@ sys.path.insert(0, "experiments/improvements")
 import europe_state as st  # noqa: E402
 
 SEASON = 2026
-SCALE = dict(dominance=0.54, value=0.73, turf=0.3)        # about each part's spread, so that one number holds all the weights
-PARTS = ("dominance", "value", "turf")
+SCALE = dict(dominance=0.54, value=0.73, turf=0.3, lead=1.0)        # about each part's spread, so that one number holds all the weights
+PARTS = ("dominance", "value", "turf", "lead")
 #         goals slope rho spread tempo draws, then PARTS
 START = np.array([0.0, 1.4, 0.04, 1.0, 0.7, 0.0] + [0.0] * len(PARTS))
 SPREAD = np.array([1, 1, 0.05, 0.1, 1, 0.3] + [0.1] * len(PARTS))
@@ -75,6 +75,7 @@ def known(folder):
     level, _ = europe_odds.paces(world.results, {k: m.gap for k, m in zip(key, rows)})
     of = lambda f: np.array([[f(m.home), f(m.away)] for m in rows])
     season, base = np.array([m.result.season for m in rows]), of(lambda s: s.strength)
+    past = europe_odds.records(world.results)
     lines, extra = {}, np.zeros_like(worth)
     for t in range(2016, SEASON + 1):                         # a squad's price against the club's strength, by the five seasons before
         k = np.repeat((season < t) & (season >= t - 5), 2) & ~np.isnan(worth.ravel())
@@ -84,8 +85,8 @@ def known(folder):
     lead = of(lambda s: s.level * s.form)
     turf = np.array([not m.result.neutral and world.country.get(m.result.home) == "NOR" and not is_grass(m.result.home, m.result.day) for m in rows])
     ground = np.array([0.0 if m.result.neutral else 1.0 for m in rows])
-    return dict(key=key, season=season, gap=np.array([m.gap for m in rows]), var=np.array([m.doubt for m in rows]), level=np.array([level[k] for k in key]), base=base, worth=worth, lines=lines, ground=ground,
-                x=np.column_stack([(lead[:, 0] - lead[:, 1]) / SCALE["dominance"], (extra[:, 0] - extra[:, 1]) / SCALE["value"], turf / SCALE["turf"]]),
+    return dict(met=rows, past=past, turf=turf, key=key, season=season, gap=np.array([m.gap for m in rows]), var=np.array([m.doubt for m in rows]), level=np.array([level[k] for k in key]), base=base, worth=worth, lines=lines, ground=ground,
+                x=np.column_stack([(lead[:, 0] - lead[:, 1]) / SCALE["dominance"], (extra[:, 0] - extra[:, 1]) / SCALE["value"], turf / SCALE["turf"], [past[k][0] for k in key]]),
                 proper=np.array([m.result.comp in ("cl", "el", "ecl") for m in rows]), y=np.array([0 if m.result.home_goals > m.result.away_goals else 1 if m.result.home_goals == m.result.away_goals else 2 for m in rows]),
                 scored=np.array([m.result.home_goals + m.result.away_goals for m in rows], float), nor=np.array([(world.country.get(m.result.home) == "NOR") != (world.country.get(m.result.away) == "NOR") for m in rows]))
 
@@ -102,7 +103,7 @@ def walk(D, years):
     """-> the weights of every year, and each match's odds by its year's."""
     p = np.full((len(D["y"]), 3), np.nan)
     with ProcessPoolExecutor(4) as pool:
-        got = list(pool.map(one, [(D, T) for T in years]))
+        got = list(pool.map(one, [({k: v for k, v in D.items() if k not in ("met", "past")}, T) for T in years]))
     for T, (_, q) in zip(years, got):
         p[D["season"] == T] = q
     return dict(zip(years, (w for w, _ in got))), p
@@ -120,8 +121,8 @@ def write(D, w):
             if on and v != (worth[club][-1][1] if club in worth else None):
                 worth.setdefault(club, []).append([day, v])
     r = lambda v: round(float(v), 4)
-    data = {"season": SEASON, "model": dict(goals=r(w[0]), slope=r(w[1] / 2), home=r(w[1] * edge), shock=r(shock), rho=r(w[2]), draws=r(w[5])),
-            **{k: r(v / SCALE[k]) for k, v in zip(PARTS, w[6:])}, "pace": r(w[4]), "line": [r(v) for v in D["lines"][SEASON]], "worth": dict(sorted(worth.items()))}
+    data = {"season": SEASON, "model": dict(goals=r(w[0]), slope=r(w[1] / 2), home=r(w[1] * edge), shock=r(shock), rho=r(w[2]), draws=r(w[5]), lead=r(w[9])),
+            **{k: r(v / SCALE[k]) for k, v in zip(PARTS[:3], w[6:])}, "pace": r(w[4]), "line": [r(v) for v in D["lines"][SEASON]], "worth": dict(sorted(worth.items()))}
     short = lambda v: json.dumps(v, separators=(",", ":"))
     Path("data/europe_model.json").write_text("{\n" + ",\n".join(f"{short(k)}:" + ("{\n" + ",\n".join(f"{short(c)}:{short(p)}" for c, p in v.items()) + "\n}" if k == "worth" else short(v)) for k, v in data.items()) + "\n}\n", encoding="utf-8", newline="\n")
     print({k: v for k, v in data.items() if k != "worth"}, len(worth), "squads")

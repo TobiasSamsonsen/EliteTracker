@@ -137,6 +137,26 @@ def test_the_page_with_strengths(tmp_path):
     assert "met" not in europe_view.competition_payload("cl", tmp_path)
 
 
+def test_a_lead_from_the_first_leg_takes_some_of_the_gap_in_the_second(tmp_path):
+    rows = season("2026-02-20", "2026-03-01")
+    write(tmp_path, rows)
+    legs = lambda: [leg for tie in europe_view.competition_payload("cl", tmp_path)["ties"]["playoff"] for leg in [dict(leg, first=tie["legs"][0].get("score")) for leg in tie["legs"][1:]] if "score" not in leg]
+    before = legs()
+    path = tmp_path / "europe_strength.json"
+    held = json.loads(path.read_text(encoding="utf-8"))
+    path.write_text(json.dumps(held | {"model": MODEL | {"lead": -0.1}}), encoding="utf-8")
+    after = legs()
+    assert before and len({leg["p"][0] for leg in before}) == 1                                   # level clubs, each at home
+    for old, new in zip(before, after):
+        lead = new["first"][1] - new["first"][0]
+        assert (new["p"][0] < old["p"][0]) == (lead > 0) and (new["p"][0] > old["p"][0]) == (lead < 0)
+    state = sim.bracket("cl", as_matches(rows))
+    flat = dict.fromkeys((r["club"] for r in state["table"]), 0.0)
+    ahead = next(tie["clubs"][0] for tie in state["ties"]["playoff"] if tie["goals"][0] > tie["goals"][1] and not tie["played"])
+    through = lambda model: sim.project(state, flat, model, runs=4000)["reach"][ahead]["r16"]
+    assert through(MODEL | {"lead": -0.3}) < through(MODEL)
+
+
 def test_strengths_for_the_places_alone(tmp_path):
     write(tmp_path, season("2026-01-05", "2026-01-30"))
     path = tmp_path / "europe_strength.json"

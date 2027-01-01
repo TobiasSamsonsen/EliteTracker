@@ -3,6 +3,7 @@ replays. `tests/test_rerate.py` holds the what-if page's port of the last."""
 
 import gzip
 import json
+import math
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -448,6 +449,60 @@ def test_goals_a_match_follow_the_clubs_and_what_is_said_comes_before_the_day():
     said, now = europe_odds.paces(rows, {})
     more, _ = europe_odds.paces([*rows[:-2], R("2026-02-01", "1", "3", 9, 9, 2026, None, "cl"), rows[-1]], {})
     assert said == more and now("1", "cl") > now("3", "cl")                       # a match's own goals are not in what is said of it
+
+
+def test_the_qualifyings_matches_have_odds_from_the_draw_and_keep_them(data_dir):
+    folder, slices = data_dir
+    path = folder / "europe_strength.json"
+    (folder / "europe_model.json").write_text(json.dumps({"season": 2026, "model": {"goals": 0.09, "slope": 0.57, "home": 0.3, "shock": 0.3, "rho": 0.0, "draws": -0.05, "lead": -0.1},
+                                                          "dominance": 0.2, "value": 0.15, "turf": 0.5, "pace": 0.5, "line": [2.4, 12.8], "worth": {}}), encoding="utf-8")
+    leaf = lambda v: [[-1], [v], [0], [0], [0]]
+    (folder / "europe_trees.json").write_text(json.dumps({"season": 2026, "names": list(europe_odds.NAMES), "start": [0.0, 0.0, 0.0], "trees": [leaf(0.6), leaf(0.0), leaf(0.0)]}), encoding="utf-8")
+    row = lambda utc, home, away, hg=None, ag=None, match="q1": [utc, home, away, hg, ag, match, "q1", None, None]
+    def listed(*rows):
+        (folder / "europe_qualifying.json").write_text(json.dumps({"season": 2027, "checked": "x", "clubs": ["5"], "names": {}, "matches": {"cl": list(rows)}}), encoding="utf-8")
+    def update(now):
+        due = live.strengths_due(folder, now)
+        return due, live.update_strengths(folder, live.world(folder, slices, {}, {}), now=now), json.loads(path.read_text(encoding="utf-8"))["qualifying"]
+    at = lambda day: datetime.fromisoformat(f"{day}T20:00:00+00:00")
+    listed(row("2027-07-07T18:00:00Z", "1", "5"), row("2027-07-14T18:00:00Z", "5", "1", match="q2"))
+    due, new, odds = update(at("2027-07-01"))
+    assert due and new == 1 and set(odds) == {"q1", "q2"} and all(sum(v[2:]) == pytest.approx(1, abs=0.002) for v in odds.values())
+    assert odds["q1"][0] > odds["q1"][1] and odds["q1"][2] > 0.5
+    # The first leg is over: its odds stay, and its lead is in the second's.
+    listed(row("2027-07-07T18:00:00Z", "1", "5", 3, 0), row("2027-07-14T18:00:00Z", "5", "1", match="q2"))
+    data = json.loads((folder / "europe_results.json").read_text(encoding="utf-8"))
+    data["pages"]["clq:2027"] = live.pack([["2027-07-07", "1", "5", 3, 0, None, False, None]])
+    (folder / "europe_results.json").write_text(json.dumps(data), encoding="utf-8")
+    _, new, after = update(at("2027-07-08"))
+    assert new == 1 and after["q1"] == odds["q1"] and after["q2"] != odds["q2"]
+    assert update(at("2027-07-08"))[:2] == (False, 0)
+
+
+def test_what_the_trees_read_is_from_before_the_match():
+    rows = [R("2026-07-07", "1", "2", 3, 1, 2026, None, "clq", (2.0, 0.5)), R("2026-07-10", "2", "9", 2, 2, 2026, "AAA"), R("2026-07-14", "2", "1", 5, 0, 2026, None, "clq")]
+    read = europe_odds.records(rows)
+    lead, second, (two, one) = read["2026-07-14", "2", "1"]
+    assert (lead, second) == (-2.0, 1.0) and read["2026-07-07", "1", "2"][:2] == (0.0, 0.0)
+    assert one[:5] == pytest.approx([2, 2, 1.5, 4, 2]) and one[5:] == [7.0, 1.0, 1.0]
+    assert two[0] == pytest.approx(-2 * 0.8) and two[5:] == [4.0, 2.0, 1.0]
+    last = rows[-1]
+    assert europe_odds.records([*rows[:-1], R(last.day, "2", "1", 0, 7, 2026, None, "clq")]) == read
+    assert europe_odds.records([R("2026-10-01", "1", "2", 1, 0, 2020, None, "cl"), R("2026-10-15", "2", "1", 1, 0, 2020, None, "cl")])["2026-10-15", "2", "1"][1] == 0      # a group
+
+
+def test_the_trees_are_read_as_they_were_taught():
+    nan = float("nan")
+    row = lambda gap: [gap, *[0.0] * (len(europe_odds.NAMES) - 1)]
+    split = [[0, -1, -1], [0.5, -1.0, 1.0], [1, 0, 0], [2, 0, 0], [0, 0, 0]]          # under 0.5 to the left, an unknown to the right
+    leaf = [[-1], [0.0], [0], [0], [0]]
+    trees = europe_odds.Trees({"names": list(europe_odds.NAMES), "start": [0.0, 0.0, 0.0], "trees": [split, leaf, leaf]})
+    home = trees.odds([row(0.4), row(0.5), row(nan)])[:, 0]
+    assert home == pytest.approx([math.exp(-1) / (math.exp(-1) + 2), math.e / (math.e + 2), math.e / (math.e + 2)])
+    held = json.loads((Path(__file__).parents[1] / "data" / "europe_trees.json").read_text(encoding="utf-8"))
+    assert europe_odds.Trees(held).odds([row(1.0), row(-1.0)])[:, 0].tolist() == sorted(europe_odds.Trees(held).odds([row(1.0), row(-1.0)])[:, 0], reverse=True)
+    with pytest.raises(AssertionError):
+        europe_odds.Trees(held | {"names": held["names"][::-1]})
 
 
 def test_the_page_shows_ours_as_the_site_does_and_every_league(data_dir):

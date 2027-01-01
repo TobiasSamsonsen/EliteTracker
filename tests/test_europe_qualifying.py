@@ -129,6 +129,15 @@ def test_the_summer_has_the_qualifying_alone_and_last_seasons_table_is_gone(tmp_
     assert second["leg"]["score"] == [0, 1] and not second["leg"]["home"] and second["away"]["form"][0]["score"] == [0, 1]
     assert {m["id"] for m in everything["matches"] if m["comp"] == "eclq"} == set(matches)
 
+    # The odds are each match's own, by fotmob's id, on the page and in the match's file.
+    assert not any("p" in m for m in matches.values())
+    leg = next(row for row in quali.load_qualifying(tmp_path / "europe_qualifying.json")["matches"]["ecl"])
+    (tmp_path / "europe_strength.json").write_text(json.dumps({"model": {}, "clubs": {}, "qualifying": {str(leg[5]): [1.4, 1.1, 0.5, 0.2, 0.3]}}), encoding="utf-8")
+    page = europe_view.competition_payload("ecl", tmp_path)
+    priced = [one for tie_ in page["qualifying"]["ties"] for one in tie_["legs"] if "p" in one]
+    assert [(one["p"], one["goals"]) for one in priced] == [([0.5, 0.2, 0.3], [1.4, 1.1])]
+    assert europe_view.match_payloads(page, tmp_path)[priced[0]["id"]]["p"] == [0.5, 0.2, 0.3]
+
 
 def test_a_page_that_has_lost_its_results_is_refused(tmp_path):
     path = store(tmp_path, {"cl": tie("4", "3", "1 - 0", "0 - 0") + tie("1", "2", "1 - 0", None)})
