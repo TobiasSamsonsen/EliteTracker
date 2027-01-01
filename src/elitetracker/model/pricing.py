@@ -11,7 +11,7 @@ walk-forward backtest all price a match the same way, in this order:
    gap-dependent term below reads.
 2. The goals side: the attack/defence rates at that gap (`home_beta`), with
    the stakes on the goals (STAKES_GOALS), into the score grid. Between the
-   two, in Eliteserien, the clubs' box share (`with_box_share`, v10.0): it
+   two the clubs' share of the play lately (`with_box_share`, v10.0): it
    reads the goal difference both sides have come to so far and moves both.
 3. The blend: the Elo odds and the grid's own, geometrically, at the gap's
    weight on Elo (`blend_gamma`).
@@ -81,7 +81,7 @@ def goal_rates(odds: list[MatchProbabilities], ad: AttackDefence, match: Match,
 
 
 def with_box_share(odds: list[MatchProbabilities], ad: AttackDefence, match: Match, stakes: list[float],
-                   gap: float | None, config: EloConfig) -> tuple[list[MatchProbabilities], list[float]]:
+                   gap: box_share.Gap | None, config: EloConfig) -> tuple[list[MatchProbabilities], list[float]]:
     """`odds` moved by the clubs' box share, and by how many rating points each
     (the home side's way): `gap` is the home side's form less the away side's
     (`box_share.BoxShare.gap`), None where there is none."""
@@ -100,7 +100,7 @@ def blend_weight(elo: MatchProbabilities, ad: AttackDefence) -> float:
 
 
 def match_odds(elo: MatchProbabilities, ad: AttackDefence, match: Match, stakes: float = 0.0,
-               box_gap: float | None = None, config: EloConfig | None = None) -> Priced:
+               box_gap: box_share.Gap | None = None, config: EloConfig | None = None) -> Priced:
     """The published odds: `elo` (from `elo_odds`, with the same `stakes` and
     `config`), moved by the clubs' box share (`box_gap`), blended with the
     attack/defence score grid."""

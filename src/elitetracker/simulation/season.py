@@ -34,6 +34,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from elitetracker.model.attack_defence import GOAL_CAP, AttackDefence, scoreline_rates
+from elitetracker.model.box_share import Gap
 from elitetracker.model.career import team_ids
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.pricing import blend_weight, elo_odds, goal_rates, with_box_share
@@ -270,7 +271,7 @@ def _blended(grid: np.ndarray, elo: np.ndarray, weight: np.ndarray | None) -> tu
 def _fixtures(
     matches: list[Match], ratings: dict[str, float], index_of: dict[str, int], config: EloConfig,
     ad: AttackDefence, blend: bool = True, league: str = "", played: np.ndarray | None = None,
-    stakes: bool = False, shifts: dict[str, float] | None = None, box_gaps: dict[str, float] | None = None,
+    stakes: bool = False, shifts: dict[str, float] | None = None, box_gaps: dict[str, Gap] | None = None,
 ) -> Fixtures:
     """Every unplayed fixture's outcome odds and scoreline tables, computed
     once and all together: `model.pricing`'s match odds with the score grids
@@ -407,7 +408,7 @@ def simulate_season(
     rival_bands: tuple[tuple[int, int], ...] = (),
     keep_runs: bool = False,
     shifts: dict[str, float] | None = None,
-    box_gaps: dict[str, float] | None = None,
+    box_gaps: dict[str, Gap] | None = None,
 ) -> SeasonProjection:
     """`ad` is the attack/defence state as of the matches given; the outcome odds
     are its blend with the Elo odds. Without one every club is an average side,

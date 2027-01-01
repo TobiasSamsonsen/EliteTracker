@@ -104,8 +104,8 @@ function goalRates(model, homeId, awayId, eloGap, forOdds = false) {
   return [lam, mu];
 }
 
-/* Rating points the clubs' box share moves the odds by, the home side's way: Eliteserien only
-   (report.model.box_share, v10.0), ported from model/pricing.py with_box_share. */
+/* Rating points the clubs' share of the play lately moves the odds by, the home side's way: the touches in
+   the box in Eliteserien, the shots in OBOS-ligaen (report.model.box_share, v10.0), ported from model/pricing.py with_box_share. */
 function boxSharePoints(model, odds, homeId, awayId) {
   const box = model.box_share;
   const home = box?.teams[homeId];

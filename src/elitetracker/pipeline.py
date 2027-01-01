@@ -428,12 +428,17 @@ def touches_table(root: Path = NORMALIZED_DIR) -> dict[str, tuple[float, float]]
 
 
 @functools.cache
-def box_gap_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
-    """match_id -> the home side's box share less the away side's before every played Eliteserien match: what the
+def box_gap_table(root: Path = NORMALIZED_DIR) -> dict[str, box_share.Gap]:
+    """match_id -> the home side's share of the play lately less the away side's before every played match: what the
     backtest prices each played match with."""
-    gaps: dict[str, float] = {}
-    box_share.replay(_eliteserien_played(root), touches_table(root), gaps)
+    gaps: dict[str, box_share.Gap] = {}
+    for slug, signal in box_share.SIGNALS.items():
+        box_share.replay(_played(root, slug), _box_counts(root, slug), box_share.BoxShare(signal), gaps)
     return gaps
+
+
+def _box_counts(root: Path, slug: str) -> dict[str, tuple[float, float]]:
+    return touches_table(root) if slug == "eliteserien" else shot_count_table(root)
 
 
 @functools.cache
@@ -443,21 +448,21 @@ def europe_events(root: Path = NORMALIZED_DIR) -> list[EuropeanEvent]:
 
 
 @functools.cache
-def _box_before(root: Path, season: int) -> box_share.BoxShare:
-    return box_share.replay([row for row in _eliteserien_played(root) if row[0] < season], touches_table(root))
+def _box_before(root: Path, slug: str, season: int) -> box_share.BoxShare:
+    return box_share.replay([row for row in _played(root, slug) if row[0] < season], _box_counts(root, slug), box_share.BoxShare(box_share.SIGNALS[slug]))
 
 
 def box_state(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> box_share.BoxShare | None:
-    """Every club's box share after the played matches of `matches`, a view of `season`; None in OBOS-ligaen."""
-    if slug != box_share.LEAGUE or season < box_share.FIRST_SEASON:
+    """Every club's share of the play lately after the played matches of `matches`, a view of `season`; None before there are counts."""
+    if season < box_share.SIGNALS[slug].first_season:
         return None
-    state = box_share.replay([(season, m) for m in matches], touches_table(root), state=_box_before(root, season))
+    state = box_share.replay([(season, m) for m in matches], _box_counts(root, slug), _box_before(root, slug, season))
     state.start_season(season)
     return state
 
 
-def fixture_box_gaps(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> dict[str, float]:
-    """match_id -> the home side's box share less the away side's for every unplayed fixture, as it stands."""
+def fixture_box_gaps(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> dict[str, box_share.Gap]:
+    """match_id -> the home side's share of the play lately less the away side's for every unplayed fixture, as it stands."""
     state = box_state(slug, season, matches, root)
     gaps = {m.match_id: state.gap(*team_ids(m)) for m in matches if not m.played} if state else {}
     return {match_id: gap for match_id, gap in gaps.items() if gap is not None}
@@ -495,8 +500,8 @@ def lineup_history(root: Path = NORMALIZED_DIR) -> dict[str, dict[str, Any]]:
     return out
 
 
-def _eliteserien_played(root: Path) -> list[tuple[int, Match]]:
-    return [(s.season, m) for s in load_slices(root) if s.league == "eliteserien" for m in s.matches if m.played]
+def _played(root: Path, slug: str = "eliteserien") -> list[tuple[int, Match]]:
+    return [(s.season, m) for s in load_slices(root) if s.league == slug for m in s.matches if m.played]
 
 
 @functools.cache
@@ -514,7 +519,7 @@ def lineup_table(root: Path = NORMALIZED_DIR) -> dict[str, float]:
         if shift:
             out[match.match_id] = shift
 
-    lineup.walk(_eliteserien_played(root), lineups, on_match=score)
+    lineup.walk(_played(root), lineups, on_match=score)
     return out
 
 
@@ -533,7 +538,7 @@ def prediction_shifts(root: Path = NORMALIZED_DIR) -> dict[str, float]:
 def _lineup_model(root: Path) -> Any:
     from elitetracker.model import lineup
 
-    return lineup.walk(_eliteserien_played(root), lineup_history(root))
+    return lineup.walk(_played(root), lineup_history(root))
 
 
 def fixture_lineups(slug: str, season: int, matches: list[Match], root: Path = NORMALIZED_DIR) -> dict[str, float]:
@@ -1011,11 +1016,11 @@ def build_report(
             **({"lineup": {"per_regular": round(lineup_model.ELO_PER_REGULAR, 1),
                            "per_gap": round(lineup_model.ELO_PER_GAP, 1),
                            "from": lineup_model.MIN_MATCHES + 1}} if slug == "eliteserien" else {}),
-            # The clubs' box share on the odds (model.box_share, v10.0): the compare tool prices with it too.
+            # The clubs' share of the play lately on the odds (model.box_share, v10.0): the compare tool prices with it too.
             **({"box_share": {
-                "half_life": box_share.SHORT_HALF_LIFE,
-                "points": round(box_share.POINTS_PER_GOAL * box_share.GOALS_PER_SHARE, 2), "usual": box_share.USUAL,
-                "per_goal": box_share.PER_EXPECTED_GOAL, "points_per_goal": box_share.POINTS_PER_GOAL,
+                "of": "touches" if slug == "eliteserien" else "shots", "half_life": box.signal.half_life,
+                "points": round(box_share.POINTS_PER_GOAL * box.signal.goals_per_share, 2), "usual": box.signal.usual,
+                "per_goal": box.signal.per_goal, "points_per_goal": box_share.POINTS_PER_GOAL,
                 "goals_per_point": round(box_share.GOALS_PER_POINT, 7),
                 "teams": {row.team_id: round(form, 4) for row in live_table if (form := box.form(row.team_id)) is not None},
             }} if box else {}),
@@ -2001,14 +2006,14 @@ def _table_payload(
 def _fixtures_payload(
     matches: list[Match], ratings: dict[str, float], elo_config: EloConfig, ad: AttackDefence,
     *, league: str = "", stakes: dict[str, float] | None = None, lineups: dict[str, float] | None = None,
-    box_gaps: dict[str, float] | None = None,
+    box_gaps: dict[str, box_share.Gap] | None = None,
 ) -> list[dict[str, Any]]:
     """Upcoming fixtures with three-way odds and the most likely scorelines,
     priced as everywhere else (`model.pricing`). `stakes` (match_id ->
     P_home - P_away, `model.stakes.fixture_gaps`) adds the table-stakes term,
     from the table as it stands, for the fixtures that are both sides' next. `lineups` (match_id -> Elo
     for the home side, `fixture_lineups`) adds the confirmed XIs' term through the same channel. `box_gaps`
-    (`fixture_box_gaps`) adds the clubs' box share."""
+    (`fixture_box_gaps`) adds the clubs' share of the play lately."""
     stakes = stakes or {}
     box_gaps = box_gaps or {}
     lineups = lineups or {}
@@ -2027,7 +2032,7 @@ def _fixtures_payload(
                             ad, match, stakes=total, box_gap=box_gaps.get(match.match_id), config=elo_config)
         moved = {key: round(value, 1) for key, value in (
             ("surface_elo", edge), ("stakes_elo", table_stakes.STAKES_ELO * gap), ("lineup_elo", xi),
-            ("box_elo", priced.box_elo)) if abs(value) >= 0.5}
+            ("box_elo" if league == "eliteserien" else "shot_elo", priced.box_elo)) if abs(value) >= 0.5}
         probabilities = priced.odds
         scorelines = priced.scorelines()
         payload.append(

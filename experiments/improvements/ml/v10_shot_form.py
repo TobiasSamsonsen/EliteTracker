@@ -1,6 +1,6 @@
 """Recent shot form as one plain term on OBOS-ligaen's odds, on top of v10.0. Protocol: v10.md, "Shot form". After v10_on_top.py base. No odds of a bookmaker.
 
-    PYTHONPATH=src python experiments/improvements/ml/v10_shot_form.py [check | eliteserien]
+    PYTHONPATH=src python experiments/improvements/ml/v10_shot_form.py [check | eliteserien | release]
 """
 import sys
 from pathlib import Path
@@ -86,6 +86,17 @@ def eliteserien():
                 print(f"{lab}, half-life {half}, {m} of it n {len(rows)} {R.line(v, N['day'][rows])} | " + " ".join(f"{v[s[rows] == T].mean():+.4f}" for T in YEARS) + f" | 2025-2026 {R.line(t.won(N, 'shipped', m * add, fin), N['day'][fin])} | coefficient {got[2026][0]:+.3f} (t {got[2026][3]:+.1f})", flush=True)
 
 
+def release():
+    """The numbers of the live code (`model/box_share.py`): taught by everything abroad to the end of 2026."""
+    for what, league in (("shots", "obosligaen"), ("box_touches", "eliteserien")):
+        _, D, abroad, _ = load(what, league)
+        there = {}
+        for rows, counts in abroad.values():
+            there |= share(rows, counts, 3)
+        c, a, b, tv, n = pt.coefficient(D, np.array([there.get(i, np.nan) for i in D["id"].tolist()]), 10 ** 9, (D["season"] >= 2021) & D["has"].astype(bool))
+        print(f"{league}: {what}, half-life 3: coefficient {c:.4f} (t {tv:+.1f}, n {n}, {len(abroad)} leagues), a {a:.4f}, b {b:.4f}")
+
+
 def check():
     """Noise in every result and count from 2025's first day on must change nothing predicted for that day; a count of the match itself put in must."""
     N, D, abroad, home = load()
@@ -104,4 +115,4 @@ def check():
 
 
 if __name__ == "__main__":
-    {"check": check, "eliteserien": eliteserien}.get("".join(sys.argv[1:]), main)()
+    {"check": check, "eliteserien": eliteserien, "release": release}.get("".join(sys.argv[1:]), main)()

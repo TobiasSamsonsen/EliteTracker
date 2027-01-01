@@ -11,7 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
-ARMS = {"v10": {}, "none": {"off": True}, "sd 0.15": {"sd": .15}, "sd 0.25": {"sd": .25}}
+ARMS = {"v10": {}, "none": {"off": True}, "cut": {"cut": 60}, "old": {"old": True}}
 CUTS = ("pre", "q1", "q2", "q3")
 
 
@@ -26,11 +26,22 @@ def job(task):
     how = ARMS[arm]
     if how.get("off"):
         pl.europe_events = lambda *a, **k: []
-        box_share.GOALS_PER_SHARE = 0.0
+        pl.fixture_box_gaps = lambda *a, **k: {}
         defaults = attack_defence.ADConfig.__init__.__defaults__
         names = [f.name for f in attack_defence.ADConfig.__dataclass_fields__.values()]
         attack_defence.ADConfig.__init__.__defaults__ = tuple(0.0 if n == "shots_weight" else d for n, d in zip(names[-len(defaults):], defaults))
         assert attack_defence.ADConfig().shots_weight == 0
+    if how.get("old"):
+        box_share.SIGNALS = {"eliteserien": box_share.Signal(2021, 8, .5 * 2.8578, -.0349, .1048), "obosligaen": box_share.Signal(9999, 8, 0, 0, 0)}
+    if how.get("cut"):
+        whole = pl.fixture_box_gaps
+
+        def near(slug, season, matches, root=pl.NORMALIZED_DIR):
+            day = max((m.date for m in matches if m.played), default=min(m.date for m in matches))
+            last = str(date.fromisoformat(day) + timedelta(days=how["cut"]))
+            coming = {m.match_id for m in matches if m.date <= last}
+            return {i: g for i, g in whole(slug, season, matches, root).items() if i in coming}
+        pl.fixture_box_gaps = near
     careers = pl.build_all_careers()
     matches = pl.load_matches(pl.NORMALIZED_DIR / f"{slug}_{season}_matches.json")
     final = {r.team_id: i for i, r in enumerate(table_from_matches(matches))}
@@ -58,7 +69,7 @@ if __name__ == "__main__":
     keys = [k[1:] for k in held if k[0] == "v10"]
     print("spread of the final place in the forecast, 1/12 = 0.0833 when right (more: too sure):",
           {arm: round(float(np.mean([(held[(arm, *k)][2] - .5) ** 2 for k in keys])), 4) for arm in ARMS})
-    for a, b in (("v10", "none"), ("sd 0.15", "v10"), ("sd 0.25", "v10")):
+    for a, b in (("v10", "none"), ("cut", "v10"), ("v10", "old")):
         for name, of in (("all", lambda k: True), *((s, lambda k, s=s: s in k[1:3]) for s in ("eliteserien", "obosligaen", *CUTS))):
             out = []
             for i in (0, 1):

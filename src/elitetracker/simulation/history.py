@@ -25,6 +25,7 @@ from datetime import date, timedelta
 from typing import Callable, Iterable
 
 from elitetracker.model.attack_defence import AttackDefence
+from elitetracker.model.box_share import Gap
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.initial_ratings import TeamRating
@@ -141,7 +142,7 @@ def build_snapshot(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
-    box_gaps: Callable[[list[Match]], dict[str, float]] | None = None,
+    box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
     europe: Iterable[EuropeanEvent] = (),
 ) -> HistorySnapshot:
     """One history snapshot as of `on`, rewound from `league_matches` and `all_matches`. `box_gaps` works out the
@@ -185,7 +186,7 @@ def build_history(
     shots: dict[str, tuple[float, ...]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
-    box_gaps: Callable[[list[Match]], dict[str, float]] | None = None,
+    box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
     europe: Iterable[EuropeanEvent] = (),
     cache: dict[SnapshotKey, HistorySnapshot] | None = None,
 ) -> list[HistorySnapshot]:

@@ -928,7 +928,7 @@ function renderModelCard(report) {
     goalsRows.push([t('model.lineup'), t('model.lineupValue', { elo: model.lineup.per_regular })]);
     goalsRows.push([t('model.lineupScope'), t('model.lineupScopeValue')]);
   }
-  if (model.box_share) goalsRows.push([t('model.boxShare'), t('model.boxShareValue', { n: model.box_share.half_life })]);
+  if (model.box_share) goalsRows.push([t(model.box_share.of === 'shots' ? 'model.shotShare' : 'model.boxShare'), t('model.boxShareValue', { n: model.box_share.half_life })]);
 
   const simRows = [
     [t('model.simulations'), num(model.simulations)],

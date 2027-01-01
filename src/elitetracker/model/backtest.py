@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from elitetracker.model.attack_defence import ADConfig, AttackDefence, conditional_scorelines
+from elitetracker.model.box_share import Gap
 from elitetracker.model.career import SeasonSlice, replay
 from elitetracker.model.elo import EloConfig, era_config
 from elitetracker.model.europe_rating import EuropeanEvent
@@ -201,7 +202,7 @@ def shipped_cards(
     reds: dict[str, float] | None = None,
     threat: dict[str, tuple[float, float]] | None = None,
     counts: dict[str, tuple[int, int]] | None = None,
-    box_gaps: dict[str, float] | None = None,
+    box_gaps: dict[str, Gap] | None = None,
     europe: Iterable[EuropeanEvent] = (),
 ) -> tuple[Scorecard, Scorecard]:
     """Elo alone and the odds the site shows (Elo blended with the

@@ -104,10 +104,13 @@ def golden() -> dict:
     }
 
 
+TOUCHES = box_share.SIGNALS["eliteserien"]
+
+
 def box_share_case(ad, elo, match):
-    priced = match_odds(elo, ad, match, box_gap=0.06 - -0.03, config=app_state()[0])
-    return {"model": {"points": box_share.POINTS_PER_GOAL * box_share.GOALS_PER_SHARE, "usual": box_share.USUAL,
-                      "per_goal": box_share.PER_EXPECTED_GOAL, "points_per_goal": box_share.POINTS_PER_GOAL,
+    priced = match_odds(elo, ad, match, box_gap=box_share.Gap(0.06 - -0.03, TOUCHES), config=app_state()[0])
+    return {"model": {"points": box_share.POINTS_PER_GOAL * TOUCHES.goals_per_share, "usual": TOUCHES.usual,
+                      "per_goal": TOUCHES.per_goal, "points_per_goal": box_share.POINTS_PER_GOAL,
                       "goals_per_point": box_share.GOALS_PER_POINT, "teams": {"A": 0.06, "B": -0.03}},
             "points": priced.box_elo, "odds": [priced.odds.home_win, priced.odds.draw, priced.odds.away_win]}
 
