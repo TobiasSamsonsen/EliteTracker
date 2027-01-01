@@ -1,7 +1,6 @@
 """One rating for every club in Europe (v10.0): the filters, the results and their refresh, and the Norwegian clubs' matches in the
 replays. `tests/test_rerate.py` holds the what-if page's port of the last."""
 
-import gzip
 import json
 import math
 from datetime import datetime, timedelta, timezone
@@ -186,95 +185,141 @@ def results_file(path, **more):
 def test_only_pages_with_something_new_are_due(tmp_path):
     data = results_file(tmp_path / "r.json")
     assert live.due(data, NOW) == []
-    data["next"] |= {"cl": "2026-09-17T17:00:00Z", "ENG": "2026-09-17T17:00:00Z", "SWE": None}
-    assert live.due(data, NOW) == ["cl"]                                     # the league was asked yesterday
+    data["next"] |= {"clq": "2026-09-17T17:00:00Z", "cl": "2026-09-17T17:00:00Z", "ENG": "2026-09-17T17:00:00Z", "SWE": None}
+    assert live.due(data, NOW) == ["clq"]                                    # the league was asked yesterday, and the league phase is not asked for
     data["asked"]["ENG"] = "2026-09-15T06:00Z"
-    assert live.due(data, NOW) == ["cl", "ENG"]
-    data["asked"]["cl"] = "2026-09-18T06:00Z"                                # asked after the match, still no result: not again at once
+    assert live.due(data, NOW) == ["clq", "ENG"]
+    data["asked"]["clq"] = "2026-09-18T06:00Z"                               # asked after the match, still no result: not again at once
     assert live.due(data, NOW) == ["ENG"]
     data["asked"]["SWE"] = "2026-09-10T06:00Z"                               # a finished season: once a week
     assert live.due(data, NOW) == ["SWE", "ENG"]
+    data["asked"]["ENG"] = "2026-09-17T12:00Z"                               # a day old: soon enough for PitchAPI's list, not for fotmob's page
+    assert live.due(data | {"pitchapi": {"leagues": {"ENG": "l_e"}}}, NOW) == ["SWE", "ENG"]
+    assert live.due(data | {"pitchapi": {"leagues": {"ENG": "l_e"}}}, NOW, pitch=False) == ["SWE"]
 
 
 def test_a_refresh_keeps_what_it_holds(tmp_path):
     path = tmp_path / "r.json"
-    data = results_file(path, pages={"cl:2026": live.pack([["2026-09-10", "1", "2", 1, 0, (2.0, 0.4), False, [31, 12]]])}, clubs={"1": ["n1", "NOR"]})
-    data["next"] |= dict.fromkeys(["cl", "el", "ENG"], "2026-09-17T17:00:00Z")
+    data = results_file(path, pages={"clq:2026": live.pack([["2026-09-10", "1", "2", 1, 0, (2.0, 0.4), False, [31, 12]]])}, clubs={"1": ["n1", "NOR"]})
+    data["next"] |= dict.fromkeys(["clq", "elq", "ENG"], "2026-09-17T17:00:00Z")
     data["asked"]["ENG"] = "2026-09-01T06:00Z"
     path.write_text(json.dumps(data), encoding="utf-8")
     asked = []
 
     def get(league, season):
         asked.append((league, season))
-        if league == live.UEFA["el"]:
+        if league == live.UEFA["elq"]:
             raise FetchError("https://x: HTTP 403")
-        return [page_row(1, 2, "1 - 0", day="2026-09-10"), page_row(2, 3, "0 - 0")], {}, {}
+        return [page_row(1, 2, "1 - 0", day="2026-09-10"), page_row(2, 3, "0 - 0")]
 
-    assert live.update_results(path, now=NOW, only=tuple(live.UEFA), get=get) == 1
-    assert asked == [("42", "2026/2027"), ("73", "2026/2027")]               # refused: nothing more is asked for
+    assert live.update_results(path, now=NOW, get=get) == 1
+    assert asked == [(live.UEFA["clq"], "2026/2027"), (live.UEFA["elq"], "2026/2027")]       # refused: nothing more is asked for
     held = json.loads(path.read_text(encoding="utf-8"))
-    assert held["pages"]["cl:2026"]["rows"][0][5:] == [[2.0, 0.4], 0, [31, 12]]      # its xG and touches stay
+    assert held["pages"]["clq:2026"]["rows"][0][5:] == [[2.0, 0.4], 0, [31, 12]]             # its xG and touches stay
     assert held["clubs"]["1"] == ["n1", "NOR"] and held["clubs"]["3"] == ["n3", None]
-    data = held | {"asked": held["asked"] | {"cl": "2026-09-01T06:00Z"}, "next": held["next"] | {"cl": "2026-09-17T17:00:00Z"}}
+    data = held | {"asked": held["asked"] | {"clq": "2026-09-01T06:00Z"}, "next": held["next"] | {"clq": "2026-09-17T17:00:00Z"}}
     path.write_text(json.dumps(data), encoding="utf-8")
-    assert live.update_results(path, now=NOW, only=("cl",), get=lambda *_: ([], {}, {})) == 0
-    assert len(json.loads(path.read_text(encoding="utf-8"))["pages"]["cl:2026"]["rows"]) == 2       # an empty page takes nothing away
+    assert live.update_results(path, now=NOW, only=("clq",), get=lambda *_: []) == 0
+    assert len(json.loads(path.read_text(encoding="utf-8"))["pages"]["clq:2026"]["rows"]) == 2       # an empty page takes nothing away
 
 
-def table(*rows):
-    return [{"data": {"table": {"all": [], "xg": [{"id": i, "played": n, "xg": xg, "xgConceded": against} for i, n, xg, against in rows]}}}]
+# -- PitchAPI --------------------------------------------------------------
+def list_row(match, home, away, score=None, day="2026-09-17", status="finished"):
+    return {"id": match, "time_utc": f"{day}T17:00:00Z", "home_team": {"id": f"t{home}", "name": f"N{home}"}, "away_team": {"id": f"t{away}", "name": f"N{away}"},
+            "status": status if score or status != "finished" else "not_started", "score_home": score and score[0], "score_away": score and score[1]}
 
 
-def test_a_leagues_table_gives_its_clubs_xg():
-    assert live.totals(table((1, 2, 3.21, 1.0), (2, 2, 1.0, 3.21))) == {"1": (2, 3.21, 1.0), "2": (2, 1.0, 3.21)}
-    assert live.totals([{"data": {"tables": [{"table": {"xg": []}}, {"table": {}}]}}]) == {} == live.totals(None)
-    assert live.totals([*table((1, 32, 50.6, 41.0)), *table((1, 22, 34.0, 30.0))]) == {"1": (32, 50.6, 41.0)}      # a league split in two: the season so far
+def match_pages(match, home, xg, touches):
+    """A match's two addresses: each side's shots, the away side's first, and its touches."""
+    shots = [{"team_id": "other", "expected_goals": xg[1]}, {"team_id": f"t{home}", "expected_goals": xg[0] - 0.1}, {"team_id": f"t{home}", "expected_goals": 0.1}]
+    return {f"/v1/matches/{match}/shots": {"periods": [{"period": "FirstHalf", "shots": shots[:2]}, {"period": "SecondHalf", "shots": shots[2:]}]},
+            f"/v1/matches/{match}/stats": {"periods": [{"period": "All", "groups": [{"items": [{"key": "touches_opp_box", "home": touches[0], "away": touches[1]}]}]}]}}
 
 
-def test_a_new_matchs_xg_is_what_the_totals_grew_by():
-    def row(day, home, away, xg=None):
-        return [day, home, away, 1, 0, xg, False, None]
-    first = [row("2026-08-01", "1", "2"), row("2026-08-01", "3", "4")]
-    held = live.new_xg(first, {"1": (1, 1.5, 0.5), "2": (1, 0.5, 1.5), "3": (1, 2.0, 1.0), "4": (1, 1.0, 2.0)}, None)
-    assert [r[5] for r in first] == [None, None] and held["1"] == [1, 1, 1.5, 0.5]                      # read for the first time: nothing to compare with
-    # 1 has played twice since, 2 and 3 once and 4 twice: 2's match and 3's first, then the other one.
-    rows = [*first, row("2026-08-08", "2", "1"), row("2026-08-08", "4", "3"), row("2026-08-11", "1", "4")]
-    now = {"1": (3, 4.0, 1.85), "2": (2, 1.25, 2.25), "3": (2, 2.4, 2.9), "4": (3, 3.5, 4.15)}
-    held = live.new_xg(rows, now, held)
-    assert [[round(v, 2) for v in r[5]] for r in rows[2:]] == [[0.75, 0.75], [1.9, 0.4], [1.75, 0.6]]
-    # A table behind the matches gives nothing, and the next one both.
-    rows.append(row("2026-08-15", "1", "3"))
-    same = live.new_xg(rows, now, held)
-    assert rows[-1][5] is None and same == held
-    live.new_xg(rows, now | {"1": (4, 5.0, 2.05), "3": (3, 2.6, 3.9)}, same)
-    assert [round(v, 2) for v in rows[-1][5]] == [1.0, 0.2]
-    # The two clubs' tables far apart: an older match was corrected, and the new one stays without.
-    rows = [row("2026-08-01", "1", "2")]
-    live.new_xg(rows, {"1": (1, 1.5, 0.5), "2": (1, 0.5, 2.6)}, {})
-    assert rows[0][5] is None
+def england(path, **more):
+    """England due, its clubs 1 to 3 known at PitchAPI, and a match held that PitchAPI lacks."""
+    return results_file(path, asked=dict.fromkeys([*live.UEFA, "SWE"], "2026-09-17T06:00Z") | {"ENG": "2026-09-17T12:00Z"},
+                        next={"ENG": "2026-09-17T17:00:00Z"} | dict.fromkeys([*live.UEFA, "SWE"], "2026-10-01T17:00:00Z"),
+                        pitchapi={"leagues": {"ENG": "l_e"}, "clubs": {"t1": "1", "t2": "2", "t3": "3"}},
+                        pages={"ENG:2026": live.pack([["2026-09-01", "3", "1", 2, 2, [1.1, 0.9], False, [20, 21]]])}, **more)
 
 
-def test_a_new_matchs_touches_are_what_each_clubs_total_grew_by():
-    def row(day, home, away):
-        return [day, home, away, 1, 0, None, False, None]
-    rows = [row("2026-08-01", "1", "2"), row("2026-08-01", "3", "4")]
-    held = live.new_touches(rows, {"1": (1, 30), "2": (1, 12), "3": (1, 20), "4": (1, 21)}, None)
-    assert [r[7] for r in rows] == [None, None] and held["1"] == [1, 1, 30]                            # read for the first time
-    # 1 has played twice and cannot tell them apart: its opponents' sides are kept until it can.
-    rows += [row("2026-08-08", "2", "1"), row("2026-08-08", "4", "3"), row("2026-08-11", "1", "4")]
-    held = live.new_touches(rows, {"1": (3, 80), "2": (2, 30), "3": (2, 38), "4": (3, 81)}, held)
-    assert [r[7] for r in rows[2:]] == [[18, None], [None, 18], None]
-    # A list behind the matches gives nothing, and the next one both sides; more than a match can have is not believed.
-    rows.append(row("2026-08-15", "3", "2"))
-    same = live.new_touches(rows, {"1": (3, 80), "2": (2, 30), "3": (2, 38), "4": (3, 81)}, held)
-    assert rows[-1][7] is None and same == held
-    live.new_touches(rows, {"1": (3, 80), "2": (3, 52), "3": (3, 63), "4": (3, 81)}, same)
-    assert rows[-1][7] == [25, 22]
-    rows.append(row("2026-08-20", "3", "2"))
-    live.new_touches(rows, {"2": (4, 252), "3": (4, 70)}, {"2": [3, 3, 52], "3": [3, 3, 63]})
-    assert rows[-1][7] == [7, None]
-    half = live.results_of({"pages": {"ENG:2026": live.pack(rows)}})
-    assert [r.touches for r in half][-2:] == [(25, 22), None]                                          # half a match is none
+LIST = "/v1/leagues/l_e/matches?season=2026/2027&status=all"
+no_page = lambda *_: pytest.fail("fotmob asked")
+
+
+def test_a_leagues_results_xg_and_touches_come_from_pitchapi(tmp_path):
+    path = tmp_path / "r.json"
+    england(path)
+    there = {LIST: {"matches": [list_row("m1", 1, 2, (1, 0)), list_row("m2", 2, 3, (0, 3), status="awarded"), list_row("m3", 2, 3, (1, 1), status="canceled"),
+                                list_row("m4", 3, 2, day="2026-09-26"), {**list_row("m5", 1, 3), "time_utc": None}]}, **match_pages("m1", 1, (1.8, 0.3), (33, 9))}
+    asked = []
+    assert live.update_results(path, now=NOW, ask=lambda a: asked.append(a) or there[a], get=no_page) == 2         # a result and its xG
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["pages"]["ENG:2026"] == {"from": "2026-09-01", "rows": [[0, 3, 1, 2, 2, [1.1, 0.9], 0, [20, 21]], [16, 1, 2, 1, 0, [1.8, 0.3], 0, [33, 9]]]}
+    assert asked == [LIST, "/v1/matches/m1/shots", "/v1/matches/m1/stats"]
+    assert held["waiting"] == {} and held["next"]["ENG"] == "2026-09-26T17:00:00Z" and held["asked"]["ENG"] == "2026-09-18T12:00Z"
+
+
+def test_a_match_waits_for_its_shots_a_week(tmp_path):
+    path = tmp_path / "r.json"
+    england(path)
+    there = {LIST: {"matches": [list_row("m1", 1, 2, (1, 0))]}}
+    assert live.update_results(path, now=NOW, ask=there.get, get=no_page) == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["waiting"] == {"m1": ["ENG:2026", "2026-09-17", "1", "t1"]}
+    later = NOW + timedelta(hours=6)                                          # the list is not due, the match is asked about
+    asked = []
+    there |= match_pages("m1", 1, (1.8, 0.3), (33, 9))
+    assert live.update_results(path, now=later, ask=lambda a: asked.append(a) or there.get(a), get=no_page) == 1 and LIST not in asked
+    assert json.loads(path.read_text(encoding="utf-8"))["pages"]["ENG:2026"]["rows"][1][5:] == [[1.8, 0.3], 0, [33, 9]]
+    england(path)
+    there.pop("/v1/matches/m1/stats")                                         # shots and no touches yet: its xG at once, and it waits on
+    assert live.update_results(path, now=NOW, ask=there.get, get=no_page) == 2 and live.update_results(path, now=later, ask=there.get, get=no_page) == 0
+    assert "m1" in json.loads(path.read_text(encoding="utf-8"))["waiting"]
+    data = england(path) | {"waiting": {"m1": ["ENG:2026", "2026-09-01", "3", "t3"]}, "next": dict.fromkeys([*live.UEFA, "ENG", "SWE"], "2026-10-01T17:00:00Z")}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert live.update_results(path, now=NOW, ask=lambda _: None, get=no_page) == 0
+    assert json.loads(path.read_text(encoding="utf-8"))["waiting"] == {}      # 17 days old: given up
+
+
+def test_a_club_new_to_a_league_is_told_by_its_matches():
+    raw = [list_row("m1", 1, 8, (1, 0)), list_row("m2", 8, 9, day="2026-09-26"), list_row("m3", 2, 7, day="2026-09-27")]
+    page = [page_row(1, 80, "1 - 0"), page_row(80, 90, day="2026-09-26"), page_row(2, 70, day="2026-09-28")]
+    assert live.told(raw, page, {"t1": "1", "t2": "2"}) == {"t8": ["80", "n80"], "t9": ["90", "n90"]}          # 9 by 8, and 7's kick-off is another
+
+
+def test_fotmob_gives_the_results_when_pitchapi_has_not_answered_for_three_days(tmp_path):
+    path = tmp_path / "r.json"
+    data = england(path)
+    pages = []
+    get = lambda league, season: pages.append(league) or [page_row(1, 2, "1 - 0"), page_row(3, 1, "2 - 2", day="2026-09-01")]
+
+    def down(address):
+        raise FetchError(f"{address}: HTTP 500")
+    assert live.update_results(path, now=NOW, ask=down, get=get) == 0 and pages == []                          # asked yesterday: PitchAPI again next run
+    data["asked"]["ENG"] = "2026-09-15T06:00Z"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert live.update_results(path, now=NOW, ask=down, get=get) == 1 and pages == ["47"]
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["pages"]["ENG:2026"]["rows"] == [[0, 3, 1, 2, 2, [1.1, 0.9], 0, [20, 21]], [16, 1, 2, 1, 0]]
+    # It answers again: the match gets its xG although its result is held.
+    held["asked"]["ENG"], held["next"]["ENG"] = "2026-09-17T06:00Z", "2026-09-17T17:00:00Z"
+    path.write_text(json.dumps(held), encoding="utf-8")
+    there = {LIST: {"matches": [list_row("m1", 1, 2, (1, 0))]}, **match_pages("m1", 1, (1.8, 0.3), (33, 9))}
+    assert live.update_results(path, now=NOW, ask=there.get, get=no_page) == 1
+    assert json.loads(path.read_text(encoding="utf-8"))["pages"]["ENG:2026"]["rows"][1] == [16, 1, 2, 1, 0, [1.8, 0.3], 0, [33, 9]]
+
+
+def test_pitchapi_is_left_alone_after_a_refusal_and_after_three_failures():
+    page = live.pack([["2026-09-17", str(i), "99", 1, 0, None, False, None] for i in range(1, 9)])
+    for code, tries in ((429, 1), (500, live.FAILURES)):
+        data = {"pages": {"ENG:2026": page}, "waiting": {f"m{i}": ["ENG:2026", "2026-09-17", str(i), f"t{i}"] for i in range(1, 9)}}
+        asked = []
+
+        def ask(address):
+            asked.append(address)
+            raise FetchError(f"{address}: HTTP {code}")
+        assert live.fill(data, ask, NOW) == 0 and len(asked) == tries and len(data["waiting"]) == 8            # all asked about again
 
 
 def test_the_touches_stand_for_half_of_the_xg_once_the_league_has_shown_what_one_is_worth():
@@ -298,57 +343,23 @@ def test_a_match_to_come_is_foretold_and_teaches_nothing(world):
     assert last.gap > last.home.strength - last.away.strength > 0                  # at home
 
 
-def test_the_touches_come_from_the_list_the_leagues_page_links_to(monkeypatch):
-    asked = []
-    listed = {"TopLists": [{"StatList": [{"TeamId": 1, "MatchesPlayed": 2, "StatValue": 61.0}]}]}
-    page = {"fixtures": {"allMatches": []}, "table": [], "stats": {"teams": [{"name": "corner_taken_team", "fetchAllUrl": "https://x/corners"}, {"name": live.TOUCHES_LIST, "fetchAllUrl": "https://x/touches"}]}}
-    monkeypatch.setattr(live.time, "sleep", lambda s: asked.append("wait") or (4 <= s <= 8 or pytest.fail("too soon")))
-    monkeypatch.setattr(live.fotmob, "_download", lambda url: asked.append(url) or "")
-    monkeypatch.setattr(live.fotmob, "_page_props", lambda *_: page)
-    monkeypatch.setattr(live.fotmob, "_assert_season", lambda *_: None)
-    monkeypatch.setattr(live.fotmob, "download_bytes", lambda url: asked.append(url) or gzip.compress(json.dumps(listed).encode()))
-    assert live.fetch("47", "2026/2027") == ([], {}, {"1": (2, 61)})
-    assert asked == ["wait", "https://www.fotmob.com/leagues/47/matches/x?season=2026/2027", "wait", "https://x/touches"]
-
-    def fails(code):
-        def get(url):
-            raise FetchError(f"{url} returned HTTP {code}")
-        return get
-    monkeypatch.setattr(live.fotmob, "download_bytes", fails(500))
-    assert live.fetch("47", "2026/2027") == ([], {}, {})                     # the page's matches are not lost with them
-    monkeypatch.setattr(live.fotmob, "download_bytes", fails(429))
-    with pytest.raises(FetchError):                                          # a refusal stops the run
-        live.fetch("47", "2026/2027")
-    page["stats"] = None
-    assert live.fetch("47", "2026/2027") == ([], {}, {})
-
-
-def test_a_refresh_reads_a_leagues_xg_from_its_table(tmp_path):
-    path = tmp_path / "r.json"
-    results_file(path, asked=dict.fromkeys([*live.UEFA, "SWE"], "2026-09-17T06:00Z"), next={"ENG": "2026-09-17T17:00:00Z"} | dict.fromkeys([*live.UEFA, "SWE"], "2026-10-01T17:00:00Z"))
-    page = [page_row(1, 2, "1 - 0")], {"1": (1, 1.8, 0.3), "2": (1, 0.3, 1.8)}, {"1": (1, 33), "2": (1, 9)}
-    assert live.update_results(path, now=NOW, get=lambda *_: page) == 1
-    held = json.loads(path.read_text(encoding="utf-8"))
-    assert held["pages"]["ENG:2026"]["rows"] == [[0, 1, 2, 1, 0, [1.8, 0.3], 0, [33, 9]]] and held["touches"] == {"ENG:2026": {"1": [1, 1, 33], "2": [1, 1, 9]}} and held["xg"] == {"ENG:2026": {"1": [1, 1, 1.8, 0.3], "2": [1, 1, 0.3, 1.8]}}
-
-
-def test_uefas_matches_get_their_xg_from_their_own_pages_over_ninety_minutes(tmp_path):
-    results_file(tmp_path / "europe_results.json", clubs={"1": ["n1", "ENG"], "2": ["n2", "SWE"]},
-                 pages={"cl:2026": live.pack([["2027-02-24", "1", "2", 1, 1, None, False, None], ["2027-02-25", "2", "1", 1, 0, None, False, None]])})
-    (tmp_path / "europe.json").write_text(json.dumps({"season": 2026, "names": {"t_a": ["n1", "ENG"], "t_b": ["n2", "SWE"]}, "all": {
-        "cl": [["2027-02-24T20:00:00Z", "t_a", "t_b", 2, 1, "m_x"], ["2027-02-25T20:00:00Z", "t_b", "t_a", None, None, "m_y"]]}}), encoding="utf-8")
+def test_uefas_matches_come_from_the_european_pages_over_ninety_minutes(tmp_path):
+    results_file(tmp_path / "europe_results.json", clubs={"1": ["n1", "ENG"], "2": ["n2", "SWE"]}, pitchapi={"leagues": {}, "clubs": {"t_b": "2"}})
+    held = {"season": 2026, "clubs": {}, "names": {"t_a": ["n1", "ENG"], "t_b": ["called another thing", "SWE"]}, "all": {
+        "cl": [["2027-02-24T20:00:00Z", "t_a", "t_b", 3, 1, "m_x"], ["2027-02-25T20:00:00Z", "t_b", "t_a", 1, 0, "m_y"], ["2027-03-01T20:00:00Z", "t_b", "t_a", None, None, "m_z"]]}}
+    (tmp_path / "europe.json").write_text(json.dumps(held), encoding="utf-8")
     (tmp_path / "europe").mkdir()
-    (tmp_path / "europe" / f"{match_key('m_x')}.json").write_text(json.dumps({"extras": {"shots": [
-        [12, 0, 0, 0, 0.5], [90, 1, 0, 0, 0.25], [105, 0, 0, 0, 0.9], [120, 1, 0, 0, 0.79]]}}), encoding="utf-8")       # the last two: extra time and a shoot-out
-    assert live.fill_uefa(tmp_path) == 1 and live.fill_uefa(tmp_path) == 0
-    rows = json.loads((tmp_path / "europe_results.json").read_text(encoding="utf-8"))["pages"]["cl:2026"]["rows"]
-    assert rows == [[0, 1, 2, 1, 1, [0.5, 0.25]], [1, 2, 1, 1, 0]]
     page = tmp_path / "europe" / f"{match_key('m_x')}.json"
-    extras = {"shots": [[12, 0, 0, 0, 0.5]], "stats": {"touches_opp_box": [31, 14]}}
-    page.write_text(json.dumps({"extras": extras}), encoding="utf-8")
-    assert live.page_touches(tmp_path, "m_x") == [31, 14]
-    page.write_text(json.dumps({"extras": extras | {"shots": [[105, 0, 0, 0, 0.5]]}}), encoding="utf-8")
-    assert live.page_touches(tmp_path, "m_x") is None                         # extra time's are in them
+    shots = [[12, 0, 0, 0, 0.5], [90, 1, 0, 0, 0.25], [105, 0, 0, 0, 0.9], [120, 1, 0, 0, 0.79]]       # the last two: extra time and a shoot-out
+    page.write_text(json.dumps({"extras": {"shots": shots, "stats": {"touches_opp_box": [31, 14]}}, "ninety": [1, 1]}), encoding="utf-8")
+    rows = lambda: json.loads((tmp_path / "europe_results.json").read_text(encoding="utf-8"))["pages"]["cl:2026"]["rows"]
+    soon = datetime(2027, 2, 26, 8, 0, tzinfo=timezone.utc)
+    assert live.update_proper(tmp_path, soon) == 1 and live.update_proper(tmp_path, soon) == 0
+    assert rows() == [[0, 1, 2, 1, 1, [0.5, 0.25]]]                            # after 90 minutes, without the touches of 120; the other waits for its page
+    assert live.update_proper(tmp_path, soon + timedelta(days=1)) == 1 and rows()[1] == [1, 2, 1, 1, 0]
+    page.write_text(json.dumps({"extras": {"shots": shots[:2], "stats": {"touches_opp_box": [31, 14]}}}), encoding="utf-8")
+    assert live.update_proper(tmp_path, soon) == 0 and len(rows()) == 2         # fewer than are held: left as they are
+    assert live.update_proper(tmp_path, soon + timedelta(days=1)) == 1 and rows()[0] == [0, 1, 2, 3, 1, [0.5, 0.25], 0, [31, 14]]
 
 
 def test_the_page_has_our_clubs_as_this_seasons_table_has_them(monkeypatch):

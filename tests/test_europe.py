@@ -125,6 +125,7 @@ def test_a_played_match_is_read_once_and_an_unfinished_one_again(tmp_path):
     assert europe_details.update_details(data, tmp_path, key="k", now=NOW, fetch=fetch) == 1
     assert asked == ["m2", "m1"]                                # the newest first, and none that is not played
     assert europe_details.load_details(tmp_path, "m1")["extras"]["shots"][0][4] == 0.4
+    assert "ninety" not in europe_details.load_details(tmp_path, "m1")
     asked.clear()
     assert europe_details.update_details(data, tmp_path, key="k", now=NOW + timedelta(days=2), fetch=fetch) == 1 and asked == ["m2"]
     asked.clear()

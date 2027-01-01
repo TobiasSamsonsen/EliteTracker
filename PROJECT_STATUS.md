@@ -1151,7 +1151,6 @@ entertainment rating ("Match value: the European matches") are on.
 - [x] 35 % trees in the odds of the qualifying matches ("v10.0, part two").
 - [x] The line-ups of the qualifying matches as a signal: tested 31 December 2026, no help ("The line-ups of the qualifying matches").
 - [x] The strengths have a home in the refresh ("v10.0, part two").
-- [ ] January 2027, after two or three rounds: the touches and xG the refresh reads from fotmob's totals against PitchAPI's for the same matches, and the matches still without xG (`fill_europe_xg.py`).
 - [ ] June 2027, before the first qualifying draw: the squads' prices, the weights and the trees for 2027/28 (`docs/operations.md`, "The European odds, once a summer"). Without it last season's go on.
 - [ ] 26 February 2027: the last-16 draw; if PitchAPI is slow to list the ties, enter `draw`.
 
@@ -6434,10 +6433,10 @@ rating of all the teams, so include that. Protocol and every number: `experiment
 days before (half-life 120 days, from 20 matches on). Every number of the site's own code equals the research's (9,153 gaps, largest difference 9e-16).
 
 - **A result alone keeps its weight of 2** (home and away goals), and 0.87 beside xG. The 2.9 chosen with touches was no good for the 21 leagues without xG: +0.0033 (t +6.8) on 2022-2024, +0.0025 (t +6.5) on 2025-2026.
-- **New matches' touches** come from the list fotmob's league page links to, one more request a page. It has each club's total, so a new match's are what both totals grew by (`new_touches`). Season 2025/26
+- **New matches' touches** (from PitchAPI since the same day, next section) come from the list fotmob's league page links to, one more request a page. It has each club's total, so a new match's are what both totals grew by (`new_touches`). Season 2025/26
   played again with a visit every 3 to 6 days: both sides found for 6,437 of 7,043 matches (91 %), all of them right, but with totals summed from our own matches. fotmob's differ a little from that sum: England's 20 clubs after 18 rounds +2.8 on average (spread 4.6, of 464), its xG -0.15 (spread 0.47). What grows between
   two reads of fotmob's has only a round's share of it. So totals are never made from our own matches: the ones first put in that way gave England's last round 4.6 touches wrong a side, and were taken out the same day, before any was used. The first visit to a league stores its totals, and that round goes by xG alone. A match without touches does too. UEFA's are on the matches' own pages.
-- **21 league matches of 29 and 30 December without xG** (England 10, Scotland 6, Israel 3, Portugal 2: played just before the first totals were stored) have theirs and their touches from PitchAPI (`experiments/improvements/fill_europe_xg.py`, 52 requests). 35 clubs moved half a point or more, 5 at most. Seven older ones are not there either: PitchAPI has no
+- **21 league matches of 29 and 30 December without xG** (England 10, Scotland 6, Israel 3, Portugal 2: played just before the first totals were stored) have theirs and their touches from PitchAPI (52 requests; the refresh does it itself since, next section). 35 clubs moved half a point or more, 5 at most. Seven older ones are not there either: PitchAPI has no
   shots for three and does not list four.
 - **The scale stands:** 258 points a unit of strength fits now (+-7), 257 is used.
 - **The Norwegian leagues' odds do not move:** +0.00001 (t +1.2) on the version table's 4,800 matches, the largest move of one chance 0.7 points.
@@ -6478,6 +6477,22 @@ Better in 8 of 9 seasons (2020, one-legged ties, +0.0029). With extra trees aver
 **Checks.** The page's arithmetic (one home edge, one spread) against the model's own: between -0.0003 and +0.0001 a season, 2023-2026. The file's 324 played matches equal the research's to the fourth decimal. What is said of a
 match does not change with its own result (tests). The weights and trees of a season have seen only the seasons before it; the choice of parts has been looked at on all of them.
 
+
+## Europe's leagues from PitchAPI (2027-01-01) - the same data from another provider, no version
+
+The owner: "Are we not using pitchapi for everything we can? Why are you using different providers than pitchapi, for the same data
+pitchapi provides?" No good reason: fotmob was first because it has all 48 leagues, and xG and touches were then read from its season totals.
+
+- **From PitchAPI now:** results, xG and touches of the 27 leagues it covers, each match's own, and UEFA's league phases and knockouts from the files the
+  European pages already have (no request). The reading of season totals is gone. **fotmob still:** the 21 leagues PitchAPI lacks, UEFA's qualifying, who a club new to a league is, and
+  the 27's results if PitchAPI is silent for three days.
+- **The two sources agree.** 2025 and 2026, 10,880 matches both have: no score and no day differs. PitchAPI lacks 10 that we hold (kept), and had 8 we did not (one this season, seven of them last season's play-offs and last rounds).
+  Every one of the 463 clubs is told by its matches, none ambiguous; about 90 are spelt differently, so names are no key.
+- **Played again:** the 110 matches since 20 December taken out and fetched anew: all results, xG and touches as they were (237 requests, a minute). UEFA's pages made anew: identical.
+  Ratings and odds worked out by the old code and the new: the same files, byte for byte.
+- **Extra time.** PitchAPI's score is the one after it; its goals give the one after 90 minutes (`pitchapi.after_ninety`), which matched ours in seven of last season's eight. The eighth, Fiorentina - Jagiellonia on
+  26 February 2026, was 0-3 after 90 by the goals; ours says 1-4, worked out from the two legs, and stands in `data/europe_history.json` still. The touches of such a match are of 120 minutes and are left out; before, they would have counted.
+- **Cost:** about 700 requests a week. The free plan allows 15,000 a day.
 
 ## v10.0: shots, box share, European matches, and one rating for every club in Europe (2026-12-31)
 

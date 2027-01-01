@@ -565,17 +565,17 @@ def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_seas
     refresh_ratings(root, now, only=tuple(europe_results.UEFA), fotmob=fotmob)
 
 
-def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None = None, fotmob: bool = True) -> None:
+def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None = None, fotmob: bool = True, key: str | None = None) -> None:
     """The results behind the ratings of Europe's clubs, and those ratings where there is something new (`sources/europe_results.py`);
-    never raises. UEFA's competitions with the results, since the Norwegian clubs' matches there move their ratings; the leagues'
-    pages (`only` None) last in a run."""
+    never raises. UEFA's competitions with the results, since the Norwegian clubs' matches there move their ratings; the leagues
+    (`only` None) last in a run, from PitchAPI with its `key`."""
     data_dir = root.parent
     try:
-        gained = europe_results.update_results(data_dir / europe_results.RESULTS_PATH.name, now=now, only=only) if fotmob else 0
+        gained = europe_results.update_results(data_dir / europe_results.RESULTS_PATH.name, now=now, only=only, ask=europe_results.asker(key)) if fotmob else 0
         if gained:
             print(f"Europe's results: {gained} new")
-        if filled := europe_results.fill_uefa(data_dir):
-            print(f"Europe's results: xG of {filled} UEFA match(es)")
+        if filled := europe_results.update_proper(data_dir, now):
+            print(f"Europe's results: {filled} UEFA match(es) new or changed")
         if gained or filled or europe_results.ratings_due(data_dir, now) or europe_results.strengths_due(data_dir, now):
             slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
             known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root))
@@ -793,7 +793,7 @@ def _squads_only(root: Path, season: int | None, now: datetime | None = None) ->
                 print(f"Europe: {crests} crest(s) recorded")
         except Exception as exc:                        # noqa: BLE001 - a crest never fails the run
             print(f"::warning::Europe: crests skipped: {exc!r}")
-    refresh_ratings(root, now)
+    refresh_ratings(root, now, key=pitchapi.api_key())
     if now.hour in STALE_CHECK_HOURS:
         try:                                            # the crests of clubs new in Europe's top divisions
             fetch_crests({"names": europe_view.rated_crests(root.parent), "clubs": []}, limit=RATED_CRESTS)

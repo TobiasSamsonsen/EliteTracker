@@ -1,7 +1,8 @@
 """What the European matches' own pages show beyond the result, and every club's crest, both from PitchAPI. Display only.
 
 ``data/europe/<key>.json``, one file per played match (`match_key`): ``{referee, stadium, extras, lineups}``, the last two in
-`match_extras.json`'s and `lineups.json`'s formats, so the match page draws them with the same code. A file is written once and
+`match_extras.json`'s and `lineups.json`'s formats, so the match page draws them with the same code, and ``ninety``, the score after
+90 minutes of one that went to extra time, which the ratings count. A file is written once and
 never again, so a round adds eighteen small files to a commit where one long file would be stored anew each time.
 
 ``public/logos/europe/<key>.webp`` (`crest_key`): PitchAPI's crest as it is (150 px, 4-9 kB), fetched once per club. The Norwegian
@@ -53,7 +54,8 @@ def parse_details(bundle: dict[str, Any], home: str) -> dict[str, Any]:
             "extras": pitchapi.parse_match_extras(home, shots_data=bundle.get("shots"), stats_data=bundle.get("stats"),
                                                   momentum_data=bundle.get("momentum"), advanced_data=bundle.get("advanced")),
             "lineups": pitchapi.parse_lineups(bundle.get("lineups"), bundle.get("players"), bundle.get("advanced_players"),
-                                              bundle.get("events"))}
+                                              bundle.get("events")),
+            **({"ninety": score} if (score := pitchapi.after_ninety(bundle.get("events"))) else {})}
 
 
 def update_details(data: dict[str, Any], data_dir: Path, *, key: str | None, now: datetime, limit: int = PER_RUN,

@@ -434,3 +434,11 @@ def test_update_player_info_fetches_only_missing_players(tmp_path):
     assert added == 2 and asked == ["p_2", "p_3"]
     assert json.loads(info_path.read_text(encoding="utf-8")) == {"p_1": ["A. One", "NOR"], "p_2": ["P_2", "SWE"], "p_3": ["P_3", "SWE"]}
     assert b"\r\n" not in info_path.read_bytes()
+
+
+def test_the_score_after_ninety_minutes_of_a_match_with_extra_time():
+    goal = lambda period, minute, home, away, added=None: {"event_type": "goal", "period": period, "minute": minute, "minute_added": added, "score_home": home, "score_away": away}
+    halves = [goal("SecondHalf", 90, 2, 1, 4), goal("FirstHalf", 12, 1, 0), goal("SecondHalf", 90, 1, 1, 1)]
+    assert pitchapi.after_ninety({"events": halves}) is None and pitchapi.after_ninety(None) is None          # no extra time: the list's score
+    assert pitchapi.after_ninety({"events": [*halves, goal("ExtraTime", 104, 3, 1)]}) == [2, 1]
+    assert pitchapi.after_ninety({"events": [{"event_type": "substitution", "period": "ExtraTime", "minute": 95}]}) == [0, 0]

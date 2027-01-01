@@ -1,21 +1,22 @@
 """Every result of Europe's top divisions and UEFA's competitions, for the ratings that hold all their clubs (`model.europe_rating`).
 
 ``data/europe_history.json``: the seasons to 2025, gathered once (`experiments/improvements/europe_history.py`).
-``data/europe_results.json``: the seasons from 2026, kept current here from fotmob, one page a league.
+``data/europe_results.json``: the seasons from 2026, kept current here.
 
 Both: ``{"countries": {code: [league, fotmob id, "autumn" | "spring"]}, "clubs": {id: [name, country]}, "pages": {"ENG:2026": {"from": day,
 "rows": [[days after it, home, away, home goals, away goals, xG or null, neutral, touches in the other side's box or null]]}}}``, a
 page's name its country, or UEFA's competition, and the year the season begins in; a row's last parts are left out when there is nothing
-in them. The live one also has ``asked`` (country or competition -> when), ``next`` (-> its first kick-off without a result), ``xg`` and
-``touches`` (below). Ids are fotmob's, the Norwegian clubs' ours.
+in them. Ids are fotmob's, the Norwegian clubs' ours. The live one also has ``asked`` (country or competition -> when), ``next`` (-> its
+first kick-off without a result), ``pitchapi`` ({"leagues": {country: its id there}, "clubs": {its id there: ours}}) and ``waiting``.
 
-A page is asked for only when a match on it should be over (`due`): UEFA's competitions on the next run, a league at most every third
-day, a few leagues a run. Eliteserien is not asked for: its matches are the site's own.
+PitchAPI has everything it can (`listed`, `fill`): the results of the 27 leagues it covers, a list a league at most once a day, and then
+each new match's xG and touches, two requests a match; ``waiting`` is the matches that have not got theirs yet. UEFA's league phases and
+knockouts cost no request: the European pages have them from PitchAPI already (`update_proper`).
 
-A league's page has no match's xG, but its table has each club's for the season so far, where fotmob has xG at all. What a club's has grown
-by since the page was last read (``xg``: page -> club -> [its matches then, played, xG for, against]) is its new match's (`new_xg`).
-The touches come the same way from the list of them the page links to, one request more (``touches``: page -> club -> [its matches then,
-played, touches]; `new_touches`). UEFA's matches have both on their own pages here (`fill_uefa`), which PitchAPI gave.
+fotmob has the rest, one page a league and results alone: the 21 leagues PitchAPI lacks and UEFA's qualifying. It is also where a club new
+in one of the 27 is told who it is, and their results come from if PitchAPI has not answered for three days. A page is asked for only when
+a match on it should be over (`due`), a league at most every third day, a few leagues a run. Eliteserien is not asked for: its matches
+are the site's own.
 
 ``data/europe_ratings.json`` is what comes of them (`update_ratings`): every club's strength, and each Norwegian club's European matches
 with the gap expected before them. A match's gap is written once and never again, so a result found late changes no rating backwards.
@@ -23,7 +24,6 @@ with the gap expected before them. A match's gap is written once and never again
 
 from __future__ import annotations
 
-import gzip
 import json
 import os
 import time
@@ -39,22 +39,24 @@ from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.normalize.matches import Match, on_pitch
 from elitetracker.normalize.surfaces import is_grass
 from elitetracker.simulation import europe as sim
-from elitetracker.sources import fotmob
+from elitetracker.sources import fotmob, pitchapi
 from elitetracker.sources.europe import matches_of
-from elitetracker.sources.europe_details import match_key
+from elitetracker.sources.europe_details import GIVE_UP, load_details
 from elitetracker.sources.fotmob import FetchError
 
 HISTORY_PATH, RESULTS_PATH, RATINGS_PATH = Path("data/europe_history.json"), Path("data/europe_results.json"), Path("data/europe_ratings.json")
 MODEL_PATH, TREES_PATH = Path("data/europe_model.json"), Path("data/europe_trees.json")            # the odds' weights and the qualifying's trees, by hand
 STRENGTH_PATH = Path("data/europe_strength.json")                                                 # what the pages price with
 UEFA = {"clq": "10611", "cl": "42", "elq": "10613", "el": "73", "eclq": "10615", "ecl": "10216"}
+PROPER = ("cl", "el", "ecl")                   # the league phases and knockouts, PitchAPI's; the qualifying is fotmob's
 OVER = timedelta(minutes=150)                  # after kick-off a result is there, extra time and all
-LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's page; a page whose match has no result yet (postponed)
+LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's page at fotmob; its list at PitchAPI, and a page whose match has no result yet (postponed)
 NEW_SEASON_EVERY = timedelta(days=7)           # a finished season's page: is the next one listed?
-LEAGUES_A_RUN = 6
-TOUCHES_LIST, MOST_TOUCHES = "touches_in_opp_box_team", 120      # fotmob's name for the list; more in one match is two matches' or a mistake
+LEAGUES_A_RUN = 6                              # fotmob's
+MATCHES_A_RUN, FAILURES, PACE = 150, 3, 0.15   # PitchAPI's: matches asked about, failures before a run leaves it alone, seconds between requests
+NO_SHOTS = timedelta(days=7)                   # a match without shots or touches at PitchAPI is asked about again this long
+DETAILS_WAIT = GIVE_UP + timedelta(hours=6)    # a UEFA match without its page is counted by its result after this
 XG_WITHIN = timedelta(days=7)                  # a Norwegian club's match is looked at again this long for its xG
-XG_APART = 0.5                                 # the two clubs' tables may say this different things of one match (an older one corrected)
 DECIMALS = 4
 
 
@@ -74,7 +76,8 @@ def _text(data: dict[str, Any]) -> str:
     short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
     lines = lambda d, each: "{\n" + ",\n".join(f"{short(k)}:{each(v)}" for k, v in sorted(d.items())) + "\n}"
     page = lambda p: '{"from":' + short(p["from"]) + ',"rows":[\n' + ",\n".join(short(r) for r in p["rows"]) + "\n]}"
-    each = {"clubs": short, "pages": page, "countries": short, "asked": short, "next": short, "xg": short, "touches": short}
+    each = {"clubs": short, "pages": page, "countries": short, "asked": short, "next": short, "waiting": short,
+            "pitchapi": lambda part: lines(part, short)}
     return "{\n" + ",\n".join(f"{short(k)}:{lines(v, each[k]) if k in each else short(v)}" for k, v in data.items()) + "\n}\n"
 
 
@@ -99,7 +102,7 @@ def results_of(data: dict[str, Any]) -> list[rating.Result]:
         for days, home, away, hg, ag, *rest in page["rows"]:
             xg, neutral, touches = [*rest, None, None, None][:3]
             out.append(rating.Result((start + timedelta(days=days)).isoformat(), str(home), str(away), hg, ag, int(season), None if comp else where,
-                                     comp, tuple(xg) if xg else None, bool(neutral), tuple(touches) if touches and None not in touches else None))
+                                     comp, tuple(xg) if xg else None, bool(neutral), tuple(touches) if touches else None))
     return out
 
 
@@ -112,12 +115,8 @@ def season_name(where: str, calendar: str, now: datetime) -> tuple[int, str]:
     return year, f"{year}/{year + 1}"
 
 
-Totals = dict[str, tuple[int, float, float]]   # club -> matches played, xG and xG against, the season so far
-Touches = dict[str, tuple[int, int]]           # club -> matches played, touches in the other sides' boxes
-
-
-def fetch(league: str, season: str) -> tuple[list[dict[str, Any]], Totals, Touches]:
-    """A league's matches, its clubs' xG from its table and their touches from the list its page links to."""
+def fetch(league: str, season: str) -> list[dict[str, Any]]:
+    """A league's matches."""
     time.sleep(uniform(4, 8))
     url = f"https://www.fotmob.com/leagues/{league}/matches/x?season={season}"
     props = fotmob._page_props(fotmob._download(url), url)
@@ -125,95 +124,11 @@ def fetch(league: str, season: str) -> tuple[list[dict[str, Any]], Totals, Touch
     matches = (props.get("fixtures") or {}).get("allMatches")
     if not isinstance(matches, list):
         raise FetchError(f"{url}: matches are not a list")
-    link = next((stat.get("fetchAllUrl") for stat in (props.get("stats") or {}).get("teams") or [] if stat.get("name") == TOUCHES_LIST), None)
-    return matches, totals(props.get("table")), fetch_touches(str(link)) if link else {}
-
-
-def fetch_touches(url: str) -> Touches:
-    """A failure costs the touches alone, a refusal the page too: nothing more is asked for."""
-    time.sleep(uniform(4, 8))
-    try:
-        raw = fotmob.download_bytes(url)
-        listed = json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
-        return {str(row["TeamId"]): (int(row["MatchesPlayed"]), int(row["StatValue"])) for row in listed["TopLists"][0]["StatList"]}
-    except FetchError as exc:
-        if refused(exc):
-            raise
-        print(f"Europe's results: no touches: {exc}")
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
-        print(f"Europe's results: no touches: {url}: {exc!r}")
-    return {}
+    return matches
 
 
 def refused(exc: Exception) -> bool:
-    return "HTTP 403" in str(exc) or "HTTP 429" in str(exc)
-
-
-def totals(tables: Any) -> Totals:
-    """The xG table of a league's page, nothing where it has none. A league split in two in the spring has the table from before the split
-    too: a club's row with the most matches is the season so far."""
-    rows = [row for table in tables or [] if (data := table.get("data") or {})
-            for part in ([data] if data.get("table") else data.get("tables") or []) for row in (part.get("table") or {}).get("xg") or []]
-    return {str(row["id"]): (int(row["played"]), float(row["xg"]), float(row["xgConceded"])) for row in sorted(rows, key=lambda row: row["played"])}
-
-
-def new_xg(rows: list[list[Any]], now: Totals, before: dict[str, list[float]] | None) -> dict[str, list[float]]:
-    """Give the matches of `rows` (`pack`'s) that came since ``before`` their xG, from what each club's total has grown by; -> the totals to
-    hold. A club with one new match tells that match's, and then its opponent's other one. No ``before``: a page not read with its table yet."""
-    of: dict[str, list[list[Any]]] = defaultdict(list)
-    for row in sorted(rows, key=lambda r: r[0]):
-        of[row[1]].append(row)
-        of[row[2]].append(row)
-    held = {club: [len(of[club]), played, round(xg, 2), round(against, 2)] for club, (played, xg, against) in now.items()}
-    if before is None:
-        return held
-    grown = {}
-    for club, (matches, played, xg, against) in held.items():
-        then = before.get(club, [0, 0, 0.0, 0.0])
-        new = of[club][then[0]:]
-        if len(new) == played - then[1]:
-            grown[club] = (new, xg - then[2], against - then[3])
-        elif len(new) <= 3:                     # the table is behind the matches: from the same place next time
-            held[club] = then
-    while True:
-        told: dict[int, tuple[list[Any], list[tuple[float, float]]]] = {}
-        for club, (new, xg, against) in grown.items():
-            if len(missing := [row for row in new if row[5] is None]) == 1:
-                row = missing[0]
-                mine = [(r[5] if r[1] == club else r[5][::-1]) for r in new if r is not row]
-                pair = (xg - sum(m[0] for m in mine), against - sum(m[1] for m in mine))
-                told.setdefault(id(row), (row, []))[1].append(pair if row[1] == club else pair[::-1])
-        found = False
-        for row, pairs in told.values():
-            home, away = (sum(p[side] for p in pairs) / len(pairs) for side in (0, 1))
-            if min(home, away) > -0.05 and home + away > 0.1 and all(abs(p[side] - v) <= XG_APART / 2 for p in pairs for side, v in ((0, home), (1, away))):
-                row[5], found = (max(home, 0.0), max(away, 0.0)), True
-        if not found:
-            return held
-
-
-def new_touches(rows: list[list[Any]], now: Touches, before: dict[str, list[int]] | None) -> dict[str, list[int]]:
-    """`new_xg` for the touches. A club's total has its own side alone, so a match has both only once both clubs have told theirs: until
-    then its row keeps the one that is known."""
-    of: dict[str, list[tuple[list[Any], int]]] = defaultdict(list)
-    for row in sorted(rows, key=lambda r: r[0]):
-        of[row[1]].append((row, 0))
-        of[row[2]].append((row, 1))
-    held = {club: [len(of[club]), played, touches] for club, (played, touches) in now.items()}
-    for club, (_, played, touches) in held.items() if before is not None else ():
-        then = before.get(club, [0, 0, 0])
-        new = of[club][then[0]:]
-        if len(new) != played - then[1]:
-            if len(new) <= 3:                   # the list is behind the matches: from the same place next time
-                held[club] = then
-            continue
-        known = lambda row, side: row[7][side] if row[7] else None
-        missing = [(row, side) for row, side in new if known(row, side) is None]
-        left = touches - then[2] - sum(known(row, side) or 0 for row, side in new)
-        if len(missing) == 1 and 0 <= left <= MOST_TOUCHES:
-            row, side = missing[0]
-            row[7] = [left if k == side else known(row, k) for k in (0, 1)]
-    return held
+    return any(f"HTTP {code}" in str(exc) for code in (401, 403, 429))
 
 
 def parse(raw: list[dict[str, Any]], uefa: bool) -> tuple[list[list[Any]], dict[str, str], str | None]:
@@ -246,102 +161,230 @@ def parse(raw: list[dict[str, Any]], uefa: bool) -> tuple[list[list[Any]], dict[
     return rows, names, min(waiting, default=None)
 
 
-def due(data: dict[str, Any], now: datetime) -> list[str]:
-    """The pages to ask for in this run, UEFA's first and then the leagues left the longest."""
+# -- PitchAPI --------------------------------------------------------------
+Ask = Callable[[str], Any]                     # an address at PitchAPI -> what it has there, None if nothing
+
+
+def asker(key: str | None) -> Ask | None:
+    if not key:
+        return None
+
+    def ask(path: str) -> Any:
+        time.sleep(PACE)
+        return pitchapi._get_optional(path, key=key)
+    return ask
+
+
+def told(raw: list[dict[str, Any]], page: list[dict[str, Any]], clubs: dict[str, str]) -> dict[str, list[str]]:
+    """Who the clubs of PitchAPI's list `raw` that are not in `clubs` are: its id -> [ours, name], by fotmob's `page` of the same season. The
+    two may spell a name differently, so a club is told by its matches: the same kick-off, and the other side known."""
+    at = {(str((m.get("status") or {}).get("utcTime"))[:16], side, str(m[other].get("id"))): m[side]
+          for m in page if m.get("home") and m.get("away") for side, other in (("home", "away"), ("away", "home"))}
+    found: dict[str, list[str]] = {}
+    while True:
+        new = {}
+        for m in raw:
+            for side, other in (("home", "away"), ("away", "home")):
+                club, known = m[f"{side}_team"]["id"], m[f"{other}_team"]["id"]
+                ours = clubs.get(known) or (found.get(known) or [None])[0]
+                if club not in clubs and club not in found and ours and (one := at.get((m["time_utc"][:16], side, ours))):
+                    new[club] = [str(one["id"]), str(one.get("name"))]
+        if not new:
+            return found
+        found |= new
+
+
+def listed(data: dict[str, Any], where: str, season: str, ask: Ask, get: Callable[[str, str], list[dict[str, Any]]]
+           ) -> tuple[list[list[Any]], dict[str, str], str | None, dict[tuple[str, str], tuple[str, str]]]:
+    """A league's list at PitchAPI as `parse` gives a page, and (day, home club) -> (the match's id there, the home club's)."""
+    clubs = data["pitchapi"]["clubs"]
+    raw = [m for m in (ask(f"/v1/leagues/{data['pitchapi']['leagues'][where]}/matches?season={season}&status=all") or {}).get("matches") or []
+           if m.get("time_utc") and str(m.get("status")).lower() not in pitchapi.OFF_STATUSES]
+    names: dict[str, str] = {}
+    if any(m[side]["id"] not in clubs for m in raw for side in ("home_team", "away_team")):
+        try:
+            for theirs, (club, name) in told(raw, get(str(data["countries"][where][1]), season), clubs).items():
+                clubs[theirs], names[club] = club, name
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:      # asked again with the next list
+            print(f"Europe's results: {where}: the new clubs are not told yet: {exc}")
+    rows, waiting, ids = [], [], {}
+    for m in raw:
+        home, away = (clubs.get(m[side]["id"]) for side in ("home_team", "away_team"))
+        status, score = str(m.get("status")).lower(), (m.get("score_home"), m.get("score_away"))
+        if not home or not away:
+            print(f"Europe's results: {where}: {m['home_team']['name']} - {m['away_team']['name']} left out, a club not known")
+        elif status == "finished" and None not in score:
+            rows.append([m["time_utc"][:10], home, away, *score, None, False, None])
+            ids[m["time_utc"][:10], home] = m["id"], m["home_team"]["id"]
+        elif status not in ("finished", "awarded"):
+            waiting.append(m["time_utc"])
+    return rows, names, min(waiting, default=None), ids
+
+
+def fill(data: dict[str, Any], ask: Ask, now: datetime) -> int:
+    """Give the matches in ``waiting`` their xG and their touches in the box; how many got them."""
+    filled = failed = 0
+    for match, (name, day, home, theirs) in list(data.get("waiting", {}).items())[:MATCHES_A_RUN]:
+        page = data["pages"][name]
+        row = next((r for r in page["rows"] if str(r[1]) == home and (date.fromisoformat(page["from"]) + timedelta(days=r[0])).isoformat() == day), None)
+        try:
+            shots = pitchapi._flatten_shots(ask(f"/v1/matches/{match}/shots")) if row else []
+            touches = pitchapi._all_stats_map(ask(f"/v1/matches/{match}/stats")).get("touches_opp_box") if shots else None
+        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            print(f"Europe's results: match {match} skipped: {exc}")
+            failed += 1
+            if refused(exc) or failed == FAILURES:
+                break
+            continue
+        if shots:
+            xg = [round(sum(float(s.get("expected_goals") or 0) for s in shots if (s.get("team_id") == theirs) == at_home), 2) for at_home in (True, False)]
+            had, row[5:] = row[5:], [xg, *([0, touches] if touches else [])]
+            filled += row[5:] != had
+        if touches or not row or now.date() - date.fromisoformat(day) > NO_SHOTS:
+            del data["waiting"][match]
+    return filled
+
+
+# -- both ------------------------------------------------------------------
+def due(data: dict[str, Any], now: datetime, pitch: bool = True) -> list[str]:
+    """The lists and pages to ask for in this run, UEFA's qualifying first and then the leagues left the longest. `pitch`: PitchAPI can be asked."""
     at = lambda stamp: datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     never, uefa, leagues = datetime(2000, 1, 1, tzinfo=timezone.utc), [], []
-    for where in (*UEFA, *data["countries"]):
+    theirs = data.get("pitchapi", {}).get("leagues", {}) if pitch else {}
+    for where in (*(w for w in UEFA if w not in PROPER), *data["countries"]):
         asked, coming = at(data["asked"][where]) if where in data["asked"] else never, data["next"].get(where)
         if coming is None:
             ready = now - asked >= NEW_SEASON_EVERY
         elif where in UEFA:
             ready = now >= at(coming) + OVER and (asked < at(coming) + OVER or now - asked >= AGAIN)
         else:
-            ready = now >= at(coming) + OVER and now - asked >= LEAGUE_EVERY
+            ready = now >= at(coming) + OVER and now - asked >= (AGAIN if where in theirs else LEAGUE_EVERY)
         if ready:
             (uefa if where in UEFA else leagues).append((asked, where))
-    return [where for _, where in uefa] + [where for _, where in sorted(leagues)[:LEAGUES_A_RUN]]
+    return [where for _, where in uefa] + [where for _, where in sorted(leagues)]
 
 
-def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str, ...] | None = None,
-                   get: Callable[[str, str], tuple[list[dict[str, Any]], Totals, Touches]] = fetch) -> int:
-    """The pages that can have something new; the matches gained. `only`: these pages alone, when due (UEFA's, on the runs that wait
-    for a result). Stops at a refusal (403, 429), and never raises on a failed page: it is asked again when it is next due."""
+def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str, ...] | None = None, ask: Ask | None = None,
+                   get: Callable[[str, str], list[dict[str, Any]]] = fetch) -> int:
+    """What is `due`, from PitchAPI where it has it and it answers (`ask`), else from fotmob (`get`); the matches gained, with a result or
+    with their xG. `only`: these alone (UEFA's, on the runs that wait for a result). A refusal (401, 403, 429) ends the round at that
+    source, and a page that fails never raises: it is asked again when it is next due."""
     data = _read(path)
     if not data:
         return 0
-    gained = 0
-    for where in [w for w in due(data, now) if only is None or w in only]:
+    theirs = data.get("pitchapi", {}).get("leagues", {}) if ask else {}
+    gained = failed = pages = 0
+    barred = False
+
+    def page_at(league: str, season: str) -> list[dict[str, Any]]:
+        """fotmob's page, a few leagues' a run, and none after a refusal."""
+        nonlocal pages, barred
+        if barred or pages >= LEAGUES_A_RUN:
+            raise FetchError("fotmob is left for a later run")
+        pages += league not in UEFA.values()
+        try:
+            return get(league, season)
+        except FetchError as exc:
+            barred = refused(exc)
+            raise
+    for where in [w for w in due(data, now, ask is not None) if only is None or w in only]:
         league, calendar = (UEFA[where], "autumn") if where in UEFA else data["countries"][where][1:]
         year, season = season_name(where, calendar, now)
-        stamp = now.strftime("%Y-%m-%dT%H:%MZ")
-        try:
-            matches, table, touched = get(str(league), season)
-            rows, names, coming = parse(matches, where in UEFA)
-        except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
-            print(f"Europe's results: {where} skipped: {exc}")
-            if refused(exc):
-                break
-            data["asked"][where] = stamp
-            continue
-        name, held = f"{where}:{year}", data["pages"].get(f"{where}:{year}", {"rows": []})
+        stamp, name = now.strftime("%Y-%m-%dT%H:%MZ"), f"{where}:{year}"
+        held, found, ids = data["pages"].get(name, {"from": None, "rows": []}), None, {}
+        if where in theirs:
+            try:
+                if failed < FAILURES:
+                    *found, ids = listed(data, where, season, ask, page_at)
+                    if held["rows"] and not ids:
+                        raise FetchError("no results in the list")
+            except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                print(f"Europe's results: {where} skipped at PitchAPI: {exc}")
+                found, failed = None, FAILURES if refused(exc) else failed + 1
+            last = data["asked"].get(where)
+            if found is None and last and now - datetime.fromisoformat(last.replace("Z", "+00:00")) < LEAGUE_EVERY:
+                continue                        # the next run asks PitchAPI again
+        if found is None:
+            if barred or (where not in UEFA and pages >= LEAGUES_A_RUN):
+                continue
+            try:
+                found = parse(page_at(str(league), season), where in UEFA)
+            except (FetchError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                print(f"Europe's results: {where} skipped: {exc}")
+                if not barred:
+                    data["asked"][where] = stamp
+                continue
+        rows, names, coming = found
+        day = lambda r: (date.fromisoformat(held["from"]) + timedelta(days=r[0])).isoformat()
+        known = {(day(r), str(r[1])): r for r in held["rows"]}
+        for row in rows:
+            row[5], _, row[7] = [*known.get((row[0], row[1]), [])[5:], None, None, None][:3]
+        if ids:                                 # the one match in a thousand PitchAPI lacks stays as it is held
+            there = [(r[1], r[2], date.fromisoformat(r[0])) for r in rows]
+            rows += [[key[0], str(r[1]), str(r[2]), *r[3:5], *[*r[5:], *(None, 0, None)[len(r) - 5:]]] for key, r in known.items()
+                     if not any((str(r[1]), str(r[2])) == pair[:2] and abs((pair[2] - date.fromisoformat(key[0])).days) <= 3 for pair in there)]
         if len(rows) < len(held["rows"]):       # a page cut short: the results we hold stay
             print(f"Europe's results: {where} skipped: {len(rows)} results where {len(held['rows'])} are held")
         elif rows:
-            start = date.fromisoformat(held["from"]) if held["rows"] else None
-            known = {((start + timedelta(days=r[0])).isoformat(), str(r[1])): [*r[5:], None, None, None] for r in held["rows"]}
-            for row in rows:
-                row[5], _, row[7] = known.get((row[0], row[1]), [None] * 3)[:3]
-            for kind, told, found in (("xg", new_xg, table), ("touches", new_touches, touched)):
-                if found and where not in UEFA:
-                    grown = data.setdefault(kind, {})
-                    now_held = told(rows, found, grown.get(name) if held["rows"] else {})
-                    data[kind] = {page: v for page, v in grown.items() if not page.startswith(f"{where}:")} | {name: now_held}
             data["pages"][name] = pack(rows)
             gained += len(rows) - len(held["rows"])
+            lacking = {(r[0], r[1]) for r in rows if r[5] is None and ((r[0], r[1]) not in known or now.date() - date.fromisoformat(r[0]) <= NO_SHOTS)}
+            data["waiting"] = data.get("waiting", {}) | {match: [name, *key, home] for key, (match, home) in ids.items() if key in lacking}
         for club, called in names.items():
             country = where if where not in UEFA else (data["clubs"].get(club) or [None, None])[1]
             data["clubs"][club] = [called, country]
         data["asked"][where] = stamp
         data["next"][where] = coming
+    if ask and only is None and failed < FAILURES:
+        gained += fill(data, ask, now)
     if data != _read(path):
         _write(path, _text(data))
     return gained
 
 
-def page_xg(data_dir: Path, match_id: str) -> list[float] | None:
+# -- UEFA's league phases and knockouts ------------------------------------
+def page_xg(details: dict[str, Any]) -> list[float] | None:
     """The home side's xG and the away side's over 90 minutes, from a UEFA match's own page (`europe_details`). Its result counts as it stood
     then too, and the shots after them are extra time's and a shoot-out's."""
-    shots = (_read(data_dir / "europe" / f"{match_key(match_id)}.json").get("extras") or {}).get("shots")
+    shots = (details.get("extras") or {}).get("shots")
     return [round(sum(float(s[4] or 0) for s in shots if s[1] == side and s[0] <= 90), 3) for side in (0, 1)] if shots else None
 
 
-def page_touches(data_dir: Path, match_id: str) -> list[int] | None:
+def page_touches(details: dict[str, Any]) -> list[int] | None:
     """The two sides' touches in the other's box from the same page; none for a match that went on past 90 minutes, which are in them."""
-    extras = _read(data_dir / "europe" / f"{match_key(match_id)}.json").get("extras") or {}
-    pair = (extras.get("stats") or {}).get("touches_opp_box")
-    return [int(v) for v in pair] if pair and None not in pair and all(s[0] <= 90 for s in extras.get("shots") or ()) else None
+    pair = ((details.get("extras") or {}).get("stats") or {}).get("touches_opp_box")
+    return [int(v) for v in pair] if pair and None not in pair and not details.get("ninety") else None
 
 
-def fill_uefa(data_dir: Path) -> int:
-    """UEFA's matches here without xG get it from their own pages, and their touches, told apart by day and names; how many did."""
+def update_proper(data_dir: Path, now: datetime) -> int:
+    """UEFA's league phases and knockouts from what the European pages have from PitchAPI: the list, and each match's own page for its
+    xG, its touches and, where it went to extra time, the score after 90 minutes. A match waits for its page (`europe_details`), a day
+    at the most. The matches new or changed."""
     path, held = data_dir / RESULTS_PATH.name, _read(data_dir / "europe.json")
-    data, filled = _read(path), 0
-    for comp, listed in held.get("all", {}).items() if data else ():
-        page = data["pages"].get(f"{comp}:{held['season']}")
-        if not page or not page["rows"]:
-            continue
-        start, called = date.fromisoformat(page["from"]), lambda club: (data["clubs"].get(str(club)) or [None])[0]
-        lacking = {((start + timedelta(days=row[0])).isoformat(), called(row[1]), called(row[2])): row for row in page["rows"] if len(row) < 6 or not row[5]}
-        for utc, home, away, goals, _, *rest in listed:
-            row = lacking.get((utc[:10], *((held["names"].get(club) or [""])[0] for club in (home, away)))) if goals is not None and rest else None
-            if row and (xg := page_xg(data_dir, rest[0])):
-                touches = page_touches(data_dir, rest[0])
-                row[5:] = [[round(v, 2) for v in xg], *([row[6] if len(row) > 6 else 0, touches] if touches else row[6:])]
-                filled += 1
-    if filled:
+    data, changed = _read(path), 0
+    if not data:
+        return 0
+    ours = club_of(held, data, {c: v[0] for c, v in (_read(data_dir / HISTORY_PATH.name).get("clubs", {}) | data["clubs"]).items()})
+    for comp, matches in held.get("all", {}).items():
+        last = sim.bracket(comp, matches_of(held, comp))["ties"]["final"]
+        name, rows = f"{comp}:{held['season']}", []
+        before = data["pages"].get(name, {"from": None, "rows": []})
+        for utc, home, away, hg, ag, *rest in matches:
+            if hg is None or not rest or not ours.get(home) or not ours.get(away):
+                continue
+            details = load_details(data_dir, rest[0])
+            if details is None and now - datetime.fromisoformat(utc.replace("Z", "+00:00")) < DETAILS_WAIT:
+                continue
+            details = details or {}
+            rows.append([utc[:10], ours[home], ours[away], *(details.get("ninety") or (hg, ag)), page_xg(details), bool(last) and utc == last[0]["legs"][0]["utc"], page_touches(details)])
+        page = pack(rows)
+        if len(rows) >= len(before["rows"]) and page != before:
+            old = [json.dumps([before["from"], *r]) for r in before["rows"]]
+            changed += max(1, sum(json.dumps([page["from"], *r]) not in old for r in page["rows"]))
+            data["pages"][name] = page
+    if changed:
         _write(path, _text(data))
-    return filled
+    return changed
 
 
 # -- the ratings -----------------------------------------------------------
@@ -365,7 +408,7 @@ def own_xg(data_dir: Path) -> dict[tuple[str, str], tuple[float, float]]:
             ours = [(held["clubs"][c], c == home) for c in (home, away) if c in held.get("clubs", {})]
             if hg is None or not rest or not ours:
                 continue
-            for club, at_home in ours if (xg := page_xg(data_dir, rest[0])) else ():
+            for club, at_home in ours if (xg := page_xg(load_details(data_dir, rest[0]) or {})) else ():
                 out[utc[:10], club] = tuple(xg if at_home else xg[::-1])
     return out
 
@@ -386,22 +429,23 @@ class World:
     leagues: dict[str, str]
     forms: dict[str, rating.Form]
     found: rating.Europe
+    ours: dict[str, str | None]         # `club_of`
 
 
-def club_of(held: dict[str, Any], names: dict[str, str]) -> dict[str, str | None]:
-    """A club's id in ``europe.json`` -> its id here. Both sources call a club the same."""
-    called = {name: club for club, name in names.items()}
-    return {club: held["clubs"].get(club) or called.get(name) for club, (name, *_) in held.get("names", {}).items()}
+def club_of(held: dict[str, Any], data: dict[str, Any], names: dict[str, str]) -> dict[str, str | None]:
+    """A club's id in ``europe.json``, PitchAPI's -> its id here: one of ours, one of the leagues' PitchAPI covers, or told by its name."""
+    told_by, called = data.get("pitchapi", {}).get("clubs", {}), {name: club for club, name in names.items()}
+    return {club: held["clubs"].get(club) or told_by.get(club) or called.get(name) for club, (name, *_) in held.get("names", {}).items()}
 
 
 def same_match(r: rating.Result, day: str) -> bool:
     return abs((date.fromisoformat(r.day) - date.fromisoformat(day)).days) <= 3
 
 
-def fixtures(data_dir: Path, results: list[rating.Result], names: dict[str, str]) -> list[rating.Result]:
+def fixtures(data_dir: Path, results: list[rating.Result], ours: dict[str, str | None]) -> list[rating.Result]:
     """UEFA's matches, the qualifying's too, that have no result here yet: still to be played, or its page not read since."""
     held, before = _read(data_dir / "europe.json"), _read(data_dir / "europe_qualifying.json")
-    have, ours, out = defaultdict(list), club_of(held, names), []
+    have, out = defaultdict(list), []
     for r in results:
         if r.comp:
             have[r.comp, r.home, r.away].append(r)
@@ -424,14 +468,15 @@ def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, A
     country = {c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)}
     names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in slices for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
     forms = rating.league_forms(results)
-    results = sorted([*results, *fixtures(data_dir, results, names)], key=lambda r: (r.day, r.home))
+    ours = club_of(_read(data_dir / "europe.json"), live, names)
+    results = sorted([*results, *fixtures(data_dir, results, ours)], key=lambda r: (r.day, r.home))
     return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"},
-                 forms, rating.europe(results, country, forms, history["coefficients"]))
+                 forms, rating.europe(results, country, forms, history["coefficients"]), ours)
 
 
 def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
     """Work every club's strength out again and add the Norwegian clubs' new European matches; how many were added."""
-    results, country, names, leagues, forms, found = (getattr(known, f) for f in known.__dataclass_fields__)
+    results, country, names, leagues, forms, found = (getattr(known, f) for f in ("results", "country", "names", "leagues", "forms", "found"))
     path = data_dir / RATINGS_PATH.name
     before = _read(path)
     strength = rating.strengths(results, country, forms, found)
@@ -484,7 +529,7 @@ def update_strengths(data_dir: Path, known: World, *, now: datetime) -> int:
     held, before = _read(data_dir / "europe.json"), _read(path)
     if not made:
         return 0
-    parts, ours, met = europe_odds.Parts.read(made), club_of(held, known.names), defaultdict(list)
+    parts, ours, met = europe_odds.Parts.read(made), known.ours, defaultdict(list)
     for m in known.found.meetings:
         met[m.result.comp, m.result.home, m.result.away].append(m)
     key = lambda m: (m.result.day, m.result.home, m.result.away)

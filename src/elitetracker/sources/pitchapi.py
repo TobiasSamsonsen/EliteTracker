@@ -384,6 +384,16 @@ def parse_shots(
     return sorted(out, key=lambda row: row[0])
 
 
+def after_ninety(events_data: dict[str, Any] | None) -> list[int] | None:
+    """The score after 90 minutes of a match that went to extra time, which its list's score is from after; None for any other."""
+    events = (events_data or {}).get("events") or []
+    if all(e.get("period") in ("FirstHalf", "SecondHalf", None) for e in events):
+        return None
+    goals = [e for e in events if e.get("event_type") == "goal" and e.get("period") in ("FirstHalf", "SecondHalf")]
+    last = max(goals, key=lambda e: (e.get("minute") or 0, e.get("minute_added") or 0), default={})
+    return [int(last.get("score_home") or 0), int(last.get("score_away") or 0)]
+
+
 def _parse_stat_int(raw: Any) -> int | None:
     if raw is None or isinstance(raw, bool):
         return None
