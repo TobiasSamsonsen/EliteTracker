@@ -6,7 +6,6 @@
    own (europe-match.js). The qualifying (`data.qualifying`, with clubs of its own) is the first rounds among the matches; in the
    summer, before the league phase is drawn, it is all there is. */
 const EUROPE_COMPS = ['cl', 'el', 'ecl'];
-const EUROPE_VIEWS = [...EUROPE_COMPS, 'ratings'];      // and every club in Europe by one rating
 const EUROPE_TABS = ['overview', 'table', 'matches', 'bracket', 'forecast'];
 const EUROPE_QUALIFYING = ['q1', 'q2', 'q3', 'qpo'];
 const EUROPE_STAGES = ['league', 'playoff', 'r16', 'qf', 'sf', 'final'];
@@ -1248,7 +1247,7 @@ function europeHow(data) {
 
 /* The competitions, each in its colour with the crests of the Norwegian clubs in it, so a reader sees where to look. */
 function europeComps(comp) {
-  const items = EUROPE_VIEWS.map((key) => {
+  const items = EUROPE_COMPS.map((key) => {
     const text = el('span', 'eu-comps__item');
     const [name, league] = t(`europe.${key}`).split(/ (?=League$)/);
     const words = el('span', 'eu-comps__name', name);
@@ -1290,7 +1289,7 @@ function europeSkeleton() {
   return page;
 }
 
-const europeComp = () => (EUROPE_VIEWS.includes(state.europeComp) ? state.europeComp : 'cl');
+const europeComp = () => (EUROPE_COMPS.includes(state.europeComp) ? state.europeComp : 'cl');
 /* What the page on screen was drawn from: loads in the background draw every view anew, and that must not shut an opened row. */
 let europeDrawn = null;
 const europeKey = () => [europeComp(), state.europeTab, state.europeRound, state.europeMatch, currentLang].join('|');
@@ -1332,7 +1331,7 @@ function renderEurope() {
   const held = root.contains(document.activeElement) ? document.activeElement.dataset.key : null;
   const show = (...nodes) => {
     root.replaceChildren(...nodes);
-    if (EUROPE_VIEWS.includes(held)) root.querySelector(`.eu-comps [data-key="${held}"]`)?.focus({ preventScroll: true });   // drawn anew under the reader's finger
+    if (EUROPE_COMPS.includes(held)) root.querySelector(`.eu-comps [data-key="${held}"]`)?.focus({ preventScroll: true });   // drawn anew under the reader's finger
   };
   const switcher = europeComps(comp);
   // What is up stays, dimmed, until the next competition is in, so nothing jumps.
@@ -1342,143 +1341,12 @@ function renderEurope() {
   fetchEuropeComp(comp).then((data) => {
     if (state.activeView !== 'europe' || state.europeMatch || europeComp() !== comp) return;
     document.documentElement.dataset.static = 'off';
-    show(switcher, comp === 'ratings' ? europeRatings(data) : europePage(data));
+    show(switcher, europePage(data));
     europeDrawn = { key: europeKey(), file: europeFiles.get(comp) };
   }, () => {
     document.documentElement.dataset.static = 'off';
     show(switcher, europeMissing());
   });
-}
-
-/* ---------- every club in Europe by one rating, and the leagues ---------- */
-
-const EUROPE_RATED = 50;          // clubs in the list before the rest are asked for
-let europeLand = '';              // the country picked in the list
-
-function europeRatings(data) {
-  const clubs = data.clubs.map(([name, land, rating, id, crest], i) => ({ name, land, rating, id, crest, place: i + 1 }));
-  const league = new Map(data.leagues.map(([land, name]) => [land, name]));
-  const page = el('div', 'eu-page');
-  const body = el('div', 'eu-body');
-  const bar = el('div', 'team-tabs match-tabs');
-  const draw = (tab) => {
-    for (const button of bar.children) button.setAttribute('aria-pressed', String(button.dataset.tab === tab));
-    body.dataset.part = tab;
-    body.replaceChildren(tab === 'leagues' ? europeLeagues(data, clubs, (land) => { europeLand = land; pick('clubs'); }) : europeRated(clubs, league));
-  };
-  const pick = (tab) => {
-    state.europeTab = tab === 'clubs' ? null : tab;
-    track('select_europe_tab', { comp: 'ratings', tab });
-    europeKeep();
-    draw(tab);
-  };
-  bar.setAttribute('role', 'group');
-  bar.setAttribute('aria-label', t('europe.parts'));
-  for (const key of ['clubs', 'leagues']) {
-    const button = el('button', '', t(`europe.part.${key}`));
-    button.type = 'button';
-    button.dataset.tab = key;
-    button.addEventListener('click', () => { if (button.getAttribute('aria-pressed') !== 'true') pick(key); });
-    bar.append(button);
-  }
-  const head = el('div', 'match-card match-head eu-head');
-  const top = el('div', 'eu-head__top');
-  const words = el('div', 'eu-head__words');
-  words.append(el('h2', 'eu-head__name', t('europe.ratings.title')), el('p', 'eu-head__season', t('europe.ratings.asof', { date: formatDate(data.asof) })));
-  top.append(words, shareButton({ title: () => t('europe.ratings.title') }));
-  const slot = el('div', 'match-tabs-slot');
-  slot.append(bar);
-  head.append(top, slot);
-  draw(state.europeTab === 'leagues' ? 'leagues' : 'clubs');
-  page.append(head, body);
-  return page;
-}
-
-/* A plain table of ratings: [heading, class, cell] a column, the second one the row's own heading. */
-function europeRatedTable(columns, rows, line = () => {}) {
-  const table = el('table', 'eu-table eu-table--rated');
-  const tr = el('tr');
-  for (const [text, className] of columns) {
-    const th = el('th', className, text);
-    th.scope = 'col';
-    tr.append(th);
-  }
-  const thead = el('thead');
-  thead.append(tr);
-  const body = el('tbody');
-  for (const row of rows) {
-    const node = el('tr');
-    node.append(...columns.map(([, className, cell], k) => {
-      const td = el(k === 1 ? 'th' : 'td', className);
-      if (k === 1) td.scope = 'row';
-      td.append(cell(row));
-      return td;
-    }));
-    line(node, row);
-    body.append(node);
-  }
-  table.append(thead, body);
-  return table;
-}
-
-function europeRated(clubs, league) {
-  const lands = [...new Set(clubs.map((club) => club.land))].map((land) => [land, t(`country.${land}`)]).sort((a, b) => a[1].localeCompare(b[1], currentLang));
-  const select = el('select', 'mountain__select');
-  select.setAttribute('aria-label', t('europe.ratings.country'));
-  for (const [value, text] of [['', t('europe.ratings.everyCountry')], ...lands]) select.append(new Option(text, value, false, value === europeLand));
-  const card = europeCard(t('europe.part.clubs'), t('europe.ratings.clubsNote'), 'eu-card--table eu-card--rated', select);
-  card.querySelector('.eu-card__title').classList.add('visually-hidden');      // the tab says it
-  pickSelect(select);
-  const list = el('div');
-  let all = false;
-  const draw = () => {
-    const shown = clubs.filter((club) => !europeLand || club.land === europeLand);
-    const rows = all || europeLand ? shown : shown.slice(0, EUROPE_RATED);
-    list.replaceChildren(europeRatedTable([
-      ['#', 'eu-table__place', (club) => num(club.place)],
-      [t('europe.col.club'), '', (club) => {
-        const cell = el('span', 'eu-rated');
-        cell.append(europeClub({ clubs: [club] }, 0, { link: true }), el('small', 'eu-rated__land', t(`country.${club.land}`)));     // the land here where the league's column has no room
-        return cell;
-      }],
-      [t('europe.ratings.league'), 'eu-table__league is-wide', (club) => [t(`country.${club.land}`), league.get(club.land)].filter(Boolean).join(', ')],
-      [t('europe.ratings.rating'), 'eu-table__points', (club) => num(club.rating)],
-    ], rows, (node, club) => node.classList.toggle('is-ours', !!club.id)));
-    if (rows.length < shown.length) {
-      const more = el('button', 'eu-more', t('europe.allClubs'));
-      more.type = 'button';
-      more.addEventListener('click', () => { all = true; draw(); });
-      list.append(more);
-    }
-  };
-  select.addEventListener('change', () => { europeLand = select.value; draw(); });
-  draw();
-  card.append(list);
-  return card;
-}
-
-function europeLeagues(data, clubs, open) {
-  const card = europeCard(t('europe.part.leagues'), t('europe.ratings.leaguesNote'), 'eu-card--table eu-card--rated');
-  card.querySelector('.eu-card__title').classList.add('visually-hidden');
-  card.append(europeRatedTable([
-    ['#', 'eu-table__place', (row) => num(row.place)],
-    [t('europe.ratings.league'), '', (row) => {
-      const button = el('button', 'eu-table__open');
-      button.type = 'button';
-      const words = el('span', 'eu-league', t(`country.${row.land}`));
-      words.append(el('small', '', row.name));
-      button.append(words);
-      return button;
-    }],
-    [t('europe.ratings.best'), 'eu-table__league is-wide', (row) => europeClub({ clubs }, row.best)],
-    [t('europe.part.clubs'), 'is-wide', (row) => num(row.clubs)],
-    [t('europe.ratings.mean'), 'eu-table__points', (row) => num(row.rating)],
-  ], data.leagues.map(([land, name, rating, n, best], i) => ({ land, name, rating, clubs: n, best, place: i + 1 })), (node, row) => {
-    node.classList.add('is-link');
-    node.classList.toggle('is-ours', row.land === 'NOR');
-    node.addEventListener('click', () => open(row.land));
-  }));
-  return card;
 }
 
 function europePage(data) {

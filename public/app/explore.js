@@ -1,7 +1,7 @@
 /* ---------- explore: other ways to look at the numbers -------------- */
 
 /* A gallery of cards, each opening one visualisation in the same panel. */
-const EXPLORE_ITEMS = ['review', 'whatif', 'points', 'luck', 'best', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
+const EXPLORE_ITEMS = ['review', 'whatif', 'points', 'luck', 'best', 'ratings', 'races', 'attack', 'mountain', 'runin', 'referees', 'playoff'];
 /* The visualisations that follow the rewind slider: they read one day's
    report. The rest take a whole season or every season, or carry time along
    an axis of their own, which the slider would only cut short. */
@@ -93,6 +93,14 @@ function exploreThumb(id) {
       svg.appendChild(svgEl('circle', { cx: 22, cy: y + 4.5, r: 3, style: 'fill: var(--ink-faint); opacity: 0.6' }));
       svg.appendChild(svgEl('rect', { x: 32, y: y + 2, width, height: 5, rx: 2.5, style: 'fill: var(--ink-muted); opacity: 0.35' }));
       svg.appendChild(svgEl('rect', { x: 128, y, width: 18, height: 9, rx: 3, style: `fill: var(${tone})` }));
+    });
+  } else if (id === 'ratings') {
+    // As the page draws a league: its clubs as lines on one scale, a tall one at the average; a league a row, the best first.
+    [[92, 100, 106, 112, 121, 134, 140], [70, 78, 84, 95, 104, 126], [48, 56, 63, 70, 88, 97], [26, 34, 39, 47, 58, 72]].forEach((clubs, row) => {
+      const y = 14 + row * 18;
+      for (const x of clubs) svg.appendChild(svgEl('line', { x1: x, x2: x, y1: y, y2: y + 8, style: 'stroke: var(--seq-4); stroke-width: 2.4' }));
+      const mean = clubs.reduce((sum, x) => sum + x, 0) / clubs.length;
+      svg.appendChild(svgEl('line', { x1: mean, x2: mean, y1: y - 3, y2: y + 11, style: 'stroke: var(--ink); stroke-width: 3' }));
     });
   } else if (id === 'luck') {
     // Two dice the same size, a six in the home blue and a one in the away red,
@@ -288,8 +296,8 @@ function renderExplore(report) {
     setMobileDrillBar({
       back: () => goBackOr(() => openExplore(null)),
       mid: el('span', 'masthead__title', t(`explore.${item}.title`)),
-      actions: [],
-      keepPickers: item !== 'review',
+      actions: item === 'ratings' ? [shareButton({ title: () => t('explore.ratings.title') })] : [],
+      keepPickers: item !== 'review' && item !== 'ratings',
     });
   }
   const panel = body.closest('.panel');
@@ -345,6 +353,7 @@ function renderExplore(report) {
     if (which === 'runin') return renderTimeAxis(which, report, body, renderRunIn, true);
     if (which === 'playoff') return renderPlayoff(report, body);
     if (which === 'best') return renderBest(report, body);
+    if (which === 'ratings') return renderRatings(body);
     if (which === 'review') return renderReview(report, body);
     if (which === 'whatif') return renderWhatIf(report, body);
   };

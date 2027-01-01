@@ -840,6 +840,25 @@ function europeWaits(club) {
   return t(club.now === 'out' && /^q/.test(club.stage || '') ? 'europe.now.outIn' : `europe.now.${club.now}`, { stage });
 }
 
+/* What the page of Europe's clubs and leagues shows (explore-ratings.js), and how its address says it. */
+const RATINGS_SORTS = ['mean', 'top', 'best'];
+const RATINGS_WORDS = { leagues: 'ligaer', top: 'topp5', best: 'beste' };
+const ratingsFromParams = (params) => ({
+  view: params.get('rv') === RATINGS_WORDS.leagues ? 'leagues' : 'clubs',
+  sort: RATINGS_SORTS.find((sort) => RATINGS_WORDS[sort] && RATINGS_WORDS[sort] === params.get('rs')) || 'mean',
+  land: /^[A-Z]{3}$/.test(params.get('rl')) ? params.get('rl') : '',
+});
+function ratingsAddress(params) {
+  const on = state.activeView === 'explore' && state.exploreItem === 'ratings';
+  state.ratings ||= ratingsFromParams(new URLSearchParams());
+  const { view, sort, land } = state.ratings;
+  const own = { rv: RATINGS_WORDS[view], rs: view === 'leagues' && RATINGS_WORDS[sort], rl: view === 'clubs' && land };
+  for (const [key, value] of Object.entries(own)) {
+    if (on && value) params.set(key, value);
+    else params.delete(key);
+  }
+}
+
 /* A row or a tile that opens one European match's page; a match without one leads nowhere. A qualifying match's competition
    (`clq`) is read on the page of the one it leads to. */
 function europeMatchLink(named, id, className, from = state.activeView) {
@@ -1643,6 +1662,6 @@ function lineupRatingClass(r) {
 if (typeof module !== 'undefined') {
   module.exports = {
     surfaceEdge, matchOdds, scoreGrid, boxSharePoints, blendOdds, topScorelines, priceCompare, expandH2h, findMatch, trendDegree,
-    bandChance, bandWithPlayoff, seasonOutcomes, parseLocks, lockParam, predictInviteRound, rowIn, expectedFinish, timelineReports, lineupRatingClass, europeSplit,
+    bandChance, bandWithPlayoff, seasonOutcomes, parseLocks, lockParam, predictInviteRound, rowIn, expectedFinish, timelineReports, ratingsFromParams, lineupRatingClass, europeSplit,
   };
 }

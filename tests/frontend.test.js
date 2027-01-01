@@ -2402,7 +2402,7 @@ test('no script calls into one that may not be loaded', () => {
     'animFrame', 'animSetSpeed', 'animStart', 'animStop', 'animView', 'applyScenarioParameter', 'closeSearch',
     'drawCompareHistory', 'drawTeamChart', 'drawTeamShape', 'openShareSheet', 'populateCompare',
     'renderAttackMap', 'renderBest', 'renderCompare', 'renderEurope', 'renderGrid', 'renderLadder', 'renderLuck', 'renderMatchView', 'renderMatches', 'renderModelCard', 'renderMountain', 'renderOverview',
-    'renderPlayoff', 'renderPoints', 'renderReferees', 'renderReview', 'renderStandings', 'renderTeamView', 'renderWhatIf',
+    'renderPlayoff', 'renderPoints', 'renderRatings', 'renderReferees', 'renderReview', 'renderStandings', 'renderTeamView', 'renderWhatIf',
     'shareFinishGrid', 'showSearch',
   ]);
   const referee = ['cardScale', 'expectedCards', 'expectedCardsReach', 'pointsResidualSd', 'refereeOverview'];
@@ -3877,4 +3877,48 @@ test('European matches: a club sees its own, the soonest first, and a match call
   assert.deepEqual(dates(sharedMod.europeSplit(data, null, '2026-12-29').played), ['2026-12-09', '2026-12-08']);
   assert.deepEqual(dates(sharedMod.europeSplit(data, 'viking', '2026-12-29').next), ['2027-01-20']);
   assert.deepEqual(sharedMod.europeSplit(null).next, []);
+});
+
+/* ---------- explore-ratings.js ---------- */
+
+const { ratedData, ratedLeagues, ratedClubs, ratedTicks } = require('../public/app/explore-ratings.js');
+const { ratingsFromParams } = require('../public/app/shared.js');
+
+test('Clubs of Europe: the three ways to rank a league, the search and the address', () => {
+  // A deep league, and one with five strong clubs over a long tail: the average puts A first, the five best put B first.
+  const clubs = [
+    ...[1700, 1690, 1680, 1670, 1660, 1650].map((rating, i) => [`A${i}`, 'AAA', rating, null, null]),
+    ...[1750, 1740, 1730, 1720, 1711, 1000].map((rating, i) => [`B${i}`, 'BBB', rating, null, null]),
+    ['Łódź', 'CCC', 1800, null, null], ['Bodø/Glimt', 'CCC', 1400, 'bodo-glimt', null], ['Alone', 'DDD', 1500, null, null],
+  ].sort((a, b) => b[2] - a[2]);
+  const mean = (land) => { const own = clubs.filter((club) => club[1] === land); return Math.round(own.reduce((sum, club) => sum + club[2], 0) / own.length); };
+  const data = ratedData({ asof: '2026-12-31', clubs, leagues: ['AAA', 'BBB', 'CCC'].map((land) => [land, `Liga ${land}`, mean(land), 6, 0]) });
+  const order = (sort) => ratedLeagues(data, sort).map((league) => league.land).join(' ');
+  assert.equal(order('mean'), 'AAA BBB CCC');
+  assert.equal(order('top'), 'BBB AAA CCC');
+  assert.equal(order('best'), 'CCC BBB AAA');
+  assert.equal(data.league.get('BBB').top, 1730);
+  assert.equal(data.league.get('CCC').top, 1600, 'fewer than five clubs: all of them');
+  assert.deepEqual([data.low, data.high], [1000, 1800]);
+  assert.deepEqual(ratedTicks(data), [1200, 1400, 1600]);
+
+  const country = (land) => ({ AAA: 'Østerrike', BBB: 'Belgia', CCC: 'Polen', DDD: 'Malta' }[land]);
+  const found = (query, land = '') => ratedClubs(data, land, query, country).map((club) => club.name);
+  assert.deepEqual(found('lodz'), ['Łódź']);
+  assert.deepEqual(found('glimt'), ['Bodø/Glimt']);
+  assert.deepEqual(found('malta'), ['Alone']);
+  assert.equal(found('osterrike liga').length, 6);
+  assert.deepEqual(found('b0', 'AAA'), []);
+  assert.equal(found('').length, clubs.length);
+
+  const at = (query) => ratingsFromParams(new URLSearchParams(query));
+  assert.deepEqual(at(''), { view: 'clubs', sort: 'mean', land: '' });
+  assert.deepEqual(at('rv=ligaer&rs=topp5'), { view: 'leagues', sort: 'top', land: '' });
+  assert.deepEqual(at('rs=mean&rl=<b>'), { view: 'clubs', sort: 'mean', land: '' });
+  assertBothLanguages([
+    'explore.ratings.title', 'explore.ratings.desc', 'explore.ratings.short', 'explore.ratings.seo', 'ratings.view', 'ratings.clubs', 'ratings.leagues',
+    'ratings.club', 'ratings.league', 'ratings.search', 'ratings.country', 'ratings.everyCountry', 'ratings.norwegian', 'ratings.all', 'ratings.none',
+    'ratings.unavailable', 'ratings.asof', 'ratings.inside', 'ratings.press', 'ratings.scale', 'ratings.sort', 'ratings.how.clubs',
+    ...['mean', 'top', 'best'].flatMap((sort) => [`ratings.sort.${sort}`, `ratings.col.${sort}`, `ratings.how.${sort}`]),
+  ]);
 });

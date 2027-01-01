@@ -410,7 +410,7 @@ const OWN_PAGE = (() => {
 const EXPLORE_SLUGS = {
   mountain: 'sesongfjellet', attack: 'angrep-mot-forsvar', luck: 'flakstabellen',
   referees: 'dommere', races: 'kapplopene', whatif: 'hva-om', runin: 'restprogrammet', points: 'poengkrav', playoff: 'nedrykkskvalik',
-  best: 'beste-kamper', review: 'sesongoppsummering',
+  best: 'beste-kamper', ratings: 'europas-klubber', review: 'sesongoppsummering',
 };
 const VIEW_SLUGS = {
   table: 'tabell', grid: 'sluttabell', ladder: 'stige', matches: 'kamper', compare: 'sammenlign', europe: 'europa',
@@ -1195,6 +1195,7 @@ function render() {
   if (state.activeView !== 'compare') { params.delete('compare'); params.delete('venue'); } // renderCompare writes them
   if (state.activeView !== 'explore' || state.exploreItem !== 'best') for (const key of ['bl', 'bs', 'bc', 'bv', 'bf', 'bo']) params.delete(key); // renderBest writes them
   europeAddress(params);
+  ratingsAddress(params);
   if (state.activeView !== 'predict') params.delete('join');
   const locked = state.activeView === 'explore' && state.exploreItem === 'whatif' ? lockParam(state.whatIfLocks, report) : '';
   if (locked) params.set('lock', locked);
@@ -2187,6 +2188,7 @@ function applyViewParameter() {
         europeMatch: params.get('match') });
     }
     if (EXPLORE_ITEMS.includes(params.get('viz'))) state.exploreItem = params.get('viz');
+    if (state.exploreItem === 'ratings') state.ratings = ratingsFromParams(params);
     state.whatIfLocks = parseLocks(params.get('lock'));
     markActiveView();
   }

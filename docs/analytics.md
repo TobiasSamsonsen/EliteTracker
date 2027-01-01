@@ -50,6 +50,7 @@ database to run; Umami Cloud is free at this size. Cost: one deferred script
 - `europe_open` with `from`: which door into `/europa/` was used (`overview` the card's heading, `overview_club` a club
   in it, `club` the club page, `nav`). A landing from a search is a page view only.
 - `select_europe` (`comp`) and `select_europe_tab` (`comp`, `tab`): the competition and the tab picked there.
+- `select_ratings` (`view` `clubs` or `leagues`, `sort` `mean`, `top` or `best`): a choice on the page of Europe's clubs and leagues (`/utforsk/europas-klubber/`).
 - `europe_match_open` with `from`: the view a European match was opened from.
 - A new event here goes in the list on `/personvern.html`, in both languages, in the same change.
 

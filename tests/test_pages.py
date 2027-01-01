@@ -527,8 +527,13 @@ def test_each_tools_page_gets_the_figures_its_tool_is_about(tmp_path):
         "careers": {"teams": [{"seasons": [{"season": year, "league": "eliteserien", "played": 6, "position": i, "points": 12 - 2 * i}]} for year in (2025, 2027) for i in range(1, 5 if year == 2025 else 4)]},
         "exciting-matches": {"leagues": ["eliteserien"], "teams": {"viking": "Viking", "start": "Start"}, "matches": [["old", "2015-05-01", 2015, 0, 1, "viking", "start", 4, 3], ["a", "2026-05-01", 2026, 0, 1, "viking", "start", 5, 0]]},
     }
+    files["europe-ratings"] = {"asof": "2026-12-31", "clubs": [["Viking", "NOR", 1800, "viking", None], *([f"Klubb {n}", "ESP", 1700 - 10 * n, None, None] for n in range(6))],
+                               "leagues": [["NOR", "Eliteserien", 1800, 1, 0], ["ESP", "LaLiga", 1675, 6, 1]]}
     site, data = tmp_path / "public", tmp_path / "public" / "data"
     data.mkdir(parents=True)
+    (site / "i18n").mkdir()
+    for name in ("no.js", "no-tools.js", "en.js", "en-tools.js"):
+        (site / "i18n" / name).write_text((ROOT / "public" / "i18n" / name).read_text(encoding="utf-8"), encoding="utf-8")
     for name, payload in files.items():
         (data / f"{name}.json").write_text(json.dumps(payload), encoding="utf-8")
     for slug in ("flakstabellen", "beste-kamper"):
@@ -545,6 +550,7 @@ def test_each_tools_page_gets_the_figures_its_tool_is_about(tmp_path):
     assert "De fem første kampene i 2027" in text["runin"] and re.search(r"Brann\s+Viking \(b\)\s+1\s+1\.1", text["runin"])
     assert re.search(r"2025\s+10\s+6", text["points"]) and "2027" not in text["points"]   # first and the last safe place
     assert "Viking 9, Brann 6" in text["whatif"] and "Molde 2, Start 1" in text["whatif"]
+    assert re.search(r"Viking\s+Norge\s+1800", text["ratings"]) and re.search(r"Spania\s+LaLiga\s+1675\s+1680", text["ratings"])   # all six, then the five best
     assert "Viking 5–0 Start" in text["review"] and "+1.5" in text["luck"]
 
     assert tool_figures.add_tool_figures(site, data) == 2

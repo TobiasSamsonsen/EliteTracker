@@ -92,7 +92,7 @@ section[data-section="explore"]:has(.explore-gallery) > .panel > .panel__head {
     gap: 0.5rem 0.75rem;
     align-items: center;
   }
-  body[data-view="explore"][data-viz="review"] section[data-section="explore"] > .panel > .panel__head {
+  body[data-view="explore"]:is([data-viz="review"], [data-viz="ratings"]) section[data-section="explore"] > .panel > .panel__head {
     display: none;
   }
 }

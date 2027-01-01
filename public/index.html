@@ -91,10 +91,13 @@
     'explore:runin': ['words:tools', '/app/explore-runin.js'],
     'explore:playoff': ['words:tools', '/app/explore-playoff.js'],
     'explore:best': ['words:tools', '/app/explore-best.js'],
+    'explore:ratings': ['/styles/ratings.css', 'words:tools', '/app/explore-ratings.js'],
     'explore:review': ['/styles/review.css', 'words:review', '/app/review-data.js', '/app/review-canvas.js', '/app/review.js'],
   };
   var OPENING_VIEW = (function () {
     var q = new URLSearchParams(location.search), route = {}, lang = 'no';
+    /* Europe's ratings were a part of /europa/ on the first days of 2027. */
+    if (/^\/europa\//.test(location.pathname) && q.get('comp') === 'ratings') location.replace('/utforsk/europas-klubber/' + (q.get('tab') === 'leagues' ? '?rv=ligaer' : ''));
     try { route = JSON.parse((document.querySelector('meta[name="et-route"]') || {}).content || '{}'); } catch (e) {}
     try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch (e) {}
     /* A match without a page of its own arrives as the front page (firebase.json's rewrite). */
@@ -117,8 +120,8 @@
     /* The Europe page arrives with its table (static_html.py): with the competition in too, the view takes over without a skeleton between. */
     var fav = null;
     try { fav = localStorage.getItem('elitetracker-favorite-club'); } catch (e) {}
-    var comp = /^(cl|el|ecl|ratings)$/.test(q.get('comp')) ? q.get('comp') : fav ? '' : 'cl';   /* a reader's own club picks its own */
-    (/^(overview|team)$/.test(key) ? ['europe'] : key === 'europe' ? ['europe'].concat(comp ? 'europe-' + comp : []) : []).forEach(function (name) {
+    var comp = /^(cl|el|ecl)$/.test(q.get('comp')) ? q.get('comp') : fav ? '' : 'cl';   /* a reader's own club picks its own */
+    (/^(overview|team)$/.test(key) ? ['europe'] : key === 'explore:ratings' ? ['europe-ratings'] : key === 'europe' ? ['europe'].concat(comp ? 'europe-' + comp : []) : []).forEach(function (name) {
       document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/' + name + '.json' }));
     });
     return key;
@@ -462,7 +465,7 @@
             <button type="button" class="grid-anim-btn" id="ladder-anim-play" aria-pressed="false" data-i18n="title.animateSeason" data-i18n-attr="title" title="Spill av sesongen kampdag for kampdag"><span class="grid-anim-btn__icon" aria-hidden="true"><svg class="ui-ico ui-ico--play" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M5 3.5l7.5 4.5L5 12.5z" fill="currentColor"/></svg></span><span class="grid-anim-btn__label" data-i18n="anim.play">Spill av sesongen</span></button>
           </div>
         </div>
-        <nav class="tool-links" data-tools="attack races luck" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
+        <nav class="tool-links" data-tools="ratings attack races luck" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
         <div class="grid-anim-bar" id="ladder-anim-controls" hidden>
           <span class="grid-anim-bar__when" id="ladder-anim-when"></span>
           <span class="grid-anim-bar__track" aria-hidden="true"><span class="grid-anim-bar__fill" id="ladder-anim-fill"></span></span>
@@ -514,6 +517,7 @@
       <div class="panel">
         <h1 class="visually-hidden" data-i18n="europe.heading">Europa: Champions League, Europaligaen og Conference League</h1>
         <div id="europe-body"></div>
+        <nav class="tool-links" data-tools="ratings" data-place="foot" data-place-wide="foot" data-i18n="toollink.heading" data-i18n-attr="aria-label" aria-label="Utforsk videre"></nav>
       </div>
     </section>
 

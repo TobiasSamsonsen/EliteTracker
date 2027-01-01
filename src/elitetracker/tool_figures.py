@@ -18,6 +18,7 @@ from typing import Any, Iterable
 from elitetracker import static_html as sh
 
 TOP, BEST_SEASON, BEST_EVER = 0.03, 5, 15   # a chance worth a row; the best matches of the season and of all
+RATED_CLUBS = 50
 END = "</article><!-- /static -->"
 
 
@@ -196,6 +197,22 @@ def best(data: dict[str, Any] | None, season: int) -> str:
             + sh.card("De beste kampene siden 2015", "The best matches since 2015", listed(matches[:BEST_EVER])))
 
 
+def ratings(rated: dict[str, Any] | None, words: sh.Words) -> str:
+    """Europe's best clubs, and its leagues by the average of all their clubs beside that of their five best (`ratedData`, explore-ratings.js)."""
+    if not rated:
+        return ""
+    by_land: dict[str, list[int]] = {}
+    for _, land, rating, *_ in rated["clubs"]:
+        by_land.setdefault(land, []).append(rating)
+    named = lambda first, second: f"{first} <small>{second}</small>"  # noqa: E731
+    land = lambda key: sh.bi(*words(f"country.{key}"))  # noqa: E731
+    clubs = _rows([words("ratings.club"), words("ratings.rating")], (
+        (named(_club(name) if ours else sh.esc(name), land(key)), [f"<b>{rating}</b>"]) for name, key, rating, ours, _ in rated["clubs"][:RATED_CLUBS]))
+    leagues = _rows([words("ratings.league"), words("ratings.col.mean"), words("ratings.col.top")], (
+        (named(land(key), sh.esc(name)), [f"<b>{mean}</b>", f"{sum(by_land[key][:5]) / len(by_land[key][:5]):.0f}"]) for key, name, mean, *_ in rated["leagues"]))
+    return sh.card("De beste klubbene", "The best clubs", clubs) + sh.card("Ligaene", "The leagues", leagues)
+
+
 def review(body: dict[str, Any]) -> str:
     """The season in figures."""
     season, done = body["league"]["season"], [m for m in sh.in_order(body.get("results") or []) if sh.played(m)]
@@ -214,7 +231,9 @@ def review(body: dict[str, Any]) -> str:
 
 
 def tool_figures(data_dir: Path) -> dict[str, str]:
-    """Explore item -> its figures as HTML, for Eliteserien's current season."""
+    """Explore item -> its figures as HTML, for Eliteserien's current season. The site's words stand beside its data."""
+    from elitetracker.pages import site_words
+
     body = _load(data_dir / "report.json")["eliteserien"]
     season = body["league"]["season"]
     told = body if _begun(body) else (_load(data_dir / f"report-{season - 1}.json") or {}).get("eliteserien") or body
@@ -229,6 +248,7 @@ def tool_figures(data_dir: Path) -> dict[str, str]:
         "runin": runin(body, (_load(data_dir / f"report-{season + 1}.json") or {}).get("eliteserien")),
         "points": points(body, _load(data_dir / "careers.json")),
         "best": best(_load(data_dir / "exciting-matches.json"), year),
+        "ratings": ratings(_load(data_dir / "europe-ratings.json"), site_words(data_dir.parent)),
         "review": review(told),
     }
 

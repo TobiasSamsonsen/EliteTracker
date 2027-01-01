@@ -213,24 +213,6 @@ tr:is([data-zone="direct"], [data-zone="playoff"]) > .eu-table__place { box-shad
 /* Top scorers: the whole competition, and the Norwegian clubs' own beside it. */
 .eu-scorers { display: grid; gap: var(--space-5) 2rem; align-items: start; }
 @media (min-width: 760px) { .eu-scorers:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.eu-table--rated :is(th, td).eu-table__league { text-align: left; color: var(--ink-muted); }
-.eu-table--rated thead .eu-table__league { color: var(--ink-faint); }
-.eu-table--rated tbody th { width: 50%; }
-.eu-table--rated td .eu-club { max-width: 100%; vertical-align: middle; }
-.eu-card--rated > .eu-card__head { align-items: center; flex-wrap: nowrap; }
-.eu-card--rated .eu-card__words { flex: 1; }
-.eu-card--rated.eu-card--table .eu-card__note { display: block; margin: 0; }
-.eu-card--rated .pickbtn { flex: 0 1 13rem; }
-.eu-rated { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.eu-rated__land { flex: none; color: var(--ink-muted); font-size: 0.75rem; }
-@media (min-width: 761px) { .eu-rated__land { display: none; } }
-@media (max-width: 760px) {
-  .eu-table--rated tbody th { width: 99%; }
-  .eu-card--rated > .eu-card__head { flex-direction: column; align-items: stretch; }
-  .eu-card--rated .pickbtn { flex: none; }
-}
-.eu-league { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; min-width: 0; font-weight: 600; }
-.eu-league small { color: var(--ink-muted); font-size: 0.8125rem; font-weight: 400; }
 .eu-table--scorers caption { text-align: left; }
 .eu-table--scorers :is(th, td):first-child { padding-left: 0; }
 .eu-table--scorers :is(th, td):last-child { padding-right: 0; }

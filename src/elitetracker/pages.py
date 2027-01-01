@@ -69,6 +69,7 @@ EXPLORE = {
     "points": "poengkrav",
     "playoff": "nedrykkskvalik",
     "best": "beste-kamper",
+    "ratings": "europas-klubber",
     "review": "sesongoppsummering",
 }
 
@@ -92,14 +93,8 @@ def norwegian_copy(i18n_source: str, key: str) -> str:
     return text.replace("\\'", "'")
 
 
-def _europe_page(site_dir: Path, data_dir: Path) -> dict[str, Any] | None:
-    """/europa/'s own words and figures (`static_html.europe_page`), said with the app's words; None before the season's files exist."""
-    path = data_dir / "europe.json"
-    if not path.exists():
-        return None
-    europe = json.loads(path.read_text(encoding="utf-8"))
-    if not europe["clubs"]:
-        return None
+def site_words(site_dir: Path) -> sh.Words:
+    """The app's own words by key, in both languages: the core set and the tools'."""
     lists = {lang: "\n".join(file.read_text(encoding="utf-8") for name in (f"{lang}.js", f"{lang}-tools.js") if (file := site_dir / "i18n" / name).exists())
              for lang in ("no", "en")}
 
@@ -109,8 +104,19 @@ def _europe_page(site_dir: Path, data_dir: Path) -> dict[str, Any] | None:
             no, en = no.replace(f"{{{name}}}", str(value)), en.replace(f"{{{name}}}", str(value))
         return no, en
 
+    return words
+
+
+def _europe_page(site_dir: Path, data_dir: Path) -> dict[str, Any] | None:
+    """/europa/'s own words and figures (`static_html.europe_page`), said with the app's words; None before the season's files exist."""
+    path = data_dir / "europe.json"
+    if not path.exists():
+        return None
+    europe = json.loads(path.read_text(encoding="utf-8"))
+    if not europe["clubs"]:
+        return None
     comps = [json.loads(file.read_text(encoding="utf-8")) for comp in COMPS if (file := data_dir / f"europe-{comp}.json").exists()]
-    return sh.europe_page(europe, comps, words)
+    return sh.europe_page(europe, comps, site_words(site_dir))
 
 
 def _number(value: float, digits: int = 0) -> str:

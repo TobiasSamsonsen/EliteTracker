@@ -1011,6 +1011,10 @@ body.has-scenario { overflow: hidden; }
   color: var(--ink-muted);
 }
 .matches-side-card__list .overview-tool + .overview-tool { border-top: 1px solid var(--rule); }
+@media (min-width: 761px) { .tool-links--foot[data-count="4"] .tool-links__list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .tool-links--foot[data-count="4"] .tool-links__list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Europe's panel has no card of its own for the foot to stand in. */
+[data-section="europe"] .tool-links { margin-top: var(--stack); border-width: 1px; border-radius: var(--radius); box-shadow: var(--surface-highlight), var(--shadow); }
 @media (min-width: 1100px) {
   .tool-links--rail .tool-links__list { grid-template-columns: minmax(0, 1fr); }
   .tool-links--rail .overview-tool:not([hidden]) ~ .overview-tool { border-top: 1px solid var(--rule); }

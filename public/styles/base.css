@@ -1210,7 +1210,7 @@ body[data-view="compare"] .hero-title-part[data-role="division"],
 body[data-view="model"] .hero-title-part[data-role="division"] { display: none; }
 /* Explore: the gallery shows no league's numbers and the season mountain has
    pickers of its own: no hero there, and no masthead pickers. */
-body[data-view="explore"]:is([data-viz=""], [data-viz="mountain"]) :is(.hero, .league-picker) { display: none; }
+body[data-view="explore"]:is([data-viz=""], [data-viz="mountain"], [data-viz="ratings"]) :is(.hero, .league-picker) { display: none; }
 /* Predict: the game picks its own division and plays only the current season. */
 body:is([data-view="predict"], [data-view="page"]) :is(.hero, .league-picker) { display: none; }
 /* ---------- panels ------------------------------------------------ */
