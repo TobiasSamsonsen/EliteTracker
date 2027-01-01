@@ -41,3 +41,16 @@ With every share at 0 the filter is v10.0's to the last bit. Noise in every resu
 In `PROJECT_STATUS.md`, "Better ratings of Europe's leagues". In short: A yes, touches in the box for half of the xG, -0.0018 (t -3.8) on 2025-2026; B the touches give the European odds nothing (+0.0003), v10.0's league ratings in place of the old ones -0.0013 (t -1.2), below 0 in both halves; C no (+0.0002 and +0.0013).
 
 Changed on the way: `r`'s grid went to 2.9 and the reference stood at its end, so 3.5 and 4.2 were added before the candidate was searched for. `live` (section 4 of the log) was thought of after B's scores.
+
+# The release: one rating, odds that keep themselves up to date, and qualifying (2027-01-01)
+
+The owner: "Go ahead. Also, more accurate League ratings gives us a more accurate rating of all the teams. So include that." Written before the scores below.
+
+**R1. The leagues that have only results.** The candidate trusts a result less where there is no xG (2.9, v10.0: 2) and more where there is (2.9 x 0.3 = 0.87, v10.0: 1.0). Both numbers were chosen on the 27 leagues, whose matches from 2021 have xG. So: the 21 other leagues (Norway's apart), 2022-2024, with 2, 2.4, 2.9 and 3.5
+for a result alone and 0.87 for one with xG; the best is used, if it is not worse on 2025-2026. The 27 leagues are then scored again with what is used: they must not lose more than 0.0002 on 2025-2026.
+
+**R2. What the odds must be made of.** On the final ratings (touches in UEFA's own matches too), the page's model walked forward over European matches 2022-2026: with everything, and without each of dominance, squad value, form in Europe, turf and tempo. A part is left out if its absence is not worse over all (at or below +0.0002) and at most
++0.001 worse in either half: fewer parts to keep up to date. Those left out are left out together and that is scored too; if the whole is more than 0.0005 worse, the least harmful stays out alone. Turf is the owner's wish and stays. Tempo is judged on the goals as well (squared error of the match's goals), since the page shows expected goals.
+
+**R3. Qualifying.** The trees again on the new odds, with what the site has days ahead (no line-ups, the first leg's result in second legs), each season taught by the ones before, qualifying only, 35 % of the trees: XGBoost alone (small enough to be read by the site's own code) and averaged with extra trees, as chosen before. Used if below 0
+on 2018-2024 and on 2025-2026 (both seen before). XGBoost alone is used unless the two together are better by more than 0.001 over all.

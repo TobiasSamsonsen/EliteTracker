@@ -128,10 +128,10 @@ def league(n, setting, want_forms=False, noise=None):
     return (a, [m["id"] for m, _, _ in told], forms) if want_forms else a
 
 
-def rated(setting):
-    """The 27 leagues under one setting: gap, variance, season, day, outcome, league."""
+def rated(setting, group="with"):
+    """The 27 leagues (or the `rest`) under one setting: gap, variance, season, day, outcome, league."""
     start()
-    return np.concatenate([np.column_stack([a, np.full(len(a), k)]) for k, a in enumerate(league(n, setting) for n in W["with"])])
+    return np.concatenate([np.column_stack([a, np.full(len(a), k)]) for k, a in enumerate(league(n, setting) for n in W[group] if n != "NOR")])
 
 
 def losses(a, years):
@@ -542,6 +542,29 @@ def live():
         table(f"{name}, {'every part' if parts == PARTS else 'no squad value' if parts else 'the ratings alone'}, against today", v - base, D)
 
 
+# ------------------------------------------------------------ the release
+def _result_job(a):
+    setting, group = a
+    x = rated(setting, group)
+    return x, losses(x, range(2022, 2027))
+
+
+def results():
+    """R1: how noisy a result is where there is no xG."""
+    got = json.loads((O / "settings.json").read_text())
+    best = got["candidate"]
+    with_xg = best["r"] * best["r_xg"]
+    of = lambda r: best | {"r": r, "r_xg": with_xg / r}
+    grid = (2, 2.4, 2.9, 3.5)
+    with ProcessPoolExecutor(8) as pool:
+        rest_ = dict(zip(grid, pool.map(_result_job, [(of(r), "rest") for r in grid])))
+        tops = dict(zip(grid, pool.map(_result_job, [(of(r), "with") for r in grid])))
+    for lab, d, ref in (("the other leagues", rest_, 2), ("the 27 leagues", tops, 2.9)):
+        for r in grid:
+            s, v = d[r][0][:, 2], d[r][1] - d[ref][1]
+            print(f"{lab}, {r} against {ref}: " + "; ".join(f"{t} n {(k & ~np.isnan(v)).sum()} {np.nanmean(v[k]):+.5f} (t {st.tstat(v[k & ~np.isnan(v)]):+.1f})" for t, k in (("2022-2024", (s >= 2022) & (s < 2025)), ("2025-2026", s >= 2025))))
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
-    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms, "rest": rest, "live": live}[a[0]](*a[1:])
+    {"build": build, "check": check, "choose": choose, "leagues": leagues, "europe": europe, "recent": recent, "same": same_forms, "rest": rest, "live": live, "results": results}[a[0]](*a[1:])
