@@ -54,3 +54,16 @@ for a result alone and 0.87 for one with xG; the best is used, if it is not wors
 
 **R3. Qualifying.** The trees again on the new odds, with what the site has days ahead (no line-ups, the first leg's result in second legs), each season taught by the ones before, qualifying only, 35 % of the trees: XGBoost alone (small enough to be read by the site's own code) and averaged with extra trees, as chosen before. Used if below 0
 on 2018-2024 and on 2025-2026 (both seen before). XGBoost alone is used unless the two together are better by more than 0.001 over all.
+
+### Results of R1-R3 (2027-01-01)
+
+**R1.** The 21 leagues without xG, a result's weight 2.9 against 2: +0.0033 (t +6.8) on 2022-2024, +0.0025 (t +6.5) on 2025-2026 (2.4: +0.0015, +0.0011; 3.5: +0.0051, +0.0039). The 27 with it, 2 against 2.9: +0.00025 and 0.00000. Used: 2
+alone, 0.87 (2 x 0.435) beside xG.
+
+**R2.** On the final ratings 0.9358 over 2022-2026 (the page 0.9371). Left out: dominance +0.0011 (t +1.3), the squad's price +0.0028 (t +2.6), form in Europe -0.0003 (t -0.9), turf +0.0005, pace +0.0007 (goals' squared error
++0.0616, t +5.3). Used: all but form in Europe. From the site's own files and code 0.9355.
+
+**R3.** `europe_qualifying.py`. First on R2's odds: XGBoost -0.0053 (t -4.2) on 2018-2024, -0.0058 (t -2.7) on 2025-2026; with extra trees -0.0053 and -0.0061, over all 0.0001 better, so XGBoost alone.
+
+**After the protocol.** A lead from the first leg in the odds themselves: -0.0009 (t -2.3) over all 7,085 matches, kept; one number for qualifying and knockouts apart no better (-0.0008). On top of it the trees give -0.0051 (t -4.1)
+and -0.0047 (t -2.2). A squad's last known price where there is none (400 or 800 days): 0.0000 and +0.0003 on 2018-2024, +0.0011 and +0.0012 (t +2.0) on 2025-2026, not used.

@@ -87,7 +87,8 @@ projection as it stood on earlier dates for the history charts.
 
 ## One rating for every club in Europe
 
-`model/europe_rating.py`, from results and xG. Two Kalman filters: one follows each of 49 top divisions by itself, each
+`model/europe_rating.py`, from results, xG and touches in the box, which stand for half of the xG where both are known (v11.0), at what a touch has
+been worth in that league. Two Kalman filters: one follows each of 49 top divisions by itself, each
 club against its league's mean; the other follows, from UEFA's competitions, each league's level and what a club is there beyond its
 form at home. The three together are a club's strength. It has two uses: how good the Norwegian clubs' opponents are (above), and
 the page of every club and league (`/data/europe-ratings.json`, `europe_view.ratings_payload`), where a strength is put on the site's
@@ -99,10 +100,11 @@ San Marino) has its clubs in Europe only.
 ## The European league phases
 
 A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the Norwegian ratings do not
-read it, `MODEL_VERSION` does not count it, and it is not the rating above (it reads squad values, and gives chances and odds). A club's strength comes from its league's level in Europe, how far it
-stands over that league (results and expected goals), its own European results and its squad's market value; Norwegian clubs on
-artificial turf get something at home. It is fitted to results and goals, never to odds
-(`experiments/improvements/europe_strengths.py`). The rest of the league phase is played 20,000 times by two Poissons on the
+read it, `MODEL_VERSION` does not count it. A club's strength is the rating above with two things added: a lead at home says more in a strong league, and its
+squad can be dearer than its results so far (`model/europe_odds.py`). Norwegian clubs on
+artificial turf get something at home, and a lead from the first leg takes some of the gap in the second. The refresh works the strengths out again after every
+round. The weights are fitted to results and goals, never to odds, each season's to the six before it
+(`experiments/improvements/europe_strengths.py`). In the qualifying 35 % of the odds are trees taught on the European matches of earlier seasons (`europe_odds.Trees`). The rest of the league phase is played 20,000 times by two Poissons on the
 gap; the match odds also count how well the clubs are known and move the low scores and the draws. The site shows the chance of each place, the match
 odds, the forecast of the knockouts and the entertainment ratings; the tests are in `PROJECT_STATUS.md`.
 

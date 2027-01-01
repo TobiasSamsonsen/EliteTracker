@@ -871,7 +871,8 @@ function europeQualiRound(data, step) {
   const box = el('div', 'eu-day');
   const head = el('div', 'eu-day__head');
   head.append(el('h3', 'eu-sub', days[0] === days.at(-1) ? europeDate(days[0]) : `${europeDate(days[0])} – ${europeDate(days.at(-1))}`));
-  if (ties.some((tie) => tie.goals)) head.append(el('span', 'eu-day__note', t('europe.tiesNote')));
+  const notes = [ties.some((tie) => tie.goals) && t('europe.tiesNote'), ties.some((tie) => tie.legs.some((leg) => leg.p && !leg.score)) && t('europe.tiesOdds')].filter(Boolean);
+  if (notes.length) head.append(el('span', 'eu-day__note', notes.join(' · ')));
   const list = el('div', 'eu-day__list');
   list.append(...ties.map((tie) => europeQualiTie(data, tie)));
   box.append(head, list);

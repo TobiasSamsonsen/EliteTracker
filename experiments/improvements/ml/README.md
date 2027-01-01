@@ -1,6 +1,6 @@
 # Machine learning beside the two models (31 December 2026, research only)
 
-Results in `PROJECT_STATUS.md`, "Machine learning beside the models". Nothing on the site uses this.
+Results in `PROJECT_STATUS.md`, "Machine learning beside the models". Nothing on the site uses this but the trees in the odds of UEFA's qualifying (last in this file).
 
 `export_europe.py` (plain, then `final`) and `export_norway.py` run with the project's Python and write `data/raw/ml/`. The rest needs an
 environment of its own, so that the project gets no new dependency: `pip install numpy scikit-learn lightgbm xgboost torch`. All from the repo root.
@@ -61,3 +61,7 @@ The most promising signals as plain terms, no machine learning (`plain.md`; resu
 European matches as rating changes (`europe_rating.md`; results in `PROJECT_STATUS.md`, "Should UEFA's competitions move a club's rating?"). `europe_rating.py`, P: `surprises FOLDER`, `check`, `norway v9.1|leak-free`, `filter FOLDER SHARE`, `abroad`, `filter FOLDER .5 - DEAL`, `why`.
 
 The statistics inside the ratings of Europe's leagues, and what they and recent play give the European odds (`europe_better.md`; results in `PROJECT_STATUS.md`, "Better ratings of Europe's leagues"). `europe_better.py`, P: `build FOLDER`, `check`, `choose`, `leagues`, `europe`, `recent`, `rest`, `live`; about a minute each. `build` needs `general/all2.npz`, `europe/stats.npz` and `v10/europe_home_2.json`.
+
+The trees on the site (`data/europe_trees.json`, v11.0; `docs/operations.md`, "The European odds, once a summer"):
+
+- `europe_qualifying.py export FOLDER` P, then `score` and `write` M.
