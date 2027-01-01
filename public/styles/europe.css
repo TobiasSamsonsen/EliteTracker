@@ -199,9 +199,14 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 .eu-card--uefa [data-part="matches"] { --zone: var(--comp); }
 .eu-card--uefa [data-part="qualifying"] { --zone: color-mix(in srgb, var(--comp) 45%, var(--panel)); }
 .eu-card--uefa [data-part="bonus"] { --zone: var(--rule-strong); }
+.eu-card--uefa [data-part="more"] { --zone: repeating-linear-gradient(135deg, var(--comp) 0 2px, transparent 2px 5px); }
+/* On a phone the clubs' ranking stands last, so Norway's place in June follows the associations. */
+@media (max-width: 959px) { .eu-uefa > .eu-uefa__side { display: contents; } .eu-uefa > * > * { min-width: 0; } .eu-uefa__ranking { order: 1; } }
+.eu-table--uefa caption { text-align: left; }
 .eu-uefa__clubs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; margin: 0.5rem 0 0; padding: 0; list-style: none; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .eu-uefa__clubs li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
 .eu-uefa__clubs li > b { text-align: right; }
+.eu-uefa__clubs li > b span { color: var(--ink-muted); font-weight: 400; }
 .eu-uefa__bar { display: flex; gap: 2px; height: 14px; }
 .eu-uefa__bar span { border-radius: 2px; background: var(--zone); }
 .eu-uefa__years { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 0.75rem; text-align: center; font-variant-numeric: tabular-nums; }
