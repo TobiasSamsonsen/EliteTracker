@@ -40,7 +40,7 @@ from elitetracker.model.career import SeasonSlice
 from elitetracker.normalize.matches import Match
 from elitetracker.sources import europe_results as er
 
-REPLAY, START = backtest.replay, AttackDefence._start_season
+REPLAY, START, POINTS, STEP = backtest.replay, AttackDefence._start_season, career.europe_points, AttackDefence.abroad_step
 SHARES = (0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0)
 PULLS = (0.0, 0.06, 0.12, 0.18, 0.25, 0.35, 0.5)
 SPLIT, LAST = 2023, 2026
@@ -73,12 +73,16 @@ class Place:
         self.touched = np.array([any(bisect.bisect_left(days[t], m.date) > bisect.bisect_left(days[t], ago(m.date)) for t in (m.home_id, m.away_id)) for m, _, _ in self.rows])
         self.season, self.league = np.array([r[1] for r in self.rows]), np.array([r[2] for r in self.rows])
 
+    def known(self, season, division):
+        """Whether the knobs hold in this year; as live where not (europe_weight_xg.py: the years with xG)."""
+        return True
+
     def settle(self, k, season, before, after, goals):
         """The close season with the knobs' pulls in place of the shipped ones. The shipped move is linear in the pull, so it is stretched."""
         for division, shipped, asked in (("eliteserien", 0.12, k.pull), ("obosligaen", (0.12, 0.25)[goals], k.obos[goals])):
             mine = [t for t in before if self.division.get((season, t)) == division
                     and not (division == "obosligaen" and self.division.get((season - 1, t)) == "eliteserien")]
-            if not mine:
+            if not mine or not self.known(season - 1, division):
                 continue
             mean, middle = sum(after[t] for t in mine), sum(before[t] for t in mine) / len(mine)
             for t in mine:
@@ -124,22 +128,29 @@ class Place:
             for part, was in zip((self.attack, self.defence), before):
                 place.settle(k, season, was, part, True)
 
-        backtest.replay, AttackDefence._start_season = replay, start
-        career.EUROPE_SHARE, attack_defence.EUROPE_SHARE = k.elo, k.goals
+        def points(event, config):
+            career.EUROPE_SHARE = k.elo if place.known(int(event.day[:4]), "eliteserien") else rt.EUROPE_SHARE
+            return POINTS(event, config)
+
+        def step(self, event):
+            attack_defence.EUROPE_SHARE = k.goals if place.known(int(event.day[:4]), "eliteserien") else rt.EUROPE_SHARE
+            return STEP(self, event)
+
+        backtest.replay, AttackDefence._start_season, career.europe_points, AttackDefence.abroad_step = replay, start, points, step
         card = backtest.shipped_cards(self.slices, self.seeds, **self.args)[1].losses
-        backtest.replay, AttackDefence._start_season = REPLAY, START
+        backtest.replay, AttackDefence._start_season, career.europe_points, AttackDefence.abroad_step = REPLAY, START, POINTS, STEP
         career.EUROPE_SHARE = attack_defence.EUROPE_SHARE = rt.EUROPE_SHARE
         return np.array([card[m.match_id] for m, _, _ in self.rows])
 
 
-def norway():
+def norway(make=Place):
     args = dict(score_from_season=2016, shots=pl.shot_table(), values=pl.market_values(), stakes=pl.prediction_shifts(), playoffs=pl.playoff_played(), reds=pl.red_table(),
                 threat=pl.threat_table(), counts=pl.shot_count_table(), box_gaps=pl.box_gap_table())
-    return Place(pl.load_slices(), {t: s.rating for t, s in pl.seed_ratings().items()}, list(pl.europe_events()), args, False)
+    return make(pl.load_slices(), {t: s.rating for t, s in pl.seed_ratings().items()}, list(pl.europe_events()), args, False)
 
 
-def abroad():
-    """Every other country's top division as a Place of its own."""
+def abroad(make=Place, first_year=0, threat=lambda r: None):
+    """Every other country's top division as a Place of its own. `threat`: a result -> its xT, or None."""
     known = er.world(Path("data"), [(s.season, s.matches) for s in pl.load_slices() if s.league == "eliteserien"], pl.shot_table(), {})
     events, leagues, out = defaultdict(list), defaultdict(lambda: defaultdict(list)), {}
     for m in known.found.meetings:
@@ -149,7 +160,7 @@ def abroad():
                 events[known.country.get(club)].append(rt.european_event(r.day, club, gap, goals, xg))
     for r in known.results:
         if r.comp is None and r.home_goals is not None and r.country != "NOR":
-            leagues[r.country][r.season].append(r)
+            leagues[r.country][r.season].append(r) if r.season >= first_year else None
     for n, years in leagues.items():
         span = {y: (date.fromisoformat(min(r.day for r in rows)), date.fromisoformat(max(r.day for r in rows))) for y, rows in years.items()}
         order = sorted(span)
@@ -157,7 +168,7 @@ def abroad():
             continue
         begins = {y: span[y][0] - timedelta(days=30) if y - 1 not in span else span[y - 1][1] + (span[y][0] - span[y - 1][1]) / 2 for y in order}
         on = lambda y, day: (date(y, 1, 1) + timedelta(days=max(0, min(364, (date.fromisoformat(day) - begins[y]).days)))).isoformat()
-        slices, shots, number = [], {}, 0
+        slices, shots, danger, number = [], {}, {}, 0
         for y in order:
             rows = []
             for r in sorted(years[y], key=lambda r: r.day):
@@ -166,6 +177,8 @@ def abroad():
                 rows.append(Match(key, on(y, r.day), None, r.home, r.away, r.home_goals, r.away_goals, True, home_id=r.home, away_id=r.away))
                 if r.xg:
                     shots[key] = tuple(r.xg)
+                if xt := threat(r):
+                    danger[key] = xt
             slices.append(SeasonSlice("eliteserien", n, y, rows))
         mine = []
         for e in events[n]:
@@ -173,7 +186,7 @@ def abroad():
             if year is not None:
                 mine.append(rt.EuropeanEvent(on(year, e.day), e.team_id, e.beyond, e.goals, e.expected, e.xg))
         first = {t: 1500.0 for m in slices[0].matches for t in (m.home_id, m.away_id)}
-        out[n] = Place(slices, first, sorted(mine, key=lambda e: e.day), dict(score_from_season=max(2018, order[0] + 2), shots=shots), True)
+        out[n] = make(slices, first, sorted(mine, key=lambda e: e.day), dict(score_from_season=max(2018, order[0] + 2), shots=shots, threat=danger), True)
     return out
 
 

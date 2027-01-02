@@ -6422,6 +6422,40 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## The same on the xG seasons, and on those with xT (2027-01-02) - tested, nothing changed yet
+
+**Asked.** The owner: test it on the xG seasons only, perhaps those with xG and xT, as that is what the model works with. The section below had mostly leagues and years with goals alone. Code, and the rules written before the scores:
+`experiments/improvements/europe_weight_xg.py`. A league's year counts if nine in ten of its matches have xG, and as many the year before; the earlier years only warm the ratings up, as live. Abroad, chosen on 2022-2024 (12,775 matches, 15 leagues), judged on
+2025-2026 (10,349, 27 leagues); with xT in both years too 11,308 matches, nearly all of 2025-2026, so mostly the same ones. Eliteserien 2021-2026 with xG (1,440), 2022-2025 with xT (960; 2026 has it in 200 of 240).
+
+**The share: 0.75 rather than 0.5.** Log loss against 0.5, abroad on the matches with a club from Europe:
+
+| share | chosen on | judged on | xG + xT | Eliteserien xG | Eliteserien xG + xT |
+|---|---|---|---|---|---|
+| 0 | +0.00070 (t +2.3) | +0.00080 (t +2.5) | +0.00096 (t +2.9) | +0.00021 (t +0.6) | +0.00041 (t +0.8) |
+| 0.25 | +0.00026 (t +1.7) | +0.00032 (t +1.9) | +0.00038 (t +2.3) | +0.00008 (t +0.5) | +0.00017 (t +0.7) |
+| **0.75** | **-0.00007 (t -0.4)** | **-0.00015 (t -0.9)** | **-0.00018 (t -1.1)** | -0.00003 (t -0.2) | -0.00012 (t -0.5) |
+| 1 | +0.00005 (t +0.2) | -0.00013 (t -0.4) | -0.00016 (t -0.5) | -0.00002 (t -0.1) | -0.00018 (t -0.4) |
+| 1.5 | +0.00085 (t +1.4) | +0.00040 (t +0.6) | +0.00047 (t +0.7) | +0.00015 (t +0.2) | -0.00013 (t -0.1) |
+
+Lowest point 0.77 [0.51, 1.03] over every xG season, 0.85 [0.55, 1.22] with xT. By the rule 0.75 takes over: 2022-2024 picks it and it is below 0.5 in both others. The step from 0.5 is small and not proven (|t| about 1); that it counts for something is.
+
+**The pull.** Log loss against live (12 % for all):
+
+| | chosen on | judged on | xG + xT | Eliteserien xG | Eliteserien xG + xT |
+|---|---|---|---|---|---|
+| **none for the clubs in Europe** | -0.00021 (t -1.6) | **-0.00034 (t -2.1)** | **-0.00037 (t -2.5)** | -0.00006 (t -0.2) | -0.00004 (t -0.1) |
+| half for them | -0.00013 (t -2.1) | -0.00020 (t -2.5) | -0.00021 (t -2.9) | -0.00004 (t -0.3) | -0.00003 (t -0.2) |
+| none for good clubs that were not there | +0.00002 (t +0.5) | +0.00007 (t +1.1) | +0.00011 (t +2.0) | -0.00007 (t -0.4) | +0.00001 (t 0.0) |
+| none for them, 6 % for the others | -0.00033 | -0.00038 | -0.00046 | -0.00011 | -0.00006 |
+| none for anybody in the top division | -0.00041 (t -2.2) | -0.00037 (t -1.5) | -0.00050 (t -2.3) | -0.00013 (t -0.3) | -0.00005 (t -0.1) |
+
+- **The proposal stands** by its rule: below 0 abroad in both judging sets (20 and 21 of 27 leagues better), not above 0 in Eliteserien. The gain is a little smaller than with the older seasons in, and it is still Europe and not good clubs.
+- **The others' pull** could be weaker, 0 to 6 %. Beyond sparing the clubs in Europe that is worth 0.00003 to 0.00020, and nothing that can be seen in Eliteserien. The older seasons there, goals alone, had asked for 18 to 25 %.
+- **OBOS-ligaen,** 2024-2026: the goals model's pull is flat (18 to 50 % within 0.0001). 25 % stays, and the lead in the section below is gone.
+- **Together,** share 0.75 and no pull for the clubs in Europe, the matches with one: -0.00046 (t -1.8), -0.00075 (t -2.3), with xT -0.00081 (t -2.8); Eliteserien -0.00010 (t -0.3) and -0.00017 (t -0.4).
+- **Proposed now:** both of these, every other constant as it is. A MINOR version.
+
 ## What a match in Europe should count, and the pull with and without the clubs in Europe (2027-01-02) - tested, nothing changed yet
 
 **Asked.** The owner did not believe `EUROPE_SHARE` 0.5, and wanted a sweep of the pull with and without the clubs that were in Europe. The doubt was fair: 0.5 was the best of five values abroad, but in a Kalman filter where a share divides
