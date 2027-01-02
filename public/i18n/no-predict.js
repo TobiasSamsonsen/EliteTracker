@@ -428,7 +428,7 @@ const translationsNoPredict = {
   'predict.insight.home.over.title': 'Du heier litt for mye på hjemmelaget',
   'predict.insight.home.over.text': 'Du gir hjemmelaget {d} poeng mer enn modellen i snitt.',
   'predict.insight.home.under.title': 'Du undervurderer hjemmebanefordelen',
-  'predict.insight.home.under.text': 'Du gir hjemmelaget {d} poeng mindre enn modellen i snitt. Hjemmebanefordelen er ekte: rundt 60 Elo-poeng.',
+  'predict.insight.home.under.text': 'Du gir hjemmelaget {d} poeng mindre enn modellen i snitt. Hjemmebanefordelen er ekte: rundt 60 ratingpoeng.',
   'predict.insight.team.over.title': 'Du overvurderer ofte {team}',
   'predict.insight.team.over.text': 'Du gir {team} {d} poeng mer vinnersjanse enn modellen, over {n} kamper. De vant {won} av dem.',
   'predict.insight.team.under.title': 'Du undervurderer ofte {team}',

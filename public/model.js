@@ -5,15 +5,15 @@
 
 // The version the page's text describes; a newer one in the report raises a note.
 const PAGE_VERSION = 'v10.1';
-// Not in the report: the xG margin and its smoothing (model/elo.py) and the
-// grid's goal cap (model/attack_defence.py).
-const XG_MARGIN = 0.12;
-const XG_SMOOTHING = 0.25;
+// Not in the report: what the rating's filter (model/europe_rating.py) had in Eliteserien at the end of 2026, a side's goals in an
+// even match and the home edge in log goals; how unsure it is of a gap midway through a season; the noise of one match and how
+// much of it is left with xG, the furthest a match can surprise; and the grid's goal cap (model/attack_defence.py).
+const FILTER = { goals: 1.62, edge: 0.29, doubt: 0.11, noise: 2, noiseXg: 0.435, cap: 2.5 };
 const GOAL_CAP = 8;
 // v10.1's settings, for the figures until the report is in (or if it
 // never comes).
 const DEFAULTS = {
-  k_factor: 30, home_advantage: 60, xg_alpha: 0.3, draw_base: 0.26, draw_scale: 375,
+  rating: { xg: 0.75, points: 257 }, home_advantage: 60, draw_base: 0.26, draw_scale: 375,
   stakes: { elo: 31, goals: 0.0517, tau: 0.8, power: 1, last_rounds: 2, last_boost: 2.33, from: 24 },
   attack_defence: { base: 0.37, home: 0.22, rho: -0.05, spread: 1.1, total_spread: 0.8, outcome_blend: 0.25 },
 };
@@ -23,45 +23,21 @@ const DEFAULTS = {
 /* expectedScore and eloOdds (model/probabilities.py) live in elo-curve.js,
    which model.html loads first: the Predict game prices its slider with them. */
 
-/* model/elo.py xg_implied_score: P(home win) + P(draw) / 2 at the two xG
-   rates, to 12 goals a side and normalised. */
-function xgScore(homeXg, awayXg) {
-  let pHome = Math.exp(-homeXg);
-  let pAway = Math.exp(-awayXg);
-  let awayBelow = 0;
-  let home = 0;
-  let draw = 0;
-  let homeMass = 0;
-  for (let k = 0; k <= 12; k += 1) {
-    if (k) {
-      pHome *= homeXg / k;
-      pAway *= awayXg / k;
-    }
-    home += pHome * awayBelow;
-    draw += pHome * pAway;
-    awayBelow += pAway;
-    homeMass += pHome;
-  }
-  return (home + 0.5 * draw) / (homeMass * awayBelow);
-}
-
-/* model/elo.py updated_pair, taken apart: the home side's change from the
-   result, from the xG-implied score and from the xG margin. Without xG the
-   result is all of it. */
-function ratingChange(homeRating, awayRating, homeGoals, awayGoals, homeXg, awayXg, model) {
-  const k = model.k_factor;
-  const expected = expectedScore(homeRating + model.home_advantage - awayRating);
-  const result = homeGoals > awayGoals ? 1 : homeGoals < awayGoals ? 0 : 0.5;
-  if (homeXg == null || awayXg == null) {
-    const change = k * (result - expected);
-    return { expected, result, parts: [change, 0, 0], total: change };
-  }
-  const alpha = model.xg_alpha;
-  const xg = xgScore(homeXg, awayXg);
-  const ratio = Math.log((homeXg + XG_SMOOTHING) / (awayXg + XG_SMOOTHING));
-  const margin = Math.sign(ratio) * XG_MARGIN * Math.log(1 + Math.abs(ratio));
-  const parts = [k * (1 - alpha) * (result - expected), k * alpha * (xg - expected), k * margin];
-  return { expected, result, xg, ratio, margin, parts, total: parts[0] + parts[1] + parts[2] };
+/* model/europe_rating.py Divisions.play for two clubs known equally well: the margin expected, the one seen, the points a goal
+   beyond the expected is worth, and the home side's change from the goals and from the xG. Without xG the goals are all of it. */
+function ratingChange(homeRating, awayRating, homeGoals, awayGoals, homeXg, awayXg, { xg, points }) {
+  const gap = (homeRating - awayRating) / points + FILTER.edge;
+  const expected = 2 * FILTER.goals * Math.sinh(gap / 2);
+  const spread = FILTER.goals * Math.cosh(gap / 2);
+  const withXg = homeXg != null && awayXg != null;
+  const share = withXg ? xg : 0;
+  const noise = (2 * FILTER.noise / spread) * (withXg ? FILTER.noiseXg : 1);
+  const perGoal = (points / 2) * (FILTER.doubt / (FILTER.doubt + noise)) / spread;
+  const surprises = [(1 - share) * (homeGoals - awayGoals - expected), share * ((withXg ? homeXg - awayXg : 0) - expected)];
+  const surprise = surprises[0] + surprises[1];
+  const kept = Math.min(1, (FILTER.cap * spread) / Math.abs(surprise || 1));
+  const parts = surprises.map((value) => value * kept * perGoal);
+  return { expected, seen: surprise + expected, perGoal, parts, total: parts[0] + parts[1] };
 }
 
 /* model/attack_defence.py rates: each side's [attack, defence, finishing,
@@ -163,18 +139,17 @@ const TEXT = {
     gapAria: 'Linjediagram: sjansen for hjemmeseier, uavgjort og borteseier ut fra ratingforskjellen mellom lagene, med hjemmefordel',
     gapReadout: 'Ratingforskjell {diff}, så Δ = {diff} + {h} = {gap}: hjemmeseier {home}, uavgjort {d}, borteseier {a}. Forventet poengandel E = {e}.',
     even: 'Jevnt ved {x}',
-    partResult: 'Resultatet', partXg: 'xG-poengene', partMargin: 'xG-marginen', partTotal: 'Endring',
-    updateAria: 'Søylediagram: hjemmelagets ratingendring, delt i resultat, xG-poeng og xG-margin',
-    updateValues: 'E = {e}, W = {w}, X = {x}, r = {r}, S = {s}. Hjemmelaget {change} poeng, bortelaget {opposite}.',
-    updateNoXg: 'E = {e}, W = {w}; uten xG er S = W. Hjemmelaget {change} poeng, bortelaget {opposite}.',
+    partGoals: 'Målene', partXg: 'Sjansene (xG)', partTotal: 'Endring',
+    updateAria: 'Søylediagram: hjemmelagets ratingendring, delt i mål og xG',
+    updateValues: 'Ventet målforskjell {expected}, vist {seen}. Et mål utover det ventede er verdt {points} poeng. Hjemmelaget {change}, bortelaget {opposite}.',
     updateBad: 'Fyll inn ratinger og mål.',
     ratingHome: 'Hjemmelagets rating', ratingAway: 'Bortelagets rating', goalsHome: 'Hjemmelagets mål',
     goalsAway: 'Bortelagets mål', xgHome: 'Hjemmelagets xG', xgAway: 'Bortelagets xG',
-    rowElo: 'Elo', rowPois: 'Målmodellen', rowBlend: 'Blandet',
-    barsAria: 'Stablede søyler: oddsene fra Elo, fra målmodellen og blandet',
+    rowElo: 'Styrkeratingen', rowPois: 'Målmodellen', rowBlend: 'Blandet',
+    barsAria: 'Stablede søyler: oddsene fra styrkeratingen, fra målmodellen og blandet',
     heatAria: 'Rutenett: sjansen for hvert resultat, hjemmelagets mål nedover og bortelagets bortover',
     homeGoals: 'Hjemmelagets mål', awayGoals: 'Bortelagets mål',
-    eloLine: 'Elo: Δ = {home} + {h}{surface}{stakes} − {away} = {gap}.',
+    eloLine: 'Styrkeratingen: Δ = {home} + {h}{surface}{stakes} − {away} = {gap}.',
     surface: ' + {s} (underlag)',
     stakes: ' + {s} (tabellpress)',
     goalsLine: 'Målmodellen: {home} {lam} – {mu} {away} i forventede mål.',
@@ -185,7 +160,7 @@ const TEXT = {
     noReport: 'Dagens tall kunne ikke lastes, så figurene med klubber står tomme.',
     loading: 'Laster dagens tall …',
     left: '{n} kamper igjen',
-    stakesAria: 'Linjediagram: Elo-poengene presset er verdt ut fra avstanden til nærmeste strek, for 2, 5 og 10 kamper igjen',
+    stakesAria: 'Linjediagram: ratingpoengene presset er verdt ut fra avstanden til nærmeste strek, for 2, 5 og 10 kamper igjen',
     distanceAxis: 'Poeng fra nærmeste strek',
     stakesTip: '{m} poeng fra streken',
     seasonAria: 'Søylediagram: sjansen for hver sluttplassering',
@@ -201,18 +176,17 @@ const TEXT = {
     gapAria: 'Line chart: the chance of a home win, a draw and an away win by the difference between the two ratings, home advantage included',
     gapReadout: 'Rating difference {diff}, so Δ = {diff} + {h} = {gap}: home win {home}, draw {d}, away win {a}. Expected score E = {e}.',
     even: 'Even at {x}',
-    partResult: 'The result', partXg: 'The xG score', partMargin: 'The xG margin', partTotal: 'Change',
-    updateAria: 'Bar chart: the home side’s rating change, split into the result, the xG score and the xG margin',
-    updateValues: 'E = {e}, W = {w}, X = {x}, r = {r}, S = {s}. Home side {change} points, away side {opposite}.',
-    updateNoXg: 'E = {e}, W = {w}; without xG, S = W. Home side {change} points, away side {opposite}.',
+    partGoals: 'The goals', partXg: 'The chances (xG)', partTotal: 'Change',
+    updateAria: 'Bar chart: the home side’s rating change, split into the goals and the xG',
+    updateValues: 'Expected margin {expected}, shown {seen}. A goal beyond the expected is worth {points} points. Home side {change}, away side {opposite}.',
     updateBad: 'Fill in the ratings and goals.',
     ratingHome: 'Home rating', ratingAway: 'Away rating', goalsHome: 'Home goals',
     goalsAway: 'Away goals', xgHome: 'Home xG', xgAway: 'Away xG',
-    rowElo: 'Elo', rowPois: 'Goals model', rowBlend: 'Blended',
-    barsAria: 'Stacked bars: the odds from Elo, from the goals model and blended',
+    rowElo: 'Strength rating', rowPois: 'Goals model', rowBlend: 'Blended',
+    barsAria: 'Stacked bars: the odds from the strength rating, from the goals model and blended',
     heatAria: 'Grid: the chance of each scoreline, home goals down and away goals across',
     homeGoals: 'Home goals', awayGoals: 'Away goals',
-    eloLine: 'Elo: Δ = {home} + {h}{surface}{stakes} − {away} = {gap}.',
+    eloLine: 'Strength rating: Δ = {home} + {h}{surface}{stakes} − {away} = {gap}.',
     surface: ' + {s} (surface)',
     stakes: ' + {s} (table stakes)',
     goalsLine: 'Goals model: {home} {lam} – {mu} {away} in expected goals.',
@@ -223,7 +197,7 @@ const TEXT = {
     noReport: 'Today’s numbers could not be loaded, so the figures with clubs are empty.',
     loading: 'Loading today’s numbers …',
     left: '{n} matches left',
-    stakesAria: 'Line chart: the Elo points the pressure is worth by distance to the nearest line, for 2, 5 and 10 matches left',
+    stakesAria: 'Line chart: the rating points the pressure is worth by distance to the nearest line, for 2, 5 and 10 matches left',
     distanceAxis: 'Points from the nearest line',
     stakesTip: '{m} points from the line',
     seasonAria: 'Bar chart: the chance of each finishing place',
@@ -469,11 +443,10 @@ function setupUpdate(root) {
     }
     const withXg = Number.isFinite(homeXg) && Number.isFinite(awayXg) && homeXg >= 0 && awayXg >= 0;
     const change = ratingChange(homeRating, awayRating, homeGoals, awayGoals,
-      withXg ? homeXg : null, withXg ? awayXg : null, model());
+      withXg ? homeXg : null, withXg ? awayXg : null, model().rating || DEFAULTS.rating);
     const rows = [
-      [t('partResult'), change.parts[0]],
+      [t('partGoals'), change.parts[0]],
       [t('partXg'), change.parts[1]],
-      [t('partMargin'), change.parts[2]],
       [t('partTotal'), change.total],
     ];
     const pitch = 34;
@@ -482,10 +455,10 @@ function setupUpdate(root) {
     const span = Math.max(4, ...rows.map(([, value]) => Math.abs(value))) * 1.1;
     const x = linear(-span, span, f.left, f.right);
     svg('line', { x1: x(0), x2: x(0), y1: f.top, y2: f.bottom, class: 'zero' }, f.root);
-    svg('line', { x1: 0, x2: f.right, y1: f.top + 3 * pitch + 2, y2: f.top + 3 * pitch + 2, class: 'rule' }, f.root);
+    svg('line', { x1: 0, x2: f.right, y1: f.top + 2 * pitch + 2, y2: f.top + 2 * pitch + 2, class: 'rule' }, f.root);
     rows.forEach(([name, value], i) => {
-      const top = f.top + i * pitch + (i === 3 ? 10 : 6);
-      text(f.root, 0, top + 13, name, 'start', i === 3 ? 'row row--total' : 'row');
+      const top = f.top + i * pitch + (i === 2 ? 10 : 6);
+      text(f.root, 0, top + 13, name, 'start', i === 2 ? 'row row--total' : 'row');
       if (Math.abs(value) >= 0.005) {
         svg('path', {
           d: barPath(x(0), x(value), top, 18),
@@ -493,17 +466,10 @@ function setupUpdate(root) {
         }, f.root);
       }
       text(f.root, x(value) + (value >= 0 ? 6 : -6), top + 13, signed(value, 1), value >= 0 ? 'start' : 'end',
-        i === 3 ? 'value value--total' : 'value');
+        i === 2 ? 'value value--total' : 'value');
     });
-    const values = {
-      e: fmt(change.expected, 3), w: fmt(change.result, 1), change: signed(change.total, 1),
-      opposite: signed(-change.total, 1),
-    };
-    readout.textContent = withXg
-      ? t('updateValues', {
-        ...values, x: fmt(change.xg, 3), r: signed(change.ratio, 2), s: fmt(change.expected + change.total / model().k_factor, 3),
-      })
-      : t('updateNoXg', values);
+    readout.textContent = t('updateValues', { expected: signed(change.expected, 2), seen: signed(change.seen, 2), points: fmt(change.perGoal, 1),
+      change: signed(change.total, 1), opposite: signed(-change.total, 1) });
   }
   return draw;
 }
@@ -731,7 +697,7 @@ function setupStakes(root) {
       const values = series.map(([left]) => stakesElo(m, left, stakes));
       dots.forEach((dot, i) => { dot.setAttribute('cx', x(m)); dot.setAttribute('cy', y(values[i])); });
       hover.setAttribute('visibility', 'visible');
-      showTip(event, [t('stakesTip', { m }), ...series.map(([left], i) => `${t('left', { n: left })}: +${fmt(values[i], 0)} Elo`)]);
+      showTip(event, [t('stakesTip', { m }), ...series.map(([left], i) => `${t('left', { n: left })}: +${fmt(values[i], 0)}`)]);
     });
     hit.addEventListener('pointerleave', () => {
       hideTip();

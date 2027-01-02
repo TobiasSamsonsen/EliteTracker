@@ -864,12 +864,12 @@ const pagePick = (name) => {
 };
 const curve = require('../public/elo-curve.js');
 const pageMath = new Function('expectedScore', 'eloOdds', `
-  ${pageSrc.match(/^const (XG_MARGIN|XG_SMOOTHING|GOAL_CAP) = .*;$/gm).join('\n')}
-  ${['xgScore', 'ratingChange', 'poisson', 'lowScore', 'scoreGrid', 'outcomeOf',
+  ${pageSrc.match(/^const (FILTER|GOAL_CAP) = .*;$/gm).join('\n')}
+  ${['ratingChange', 'poisson', 'lowScore', 'scoreGrid', 'outcomeOf',
     'gridOdds', 'blendOdds', 'scorelines', 'pressure', 'tiltForStakes'].map(pagePick).join('\n')}
-  return { eloOdds, xgScore, ratingChange, scoreGrid, gridOdds, blendOdds, scorelines, pressure, tiltForStakes };
+  return { eloOdds, ratingChange, scoreGrid, gridOdds, blendOdds, scorelines, pressure, tiltForStakes };
 `)(curve.expectedScore, curve.eloOdds);
-const MODERN = { k_factor: 30, home_advantage: 60, xg_alpha: 0.3, draw_base: 0.26, draw_scale: 375 };
+const RATING = { xg: 0.75, points: 257 };
 const near = (actual, expected) => {
   for (const [i, value] of [expected].flat().entries()) {
     assert.ok(Math.abs([actual].flat()[i] - value) < 1e-6, `${[actual].flat()[i]} != ${value}`);
@@ -880,15 +880,16 @@ test('the model page prices a match the way model.probabilities does', () => {
   for (const [gap, odds] of GOLDEN.page.elo) near(pageMath.eloOdds(gap, GOLDEN.page.config), odds);
 });
 
-test('the model page moves a rating the way model.elo does', () => {
-  near(pageMath.xgScore(1.4, 0.9), 0.622105);
-  near(pageMath.xgScore(0.5, 1.9), 0.188514);
-  // updated_pair's change, with and without xG, under the modern config.
-  near(pageMath.ratingChange(1600, 1600, 1, 0, 0.5, 1.9, MODERN).total, 2.541916);
-  near(pageMath.ratingChange(1600, 1600, 1, 0, null, null, MODERN).total, 12.43504);
-  near(pageMath.ratingChange(1700, 1550, 3, 0, 2.8, 0.4, MODERN).total, 9.513792);
-  const parts = pageMath.ratingChange(1600, 1600, 1, 0, 0.5, 1.9, MODERN).parts;
-  near(parts[0] + parts[1] + parts[2], 2.541916);
+test('the model page moves a rating the way model.europe_rating does', () => {
+  // Divisions.play for two clubs each with half of the page's doubt, with its goals and home edge.
+  const change = (...match) => pageMath.ratingChange(...match, RATING).total;
+  near(change(1600, 1600, 1, 0, 0.5, 1.9), -9.360000);          // lucky: outplayed at home
+  near(change(1600, 1600, 1, 0, null, null), 1.787308);
+  near(change(1700, 1550, 3, 0, 2.8, 0.4), 7.954788);
+  near(change(1500, 1750, 2, 1, 1.6, 1.2), 12.295463);
+  near(change(1600, 1600, 9, 0, 7, 0.2), 30.128803);            // the surprise is cut off
+  const { parts, total } = pageMath.ratingChange(1600, 1600, 1, 0, 0.5, 1.9, RATING);
+  near(parts[0] + parts[1], total);
 });
 
 test('the model page builds the score grid and the blend the way model.attack_defence does', () => {
@@ -1518,9 +1519,9 @@ test('the keeping windows are used, not skipped', () => {
 test('a fixture card names the surface edge and table pressure that moved its odds', () => {
   setLang('en');
   const game = { home: 'Brann', away: 'Viking', surface_elo: 20, stakes_elo: -21.4 };
-  assert.deepEqual(fixtureModifiers(game), ['Surface edge for Brann: +20 Elo', 'Table pressure for Viking: +21 Elo']);
+  assert.deepEqual(fixtureModifiers(game), ['Surface edge for Brann: +20 points', 'Table pressure for Viking: +21 points']);
   setLang('no');
-  assert.deepEqual(fixtureModifiers(game), ['Underlagsfordel for Brann: +20 Elo', 'Tabellpress for Viking: +21 Elo']);
+  assert.deepEqual(fixtureModifiers(game), ['Underlagsfordel for Brann: +20 poeng', 'Tabellpress for Viking: +21 poeng']);
   // Nothing moved, or an older report without the terms: no tags.
   assert.deepEqual(fixtureModifiers({ home: 'A', away: 'B' }), []);
   setLang('en');
@@ -3924,7 +3925,7 @@ test('Clubs of Europe: the three ways to rank a league, the search and the addre
   assertBothLanguages([
     'explore.ratings.title', 'explore.ratings.desc', 'explore.ratings.short', 'explore.ratings.seo', 'ratings.view', 'ratings.clubs', 'ratings.leagues',
     'ratings.club', 'ratings.league', 'ratings.search', 'ratings.country', 'ratings.everyCountry', 'ratings.norwegian', 'ratings.all', 'ratings.none',
-    'ratings.unavailable', 'ratings.asof', 'ratings.inside', 'ratings.press', 'ratings.scale', 'ratings.same', 'ratings.sort', 'ratings.how.clubs', 'europe.rank',
+    'ratings.unavailable', 'ratings.asof', 'ratings.inside', 'ratings.press', 'ratings.scale', 'ratings.sort', 'ratings.how.clubs', 'europe.rank',
     ...['mean', 'top', 'best'].flatMap((sort) => [`ratings.sort.${sort}`, `ratings.col.${sort}`, `ratings.how.${sort}`]),
   ]);
 });

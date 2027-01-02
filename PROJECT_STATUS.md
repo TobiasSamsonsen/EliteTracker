@@ -97,7 +97,7 @@ reports and `careers.json` carry them).
 | v9.0 | 2026-12-12 | e063be1 | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
 | v10.0 | 2027-01-01 | 10724dd, part two 966328e | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. Part two, later the same day: touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in that rating (`europe_rating.seen_play`); the odds of UEFA's matches, which the version does not count, rest on it, follow every round by themselves and cover the qualifying. See "v10.0" and "v10.0, part two" |
-| v10.1 | 2027-01-02 | 067d57c | minor | a match in Europe moves a club's ratings by 0.75 of what a league match would (0.5 before, and still for those before 2020); the winter pulls Eliteserien's clubs 3 % toward the division's mean in both models (12 % before), from the winter into 2021, and those that were in Europe the year before not at all, with the mean held (`EloConfig.eliteserien_regression`, `career.spared`). OBOS-ligaen as it was. On the list of Europe's clubs the Norwegian ones are rated as all the others are. See "v10.1" |
+| v10.1 | 2027-01-02 | 067d57c, the one rating e41dd1f | minor | one rating for every club in Europe, at home and abroad: the filters of `model.europe_rating` replace the Elo update and its winter pull in the tables, the history, the odds' rating half, the season simulation and the what-if page (`Divisions`, `career.Ratings`), on a scale where 1500 is the average of Europe's leagues; a European match moves both clubs and their leagues' levels. In the goals model a match in Europe counts 0.75 of a league match (0.5 before, and still for those before 2020), and the winter pulls Eliteserien's clubs 3 % toward the division's mean (12 % before), from the winter into 2021, those that were in Europe the year before not at all, with the mean held (`career.spared`). Worked on first with the last two in the Elo as well, which the one rating replaced before release. See "One number everywhere" and "v10.1" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -144,9 +144,10 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v8.1 | 0.99842 | 6.0 % | 6.2 % | 7.6 % | -0.00037 (-1.87) |
 | v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
 | v10.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | -0.00153 (-3.17) |
-| v10.1 | 0.99613 | 6.2 % | 6.4 % | 8.1 % | -0.00007 (-0.64) |
+| v10.1 | 0.99637 | 6.2 % | 6.5 % | 8.2 % | +0.00017 (+0.42) |
 
-v10.1 is the same as v10.0 in every season before 2020. Its v10.0 run (v10.0's `src`) reproduced the stored row to the last digit.
+v10.1's rating half is another method in every season, so all 4,800 matches move: on the xG seasons -0.00091 (t -1.5), 0.97544, and on Eliteserien's own 0.96348 (8.8 %); the
+seasons on goals alone give it back. Before the one rating it was 0.99613, -0.00007 (t -0.64). Its v10.0 run (v10.0's `src`) reproduced the stored row to the last digit.
 
 v10.0's new data starts in 2021 (box share) and 2023 (shots), so most of the 4,800 matches move only with the
 matches in Europe. The v9.1 run (main's `src`) reproduced v9.0's stored row to the last digit.
@@ -6426,7 +6427,7 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
-## One number everywhere: the European list's method as the site's rating (2027-01-02) - tested, passed, not built
+## One number everywhere: the European list's method as the site's rating (2027-01-02) - shipped in v10.1
 
 **Asked.** The list and the table now show a club two numbers (Bodø/Glimt 1879 and 1964), and the owner asked whether one scale is not possible. Tested: the filters of `europe_rating`, a club's whole lead at home counted (BETA 1, not 0.8) and its own rating in Europe with it, in
 place of the site's Elo. Nothing fitted: 257 points a unit, and the site's home advantage, draws, surface, stakes, goals model and blend as they are. Code, and the rule written before the scores: `experiments/improvements/one_number.py`. The form is `joint`, one filter over both divisions.
@@ -6454,7 +6455,14 @@ place of the site's Elo. Nothing fitted: 257 points a unit, and the site's home 
 | a relegated club pulled to its squad's value, keeps 0.75 / 0.5 | +0.00003 / +0.00007 | +0.00002 / +0.00004 | 0 | +0.00007 / +0.00030 | no: worse in OBOS-ligaen 2021-2026 (+0.00015, +0.00034) |
 
   With the two taken, against v10.1: +0.00002 (t 0.0) in the published odds over the xG seasons, +0.00027 (t +0.7) from 2016, -0.00001 in 2015, OBOS-ligaen 2021-2026 +0.00117 (t +1.6), Eliteserien -0.00023 (t -0.3); the rating's own odds -0.00459 (t -1.8), -0.00174 (t -1.1), -0.00578, +0.00136, -0.00645 (t -2.0).
-- **What it takes:** the rating history since 2015, the what-if page's copy of the Elo in the browser (`season-sim.js`), the model page, and v10.1's winter and share for the Elo half, which would go; the goals model keeps them.
+- **Built** (e41dd1f, 8fa079f), on the owner's go-ahead, and the released code scored against v10.1 as it stood before: the published odds +0.00003 (t 0.0) over the xG seasons, Eliteserien 2024-2026 -0.00101 (t -1.0), OBOS-ligaen 2021-2026 +0.00118 (t +1.6); the rating's own odds -0.00463 (t -1.8). Strict: no gain in the odds, and OBOS-ligaen leans worse. Relaxed: one comparable number for every club at no cost. The calibration error is 0.92 % on 2,620 matches with xG.
+  - **The scale's zero** is fixed at 1500 for the average of Europe's leagues, not at Eliteserien's mean, so the numbers are about 15 over those above: after 2026 Eliteserien runs from 1556 (Start) to 1943 (Bodø/Glimt), mean 1671, and OBOS-ligaen from 1275 (Raufoss) to 1631 (Strømsgodset), mean 1452.
+  - **A goal beyond the expected** is worth about 11 points in April and 6 in November in Eliteserien, about half without xG. The largest single change is 90.6 (a newcomer to OBOS-ligaen early in a season).
+  - **Arrows.** The cut-offs of the xG-form arrow were set again for the new steps, 1.2 and 5 points (0.5 and 2 before); the rating trend's 8 and 20 still split the clubs as before (31 % and 32 %).
+  - **Gone:** the Elo update, its winter pull, `fit_params.py` and the backtest's `--regression`. Blend, home advantage and draws were not refitted.
+  - **Not rerun:** the comparison with the bookmakers (`data/leak_free_odds.json`), which is v9.1's and was not for v10.0 either.
+  - The site now says "rating" where it said "Elo", except about old versions.
+- **What it took:** the rating history since 2015, the what-if page's copy of the Elo in the browser (`season-sim.js`), the model page, and v10.1's winter and share for the Elo half, which would go; the goals model keeps them.
 
 ## Europe's list, one rule for all (2027-01-02) - shipped in v10.1
 

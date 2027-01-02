@@ -158,6 +158,9 @@ def predict(out_path: str) -> None:
             if _accepts(B.shipped_cards, "europe"):
                 # v10.0 on: shots in OBOS-ligaen, Eliteserien's box share and the matches in Europe.
                 kwargs.update(counts=P.shot_count_table(), box_gaps=P.box_gap_table(), europe=P.europe_events())
+            if _accepts(B.shipped_cards, "touches"):
+                # v10.1 on: the touches in the two boxes in the one rating.
+                kwargs["touches"] = P.touches_table()
             _, card = B.shipped_cards(slices, seeds, score_from_season=FIRST, **kwargs)
             for mid, (odds, _) in card.predictions.items():
                 keep(mid, odds, season_of[mid])

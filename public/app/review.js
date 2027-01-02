@@ -1906,7 +1906,7 @@ function renderReview(report, body) {
         g.appendChild(tile);
       };
       addTile(t('review.points'), `${d.points}`, d.runner_up ? t('review.champ.margin', { n: d.runner_up.margin, team: d.runner_up.team }) : '');
-      addTile('Elo', reviewFormatNum(d.rating, 0, lang), `${reviewFormatSigned(d.rating_change, 1, lang)} Elo`);
+      addTile('Rating', reviewFormatNum(d.rating, 0, lang), `${reviewFormatSigned(d.rating_change, 1, lang)}`);
       if (d.played) {
         const winPct = reviewFormatPct((d.wins || 0) / Math.max(1, d.played), 1, lang);
         addTile(t('review.champ.record'), `${d.wins}–${d.draws}–${d.losses}`, t('review.champ.winPct', { pct: winPct }));
@@ -2045,7 +2045,7 @@ function renderReview(report, body) {
         const head = el('div', 'review-topbar');
         const left = el('div', 'review-topbar__meta');
         left.append(reviewCrestImg(item.team_id, item.team, 'review-tile-crest'), el('span', '', item.team));
-        head.append(left, el('b', '', `${reviewFormatSigned(item.rating_change, 1, lang)} Elo`));
+        head.append(left, el('b', '', `${reviewFormatSigned(item.rating_change, 1, lang)}`));
         card.append(el('span', 'review-stat-tile__label', t(labelKey)), head, reviewBuildSparklineSvg(item.sparkline, color));
         container.appendChild(card);
       }
@@ -2151,7 +2151,7 @@ function renderReview(report, body) {
         const clock = el('span', 'review-replay-clock', "0'");
         const ratingVal = item.score != null
           ? `${reviewFormatNum(reviewExcitementScale(item.score), 1, lang)} / 10`
-          : (activeKey === 'comeback' ? item.date : `+${reviewFormatNum(item.rating_gain, 1, lang)} Elo`);
+          : (activeKey === 'comeback' ? item.date : `+${reviewFormatNum(item.rating_gain, 1, lang)}`);
         head.append(clock, el('span', 'review-badge', ratingVal));
 
         const scoreRow = el('div', 'review-replay-scoreline');
@@ -2163,7 +2163,7 @@ function renderReview(report, body) {
         scoreRow.append(homeSide, digits, awaySide);
 
         const metaText = activeKey === 'upset' && item.rating_gain != null
-          ? `${item.date} · ${item.winner} +${reviewFormatNum(item.rating_gain, 1, lang)} Elo`
+          ? `${item.date} · ${item.winner} +${reviewFormatNum(item.rating_gain, 1, lang)}`
           : item.date;
         const metaLine = metaText ? el('div', 'review-replay-meta', metaText) : null;
 
@@ -2662,7 +2662,7 @@ function renderReview(report, body) {
       staged.appendChild(hero);
       const g = el('div', 'review-grid-2');
       const t1 = el('div', 'review-stat-tile');
-      t1.append(el('span', 'review-stat-tile__label', 'Elo'), el('b', 'review-stat-tile__val', reviewFormatNum(d.rating, 0, lang)), el('span', 'review-stat-tile__sub', `${reviewFormatSigned(d.rating_change, 1, lang)}`));
+      t1.append(el('span', 'review-stat-tile__label', 'Rating'), el('b', 'review-stat-tile__val', reviewFormatNum(d.rating, 0, lang)), el('span', 'review-stat-tile__sub', `${reviewFormatSigned(d.rating_change, 1, lang)}`));
       const t2 = el('div', 'review-stat-tile');
       t2.append(el('span', 'review-stat-tile__label', t('review.club.record')), el('b', 'review-stat-tile__val', `${d.wins}–${d.draws}–${d.losses}`), el('span', 'review-stat-tile__sub', `${d.goals_for}:${d.goals_against}`));
       g.append(t1, t2);
@@ -2701,7 +2701,7 @@ function renderReview(report, body) {
       const dna = el('div', 'review-grid-3');
       const d1 = el('div', 'review-stat-tile'); d1.append(el('span', 'review-stat-tile__label', t('review.predict.rank')), el('b', 'review-stat-tile__val', `#${d.position}`));
       const d2 = el('div', 'review-stat-tile'); d2.append(el('span', 'review-stat-tile__label', t('review.players.goals')), el('b', 'review-stat-tile__val', String(d.goals_for)));
-      const d3 = el('div', 'review-stat-tile'); d3.append(el('span', 'review-stat-tile__label', 'ΔElo'), el('b', 'review-stat-tile__val', reviewFormatSigned(d.rating_change, 1, lang)));
+      const d3 = el('div', 'review-stat-tile'); d3.append(el('span', 'review-stat-tile__label', 'Δ rating'), el('b', 'review-stat-tile__val', reviewFormatSigned(d.rating_change, 1, lang)));
       dna.append(d1, d2, d3);
       staged.appendChild(dna);
       container.appendChild(staged);
@@ -2807,7 +2807,7 @@ function renderReview(report, body) {
         } else {
           const pt = d.trajectory[idx];
           slot.replaceChildren(reviewBuildClubMountainSvg(d, slide.accent, idx, animateLines));
-          readout.textContent = `${pt.date} · #${pt.pos} · Elo ${reviewFormatNum(pt.rating, 0, lang)}`;
+          readout.textContent = `${pt.date} · #${pt.pos} · rating ${reviewFormatNum(pt.rating, 0, lang)}`;
         }
         for (const b of tabs.querySelectorAll('button')) b.classList.toggle('is-active', b.dataset.m === clubMode);
       };
@@ -2868,7 +2868,7 @@ function renderReview(report, body) {
       };
       if (d.best_win) {
         const c1 = el('div', 'review-stat-tile review-beat-2');
-        c1.append(el('span', 'review-stat-tile__label', t('review.club.bestWin')), matchVal(d.best_win), el('span', 'review-stat-tile__sub', `${reviewFormatSigned(d.best_win.rating_gain, 1, lang)} Elo · ${d.best_win.date}`));
+        c1.append(el('span', 'review-stat-tile__label', t('review.club.bestWin')), matchVal(d.best_win), el('span', 'review-stat-tile__sub', `${reviewFormatSigned(d.best_win.rating_gain, 1, lang)} · ${d.best_win.date}`));
         container.appendChild(c1);
       }
       if (d.worst_robbery) {
@@ -2961,7 +2961,7 @@ function renderReview(report, body) {
               subtitle: `${t('review.club.tabElo')} · #${clubObj.position}`,
               tiles: [
                 { label: t('review.poster.peakElo'), value: reviewFormatNum(clubObj.peak?.rating || clubObj.rating, 0, lang), sub: clubObj.peak ? `#${clubObj.peak.pos} (${clubObj.peak.date})` : '' },
-                { label: t('review.poster.finalElo'), value: reviewFormatNum(clubObj.rating, 0, lang), sub: `${reviewFormatSigned(clubObj.rating_change, 1, lang)} Elo` },
+                { label: t('review.poster.finalElo'), value: reviewFormatNum(clubObj.rating, 0, lang), sub: `${reviewFormatSigned(clubObj.rating_change, 1, lang)}` },
               ],
             };
           }
@@ -2987,7 +2987,7 @@ function renderReview(report, body) {
             subtitle: `${t(`review.arch.${clubObj.archetype}`)} · #${clubObj.position}`,
             tiles: [
               { label: t('review.points'), value: String(clubObj.points), sub: `${clubObj.wins}–${clubObj.draws}–${clubObj.losses}` },
-              { label: 'Elo', value: reviewFormatNum(clubObj.rating, 0, lang), sub: `${reviewFormatSigned(clubObj.rating_change, 1, lang)} Elo` },
+              { label: 'Rating', value: reviewFormatNum(clubObj.rating, 0, lang), sub: `${reviewFormatSigned(clubObj.rating_change, 1, lang)}` },
               { label: t('review.club.bestWin'), value: clubObj.best_win ? clubObj.best_win.score : '–', sub: clubObj.best_win ? `vs ${clubObj.best_win.opponent}` : '' },
               { label: t('review.luckTable.colDiff'), value: reviewFormatSigned(clubObj.luck?.diff, 1, lang), sub: `${reviewFormatNum(clubObj.luck?.usual ?? clubObj.luck?.xpts, 1, lang)} xPts` },
             ],
@@ -3002,7 +3002,7 @@ function renderReview(report, body) {
             subtitle: `${champLabel} · ${ld.meta.name} 2026`,
             tiles: [
               { label: t('review.points'), value: String(c.points), sub: c.runner_up ? t('review.champ.margin', { n: c.runner_up.margin, team: c.runner_up.team }) : '' },
-              { label: 'Elo', value: reviewFormatNum(c.rating, 0, lang), sub: `${reviewFormatSigned(c.rating_change, 1, lang)} Elo` },
+              { label: 'Rating', value: reviewFormatNum(c.rating, 0, lang), sub: `${reviewFormatSigned(c.rating_change, 1, lang)}` },
               { label: t('review.champ.record'), value: `${c.wins}–${c.draws}–${c.losses}`, sub: `${c.goals_for}–${c.goals_against} (${reviewFormatSigned(c.gd, 0, lang)})` },
               { label: t('review.champ.xgDiff'), value: reviewFormatSigned(c.xg_diff, 1, lang), sub: `${c.clean_sheets ?? 0} ${t('review.champ.cleanSheets').toLowerCase()}` },
             ],
@@ -3031,8 +3031,8 @@ function renderReview(report, body) {
           title: `${ld.meta.name} 2026`,
           subtitle: ld.champion ? `${champLabel}: ${ld.champion.team}` : '',
           tiles: [
-            { label: champLabel, teamId: ld.champion?.team_id, value: ld.champion?.team || '–', sub: ld.champion ? `${ld.champion.points} ${t('review.ptsShort')} · Elo ${reviewFormatNum(ld.champion.rating, 0, lang)}` : '' },
-            { label: t('review.movers.riser'), teamId: ld.movers?.riser?.team_id, value: ld.movers?.riser?.team || '–', sub: ld.movers?.riser ? `${reviewFormatSigned(ld.movers.riser.rating_change, 1, lang)} Elo` : '' },
+            { label: champLabel, teamId: ld.champion?.team_id, value: ld.champion?.team || '–', sub: ld.champion ? `${ld.champion.points} ${t('review.ptsShort')} · rating ${reviewFormatNum(ld.champion.rating, 0, lang)}` : '' },
+            { label: t('review.movers.riser'), teamId: ld.movers?.riser?.team_id, value: ld.movers?.riser?.team || '–', sub: ld.movers?.riser ? `${reviewFormatSigned(ld.movers.riser.rating_change, 1, lang)}` : '' },
             { label: t('review.drama.tabWildest'), homeId: ld.drama?.wildest?.home_id, awayId: ld.drama?.wildest?.away_id, value: ld.drama?.wildest ? `${ld.drama.wildest.home_goals}–${ld.drama.wildest.away_goals}` : '–', sub: ld.drama?.wildest ? `${ld.drama.wildest.home} – ${ld.drama.wildest.away}` : '' },
             { label: t('review.players.award.mvp'), teamId: ld.players?.awards?.[0]?.team_id, value: ld.players?.awards?.[0]?.name || `${ld.totals.goals} ${t('review.players.goals')}`, sub: ld.players?.awards?.[0]?.team || `${reviewFormatNum(ld.totals.goals_per_match, 2, lang)} / ${t('review.match')}` },
           ],

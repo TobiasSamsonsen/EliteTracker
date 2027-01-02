@@ -891,7 +891,7 @@ function renderModelCard(report) {
   const pill = $('#model-version-pill');
   if (pill) pill.textContent = versionTag(model.version);
   const s1 = $('#model-step1-spec');
-  if (s1) s1.textContent = `K = ${model.k_factor} · ${pct(model.xg_alpha, 0)} xG`;
+  if (s1) s1.textContent = `${pct(model.rating.xg, 0)} xG`;
   const s2 = $('#model-step2-spec');
   if (s2) s2.textContent = t('model.step2.spec');
   const s3 = $('#model-step3-spec');
@@ -899,14 +899,15 @@ function renderModelCard(report) {
 
   const eloRows = [
     [t('model.version'), model.version],
-    [t('model.kfactor'), model.k_factor],
+    [t('model.ratingScale'), t('model.ratingScaleValue', { n: model.rating.points })],
     [t('model.homeAdvantage'), `${model.home_advantage} ${t('model.pts')}`],
   ];
   if (model.home_advantage_beta) eloRows.push([t('model.homeAdvantageBeta'), model.home_advantage_beta]);
   if (model.surface) eloRows.push([t('model.surfaceEdge'), `${model.surface.edge} ${t('model.pts')}`]);
   eloRows.push(
-    [t('model.xgAlpha'), pct(model.xg_alpha, 0)],
-    [t('model.crossRegression'), `${pct(1 - model.season_regression, 0)} ${t('model.towardMean')}${report.league.slug === 'eliteserien' ? t('model.notEurope') : ''}`],
+    [t('model.xgAlpha'), pct(model.rating.xg, 0)],
+    [t('model.touches'), t('model.touchesValue', { p: pct(model.rating.touches, 0) })],
+    [t('model.crossRegression'), `${pct(1 - model.rating.keep, 0)} ${t('model.towardMean')}`],
   );
 
   const goalsRows = [

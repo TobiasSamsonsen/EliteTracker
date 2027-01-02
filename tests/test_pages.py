@@ -106,7 +106,7 @@ def test_build_pages_writes_a_page_per_club_tool_and_division(tmp_path):
     assert "/klubb/bodo-glimt/" in written and "/klubb/hamkam/" in written and "/klubb/aalesund/" in written
     assert "/utforsk/hva-om/" in written
     glimt = (site / "klubb" / "bodo-glimt" / "index.html").read_text(encoding="utf-8")
-    assert "57.5 % gullsjanse, Elo 1890" in glimt
+    assert "57.5 % gullsjanse, rating 1890" in glimt
     assert "1. plass i Eliteserien 2026" in glimt
     assert '"team": "HamKam"' in (site / "klubb" / "hamkam" / "index.html").read_text(encoding="utf-8").replace("&quot;", '"')
     sitemap = (site / "sitemap.xml").read_text(encoding="utf-8")
@@ -478,7 +478,7 @@ def test_a_season_that_is_over_is_told_as_it_went():
     after["eliteserien"]["fixtures"] = [{"match_id": "a", "date": "2027-03-14", "time": "14:30", "home": "Strømsgodset", "away": "Hamarkameratene", "home_id": "strømsgodset", "away_id": "x"}]
     title, description = pages._club_copy(report["obosligaen"]["table"][0], report["obosligaen"], "OBOS-ligaen", after["eliteserien"])
     assert title == "Strømsgodset: neste kamp, tabell og rating — EliteTracker"
-    assert description == "Strømsgodset vant OBOS-ligaen 2026 med 66 poeng. Neste kamp: Strømsgodset–HamKam 14. mars kl. 14:30. Elo-rating 1500 og odds for hver kamp."
+    assert description == "Strømsgodset vant OBOS-ligaen 2026 med 66 poeng. Neste kamp: Strømsgodset–HamKam 14. mars kl. 14:30. Rating 1500 og odds for hver kamp."
 
 
 def test_nothing_is_told_as_over_before_it_is():
@@ -596,5 +596,5 @@ def test_the_review_is_named_by_its_own_season():
 def test_a_club_has_no_place_before_its_first_match():
     row = {"team_id": "viking", "team": "Viking", "position": 15, "rating": 1839.2, "played": 0, "points": 0, "goal_difference": 0}
     body = {"league": {"slug": "eliteserien", "season": 2027}, "model": {"matches_remaining": 240}}
-    assert pages._club_items(row, body, "Eliteserien")[0] == "Eliteserien 2027: ingen kamper spilt ennå, Elo 1839"
+    assert pages._club_items(row, body, "Eliteserien")[0] == "Eliteserien 2027: ingen kamper spilt ennå, rating 1839"
     assert pages._club_items({**row, "played": 1, "points": 3}, body, "Eliteserien")[0].startswith("15. plass i Eliteserien 2027: 3 poeng")

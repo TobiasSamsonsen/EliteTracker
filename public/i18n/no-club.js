@@ -212,7 +212,7 @@ const translationsNoClub = {
   'compare.h2h.won': '{team} vant',
   'compare.h2h.drawn': 'Uavgjort',
   'compare.season': 'Sesong',
-  'compare.rating': 'ELO-rating',
+  'compare.rating': 'Rating',
 
   // Team focus
   'clubPicker.search': 'Søk klubb …',
@@ -410,7 +410,7 @@ const translationsNoClub = {
   'match.fulltime': 'Slutt',
   'match.odds': 'Modellens odds',
   'match.oddsBefore': 'før kampen',
-  'match.oddsModel': 'Elo og xG',
+  'match.oddsModel': 'Rating og xG',
   'match.noOdds': 'Ingen odds for denne kampen.',
   'match.draw': 'Uavgjort {p}',
   'match.xgTitle': 'Sjanser og mål',
@@ -446,7 +446,7 @@ const translationsNoClub = {
   'fav.following': 'Følger',
   'fav.followAria': 'Følg {team}',
   'fav.unfollowAria': 'Slutt å følge {team}',
-  'team.ratingTip': 'Elo-rating måler lagets styrke etter hver kamp (1500 er snittet). Både resultater og xG teller.',
+  'team.ratingTip': 'Ratingen måler klubbens styrke etter hver kamp, ut fra mål og xG. 1500 er snittet av Europas ligaer.',
   'team.hub.title': 'Gå videre',
   'team.hub.compare': 'Sammenlign med {rival}',
   'team.hub.compareShort': 'Hvem er best, og på hva?',

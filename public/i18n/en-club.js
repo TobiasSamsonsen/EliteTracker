@@ -212,7 +212,7 @@ const translationsEnClub = {
   'compare.h2h.won': '{team} won',
   'compare.h2h.drawn': 'Draws',
   'compare.season': 'Season',
-  'compare.rating': 'ELO rating',
+  'compare.rating': 'Rating',
 
   // Team focus
   'clubPicker.search': 'Search club …',
@@ -410,7 +410,7 @@ const translationsEnClub = {
   'match.fulltime': 'Full time',
   'match.odds': 'Model odds',
   'match.oddsBefore': 'before the match',
-  'match.oddsModel': 'Elo and xG',
+  'match.oddsModel': 'Rating and xG',
   'match.noOdds': 'No odds for this match.',
   'match.draw': 'Draw {p}',
   'match.xgTitle': 'Chances and goals',
@@ -446,7 +446,7 @@ const translationsEnClub = {
   'fav.following': 'Following',
   'fav.followAria': 'Follow {team}',
   'fav.unfollowAria': 'Unfollow {team}',
-  'team.ratingTip': 'Elo rating tracks club strength after every match (1500 is average), using both results and xG.',
+  'team.ratingTip': 'The rating tracks the club’s strength after every match, from the goals and the xG. 1500 is the average of Europe’s leagues.',
   'team.hub.title': 'Go further',
   'team.hub.compare': 'Compare with {rival}',
   'team.hub.compareShort': 'Who is better, and at what?',

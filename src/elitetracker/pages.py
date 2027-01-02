@@ -305,20 +305,20 @@ def _club_copy(row: dict[str, Any], body: dict[str, Any], league_name: str, afte
         title = f"{team}: {'neste kamp' if coming else 'kamper'}, tabell og rating — EliteTracker"
         ended = f"vant {league_name} {season}" if row["position"] == 1 else f"ble nummer {row['position']} i {league_name} {season}"
         description = (f"{team} {ended} med {row['points']} poeng." + (f" Neste kamp: {coming}." if coming else "")
-                       + f" Elo-rating {elo} og odds for hver kamp.")
+                       + f" Rating {elo} og odds for hver kamp.")
         return title, description
     if played_out:
         title = f"{team} {season}: rating, kampodds og sesongen i tall"
-        description = (f"Hvor god er {team} egentlig? Elo-rating, odds for hver kamp og hele "
+        description = (f"Hvor god er {team} egentlig? Styrkerating, odds for hver kamp og hele "
                        f"sesongen i {league_name} {season}, sammenlignet med resten av ligaen.")
         return title, description
     top = row["position_probabilities"][0]
     chance = _number(100 * top, 1)
     expected = _number(sum((i + 1) * p for i, p in enumerate(row["position_probabilities"])), 1)
     what = "gullsjanse" if body["league"]["slug"] == "eliteserien" else "sjanse for førsteplass"
-    title = f"{team} {season}: {chance} % {what}, Elo {elo}"
+    title = f"{team} {season}: {chance} % {what}, rating {elo}"
     description = (f"{team} i {league_name} {season}: tabell, {chance} % {what}, forventet sluttplass {expected} "
-                   f"og Elo-rating {elo}. Kampodds, kommende kamper og sesonghistorikk.")
+                   f"og rating {elo}. Kampodds, kommende kamper og sesonghistorikk.")
     return title, description
 
 
@@ -330,13 +330,13 @@ def _club_items(row: dict[str, Any], body: dict[str, Any], league_name: str) -> 
     elo = _number(row["rating"])
     items: list[str] = []
     if row.get("played") == 0:   # no place before the first match: the table's order is the alphabet's
-        items.append(f"{league_name} {season}: ingen kamper spilt ennå, Elo {elo}")
+        items.append(f"{league_name} {season}: ingen kamper spilt ennå, rating {elo}")
     elif row.get("points") is not None and row.get("played") is not None:
         gd = row.get("goal_difference")
         gd_str = f", målforskjell {'+' if gd > 0 else ''}{gd}" if gd is not None else ""
-        items.append(f"{row['position']}. plass i {league_name} {season}: {row['points']} poeng ({row['played']} kamper{gd_str}), Elo {elo}")
+        items.append(f"{row['position']}. plass i {league_name} {season}: {row['points']} poeng ({row['played']} kamper{gd_str}), rating {elo}")
     else:
-        items.append(f"{row['position']}. plass i {league_name} {season}, Elo {elo}")
+        items.append(f"{row['position']}. plass i {league_name} {season}, rating {elo}")
 
     remaining = (body.get("model") or {}).get("matches_remaining") or 0
     if remaining > 0 and row.get("position_probabilities"):
@@ -493,7 +493,7 @@ def _referee_pages(data_dir: Path, body: dict[str, Any]) -> list[dict[str, Any]]
 def _club_card(row: dict[str, Any], body: dict[str, Any], league_name: str) -> dict[str, Any]:
     season, slug = body["league"]["season"], body["league"]["slug"]
     remaining = (body.get("model") or {}).get("matches_remaining") or 0
-    tiles = [(_number(row["rating"]), "Elo-rating")]
+    tiles = [(_number(row["rating"]), "Rating")]
     if remaining:
         up = row.get("promotion_probability") if slug == "obosligaen" else None
         chance = up if up is not None else row["position_probabilities"][0]
@@ -720,9 +720,9 @@ def _table_page(body: dict[str, Any], report: dict[str, Any]) -> dict[str, Any]:
     """/tabell/ and /tabell/obos-ligaen/."""
     slug, season = body["league"]["slug"], body["league"]["season"]
     league_name = LEAGUE_NAMES.get(slug, body["league"]["name"])
-    description = f"Live tabell, forventede poeng (xPts), Elo-rating og plasseringssjanser for alle lag i {league_name} {season}."
+    description = f"Live tabell, forventede poeng (xPts), styrkerating og plasseringssjanser for alle lag i {league_name} {season}."
     if _over(body):
-        description = f"{_podium(body)} {_down_text(body)}Hele tabellen med xG og Elo-rating."
+        description = f"{_podium(body)} {_down_text(body)}Hele tabellen med xG og rating."
     return {
         "card": _league_card(body, league_name), "title": f"Tabell {league_name} {season}: poeng, rating og prognose — EliteTracker",
         "description": description, "route": {"view": "table"} | ({"league": slug} if slug != "eliteserien" else {}),
@@ -856,7 +856,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             except KeyError:
                 title = f"{league_name} {season}: rating, odds og tabellprognose — EliteTracker"
             description = (f"Tabell, odds for hver kamp og sjansen for opprykk, kvalik og nedrykk for hvert lag "
-                           f"i {league_name} {season}. Beregnet med Elo og xG, oppdatert etter hver runde.")
+                           f"i {league_name} {season}. Beregnet med styrkerating og xG, oppdatert etter hver runde.")
             lead = description
             if moves and slug == "obosligaen":
                 description, lead = moves
@@ -923,12 +923,12 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
     description = (f"Alle klubbene i Eliteserien og OBOS-ligaen {season} på én ratingskala, fra best til svakest. "
                    f"Øverst: {top}.")
     put(f"/{VIEWS['ladder']}/", card={"kind": "page", "title": "Stigen", "line": description},
-        title="Elo-rating for alle klubbene i Eliteserien og OBOS-ligaen", description=description,
+        title="Rating for alle klubbene i Eliteserien og OBOS-ligaen", description=description,
         route={"view": "ladder"}, block=sh.article(f"Rating {season}: Eliteserien og OBOS-ligaen", description, sh.card("Stigen", "The ladder", sh.ratings(ranked))),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['ladder']}/", "Stige")])])
 
     description = (f"Sammenlign to klubber i Eliteserien og OBOS-ligaen {season}: kampodds, 6x6 resultatmatrise, "
-                   f"forventede mål (xG), Elo-historikk og innbyrdes oppgjør.")
+                   f"forventede mål (xG), ratinghistorikk og innbyrdes oppgjør.")
     put(f"/{VIEWS['compare']}/", card={"kind": "page", "title": "Sammenlign klubber",
                                          "line": "To klubber side om side: odds, rating og innbyrdes oppgjør"},
         title="Sammenlign klubber i Eliteserien og OBOS-ligaen — EliteTracker", description=description,

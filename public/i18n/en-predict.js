@@ -428,7 +428,7 @@ const translationsEnPredict = {
   'predict.insight.home.over.title': 'You back the home side a little too much',
   'predict.insight.home.over.text': 'You give the home side {d} points more than the model on average.',
   'predict.insight.home.under.title': 'You underrate home advantage',
-  'predict.insight.home.under.text': 'You give the home side {d} points less than the model on average. Home advantage is real: about 60 Elo points.',
+  'predict.insight.home.under.text': 'You give the home side {d} points less than the model on average. Home advantage is real: about 60 rating points.',
   'predict.insight.team.over.title': 'You usually overvalue {team}',
   'predict.insight.team.over.text': 'You give {team} {d} points more chance to win than the model, over {n} matches. They won {won} of them.',
   'predict.insight.team.under.title': 'You usually undervalue {team}',

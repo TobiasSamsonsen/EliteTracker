@@ -1,8 +1,8 @@
 # EliteTracker
 
 Predictive model for Norwegian men's football: **Eliteserien** (tier 1) and
-**OBOS-ligaen** (tier 2). Uses an ELO rating system (elo-v20.0) to estimate team
-strength, match probabilities and season outcomes. Fixtures and results come
+**OBOS-ligaen** (tier 2). One strength rating per club, on one scale for all of
+Europe, and a goals model give match probabilities and season outcomes. Fixtures and results come
 from FotMob (xG from FotMob for Eliteserien, Sofascore for OBOS-ligaen; xT
 from PitchAPI for Eliteserien);
 benchmark odds from football-data.co.uk, squad values from Transfermarkt.
@@ -27,26 +27,27 @@ Or preview the static build:
 
 ## How the model works
 
-Each club carries one **ELO rating**. After a match, the winner gains points and
-the loser loses them -- more if the result was unexpected. The update uses xG
-(expected goals) to dampen lucky wins: a team that won but was outplayed gains
-less than one that dominated, and a match one side dominated on xG moves the
-ratings its way even when it ends level. From 2022 on, in **both** divisions,
-the model uses a faster K-factor and a *lower* xG weight (K=30, α=30 %);
-earlier seasons use the legacy config (K=20, α=45 %).
+Each club carries one **rating**, the same number everywhere on the site and on one
+scale with every other club in Europe: 1500 is the average of Europe's leagues, and
+100 points between two clubs mean the same wherever they play. Before a match the
+model expects a goal difference from the two ratings; what the match showed (a
+quarter goals, three quarters xG) against that moves both, more when the model
+knows a club less, as in the spring. Matches in UEFA's competitions count too, and
+what they show is shared between the club and its league (`model/europe_rating.py`,
+[docs/model.md](docs/model.md)).
 
 Two sets of odds are blended for each fixture:
 
-- **ELO odds** -- derived from the rating gap, home advantage and draw model
+- **Rating odds** -- derived from the rating gap, home advantage and draw model
 - **Attack/defence odds** -- from a Poisson goals model with Dixon-Coles
   correction, updated match-by-match on goals and xG. Each offseason it is
   pulled toward its division's average shifted by the club's squad market
   value the season before, and a club's first matches of a season move it
   further, so it catches up with the winter's transfers sooner. A club
-  relegated into OBOS-ligaen is placed more by its squad value than by the
-  rating it brings, in both models
+  relegated into OBOS-ligaen is placed more by its squad value than by what
+  it brings
 
-The shipped prediction is a 25/75 blend (ELO/attack-defence). Scorelines come
+The shipped prediction is a 25/75 blend (rating/attack-defence). Scorelines come
 from the attack/defence grid, conditioned on the blended outcome odds. In
 Eliteserien a home side whose visitor normally plays on the other surface
 (grass or artificial turf) gets a small edge on the prediction
@@ -85,7 +86,7 @@ which columns belong to which view is noted below.
 
 | Column | View | What it means |
 |---|---|---|
-| **Rating** | both | Current ELO rating (integer). The arrow shows how far the rating moved over the last 5 matches -- the five in the form column. |
+| **Rating** | both | Current rating (integer). The arrow shows how far the rating moved over the last 5 matches -- the five in the form column. |
 | **Attack / Defence** | Current | Chances created and conceded per match against an average side, as ±% vs the division average (defence turned round, so higher is better). Colour-coded red→blue pill, sortable by either. |
 | **Form** | Current | Last 5 results as individual W/D/L blocks (blue / grey / red); the column sorts by the points those five total (out of 15). |
 | **GF/GA** (**xGF/GA** in Prediction) | Current, Prediction | Goals scored and conceded in one column ("56-20"), as FotMob's table has it; the projected goals, from the same simulations, in Prediction. Sorting it sorts by goals for first and, for clubs level on that, by goals against (fewest conceded first when the best scorers lead). It needs 400px (520px for the projected one). |
@@ -100,7 +101,7 @@ Below 1024px the table never scrolls sideways: the ledger columns drop out (GF/G
 
 ### Ladder
 
-Both divisions on a single ELO rating axis. Team crests are positioned along
+Both divisions on a single rating axis. Team crests are positioned along
 the axis so you can see the rating gap between any two clubs, even across
 divisions. A horizontal strip on wide screens; on phones a ranked list, one row
 per club, with its rating as a dot on a shared scale.
@@ -203,7 +204,7 @@ when the model gives an outcome 40 %, does it happen 40 % of the time? A
 reliability diagram of the pre-match odds of every match since 2016 (both
 divisions; one panel per outcome, zoomed to its own range; 5 % bins with
 50 or more matches, over a band through their 95 % intervals), and the
-model's scores beside Elo's alone. *Against the bookmakers*: the closing
+model's scores beside the rating's alone. *Against the bookmakers*: the closing
 odds and Norsk Tipping, season by season, with the model's constants refitted
 before each season on earlier ones only, and what flat betting on its edges
 returned. *Over the model versions*: every release replayed with
@@ -215,21 +216,22 @@ Every tunable parameter in the shipped model:
 
 | Parameter | Value | What it controls |
 |---|---|---|
-| K-factor | 20 (legacy) / 30 (2022+) | How much ratings move per match |
-| Home advantage | 60 pts | Rating bonus for the home team |
-| xG weight | 45 % (legacy) / 30 % (2022+) | How much xG dampens lucky wins in rating updates |
-| xG margin | 0.12 | The margin of victory in xG added to the update: 0.12 × ln(1 + \|r\|) toward the side that created more, r the log ratio of the two sides' xG (unclamped since elo-v16.0) |
-| Cross-season regression | 3% / 12% | How much ratings regress toward the division's mean each offseason (Eliteserien / OBOS-ligaen); Eliteserien's clubs that were in Europe not at all |
-| Matches in Europe | 0.75 | What one moves a club's ratings beside a league match |
-| Relegated clubs | 50% + 75 pts per log value | A club relegated into OBOS-ligaen regresses half way, toward a target set by its squad value against the division's (ELO; the goals model: half way, by its own value pull) |
+| Rating: expected margin | 257 pts a unit | The goal difference expected from the two ratings: 2g sinh(d / 2), d the gap / 257 plus the home edge, g and the edge followed per division |
+| Rating: what a match showed | 75 % xG | The rest is goals; half of the xG by the touches in the box where they are known; goals alone without xG |
+| Rating: points per goal | 11 in April, 6 in November | What a goal beyond the expected moves a club in Eliteserien; follows from how sure the model is (about half without xG) |
+| Rating: largest surprise | 2.5 x the noise | About four goals; a rout counts no more |
+| Rating: the winter | keeps 97 % | Of the distance to the division's mean, in both divisions; what a club is in Europe beyond its league keeps 78 % |
+| Home advantage | 60 pts | In the rating's odds |
+| Goals model: matches in Europe | 0.75 | What one moves a club's attack and defence beside a league match (the rating weighs them by what they show) |
+| Goals model: relegated clubs | 50 % | A club relegated into OBOS-ligaen regresses half way, toward a target set by its squad value against the division's |
 | Peak draw rate | 26% | Maximum draw probability from the draw model |
-| Outcome blend | 25/75 | ELO vs attack/defence weight for win/draw/loss odds |
+| Outcome blend | 25/75 | Rating vs attack/defence weight for win/draw/loss odds |
 | Goals model: xG weight | 90% | How much of the attack/defence update is xG rather than goals, where there is xG |
 | Goals model: spread | 1.10 | Each side's attack - defence stretched at prediction time, since the online ratings sit too close together |
 | Goals model: early-season step | up to 1.5x | A club's first matches of a season move its attack/defence further (k × (1 + 0.5 e^(-n/3)) for its n-th match) |
 | Goals model: offseason pull | 3% / 25% | How far attack/defence regress toward the division each offseason (Eliteserien, without its clubs that were in Europe / OBOS-ligaen), aimed by squad value (0.2 / 0.3) |
 | Goals model: keeping | last 45 matches | The keeper: goals let in against the xG on target faced, against the division (x 0.75), off the other side's expected goals (Eliteserien, where there is xG on target) |
-| Scorelines | attack/defence | Source of scoreline predictions (not ELO) |
+| Scorelines | attack/defence | Source of scoreline predictions (not the rating) |
 | Simulations | 50,000 | Monte Carlo runs per league, on rewound views too |
 | Strength shock | ±0.20 | Per-run club strength noise (log-odds), so finishing odds carry rating uncertainty |
 | Surface edge | 20 pts (Eliteserien) | Home side's extra rating when its visitor plays on the other surface (prediction only) |
@@ -249,7 +251,7 @@ Click any club name or crest to open a detailed view:
   club's main race all season ("Title 31% → 35% with a win · 16% with a
   loss"), plus, in the last ten rounds, the matches most likely to decide it
 - **Finish row** -- single-row heat map of finishing position probabilities
-- **Rating history** -- ELO trajectory across all seasons, with peak/trough
+- **Rating history** -- its trajectory across all seasons, with peak/trough
 - **Seasons** -- each season's shape (the chance of every finishing place after
   every match, coloured by what the place is worth) above a picker listing
   position and rating start/change/end per season
@@ -320,7 +322,7 @@ node --test tests/frontend.test.js tests/predict.test.js tests/predict-ui.test.j
 .venv\Scripts\python -m elitetracker.research odds --refresh                  # closing odds + raw prices
 ```
 
-`--market` scores the shipped odds, Elo alone and the closing line (de-vigged
+`--market` scores the shipped odds, the rating alone and the closing line (de-vigged
 proportionally, by the power method and by Shin's method) match by match, and
 stakes quarter Kelly on the model's edges at the closing prices.
 `data/market_values.json` (Transfermarkt squad values, one entry per

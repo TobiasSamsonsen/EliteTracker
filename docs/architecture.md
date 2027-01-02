@@ -54,15 +54,15 @@ shadow computation: `pricing.py` has no crowd term.
 | `normalize/` | the canonical `Match` and standings schemas; `surfaces.py` the grass table and the surface edge |
 | `validation/` | consistency checks; `refresh` stops on any error |
 | `refresh.py` | the one command after a round: fetch, normalize, validate, replace |
-| `model/elo.py` | `EloConfig`, the era switch, `MODEL_VERSION` |
+| `model/elo.py` | `EloConfig` (the rating's odds: home advantage, draws), a penalty's weight in the goals model's xG, `MODEL_VERSION` |
 | `model/career.py`, `ratings.py`, `initial_ratings.py` | one continuous rating replay from the 2014 tables, both divisions in one pool |
 | `model/attack_defence.py` | the goals model: attack, defence, finishing, keeping; the score grid; the blend |
-| `model/probabilities.py` | three-way Elo odds with the draw model |
+| `model/probabilities.py` | the rating's three-way odds with the draw model |
 | `model/stakes.py` | the run-in's table-stakes term |
 | `model/box_share.py` | the clubs' share of the play lately, on the odds: touches in the box in Eliteserien, shots in OBOS-ligaen |
-| `model/europe_rating.py` | one rating for every club in Europe; what a Norwegian club's European match showed |
+| `model/europe_rating.py` | **the rating**, one for every club in Europe; what a Norwegian club's European match showed, for the goals model |
 | `model/pricing.py` | **how one match is priced**, for every caller (see [model.md](model.md)) |
-| `model/backtest.py`, `benchmark.py`, `fit_params.py` | walk-forward scoring, the closing line, parameter fits |
+| `model/backtest.py`, `benchmark.py` | walk-forward scoring, the closing line |
 | `simulation/season.py` | Monte Carlo of the remaining season (vectorised, NumPy) |
 | `simulation/playoffs.py`, `history.py` | the post-season ties; the projection as it stood on each date |
 | `pipeline.py` | league specs and bands, the model's inputs, `build_report` and every payload section |
@@ -86,7 +86,7 @@ shadow computation: `pricing.py` has no crowd term.
 
 - **Match odds** (`model/pricing.py`). The published fixtures, the season
   simulation, the play-offs and the backtest price a match through it:
-  `elo_odds` for the Elo side, `match_odds` for the published odds. Add a
+  `elo_odds` for the rating's side, `match_odds` for the published odds. Add a
   prediction-time term there, once.
 - **The model's inputs** (`pipeline.py`, "the model's inputs"). Every file
   the model reads sits under one data directory: `load_slices`, `shot_table`,

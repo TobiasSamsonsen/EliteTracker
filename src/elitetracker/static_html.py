@@ -205,8 +205,8 @@ def table(body: dict[str, Any], team_id: Any = None) -> str:
     rows = sorted(body["table"], key=(lambda r: r["position"]) if begun else (lambda r: -(r.get("expected_points") or 0)))
     top_no, top_en = ("Opprykk", "Promoted") if slug == "obosligaen" else ("Gull", "Title")
     heads = [("#", "#"), ("Lag", "Team")]
-    heads += [("K", "P"), ("MF", "GD"), ("P", "Pts")] if begun else [("Elo", "Elo"), ("Ventet P", "Exp. pts")]
-    heads += [(top_no, top_en), ("Nedrykk", "Down")] if remaining else ([("Elo", "Elo")] if begun else [])
+    heads += [("K", "P"), ("MF", "GD"), ("P", "Pts")] if begun else [("Rating", "Rating"), ("Ventet P", "Exp. pts")]
+    heads += [(top_no, top_en), ("Nedrykk", "Down")] if remaining else ([("Rating", "Rating")] if begun else [])
     out = []
     for place, row in enumerate(rows, 1):
         name = short_name(row["team"])
@@ -233,7 +233,7 @@ def ratings(rows: list[dict[str, Any]]) -> str:
     """Clubs by rating, whatever division they are in."""
     body = "".join(f'<tr><td>{place}</td><th scope="row"><a href="/klubb/{club_slug(short_name(row["team"]))}/">{crest(row.get("team_id"))}'
                    f'{esc(short_name(row["team"]))}</a></th><td><b>{row["rating"]:.0f}</b></td></tr>' for place, row in enumerate(rows, 1))
-    return f'<table class="static-table"><thead><tr><th scope="col">#</th><th scope="col">{bi("Lag", "Team")}</th><th scope="col">Elo</th></tr></thead><tbody>{body}</tbody></table>'
+    return f'<table class="static-table"><thead><tr><th scope="col">#</th><th scope="col">{bi("Lag", "Team")}</th><th scope="col">Rating</th></tr></thead><tbody>{body}</tbody></table>'
 
 
 def figures(heads: Iterable[tuple[str, str]], rows: Iterable[str], cls: str = "") -> str:
@@ -529,7 +529,7 @@ def match_block(match: dict[str, Any], body: dict[str, Any], heading: str, lead:
         if row:
             name = short_name(row["team"])
             note = (f"{row['position']}. plass, {row['points']} p", f"no. {row['position']}, {row['points']} pts") if row.get("played") else None
-            tiles.append((name, name, f"{row['rating']:.0f}<small>{bi('Elo' + (', ' + note[0] if note else ''), 'Elo' + (', ' + note[1] if note else ''))}</small>"))
+            tiles.append((name, name, f"{row['rating']:.0f}<small>{bi('Rating' + (', ' + note[0] if note else ''), 'Rating' + (', ' + note[1] if note else ''))}</small>"))
     likely = (match.get("scorelines") or [])[:1]
     if likely:
         s = likely[0]
