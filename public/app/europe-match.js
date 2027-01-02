@@ -161,8 +161,8 @@ function europeMatchLeg(match) {
   const { leg } = match;
   if (!leg) return null;
   const card = matchCard(t(`europe.leg${leg.n === 1 ? 2 : 1}`), europeDate(leg.date));
-  const row = europeMatchLink(match.comp, leg.id, `eu-match${leg.score ? '' : ' is-open'}`, 'europe_leg');
-  const mid = el('span', 'eu-match__mid');
+  const row = europeMatchLink(match.comp, leg.id, `match-row${leg.score ? '' : ' is-open'}`, 'europe_leg');
+  const mid = el('span', 'match-row__mid');
   mid.append(el('b', '', leg.score ? `${leg.score[0]}–${leg.score[1]}` : leg.time));
   const name = (side, className = '') => {
     const node = el('span', `eu-club ${className}`.trim());
@@ -170,7 +170,7 @@ function europeMatchLeg(match) {
     return node;
   };
   const [home, away] = leg.home ? [match.home, match.away] : [match.away, match.home];
-  row.append(name(home, 'eu-match__home'), mid, name(away));
+  row.append(name(home, 'match-row__home'), mid, name(away));
   card.append(row);
   return card;
 }

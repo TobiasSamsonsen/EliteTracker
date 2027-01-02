@@ -196,36 +196,33 @@ function europeOdds(p) {
   return bar;
 }
 
-/* One match on a line that opens it: the clubs round the score or the time, its chances or expected goals under them. */
-/* A played match's two clubs, each with its rating after it and what the match moved it, as the league's own results have them.
-   `rated`: [home after, its change, away after, its change]. Over a tie's legs: the last one's rating, and the change over them all. */
-function europeRated(sides, rated) {
+/* A match's two clubs, each with its rating under its name, as the league's own matches have them: after a played one, with what it
+   moved them, and as it is now before one to come. `rated`: [home after, its change, away after, its change]. Over a tie's legs: the
+   last one's rating, and the change over them all. */
+function europeRated(sides, rated, clubs = []) {
+  if (!rated && clubs.length && clubs.every((club) => club.rating)) rated = [clubs[0].rating, 0, clubs[1].rating, 0];
   if (!rated) return;
   sides.forEach((side, i) => {
     const [after, change] = [Math.round(rated[2 * i]), Math.round(rated[2 * i + 1])];
-    const line = el('span', 'eu-match__rating', String(after));
+    const line = el('span', 'match-row__rating', String(after));
     if (change) line.append(el('b', `played-card__delta played-card__delta--${change > 0 ? 'up' : 'down'}`, changeText(change)));
-    const words = el('span', 'eu-match__words');
+    const words = el('span', 'match-row__words');
     words.append(side.lastChild, line);
     side.append(words);
   });
 }
 
+/* One match on a line that opens it: the clubs round the score or the time, its chances or expected goals under them. */
 function europeMatch(data, match, under = '') {
   const ours = data.clubs[match.h].id || data.clubs[match.a].id;
-  const row = europeMatchLink(data.comp, match.id, `eu-match${match.score ? '' : ' is-open'}${ours ? ' is-ours' : ''}`);
-  const mid = el('span', 'eu-match__mid');
+  const row = europeMatchLink(data.comp, match.id, `match-row${match.score ? '' : ' is-open'}${ours ? ' is-ours' : ''}`);
+  const mid = el('span', 'match-row__mid');
   mid.append(el('b', '', match.score ? `${match.score[0]}–${match.score[1]}` : match.time));
   const small = under || (match.xg ? `xG ${num(match.xg[0], 1)}–${num(match.xg[1], 1)}` : '');
-  if (small || match.fun) {
-    const line = el('span', 'eu-match__sub');
-    if (small) line.append(el('small', '', small));
-    if (match.fun) line.append(matchRatingBadge(match.fun[match.score ? 1 : 0], match.score ? 'post' : 'pre'));
-    mid.append(line);
-  }
-  const sides = [europeClub(data, match.h, { className: 'eu-match__home' }), europeClub(data, match.a)];
+  if (small) mid.append(el('small', '', small));
+  const sides = [europeClub(data, match.h, { className: 'match-row__home' }), europeClub(data, match.a)];
   if (match.score && match.score[0] !== match.score[1]) sides[match.score[0] > match.score[1] ? 1 : 0].classList.add('is-beaten');
-  europeRated(sides, match.rated);
+  europeRated(sides, match.rated, match.score ? [] : [data.clubs[match.h], data.clubs[match.a]]);
   row.append(sides[0], mid, sides[1]);
   if (match.p && !match.score) row.append(europeOdds(match.p));
   return row;
@@ -920,15 +917,13 @@ function europeRounds(data) {
     if (EUROPE_QUALIFYING.includes(step)) card.replaceChildren(nav, europeQualiRound(data, step));
     const rows = europeEvery(data).filter((match) => String(match.r) === step);
     const ours = (match) => (data.clubs[match.h].id || data.clubs[match.a].id ? 0 : 1);
-    const days = [...new Set(rows.map((match) => match.date))].sort().map((day, n) => {
+    const days = [...new Set(rows.map((match) => match.date))].sort().map((day) => {
       const group = el('div', 'eu-day');
       const list = el('div', 'eu-day__list');
       const matches = rows.filter((match) => match.date === day).sort((a, b) => ours(a) - ours(b) || a.time.localeCompare(b.time));
       list.append(...matches.map((match) => europeMatch(data, match, europeLegNote(data, match))));
       const head = el('div', 'eu-day__head');
       head.append(el('h3', 'eu-sub', europeDate(day)));
-      // What the coloured figures are, said once.
-      if (!n && rows.some((match) => match.fun)) head.append(el('span', 'eu-day__note', `${t('matches.metric.rating')} · 1–10`));
       group.append(head, list);
       return group;
     });
@@ -967,14 +962,15 @@ function europeQualiTie(data, tie) {
   const quali = { comp: data.comp, clubs: data.qualifying.clubs };
   const match = tie.legs.find((leg) => !leg.score) || tie.legs.at(-1);
   const [first, second] = tie.c.map((i) => quali.clubs[i]);
-  const row = europeMatchLink(data.comp, match.id, `eu-match${tie.goals ? '' : ' is-open'}${first.id || second.id ? ' is-ours' : ''}`);
+  const row = europeMatchLink(data.comp, match.id, `match-row${tie.goals ? '' : ' is-open'}${first.id || second.id ? ' is-ours' : ''}`);
   const { main, under } = europeTieFigures(tie);
-  const mid = el('span', 'eu-match__mid');
+  const mid = el('span', 'match-row__mid');
   mid.append(el('b', '', main), el('small', '', under));
-  const sides = [europeClub(quali, tie.c[0], { className: 'eu-match__home' }), europeClub(quali, tie.c[1])];
+  const sides = [europeClub(quali, tie.c[0], { className: 'match-row__home' }), europeClub(quali, tie.c[1])];
   if (tie.won != null) sides[tie.won === tie.c[0] ? 1 : 0].classList.add('is-beaten');
   const rated = tie.legs.filter((leg) => leg.rated).map((leg) => (leg.h === tie.c[0] ? leg.rated : [...leg.rated.slice(2), ...leg.rated.slice(0, 2)]));
   if (rated.length) europeRated(sides, rated.reduce((sum, leg) => [leg[0], sum[1] + leg[1], leg[2], sum[3] + leg[3]]));
+  else if (!tie.goals) europeRated(sides, null, tie.c.map((i) => quali.clubs[i]));
   row.append(sides[0], mid, sides[1]);
   const odds = !match.score && match.p;                   // the next match's, the club on the left first
   if (odds) row.append(europeOdds(match.h === tie.c[0] ? odds : [...odds].reverse()));

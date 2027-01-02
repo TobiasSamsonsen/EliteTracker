@@ -204,6 +204,8 @@ def test_every_match_has_its_own_page(tmp_path):
     rated = {"clubs": [[other, "ENG", 1900, None, None], ["Glimt", "NOR", 1800, second["away"]["id"], None]]}
     shown = europe_view.match_payloads(page, tmp_path, rated)
     assert [(shown[second["id"]][side]["rating"], shown[second["id"]][side]["rank"]) for side in ("home", "away")] == [(1900, 1), (1800, 2)]
+    clubs = {club["name"]: club.get("rating") for club in europe_view.with_ratings(page, rated)["clubs"]}
+    assert {name: r for name, r in clubs.items() if r} == {other: 1900, second["away"]["name"]: 1800} and "rating" not in page["clubs"][0]
     assert all("rating" not in m[side] for m in shown.values() for side in ("home", "away") if m[side]["name"] not in (other, "Bodø/Glimt"))
 
 

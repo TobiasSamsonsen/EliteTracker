@@ -225,12 +225,8 @@ section[data-section="match"] > .panel { background: none; border: 0; box-shadow
 }
 .is-match-link:focus-visible,
 .is-match-link:has(> .match-link:focus-visible) { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
-.is-match-link { position: relative; }   /* holds its link, which is out of the flow */
-section[data-section="matches"] .matches-card .played-card.is-match-link { position: relative; }
+.is-match-link { position: relative; }
 @media (hover: hover) {
-  section[data-section="matches"] .matches-card .played-card.is-match-link:hover {
-    background-color: var(--panel-sunk);
-  }
   .overview-match.is-match-link:hover {
     border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
     box-shadow: var(--surface-highlight), var(--shadow-hover);
@@ -242,28 +238,6 @@ section[data-section="matches"] .matches-card .played-card.is-match-link { posit
     border-bottom-color: transparent;
   }
   .team-match.is-match-link:hover .team-match__date { color: var(--ink); }
-}
-@media (hover: hover) and (min-width: 761px) {
-  section[data-section="matches"] .matches-card .played-card.is-match-link::after {
-    content: "";
-    position: absolute;
-    right: 0.9rem;
-    top: 50%;
-    width: 0.45rem;
-    height: 0.45rem;
-    border-right: 1.75px solid currentColor;
-    border-bottom: 1.75px solid currentColor;
-    transform: translate(-3px, -50%) rotate(-45deg);
-    opacity: 0;
-    color: var(--ink-faint);
-    pointer-events: none;
-    transition: opacity 0.15s var(--ease), transform 0.15s var(--ease), color 0.15s var(--ease);
-  }
-  section[data-section="matches"] .matches-card .played-card.is-match-link:hover::after {
-    opacity: 1;
-    transform: translate(0, -50%) rotate(-45deg);
-    color: var(--accent-ink);
-  }
 }
 
 /* The league hero is not this page's story. */
@@ -449,27 +423,9 @@ body[data-view="match"] .hero { display: none; }
   }
 }
 @media (hover: none), (max-width: 760px) {
-  section[data-section="matches"] .matches-card .played-card.is-match-link {
-    padding-right: 1.5rem;
-  }
-  section[data-section="matches"] .matches-card .played-card.is-match-link::after {
-    content: "";
-    position: absolute;
-    right: 0.6rem;
-    top: 50%;
-    width: 0.42rem;
-    height: 0.42rem;
-    border-right: 1.75px solid currentColor;
-    border-bottom: 1.75px solid currentColor;
-    transform: translateY(-50%) rotate(-45deg);
-    opacity: 0.55;
-    color: var(--ink-faint);
-    pointer-events: none;
-  }
   .match-h2h__row.is-match-link .match-h2h__spacer { opacity: 0.45; transform: none; }
   .match-h2h__row.is-match-link:active,
-  .team-match.is-match-link:active,
-  section[data-section="matches"] .matches-card .played-card.is-match-link:active {
+  .team-match.is-match-link:active{
     background-color: var(--panel-sunk);
   }
   .match-h2h__row.is-match-link { min-height: 44px; }
@@ -486,9 +442,7 @@ body[data-view="match"] .hero { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .is-match-link,
-  section[data-section="matches"] .matches-card .played-card.is-match-link::after,
   .match-h2h__row.is-match-link .match-h2h__spacer { transition: none; }
-  section[data-section="matches"] .matches-card .played-card.is-match-link:hover::after { transform: translate(0, -50%) rotate(-45deg); }
   .match-h2h__row.is-match-link:hover .match-h2h__spacer { transform: none; }
 }
 

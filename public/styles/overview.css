@@ -1435,7 +1435,7 @@ body.masthead-measure .hero-title-part[data-role="division"] { display: inline-f
   /* A match card's crest: the club's name button lies over it (36px). The
      card's team is its box (above): on a tablet, wider than the phone rules
      that position it, the hit area otherwise spanned the whole page. */
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name::before {
+  :is(#played-results, #whatif-list, #team-content) .played-card__team .played-card__team-name::before {
     content: "";
     position: absolute;
     inset: -4px;

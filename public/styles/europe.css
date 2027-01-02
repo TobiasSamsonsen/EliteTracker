@@ -136,8 +136,8 @@ button.eu-club::before { content: ""; position: absolute; inset: -12px -4px; }
 .eu-run__match b:not([class]) { color: var(--ink-muted); font-weight: 600; }
 @media (hover: hover) { a.eu-run__match:hover { background: var(--panel-sunk); } }
 
-.eu-coming .eu-match { min-height: 44px; padding: 0; border: 0; }
-.eu-coming .eu-match:not(:hover) { background: none; }
+.eu-coming .match-row { min-height: 44px; padding: 0; border: 0; }
+.eu-coming .match-row:not(:hover) { background: none; }
 .eu-coming__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; margin: 0; font-size: 0.875rem; }
 .eu-ways { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); margin-top: var(--space-3); color: var(--ink-muted); font-size: 0.8125rem; }
 .eu-ways__list { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); margin: 0; padding: 0; list-style: none; }
@@ -290,32 +290,18 @@ tr:is([data-zone="direct"], [data-zone="playoff"]) > .eu-table__place { box-shad
 .eu-pager { margin-bottom: var(--space-4); }
 .eu-pager .played-nav { width: 100%; justify-content: space-between; }
 .eu-day + .eu-day { margin-top: var(--space-5); }
-.eu-match { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5rem, max-content) minmax(0, 1fr); align-items: center; gap: 0.375rem 0.75rem; min-height: 52px; padding: 0.5rem; border-bottom: 1px solid var(--rule); color: inherit; font-size: 0.9375rem; text-decoration: none; }
-.eu-match .eu-club .team-logo { width: 26px; height: 26px; }
 .eu-day__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
 .eu-day__note { color: var(--ink-muted); font-size: 0.75rem; }
-.eu-day__list .eu-match { margin-inline: -8px; }
-.eu-day__list .eu-match:last-child { border-bottom: 0; }
-.eu-match.is-ours { background: var(--panel-sunk); }
-@media (hover: hover) { a.eu-match:hover { background: color-mix(in srgb, var(--comp) 9%, var(--panel)); } }
+.eu-day__list .match-row { margin-inline: -8px; }
+.eu-day__list .match-row:last-child { border-bottom: 0; }
+.match-row.is-ours { background: var(--panel-sunk); }
+@media (hover: hover) { a.match-row:hover { background: color-mix(in srgb, var(--comp) 9%, var(--panel)); } }
 @media (min-width: 960px) {
   .eu-day__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; }
-  .eu-day__list .eu-match:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
+  .eu-day__list .match-row:nth-last-child(2):nth-child(odd) { border-bottom: 0; }
 }
-.eu-match__home { flex-direction: row-reverse; justify-content: flex-start; justify-self: end; max-width: 100%; }
-.eu-match .is-beaten { color: var(--ink-muted); }
-.eu-match__words { display: grid; gap: 0.0625rem; min-width: 0; line-height: 1.25; }
-.eu-match__home .eu-match__words { justify-items: end; }
-.eu-match__words .eu-club__name { max-width: 100%; }
-.eu-match__rating { display: flex; align-items: baseline; gap: 0.375rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.eu-match__rating .played-card__delta { font-size: inherit; }
-.eu-match__mid { display: grid; justify-items: center; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.eu-match__mid b { font-size: 1rem; }
-.eu-match.is-open .eu-match__mid b { color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; }
-.eu-match__mid small { color: var(--ink-muted); font-size: 0.6875rem; }
-.eu-match__sub { display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
-.eu-match .eu-odds { grid-column: 1 / -1; }
-.eu-odds { height: 1.25rem; }
+.match-row__words .eu-club__name { max-width: 100%; }
+.eu-odds { height: 1.125rem; }
 
 /* ---------- the forecast ---------- */
 
@@ -501,7 +487,7 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
 .eu-matchpage .match-head__info { flex-direction: column; align-items: center; gap: 0.125rem; }
 .eu-matchpage .match-head__rating { display: inline-flex; align-items: baseline; gap: 0.375rem; }
 .eu-matchpage .match-head__rating b:first-child { color: var(--ink); font-size: 0.9375rem; }
-.eu-matchpage .match-side .eu-match { padding-inline: 0; font-size: 0.875rem; border-bottom: 0; }
+.eu-matchpage .match-side .match-row { padding-inline: 0; font-size: 0.875rem; border-bottom: 0; }
 div.match-head__club { cursor: default; }
 div.match-head__club:hover .match-head__name { text-decoration: none; }
 
@@ -548,10 +534,7 @@ div.match-head__club:hover .match-head__name { text-decoration: none; }
   .eu-ends__part[data-fit="wide"] span { display: none; }
   .eu-table--chances .eu-heat { width: 2.625rem; min-width: 2.625rem; }
   .eu-table--chances thead th { letter-spacing: 0; text-transform: none; }
-  .eu-match { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) minmax(0, 1fr); column-gap: 0.5rem; font-size: 0.875rem; }
-  .eu-match__sub { flex-direction: column; gap: 0.125rem; }
-  .eu-match .eu-club { gap: 0.375rem; }
-  .eu-match .eu-club .team-logo { width: 24px; height: 24px; }
+  .match-row .eu-club { gap: 0.375rem; }
 }
 
 /* Five names across the narrowest phones. */

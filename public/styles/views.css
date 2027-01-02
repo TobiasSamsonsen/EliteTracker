@@ -1404,19 +1404,6 @@ table.standings .muted { color: var(--ink-muted); }
 .matches-featured .overview-match__club .team-logo { width: 2.75rem; height: 2.75rem; }
 .matches-featured .overview-match__score { font-size: 2.25rem; }
 .matches-featured .overview-match__time { font-size: 1.5rem; }
-/* The winner's club colour washes in from its side, as on Ukens kamp. */
-section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
-  background-image: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
-}
-section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
-  background-image: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 7%, transparent) 0%, transparent 70%);
-}
-:root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--home-win[style*="--win-tint"] {
-  background-image: radial-gradient(45% 140% at 0% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
-}
-:root[data-resolved-theme="dark"] section[data-section="matches"] .matches-card .played-card--away-win[style*="--win-tint"] {
-  background-image: radial-gradient(45% 140% at 100% 50%, color-mix(in srgb, var(--win-tint) 12%, transparent) 0%, transparent 70%);
-}
 @media (min-width: 960px) {
   .matches-layout {
     grid-template-columns: minmax(0, 1fr) var(--rail);
@@ -1505,12 +1492,6 @@ section[data-section="matches"] .matches-card .played-card--away-win[style*="--w
   font-weight: 600;
   color: var(--ink-muted);
 }
-section[data-section="matches"] .played-card__rating-value {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-}
-section[data-section="matches"] .played-card__delta { font-size: 0.75rem; }
 @media (pointer: coarse), (max-width: 760px) {
   .played-nav__pick { min-height: 44px; }
 }
@@ -1532,28 +1513,36 @@ section[data-section="matches"] .played-card__delta { font-size: 0.75rem; }
   font-weight: 700;
   color: var(--ink-muted);
 }
-.matches-card__head-meta {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--ink-faint);
-  font-variant-numeric: tabular-nums;
-}
 section[data-section="matches"] #fixtures { display: grid; gap: var(--space-4); }
-section[data-section="matches"] .matches-card .played-card {
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid var(--rule);
-  border-radius: 0;
-  padding: 0.75rem 1.25rem;
+/* A match on a line, in the league's lists and in Europe's (app/matches-view.js, app/europe.js). */
+.match-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.5rem, max-content) minmax(0, 1fr); align-items: center; gap: 0.625rem 0.75rem; min-height: 60px; padding: 0.75rem 0.5rem; border-bottom: 1px solid var(--rule); color: inherit; font-size: 0.9375rem; text-decoration: none; }
+.match-row .is-beaten { color: var(--ink-muted); }
+.match-row__home { flex-direction: row-reverse; justify-content: flex-start; justify-self: end; max-width: 100%; }
+.match-row__words { display: grid; gap: 0.0625rem; min-width: 0; line-height: 1.25; }
+.match-row__home .match-row__words { justify-items: end; }
+.match-row__rating { display: flex; align-items: baseline; gap: 0.375rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.match-row__rating .played-card__delta { font-size: inherit; }
+.match-row__mid { display: grid; justify-items: center; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.match-row__mid b { font-size: 1rem; }
+.match-row.is-open .match-row__mid b { color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; }
+.match-row__mid small { color: var(--ink-muted); font-size: 0.6875rem; }
+.match-row :is(.match-row__club, .eu-club) .team-logo { width: 26px; height: 26px; }
+.match-row__club { display: inline-flex; align-items: center; gap: 0.5rem; min-width: 0; font-weight: 600; }
+.match-row__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-row .odds { grid-column: 1 / -1; justify-self: center; width: min(100%, 22rem); height: 1.125rem; }
+.match-row.is-open:has(.odds) { padding-block: 1rem; }
+.match-row .stake-dot { align-self: center; }
+.match-row.is-fav { background: var(--fav-bg); }
+.matches-card .match-row { padding-inline: 1.25rem; }
+.matches-card .match-row:last-child { border-bottom: 0; }
+@media (hover: hover) { .matches-card .match-row.is-match-link:hover { background-color: var(--panel-sunk); } }
+@media (max-width: 760px) {
+  .match-row { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) minmax(0, 1fr); column-gap: 0.5rem; font-size: 0.875rem; }
+  .match-row :is(.match-row__club, .eu-club) .team-logo { width: 24px; height: 24px; }
+  .match-row__club { gap: 0.375rem; }
+  .match-row .odds { width: min(100%, 17.5rem); }
+  .matches-card .match-row { padding-inline: 0.75rem; }
 }
-section[data-section="matches"] .matches-card .played-card:last-child { border-bottom: 0; }
-/* The match rating in the row's middle: beside the kick-off time, or beside the xG under a score. */
-.played-card__exc { display: inline-flex; align-items: center; }
-.played-card__exc .team-match__exc-pill { min-width: 2rem; padding: 0.0625rem 0.375rem; font-size: 0.6875rem; line-height: 1.3; }
-.team-match__exc-pill.played-card__exc-dash { background: var(--panel-sunk); color: var(--ink-faint); border-color: var(--rule); }
-.played-card__date:has(.played-card__exc) { display: flex; align-items: center; justify-content: center; gap: 0.375rem; }
-.played-card__meta { display: flex; align-items: center; justify-content: center; gap: 0.375rem; margin-top: 0.25rem; }
-.played-card__meta .played-card__xg { margin-top: 0; }
 section[data-section="matches"] #odds-legend {
   border: 1px solid var(--rule);
   border-radius: var(--radius);
@@ -1605,7 +1594,6 @@ section[data-section="matches"] #odds-legend {
   .matches-bar__nav .played-nav__btn { flex: none; min-height: 44px; min-width: 44px; padding: 0 0.5rem; font-size: 0.8125rem; }
   .matches-bar__nav .played-nav__label,
   .matches-bar__nav .played-nav__pick { flex: 1 1 auto; min-width: 0; max-width: 100%; min-height: 44px; padding: 0.25rem 0.375rem; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  section[data-section="matches"] .matches-card .played-card { padding: 0.625rem 0.625rem; }
   /* The metric switch shares the title's row where it fits; with a club filter beside it, a row of its own. */
   .matches-bar__tools { margin-left: auto; justify-content: space-between; gap: 0.5rem; }
   .matches-bar.has-fav .matches-bar__tools { margin-left: 0; width: 100%; }
@@ -1644,51 +1632,6 @@ section[data-section="matches"] #odds-legend {
 
 .fixtures { display: flex; flex-direction: column; }
 
-/* Odds bar in fixture cards — reused in both Next Up and team view */
-.fixture__odds-col {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  min-width: 240px;
-  max-width: 400px;
-  flex: 1 1 300px;
-}
-/* In the Kamper list an upcoming match's bar takes the width left after
-   reserving room for the longest club names, ratings and stake dots on both
-   sides, so bars stay wide and aligned across rows on desktop and yield
-   cleanly on narrow two-column viewports. */
-@media (min-width: 761px) {
-  section[data-section="matches"] .matches-card .fixture__odds-col {
-    flex: 0 1 clamp(168px, calc(100% - 26rem), 330px);
-    min-width: 0;
-  }
-}
-
-.fixture__lines {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.25rem;
-  overflow: hidden;
-  justify-content: center;
-  margin: 0 auto;
-  min-width: 280px;
-  max-width: 380px;
-}
-
-/* A likeliest scoreline as an understated inline chip. */
-.fixture__line {
-  padding: 0.125rem 0.5rem;
-  background: transparent;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-xs);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: var(--ink-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.fixture__score { color: var(--ink); font-weight: 700; }
-
 /* High-stakes flag on a fixture card: one merged line naming whose race rides
    on it. Panel-sunk, never tinted, so even a relegation decider reads as
    informative rather than alarming; the dots carry the band colours. */
@@ -1724,11 +1667,6 @@ section[data-section="matches"] #odds-legend {
 }
 /* A finger-sized target around the 9px dot. */
 .stake-dot::after { content: ""; position: absolute; inset: -12px; }
-/* A side's dots, one per band it has a stake in, stacked rather than in a
-   row, so the card keeps its width; the targets shrink to fit the stack. */
-.stake-dots { display: inline-flex; flex-direction: column; gap: 3px; flex: none; }
-.stake-dots .stake-dot + .stake-dot::after,
-.stake-dots .stake-dot:has(+ .stake-dot)::after { inset: -1px -12px; }
 
 /* Stacked diverging bar: home | draw | away, with crisp 3px gaps and subtle sheen. */
 .odds { display: flex; gap: 3px; height: 1.5rem; }
@@ -1759,8 +1697,6 @@ section[data-section="matches"] #odds-legend {
 /* Mobile: let fixture odds and lines stack instead of fixed min-width.
    Uses 760px to match the main mobile breakpoint (navigation, tables, etc.). */
 @media (max-width: 760px) {
-  .fixture__odds-col { min-width: 0; max-width: none; flex: 2; }
-  .fixture__lines { min-width: 0; max-width: none; }
   /* The name sits under the crest rather than disappearing: crests alone
      asked the reader to know thirty badges by heart. */
   .played-card__team { flex-direction: column; gap: 0.125rem; }
@@ -1776,16 +1712,16 @@ section[data-section="matches"] #odds-legend {
   .played-card__side .team-logo { width: 28px; height: 28px; }
 
   .played-card__code { display: none; }
-  /* Played Results, Kamper, What-If and Team cards on phones: 32px crest with
+  /* Played Results, What-If and Team cards on phones: 32px crest with
      3-letter club code underneath (RBK, B/G, VIK) so clubs are immediately
      identifiable without wrapping. Full name stays accessible to screen readers. */
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team {
+  :is(#played-results, #whatif-list, #team-content) .played-card__team {
     position: relative;
     flex-direction: column;
     align-items: center;
     gap: 0.125rem;
   }
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__team .played-card__team-name {
+  :is(#played-results, #whatif-list, #team-content) .played-card__team .played-card__team-name {
     position: absolute;
     inset: 0;
     max-width: none;
@@ -1793,7 +1729,7 @@ section[data-section="matches"] #odds-legend {
     color: transparent;
     border-radius: var(--radius-xs);
   }
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__code {
+  :is(#played-results, #whatif-list, #team-content) .played-card__code {
     display: block;
     font-size: 0.6875rem;
     font-weight: 700;
@@ -1802,12 +1738,8 @@ section[data-section="matches"] #odds-legend {
     color: var(--ink-muted);
     white-space: nowrap;
   }
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card__side .team-logo { width: 32px; height: 32px; }
-  :is(#played-results, #fixtures, #whatif-list, #team-content) .played-card { gap: 0.25rem; }
-}
-
-@media (max-width: 480px) {
-  .fixture__lines { justify-content: flex-start; flex-wrap: wrap; }
+  :is(#played-results, #whatif-list, #team-content) .played-card__side .team-logo { width: 32px; height: 32px; }
+  :is(#played-results, #whatif-list, #team-content) .played-card { gap: 0.25rem; }
 }
 
 @media (max-width: 480px) {
@@ -2318,54 +2250,6 @@ button.played-card__team-name:hover { text-decoration: underline; }
   .played-card__score { font-size: 1.125rem; }
   .played-card__rating-value { font-size: 0.9375rem; }
   .played-card__delta { font-size: 0.75rem; }
-  /* The Kamper list, crests only: the row spreads over the card's width, each
-     rating out at its edge, crest and score larger around the middle. */
-  section[data-section="matches"] #fixtures .played-card__matchup { gap: 0.75rem; }
-  section[data-section="matches"] #fixtures .played-card__side { gap: 0.75rem; }
-  section[data-section="matches"] #fixtures .played-card__side--home .played-card__rating { margin-right: auto; }
-  section[data-section="matches"] #fixtures .played-card__side--away .played-card__rating { margin-left: auto; }
-  section[data-section="matches"] #fixtures .played-card__side .team-logo { width: 40px; height: 40px; }
-  section[data-section="matches"] #fixtures .played-card__score { font-size: 1.25rem; }
-  /* Upcoming matches on phones: slightly smaller crests, reserve fixed room
-     for crest + rating on each side, and tuck stake dots beneath the rating so
-     every row gets the same, wider, centred odds bar regardless of stakes. */
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) { gap: 0.5rem; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side { gap: 0.375rem; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side .team-logo { width: 32px; height: 32px; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .fixture__odds-col {
-    flex: 0 1 clamp(88px, calc(100% - 9.75rem), 360px);
-    min-width: 0;
-  }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) {
-    display: grid;
-    grid-template-columns: auto auto;
-    align-content: center;
-    align-items: center;
-    column-gap: 0.375rem;
-    row-gap: 0.125rem;
-  }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) { justify-content: end; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) { justify-content: start; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .played-card__team { grid-column: 2; grid-row: 1 / 3; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .played-card__rating-value { grid-column: 1; grid-row: 1; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--home:has(.stake-dots) .stake-dots { grid-column: 1; grid-row: 2; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .played-card__team { grid-column: 1; grid-row: 1 / 3; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__rating-value { line-height: 1.1; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .played-card__rating-value { grid-column: 2; grid-row: 1; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side--away:has(.stake-dots) .stake-dots { grid-column: 2; grid-row: 2; }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) .played-card__rating-value {
-    align-self: end;
-    justify-self: center;
-  }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .played-card__side:has(.stake-dots) .stake-dots {
-    flex-direction: row;
-    align-self: start;
-    justify-self: center;
-  }
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot + .stake-dot::after,
-  section[data-section="matches"] #fixtures .played-card__matchup:has(.fixture__odds-col) .stake-dots .stake-dot:has(+ .stake-dot)::after {
-    inset: -12px -1px;
-  }
 
   .compare__team { padding: 0.625rem 0.75rem; gap: 0.375rem; }
   .compare__team .team-logo { width: 36px; height: 36px; }

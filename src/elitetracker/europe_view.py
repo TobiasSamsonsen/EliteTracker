@@ -219,6 +219,23 @@ def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str
     return europe | {"clubs": [club | ({"places": p} if (p := known.get((club["comp"], club["id"]))) else {}) for club in europe["clubs"]]}
 
 
+def with_ratings(page: dict[str, Any], rated: dict[str, Any] | None) -> dict[str, Any]:
+    """A competition's page with each club's rating as it is now (``rating``), from the `ratings_payload`, which a match to come is shown with.
+    A club the list lacks, such as a cup winner from a second division, has the one after its last match here."""
+    now = {club: known["rating"] for club, known in _rated_clubs(rated).items()}
+    key = lambda club: club.get("id") or club["name"]
+    last = {key(page["clubs"][m[side]]): round(m["rated"][i]) for m in sorted((m for m in page["matches"] if "rated" in m), key=lambda m: m["date"])
+            for side, i in (("h", 0), ("a", 2))} if rated else {}
+    now = last | now
+    give = lambda part: part | {"clubs": [club | ({"rating": now[key(club)]} if key(club) in now else {}) for club in part["clubs"]]}
+    return give(page) | ({"qualifying": give(page["qualifying"])} if "qualifying" in page else {})
+
+
+def _rated_clubs(rated: dict[str, Any] | None) -> dict[str, dict[str, int]]:
+    """Each club's rating and place in Europe: our own clubs by their id, the others by name, which both files take from the same clubs."""
+    return {club[3] or club[0]: {"rating": club[2], "rank": n} for n, club in enumerate((rated or {"clubs": []})["clubs"], 1)}
+
+
 def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dict[str, Any] | None:
     """One competition's page. A played match has ``rated`` where it is known: the home side's rating after it and its change, the away side's."""
     page = _competition(comp, data_dir, times)
@@ -411,8 +428,7 @@ def match_payloads(page: dict[str, Any], data_dir: Path, rated: dict[str, Any] |
     each club gets its rating and its place among all of Europe's (``rating``, ``rank``), as they are now; a club it lacks gets neither. Once
     played, a side's rating is the one after the match, and ``change`` what the match gave it."""
     data, held = _load(data_dir)
-    # Our own clubs by their id, the others by name: both files take the names from the same clubs.
-    known = {club[3] or club[0]: {"rating": club[2], "rank": n} for n, club in enumerate((rated or {"clubs": []})["clubs"], 1)}
+    known = _rated_clubs(rated)
     listed = data.get("all", {}).get(page["comp"], [])
     pitch = {match_key(row[5]): row[5] for row in listed if len(row) > 5}
     every = page["matches"] + [leg for ties in page["ties"].values() for tie in ties for leg in tie["legs"]]
