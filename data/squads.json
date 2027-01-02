@@ -1,7 +1,7 @@
 {
  "teams": {
   "2305": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Oliver Petersen",
@@ -61,7 +61,7 @@
      "Ayoub Aleesami",
      3,
      "def",
-     "Late December 2026",
+     null,
      "33",
      201959,
      30
@@ -70,7 +70,7 @@
      "Fredrik Tobias Berglie",
      5,
      "def",
-     "Late December 2026",
+     null,
      "35",
      259618,
      30
@@ -110,15 +110,6 @@
      "33",
      187662,
      19
-    ],
-    [
-     "Amin Nouri",
-     33,
-     "def",
-     null,
-     "72",
-     127439,
-     36
     ],
     [
      "Mansour Sinyan",
@@ -303,7 +294,7 @@
    ]
   },
   "8007": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Oscar Hedvall",
@@ -808,7 +799,7 @@
    ]
   },
   "8402": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Julian Faye Lund",
@@ -935,6 +926,15 @@
      "33,32",
      null,
      19
+    ],
+    [
+     "Emil Kornvig",
+     null,
+     "mid",
+     null,
+     "86,73,103,104",
+     1451685,
+     26
     ],
     [
      "Syver Skundberg Skeide",
@@ -1092,7 +1092,7 @@
    ]
   },
   "8417": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Øystein Øvretveit",
@@ -1340,7 +1340,7 @@
    ]
   },
   "8422": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Leopold Wahlstedt",
@@ -1633,7 +1633,7 @@
    ]
   },
   "8448": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Marcus Sandberg",
@@ -1899,7 +1899,7 @@
    ]
   },
   "8468": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Mathias Dyngeland",
@@ -1944,7 +1944,7 @@
      null,
      "32,71,51",
      842476,
-     25
+     26
     ],
     [
      "Fredrik Pallesen Knudsen",
@@ -2183,7 +2183,7 @@
    ]
   },
   "8476": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Stefan Hagerup",
@@ -2191,7 +2191,7 @@
      "gk",
      null,
      "11",
-     136899,
+     109519,
      32
     ],
     [
@@ -2467,7 +2467,7 @@
    ]
   },
   "8478": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Arild Østbø",
@@ -2755,12 +2755,12 @@
      null,
      "107",
      null,
-     18
+     19
     ]
    ]
   },
   "8509": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Tord Flolid",
@@ -3355,7 +3355,7 @@
    ]
   },
   "8605": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Michael Lansing",
@@ -3558,8 +3558,17 @@
    ]
   },
   "8608": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
+    [
+     "Felix Jakobsson",
+     null,
+     "gk",
+     null,
+     "11",
+     265404,
+     27
+    ],
     [
      "Oeystein Norheim",
      null,
@@ -3806,7 +3815,7 @@
    ]
   },
   "8609": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Alf Lukas Grønneberg",
@@ -4081,7 +4090,7 @@
    ]
   },
   "9917": {
-   "checked": "2027-01-01T12:03:43Z",
+   "checked": "2027-01-02T12:03:36Z",
    "players": [
     [
      "Mads Kikkenborg",
@@ -4279,15 +4288,6 @@
      null,
      "66,74",
      4745735,
-     19
-    ],
-    [
-     "Mathias Mork",
-     34,
-     "mid",
-     null,
-     "75",
-     null,
      19
     ],
     [
