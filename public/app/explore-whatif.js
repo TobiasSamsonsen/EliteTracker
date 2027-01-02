@@ -45,10 +45,12 @@ function whatIfPrepare(report) {
     if (home === undefined || away === undefined || game.home_goals == null || game.away_goals == null) continue;
     played.set(String(game.match_id), { home, away, was: [game.home_goals, game.away_goals] });
   }
+  // A stored report from before the one rating (v10.1) has another `rerate`: as good as none, until it is built again.
+  const rerate = report.rerate?.rating ? report.rerate : null;
   // `id` names this report to the worker, which keeps the as-played run by it.
   const prepared = {
-    id: (whatIfReports += 1), games, fixtureAt, played, rerate: report.rerate || null,
-    asPlayed: report.rerate ? rerateSeason(report.rerate, new Map(), []) : null, baseline: null,
+    id: (whatIfReports += 1), games, fixtureAt, played, rerate,
+    asPlayed: rerate ? rerateSeason(rerate, new Map(), []) : null, baseline: null,
   };
   prepared.baseline = whatIfPrice(report, prepared, prepared.asPlayed);
   whatIfPrepared.set(report, prepared);
