@@ -1,5 +1,5 @@
 {
-"asof":"2026-12-31",
+"asof":"2027-01-01",
 "countries":{"ALB":"Kategoria Superiore","AND":null,"ARM":"Premier League","AUT":"Bundesliga","AZE":"Premier League","BEL":"First Division A","BIH":"Premier League","BLR":"Premier League","BUL":"First Professional League","CRO":"HNL","CYP":"1. Division","CZE":"1. Liga","DEN":"Superligaen","ENG":"Premier League","ESP":"LaLiga","EST":"Premium liiga","FIN":"Veikkausliiga","FRA":"Ligue 1","FRO":"Premier League","GEO":"Erovnuli Liga","GER":"Bundesliga","GIB":null,"GRE":"Super League 1","HUN":"Nemzeti Bajnokság I","IRL":"Premier Division","ISL":"Besta deildin","ISR":"Ligat ha'Al","ITA":"Serie A","KAZ":"Premier League","KOS":null,"LTU":"Toplyga","LUX":"National Division","LVA":"Virsliga","MDA":"National Division","MKD":"Prva Liga","MLT":null,"MNE":"1. CFL","NED":"Eredivisie","NIR":"Premiership","NOR":"Eliteserien","POL":"Ekstraklasa","POR":"Liga Portugal","ROU":"Liga I","RUS":"Premier League","SCO":"Premiership","SMR":null,"SRB":"Super Liga","SUI":"Super League","SVK":"1. liga","SVN":"Prva Liga","SWE":"Allsvenskan","TUR":"Süper Lig","UKR":"Premier League","WAL":"Cymru Premier"},
 "clubs":{
 "8634":["Barcelona","ESP",2.4374],
@@ -12,7 +12,7 @@
 "10204":["Brighton & Hove Albion","ENG",2.0768],
 "8636":["Inter","ITA",2.0134],
 "9772":["Benfica","POR",1.9854],
-"8463":["Leeds United","ENG",1.9057],
+"8463":["Leeds United","ENG",1.9207],
 "10252":["Aston Villa","ENG",1.8921],
 "8455":["Chelsea","ENG",1.8718],
 "9906":["Atlético Madrid","ESP",1.8642],
@@ -30,7 +30,7 @@
 "8315":["Athletic Club","ESP",1.6595],
 "9789":["Borussia Dortmund","GER",1.6526],
 "9879":["Fulham","ENG",1.6223],
-"8668":["Everton","ENG",1.6198],
+"8668":["Everton","ENG",1.6089],
 "7978":["Union St.Gilloise","BEL",1.6033],
 "8564":["Milan","ITA",1.588],
 "9773":["FC Porto","POR",1.5707],
