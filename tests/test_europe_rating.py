@@ -56,6 +56,18 @@ def test_the_leagues_meet_through_europe(world):
     assert whole["1"] - whole["2"] > s["1"] - s["2"]                       # all of a lead at home, as the ratings have it
 
 
+def test_the_ratings_run_has_faster_levels_that_start_further_apart(world):
+    """v10.2: the ratings' run alone; without `levels` the run is the odds', as before."""
+    results, country, _ = world
+    forms, uneven = rating.league_forms(results), {"AAA": 10.0, "BBB": 20.0}
+    apart = lambda levels, rows: (lambda f: f.levels["BBB"] - f.levels["AAA"])(rating.europe(rows, country, forms, uneven, 1.0, levels=levels))
+    odds, rated = (rating.Q_LEVEL, rating.LEVEL_COEFFICIENT), rating.RATED_LEVELS
+    unplayed = [r if r.comp is None else R(r.day, r.home, r.away, None, None, r.season, None, r.comp) for r in results]
+    assert apart(rated, unplayed) == pytest.approx(2 * apart(odds, unplayed)) and apart(odds, unplayed) > 0
+    assert apart(rated, results) - apart(rated, unplayed) < apart(odds, results) - apart(odds, unplayed) < 0      # the surprise moves them more
+    assert rating.europe(results, country, forms, uneven).levels == rating.europe(results, country, forms, uneven, levels=odds).levels
+
+
 def test_a_gap_is_from_before_its_match(world):
     results, country, coefficients = world
     gaps = {(r.day, r.home): g for r, g in rating.europe(results, country, rating.league_forms(results), coefficients).gaps}

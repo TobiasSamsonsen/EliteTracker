@@ -98,6 +98,7 @@ reports and `careers.json` carry them).
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
 | v10.0 | 2027-01-01 | 10724dd, part two 966328e | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. Part two, later the same day: touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in that rating (`europe_rating.seen_play`); the odds of UEFA's matches, which the version does not count, rest on it, follow every round by themselves and cover the qualifying. See "v10.0" and "v10.0, part two" |
 | v10.1 | 2027-01-02 | 067d57c, the one rating e41dd1f | minor | one rating for every club in Europe, at home and abroad: the filters of `model.europe_rating` replace the Elo update and its winter pull in the tables, the history, the odds' rating half, the season simulation and the what-if page (`Divisions`, `career.Ratings`), on a scale where 1500 is the average of Europe's leagues; a European match moves both clubs and their leagues' levels. In the goals model a match in Europe counts 0.75 of a league match (0.5 before, and still for those before 2020), and the winter pulls Eliteserien's clubs 3 % toward the division's mean (12 % before), from the winter into 2021, those that were in Europe the year before not at all, with the mean held (`career.spared`). Worked on first with the last two in the Elo as well, which the one rating replaced before release. See "One number everywhere" and "v10.1" |
+| v10.2 | 2027-01-02 | COMMIT | minor | in the run behind the ratings the leagues' levels in Europe move twice as fast and start twice as far apart by UEFA's coefficients (`europe_rating.RATED_LEVELS`). The odds of UEFA's matches keep the old two. Today's ratings move by a few points, the older ones more. See "v10.2" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -145,6 +146,7 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
 | v10.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | -0.00153 (-3.17) |
 | v10.1 | 0.99637 | 6.2 % | 6.5 % | 8.2 % | +0.00017 (+0.42) |
+| v10.2 | 0.99639 | 6.2 % | 6.5 % | 8.2 % | +0.00002 (+1.59) |
 
 v10.1's rating half is another method in every season, so all 4,800 matches move: on the xG seasons -0.00091 (t -1.5), 0.97544, and on Eliteserien's own 0.96348 (8.8 %); the
 seasons on goals alone give it back. Before the one rating it was 0.99613, -0.00007 (t -0.64). Its v10.0 run (v10.0's `src`) reproduced the stored row to the last digit.
@@ -6427,7 +6429,20 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
-## Leagues' levels in Europe: faster, or further apart from the start? (2027-01-02) - tested, a small gain, nothing changed yet
+## v10.2: the leagues' levels in the ratings, faster and further apart from the start (2027-01-02)
+
+**Shipped** on the owner's go-ahead from the test below: `Q_LEVEL` and `LEVEL_COEFFICIENT` doubled, **in the ratings' run alone** (`RATED_LEVELS`).
+
+- **Why not in the odds of UEFA's matches.** The test below scored their gap by itself. Made as the site makes them (`europe_strengths.py`'s walk forward: every season's weights from the six before it, squad prices, turf, first legs), the new levels give
+  +0.00026 (t +0.6) on 2022/23-2026/27 (4,278 matches; proper -0.00005, qualifying +0.00059) and +0.00005 (t +0.1) on 2018/19-2021/22: the fitted weights had made up for it already. Norwegian clubs -0.00424 (t -2.2, n 212), one of several
+  groups looked at. So the odds, their weights and trees stand, and `data/europe_strength.json` is the same to the byte.
+- **The ratings:** -0.00053 log loss on the judging seasons (t -1.2), -0.00234 (t -2.5) on the choosing ones. Strict: not proven. Relaxed: ships.
+- **The Norwegian odds** on the version table's 4,800 matches +0.00002 (t +1.6), on the xG seasons +0.00001: nothing.
+- **What moves:** Bodø/Glimt 1934 -> 1938, Viking 1842 -> 1846, Rosenborg 1764 -> 1767, Bayern München 2124 -> 2129, Sabah FK 1769 -> 1765; the largest of all clubs 40. Norway's level early in 2016 +37 -> +43, in 2022 +96 -> +104, in 2026 +128 -> +135.
+- `europe_goal_share.py`, `europe_level_speed.py` and `rating_drift.py` start from v10.1's run: use commit 6a1436d. `europe_strengths.py` and `europe_qualifying.py` do not start since v10.1, which took `xg_implied_score` out of
+  `model/elo.py` (`europe_odds.py` imports it); here it was run with a stand-in for that name. To be mended before next summer's weights.
+
+## Leagues' levels in Europe: faster, or further apart from the start? (2027-01-02) - tested, a small gain, shipped in v10.2 for the ratings
 
 **Asked.** The owner, after the section below: the stronger leagues' clubs still beat the others by more than expected. Code, and the rule written before the scores: `experiments/improvements/europe_level_speed.py`. `Q_LEVEL` times 1 to 32 and
 `LEVEL_COEFFICIENT` times 1 to 3, 24 settings, every UEFA match with the qualifying. Chosen on 2016/17-2021/22 (4,184), judged on 2022/23-2026/27 (4,278). Log loss against live:

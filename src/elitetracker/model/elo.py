@@ -258,7 +258,10 @@ from dataclasses import dataclass
 # box. In the goals model a match in Europe counts 0.75 of a league match (0.5 before), and from the winter after Eliteserien's first season
 # with xG its clubs are pulled 3 % toward the mean (12 % before), those that were in Europe not at all (`career.spared`,
 # `ADConfig.eliteserien_regression`). PROJECT_STATUS.md, "v10.1".
-MODEL_VERSION = "v10.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+#
+# v10.2: in the run behind the ratings the leagues' levels in Europe move twice as fast and start twice as far apart
+# (`europe_rating.RATED_LEVELS`). The odds of UEFA's matches keep the old ones. PROJECT_STATUS.md, "v10.2".
+MODEL_VERSION = "v10.2"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.

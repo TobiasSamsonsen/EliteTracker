@@ -11,6 +11,8 @@ Written before any score was seen:
 - **Checks:** the live constants give the committed `data/europe_ratings.json`; matches before 2021 are the same for every share.
 
     PYTHONPATH=src python experiments/improvements/europe_goal_share.py
+
+The live run it starts from is v10.1's: run it on commit 6a1436d. v10.2 changed the levels in the ratings' run.
 """
 import json
 import math

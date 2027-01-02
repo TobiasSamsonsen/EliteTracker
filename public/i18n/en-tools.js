@@ -352,6 +352,7 @@ const translationsEnTools = {
   'versions.v.v9.0': 'Confirmed lineups move the odds: missing regulars and weaker stand-ins',
   'versions.v.v10.0': 'Shots in OBOS-ligaen, play in the boxes in Eliteserien and the matches in Europe count',
   'versions.v.v10.1': 'One rating for every club in Europe: the same number in the table and in Europe, and matches in Europe move the whole league',
+  'versions.v.v10.2': 'The leagues’ levels in Europe move faster and start further apart, which makes the older ratings more accurate',
   'runin.aria': 'Each club’s remaining fixtures in date order, each cell the points the match is expected to give',
   'runin.mode': 'Whose odds',
   'runin.mode.team': 'Team rating',

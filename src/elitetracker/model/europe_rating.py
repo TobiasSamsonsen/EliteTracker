@@ -58,6 +58,9 @@ E_TOP, E_S_TOP, LEVEL_OUT = 0.6, 0.35, -0.22
 BELOW, S_BELOW = 0.02, 0.7
 S_EUR, Q_EUR, KEEP_EUR = 0.198529, 0.000519031, 0.778
 S_LEVEL, Q_LEVEL, LEVEL_COEFFICIENT = 0.338983, 0.000241958, 0.22037
+# The ratings' own run has the levels move twice as fast and start twice as far apart (v10.2): clubs of strong leagues beat the others by more
+# than foretold. The odds of UEFA's matches gain nothing by it with their weights and stay on the two above. PROJECT_STATUS.md, "v10.2".
+RATED_LEVELS = (2 * Q_LEVEL, 2 * LEVEL_COEFFICIENT)
 E_NOISE, E_XG, E_NOISE_XG, E_EDGE, Q_EDGE = 1.15852, 0.656, 1.02, 0.244444, 8.76539e-07
 # A second division: how far its mean is below the first's and the doubt of it (328 cup ties between the two in England and Germany,
 # 2019-2026, say about 0.75), what a season may move it, and the doubt a club's move adds.
@@ -239,9 +242,11 @@ class Europe:
 
 
 def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], coefficients: dict[str, float], beta: float = BETA, both: Container[str] = (),
-           on_day: Callable[[str, list[Result], Standing, Standing], None] | None = None) -> Europe:
+           on_day: Callable[[str, list[Result], Standing, Standing], None] | None = None,
+           levels: tuple[float, float] = (Q_LEVEL, LEVEL_COEFFICIENT)) -> Europe:
     """UEFA's competitions on top of the leagues' forms. `coefficients`: UEFA's country coefficients the year the
     results begin, where the leagues' levels start from. ``beta``: how much of a club's lead at home counts, 1 for the ratings.
+    ``levels``: what a week may move a league's level, and how far apart the coefficients start them; `RATED_LEVELS` for the ratings.
     ``both``: the countries whose forms are from two divisions, where a club that is not seen for long has not gone down.
     ``on_day(day, played, before, after)`` is told what every club was in Europe before a day's results and after them."""
     rows = [r for r in results if r.comp]
@@ -259,11 +264,11 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
     middle, least = sum(logs.values()) / len(logs), min(logs.values())
     x = np.zeros(ground + 1)
     for n, i in level.items():
-        x[i] = LEVEL_COEFFICIENT * (logs.get(n, least) - middle) + LEVEL_OUT * (min(dates.get(n) or ["9"]) > rows[0].day)
+        x[i] = levels[1] * (logs.get(n, least) - middle) + LEVEL_OUT * (min(dates.get(n) or ["9"]) > rows[0].day)
     x[ground] = E_EDGE
     variance, drift = np.zeros(ground + 1), np.zeros(ground + 1)
     variance[own], variance[len(clubs):ground], variance[ground] = S_EUR ** 2, S_LEVEL ** 2, 0.03 ** 2
-    drift[own], drift[len(clubs):ground], drift[ground] = Q_EUR, Q_LEVEL, Q_EDGE
+    drift[own], drift[len(clubs):ground], drift[ground] = Q_EUR, levels[0], Q_EDGE
     P = np.diag(variance)
 
     def form(club: str, day: str) -> tuple[float, float]:

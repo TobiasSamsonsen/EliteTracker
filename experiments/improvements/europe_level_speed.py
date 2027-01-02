@@ -11,6 +11,8 @@ Written before any score was seen:
 - **Checks:** the live constants give the committed standings; what is left of the stronger leagues' surplus is told for the choice.
 
     PYTHONPATH=src python experiments/improvements/europe_level_speed.py
+
+The live run it starts from is v10.1's: run it on commit 6a1436d. v10.2 changed the levels in the ratings' run.
 """
 import json
 import math

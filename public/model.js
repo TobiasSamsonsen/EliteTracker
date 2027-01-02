@@ -4,13 +4,13 @@
    numbers. */
 
 // The version the page's text describes; a newer one in the report raises a note.
-const PAGE_VERSION = 'v10.1';
+const PAGE_VERSION = 'v10.2';
 // Not in the report: what the rating's filter (model/europe_rating.py) had in Eliteserien at the end of 2026, a side's goals in an
 // even match and the home edge in log goals; how unsure it is of a gap midway through a season; the noise of one match and how
 // much of it is left with xG, the furthest a match can surprise; and the grid's goal cap (model/attack_defence.py).
 const FILTER = { goals: 1.62, edge: 0.29, doubt: 0.11, noise: 2, noiseXg: 0.435, cap: 2.5 };
 const GOAL_CAP = 8;
-// v10.1's settings, for the figures until the report is in (or if it
+// v10.2's settings, for the figures until the report is in (or if it
 // never comes).
 const DEFAULTS = {
   rating: { xg: 0.75, points: 257 }, home_advantage: 60, draw_base: 0.26, draw_scale: 375,

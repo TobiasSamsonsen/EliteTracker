@@ -21,7 +21,8 @@ is in Europe beyond that. 1500 is a club as good as the average of Europe's leag
   starts under that division's mean. Play-off matches count as OBOS-ligaen's. No squad values.
 - **In Europe** (`europe`). From UEFA's competitions with qualifying: each league's level, and what a club is there beyond its form at home,
   which keeps 78 % over a summer. The form at home is given; what surprises is shared between the club and the league, so a good evening moves the club
-  most and its league's other clubs a little. Each European match has both clubs' rating after it and the change (`data/europe_ratings.json`, `rated`).
+  most and its league's other clubs a little. The levels start from UEFA's country coefficients; here they start twice as far apart and move twice as fast
+  as in the odds' run below (`RATED_LEVELS`, v10.2). Each European match has both clubs' rating after it and the change (`data/europe_ratings.json`, `rated`).
 
 League matches alone never move a division's level in Europe, and the two Norwegian divisions' distance follows the clubs that go up and down.
 257 is what fits 7,085 European matches, so 100 points mean the same everywhere. A country without a league there (Andorra, Gibraltar, Kosovo, Malta,
@@ -99,7 +100,7 @@ projection as it stood on earlier dates for the history charts.
 ## The European league phases
 
 A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the ratings do not
-read it, `MODEL_VERSION` does not count it. A club's strength is made as the rating above, with 80 % of a club's lead at home counted (`BETA`) and two things added: a lead at home says more in a strong league, and its
+read it, `MODEL_VERSION` does not count it. A club's strength is made as the rating above, with 80 % of a club's lead at home counted (`BETA`), the leagues' levels slower and closer together from the start (`Q_LEVEL`, `LEVEL_COEFFICIENT`) and two things added: a lead at home says more in a strong league, and its
 squad can be dearer than its results so far (`model/europe_odds.py`). Norwegian clubs on
 artificial turf get something at home, and a lead from the first leg takes some of the gap in the second. The refresh works the strengths out again after every
 round. The weights are fitted to results and goals, never to odds, each season's to the six before it

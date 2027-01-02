@@ -47,7 +47,7 @@ class TestDrawProbability:
 
 class TestConfig:
     def test_model_version_is_declared(self):
-        assert MODEL_VERSION == "v10.1"
+        assert MODEL_VERSION == "v10.2"
 
 
 class TestFittedDefaults:

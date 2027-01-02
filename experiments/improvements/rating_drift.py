@@ -6,6 +6,8 @@ The owner asked, on v10.1. Two looks, with the live code (`model.europe_rating`)
   `norway`: the two divisions and sixteen clubs below them, which come up at random; `europe`: twenty leagues and UEFA's competition over them.
 
     PYTHONPATH=src python experiments/improvements/rating_drift.py
+
+The live run it starts from is v10.1's: run it on commit 6a1436d. v10.2 changed the levels in the ratings' run.
 """
 import sys
 import time

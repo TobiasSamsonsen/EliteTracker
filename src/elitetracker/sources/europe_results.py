@@ -516,7 +516,7 @@ def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
             standing[day] = [{"": round(level, DECIMALS), **{club: round(v, DECIMALS) for club, v in sorted(own.items()) if abs(v - level) > 1e-9}},
                              {club: round(now_(club) - start(club), DECIMALS) for club in ours}]
 
-    whole = rating.europe(results, country, known.home, known.coefficients, 1.0, {"NOR"}, on_day)
+    whole = rating.europe(results, country, known.home, known.coefficients, 1.0, {"NOR"}, on_day, rating.RATED_LEVELS)
     strength = rating.strengths(results, country, known.home, whole, 1.0)
     met = defaultdict(list)
     for m in whole.meetings:

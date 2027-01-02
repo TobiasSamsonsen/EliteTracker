@@ -351,6 +351,7 @@ const translationsNoTools = {
   'versions.v.v9.0': 'Bekreftede lagoppstillinger flytter oddsene: borte faste spillere og svakere erstattere',
   'versions.v.v10.0': 'Skudd i OBOS-ligaen, spillet i feltene i Eliteserien og kampene i Europa teller med',
   'versions.v.v10.1': 'Én rating for alle klubbene i Europa: samme tall i tabellen og i Europa, og kampene i Europa flytter hele ligaen',
+  'versions.v.v10.2': 'Ligaenes nivå i Europa flytter seg raskere og starter lenger fra hverandre, så eldre ratinger blir riktigere',
   'runin.empty': 'Ingen kamper igjen å spille.',
   'runin.aria': 'Hver klubbs gjenstående kamper etter dato, hver rute poengene kampen ventes å gi',
   'runin.mode': 'Hvis odds',
