@@ -6426,6 +6426,27 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## One number everywhere: the European list's method as the site's rating (2027-01-02) - tested, passed, not built
+
+**Asked.** The list and the table now show a club two numbers (Bodø/Glimt 1879 and 1964), and the owner asked whether one scale is not possible. Tested: the filters of `europe_rating`, a club's whole lead at home counted (BETA 1, not 0.8) and its own rating in Europe with it, in
+place of the site's Elo. Nothing fitted: 257 points a unit, and the site's home advantage, draws, surface, stakes, goals model and blend as they are. Code, and the rule written before the scores: `experiments/improvements/one_number.py`. The form is `joint`, one filter over both divisions.
+
+| log loss against v10.1 | matches | the published odds | the rating's own odds |
+|---|---|---|---|
+| **both divisions, seasons with xG (the rule's)** | 2,160 | **+0.00001 (t 0.0)** | -0.00466 (t -1.8) |
+| Eliteserien 2021-2026 | 1,440 | -0.00031 (t -0.4) | -0.00677 (t -2.1) |
+| Eliteserien 2024-2026, after the seasons the filters' constants were chosen on | 720 | -0.00101 (t -1.0) | -0.00971 (t -2.0) |
+| OBOS-ligaen 2024-2026 | 720 | +0.00066 (t +0.7) | -0.00045 (t -0.1) |
+| OBOS-ligaen 2021-2023, goals alone (shown, not counted) | 720 | +0.00183 (t +1.6) | +0.00388 (t +0.8) |
+| abroad, league matches 2024/25 on, by the gap alone | 14,691 | | -0.00547 (t -3.9), 23 of 27 leagues |
+
+- **It passes:** the published odds are the same, and the rating itself is better, in Eliteserien and abroad. The blend hides it: the goals model is the other half and knows most of the same. OBOS-ligaen leans the other way in the odds, and nothing there is sure.
+- **The other form** (Eliteserien by its own filter) is the same within 0.0001 in the odds and a little worse by itself; without the clubs' own rating in Europe +0.00015 in the odds.
+- **The scale holds:** 100 points are worth 102 +-7 in Eliteserien, 121 +-13 in OBOS-ligaen, 102 +-2 abroad (the site's Elo there 86 +-1).
+- **In Europe** the whole lead costs: +0.00147 (t +2.6), or +0.00107 (t +1.6) with the levels three times as fast. The odds in Europe have their own model and can go on counting 80 %, so this is the number shown and no odds.
+- **The numbers it would give** (site / list now / one number): Bodø/Glimt 1964 / 1879 / 1919 (no. 32), Viking 1893 / 1797 / 1827, Rosenborg 1755 / 1727 / 1746, Molde 1678 / 1698 / 1711, Brann 1659 / 1685 / 1693, Tromsø 1714 / 1679 / 1691, Lillestrøm 1643 / 1601 / 1597; OBOS-ligaen's clubs 20 to 90 over the site's.
+- **Not in the test:** play-offs (the Elo reads them, the filters do not), and a relegated club's squad value (the Elo has it). **What it takes:** the rating history since 2015, the what-if page's copy of the Elo in the browser (`season-sim.js`), the model page, and v10.1's winter and share for the Elo half, which would go; the goals model keeps them.
+
 ## Europe's list, one rule for all (2027-01-02) - shipped in v10.1
 
 **Asked.** The list of Europe's clubs had the foreign clubs by the filters of `europe_rating` and the Norwegian ones by the site's rating. v10.1 raised the site's alone, and Bodø/Glimt stood 77 points over what the filters say. The owner: make the lists fair. Code, and the rules written
