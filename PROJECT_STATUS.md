@@ -6427,6 +6427,24 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## Do rating changes that are not zero-sum move the ratings over the years? (2027-01-02) - measured, nothing changed
+
+**Asked.** The owner, on v10.1, where a match moves its two clubs by different amounts (this season in Europe: 8.5 points a club on average, the two 3.5 apart; over 752 matches the changes add up to +124). Code: `experiments/improvements/rating_drift.py`,
+the live filters on made-up worlds where no club ever gets better or worse, and on the results since 2015.
+
+| made-up worlds, 60 seasons | mean rating against the truth, year 5 to 60 | spread, ratings / true, year 60 | error of one club, year 10 / 60 |
+|---|---|---|---|
+| Norway, first division (40 worlds) | +12 points, +0.29 a year (t +10) | 94 / 93 | 17 / 20 |
+| Norway, second division | +14, +0.30 a year (t +9) | 70 / 65 | 17 / 18 |
+| Europe, twenty leagues (10 worlds; no promotion) | 0.0 | 164 / 160 | 34 / 33 |
+
+- **No runaway.** What one club gains beyond what the other loses is taken from the rest: the countries' levels add up to the same whatever happens (on the real results a mean of -33 to -34 points in every year 2015-2026). The winter pulls the form at home, and the
+  clubs' own ratings in Europe, towards the mean. Norway's 0.3 points a year comes from the clubs that go up and down.
+- **But the numbers have risen.** The 28 leagues with results in every year went from a mean of 1569 to 1661, Eliteserien from 1545 to 1669, its league's level +43 to +137. The other 26 countries went from -131 to -197: the gap opened, the total stood still.
+- **The results ask for it.** The 28 leagues' clubs beat the others by more than expected in every period: +0.19 +-0.06 goals a match 2015-2018, +0.16 +-0.06 2019-2022, +0.18 +-0.05 2023-2026. So the levels began too close together and move too
+  slowly; some 30 points of gap are still missing, and the strong leagues' ratings will go on up for that reason alone. Norway against all: +0.12 +-0.14, nothing sure.
+- **What it means.** Clubs on the same day compare well. A rating of 2015 against one of 2026 does not quite: part of the rise is the scale finding its place. Not tested: faster levels (`Q_LEVEL`) or a wider start (`LEVEL_COEFFICIENT`).
+
 ## Should goals count more in a European match's rating change? (2027-01-02) - tested, nothing changed
 
 **Asked.** The owner, on Viking - Bayern München 3-3 (xG 0.6-3.5), which moved Viking by 0.0 and Bayern by +0.4: it looks wrong. Live, a match in Europe shows 34 % goals and 66 % xG (`europe_rating.E_XG`). Code, and the rule written
