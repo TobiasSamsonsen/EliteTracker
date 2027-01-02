@@ -6427,6 +6427,28 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## Should goals count more in a European match's rating change? (2027-01-02) - tested, nothing changed
+
+**Asked.** The owner, on Viking - Bayern München 3-3 (xG 0.6-3.5), which moved Viking by 0.0 and Bayern by +0.4: it looks wrong. Live, a match in Europe shows 34 % goals and 66 % xG (`europe_rating.E_XG`). Code, and the rule written
+before the scores: `experiments/improvements/europe_goal_share.py`. Seven shares, each at five sizes of the noise, through the live run over every club in Europe; log loss of the next matches in the league phases and knockouts, the seasons
+with xG. Chosen on 2021/22-2023/24 (1,218 matches), judged on 2024/25-2026/27 (1,386). Against live, at the live noise:
+
+| goals' share | chosen on | judged on | qualifying, 2021 on (2,489) | Viking, Bayern after the 3-3 |
+|---|---|---|---|---|
+| 20 % | -0.00007 (t -0.2) | +0.00085 (t +1.8) | +0.00003 | -3.4, +2.9 |
+| **34 %, live** | 0 | 0 | 0 | 0.0, +0.4 |
+| 45 % | +0.00019 (t +0.7) | -0.00044 (t -1.3) | 0.00000 | +2.6, -1.4 |
+| 55 % | +0.00047 (t +0.9) | -0.00068 (t -1.0) | +0.00004 | +5.0, -3.2 |
+| 65 % | +0.00085 (t +1.1) | -0.00076 (t -0.8) | +0.00011 | +7.3, -4.9 |
+| 80 % | +0.00156 (t +1.3) | -0.00058 (t -0.4) | +0.00022 | +10.8, -7.4 |
+| 100 % | +0.00252 (t +1.6) | -0.00003 (t 0.0) | +0.00047 | +15.4, -10.8 |
+
+- **No, by the rule.** The choosing seasons pick fewer goals, not more (20 % with half the noise: -0.00114, t -1.1), and that fails on the judging seasons (+0.00091, t +0.9). The two halves pull in opposite directions, so 34 % stands.
+- **But it is flat.** From 34 to 55 % nothing can be told apart: over all 2,604 matches 45 % and 55 % are each about 0.0001 better. More goals is not shown to help, nor to hurt, up to about 55 %.
+- **Norway,** 2021 on: the published odds within 0.00001 for every share at the live noise, in both divisions; the rating's own odds in Eliteserien +0.00003 (t +0.3) at 45 %, +0.00007 (t +0.4) at 55 %, +0.00028 (t +0.6) on goals alone.
+- **Checks.** The live constants give the committed standings exactly; matches before 2021 are the same for every share.
+- **Seen on the way:** the change shown beside a match is the club's over the whole day, its league's level in it, so other matches that day are in it too.
+
 ## One number everywhere: the European list's method as the site's rating (2027-01-02) - shipped in v10.1
 
 **Asked.** The list and the table now show a club two numbers (Bodø/Glimt 1879 and 1964), and the owner asked whether one scale is not possible. Tested: the filters of `europe_rating`, a club's whole lead at home counted (BETA 1, not 0.8) and its own rating in Europe with it, in
