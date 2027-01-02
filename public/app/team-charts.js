@@ -65,7 +65,7 @@ function teamPerformanceRows(data, teamId, { asof = null } = {}) {
   };
   const rows = [];
   for (const m of data?.matches || []) {
-    const [date, season, league, homeId, awayId, hg, ag, change, expected] = m;
+    const [date, season, league, homeId, awayId, hg, ag, change, expected, awayChange = -change] = m;
     if (asof && date > asof) continue;
     const isHome = String(homeId) === id;
     if (!isHome && String(awayId) !== id) continue;
@@ -74,7 +74,7 @@ function teamPerformanceRows(data, teamId, { asof = null } = {}) {
       date, season, league: data.leagues?.[league] || 'eliteserien', isHome,
       opponent: name(isHome ? awayId : homeId),
       gf: isHome ? hg : ag, ga: isHome ? ag : hg,
-      change: sign * change, expected: sign * expected, perf: sign * (change - expected),
+      change: isHome ? change : awayChange, expected: isHome ? expected : awayChange + change - expected, perf: sign * (change - expected),
     });
   }
   let sum = 0;

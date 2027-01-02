@@ -72,7 +72,7 @@ def reports(root: Path, season: int, asof: str | None) -> dict[str, Any]:
     share: dict[str, Any] = {}
     return {
         slug: build_report(
-            slug, season, root=root, careers=careers(root),
+            slug, season, root=root,
             simulation=simulation, history=history, asof=asof, share=share,
         )
         for slug in LEAGUE_SPECS

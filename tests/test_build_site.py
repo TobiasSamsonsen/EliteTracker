@@ -169,7 +169,7 @@ def test_history_snapshot_specs_deduplicates_across_views():
 
 def test_build_report_with_history_cache_matches_uncached_byte_for_byte():
     import json
-    from elitetracker.pipeline import NORMALIZED_DIR, build_all_careers, build_history_snapshot, build_report, load_matches
+    from elitetracker.pipeline import NORMALIZED_DIR, build_history_snapshot, build_report, load_matches
     from elitetracker.simulation.history import HistoryConfig, as_of_date, round_snapshot_dates
     from elitetracker.simulation.season import SimulationConfig
 
@@ -178,22 +178,21 @@ def test_build_report_with_history_cache_matches_uncached_byte_for_byte():
     asof = "2016-07-10"
     sim_cfg = SimulationConfig(simulations=200)
     hist_cfg = HistoryConfig(simulations=200, by_round=True)
-    careers = build_all_careers(NORMALIZED_DIR)
 
     rewound = as_of_date(load_matches(NORMALIZED_DIR / f"{slug}_{season}_matches.json"), asof)
     cache = {
         (on, hist_cfg.simulations, hist_cfg.seed): build_history_snapshot(
-            slug, season, on, root=NORMALIZED_DIR, careers=careers, config=hist_cfg,
+            slug, season, on, root=NORMALIZED_DIR, config=hist_cfg,
         )
         for on in round_snapshot_dates(rewound)
     }
 
     uncached = build_report(
-        slug, season, root=NORMALIZED_DIR, careers=careers,
+        slug, season, root=NORMALIZED_DIR,
         simulation=sim_cfg, history=hist_cfg, asof=asof, history_cache=None,
     )
     cached = build_report(
-        slug, season, root=NORMALIZED_DIR, careers=careers,
+        slug, season, root=NORMALIZED_DIR,
         simulation=sim_cfg, history=hist_cfg, asof=asof, history_cache=cache,
     )
     assert json.dumps(cached) == json.dumps(uncached)
@@ -204,10 +203,10 @@ def test_exciting_matches_stamp_changes_when_match_extras_changes(tmp_path):
 
     root = tmp_path / "normalized"
     root.mkdir()
-    s0 = exciting_matches_stamp(root, season_regression=0.88)
+    s0 = exciting_matches_stamp(root)
     extras = tmp_path / "match_extras.json"
     extras.write_text('{"matches": {"1": {"momentum": [[0, 10]]}}}', encoding="utf-8")
-    s1 = exciting_matches_stamp(root, season_regression=0.88)
+    s1 = exciting_matches_stamp(root)
     extras.write_text('{"matches": {"1": {"momentum": [[0, 20]]}}}', encoding="utf-8")
-    s2 = exciting_matches_stamp(root, season_regression=0.88)
+    s2 = exciting_matches_stamp(root)
     assert s0 != s1 != s2

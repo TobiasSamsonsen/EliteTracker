@@ -32,8 +32,8 @@ import json
 import os
 import time
 from collections import defaultdict
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from random import uniform
@@ -45,7 +45,7 @@ from elitetracker.normalize.surfaces import is_grass
 from elitetracker.simulation import europe as sim
 from elitetracker.sources import fotmob, pitchapi
 from elitetracker.sources.europe import matches_of
-from elitetracker.sources.europe_details import GIVE_UP, load_details
+from elitetracker.sources.europe_details import GIVE_UP, load_details, match_key
 from elitetracker.sources.fotmob import FetchError
 
 HISTORY_PATH, RESULTS_PATH, RATINGS_PATH = Path("data/europe_history.json"), Path("data/europe_results.json"), Path("data/europe_ratings.json")
@@ -436,6 +436,8 @@ class World:
     second: dict[str, list[rating.Result]]      # a country's second division, by itself
     found: rating.Europe
     ours: dict[str, str | None]         # `club_of`
+    coefficients: dict[str, float]
+    home: dict[str, rating.Form]        # the forms as the ratings have them: the Norwegian clubs' from both divisions (`career.home_forms`)
 
 
 def club_of(held: dict[str, Any], data: dict[str, Any], names: dict[str, str]) -> dict[str, str | None]:
@@ -466,8 +468,8 @@ def fixtures(data_dir: Path, results: list[rating.Result], ours: dict[str, str |
 
 
 def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any],
-          obos: list[tuple[int, list[Match]]] | None = None) -> World | None:
-    """`slices`: Eliteserien's seasons. ``obos``: OBOS-ligaen's, Norway's second division as the ten abroad are theirs."""
+          home: dict[str, rating.Form] | None = None) -> World | None:
+    """`slices`: Eliteserien's seasons. ``home``: the Norwegian clubs' form in both divisions, for the ratings."""
     history, live = _read(data_dir / HISTORY_PATH.name), _read(data_dir / RESULTS_PATH.name)
     if not history or not live:
         return None
@@ -476,23 +478,55 @@ def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, A
     for r in sorted([*results_of(history), *results_of(live), *norwegian(slices, xg, touches)], key=lambda r: (r.day, r.home)):
         below = r.country and r.country.endswith(SECOND)
         (second[r.country.removesuffix(SECOND)] if below else results).append(r)
-    if obos:
-        second["NOR"] = sorted(norwegian(obos, xg, touches), key=lambda r: (r.day, r.home))
     country = {c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)}
-    names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in [*(obos or []), *slices] for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
+    names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in slices for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
     forms = rating.league_forms(results)
     ours = club_of(_read(data_dir / "europe.json"), live, names)
     results = sorted([*results, *fixtures(data_dir, results, ours)], key=lambda r: (r.day, r.home))
-    return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien", "NOR" + SECOND: "OBOS-ligaen"},
-                 forms, dict(second), rating.europe(results, country, forms, history["coefficients"]), ours)
+    return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"},
+                 forms, dict(second), rating.europe(results, country, forms, history["coefficients"]), ours, history["coefficients"], forms | (home or {}))
+
+
+def _pages(data_dir: Path, ours: dict[str, str | None]) -> Iterator[tuple[str, str, str, str, Any]]:
+    """The season's matches that have a page: (competition, home, away, kick-off, the match's id where it is from), the clubs by their ids here."""
+    for comp, rows in _read(data_dir / "europe.json").get("all", {}).items():
+        yield from ((comp, ours.get(home), ours.get(away), utc, rest[0]) for utc, home, away, _, _, *rest in rows if rest)
+    for comp, rows in _read(data_dir / "europe_qualifying.json").get("matches", {}).items():
+        yield from ((f"{comp}q", str(home), str(away), utc, f"fotmob/{match}") for utc, home, away, _, _, match, *_ in rows)
 
 
 def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
-    """Work every club's strength out again and add the Norwegian clubs' new European matches; how many were added."""
+    """Work every club's strength out again and add the Norwegian clubs' new European matches; how many were added.
+
+    The strengths count a club's whole lead at home, as the ratings do. ``standing`` is what the Norwegian clubs were in Europe after each day
+    one of them played, and what the day moved those that did; ``rated`` each match of the season with a page (`match_key`): the home side's rating after it and its change, the away side's."""
     results, country, names, leagues, forms, found = (getattr(known, f) for f in ("results", "country", "names", "leagues", "forms", "found"))
     path = data_dir / RATINGS_PATH.name
     before = _read(path)
-    strength = rating.strengths(results, country, forms, found)
+    standing: dict[str, list[dict[str, float]]] = {}
+    moves: dict[tuple[str, str, str], list[float]] = {}
+
+    def on_day(day: str, played: list[rating.Result], was: rating.Standing, now_: rating.Standing) -> None:
+        for r in played:
+            moves[r.day, r.home, r.away] = [v for club in (r.home, r.away) for v in (now_(club), now_(club) - was(club))]
+        if ours := sorted({club for r in played for club in (r.home, r.away) if country.get(club) == "NOR"}):
+            level = now_("", "NOR")
+            start = (lambda club: level) if not standing else was      # the first day places the league: that is no club's doing
+            own = {club: now_(club) for club, nat in country.items() if nat == "NOR"}
+            standing[day] = [{"": round(level, DECIMALS), **{club: round(v, DECIMALS) for club, v in sorted(own.items()) if abs(v - level) > 1e-9}},
+                             {club: round(now_(club) - start(club), DECIMALS) for club in ours}]
+
+    whole = rating.europe(results, country, known.home, known.coefficients, 1.0, {"NOR"}, on_day)
+    strength = rating.strengths(results, country, known.home, whole, 1.0)
+    met = defaultdict(list)
+    for m in whole.meetings:
+        met[m.result.comp, m.result.home, m.result.away].append(m)
+    rated = {}
+    for comp, home, away, utc, match in _pages(data_dir, known.ours):
+        m = next((m for m in met[comp, home, away] if same_match(m.result, utc[:10])), None)
+        if m and (row := moves.get((m.result.day, home, away))):
+            rated[match_key(match)] = [round(v, 1) for side, i in ((m.home, 0), (m.away, 2))
+                                       for v in (rating.points(side.form + row[i]), rating.POINTS_PER_STRENGTH * row[i + 1])]
 
     rows = {(r[0], r[1]): r for r in before.get("matches", [])}
     fresh, own = 0, own_xg(data_dir)
@@ -511,15 +545,16 @@ def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
     last = max(r.day for r in results if r.home_goals is not None)
     data = {"asof": last, "countries": {n: leagues.get(n) for n in sorted({country[c] for c in strength})},
             "clubs": {c: [names.get(c, c), country[c], round(s, DECIMALS)] for c, s in sorted(strength.items(), key=lambda t: -t[1])},
-            "matches": [rows[k] for k in sorted(rows)]}
-    if below := {c: v for c, v in rating.second_strengths(results, known.second, forms, found).items() if c not in strength}:
+            "matches": [rows[k] for k in sorted(rows)], "standing": standing, "rated": rated}
+    if below := {c: v for c, v in rating.second_strengths(results, known.second, forms, whole, 1.0).items() if c not in strength}:
         data["second"] = {"countries": {n: leagues[n + SECOND] for n in sorted({n for n, _ in below.values()})},
                           "clubs": {c: [names.get(c, c), n, round(s, DECIMALS)] for c, (n, s) in sorted(below.items(), key=lambda t: -t[1][1])}}
     if data != before:
         short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
         lines = lambda part: f'"countries":{short(part["countries"])},\n"clubs":{{\n' + ",\n".join(f"{short(c)}:{short(v)}" for c, v in part["clubs"].items()) + "\n}"
         _write(path, "{\n" + f'"asof":{short(data["asof"])},\n{lines(data)},\n' + (f'"second":{{\n{lines(data["second"])}\n}},\n' if below else "") + '"matches":[\n'
-               + ",\n".join(short(r) for r in data["matches"]) + "\n]\n}\n")
+               + ",\n".join(short(r) for r in data["matches"]) + '\n],\n"standing":{\n' + ",\n".join(f"{short(d)}:{short(v)}" for d, v in standing.items())
+               + '\n},\n"rated":{\n' + ",\n".join(f"{short(k)}:{short(v)}" for k, v in rated.items()) + "\n}\n}\n")
     return fresh
 
 
@@ -602,5 +637,8 @@ def load_ratings(path: Path = RATINGS_PATH) -> dict[str, Any]:
 
 def events(path: Path = RATINGS_PATH) -> list[rating.EuropeanEvent]:
     """The Norwegian clubs' European matches, for `career.replay` and `AttackDefence`."""
-    return [rating.european_event(day, club, gap, (goals, against), (xg[0], xg[1]) if xg else None)
-            for day, club, _, _, _, gap, goals, against, *xg in _read(path).get("matches", [])]
+    held = _read(path)
+    standing = held.get("standing", {})
+    return [replace(rating.european_event(day, club, gap, (goals, against), (xg[0], xg[1]) if xg else None),
+                    **({"standing": standing[day][0], "moved": standing[day][1].get(club, 0.0)} if day in standing else {}))
+            for day, club, _, _, _, gap, goals, against, *xg in held.get("matches", [])]

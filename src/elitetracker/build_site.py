@@ -50,7 +50,7 @@ for _threads in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
 
 
 from elitetracker.bundles import write_reviews, write_summary, write_timelines
-from elitetracker.model.elo import MODEL_VERSION, EloConfig
+from elitetracker.model.elo import MODEL_VERSION
 from elitetracker.model.excitement import exciting_matches_payload
 from elitetracker.model.luck import luck_shots_payload
 from elitetracker.public_ids import publish
@@ -208,41 +208,39 @@ def view_stamp(
     root: Path,
     season: int,
     asof: str | None,
-    *,
-    season_regression: float,
 ) -> str:
     """A digest of everything that can affect the view for (season, asof).
     Its data's part (`pipeline.inputs_digest`) counts only the results played
     on or before `asof`, which is what makes a rewound view reusable."""
     return _digest([
-        MODEL_VERSION, str(season), str(asof), str(season_regression), *_source_hashes(),
+        MODEL_VERSION, str(season), str(asof), *_source_hashes(),
         repr(rewound_configs(asof)),  # simulation settings differ live vs rewound
         inputs_digest(root, season, asof),
     ])
 
 
-def careers_stamp(root: Path, *, season_regression: float) -> str:
+def careers_stamp(root: Path) -> str:
     """Digest for careers.json, which spans every season and every input."""
-    return _digest([MODEL_VERSION, str(season_regression), *_source_hashes(), inputs_digest(root), data_digest(root)])
+    return _digest([MODEL_VERSION, *_source_hashes(), inputs_digest(root), data_digest(root)])
 
 
-def referees_stamp(root: Path, *, season_regression: float) -> str:
+def referees_stamp(root: Path) -> str:
     """Digest for referees.json, combining careers inputs and data/referees.json."""
     ref_path = Path(root).parent / REFEREES_PATH.name
     ref_hash = hashlib.sha256(ref_path.read_bytes()).hexdigest() if ref_path.exists() else ""
     up_path = Path(root).parent / "referees_upcoming.json"
     up_hash = hashlib.sha256(up_path.read_bytes()).hexdigest() if up_path.exists() else ""
-    return _digest([careers_stamp(root, season_regression=season_regression), ref_hash, up_hash])
+    return _digest([careers_stamp(root), ref_hash, up_hash])
 
 
-def luck_shots_stamp(root: Path, *, season_regression: float) -> str:
+def luck_shots_stamp(root: Path) -> str:
     """Digest for luck-shots.json, combining careers inputs and data/shots.json."""
     shots_path = Path(root).parent / SHOTS_PATH.name
     shots_hash = hashlib.sha256(shots_path.read_bytes()).hexdigest() if shots_path.exists() else ""
-    return _digest([careers_stamp(root, season_regression=season_regression), shots_hash])
+    return _digest([careers_stamp(root), shots_hash])
 
 
-def exciting_matches_stamp(root: Path, *, season_regression: float, reports_dir: Path | None = None) -> str:
+def exciting_matches_stamp(root: Path, *, reports_dir: Path | None = None) -> str:
     """Digest for exciting-matches.json, combining careers, referees, shots, PitchAPI extras,
     the goal order and cards of the matches without shots (match_events.json), the crowds, and the
     rewound reports in `reports_dir`, whose stakes it reads (a new past-seasons archive changes them)."""
@@ -253,8 +251,8 @@ def exciting_matches_stamp(root: Path, *, season_regression: float, reports_dir:
                            CROWDS_PATH, CAPACITY_PATH)]
 
     return _digest([
-        referees_stamp(root, season_regression=season_regression),
-        luck_shots_stamp(root, season_regression=season_regression),
+        referees_stamp(root),
+        luck_shots_stamp(root),
         *hashes,
         _files_digest(sorted(reports_dir.glob("report-*-*.json"))) if reports_dir else "",
         f"format-{EXCITING_FORMAT}",
@@ -291,22 +289,16 @@ def _write_manifest(out_dir: Path, stamps: dict[str, str]) -> None:
 # Per-process state, set once by the pool initializer.
 _ROOT = Path()
 _OUT = Path()
-_ELO = EloConfig()
-_CAREERS: dict[str, Any] = {}
 _HISTORY: dict[tuple[int, str], dict[tuple[str, int, int], Any]] = {}
 
 
 def _init_worker(
     root: str,
     out_dir: str,
-    season_regression: float,
-    careers: dict[str, Any],
     history: dict[tuple[int, str], dict[tuple[str, int, int], Any]] | None = None,
 ) -> None:
-    global _ROOT, _OUT, _ELO, _CAREERS, _HISTORY
+    global _ROOT, _OUT, _HISTORY
     _ROOT, _OUT = Path(root), Path(out_dir)
-    _ELO = EloConfig(season_regression=season_regression)
-    _CAREERS = careers
     _HISTORY = history or {}
 
 
@@ -346,8 +338,6 @@ def _build_snapshot(spec: tuple[int, str, str, int, int]) -> tuple[int, str, str
         season,
         on,
         root=_ROOT,
-        careers=_CAREERS,
-        elo_config=_ELO,
         config=HistoryConfig(simulations=simulations, seed=seed),
     )
     return season, slug, on, simulations, seed, snap
@@ -362,7 +352,7 @@ def _build_view(spec: tuple[int, str | None, bool]) -> str:
     share: dict[str, Any] = {}
     report = {
         slug: build_report(
-            slug, season, root=_ROOT, careers=_CAREERS, elo_config=_ELO,
+            slug, season, root=_ROOT,
             simulation=simulation, history=history, asof=asof, share=share,
             history_cache=_HISTORY.get((season, slug)),
         )
@@ -407,7 +397,6 @@ def build_site(
     root: Path = NORMALIZED_DIR,
     out_dir: Path = Path("public/data"),
     jobs: int | None = None,
-    season_regression: float = EloConfig.season_regression,
     only_season: int | None = None,
 ) -> None:
     """Write every season's live and rewound reports as static JSON.
@@ -461,7 +450,7 @@ def build_site(
     stamps: dict[str, str] = dict(previous)
     for spec in candidates:
         season, asof, is_default = spec
-        stamp = view_stamp(root, season, asof, season_regression=season_regression)
+        stamp = view_stamp(root, season, asof)
         name = f"report-{season}-{asof}.json" if asof else f"report-{season}.json"
         names = [name, f"more/{name}"]
         if is_default:
@@ -479,8 +468,7 @@ def build_site(
     print(f"building {len(specs)} views across {len(seasons)} season(s) on {jobs} workers", flush=True)
     started = time.perf_counter()
 
-    elo = EloConfig(season_regression=season_regression)
-    careers = build_all_careers(root, elo_config=elo)
+    careers = build_all_careers(root)
 
     snapshot_specs = _history_snapshot_specs(root, specs)
     history_cache: dict[tuple[int, str], dict[tuple[str, int, int], Any]] = {}
@@ -489,7 +477,7 @@ def build_site(
         with Pool(
             processes=jobs,
             initializer=_init_worker,
-            initargs=(str(root), str(out_dir), season_regression, careers),
+            initargs=(str(root), str(out_dir)),
         ) as pool:
             for season, slug, on, simulations, seed, snap in pool.imap_unordered(_build_snapshot, snapshot_specs):
                 if snap is not None:
@@ -504,7 +492,7 @@ def build_site(
         with Pool(
             processes=jobs,
             initializer=_init_worker,
-            initargs=(str(root), str(out_dir), season_regression, careers, history_cache),
+            initargs=(str(root), str(out_dir), history_cache),
             maxtasksperchild=max_tasks,
         ) as pool:
             for done, name in enumerate(pool.imap_unordered(_build_view, specs), 1):
@@ -516,14 +504,14 @@ def build_site(
         stamps[name] = stamp
         return not reusable([name], stamp, previous, out_dir)
 
-    careers_digest = careers_stamp(root, season_regression=season_regression)
+    careers_digest = careers_stamp(root)
     if outdated("careers.json", careers_digest):
         write_payload(out_dir / "careers.json", careers_payload(careers, root=root), root)
     # The all-time meetings, which Compare, a match page and the search read: a file of
     # their own, fetched when one of them wants it, so they stay off the careers every page loads.
     if outdated("h2h.json", careers_digest):
         write_payload(out_dir / "h2h.json", h2h_payload(root), root)
-    if outdated("referees.json", referees_stamp(root, season_regression=season_regression)):
+    if outdated("referees.json", referees_stamp(root)):
         write_payload(out_dir / "referees.json", referees_payload(root), root)
 
     competitions = [page for comp in COMPS if (page := competition_payload(comp, root.parent))]
@@ -542,9 +530,9 @@ def build_site(
     # The slow ones side by side, the longest first; meanwhile this process writes the
     # small files none of them reads. (The route pages read referees.json and Europe's files, above.)
     tasks = [name for name, stamp in (
-        ("exciting-matches.json", exciting_matches_stamp(root, season_regression=season_regression, reports_dir=out_dir)),
+        ("exciting-matches.json", exciting_matches_stamp(root, reports_dir=out_dir)),
         ("performance.json", careers_digest),
-        ("luck-shots.json", luck_shots_stamp(root, season_regression=season_regression)),
+        ("luck-shots.json", luck_shots_stamp(root)),
     ) if outdated(name, stamp)]
     tasks[1:1] = ["pages"]
     tasks.append("calibration.json")
@@ -606,8 +594,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=NORMALIZED_DIR)
     parser.add_argument("--out", type=Path, default=Path("public/data"))
     parser.add_argument("--jobs", type=int, help="worker processes (default: min(8, CPU count))")
-    parser.add_argument("--regression", type=float, default=EloConfig.season_regression,
-                        help="cross-season mean reversion, OBOS-ligaen and the years before xG (1.0 = none)")
     parser.add_argument("--only-season", type=int, default=None,
                         help="rebuild just this season (default: all seasons)")
     args = parser.parse_args(argv)
@@ -616,7 +602,6 @@ def main(argv: list[str] | None = None) -> int:
         args.root,
         args.out,
         jobs=args.jobs,
-        season_regression=args.regression,
         only_season=args.only_season,
     )
     return 0

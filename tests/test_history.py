@@ -1,5 +1,6 @@
 import pytest
 
+from elitetracker.model.career import Ratings
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.normalize.matches import Match
 from elitetracker.simulation.history import (
@@ -42,6 +43,16 @@ SEEDS = {
     "A": TeamRating("A", "A", 1500),
     "B": TeamRating("B", "B", 1500),
 }
+
+
+def start(seeds, second=()):
+    """The ratings as the season begins, `seeds` by club; those of `second` play in OBOS-ligaen."""
+    ratings = Ratings()
+    ratings.begin({club: int(club in second) for club in seeds}, {club: seed.rating for club, seed in seeds.items()})
+    return ratings
+
+
+START = start(SEEDS)
 
 
 class TestAsOfDate:
@@ -162,32 +173,32 @@ class TestRoundSnapshotDates:
 class TestBuildHistory:
     def test_one_snapshot_per_sampled_date(self):
         games = two_team_season()
-        history = build_history(games, games, SEEDS, config=FAST)
+        history = build_history(games, games, START, config=FAST)
         assert [s.date for s in history] == ["2026-02-28", "2026-03-01", "2026-03-02"]
 
     def test_each_snapshot_is_a_probability_distribution(self):
         games = two_team_season()
-        for snapshot in build_history(games, games, SEEDS, config=FAST):
+        for snapshot in build_history(games, games, START, config=FAST):
             for probabilities in snapshot.positions.values():
                 assert sum(probabilities) == pytest.approx(1.0)
 
     def test_preseason_snapshot_has_nothing_played(self):
-        history = build_history(two_team_season(), two_team_season(), SEEDS, config=FAST)
+        history = build_history(two_team_season(), two_team_season(), START, config=FAST)
         assert history[0].matches_played == 0
         assert history[0].latest_round is None
 
     def test_matches_played_grows_with_the_season(self):
         games = two_team_season()
-        counts = [s.matches_played for s in build_history(games, games, SEEDS, config=FAST)]
+        counts = [s.matches_played for s in build_history(games, games, START, config=FAST)]
         assert counts == [0, 1, 2]
 
     def test_preseason_ratings_are_the_seeds(self):
-        history = build_history(two_team_season(), two_team_season(), SEEDS, config=FAST)
+        history = build_history(two_team_season(), two_team_season(), START, config=FAST)
         assert history[0].ratings == pytest.approx({"A": 1500, "B": 1500})
 
     def test_a_winning_team_climbs_across_snapshots(self):
         games = two_team_season(played=4, total=4)
-        ratings = [s.ratings["A"] for s in build_history(games, games, SEEDS, config=FAST)]
+        ratings = [s.ratings["A"] for s in build_history(games, games, START, config=FAST)]
         assert ratings == sorted(ratings)
         assert ratings[-1] > ratings[0]
 
@@ -196,7 +207,7 @@ class TestBuildHistory:
             match(1, "A", "B", "2026-03-01", round_number=5, score=(1, 0)),
             match(2, "A", "B", "2026-03-02", round_number=2, score=(0, 1)),
         ]
-        history = build_history(games, games, SEEDS, config=FAST)
+        history = build_history(games, games, START, config=FAST)
         # Round 2 was played last, but round 5 is still the furthest reached.
         assert [s.latest_round for s in history] == [None, 5, 5]
 
@@ -205,11 +216,11 @@ class TestBuildHistory:
         from elitetracker.simulation.season import SimulationConfig, simulate_season
 
         games = two_team_season()
-        history = build_history(games, games, SEEDS, config=FAST)
+        history = build_history(games, games, START, config=FAST)
 
         from elitetracker.model.attack_defence import AttackDefence
 
-        ratings = build_rating_table(SEEDS, games)
+        ratings = build_rating_table(START, games)
         direct = simulate_season(
             games, ratings, ad=AttackDefence().replay(games),
             config=SimulationConfig(simulations=FAST.simulations, seed=FAST.seed),
@@ -223,18 +234,18 @@ class TestBuildHistory:
         other = [
             match(f"o{day}", "C", "D", f"2026-03-{day:02d}", score=(3, 0)) for day in range(1, 3)
         ]
-        history = build_history(league, league + other, SEEDS, config=FAST)
+        history = build_history(league, league + other, start({**SEEDS, "C": TeamRating("C", "C", 1350), "D": TeamRating("D", "D", 1350)}, "CD"), config=FAST)
         assert set(history[-1].positions) == {"A", "B"}
 
     def test_is_reproducible(self):
         games = two_team_season()
-        first = build_history(games, games, SEEDS, config=FAST)
-        second = build_history(games, games, SEEDS, config=FAST)
+        first = build_history(games, games, START, config=FAST)
+        second = build_history(games, games, START, config=FAST)
         assert [s.positions for s in first] == [s.positions for s in second]
 
     def test_no_played_matches_gives_no_history(self):
         games = two_team_season(played=0)
-        assert build_history(games, games, SEEDS, config=FAST) == []
+        assert build_history(games, games, START, config=FAST) == []
 
     def test_cache_reuses_overlapping_snapshots_and_matches_uncached(self, monkeypatch):
         import elitetracker.simulation.history as history_mod
@@ -252,16 +263,16 @@ class TestBuildHistory:
         monkeypatch.setattr(history_mod, "simulate_season", spy_simulate)
 
         cache = {}
-        first = build_history(earlier, earlier, SEEDS, config=FAST, cache=cache)
+        first = build_history(earlier, earlier, START, config=FAST, cache=cache)
         assert len(calls) == 3  # preseason, Mar 1, Mar 2
         assert len(cache) == 3
 
         calls.clear()
-        second = build_history(games, games, SEEDS, config=FAST, cache=cache)
+        second = build_history(games, games, START, config=FAST, cache=cache)
         # Only Mar 3 and Mar 4 should be simulated; the first 3 come from cache.
         assert calls == [3, 4]
         assert second[:3] == first
-        assert second == build_history(games, games, SEEDS, config=FAST)
+        assert second == build_history(games, games, START, config=FAST)
 
     def test_cache_does_not_collide_across_simulations_or_seed(self):
         games = two_team_season(played=2, total=4)
@@ -270,11 +281,11 @@ class TestBuildHistory:
         cfg_b = HistoryConfig(simulations=80, seed=1)
         cfg_c = HistoryConfig(simulations=60, seed=2)
 
-        res_a = build_history(games, games, SEEDS, config=cfg_a, cache=cache)
-        res_b = build_history(games, games, SEEDS, config=cfg_b, cache=cache)
-        res_c = build_history(games, games, SEEDS, config=cfg_c, cache=cache)
+        res_a = build_history(games, games, START, config=cfg_a, cache=cache)
+        res_b = build_history(games, games, START, config=cfg_b, cache=cache)
+        res_c = build_history(games, games, START, config=cfg_c, cache=cache)
 
         assert len(cache) == 9  # 3 dates x 3 distinct (simulations, seed) configs
-        assert res_a == build_history(games, games, SEEDS, config=cfg_a)
-        assert res_b == build_history(games, games, SEEDS, config=cfg_b)
-        assert res_c == build_history(games, games, SEEDS, config=cfg_c)
+        assert res_a == build_history(games, games, START, config=cfg_a)
+        assert res_b == build_history(games, games, START, config=cfg_b)
+        assert res_c == build_history(games, games, START, config=cfg_c)

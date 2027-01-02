@@ -270,9 +270,9 @@ function pageNav(label, onPrev, onNext, [prevText, nextText] = [t('played.prev')
 /* ---------- played results ------------------------------------------ */
 
 /* Build a map of rating changes per team per match date from careers data.
-   career.points is an array of [date, rating] after each match.
+   career.points is an array of [date, rating, change] after each match, and [date, rating] the day before a season.
    Returns a Map keyed "teamId|date" -> { change, rating } where rating is
-   the rating after the match and change is the delta from the previous match.
+   the rating after the match and change is what the match gave it: between matches the others' results move it a little too.
    Built once per careers payload: the table asks for it on every row. */
 const ratingChangesCache = new WeakMap();
 
@@ -284,16 +284,12 @@ function buildRatingChanges(careers) {
 
   for (const career of careers.teams) {
     const points = career.points;
-    if (!points || points.length < 2) continue;
+    if (!points) continue;
 
-    for (let i = 1; i < points.length; i++) {
-      const [date, ratingAfter] = points[i];
-      const [, ratingBefore] = points[i - 1];
-      changes.set(`${career.team_id}|${date}`, {
-        change: Math.round(ratingAfter - ratingBefore),
-        rating: Math.round(ratingAfter),
-      });
-    }
+    points.forEach(([date, rating, moved], i) => {
+      const change = moved ?? (i ? rating - points[i - 1][1] : null);
+      if (change !== null) changes.set(`${career.team_id}|${date}`, { change: Math.round(change), rating: Math.round(rating) });
+    });
   }
   return changes;
 }

@@ -2,6 +2,7 @@ import pytest
 import random
 
 from elitetracker.model.elo import EloConfig, expected_score
+from elitetracker.model.career import Ratings
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.model.probabilities import match_probabilities
 from elitetracker.model.ratings import build_rating_table
@@ -11,6 +12,13 @@ from elitetracker.normalize.matches import Match
 from elitetracker.simulation.season import SimulationConfig, simulate_season
 
 NEUTRAL = EloConfig(home_advantage=0)
+
+
+def start(seeds, second=()):
+    """The ratings as the season begins, `seeds` by club; those of `second` play in OBOS-ligaen."""
+    ratings = Ratings()
+    ratings.begin({club: int(club in second) for club in seeds}, {club: seed.rating for club, seed in seeds.items()})
+    return ratings
 
 
 def match(match_id, home, away, day=1, score=None, hour=18):
@@ -88,40 +96,35 @@ class TestMatchProbabilities:
 class TestRatingTable:
     def test_seeds_are_used_when_no_matches_are_played(self):
         seeds = {"A": TeamRating("A", "A", 1600), "B": TeamRating("B", "B", 1400)}
-        table = build_rating_table(seeds, [match(1, "A", "B")])
+        table = build_rating_table(start(seeds), [match(1, "A", "B")])
         assert table["A"] == pytest.approx(1600)
 
     def test_a_win_raises_the_winner_and_lowers_the_loser(self):
         seeds = {"A": TeamRating("A", "A", 1500), "B": TeamRating("B", "B", 1500)}
-        table = build_rating_table(seeds, [match(1, "A", "B", score=(2, 0))])
+        table = build_rating_table(start(seeds), [match(1, "A", "B", score=(2, 0))])
         assert table["A"] > 1500 > table["B"]
 
     def test_total_rating_is_conserved(self):
         seeds = {"A": TeamRating("A", "A", 1500), "B": TeamRating("B", "B", 1500)}
-        table = build_rating_table(seeds, [match(1, "A", "B", score=(2, 0)), match(2, "B", "A", day=2, score=(1, 1))])
+        table = build_rating_table(start(seeds), [match(1, "A", "B", score=(2, 0)), match(2, "B", "A", day=2, score=(1, 1))])
         assert sum(table.values()) == pytest.approx(3000)
-
-    def test_unseeded_team_starts_at_the_floor(self):
-        table = build_rating_table({}, [match(1, "New", "Other")])
-        assert table["New"] == pytest.approx(1330)
-        assert table["Other"] == pytest.approx(1330)
 
     def test_replay_is_chronological_not_input_order(self):
         seeds = {t: TeamRating(t, t, 1500) for t in "ABC"}
         games = [match(1, "A", "B", day=1, score=(1, 0)), match(2, "A", "C", day=2, score=(0, 1))]
-        forward = build_rating_table(seeds, games)
-        backward = build_rating_table(seeds, list(reversed(games)))
+        forward = build_rating_table(start(seeds), games)
+        backward = build_rating_table(start(seeds), list(reversed(games)))
         assert forward == pytest.approx(backward)
 
     def test_unplayed_matches_do_not_move_ratings(self):
         seeds = {"A": TeamRating("A", "A", 1500), "B": TeamRating("B", "B", 1500)}
-        table = build_rating_table(seeds, [match(1, "A", "B")])
+        table = build_rating_table(start(seeds), [match(1, "A", "B")])
         assert table == pytest.approx({"A": 1500, "B": 1500})
 
     def test_matches_without_team_ids_are_rejected(self):
         bad = Match("1", "2026-03-01", "18:00", "A", "B", None, None, played=False)
         with pytest.raises(ValueError, match="no team ids"):
-            build_rating_table({}, [bad])
+            build_rating_table(Ratings(), [bad])
 
 
 class TestLiveTable:

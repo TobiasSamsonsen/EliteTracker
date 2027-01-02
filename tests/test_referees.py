@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import asdict
 
+import pytest
+
 from elitetracker.normalize.matches import Match
 from elitetracker.pipeline import SEED_SEASON, normalize_referee_name, referees_payload, reload_inputs
 from elitetracker.research import backfill_referees
@@ -63,29 +65,23 @@ def test_referees_payload_shapes_matches_and_expected_points(tmp_path):
     assert 0.0 <= row[9] <= 3.0 and 0.0 <= row[10] <= 3.0
     assert row[11:17] == [2, 3, 0, 1, 10, 14]
     # The home side's rating change and the change the model expected; no xG here.
-    assert len(row) == 24
-    assert isinstance(row[17], float) and isinstance(row[18], float)
+    assert len(row) == 25
+    assert row[17] > 0 > row[24] and isinstance(row[18], float)
     assert row[19:21] == [None, None]
     # Penalties taken, and the cards' minutes as minute * 4 + side * 2 + red.
     assert row[21:23] == [1, 0]
     assert row[23] == [12 * 4, 80 * 4 + 2 + 1]
 
 
-def test_expected_rating_change_mirrors_the_update():
-    from elitetracker.model.elo import EloConfig, xg_score_part
-    from elitetracker.pipeline import _expected_rating_change, _fit_line
+def test_a_match_is_judged_by_the_margin_the_model_expected():
+    from elitetracker.pipeline import _fit_line, match_performance
 
-    config = EloConfig(k_factor=30.0, xg_alpha=0.3)
-    # Without xG: K x (P(win) + P(draw)/2 - Elo's expectation).
-    assert abs(_expected_rating_change(config, 0.55, 0.5, 0.3, None, (0.0, 1.0)) - 30.0 * (0.65 - 0.55)) < 1e-12
-    # With xG: the result at 1 - alpha, the xG part at the expected goals, through the calibration.
-    part = xg_score_part(1.6, 0.9, config)
-    got = _expected_rating_change(config, 0.55, 0.5, 0.3, (1.6, 0.9), (0.01, 0.9))
-    assert abs(got - 30.0 * (0.7 * 0.65 + 0.01 + 0.9 * part - 0.55)) < 1e-12
-    # Mirrored match, mirrored expectation: the expected change is zero-sum like the update.
-    away = _expected_rating_change(config, 0.45, 0.2, 0.3, (0.9, 1.6), (0.0, 1.0))
-    home = _expected_rating_change(config, 0.55, 0.5, 0.3, (1.6, 0.9), (0.0, 1.0))
-    assert abs(home + away) < 1e-12
+    scored = match_performance()
+    # What the model expected is right on average, and the away side did as much worse as the home side better.
+    assert abs(sum(one.performance for one in scored.values())) / len(scored) < 0.2
+    assert all(one.expected + one.performance == pytest.approx(one.change) for one in list(scored.values())[:50])
+    with_xg = [one for one in scored.values() if one.xg_form is not None]
+    assert len(with_xg) > 2000 and abs(sum(one.xg_form for one in with_xg)) / len(with_xg) < 1
     assert _fit_line([1.0] * 5, [2.0] * 5) == (0.0, 1.0)
     xs = [i / 10 for i in range(30)]
     a, b = _fit_line(xs, [0.2 + 0.5 * x for x in xs])

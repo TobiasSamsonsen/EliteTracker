@@ -1031,6 +1031,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
         seed_ratings,
         shot_table,
         stakes_table,
+        touches_table,
     )
 
     data_root = root or NORMALIZED_DIR
@@ -1050,6 +1051,7 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     playoffs = playoff_played(data_root)
     box_gaps = box_gap_table(data_root)
     europe = europe_events(data_root)
+    touches = touches_table(data_root)
     reds = red_table(data_root)
     refs = referee_table(data_root)
     raw_shots = raw_shot_table(data_root)
@@ -1077,12 +1079,11 @@ def exciting_matches_payload(root: Path | None = None, *, reports_dir: Path | No
     # Walk-forward Elo predictions & pre-match ratings across all seasons.
     elo_card = walk_forward(
         slices, seeds, EloConfig(), score_from_season=SEED_SEASON + 1,
-        name="elo", shots=shots, values=values, stakes=stakes, playoffs=playoffs, europe=europe,
+        name="elo", shots=shots, stakes=stakes, touches=touches, playoffs=playoffs, europe=europe,
     )
     pre_elo: dict[str, tuple[float, float]] = {}
     tops: dict[str, dict[str, float]] = {}  # match_id -> each league's top_mark on the eve
-    for season, season_slices, ratings, played_pairs in replay(slices, seeds, shots=shots, values=values, playoffs=playoffs,
-                                                                europe=europe):
+    for season, season_slices, ratings, played_pairs in replay(slices, seeds, shots=shots, touches=touches, playoffs=playoffs, europe=europe):
         if season <= SEED_SEASON:
             continue
         clubs = {sl.league: {t for m in sl.matches for t in team_ids(m)} for sl in season_slices}

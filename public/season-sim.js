@@ -66,59 +66,73 @@ function replaceResults(table, replacements) {
   return { points, gf, ga };
 }
 
-/* P(home win) + half of P(draw) for two independent Poisson sides, as
-   `elo.xg_implied_score`: one pass over 0..12 goals with the Poisson
-   recurrence, divided by the mass the cap keeps. */
-function xgImplied(homeXg, awayXg) {
-  let pHome = Math.exp(-homeXg);
-  let pAway = Math.exp(-awayXg);
-  let awayBelow = 0;
-  let home = 0;
-  let draw = 0;
-  let homeMass = 0;
-  for (let k = 0; k <= 12; k += 1) {
-    if (k) {
-      pHome *= homeXg / k;
-      pAway *= awayXg / k;
+/* Each club's rating after the season with some results changed: a port of `Divisions.play`
+   (`model/europe_rating.py`) run over `rerate.rating` (`pipeline._rating_state`). One filter holds
+   every club's distance from the first division's mean (`x`) and how sure it is of each and of how
+   they hang together (`P`). A day's matches are read one after the other, each against what the
+   clubs were before the day, which is the same as the day at once. `extra` are matches taken as
+   played after the others, in `matches`' row shape. */
+function rerateClubs(rating, changed, extra) {
+  const { goals: startGoals, edge: startEdge, xg: share, points } = rating;
+  const n = rating.x.length;
+  const x = Float64Array.from(rating.x);
+  const P = Array.from({ length: n }, (_, i) => Float64Array.from({ length: n }, (__, j) => (i >= j ? rating.P[i][j] : rating.P[j][i])));
+  const goals = startGoals.slice();
+  const edge = startEdge.slice();
+  const dayNumber = (day) => Date.parse(`${day}T00:00:00Z`) / 864e5;
+  let clock = rating.day;
+  const rows = rating.matches.concat(extra || []);
+  for (let from = 0, to; from < rows.length; from = to) {
+    const day = rows[from][4];
+    for (to = from; to < rows.length && rows[to][4] === day; to += 1);
+    const drift = (rating.drift * Math.max(0, dayNumber(day) - dayNumber(clock || day))) / 7;
+    for (let i = 1; i < n; i += 1) P[i][i] += drift;
+    clock = day;
+    const before = x.slice();
+    const learnt = [];
+    for (const [id, home, away, tier, , h, a, homeXg, awayXg] of rows.slice(from, to)) {
+      const [hg, ag] = (changed && id !== null && changed.get(id)) || [h, a];
+      const [i, j] = [home + 1, away + 1];
+      const gap = before[i] - before[j] + edge[tier];
+      const spread = goals[tier] * Math.cosh(gap / 2);
+      let margin = hg - ag;
+      let noise = rating.noise;
+      if (homeXg != null) {
+        margin = (1 - share) * margin + share * (homeXg - awayXg);
+        noise *= rating.noise_xg;
+      }
+      const surprise = Math.max(-rating.cap, Math.min(rating.cap, (margin - 2 * goals[tier] * Math.sinh(gap / 2)) / spread));
+      const column = P.map((row) => row[i] - row[j]);
+      const certainty = column[i] - column[j] + (noise * 2) / spread;
+      const left = (surprise + before[i] - before[j] - (x[i] - x[j])) / certainty;
+      for (let k = 0; k < n; k += 1) {
+        x[k] += column[k] * left;
+        const gain = column[k] / certainty;
+        for (let m = 0; m < n; m += 1) P[k][m] -= gain * column[m];
+      }
+      learnt.push([tier, hg, ag]);
     }
-    home += pHome * awayBelow;
-    draw += pHome * pAway;
-    awayBelow += pAway;
-    homeMass += pHome;
+    for (const [tier, hg, ag] of learnt) {
+      const was = goals[tier];
+      edge[tier] += rating.learn * ((hg - ag) / was - edge[tier]);
+      goals[tier] += rating.learn * ((hg + ag) / 2 - was);
+    }
   }
-  return (home + 0.5 * draw) / (homeMass * awayBelow);
+  return Object.fromEntries(rating.base.map((base, k) => [rating.clubs[k], base + points * x[k + 1]]));
 }
 
-/* Both ratings after one match: `elo.updated_pair`. */
-function eloPair(homeRating, awayRating, homeGoals, awayGoals, cfg, homeXg, awayXg) {
-  const advantage = cfg.home_advantage_beta === 0
-    ? cfg.home_advantage
-    : cfg.home_advantage * (1 + (cfg.home_advantage_beta * (homeRating - awayRating)) / 400);
-  const expected = 1 / (1 + 10 ** ((awayRating - (homeRating + advantage)) / 400));
-  let scored = homeGoals > awayGoals ? 1 : homeGoals < awayGoals ? 0 : 0.5;
-  if (homeXg != null && awayXg != null && cfg.xg_alpha > 0) {
-    scored = (1 - cfg.xg_alpha) * scored + cfg.xg_alpha * xgImplied(homeXg, awayXg);
-    if (cfg.xg_margin) {
-      const c = cfg.xg_margin_smoothing;
-      const ratio = Math.log((homeXg + c) / (awayXg + c));
-      scored += (ratio < 0 ? -1 : 1) * cfg.xg_margin * Math.log(1 + Math.abs(ratio));
-    }
-  }
-  const change = cfg.k_factor * (scored - expected);
-  return [homeRating + change, awayRating - change];
-}
-
-/* The division's season replayed from kickoff with some results changed: both
-   rating updates, a port of `career.replay` (Elo) and `AttackDefence.observe`
+/* The division's season replayed from kickoff with some results changed: the
+   ratings (`rerateClubs`) and a port of `AttackDefence.observe`
    (attack, defence and the keeping windows), run over `rerate`
    (`pipeline.rerate_payload`). `changed` maps a played match_id to its new
    [home, away] score (its xG stays as played); `appended` are matches taken as
-   played after the others, in the payload's row shape, with no xG. Returns each
-   club's Elo and its [attack, defence, finishing, keeping], the last as the
+   played after the others, in the payload's row shape with the day at the end, and no xG. Returns each
+   club's rating and its [attack, defence, finishing, keeping], the last as the
    report's `attack_defence.teams` has them. */
 function rerateSeason(rerate, changed, appended) {
-  const { elo: eloCfg, ad: cfg, start, league } = rerate;
-  const elo = {};
+  const { ad: cfg, start, league, rating } = rerate;
+  const place = (team) => rating.clubs.indexOf(team);
+  const ratings = rerateClubs(rating, changed, (appended || []).map((row) => [row[0], place(row[1]), place(row[2]), rating.tier, row.at(-1), row[3], row[4], null, null]));
   const attack = {};
   const defence = {};
   const finishing = {};
@@ -128,7 +142,6 @@ function rerateSeason(rerate, changed, appended) {
   const windows = {};
   for (const [slug, rows] of Object.entries(rerate.windows)) windows[slug] = rows.map((row) => row.slice());
   for (const [team, state] of Object.entries(start)) {
-    elo[team] = state.elo;
     attack[team] = state.attack;
     defence[team] = state.defence;
     finishing[team] = state.finishing;
@@ -157,14 +170,12 @@ function rerateSeason(rerate, changed, appended) {
   };
   for (const row of rerate.matches.concat(appended || [])) {
     if (row[0] === null) {                      // a match in Europe: what it adds to one club (v10.0)
-      elo[row[1]] += row[2];
-      attack[row[1]] += row[3];
-      defence[row[1]] += row[4];
+      attack[row[1]] += row[2];
+      defence[row[1]] += row[3];
       continue;
     }
     const [id, home, away, , , homeXg, awayXg, homeXgot, awayXgot, homeSignal, awaySignal] = row;
     const [homeGoals, awayGoals] = (changed && changed.get(id)) || [row[3], row[4]];
-    [elo[home], elo[away]] = eloPair(elo[home], elo[away], homeGoals, awayGoals, eloCfg, homeXg, awayXg);
 
     const lam = Math.exp(cfg.base + cfg.home + attack[home] - defence[away] + finishing[home] - keepingOf(away));
     const mu = Math.exp(cfg.base + attack[away] - defence[home] + finishing[away] - keepingOf(home));
@@ -205,7 +216,7 @@ function rerateSeason(rerate, changed, appended) {
   }
   const teams = {};
   for (const team of Object.keys(start)) teams[team] = [attack[team], defence[team], finishing[team], keepingOf(team)];
-  return { elo, teams };
+  return { ratings, teams };
 }
 
 /* `spec`: count (clubs), sims, seed, sd (the strength shock), points / gf / ga
@@ -963,4 +974,4 @@ if (typeof importScripts === 'function') {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { mulberry32, outcomeTables, replaceResults, simulateSeason, scenarioAnalysis, shiftedChances, xgImplied, eloPair, rerateSeason };
+if (typeof module !== 'undefined') module.exports = { mulberry32, outcomeTables, replaceResults, simulateSeason, scenarioAnalysis, shiftedChances, rerateSeason };

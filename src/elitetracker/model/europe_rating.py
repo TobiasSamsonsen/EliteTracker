@@ -11,10 +11,10 @@ Two uses:
 - `european_events`: the Norwegian clubs' European matches move their ratings here (`career.replay`,
   `AttackDefence`) by `share_of` what a league match would, from what each showed beyond the expected. Only
   the club itself moves; the opponent is not rated on this scale.
-- `on_the_scale`: every club's strength in the site's rating points, POINTS_PER_STRENGTH each (what fits 7,085
-  European matches), with Eliteserien's mean where the site's own ratings have it. A gap means the same everywhere:
-  100 points are worth 100 in Europe's matches too. The Norwegian clubs are rated by their strength there as all the others
-  are, and not by the site's rating, which tells their matches in Europe worse (PROJECT_STATUS.md, "Europe's list, one rule for all").
+- `points`: a strength in rating points, POINTS_PER_STRENGTH each (what fits 7,085 European matches) from RATING_ZERO, the one number a
+  club has everywhere on the site (v10.1). A gap means the same everywhere: 100 points are worth 100 in Europe's matches too. The Norwegian
+  clubs' form is from both divisions in one filter (`Divisions`, `career.Ratings`), the leagues' abroad from `league_forms`, and a club's
+  whole lead at home counts; the odds of UEFA's matches have their own run, where BETA of it does.
 
 The leagues' constants were chosen on 36,000 league matches of 2018/19 to 2022/23 and judged on the 41,000 after them, the touches'
 share and the noise beside xG on 27 leagues 2022-2024 and judged on 2025-2026, Europe's in the research on the Europe page's odds
@@ -29,7 +29,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from itertools import groupby
-from typing import Callable, Iterable
+from typing import Callable, Container, Iterable
 
 import numpy as np
 
@@ -38,6 +38,7 @@ import numpy as np
 EUROPE_SHARE = 0.75
 EUROPE_SHARE_BEFORE, EUROPE_SHARE_FROM = 0.5, "2020"     # v10.0's, in the years before Eliteserien had xG
 POINTS_PER_STRENGTH = 257.0
+RATING_ZERO = 1500.0          # a club of strength 0, as good as the average of Europe's leagues by their level
 MU = 1.38                      # goals a side in an even European match
 
 # A league by itself: variance a week, what a new season keeps and adds, the first season's clubs, promoted ones (and
@@ -46,6 +47,7 @@ MU = 1.38                      # goals a side in an even European match
 Q, KEEP, NEW_SEASON = 0.0012, 0.97, 0.035
 S_START, S_NEW, LOW, TOP, S_TOP = 0.6, 0.4, -0.3, 0.4, 0.4
 NOISE, EDGE, CAP, XG, NOISE_XG = 2.0, 0.15, 2.5, 0.75, 0.435
+LEARN = 0.002                  # how fast a league's goals and home edge follow its matches
 # The touches in the two boxes stand in for half of a match's xG, each worth its league's xG a touch over the matches before that day
 # (half-life in matches, and how many it takes to know it).
 TOUCHES, TOUCH_HALF_LIFE, TOUCHES_KNOWN = 0.5, 120, 20
@@ -90,6 +92,10 @@ class EuropeanEvent:
     goals: tuple[float, float]          # for and against
     expected: tuple[float, float]
     xg: tuple[float, float] | None = None
+    # For the ratings: what each Norwegian club is in Europe after that day, its league's level and its own there ("" one that has
+    # not been), and what the day moved this club. None where only the match itself is known.
+    standing: dict[str, float] | None = None
+    moved: float = 0.0
 
 
 def _days(a: str, b: str) -> int:
@@ -145,6 +151,7 @@ def _update(x: np.ndarray, P: np.ndarray, H: np.ndarray, z: np.ndarray, noise: n
 
 
 Form = tuple[list[str], list[float], list[float]]  # days, mean and variance after that day's match
+Standing = Callable[..., float]     # a club (and its country, where that is not known) -> its league's level and its own in Europe, in log goals
 
 
 def league_forms(results: Iterable[Result]) -> dict[str, Form]:
@@ -184,8 +191,8 @@ def league_forms(results: Iterable[Result]) -> dict[str, Form]:
                 z[i], noise[i] = _surprise(x[h] - x[a] + edge, goals, r.home_goals, r.away_goals, next(play), (NOISE, XG, NOISE_XG))
             x, P = _update(x, P, H, z, noise)
             for r in batch:
-                edge += 0.002 * ((r.home_goals - r.away_goals) / goals - edge)
-                goals += 0.002 * ((r.home_goals + r.away_goals) / 2 - goals)
+                edge += LEARN * ((r.home_goals - r.away_goals) / goals - edge)
+                goals += LEARN * ((r.home_goals + r.away_goals) / 2 - goals)
                 for club in (r.home, r.away):
                     days, mean, var = out[club]
                     days.append(day)
@@ -231,9 +238,12 @@ class Europe:
         return [(m.result, m.gap) for m in self.meetings]
 
 
-def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], coefficients: dict[str, float]) -> Europe:
+def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], coefficients: dict[str, float], beta: float = BETA, both: Container[str] = (),
+           on_day: Callable[[str, list[Result], Standing, Standing], None] | None = None) -> Europe:
     """UEFA's competitions on top of the leagues' forms. `coefficients`: UEFA's country coefficients the year the
-    results begin, where the leagues' levels start from."""
+    results begin, where the leagues' levels start from. ``beta``: how much of a club's lead at home counts, 1 for the ratings.
+    ``both``: the countries whose forms are from two divisions, where a club that is not seen for long has not gone down.
+    ``on_day(day, played, before, after)`` is told what every club was in Europe before a day's results and after them."""
     rows = [r for r in results if r.comp]
     play = iter(seen_play(rows))
     clubs = sorted({c for r in rows for c in (r.home, r.away)})
@@ -260,7 +270,7 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
         days, mean, var = forms.get(club, ((), (), ()))
         i, seen = bisect.bisect_left(days, day) - 1, dates.get(country.get(club), ())
         upto = bisect.bisect_left(seen, day)
-        if upto and _days(seen[upto - 1], day) < 200 and upto - bisect.bisect_right(seen, days[i] if i >= 0 else "") > 80:
+        if upto and country.get(club) not in both and _days(seen[upto - 1], day) < 200 and upto - bisect.bisect_right(seen, days[i] if i >= 0 else "") > 80:
             return BELOW, S_BELOW ** 2        # 40 matches of its country's top division have been played without it
         if i >= 0 and _days(days[i], day) < 400:
             return mean[i], var[i] + 0.0009 * _days(days[i], day) / 7
@@ -268,6 +278,9 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
 
     def side(club: str, day: str) -> Side:
         return Side(*form(club, day), float(x[at[club]]), float(x[level[country.get(club, "?")]]))
+
+    def standing(x: np.ndarray) -> Standing:
+        return lambda club, nat=None: float(x[level[nat or country.get(club, "?")]] + (x[at[club]] if club in at else 0.0))
 
     meetings, season, clock = [], rows[0].season, rows[0].day
     for day, batch in groupby(rows, key=lambda r: r.day):
@@ -287,14 +300,16 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
                 H[i, at[club]] += sign
                 H[i, level[country.get(club, "?")]] += sign
             H[i, ground] = 0.0 if r.neutral else 1.0
-            gap, doubt = BETA * (home.form - away.form) + float(H[i] @ x), BETA ** 2 * (home.doubt + away.doubt)
+            gap, doubt = beta * (home.form - away.form) + float(H[i] @ x), beta ** 2 * (home.doubt + away.doubt)
             meetings.append(Meeting(r, gap, doubt + float(H[i] @ P @ H[i]), home, away))
             if r.home_goals is not None:
                 z[i], noise[i] = _surprise(gap, MU, r.home_goals, r.away_goals, worth, (E_NOISE, E_XG, E_NOISE_XG))
                 noise[i] += BETA_VAR * doubt
         told = [i for i, r in enumerate(batch) if r.home_goals is not None]
         if told:
-            x, P = _update(x, P, H[told], z[told], noise[told])
+            was, (x, P) = x, _update(x, P, H[told], z[told], noise[told])
+            if on_day:
+                on_day(day, [batch[i] for i in told], standing(was), standing(x))
     return Europe(meetings, {c: float(x[i]) for c, i in at.items()}, {n: float(x[i]) for n, i in level.items()}, side)
 
 
@@ -344,8 +359,9 @@ class Divisions:
             self.P[self.at[club], self.at[club]] += S_MOVED ** 2
         self.tier[club] = tier
 
-    def play(self, day: str, batch: list[tuple[Result, int]]) -> None:
-        """A day's matches, each with the division it is played in."""
+    def play(self, day: str, batch: list[tuple[Result, int]]) -> list[tuple[float, float, float]]:
+        """A day's matches, each with the division it is played in. Returns for each what it did to the gap between its two clubs: half of
+        what a margin one goal beyond the expected moves it, the margin it showed (goals and xG), and the one that was expected."""
         x, P, n = self.x, self.P, len(self.x)
         P[np.arange(1, n), np.arange(1, n)] += Q * max(0, _days(self.clock or day, day)) / 7
         self.clock = day
@@ -354,11 +370,19 @@ class Divisions:
             h, a = self.at[r.home], self.at[r.away]
             H[i, h], H[i, a] = 1, -1
             z[i], noise[i] = _surprise(x[h] - x[a] + self.edge[tier], self.goals[tier], r.home_goals, r.away_goals, self.worth[tier].of(r), (NOISE, XG, NOISE_XG))
-        self.x, self.P = _update(x, P, H, z, noise)
+        PH = P @ H.T
+        K = np.linalg.solve(H @ PH + np.diag(noise), PH.T).T
+        self.x, self.P = x + K @ z, P - K @ PH.T
+        told = []
+        for i, (r, tier) in enumerate(batch):
+            gap = float(H[i] @ x) + self.edge[tier]
+            spread, expected = self.goals[tier] * math.cosh(gap / 2), 2 * self.goals[tier] * math.sinh(gap / 2)
+            told.append((float(H[i] @ K[:, i]) / 2 / spread, float(z[i]) * spread + expected, expected))
         for r, tier in batch:
             goals = self.goals[tier]
-            self.edge[tier] += 0.002 * ((r.home_goals - r.away_goals) / goals - self.edge[tier])
-            self.goals[tier] += 0.002 * ((r.home_goals + r.away_goals) / 2 - goals)
+            self.edge[tier] += LEARN * ((r.home_goals - r.away_goals) / goals - self.edge[tier])
+            self.goals[tier] += LEARN * ((r.home_goals + r.away_goals) / 2 - goals)
+        return told
 
 
 def second_forms(first: list[Result], second: list[Result], forms: dict[str, Form]) -> dict[str, float]:
@@ -392,7 +416,7 @@ def latest_clubs(rows: Iterable[Result]) -> set[str]:
     return seasons[before[-1]] if before and len(seasons[latest]) < 0.75 * len(seasons[before[-1]]) else seasons[latest]
 
 
-def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], found: Europe) -> dict[str, float]:
+def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], found: Europe, beta: float = BETA) -> dict[str, float]:
     """Every club of each league's latest season -> its strength in log goals. A league whose clubs have not met
     others in Europe has no level, and no strengths. From a country without a league here: its clubs in Europe this
     season or the last one, as its best."""
@@ -406,30 +430,25 @@ def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[st
     out = {}
     for n, rows in clubs.items():
         if n in found.levels:
-            out |= {c: found.levels[n] + found.beyond.get(c, 0.0) + BETA * forms[c][1][-1] for c in latest_clubs(rows)}
+            out |= {c: found.levels[n] + found.beyond.get(c, 0.0) + beta * forms[c][1][-1] for c in latest_clubs(rows)}
     newest = max(abroad.values(), default=0)
-    return out | {c: found.levels[country[c]] + found.beyond[c] + BETA * E_TOP for c, season in abroad.items()
+    return out | {c: found.levels[country[c]] + found.beyond[c] + beta * E_TOP for c, season in abroad.items()
                   if season >= newest - 1 and country.get(c) and country[c] not in clubs}
 
 
-def second_strengths(results: Iterable[Result], second: dict[str, list[Result]], forms: dict[str, Form], found: Europe) -> dict[str, tuple[str, float]]:
+def second_strengths(results: Iterable[Result], second: dict[str, list[Result]], forms: dict[str, Form], found: Europe, beta: float = BETA) -> dict[str, tuple[str, float]]:
     """Every club of the second divisions (`second`, by country) -> (country, strength), as `strengths` has the first's."""
     first: dict[str, list[Result]] = defaultdict(list)
     for r in results:
         if r.comp is None and r.country in second:
             first[r.country].append(r)
-    return {c: (n, found.levels[n] + found.beyond.get(c, 0.0) + BETA * form) for n, rows in second.items() if rows and first[n] and n in found.levels
+    return {c: (n, found.levels[n] + found.beyond.get(c, 0.0) + beta * form) for n, rows in second.items() if rows and first[n] and n in found.levels
             for c, form in second_forms(first[n], rows, forms).items()}
 
 
-def on_the_scale(strength: dict[str, float], ours: dict[str, float]) -> dict[str, float]:
-    """Every club in the site's rating points. `ours`: Eliteserien's clubs' ratings on the site, which place the scale: their
-    mean here is their mean there."""
-    known = [c for c in ours if c in strength]
-    if not known:
-        return {}
-    zero = sum(ours[c] - POINTS_PER_STRENGTH * strength[c] for c in known) / len(known)
-    return {c: zero + POINTS_PER_STRENGTH * s for c, s in strength.items()}
+def points(strength: float) -> float:
+    """A strength as a rating, the number the site shows."""
+    return RATING_ZERO + POINTS_PER_STRENGTH * strength
 
 
 def share_of(event: EuropeanEvent) -> float:

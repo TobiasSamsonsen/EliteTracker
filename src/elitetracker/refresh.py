@@ -39,11 +39,12 @@ from typing import Any, Callable, Iterable
 
 from elitetracker import europe_coefficient, europe_view
 from elitetracker.model.benchmark import NORSK_TIPPING_PATH
+from elitetracker.model.career import TIERS, SeasonSlice, home_forms
 from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_matches
 from elitetracker.normalize.matches import Match, NormalizationError, dump
 from elitetracker.pipeline import (
-    NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches,
-    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, survival_matches, survival_winner, touches_table,
+    NORMALIZED_DIR, UEFA_RANKS_FILE, _europe_by_rank, current_season, load_matches, obos_14th, playoff_matches, playoff_played,
+    playoff_outcomes, playoff_tie, save_playoff_matches, save_survival_matches, seed_ratings, survival_matches, survival_winner, touches_table,
 )
 from elitetracker.sources import europe_results, nifs, pitchapi
 from elitetracker.sources.fotmob import (
@@ -586,9 +587,12 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
         if filled := europe_results.update_proper(data_dir, now):
             print(f"Europe's results: {filled} UEFA match(es) new or changed")
         if gained or filled or europe_results.ratings_due(data_dir, now) or europe_results.strengths_due(data_dir, now):
-            slices, obos = ([(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob(f"{league}_*_matches.json"))]
-                            for league in ("eliteserien", "obosligaen"))
-            known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root), obos)
+            divisions = {league: [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob(f"{league}_*_matches.json"))]
+                         for league in TIERS}
+            xg, touches = load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root)
+            home = home_forms([SeasonSlice(league, league, season, matches) for league, seasons in divisions.items() for season, matches in seasons],
+                              {team: seed.rating for team, seed in seed_ratings(root).items()}, shots=xg, touches=touches, playoffs=playoff_played(root))
+            known = europe_results.world(data_dir, divisions["eliteserien"], xg, touches, home)
             if known is None:
                 return
             added = europe_results.update_ratings(data_dir, known, now=now)

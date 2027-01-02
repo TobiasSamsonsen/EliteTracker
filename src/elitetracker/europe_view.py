@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from elitetracker import europe_excitement as fun
-from elitetracker.model.europe_rating import on_the_scale
+from elitetracker.model.europe_rating import points
 from elitetracker.simulation import europe as sim
 from elitetracker.sources import europe_qualifying as quali
 from elitetracker.sources import europe_results
@@ -183,9 +183,7 @@ def rated_crests(data_dir: Path) -> dict[str, list[str]]:
 def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]], obos: dict[str, tuple[str, float]] | None = None) -> dict[str, Any] | None:
     """Every club in Europe and every league by one rating (``/data/europe-ratings.json``), from `europe_results`' strengths.
 
-    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows), and ``obos`` OBOS-ligaen's. They are rated here as every other club is,
-    so the number may differ from the site's; Eliteserien's mean is the site's, and places the scale. A club without a strength (up from below
-    the two divisions) has the site's rating, moved as far as its division's others are.
+    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows), and ``obos`` OBOS-ligaen's: the same number, on the same scale.
     ``clubs``: [name, country, rating, our id or null, crest or null], the best first; ``leagues``: [country, league, rating, clubs,
     the best one's place in ``clubs``], a league's rating its clubs' mean. A country without a league here has clubs and no league. A second
     division, and a club in one, has a 2 at the end."""
@@ -195,12 +193,9 @@ def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]], obos: di
     crests = {club: key for club, (_, key) in rated_crests(data_dir).items()}
     obos, second = obos or {}, held.get("second", {"countries": {}, "clubs": {}})
     site = ours | obos
-    names = {club: (name, country) for club, (name, country, _) in (second["clubs"] | held["clubs"]).items()} | {club: (name, "NOR") for club, (name, _) in site.items()}
-    strength = {club: s for club, (_, country, s) in (second["clubs"] | held["clubs"]).items() if country != "NOR" or club in site}
-    rated = on_the_scale(strength, {club: r for club, (_, r) in ours.items()})
-    for division in (ours, obos):
-        moved = [rated[club] - r for club, (_, r) in division.items() if club in rated]
-        rated |= {club: r + sum(moved) / max(1, len(moved)) for club, (_, r) in division.items() if club not in rated}
+    abroad = {club: v for club, v in (second["clubs"] | held["clubs"]).items() if v[1] != "NOR"}
+    names = {club: (name, country) for club, (name, country, _) in abroad.items()} | {club: (name, "NOR") for club, (name, _) in site.items()}
+    rated = {club: points(strength) for club, (_, _, strength) in abroad.items()} | {club: rating for club, (_, rating) in site.items()}
     below = (obos.keys() | (second["clubs"].keys() - held["clubs"].keys())) - ours.keys()
     clubs, members = [], defaultdict(list)              # (country, whether it is the second division) -> its clubs' places in the list
     for club, rating in sorted(rated.items(), key=lambda item: (-item[1], names[item[0]][0])):
@@ -225,6 +220,18 @@ def with_places(europe: dict[str, Any], pages: list[dict[str, Any]]) -> dict[str
 
 
 def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dict[str, Any] | None:
+    """One competition's page. A played match has ``rated`` where it is known: the home side's rating after it and its change, the away side's."""
+    page = _competition(comp, data_dir, times)
+    moved = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name).get("rated", {})
+    if page and moved:
+        ties = [*(tie for stage in page["ties"].values() for tie in stage), *page.get("qualifying", {}).get("ties", ())]
+        for m in [*page["matches"], *(leg for tie in ties for leg in tie["legs"])]:
+            if "score" in m and m.get("id") in moved:
+                m["rated"] = moved[m["id"]]
+    return page
+
+
+def _competition(comp: str, data_dir: Path, times: int) -> dict[str, Any] | None:
     data, held = _load(data_dir)
     listed, drawn_ties = data.get("all", {}).get(comp), quali.ties(held)
     before = {k: v for k, v in (("qualifying", _quali_page(comp, held, drawn_ties, _quali_odds(data_dir))),
@@ -401,7 +408,8 @@ def _xg(details: dict[str, Any] | None) -> list[float] | None:
 def match_payloads(page: dict[str, Any], data_dir: Path, rated: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """Each match of one competition's page with a page of its own: id -> the two clubs with their places and their form
     before it, the odds or the result, the other leg, and the match itself (`sources/europe_details.py`). ``rated``, the `ratings_payload`:
-    each club gets its rating and its place among all of Europe's (``rating``, ``rank``), as they are now; a club it lacks gets neither."""
+    each club gets its rating and its place among all of Europe's (``rating``, ``rank``), as they are now; a club it lacks gets neither. Once
+    played, a side's rating is the one after the match, and ``change`` what the match gave it."""
     data, held = _load(data_dir)
     # Our own clubs by their id, the others by name: both files take the names from the same clubs.
     known = {club[3] or club[0]: {"rating": club[2], "rank": n} for n, club in enumerate((rated or {"clubs": []})["clubs"], 1)}
@@ -432,9 +440,12 @@ def match_payloads(page: dict[str, Any], data_dir: Path, rated: dict[str, Any] |
         row |= {k: v for k, v in (load_details(data_dir, pitch[m["id"]]) or {}).items() if v} if "score" in m else {}
         out[m["id"]] = row
     out |= _quali_matches(page, held, quali.ties(held), _quali_odds(data_dir))
+    moved = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name).get("rated", {})
     for row in out.values():
-        for side in (row["home"], row["away"]):
+        for side, i in ((row["home"], 0), (row["away"], 2)):
             side |= known.get(side["id"] or side["name"], {})
+            if "score" in row and row["id"] in moved:
+                side |= {"rating": round(moved[row["id"]][i]), "change": round(moved[row["id"]][i + 1])}
     return out
 
 

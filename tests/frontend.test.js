@@ -1485,13 +1485,13 @@ test('what-if points are the mean plus a difference of means, not the median', (
   assert.equal(old.shownDigits, 0);
 });
 
-/* Re-rating: the port of the Elo replay and the attack/defence update, held to
+/* Re-rating: the port of the rating filter and the attack/defence update, held to
    what the Python model makes of the same season (tests/test_rerate.py writes
    the golden file; its payload is what the report carries as `rerate`). */
 const RERATE = JSON.parse(fs.readFileSync(`${__dirname}/fixtures/rerate.json`, 'utf8'));
-const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-7, `${a} vs ${b}`);
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} vs ${b}`);
 const sameRatings = (got, want) => {
-  Object.entries(want.elo).forEach(([team, rating]) => close(got.elo[team], rating));
+  Object.entries(want.ratings).forEach(([team, rating]) => close(got.ratings[team], rating));
   Object.entries(want.teams).forEach(([team, values]) => values.forEach((v, i) => close(got.teams[team][i], v)));
 };
 
@@ -1505,7 +1505,7 @@ test('a changed result and a fixture taken as played re-rate as the model does',
   sameRatings(got, RERATE.expected.edited);
   // And it is a different season: the clubs in those matches moved.
   const before = sim.rerateSeason(RERATE.payload, new Map(), []);
-  assert.ok(Object.keys(got.elo).some((team) => Math.abs(got.elo[team] - before.elo[team]) > 1));
+  assert.ok(Object.keys(got.ratings).some((team) => Math.abs(got.ratings[team] - before.ratings[team]) > 1));
 });
 
 test('the keeping windows are used, not skipped', () => {

@@ -1,22 +1,14 @@
-"""The ELO rating system: expectation, outcome, and rating updates.
+"""From a gap between two ratings to the odds of a match, and the model's version.
 
-Kept deliberately plain. The three steps are separate functions so each can be
-tested on its own and so a later model can reuse the pieces it still agrees
-with. Any change to how ratings are produced must bump MODEL_VERSION.
+The ratings themselves are `model.career`'s (v10.1; an Elo with its update rule here before that). A gap of 400 points is odds of ten to
+one, as in any Elo. Any change to how ratings are produced must bump MODEL_VERSION.
 
 Defaults are fitted by walk-forward backtest over every season held (see
 `model.backtest`), not by eyeballing one season:
 
 * HOME_ADVANTAGE 60. The marginal 2026 home edge of 0.61 implies ~75, but a
   full-season sweep prefers 60: against the 0.61-implied value it is worth
-  ~0.001 log loss on both the 2016+ and 2019+ windows (K is flat across 18-24,
-  so K stays at 20). The full-season prediction is the more honest target.
-* SEASON_REGRESSION 0.88. At each close season every rating is pulled 12% toward
-  its own division's mean, so a club does not carry one freak year into the next
-  and the Eliteserien/OBOS gap is preserved. Eliteserien 3% from 2021 on, its clubs
-  that were in Europe not at all (v10.1, `eliteserien_regression`). Re-fit by walk-forward backtest on
-  the per-division scheme (the 0.95 figure was fit on the old combined-pool
-  pull).
+  ~0.001 log loss on both the 2016+ and 2019+ windows.
 * The draw model was originally set from 255 matches of a single part-season,
   which made it far too narrow. Refitting over 5,543 replayed matches moved it
   to 0.26/375 and cut the calibration error by more than half. That is the
@@ -26,7 +18,7 @@ Defaults are fitted by walk-forward backtest over every season held (see
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 # Versions are elo-vMAJOR.MINOR, bumped once per release (a change set that is
 # deployed), never per working step; rejected or unreleased work takes no
@@ -261,9 +253,11 @@ from dataclasses import dataclass, replace
 # that rating, where they are counted (`europe_rating.seen_play`), and the odds of UEFA's matches rest on it
 # ("v10.0, part two").
 #
-# v10.1: a match in Europe counts 0.75 of a league match in the ratings (0.5 before); from the winter after
-# Eliteserien's first season with xG its clubs are pulled 3 % toward the mean (12 % before), those that were in
-# Europe not at all (`eliteserien_regression`, `career.spared`, `ADConfig.eliteserien_regression`). PROJECT_STATUS.md, "v10.1".
+# v10.1: one rating for every club, here and on Europe's list. The Elo is out: a club's rating is its strength in log goals by one filter over
+# both divisions and what its matches in Europe have shown (`model.career`, `model.europe_rating`), read from results, xG and touches in the
+# box. In the goals model a match in Europe counts 0.75 of a league match (0.5 before), and from the winter after Eliteserien's first season
+# with xG its clubs are pulled 3 % toward the mean (12 % before), those that were in Europe not at all (`career.spared`,
+# `ADConfig.eliteserien_regression`). PROJECT_STATUS.md, "v10.1".
 MODEL_VERSION = "v10.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
@@ -275,7 +269,6 @@ _RATING_SCALE = 400.0
 class EloConfig:
     """Tunable model parameters. Every prediction takes one of these."""
 
-    k_factor: float = 20.0
     home_advantage: float = 60.0
     # When > 0, home advantage scales with the rating gap: the home side
     # gets more advantage when it is already favoured, less when the away
@@ -294,94 +287,10 @@ class EloConfig:
     # probabilities, none of it is better discrimination between teams.
     draw_base: float = 0.26
     draw_scale: float = 375.0
-    # Pull every rating toward its own division's mean at each offseason. 1.0 is
-    # a no-op (a club carries its full rating into the next year); smaller values
-    # mean-revert. Applied per division now, so the inter-division gap is
-    # preserved. Re-fit by walk-forward backtest on the per-division scheme.
-    season_regression: float = 0.88
-    # Eliteserien's own, from EASED_FROM on (v10.1). Flat from 0.94 to 1.0 on its xG seasons: -0.00016 to -0.00017 log loss
-    # with the clubs in Europe spared (`career.spared`) and their matches there at 0.75 (t -0.4); abroad the same way, there
-    # with a t of -2 to -3 for the sparing. In the seasons with goals alone 0.88 was better, and stays.
-    eliteserien_regression: float = 0.97
-    # A club relegated into OBOS-ligaen (elo-v15.0) is placed more by what its
-    # squad is worth than by the Eliteserien rating it brings: it keeps
-    # `relegated_regression` of its distance from the division's mean instead
-    # of season_regression, and its target moves by `relegated_value_pull`
-    # rating points per log of its squad value against the division's
-    # (geometric mean, Transfermarkt, the season before). With the goals
-    # model's own (`ADConfig.relegated_regression`): 2016+ -0.00047 log loss
-    # (t -2.43), Brier t -2.67, RPS t -2.71, both halves; promoted clubs gain
-    # nothing from it. A stronger pull without the value does nothing (t -0.2).
-    # PROJECT_STATUS.md, "Clubs changing division placed by their own squad
-    # value". season_regression and 0.0 are elo-v14.0.
-    relegated_regression: float = 0.5
-    relegated_value_pull: float = 75.0
-    # Weight on the xG-implied expected score in the rating update. 0.0 is pure
-    # Elo (binary result only); 0.45 means 45% of the observation is the Poisson
-    # expectation under the two sides' expected goals, so a lucky win moves
-    # ratings less than a deserved one. Only active where xG data is available
-    # (Eliteserien 2020+); falls back to binary result elsewhere.
-    # Fitted walk-forward on 2021-2026: alpha=0.45 beats plain Elo by -0.00235
-    # log loss (t=-2.58) and stacks on elo-v7's attack/defence blend for -0.00580
-    # vs plain Elo (t=-3.38).
-    xg_alpha: float = 0.45
-    # Margin of victory measured in xG, added to the observed score of the side
-    # that created more wherever there is xG, draws included:
-    # gamma * ln(1 + |r|) toward the side r favours, r = ln((home_xg + c) /
-    # (away_xg + c)). The 538 damped-log form on the xG ratio; goal margins
-    # were rejected in elo-v3 (Norwegian margins are mostly noise). elo-v12.0
-    # signed it by the goals winner, which paid a lucky 1-0 win more the worse
-    # the winner was outplayed, and skipped draws and 0.0 xG. Signed by xG,
-    # judged on Elo's own odds (the displayed ratings), walk-forward over gamma
-    # 0.03-0.12 x c 0.15-0.35: -0.00105 log loss out of sample (t -2.91), Brier
-    # t -2.95, RPS t -2.79, both halves negative; shipped at 0.10 in elo-v13.0.
-    #
-    # Until elo-v16.0 the score was then clamped to [0, 1], which cut the
-    # margin off a dominant win (the score passed 1 in 14.9 % of xG matches,
-    # below 0 in 5.9 %). Unclamped, Elo's own odds -0.00067 out of sample
-    # (t -2.95), the blend -0.00010 (t -1.86); with no clamp the walk-forward
-    # picks gamma 0.15 every season, 0.12 the shrunk value. See
-    # PROJECT_STATUS.md, "IMPROVEMENTS2.md, phases 1 and 2".
-    xg_margin: float = 0.12
-    # c above: keeps r finite at 0.0 xG and damps the ratio of two small values.
-    xg_margin_smoothing: float = 0.25
-
-    def offseason(self, league: str, season: int) -> float:
-        """What a rating keeps of its distance from the division's mean in the winter before `season`."""
-        return self.eliteserien_regression if league == "eliteserien" and season >= EASED_FROM else self.season_regression
 
 
-# Era-switch constants.  Warmup seasons use the legacy config above; from the
-# boundary season on, the modern one takes over -- in *both* divisions.  The
-# per-division variant (OBOS kept on the slow K) was measured with the OBOS xG
-# corpus in hand and is worse: +0.00027 log loss on both divisions 2016+
-# (t=+2.11).  K is flat from 35 to 50 (|t| < 1.1) and alpha flat 0.30-0.60, so
-# the fitted pair stands for both.
-MODERN_K: float = 30.0
-MODERN_XG_ALPHA: float = 0.30
-MODERN_CONFIG = EloConfig(k_factor=MODERN_K, xg_alpha=MODERN_XG_ALPHA)  # xg_margin: the default
-BOUNDARY_SEASON: int = 2022
-# The winter after Eliteserien's first season with xG: its ratings are surer from then on, and pulled less (v10.1).
+# The winter after Eliteserien's first season with xG: its clubs' attack and defence are surer from then on, and pulled less (v10.1).
 EASED_FROM: int = 2021
-
-
-def era_config(
-    season: int, base: EloConfig | None = None, modern: EloConfig | None = None
-) -> EloConfig:
-    """The Elo config one match is rated with: modern from the boundary season
-    on, the legacy `base` before it.
-
-    Every replay takes a `config_for(season)` of this shape. The shipped
-    rule applies to both divisions together, which is what the
-    backtest prefers. Without a `modern` config it is `base` with the modern
-    K and xG weight, so a setting changed on `base` (the offseason regression
-    of `build_site --regression`, say) holds in every season; with the
-    defaults it is `MODERN_CONFIG`.
-    """
-    config = base or EloConfig()
-    if season >= BOUNDARY_SEASON:
-        return modern or replace(config, k_factor=MODERN_K, xg_alpha=MODERN_XG_ALPHA)
-    return config
 
 
 def effective_home_advantage(config: EloConfig, home_rating: float, away_rating: float) -> float:
@@ -406,7 +315,7 @@ def expected_score(rating: float, opponent_rating: float) -> float:
 
 
 # elo-v19.0: a penalty's xG counts 1.5 times in the xG the model learns from
-# (the Elo update and the goals model's observation). Winning penalties is
+# (the goals model's observation; the Elo update until v10.1). Winning penalties is
 # skill, and full weight under-reads it: x0 / x1.5 on Eliteserien 2016+
 # +0.00302 / -0.00056 log loss; finer sweep in PROJECT_STATUS.md, "Penalty
 # xG at 1.5". Displayed xG stays as the source gives it.
@@ -423,87 +332,6 @@ def model_xg(values: tuple[float, ...] | list[float]) -> tuple[float, float]:
         home = values[4] + PENALTY_XG_WEIGHT * (home - values[4])
         away = values[5] + PENALTY_XG_WEIGHT * (away - values[5])
     return home, away
-
-
-# Goals counted per side in `xg_implied_score`; the mass beyond is divided out.
-_XG_GOAL_CAP = 12
-
-
-def xg_implied_score(home_xg: float, away_xg: float) -> float:
-    """P(home_win) + 0.5*P(draw) under independent Poisson(home_xg) vs Poisson(away_xg).
-
-    This is the expected points a side would earn if the match were replayed
-    many times at the two xG rates. Used by elo-v8 to blend into the rating
-    update so a lucky win moves ratings less than a deserved one.
-
-    One pass over k = 0..12 with the Poisson recurrence p(k) = p(k-1) * xg / k,
-    keeping P(away < k) as it goes, then normalised by the mass the cap keeps:
-    within 1e-6 of the untruncated sum at ordinary xG, 2e-4 at 4+ a side
-    (elo-v13.0; the double loop it replaced stopped at 9 goals unnormalised and
-    put 5.0 v 0.3 xG at 0.957 instead of 0.989).
-    """
-    p_home_k, p_away_k = math.exp(-home_xg), math.exp(-away_xg)
-    away_below = home = draw = home_mass = 0.0
-    for k in range(_XG_GOAL_CAP + 1):
-        if k:
-            p_home_k *= home_xg / k
-            p_away_k *= away_xg / k
-        home += p_home_k * away_below
-        draw += p_home_k * p_away_k
-        away_below += p_away_k
-        home_mass += p_home_k
-    return (home + 0.5 * draw) / (home_mass * away_below)
-
-
-def actual_score(home_goals: int, away_goals: int) -> float:
-    """The home side's realised score: 1 for a win, 0.5 for a draw, 0 for a loss."""
-    if home_goals > away_goals:
-        return 1.0
-    if home_goals < away_goals:
-        return 0.0
-    return 0.5
-
-
-def update(rating: float, expected: float, actual: float, k_factor: float) -> float:
-    """Move a rating toward the surprise in the result."""
-    return rating + k_factor * (actual - expected)
-
-
-def updated_pair(
-    home_rating: float,
-    away_rating: float,
-    home_goals: int,
-    away_goals: int,
-    config: EloConfig,
-    home_xg: float | None = None,
-    away_xg: float | None = None,
-) -> tuple[float, float]:
-    """Return both sides' ratings after one match.
-
-    Ratings are zero-sum: whatever the home side gains, the away side loses.
-    When xG data is provided and config.xg_alpha > 0, the observation blends
-    the binary result with the xG-implied expected score (elo-v8) and moves
-    toward the side the xG ratio favours (`xg_margin`, elo-v13.0).
-    """
-    expected_home = expected_score(home_rating + effective_home_advantage(config, home_rating, away_rating), away_rating)
-    scored_home = actual_score(home_goals, away_goals)
-    if home_xg is not None and away_xg is not None and config.xg_alpha > 0.0:
-        scored_home = (1.0 - config.xg_alpha) * scored_home + xg_score_part(home_xg, away_xg, config)
-    change = config.k_factor * (scored_home - expected_home)
-    return home_rating + change, away_rating - change
-
-
-def xg_score_part(home_xg: float, away_xg: float, config: EloConfig) -> float:
-    """What the two sides' xG add to the home side's observed score in
-    `updated_pair`: the xG-implied score at weight `xg_alpha`, plus the xG
-    margin. The result keeps the other 1 - xg_alpha."""
-    part = config.xg_alpha * xg_implied_score(home_xg, away_xg)
-    if config.xg_margin:
-        c = config.xg_margin_smoothing
-        ratio = math.log((home_xg + c) / (away_xg + c))
-        # Not clamped to [0, 1] (elo-v16.0): the step stays zero-sum either way.
-        part += math.copysign(config.xg_margin * math.log(1.0 + abs(ratio)), ratio)
-    return part
 
 
 def draw_probability(rating_difference: float, config: EloConfig) -> float:

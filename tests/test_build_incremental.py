@@ -53,8 +53,8 @@ def write_xg(root, matches):
     (root.parent / "xg.json").write_text(json.dumps({"matches": matches, "none": []}), encoding="utf-8")
 
 
-def stamp(root, asof=None, regression=0.88):
-    return build_site.view_stamp(root, 2026, asof, season_regression=regression)
+def stamp(root, asof=None):
+    return build_site.view_stamp(root, 2026, asof)
 
 
 class TestSeasonScoping:
@@ -65,17 +65,17 @@ class TestSeasonScoping:
             write_league(root, [match(f"{season}-{league}", f"{season}-05-01", played=played)], league, season)
 
     def stamp_of(self, root, season):
-        return build_site.view_stamp(root, season, None, season_regression=0.88)
+        return build_site.view_stamp(root, season, None)
 
     def test_a_new_weekend_leaves_an_earlier_season_alone(self, tmp_path):
         root = tmp_path / "normalized"
         self.both(root, 2018)
         self.both(root, 2026, played=False)
         write_xg(root, {"2018-eliteserien": [1.0, 0.5], "2026-eliteserien": [1.2, 0.4]})
-        before = (self.stamp_of(root, 2018), self.stamp_of(root, 2026), build_site.careers_stamp(root, season_regression=0.88))
+        before = (self.stamp_of(root, 2018), self.stamp_of(root, 2026), build_site.careers_stamp(root))
         self.both(root, 2026, played=True)
         write_xg(root, {"2018-eliteserien": [1.0, 0.5], "2026-eliteserien": [1.9, 0.1]})
-        after = (self.stamp_of(root, 2018), self.stamp_of(root, 2026), build_site.careers_stamp(root, season_regression=0.88))
+        after = (self.stamp_of(root, 2018), self.stamp_of(root, 2026), build_site.careers_stamp(root))
         assert after[0] == before[0]                      # 2018 reads nothing of 2026
         assert after[1] != before[1] and after[2] != before[2]
 
@@ -184,28 +184,26 @@ class TestPrefixStamping:
 
     def test_careers_follow_the_played_lineups(self, two_matches):
         """careers.json's performance tables come from the backtest, which reads every played lineup."""
-        before = build_site.careers_stamp(two_matches, season_regression=0.88)
+        before = build_site.careers_stamp(two_matches)
         (two_matches.parent / "lineups.json").write_text(json.dumps({"matches": {}, "none": []}), encoding="utf-8")
-        assert build_site.careers_stamp(two_matches, season_regression=0.88) != before
+        assert build_site.careers_stamp(two_matches) != before
 
     def test_careers_follow_the_squad_values_and_the_seed_tables(self, two_matches):
         """careers.json replays every season with the values pull, from the
         2014 tables: a change to either must rebuild it."""
-        before = build_site.careers_stamp(two_matches, season_regression=0.88)
+        before = build_site.careers_stamp(two_matches)
         (two_matches.parent / "market_values.json").write_text(
             json.dumps({"2025": {"A": {"total": 1.0}}}), encoding="utf-8")
-        after_values = build_site.careers_stamp(two_matches, season_regression=0.88)
+        after_values = build_site.careers_stamp(two_matches)
         assert after_values != before
         (two_matches / "eliteserien_2014_standings.json").write_text("[]", encoding="utf-8")
-        assert build_site.careers_stamp(two_matches, season_regression=0.88) != after_values
+        assert build_site.careers_stamp(two_matches) != after_values
 
     def test_model_version_change_invalidates_everything(self, two_matches, monkeypatch):
         before = stamp(two_matches, "2026-05-08")
         monkeypatch.setattr(build_site, "MODEL_VERSION", "elo-v99.0")
         assert stamp(two_matches, "2026-05-08") != before
 
-    def test_regression_change_invalidates_everything(self, two_matches):
-        assert stamp(two_matches, "2026-05-08", regression=0.5) != stamp(two_matches, "2026-05-08")
 
     def test_a_live_and_a_rewound_view_differ(self, two_matches):
         """They run different simulation settings, so they need different stamps."""
@@ -244,7 +242,7 @@ class TestManifest:
             "report-2026.json": live,
             "report.json": live,
             "report-2026-2026-05-08.json": rewind,
-            "careers.json": build_site.careers_stamp(two_matches, season_regression=0.88),
+            "careers.json": build_site.careers_stamp(two_matches),
         })
         for name in ("report-2026.json", "report.json",
                      "report-2026-2026-05-08.json", "careers.json"):
@@ -301,9 +299,9 @@ class TestCareersStamp:
     def test_careers_span_every_season(self, tmp_path):
         root = tmp_path / "normalized"
         write_league(root, [match("1", "2016-05-01")], season=2016)
-        before = build_site.careers_stamp(root, season_regression=0.88)
+        before = build_site.careers_stamp(root)
         write_league(root, [match("1", "2016-05-01"), match("2", "2016-06-01")], season=2016)
-        assert build_site.careers_stamp(root, season_regression=0.88) != before
+        assert build_site.careers_stamp(root) != before
 
 
 class TestRewriteInvariance:
@@ -328,8 +326,8 @@ class TestRewriteInvariance:
             match("3", "2026-09-01", played=False),  # not yet played back then
         ])
         assert (
-            build_site.view_stamp(live, 2026, "2026-05-08", season_regression=0.88)
-            == build_site.view_stamp(truncated, 2026, "2026-05-08", season_regression=0.88)
+            build_site.view_stamp(live, 2026, "2026-05-08")
+            == build_site.view_stamp(truncated, 2026, "2026-05-08")
         )
 
 
@@ -365,11 +363,11 @@ class TestKeptPayloads:
     """careers.json and the like are kept from deploy to deploy, so all they read has to be in their stamps."""
 
     def test_any_data_file_restamps_them(self, two_matches):
-        before = build_site.careers_stamp(two_matches, season_regression=0.88)
+        before = build_site.careers_stamp(two_matches)
         (two_matches.parent / "raw").mkdir()
         for name in ("red_cards.json", "raw/nifs_shots.json"):
             (two_matches.parent / name).write_text("{}", encoding="utf-8")
-            after = build_site.careers_stamp(two_matches, season_regression=0.88)
+            after = build_site.careers_stamp(two_matches)
             assert after != before
             before = after
 
@@ -377,7 +375,7 @@ class TestKeptPayloads:
         """A rebuilt past-seasons archive changes the stakes they read, and nothing else."""
         out = tmp_path / "out"
         out.mkdir()
-        stamp_of = lambda: build_site.exciting_matches_stamp(two_matches, season_regression=0.88, reports_dir=out)
+        stamp_of = lambda: build_site.exciting_matches_stamp(two_matches, reports_dir=out)
         before = stamp_of()
         (out / "report-2018-2018-05-01.json").write_text("{}", encoding="utf-8")
         added = stamp_of()

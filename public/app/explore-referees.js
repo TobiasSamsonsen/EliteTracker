@@ -56,11 +56,10 @@ function refPerfExplainer(rows, teamId = null) {
     for (const home of [true, false]) {
       const id = home ? r.home_id : r.away_id;
       if (teamId != null && String(id) !== String(teamId)) continue;
-      const sign = home ? 1 : -1;
       const [gf, ga] = home ? [r.home_goals, r.away_goals] : [r.away_goals, r.home_goals];
       sides.push({
         r, gf, ga, team_id: id,
-        change: sign * r.home_change, expected: sign * r.home_expected, perf: home ? r.home_perf : r.away_perf,
+        change: home ? r.home_change : r.away_change, expected: home ? r.home_expected : r.away_change - r.away_perf, perf: home ? r.home_perf : r.away_perf,
         xgf: home ? r.home_xg : r.away_xg, xga: home ? r.away_xg : r.home_xg,
       });
     }

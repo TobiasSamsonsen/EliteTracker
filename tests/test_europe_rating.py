@@ -11,8 +11,7 @@ import pytest
 from elitetracker import europe_view, pipeline, refresh
 from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
-from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay, spared
-from elitetracker.model.elo import era_config
+from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, replay, spared
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.normalize.matches import Match, dump
 from elitetracker.sources import europe_results as live
@@ -52,9 +51,9 @@ def test_the_leagues_meet_through_europe(world):
     assert found.levels["AAA"] > found.levels["BBB"]
     s = rating.strengths(results, country, forms, found)
     assert s["1"] > s["2"] > s["6"] and s["1"] > s["5"]
-    shown = rating.on_the_scale(s, {"5": 1700.0, "6": 1500.0})
-    assert shown["5"] + shown["6"] == pytest.approx(1700 + 1500)           # their mean is the site's, and nothing else of it
-    assert all(shown[a] - shown[b] == pytest.approx(rating.POINTS_PER_STRENGTH * (s[a] - s[b])) for a, b in ("12", "56", "15"))
+    assert rating.points(0.0) == 1500 and rating.points(s["1"]) - rating.points(s["5"]) == pytest.approx(rating.POINTS_PER_STRENGTH * (s["1"] - s["5"]))
+    whole = rating.strengths(results, country, forms, rating.europe(results, country, forms, coefficients, 1.0), 1.0)
+    assert whole["1"] - whole["2"] > s["1"] - s["2"]                       # all of a lead at home, as the ratings have it
 
 
 def test_a_gap_is_from_before_its_match(world):
@@ -113,8 +112,8 @@ def match(day, home, away, score, number):
                  home_id=home, away_id=away)
 
 
-def event(day, club, beyond=0.4, goals=(2.0, 0.0), expected=(1.0, 1.5), xg=None):
-    return rating.EuropeanEvent(day, club, beyond, goals, expected, xg)
+def event(day, club, beyond=0.4, goals=(2.0, 0.0), expected=(1.0, 1.5), xg=None, standing=None, moved=0.0):
+    return rating.EuropeanEvent(day, club, beyond, goals, expected, xg, standing, moved)
 
 
 SLICES = [SeasonSlice("eliteserien", "Eliteserien", 2025, [match("2025-04-01", "A", "B", (1, 0), 1), match("2025-05-01", "B", "A", (1, 1), 2)]),
@@ -126,22 +125,22 @@ def test_a_match_in_europe_moves_its_club_before_the_next_league_match():
     def rated(europe):
         return {m.match_id: before for _, _, _, matches in replay(SLICES, SEEDS, europe=europe) for m, before in matches}
 
-    without, with_one = rated([]), rated([event("2025-04-10", "A"), event("2025-04-10", "someone else")])
-    step = europe_points(event("2025-04-10", "A"), era_config(2025))
-    assert step == pytest.approx(rating.EUROPE_SHARE * era_config(2025).k_factor * 0.4)
+    first = event("2025-03-01", "A", standing={"": 0.1})
+    without, with_one = rated([first]), rated([first, event("2025-04-10", "A", standing={"": 0.1, "A": 0.2})])
     assert with_one["1"] == without["1"]
-    assert with_one["2"] == (without["2"][0], pytest.approx(without["2"][1] + step))
-    assert rated([event("2025-05-01", "A")])["2"] == without["2"]           # the same day is not before
+    assert with_one["2"] == (without["2"][0], pytest.approx(without["2"][1] + 0.1 * rating.POINTS_PER_STRENGTH))
+    assert rated([first, event("2025-05-01", "A", standing={"": 0.1, "A": 0.2})])["2"] == without["2"]           # the same day is not before
+    assert rated([first, event("2025-04-10", "A")])["2"] == without["2"]                                          # a match alone says nothing of where it stands
 
 
 def test_a_career_has_a_point_for_it_and_the_winter_comes_first():
     seeds = {t: TeamRating(t, t, r) for t, r in SEEDS.items()}
     career = build_careers(SLICES, seeds, europe=[event("2025-12-10", "A"), event("2026-02-20", "A")])["A"]
-    assert [day for day, _ in career.points] == ["2025-04-01", "2025-05-01", "2025-12-10", "2026-02-19", "2026-02-20", "2026-04-01"]
+    assert [point[0] for point in career.points] == ["2025-04-01", "2025-05-01", "2025-12-10", "2026-02-19", "2026-02-20", "2026-04-01"]
     assert career.seasons[0].rating_end == career.points[2][1]               # December's counts in the season it was played
     assert career.points[3][1] == career.seasons[1].rating_start
     other = build_careers(SLICES, seeds, europe=[event("2026-02-20", "A")])["B"]
-    assert [day for day, _ in other.points][-2:] == ["2026-03-31", "2026-04-01"]
+    assert [point[0] for point in other.points][-2:] == ["2026-03-31", "2026-04-01"]
 
 
 def test_the_goals_model_takes_it_once_and_in_time():
@@ -488,6 +487,8 @@ def test_the_refresh_works_the_ratings_and_the_strengths_out(data_dir, capsys, m
     root.mkdir()
     dump(slices[0][1], root / "eliteserien_2024_matches.json")
     (folder / "xg.json").write_text(json.dumps({"matches": {}}), encoding="utf-8")
+    for league_ in ("eliteserien", "obosligaen"):
+        (root / f"{league_}_2014_standings.json").write_text("[]", encoding="utf-8")
     due = lambda *a: not (folder / "europe_ratings.json").exists()
     monkeypatch.setattr(live, "ratings_due", due)
     refresh.refresh_ratings(root, NOW, fotmob=False)
@@ -549,19 +550,45 @@ def test_the_trees_are_read_as_they_were_taught():
         europe_odds.Trees(held | {"names": held["names"][::-1]})
 
 
-def test_the_page_rates_ours_as_every_other_club(data_dir):
+def test_the_page_has_our_clubs_by_the_rating_the_site_shows(data_dir):
     folder, slices = data_dir
     live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW)
     page = europe_view.ratings_payload(folder, {"5": ("Femmeren", 1711.4), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "8": ("n8", 1480.0)})
     clubs = {c[0]: c for c in page["clubs"]}
     strength = {c: v[2] for c, v in json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))["clubs"].items()}
-    points = lambda a, b: pytest.approx(rating.POINTS_PER_STRENGTH * (strength[a] - strength[b]), abs=1)
-    assert clubs["Femmeren"][:2] + clubs["Femmeren"][3:] == ["Femmeren", "NOR", "5", None]
-    assert clubs["Femmeren"][2] - clubs["n6"][2] == points("5", "6") and clubs["n1"][2] - clubs["Femmeren"][2] == points("1", "5")
-    assert [c[2] for c in page["clubs"]] == sorted((c[2] for c in page["clubs"]), reverse=True) and page["clubs"][0][0] == "n1"
-    assert [row[:2] + row[3:] for row in page["leagues"]] == [["AAA", "A-ligaen", 4, 0], ["NOR", "Eliteserien", 4, page["clubs"].index(clubs["Femmeren"])]]
-    assert page["leagues"][1][2] == round((1711.4 + 1500 + 1490 + 1480) / 4)
+    assert clubs["Femmeren"] == ["Femmeren", "NOR", 1711, "5", None]
+    assert clubs["n1"][2] == round(1500 + rating.POINTS_PER_STRENGTH * strength["1"])
+    assert [c[2] for c in page["clubs"]] == sorted((c[2] for c in page["clubs"]), reverse=True)
+    assert sorted(row[:2] + row[3:4] for row in page["leagues"]) == [["AAA", "A-ligaen", 4], ["NOR", "Eliteserien", 4]]
+    assert next(row for row in page["leagues"] if row[0] == "NOR")[2] == round((1711.4 + 1500 + 1490 + 1480) / 4)
     assert europe_view.ratings_payload(folder / "nothing", {"5": ("n5", 1700.0)}) is None
+
+
+def test_what_a_match_in_europe_moved_its_clubs(data_dir):
+    """The Norwegian clubs' standing after each day one of them played, and the season's matches with both clubs' rating and its change."""
+    folder, slices = data_dir
+    (folder / "europe.json").write_text(json.dumps({"season": 2026, "clubs": {"t_five": "5"}, "names": {"t_one": ["n1", "AAA"], "t_five": ["n5", "NOR"]},
+                                                    "all": {"cl": [["2026-09-17T17:00:00Z", "t_one", "t_five", 2, 1, "m_x"], ["2026-09-30T17:00:00Z", "t_five", "t_one", None, None, "m_y"]]}}), encoding="utf-8")
+    home = {c: (["2024-08-30"], [v], [0.05]) for c, v in {"5": 0.4, "6": 0.1, "7": -0.2, "8": -0.3}.items()}
+    known = live.world(folder, slices, {}, {}, home)
+    live.update_ratings(folder, known, now=NOW)
+    held = json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))
+    after, moved = held["standing"]["2026-09-17"]
+    assert list(held["rated"]) == [match_key("m_x")] and set(moved) == {"5"}
+    one, up, five, down = held["rated"][match_key("m_x")]
+    assert up * down < 0 and down == pytest.approx(rating.POINTS_PER_STRENGTH * moved["5"], abs=0.1)
+    # Nobody here has played at home for two years, so each met the other as a good club of its league; the list goes by what was last seen.
+    assert one == pytest.approx(rating.points(held["clubs"]["1"][2] - known.forms["1"][1][-1] + rating.E_TOP), abs=0.1)
+    day = next(iter(held["standing"]))
+    assert all(v == pytest.approx(held["standing"][day][0][c] - held["standing"][day][0][""], abs=1e-4) for c, v in held["standing"][day][1].items())   # the first day places the league
+    last = live.events(folder / "europe_ratings.json")[-1]
+    assert (last.standing, last.moved) == (after, moved["5"])
+
+    page = {"comp": "cl", "season": 2026, "clubs": [{"name": "n1", "id": None}, {"name": "n5", "id": "5"}], "ties": {}, "table": [dict.fromkeys(("place", "played", "won", "drawn", "lost", "gf", "ga", "points"), 1)] * 2,
+            "matches": [{"id": match_key("m_x"), "r": 1, "date": "2026-09-17", "time": "19:00", "score": [2, 1], "h": 0, "a": 1}], "rounds": 8}
+    shown = europe_view.match_payloads(page, folder, {"clubs": [["n1", "AAA", 1800, None], ["n5", "NOR", 1700, "5"]]})[match_key("m_x")]
+    assert (shown["home"]["rating"], shown["home"]["change"], shown["home"]["rank"]) == (round(one), round(up), 1)
+    assert (shown["away"]["rating"], shown["away"]["change"], shown["away"]["rank"]) == (round(five), round(down), 2)
 
 
 def test_a_second_division_is_on_the_page_and_moves_nothing_else(data_dir):
@@ -590,27 +617,6 @@ def test_a_second_division_is_on_the_page_and_moves_nothing_else(data_dir):
     assert all(page["clubs"][row[4]][1] == row[0] for row in page["leagues"])
 
 
-def test_obos_ligaen_is_rated_as_the_second_divisions_abroad(data_dir):
-    folder, slices = data_dir
-    below = [Match(match_id=f"o{i}", date=r.day, time=None, home=f"n{r.home}", away=f"n{r.away}", home_goals=r.home_goals, away_goals=r.away_goals,
-                   played=True, home_id=r.home, away_id=r.away) for i, r in enumerate(league("NOR", ["21", "22", "23", "24"], 2024, strong="21"))]
-    live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW)
-    before = json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))
-    live.update_ratings(folder, live.world(folder, slices, {}, {}, [(2024, below)]), now=NOW)
-    held = json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))
-    second = held.pop("second")
-    assert held == before and second["countries"] == {"NOR": "OBOS-ligaen"} and set(second["clubs"]) == {"21", "22", "23", "24"}
-
-    # Next season: 21 is up and 8 down, 24 is gone, and 30 is up from below the two, which nobody has rated but the site.
-    ours = {"5": ("n5", 1700.0), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "21": ("n21", 1480.0)}
-    page = europe_view.ratings_payload(folder, ours, {"8": ("n8", 1400.0), "22": ("n22", 1390.0), "23": ("n23", 1380.0), "30": ("n30", 1300.0)})
-    clubs = {c[0]: c for c in page["clubs"]}
-    assert [len(clubs[c]) for c in ("n21", "n8", "n22", "n30")] == [5, 6, 6, 6] and "n24" not in clubs
-    assert sum(clubs[n][2] for n, _ in ours.values()) / 4 == pytest.approx(1542.5, abs=1)
-    assert clubs["n5"][2] - clubs["n22"][2] == pytest.approx(rating.POINTS_PER_STRENGTH * (held["clubs"]["5"][2] - second["clubs"]["22"][2]), abs=1)
-    assert clubs["n30"][2] == pytest.approx(1300 + (clubs["n8"][2] + clubs["n22"][2] + clubs["n23"][2]) / 3 - 1390, abs=1)
-
-
 def test_every_country_has_its_flag() -> None:
     root = Path(__file__).resolve().parents[1]
     held = json.loads((root / "data" / "europe_ratings.json").read_text(encoding="utf-8"))
@@ -635,23 +641,9 @@ def test_the_winter_leaves_the_clubs_that_were_in_europe_alone():
     def season(year):
         return SeasonSlice("eliteserien", "Eliteserien", year, [match(f"{year}-04-01", "A", "B", (1, 0), f"{year}1"), match(f"{year}-04-02", "C", "D", (2, 0), f"{year}2")])
 
-    slices, seeds = [season(2024), season(2025), season(2026)], {"A": 1700.0, "B": 1500.0, "C": 1600.0, "D": 1400.0}
+    slices = [season(2024), season(2025), season(2026)]
     values = {2024: {"A": 4e6, "B": 1e6, "C": 2e6, "D": 1e6}, 2025: {"A": 4e6, "B": 1e6, "C": 2e6, "D": 1e6}}
     abroad = [event("2024-08-01", "A", beyond=0.0)]
-    ends, starts, last = {}, {}, None
-    for year, _, ratings, matches in replay(slices, seeds, europe=abroad):
-        starts[year] = dict(ratings)
-        for _ in matches:
-            pass
-        ends[year] = dict(ratings)
-    mean = sum(ends[2024].values()) / 4
-    lift = -0.03 * (ends[2024]["A"] - mean) / 4                          # the pull of the other three moved the mean
-    assert starts[2025]["A"] == pytest.approx(ends[2024]["A"] + lift)
-    for club in "BCD":
-        assert starts[2025][club] == pytest.approx(mean + 0.97 * (ends[2024][club] - mean) + lift)
-    assert sum(starts[2025].values()) == pytest.approx(4 * mean)
-    assert starts[2026]["A"] == pytest.approx(mean + 0.97 * (ends[2025]["A"] - mean))      # not there in 2025: as the others
-
     ad = AttackDefence.from_slices(slices, ADConfig(), values=values, europe=abroad)
     ad.replay(slices[0].matches).through("2024-12-31")
     before = dict(ad.attack)

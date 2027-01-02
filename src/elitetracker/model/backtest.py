@@ -23,7 +23,7 @@ from typing import Callable, Iterable
 from elitetracker.model.attack_defence import ADConfig, AttackDefence, conditional_scorelines
 from elitetracker.model.box_share import Gap
 from elitetracker.model.career import SeasonSlice, replay
-from elitetracker.model.elo import EloConfig, era_config
+from elitetracker.model.elo import EloConfig
 from elitetracker.model.europe_rating import EuropeanEvent
 from elitetracker.model.pricing import elo_odds, match_odds
 from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN, MatchProbabilities, outcome_of
@@ -132,9 +132,8 @@ def walk_forward(
     score_from_season: int,
     name: str = "",
     shots: dict[str, tuple[float, ...]] | None = None,
+    touches: dict[str, tuple[float, float]] | None = None,
     league: str | None = None,
-    config_for: Callable[[str, int], EloConfig] | None = None,
-    values: dict[int, dict[str, float]] | None = None,
     stakes: dict[str, float] | None = None,
     playoffs: dict[int, list[Match]] | None = None,
     europe: Iterable[EuropeanEvent] = (),
@@ -145,22 +144,11 @@ def walk_forward(
     move the ratings as in production (elo-v18.0) but are never scored; so do
     the clubs' matches in Europe (``europe``, `pipeline.europe_events`, v10.0).
 
-    Both divisions share one rating pool and the offseason regression is applied
-    per division, exactly as in production (see `career.replay`).
-
-    ``shots`` is an optional mapping of match_id to (home_xg, away_xg, ...)
-    from fotmob; when provided and config.xg_alpha > 0, the rating update
-    blends the binary result with the xG-implied score (elo-v8).
+    ``shots`` maps a match_id to (home_xg, away_xg, ...) and ``touches`` to the touches in the other side's box, which the ratings
+    learn from where they are known (`career.replay`).
 
     ``league`` restricts scoring to matches in that league slug (ratings still
     warm on both divisions).
-
-    ``config_for(league, season)`` picks the Elo config each match is rated and
-    predicted with -- the shipped era switch by default (see `elo.era_config`),
-    a per-division variant when one is being fitted.
-
-    ``values`` (squad values by season, `pipeline.market_values`) places the
-    clubs relegated into OBOS-ligaen as production does (elo-v15.0).
 
     ``stakes`` (match_id -> P_home - P_away in the run-in,
     `pipeline.stakes_table`) moves each prediction by the table-stakes term
@@ -168,18 +156,16 @@ def walk_forward(
     """
     config = config or EloConfig()
     stakes = stakes or {}
-    config_for = config_for or (lambda lg, season: era_config(season, config))
     card = Scorecard(name=name)
     match_league = {m.match_id: s.league for s in slices for m in s.matches}
-    for season, _, _, matches in replay(slices, seeds, config, shots=shots, config_for=config_for, values=values,
-                                        playoffs=playoffs, europe=europe):
+    for season, _, _, matches in replay(slices, seeds, shots=shots, touches=touches, playoffs=playoffs, europe=europe):
         for match, (home_before, away_before) in matches:
             if match.match_id not in match_league:
                 continue  # a play-off match: rated, not scored
             match_in = match_league[match.match_id]
             if season >= score_from_season and (league is None or match_in == league):
                 card.observe(
-                    elo_odds(match, home_before, away_before, config_for(match_in, season), match_in,
+                    elo_odds(match, home_before, away_before, config, match_in,
                              stakes=stakes.get(match.match_id, 0.0)),
                     outcome_of(match), match.match_id,
                 )
@@ -192,6 +178,7 @@ def shipped_cards(
     *,
     score_from_season: int,
     shots: dict[str, tuple[float, ...]] | None = None,
+    touches: dict[str, tuple[float, float]] | None = None,
     values: dict[int, dict[str, float]] | None = None,
     league: str | None = None,
     scorelines: dict[tuple[int, int], list[float]] | None = None,
@@ -205,19 +192,19 @@ def shipped_cards(
     box_gaps: dict[str, Gap] | None = None,
     europe: Iterable[EuropeanEvent] = (),
 ) -> tuple[Scorecard, Scorecard]:
-    """Elo alone and the odds the site shows (Elo blended with the
+    """The rating alone and the odds the site shows (the rating blended with the
     attack/defence grid), walk-forward on the same matches.
 
     `scorelines`, when given, collects per scoreline (goals capped at
     SCORELINE_CAP a side, "4" meaning 4 or more) [the summed predicted chance,
     the times it happened] over the scored matches (or `scoreline_ids` when
     given): the site's scoreline model (`conditional_scorelines`) against the
-    results. `stakes` as in `walk_forward`, in both models; `playoffs` in Elo
+    results. `stakes` as in `walk_forward`, in both models; `playoffs` in the rating
     only, as in production. `box_gaps` (`pipeline.box_gap_table`) in the shown odds only; `europe` as in `walk_forward`, in both."""
     stakes = stakes or {}
     box_gaps = box_gaps or {}
     elo = walk_forward(slices, seeds, EloConfig(), score_from_season=score_from_season, name="elo",
-                       shots=shots, league=league, values=values, stakes=stakes, playoffs=playoffs, europe=europe)
+                       shots=shots, touches=touches, league=league, stakes=stakes, playoffs=playoffs, europe=europe)
     shipped = Scorecard(name="elo + attack/defence")
     ad = AttackDefence.from_slices(slices, ADConfig(), shots=shots, values=values, reds=reds, threat=threat, counts=counts,
                                    europe=europe)

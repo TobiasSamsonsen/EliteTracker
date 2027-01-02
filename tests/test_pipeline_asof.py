@@ -8,7 +8,7 @@ import pytest
 from elitetracker.normalize.matches import Match, dump
 from elitetracker import pipeline
 from elitetracker.pipeline import (
-    LEAGUE_SPECS, UEFA_RANKS_FILE, _europe_by_rank, _matchdays, bands_for, build_all_careers,
+    LEAGUE_SPECS, UEFA_RANKS_FILE, _europe_by_rank, _matchdays, bands_for,
     build_report, uefa_ranks,
 )
 from elitetracker.simulation.history import HistoryConfig
@@ -131,9 +131,8 @@ def tiny_league(tmp_path):
 
 
 def build(root, **kwargs):
-    careers = build_all_careers(root)
     return build_report(
-        "eliteserien", 2016, root=root, careers=careers,
+        "eliteserien", 2016, root=root,
         simulation=FAST, history=FAST_HISTORY, **kwargs,
     )
 
@@ -170,19 +169,6 @@ class TestRewind:
         (result,) = pipeline._results_payload([match(1, "A", "B", "2026-03-01")], shots={"1": (1.4, 0.7)})
         assert result["xg"] == [1.4, 0.7]
         assert "xgot" not in result
-
-    def test_xg_form_reads_the_chances_against_the_expected_ones(self):
-        """xG form: the match's xG against the xG the model expected, not
-        against the rating alone, so a favourite creating what a favourite
-        should comes out about even."""
-        from elitetracker.model.elo import EloConfig
-        config = EloConfig()
-        assert abs(pipeline._xg_form(config, (1.4, 1.4), (1.4, 1.4))) < 0.5
-        better = pipeline._xg_form(config, (3.0, 0.5), (1.4, 1.4))
-        assert better > 2
-        # The same chances from a side expected to dominate say less.
-        assert pipeline._xg_form(config, (3.0, 0.5), (2.5, 0.8)) < better
-        assert pipeline._xg_form(config, (0.5, 3.0), (1.4, 1.4)) < -2
 
     def test_results_carry_xg_form_where_known(self):
         with_form, without = pipeline._results_payload(
@@ -244,9 +230,8 @@ class TestRewind:
 
     def test_the_other_division_is_rewound_too(self, tiny_league):
         """Ratings are shared across divisions, so both must rewind together."""
-        careers = build_all_careers(tiny_league)
         obos = build_report(
-            "obosligaen", 2016, root=tiny_league, careers=careers,
+            "obosligaen", 2016, root=tiny_league,
             simulation=FAST, history=FAST_HISTORY, asof="2016-03-01",
         )
         assert obos["model"]["matches_played"] == 1

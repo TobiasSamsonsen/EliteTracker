@@ -1,15 +1,14 @@
 """Walk-forward backtest runner over every season we hold.
 
-Used to fit ELO parameters (K-factor, home advantage, cross-season regression)
-by log loss rather than by eyeballing one season. The harness itself lives in
+Used to fit how a gap between two ratings is read (home advantage) and how it blends with the goals model
+by log loss rather than by eyeballing one season. How the ratings learn is `model/europe_rating.py`'s, chosen on leagues all over Europe. The harness itself lives in
 `model.backtest`; this is just the driver that loads the corpus, sweeps a grid
 of `EloConfig` values, and reports each against the current defaults.
 
 Run:
 
     python -m elitetracker.backtest_cli
-    python -m elitetracker.backtest_cli --k-min 16 --k-max 32 --k-step 2 \\
-        --home-min 55 --home-max 95 --home-step 10 --regression 1.0 0.9 0.8
+    python -m elitetracker.backtest_cli --home-min 55 --home-max 95 --home-step 10
     python -m elitetracker.backtest_cli --blend --split-season 2023
     python -m elitetracker.backtest_cli --market --score-from 2016
     python -m elitetracker.backtest_cli --calibration public/data/calibration.json
@@ -30,8 +29,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from elitetracker.model.backtest import Scorecard, compare, paired, walk_forward
-from elitetracker.model.elo import EloConfig, MODERN_CONFIG, era_config
-from elitetracker.pipeline import europe_events, load_slices, market_values, red_table, seed_ratings, shot_count_table, shot_table, stakes_table, threat_table
+from elitetracker.model.elo import EloConfig
+from elitetracker.pipeline import europe_events, load_slices, market_values, red_table, seed_ratings, shot_count_table, shot_table, stakes_table, threat_table, touches_table
 
 
 def _frange(start: float, stop: float, step: float) -> list[float]:
@@ -50,7 +49,7 @@ def _blend_forward_split(slices, seeds, shots, score_from, split_season, gamma_v
     # Elo-only card for all matches (the baseline to blend against).
     stakes = stakes_table()
     elo_card = walk_forward(slices, seeds, EloConfig(), score_from_season=score_from,
-                            name="elo", shots=shots, league="eliteserien", values=market_values(), stakes=stakes)
+                            name="elo", shots=shots, touches=touches_table(), league="eliteserien", stakes=stakes, europe=europe_events())
 
     # Replay AD over the full corpus once per gamma value.
     cards = []
@@ -101,9 +100,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--score-from", type=int, default=2022,
                         help="first season scored (earlier seasons warm up the ratings)")
-    parser.add_argument("--k-min", type=float, default=16.0)
-    parser.add_argument("--k-max", type=float, default=32.0)
-    parser.add_argument("--k-step", type=float, default=2.0)
     parser.add_argument("--home-min", type=float, default=50.0)
     parser.add_argument("--home-max", type=float, default=100.0)
     parser.add_argument("--home-step", type=float, default=5.0)
@@ -111,8 +107,6 @@ def main(argv: list[str] | None = None) -> int:
                         help="home_advantage_beta minimum (0.0 = constant)")
     parser.add_argument("--beta-max", type=float, default=0.5)
     parser.add_argument("--beta-step", type=float, default=0.1)
-    parser.add_argument("--regression", type=float, nargs="*", default=[EloConfig.eliteserien_regression],
-                        help="eliteserien_regression values to try (default: the current one)")
     parser.add_argument("--top", type=int, default=10, help="how many configs to show")
     # Forward-split blend sweep mode.
     parser.add_argument("--blend", action="store_true",
@@ -145,24 +139,12 @@ def main(argv: list[str] | None = None) -> int:
         return _blend_forward_split(slices, seeds, shots, args.score_from,
                                     args.split_season, gammas, args.top)
 
-    cards = [walk_forward(slices, seeds, EloConfig(), score_from_season=args.score_from, name="base",
-                           league="eliteserien", shots=shots, values=market_values(), stakes=stakes_table())]
-    for k in _frange(args.k_min, args.k_max, args.k_step):
-        for home in _frange(args.home_min, args.home_max, args.home_step):
-            for reg in args.regression:
-                for beta in _frange(args.beta_min, args.beta_max, args.beta_step):
-                    # The scored matches (Eliteserien from the boundary season) are
-                    # rated with the modern config, so the sweep has to move that
-                    # one; the legacy config still warms the ratings up to it.
-                    legacy = EloConfig(home_advantage=home, eliteserien_regression=reg,
-                                       home_advantage_beta=beta)
-                    modern = replace(MODERN_CONFIG, k_factor=k, home_advantage=home,
-                                     eliteserien_regression=reg, home_advantage_beta=beta)
-                    cards.append(walk_forward(slices, seeds, legacy,
-                                              score_from_season=args.score_from,
-                                              name=f"k={k:.0f} ha={home:.0f} reg={reg:.2f} b={beta:.2f}",
-                                              league="eliteserien", shots=shots, values=market_values(),
-                                              stakes=stakes_table(), config_for=lambda lg, s, l=legacy, m=modern: era_config(s, l, m)))
+    card = lambda config, name: walk_forward(slices, seeds, config, score_from_season=args.score_from, name=name, league="eliteserien",
+                                             shots=shots, touches=touches_table(), stakes=stakes_table(), europe=europe_events())
+    cards = [card(EloConfig(), "base")]
+    for home in _frange(args.home_min, args.home_max, args.home_step):
+        for beta in _frange(args.beta_min, args.beta_max, args.beta_step):
+            cards.append(card(EloConfig(home_advantage=home, home_advantage_beta=beta), f"ha={home:.0f} b={beta:.2f}"))
 
     shown = sorted(cards, key=lambda card: card.log_loss)[: max(1, args.top)]
     print(f"Scored from season {args.score_from}  |  {len(cards) - 1} configs + baseline\n")

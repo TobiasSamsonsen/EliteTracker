@@ -14,8 +14,8 @@ Rewinding marks later matches unplayed rather than dropping them, so every
 snapshot still simulates a full fixture list and the distributions stay
 comparable across dates.
 
-The first snapshot is pre-season: nothing played, ratings straight from the
-2025 tables. It shows what the seeding alone predicted.
+The first snapshot is pre-season: nothing played, every club as the winter
+left it.
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ from typing import Callable, Iterable
 
 from elitetracker.model.attack_defence import AttackDefence
 from elitetracker.model.box_share import Gap
+from elitetracker.model.career import Ratings
 from elitetracker.model.elo import EloConfig
 from elitetracker.model.europe_rating import EuropeanEvent
-from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.model.ratings import build_rating_table
 from elitetracker.normalize.matches import Match
 from elitetracker.simulation.season import DEFAULT_SEED, DEFAULT_SIMULATIONS, SimulationConfig, simulate_season
@@ -134,12 +134,13 @@ def build_snapshot(
     on: str,
     league_matches: list[Match],
     all_matches: list[Match],
-    seeds: dict[str, TeamRating],
+    start: Ratings,
     *,
     prior: AttackDefence | None = None,
     elo_config: EloConfig | None = None,
     config: HistoryConfig | None = None,
     shots: dict[str, tuple[float, ...]] | None = None,
+    touches: dict[str, tuple[float, float]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
     box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
@@ -154,7 +155,7 @@ def build_snapshot(
     rewound_all = as_of_date(all_matches, on)
     rewound_league = as_of_date(league_matches, on)
 
-    ratings = build_rating_table(seeds, rewound_all, config=elo_config, shots=shots, europe=[event for event in europe if event.day <= on])
+    ratings = build_rating_table(start, rewound_all, shots=shots, touches=touches, europe=[event for event in europe if event.day <= on])
     projection = simulate_season(
         rewound_league,
         ratings,
@@ -178,12 +179,13 @@ def build_snapshot(
 def build_history(
     league_matches: list[Match],
     all_matches: list[Match],
-    seeds: dict[str, TeamRating],
+    start: Ratings,
     *,
     prior: AttackDefence | None = None,
     elo_config: EloConfig | None = None,
     config: HistoryConfig | None = None,
     shots: dict[str, tuple[float, ...]] | None = None,
+    touches: dict[str, tuple[float, float]] | None = None,
     league: str = "",
     stakes_lines: tuple[int, ...] = (),
     box_gaps: Callable[[list[Match]], dict[str, Gap]] | None = None,
@@ -217,11 +219,12 @@ def build_history(
             on,
             league_matches,
             all_matches,
-            seeds,
+            start,
             prior=prior,
             elo_config=elo_config,
             config=config,
             shots=shots,
+            touches=touches,
             league=league,
             stakes_lines=stakes_lines,
             box_gaps=box_gaps,

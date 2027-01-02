@@ -17,7 +17,7 @@ from elitetracker.normalize.matches import Match
 import numpy as np
 
 from elitetracker.pipeline import (
-    RUN_IN_ROUNDS, Band, _add_swings, _compute_high_stakes, _coming_round, _next_stakes, _rival_watch, build_all_careers, build_report,
+    RUN_IN_ROUNDS, Band, _add_swings, _compute_high_stakes, _coming_round, _next_stakes, _rival_watch, build_report,
 )
 from elitetracker.simulation.history import HistoryConfig
 from elitetracker.simulation.season import SimulationConfig, simulate_season
@@ -470,9 +470,8 @@ def tiny_league(tmp_path):
 
 class TestReport:
     def test_the_report_carries_the_stakes_and_the_table_points_at_them(self, tiny_league):
-        careers = build_all_careers(tiny_league)
         report = build_report(
-            "eliteserien", 2016, root=tiny_league, careers=careers,
+            "eliteserien", 2016, root=tiny_league,
             simulation=SimulationConfig(simulations=2000, seed=4),
             history=HistoryConfig(simulations=60, max_snapshots=4),
         )
@@ -509,9 +508,8 @@ class TestReport:
             assert row["high_stakes_match_ids"] == [e["match_id"] for e in own]
 
     def test_the_report_carries_each_clubs_next_stake(self, tiny_league):
-        careers = build_all_careers(tiny_league)
         report = build_report(
-            "eliteserien", 2016, root=tiny_league, careers=careers,
+            "eliteserien", 2016, root=tiny_league,
             simulation=SimulationConfig(simulations=2000, seed=4),
             history=HistoryConfig(simulations=60, max_snapshots=4),
         )
@@ -523,9 +521,8 @@ class TestReport:
             assert entry["band_tone"] == "champion"
 
     def test_a_finished_season_has_no_stakes(self, tiny_league):
-        careers = build_all_careers(tiny_league)
         report = build_report(
-            "eliteserien", 2015, root=tiny_league, careers=careers,
+            "eliteserien", 2015, root=tiny_league,
             simulation=SimulationConfig(simulations=2000, seed=4),
             history=HistoryConfig(simulations=60, max_snapshots=4),
         )
@@ -536,9 +533,8 @@ class TestReport:
             assert row["high_stakes_match_ids"] == []
 
     def test_the_same_seed_builds_the_same_stakes(self, tiny_league):
-        careers = build_all_careers(tiny_league)
         kwargs = dict(
-            root=tiny_league, careers=careers,
+            root=tiny_league,
             simulation=SimulationConfig(simulations=2000, seed=4),
             history=HistoryConfig(simulations=60, max_snapshots=4),
         )

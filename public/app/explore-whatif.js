@@ -55,7 +55,7 @@ function whatIfPrepare(report) {
   return prepared;
 }
 
-/* The clubs as `rated` has them (`rerateSeason`'s Elo and attack/defence), or
+/* The clubs as `rated` has them (`rerateSeason`'s rating and attack/defence), or
    as the report has them when null. */
 function whatIfModel(report, rated) {
   if (!rated) return report.model;
@@ -70,8 +70,8 @@ function whatIfPrice(report, prepared, rated, indices = null) {
   const model = whatIfModel(report, rated);
   const games = indices ? indices.map((i) => prepared.games[i]) : prepared.games;
   return games.map(({ home, away, game }) => {
-    const homeRating = rated ? rated.elo[game.home_id] : game.home_rating;
-    const awayRating = rated ? rated.elo[game.away_id] : game.away_rating;
+    const homeRating = rated ? rated.ratings[game.home_id] : game.home_rating;
+    const awayRating = rated ? rated.ratings[game.away_id] : game.away_rating;
     const odds = matchOdds(model, homeRating + surfaceEdge(model, game.home_id, game.away_id), awayRating);
     // A club's recent play says nothing about a match this far ahead (pipeline.box_until).
     const late = model.box_share && game.date > model.box_share.until;
@@ -431,7 +431,7 @@ function renderWhatIf(report, body) {
     const rows = locked.map((i) => {
       const { game } = prepared.games[i];
       const score = locks.get(String(game.match_id));
-      return [String(game.match_id), String(game.home_id), String(game.away_id), score[0], score[1], null, null, null, null];
+      return [String(game.match_id), String(game.home_id), String(game.away_id), score[0], score[1], null, null, null, null, null, null, game.date];
     });
     const stages = whatIfStages(prepared.games, locked);
     const byStage = new Map();
