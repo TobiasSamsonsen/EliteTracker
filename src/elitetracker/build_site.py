@@ -67,7 +67,7 @@ from elitetracker.pipeline import (
     build_history_snapshot,
     build_report,
     careers_payload,
-    eliteserien_ratings,
+    league_ratings,
     h2h_payload,
     lineups_payload,
     match_extras_payload,
@@ -530,7 +530,7 @@ def build_site(
     europe = europe_payload(root.parent / EUROPE_PATH.name)
     if europe is not None:
         write_payload(out_dir / "europe.json", with_places(europe, competitions), root)
-    if (rated := ratings_payload(root.parent, eliteserien_ratings(careers, root))) is not None:
+    if (rated := ratings_payload(root.parent, *(league_ratings(careers, league, root) for league in ("eliteserien", "obosligaen")))) is not None:
         write_payload(out_dir / "europe-ratings.json", rated, root)
     if (ranking := coefficient_payload(root.parent)) is not None:
         write_payload(out_dir / "uefa.json", ranking, root)

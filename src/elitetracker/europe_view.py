@@ -15,6 +15,7 @@ until the new season's league phases are listed, that is all a page has. Its mat
 from __future__ import annotations
 
 import json
+from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -176,31 +177,39 @@ def rated_crests(data_dir: Path) -> dict[str, list[str]]:
     listed = {name: crest_key(club) for club, (name, _) in load_europe(data_dir / EUROPE_PATH.name).get("names", {}).items()}
     seen = quali.load_qualifying(data_dir / quali.QUALIFYING_PATH.name)["names"]
     return {club: [name, seen[club][1] if club in seen else listed.get(name) or crest_key(f"fotmob/{club}")]
-            for club, (name, country, _) in held.get("clubs", {}).items() if country != "NOR"}
+            for club, (name, country, _) in {**held.get("second", {}).get("clubs", {}), **held.get("clubs", {})}.items() if country != "NOR"}
 
 
-def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]]) -> dict[str, Any] | None:
+def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]], obos: dict[str, tuple[str, float]] | None = None) -> dict[str, Any] | None:
     """Every club in Europe and every league by one rating (``/data/europe-ratings.json``), from `europe_results`' strengths.
 
-    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows): shown as it is, and what places the others.
+    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows): shown as it is, and what places the others. ``obos``: OBOS-ligaen's,
+    the same way, which the site has on that scale already.
     ``clubs``: [name, country, rating, our id or null, crest or null], the best first; ``leagues``: [country, league, rating, clubs,
-    the best one's place in ``clubs``], a league's rating its clubs' mean. A country without a league here has clubs and no league."""
+    the best one's place in ``clubs``], a league's rating its clubs' mean. A country without a league here has clubs and no league. A second
+    division, and a club in one, has a 2 at the end."""
     held = europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name)
     if not held or not ours:
         return None
     crests = {club: key for club, (_, key) in rated_crests(data_dir).items()}
-    names = {club: (name, country) for club, (name, country, _) in held["clubs"].items()} | {club: (name, "NOR") for club, (name, _) in ours.items()}
-    rated = on_the_scale({club: s for club, (_, country, s) in held["clubs"].items() if country != "NOR" or club in ours}, {club: r for club, (_, r) in ours.items()})
-    clubs = []
+    obos, second = obos or {}, held.get("second", {"countries": {}, "clubs": {}})
+    site = ours | obos
+    names = {club: (name, country) for club, (name, country, _) in (second["clubs"] | held["clubs"]).items()} | {club: (name, "NOR") for club, (name, _) in site.items()}
+    abroad = {club: s for club, (_, country, s) in (second["clubs"] | held["clubs"]).items() if country != "NOR" or club in ours}
+    rated = on_the_scale(abroad, {club: r for club, (_, r) in ours.items()}) | {club: r for club, (_, r) in obos.items()}
+    below = obos.keys() | (second["clubs"].keys() - held["clubs"].keys())
+    clubs, members = [], defaultdict(list)              # (country, whether it is the second division) -> its clubs' places in the list
     for club, rating in sorted(rated.items(), key=lambda item: (-item[1], names[item[0]][0])):
         name, country = names[club]
-        crest = crests.get(club) if club not in ours else None
-        clubs.append([name, country, round(rating), club if club in ours else None, f"europe/{crest}" if crest and (CREST_DIR / f"{crest}.webp").exists() else None])
+        crest = crests.get(club) if club not in site else None
+        members[country, club in below].append((len(clubs), rating))
+        clubs.append([name, country, round(rating), club if club in site else None, f"europe/{crest}" if crest and (CREST_DIR / f"{crest}.webp").exists() else None,
+                      *([2] if club in below else [])])
     leagues = []
-    for country, league in held["countries"].items():
-        at = [i for i, club in enumerate(clubs) if club[1] == country]
-        if league and at:
-            leagues.append([country, league, round(sum(rated[c] for c in rated if names[c][1] == country) / len(at)), len(at), at[0]])
+    for two, named in ((False, held["countries"]), (True, second["countries"] | ({"NOR": "OBOS-ligaen"} if obos else {}))):
+        for country, league in named.items():
+            if league and (own := members[country, two]):
+                leagues.append([country, league, round(sum(r for _, r in own) / len(own)), len(own), own[0][0], *([2] if two else [])])
     return {"asof": held["asof"], "clubs": clubs, "leagues": sorted(leagues, key=lambda row: -row[2])}
 
 

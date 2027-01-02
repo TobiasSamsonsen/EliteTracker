@@ -53,6 +53,9 @@ BELOW, S_BELOW = 0.02, 0.7
 S_EUR, Q_EUR, KEEP_EUR = 0.198529, 0.000519031, 0.778
 S_LEVEL, Q_LEVEL, LEVEL_COEFFICIENT = 0.338983, 0.000241958, 0.22037
 E_NOISE, E_XG, E_NOISE_XG, E_EDGE, Q_EDGE = 1.15852, 0.656, 1.02, 0.244444, 8.76539e-07
+# A second division: how far its mean is below the first's and the doubt of it (328 cup ties between the two in England and Germany,
+# 2019-2026, say about 0.75), what a season may move it, and the doubt a club's move adds.
+APART, S_APART, Q_APART, S_MOVED = 0.7, 0.15, 0.02, 0.25
 
 
 @dataclass(frozen=True)
@@ -276,27 +279,90 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
     return Europe(meetings, {c: float(x[i]) for c, i in at.items()}, {n: float(x[i]) for n, i in level.items()}, side)
 
 
+def second_forms(first: list[Result], second: list[Result], forms: dict[str, Form]) -> dict[str, float]:
+    """Each club of a country's latest second-division season against the first division's mean, as `league_forms` has the first's.
+
+    One filter over both divisions: a club keeps what is known of it when it moves, and the clubs that move tell how far apart the two
+    are. Only the page of Europe's clubs reads it. The first division's own ratings do not: what a promoted club did below foretells its
+    first season no better than LOW does (PROJECT_STATUS.md, "Second divisions")."""
+    play = [(r, xg, tier) for tier, rows in enumerate((first, second)) for r, xg in zip(rows, seen_play(rows))]
+    play.sort(key=lambda p: (p[0].day, p[0].home))
+    began, season, clock = min(r.season for r, _, _ in play), None, play[0][0].day
+    at, tier_of, goals, edge = {}, {}, [1.33, 1.33], [EDGE, EDGE]
+    x, P = np.array([APART]), np.array([[S_APART ** 2]])                     # how far apart the divisions are, and then the clubs
+    for day, batch in groupby(play, key=lambda p: p[0].day):
+        batch = list(batch)
+        year = max(r.season for r, _, _ in batch)
+        if season is not None and year > season:                            # every club towards its own division's mean
+            A = np.eye(len(x)) * KEEP
+            A[0, 0] = 1
+            A[[at[c] for c, tier in tier_of.items() if tier], 0] = KEEP - 1
+            x, P = A @ x, A @ P @ A.T + np.diag([Q_APART ** 2, *[NEW_SEASON] * (len(x) - 1)])
+        season = max(season or year, year)
+        for r, _, tier in batch:
+            for club in (r.home, r.away):
+                if club not in at:
+                    mean, sd = (0.0, S_START) if r.season == began else (LOW, S_NEW)
+                    at[club], n = len(x), len(x)
+                    x, P = np.append(x, mean - tier * x[0]), np.pad(P, (0, 1))
+                    P[n, :n] = P[:n, n] = -tier * P[0, :n]
+                    P[n, n] = tier * P[0, 0] + sd ** 2
+                elif tier_of[club] != tier:
+                    P[at[club], at[club]] += S_MOVED ** 2
+                tier_of[club] = tier
+        P[np.arange(1, len(x)), np.arange(1, len(x))] += Q * max(0, _days(clock, day)) / 7
+        clock = day
+        H, z, noise = np.zeros((len(batch), len(x))), np.zeros(len(batch)), np.zeros(len(batch))
+        for i, (r, xg, tier) in enumerate(batch):
+            h, a = at[r.home], at[r.away]
+            H[i, h], H[i, a] = 1, -1
+            z[i], noise[i] = _surprise(x[h] - x[a] + edge[tier], goals[tier], r.home_goals, r.away_goals, xg, (NOISE, XG, NOISE_XG))
+        x, P = _update(x, P, H, z, noise)
+        for r, _, tier in batch:
+            edge[tier] += 0.002 * ((r.home_goals - r.away_goals) / goals[tier] - edge[tier])
+            goals[tier] += 0.002 * ((r.home_goals + r.away_goals) / 2 - goals[tier])
+    top, below = latest_clubs(first), latest_clubs(second)
+    zero = sum(forms[c][1][-1] - x[at[c]] for c in top) / len(top)          # the first's clubs stand where `league_forms` has them
+    return {c: float(x[at[c]]) + zero for c in below - top}
+
+
+def latest_clubs(rows: Iterable[Result]) -> set[str]:
+    """A league's clubs now. In its first round a season has only the clubs that have played: until most have, the last one's stand."""
+    seasons: dict[int, set[str]] = defaultdict(set)
+    for r in rows:
+        seasons[r.season] |= {r.home, r.away}
+    *before, latest = sorted(seasons)
+    return seasons[before[-1]] if before and len(seasons[latest]) < 0.75 * len(seasons[before[-1]]) else seasons[latest]
+
+
 def strengths(results: Iterable[Result], country: dict[str, str], forms: dict[str, Form], found: Europe) -> dict[str, float]:
     """Every club of each league's latest season -> its strength in log goals. A league whose clubs have not met
     others in Europe has no level, and no strengths. From a country without a league here: its clubs in Europe this
     season or the last one, as its best."""
-    clubs: dict[str, dict[int, set[str]]] = defaultdict(lambda: defaultdict(set))
+    clubs: dict[str, list[Result]] = defaultdict(list)
     abroad: dict[str, int] = {}
     for r in results:
         if r.comp is None:
-            clubs[r.country][r.season] |= {r.home, r.away}
+            clubs[r.country].append(r)
         else:
             abroad |= {r.home: r.season, r.away: r.season}
     out = {}
-    for n, seasons in clubs.items():
-        *before, latest = sorted(seasons)
-        # In its first round a season has only the clubs that have played: until most have, the last one's stand.
-        members = seasons[before[-1]] if before and len(seasons[latest]) < 0.75 * len(seasons[before[-1]]) else seasons[latest]
+    for n, rows in clubs.items():
         if n in found.levels:
-            out |= {c: found.levels[n] + found.beyond.get(c, 0.0) + BETA * forms[c][1][-1] for c in members}
+            out |= {c: found.levels[n] + found.beyond.get(c, 0.0) + BETA * forms[c][1][-1] for c in latest_clubs(rows)}
     newest = max(abroad.values(), default=0)
     return out | {c: found.levels[country[c]] + found.beyond[c] + BETA * E_TOP for c, season in abroad.items()
                   if season >= newest - 1 and country.get(c) and country[c] not in clubs}
+
+
+def second_strengths(results: Iterable[Result], second: dict[str, list[Result]], forms: dict[str, Form], found: Europe) -> dict[str, tuple[str, float]]:
+    """Every club of the second divisions (`second`, by country) -> (country, strength), as `strengths` has the first's."""
+    first: dict[str, list[Result]] = defaultdict(list)
+    for r in results:
+        if r.comp is None and r.country in second:
+            first[r.country].append(r)
+    return {c: (n, found.levels[n] + found.beyond.get(c, 0.0) + BETA * form) for n, rows in second.items() if rows and first[n] and n in found.levels
+            for c, form in second_forms(first[n], rows, forms).items()}
 
 
 def on_the_scale(strength: dict[str, float], ours: dict[str, float]) -> dict[str, float]:

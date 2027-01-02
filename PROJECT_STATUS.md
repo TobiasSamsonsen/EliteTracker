@@ -6478,6 +6478,22 @@ Better in 8 of 9 seasons (2020, one-legged ties, +0.0029). With extra trees aver
 match does not change with its own result (tests). The weights and trees of a season have seen only the seasons before it; the choice of parts has been looked at on all of them.
 
 
+## Second divisions among Europe's clubs (2027-01-02) - on the page alone, no version
+
+**Question.** The owner: "we might need to add some second leagues to the ranking, at least championship". PitchAPI has ten in Europe with xG and touches (England and Germany from 2015 or before, the others from 2024 or 2025; not Norway's). All ten are in, and OBOS-ligaen at the site's own ratings.
+
+**How far apart are two divisions?** One filter over both, where a club keeps its rating when it moves. Cup ties between the divisions (fotmob, 2019-2026), which that filter never sees, in log goals:
+
+| ties | n | the filter | the cups |
+|---|---|---|---|
+| EFL Cup | 92 | 0.65 | 1.00 +- 0.16 |
+| FA Cup | 122 | 0.65 | 0.70 +- 0.13 |
+| DFB-Pokal | 114 | 0.57 | 0.62 +- 0.14 |
+
+All three together about 0.75, so a country starts from 0.7 +- 0.15 (about 145 points) and its own clubs move it. The doubt left is about 0.13 to 0.15: some 30 points for a whole division.
+
+**Should the first divisions' ratings read the second's?** No. Log loss on promoted clubs' first seasons, a promoted club's rating from below against today's start of -0.3: England +0.0045 (1,111 matches, t +2.1, worse), Germany +0.0016 (729, t +0.7), the Netherlands +0.0029, Turkey +0.0019, Denmark +0.0039 (93 to 143 each, t 0.2 to 1.1). So they stand apart: no rating of a Norwegian club and no odds reads a second division, and a test holds it.
+
 ## Europe's leagues from PitchAPI (2027-01-01) - the same data from another provider, no version
 
 The owner: "Are we not using pitchapi for everything we can? Why are you using different providers than pitchapi, for the same data

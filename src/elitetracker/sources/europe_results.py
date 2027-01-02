@@ -9,6 +9,9 @@ page's name its country, or UEFA's competition, and the year the season begins i
 in them. Ids are fotmob's, the Norwegian clubs' ours. The live one also has ``asked`` (country or competition -> when), ``next`` (-> its
 first kick-off without a result), ``pitchapi`` ({"leagues": {country: its id there}, "clubs": {its id there: ours}}) and ``waiting``.
 
+A country's second division is there as ``ENG2``, in the same form (ten of them, `SECOND`). The ratings that move our clubs and make the odds
+never see one: `world` holds them by themselves, for the page of Europe's clubs alone.
+
 PitchAPI has everything it can (`listed`, `fill`): the results of the 27 leagues it covers, a list a league at most once a day, and then
 each new match's xG and touches, two requests a match; ``waiting`` is the matches that have not got theirs yet. UEFA's league phases and
 knockouts cost no request: the European pages have them from PitchAPI already (`update_proper`).
@@ -48,6 +51,7 @@ HISTORY_PATH, RESULTS_PATH, RATINGS_PATH = Path("data/europe_history.json"), Pat
 MODEL_PATH, TREES_PATH = Path("data/europe_model.json"), Path("data/europe_trees.json")            # the odds' weights and the qualifying's trees, by hand
 STRENGTH_PATH = Path("data/europe_strength.json")                                                 # what the pages price with
 UEFA = {"clq": "10611", "cl": "42", "elq": "10613", "el": "73", "eclq": "10615", "ecl": "10216"}
+SECOND = "2"                                   # after a country's code: its second division
 PROPER = ("cl", "el", "ecl")                   # the league phases and knockouts, PitchAPI's; the qualifying is fotmob's
 OVER = timedelta(minutes=150)                  # after kick-off a result is there, extra time and all
 LEAGUE_EVERY, AGAIN = timedelta(days=3), timedelta(hours=20)      # a league's page at fotmob; its list at PitchAPI, and a page whose match has no result yet (postponed)
@@ -331,7 +335,7 @@ def update_results(path: Path = RESULTS_PATH, *, now: datetime, only: tuple[str,
             lacking = {(r[0], r[1]) for r in rows if r[5] is None and ((r[0], r[1]) not in known or now.date() - date.fromisoformat(r[0]) <= NO_SHOTS)}
             data["waiting"] = data.get("waiting", {}) | {match: [name, *key, home] for key, (match, home) in ids.items() if key in lacking}
         for club, called in names.items():
-            country = where if where not in UEFA else (data["clubs"].get(club) or [None, None])[1]
+            country = where.removesuffix(SECOND) if where not in UEFA else (data["clubs"].get(club) or [None, None])[1]
             data["clubs"][club] = [called, country]
         data["asked"][where] = stamp
         data["next"][where] = coming
@@ -428,6 +432,7 @@ class World:
     names: dict[str, str]
     leagues: dict[str, str]
     forms: dict[str, rating.Form]
+    second: dict[str, list[rating.Result]]      # a country's second division, by itself
     found: rating.Europe
     ours: dict[str, str | None]         # `club_of`
 
@@ -464,14 +469,17 @@ def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, A
     if not history or not live:
         return None
     clubs = history["clubs"] | live["clubs"]
-    results = sorted([*results_of(history), *results_of(live), *norwegian(slices, xg, touches)], key=lambda r: (r.day, r.home))
+    results, second = [], defaultdict(list)
+    for r in sorted([*results_of(history), *results_of(live), *norwegian(slices, xg, touches)], key=lambda r: (r.day, r.home)):
+        below = r.country and r.country.endswith(SECOND)
+        (second[r.country.removesuffix(SECOND)] if below else results).append(r)
     country = {c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)}
     names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in slices for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
     forms = rating.league_forms(results)
     ours = club_of(_read(data_dir / "europe.json"), live, names)
     results = sorted([*results, *fixtures(data_dir, results, ours)], key=lambda r: (r.day, r.home))
     return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"},
-                 forms, rating.europe(results, country, forms, history["coefficients"]), ours)
+                 forms, dict(second), rating.europe(results, country, forms, history["coefficients"]), ours)
 
 
 def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
@@ -499,10 +507,13 @@ def update_ratings(data_dir: Path, known: World, *, now: datetime) -> int:
     data = {"asof": last, "countries": {n: leagues.get(n) for n in sorted({country[c] for c in strength})},
             "clubs": {c: [names.get(c, c), country[c], round(s, DECIMALS)] for c, s in sorted(strength.items(), key=lambda t: -t[1])},
             "matches": [rows[k] for k in sorted(rows)]}
+    if below := {c: v for c, v in rating.second_strengths(results, known.second, forms, found).items() if c not in strength}:
+        data["second"] = {"countries": {n: leagues[n + SECOND] for n in sorted({n for n, _ in below.values()})},
+                          "clubs": {c: [names.get(c, c), n, round(s, DECIMALS)] for c, (n, s) in sorted(below.items(), key=lambda t: -t[1][1])}}
     if data != before:
         short = lambda v: json.dumps(v, ensure_ascii=False, separators=(",", ":"))
-        _write(path, "{\n" + f'"asof":{short(data["asof"])},\n"countries":{short(data["countries"])},\n"clubs":{{\n'
-               + ",\n".join(f"{short(c)}:{short(v)}" for c, v in data["clubs"].items()) + '\n},\n"matches":[\n'
+        lines = lambda part: f'"countries":{short(part["countries"])},\n"clubs":{{\n' + ",\n".join(f"{short(c)}:{short(v)}" for c, v in part["clubs"].items()) + "\n}"
+        _write(path, "{\n" + f'"asof":{short(data["asof"])},\n{lines(data)},\n' + (f'"second":{{\n{lines(data["second"])}\n}},\n' if below else "") + '"matches":[\n'
                + ",\n".join(short(r) for r in data["matches"]) + "\n]\n}\n")
     return fresh
 

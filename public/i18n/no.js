@@ -72,7 +72,7 @@ const translationsNo = {
   'explore.best.short': 'De mest underholdende kampene siden 2015',
   'explore.best.seo': 'Beste kamper i Eliteserien og OBOS-ligaen siden 2015',
   'explore.ratings.title': 'Europas klubber',
-  'explore.ratings.desc': 'Alle klubber og ligaer i Europas toppdivisjoner, målt på samme skala som Eliteserien.',
+  'explore.ratings.desc': 'Klubbene og ligaene i Europas toppdivisjoner og elleve andredivisjoner, målt på samme skala som Eliteserien.',
   'explore.ratings.short': 'Klubber og ligaer på Eliteseriens skala',
   'explore.ratings.seo': 'Europas beste klubber og ligaer, rangert etter rating — EliteTracker',
   'explore.players.title': 'Spillere',

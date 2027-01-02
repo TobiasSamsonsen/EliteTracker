@@ -73,6 +73,25 @@ def test_a_season_just_begun_keeps_the_last_ones_clubs(world):
     assert set(rating.strengths(results, country, forms, rating.europe(results, country, forms, coefficients))) == set("12345678")
 
 
+def test_a_second_division_stands_under_the_first(world):
+    results, country, coefficients = world
+    below = league("AAA2", ["a", "b", "c", "d"], 2024, strong="a")
+    forms = rating.league_forms(results)
+    found = rating.europe(results, country, forms, coefficients)
+    second = rating.second_strengths(results, {"AAA": below}, forms, found)
+    assert set(second) == set("abcd") and {n for n, _ in second.values()} == {"AAA"}
+    mean = lambda values: sum(values) / len(values)
+    under = rating.second_forms([r for r in results if r.country == "AAA"], below, forms)
+    assert mean([forms[c][1][-1] for c in "1234"]) - mean(list(under.values())) == pytest.approx(rating.APART, abs=0.02)
+    assert second["a"][1] > second["b"][1]
+    # The worst of the first goes down and wins everything there, and the best of the second comes up and holds its own: the two are far apart.
+    top = [r for r in results if r.country == "AAA"] + league("AAA", ["1", "2", "3", "a"], 2025)
+    moved = below + league("AAA2", ["4", "b", "c", "d"], 2025, strong="4")
+    forms = rating.league_forms(top)
+    again = rating.second_forms(top, moved, forms)
+    assert set(again) == set("4bcd") and again["4"] > again["b"]
+
+
 def test_a_country_without_a_league_has_its_clubs_in_europe(world):
     results, country, coefficients = world
     results = sorted([*results, R("2025-04-02", "9", "5", 0, 2, 2024, None, "ecl")], key=lambda r: r.day)
@@ -369,7 +388,7 @@ def test_the_page_has_our_clubs_as_this_seasons_table_has_them(monkeypatch):
                "2": TeamCareer("2", "Viking", [("2026-12-13", 1875.0)], [record(2026, "eliteserien", 1800.0, 1875.0), record(2027, "eliteserien", 1848.0, 1848.0)]),
                "3": TeamCareer("3", "Gone down", [("2026-12-13", 1500.0)], [record(2026, "eliteserien", 1550.0, 1500.0), record(2027, "obosligaen", 1510.0, 1510.0)])}
     monkeypatch.setattr(pipeline, "current_season", lambda root: 2027)
-    assert pipeline.eliteserien_ratings(careers) == {"1": ("Glimt", 1915.9), "2": ("Viking", 1848.0)}
+    assert pipeline.league_ratings(careers, "eliteserien") == {"1": ("Glimt", 1915.9), "2": ("Viking", 1848.0)}
 
 
 @pytest.fixture()
@@ -540,6 +559,38 @@ def test_the_page_shows_ours_as_the_site_does_and_every_league(data_dir):
     assert [row[:2] + row[3:] for row in page["leagues"]] == [["AAA", "A-ligaen", 4, 0], ["NOR", "Eliteserien", 4, page["clubs"].index(clubs["Femmeren"])]]
     assert page["leagues"][1][2] == round((1711.4 + 1500 + 1490 + 1480) / 4)
     assert europe_view.ratings_payload(folder / "nothing", {"5": ("n5", 1700.0)}) is None
+
+
+def test_a_second_division_is_on_the_page_and_moves_nothing_else(data_dir):
+    folder, slices = data_dir
+    paths = [folder / name for name in ("europe_ratings.json", "europe_strength.json")]
+    def work_out():
+        known = live.world(folder, slices, {}, {})
+        live.update_ratings(folder, known, now=NOW)
+        live.update_strengths(folder, known, now=NOW)
+        return [json.loads(path.read_text(encoding="utf-8")) if path.exists() else None for path in paths]
+    before = work_out()
+    data = json.loads((folder / "europe_results.json").read_text(encoding="utf-8"))
+    data["countries"]["AAA2"] = ["B-ligaen", 999, "autumn"]
+    data["clubs"] |= {c: [f"n{c}", "AAA"] for c in ("101", "102", "103", "104")}
+    data["pages"]["AAA2:2025"] = live.pack([[r.day, r.home, r.away, r.home_goals, r.away_goals, None, False, None] for r in league("AAA2", ["101", "102", "103", "104"], 2025, strong="101")])
+    (folder / "europe_results.json").write_text(json.dumps(data), encoding="utf-8")
+    after = work_out()
+    second = after[0].pop("second")
+    assert after == before and second["countries"] == {"AAA": "B-ligaen"} and next(iter(second["clubs"])) == "101"
+
+    ours = {"5": ("Femmeren", 1711.4), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "8": ("n8", 1480.0)}
+    page = europe_view.ratings_payload(folder, ours, {"20": ("Obosen", 1400.0)})
+    clubs = {c[0]: c for c in page["clubs"]}
+    assert clubs["n101"][1::4] == ["AAA", 2] and clubs["Obosen"] == ["Obosen", "NOR", 1400, "20", None, 2] and len(clubs["n1"]) == 5
+    assert sorted((row[0], row[1], row[3], *row[5:]) for row in page["leagues"]) == [("AAA", "A-ligaen", 4), ("AAA", "B-ligaen", 4, 2), ("NOR", "Eliteserien", 4), ("NOR", "OBOS-ligaen", 1, 2)]
+    assert all(page["clubs"][row[4]][1] == row[0] for row in page["leagues"])
+
+
+def test_every_country_has_its_flag() -> None:
+    root = Path(__file__).resolve().parents[1]
+    held = json.loads((root / "data" / "europe_ratings.json").read_text(encoding="utf-8"))
+    assert all((root / "public" / "logos" / "flags" / f"{country}.webp").exists() for country in held["countries"])
 
 
 def test_the_pages_crests_are_files_the_site_has() -> None:

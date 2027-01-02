@@ -10,16 +10,18 @@ const RATED_LETTERS = { ł: 'l', đ: 'd', ð: 'd', ß: 'ss', ı: 'i', þ: 'th', 
 
 const ratedWords = (text) => clubSlug(String(text).toLowerCase().replace(/[łđðßıþœ]/g, (letter) => RATED_LETTERS[letter])).split('-').filter(Boolean);
 
-/* The file as the page reads it: clubs with their place, leagues with their clubs (the best first) and the three figures they sort by. */
+/* The file as the page reads it: clubs with their place, leagues with their clubs (the best first) and the three figures they sort by.
+   A league's key is its country, with a 2 after it for the second division. */
 function ratedData(file) {
-  const clubs = file.clubs.map(([name, land, rating, id, crest], i) => ({ name, land, rating, id, crest, place: i + 1 }));
-  const leagues = file.leagues.map(([land, name, mean]) => {
-    const own = clubs.filter((club) => club.land === land);
+  const clubs = file.clubs.map(([name, land, rating, id, crest, two = ''], i) => ({ name, land, key: land + two, rating, id, crest, place: i + 1 }));
+  const leagues = file.leagues.map(([land, name, mean, , , two = '']) => {
+    const key = land + two;
+    const own = clubs.filter((club) => club.key === key);
     const top = own.slice(0, RATED_TOP);
-    return { land, name, clubs: own, mean, top: Math.round(top.reduce((sum, club) => sum + club.rating, 0) / top.length), best: own[0].rating };
+    return { land, key, name, clubs: own, mean, top: Math.round(top.reduce((sum, club) => sum + club.rating, 0) / top.length), best: own[0].rating };
   });
   return {
-    asof: file.asof, clubs, leagues, league: new Map(leagues.map((league) => [league.land, league])),
+    asof: file.asof, clubs, leagues, league: new Map(leagues.map((league) => [league.key, league])),
     low: Math.floor(clubs[clubs.length - 1].rating / 100) * 100, high: Math.ceil(clubs[0].rating / 100) * 100,
   };
 }
@@ -32,7 +34,7 @@ function ratedClubs(data, land, query, country) {
   return data.clubs.filter((club) => {
     if (land && club.land !== land) return false;
     if (!asked.length) return true;
-    const words = ratedWords(`${club.name} ${country(club.land)} ${data.league.get(club.land)?.name || ''}`);
+    const words = ratedWords(`${club.name} ${country(club.land)} ${data.league.get(club.key)?.name || ''}`);
     return asked.every((word) => words.some((other) => other.startsWith(word)));
   });
 }
@@ -196,6 +198,12 @@ function ratedCrest(club) {
   return crest;
 }
 
+function ratedFlag(land, country) {
+  const flag = el('img', 'rated-flag');
+  Object.assign(flag, { src: `/logos/flags/${land}.webp`, alt: country, width: 20, height: 15, loading: 'lazy' });
+  return flag;
+}
+
 /* ---------- the clubs ---------- */
 
 function ratedClubView(data, set) {
@@ -223,14 +231,16 @@ function ratedClubView(data, set) {
       { head: '#', name: 'place', cell: (club) => num(club.place) },
       { head: t('ratings.club'), name: 'name', cell: ratedClub },
       { head: t('ratings.league'), name: 'league', cell: (club) => {
-        const league = el('button', 'rated-league', ratedLand(club.land));
+        const country = ratedLand(club.land);
+        const league = el('button', 'rated-league');
         league.type = 'button';
         league.disabled = !!land;
+        league.title = country;
         league.addEventListener('click', () => { set({ land: club.land }); window.scrollTo({ top: 0, behavior: 'instant' }); });
-        if (data.league.has(club.land)) league.append(el('small', '', data.league.get(club.land).name));
+        league.append(ratedFlag(club.land, country), el('span', '', data.league.get(club.key)?.name || country));
         return league;
       } },
-      { head: ratedAxis(data), name: 'lines', cell: (club) => ratedLines(data, { pale: data.league.get(club.land)?.clubs, mark: club.rating }) },
+      { head: ratedAxis(data), name: 'lines', cell: (club) => ratedLines(data, { pale: data.league.get(club.key)?.clubs, mark: club.rating }) },
       { head: t('ratings.rating'), name: 'figure', cell: (club) => el('b', '', num(club.rating)) },
     ], rows, (tr, club) => { tr.classList.toggle('is-ours', !!club.id && !land); return []; }));
     if (rows.length < found.length) list.append(ratedButton('best-more rated__more', t('ratings.all', { n: num(found.length) }), null, () => { all = true; draw(); }));
@@ -256,9 +266,9 @@ function ratedLeagueView(data, set) {
   const table = ratedTable(`rated-table--leagues is-by-${sort}`, [
     { head: '#', name: 'place', cell: (league) => num(rows.indexOf(league) + 1) },
     { head: t('ratings.league'), name: 'name', cell: (league) => {
-      const open = ratedButton('rated-league', ratedLand(league.land), `open-${league.land}`, () => {});
+      const open = ratedButton('rated-league', ratedLand(league.land), `open-${league.key}`, () => {});
       open.append(el('small', '', league.name));
-      open.setAttribute('aria-expanded', String(ratedOpen.has(league.land)));
+      open.setAttribute('aria-expanded', String(ratedOpen.has(league.key)));
       return open;
     } },
     { head: ratedAxis(data), name: 'lines', cell: (league) => ratedLines(data, { pale: league.clubs.slice(counted), counted: league.clubs.slice(0, counted), mark: league[sort] }) },
@@ -275,7 +285,7 @@ function ratedLeagueView(data, set) {
     const inside = el('tr', 'rated-table__inside');
     inside.setAttribute('role', 'row');
     const fill = () => {
-      const open = ratedOpen.has(league.land);
+      const open = ratedOpen.has(league.key);
       inside.hidden = !open;
       tr.querySelector('.rated-league').setAttribute('aria-expanded', String(open));
       if (!open || inside.firstChild) return;
@@ -293,7 +303,7 @@ function ratedLeagueView(data, set) {
     };
     fill();
     tr.addEventListener('click', () => {
-      if (!ratedOpen.delete(league.land)) ratedOpen.add(league.land);
+      if (!ratedOpen.delete(league.key)) ratedOpen.add(league.key);
       fill();
     });
     return [inside];
