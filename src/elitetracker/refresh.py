@@ -586,8 +586,9 @@ def refresh_ratings(root: Path, now: datetime, *, only: tuple[str, ...] | None =
         if filled := europe_results.update_proper(data_dir, now):
             print(f"Europe's results: {filled} UEFA match(es) new or changed")
         if gained or filled or europe_results.ratings_due(data_dir, now) or europe_results.strengths_due(data_dir, now):
-            slices = [(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob("eliteserien_*_matches.json"))]
-            known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root))
+            slices, obos = ([(int(path.name.split("_")[1]), load_matches(path)) for path in sorted(root.glob(f"{league}_*_matches.json"))]
+                            for league in ("eliteserien", "obosligaen"))
+            known = europe_results.world(data_dir, slices, load_xg(data_dir / XG_PATH.name)["matches"], touches_table(root), obos)
             if known is None:
                 return
             added = europe_results.update_ratings(data_dir, known, now=now)

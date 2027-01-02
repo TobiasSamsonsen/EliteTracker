@@ -97,7 +97,7 @@ reports and `careers.json` carry them).
 | v9.0 | 2026-12-12 | e063be1 | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
 | v10.0 | 2027-01-01 | 10724dd, part two 966328e | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. Part two, later the same day: touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in that rating (`europe_rating.seen_play`); the odds of UEFA's matches, which the version does not count, rest on it, follow every round by themselves and cover the qualifying. See "v10.0" and "v10.0, part two" |
-| v10.1 | 2027-01-02 | 067d57c | minor | a match in Europe moves a club's ratings by 0.75 of what a league match would (0.5 before, and still for those before 2020); the winter pulls Eliteserien's clubs 3 % toward the division's mean in both models (12 % before), from the winter into 2021, and those that were in Europe the year before not at all, with the mean held (`EloConfig.eliteserien_regression`, `career.spared`). OBOS-ligaen as it was. See "v10.1" |
+| v10.1 | 2027-01-02 | 067d57c | minor | a match in Europe moves a club's ratings by 0.75 of what a league match would (0.5 before, and still for those before 2020); the winter pulls Eliteserien's clubs 3 % toward the division's mean in both models (12 % before), from the winter into 2021, and those that were in Europe the year before not at all, with the mean held (`EloConfig.eliteserien_regression`, `career.spared`). OBOS-ligaen as it was. On the list of Europe's clubs the Norwegian ones are rated as all the others are. See "v10.1" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -6426,6 +6426,43 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## Europe's list, one rule for all (2027-01-02) - shipped in v10.1
+
+**Asked.** The list of Europe's clubs had the foreign clubs by the filters of `europe_rating` and the Norwegian ones by the site's rating. v10.1 raised the site's alone, and Bodø/Glimt stood 77 points over what the filters say. The owner: make the lists fair. Code, and the rules written
+before the scores: `experiments/improvements/europe_fair.py`, `europe_fair_obos.py`. Seasons with xG, 2021/22 on.
+
+**A. The filters tell matches in Europe better than the site's engine, and v10.1's engine is the worst.** One club's number in each match swapped for the engine's, log loss against the filters' (abroad the site's Elo run in 27 leagues; Norway the site's own code):
+
+| | v10.0's rules | v10.1's rules | v10.1 against v10.0 |
+|---|---|---|---|
+| abroad, 2021/22-2023/24 (2,179) | +0.00463 (t +2.1) | +0.00656 (t +2.5) | +0.00193 (t +2.2) |
+| abroad, 2024/25 on (3,462) | +0.00708 (t +3.0) | +0.01506 (t +4.9) | +0.00798 (t +7.7) |
+| Norwegian clubs, all (244) | +0.00486 (t +0.6) | +0.00954 (t +0.9) | +0.00467 (t +1.1) |
+
+What v10.1 gained, it gained in league matches, which is what the site's rating is for; no odds of a match in Europe reads that rating. Norwegian clubs took 0.063 a match less than v10.1's ratings foretold (t -2.4), 0.012 less than the filters (t -0.5).
+
+**B. The filters keep their winter.** Sparing the clubs in Europe there too (keep 1 and not 0.97): +0.00010 and +0.00022 (t +1.8) in Europe, worse in both periods. Pulling them more (0.94): -0.00018 (t -1.5) in Europe where judged, +0.00013 (t +2.9) in the league. What a club keeps of its own rating in Europe
+(0.778): 0.92 was best on 2021-2023 and +0.00160 (t +1.5) after. **A lead, not taken:** 0.94 for every club and not 0.97 is a little better in all four sets (Europe -0.00019, -0.00042 (t -2.7); league matches -0.00021 (t -3.1), -0.00008). It was there for comparison and not a candidate, and the odds in Europe are fitted on top of 0.97.
+
+**C. The owner's proposal:** a starting point for each league, every league by itself, and the matches in Europe move the leagues and nothing else. The filters are nearly that. Two things differ: a club has a rating of its own in Europe besides its league's (it takes about 60 % of a surprise, its league the rest), and
+80 % of a lead at home counts. Without the two, the levels three times as fast (chosen on 2021-2023), log loss against today's:
+
+| | chosen on (2,425) | judged on (2,668) | both | Norwegian clubs' (244) |
+|---|---|---|---|---|
+| **the proposal, on the filters** | +0.00539 (t +2.8) | +0.00293 (t +1.4) | +0.00410 (t +2.9) | -0.00932 (t -1.4) |
+| the same, 80 % of a lead | +0.00499 (t +2.7) | +0.00207 (t +1.0) | +0.00346 (t +2.4) | -0.00953 (t -1.4) |
+| all of a lead, with the clubs' own rating | +0.00050 (t +0.5) | +0.00159 (t +1.8) | +0.00107 (t +1.6) | -0.00074 (t -0.3) |
+| the proposal, on the site's Elo in every league | +0.00856 (t +2.7) | +0.00739 (t +2.3) | +0.00795 (t +3.5) | -0.00609 (t -0.6) |
+
+- **It can be done,** and by the rule written first (not worse by t 2 where judged) it could be the list's. Over both periods it is worse by t 2.9, so it was not taken; the list would hardly differ (Glimt 1904 and not 1887, both without the second divisions).
+- **Why:** 100 points between two clubs are worth 104 in their own league, 77 +-5 in Europe when they come from the league form and 97 +-3 when they come from the leagues' levels. What stands between two clubs at home does not hold in full abroad.
+
+**OBOS-ligaen.** The site has it 210 points under Eliteserien where the two have met in the cup, the filters of the second divisions 134. The 67 ties of 2019 and 2021-2026 (fotmob; neither has read them) say the site's is 48 +-38 too much, the filters' 23 +-36 too little: nearer, so OBOS-ligaen goes by
+the filters as the ten abroad. Few ties, and the cup is where Eliteserien's clubs rest players. The 22 play-off matches say nothing (37 +-67, 44 +-68 too little).
+
+**What changed.** `ratings_payload` gives every club zero + 257 x strength, Eliteserien's mean still the site's; `world` takes OBOS-ligaen's matches as Norway's second division; the pages of matches in Europe show the same number and place. Site -> list: Bodø/Glimt 1964 -> 1879 (no. 39), Viking 1893 -> 1797 (no. 99),
+Rosenborg 1755 -> 1727, Molde 1678 -> 1698, Brann 1659 -> 1685, Tromsø 1714 -> 1679, Lillestrøm 1643 -> 1602. OBOS-ligaen's mean 1380 -> 1479. The clubs abroad 8 points down, as the two promoted now count in Eliteserien's mean. Ratings, tables and odds elsewhere: nothing.
+
 ## v10.1: matches in Europe count more, and a lighter winter (2027-01-02)
 
 **Shipped** from the three tests below, on the owner's call: a match in Europe at 0.75, no winter pull for Eliteserien's clubs that were in Europe, and for the others "0 to 6 %, whatever looks best for Eliteserien". Both engines. OBOS-ligaen's pulls stand.
@@ -6441,7 +6478,7 @@ odds shown days ahead.
 - **3 %:** the two rows pull in different directions, and it is within 0.000003 of the best in both. It is flat, so this is a choice and not a finding.
 - **Only from the winter into 2021,** the first after a season with xG (`elo.EASED_FROM`), as tested. In the years with goals alone the old 12 % is better. For the same reason the matches in Europe before 2020 stay at 0.5 (0.75 there: +0.00021, t +1.1). Every rating and every odds before 2020 is v10.0's.
 - **How sure.** The sparing rests on the leagues abroad (t -2 to -3 there); in Eliteserien alone nothing here can be told from 0. On the version table's 4,800 matches -0.00007 (t -0.6), Eliteserien 0.99106 -> 0.99093, its xG seasons 0.96501 -> 0.96478.
-- **What moves.** Bodø/Glimt 1904 -> 1964 (no. 22 in Europe), Viking 1849 -> 1893 (no. 37), Rosenborg 1744 -> 1755, Tromsø 1705 -> 1714, Brann 1651 -> 1659, Molde 1676 -> 1679, Lillestrøm 1647 -> 1643; the nine below them 8 to 16 down. OBOS-ligaen's clubs 0 to 4 down. The season's median points move by at most 2.
+- **What moves.** Bodø/Glimt 1904 -> 1964, Viking 1849 -> 1893, Rosenborg 1744 -> 1755, Tromsø 1705 -> 1714, Brann 1651 -> 1659, Molde 1676 -> 1679, Lillestrøm 1647 -> 1643; the nine below them 8 to 16 down. OBOS-ligaen's clubs 0 to 4 down. The season's median points move by at most 2.
 
 **Checks.** The shipped code gives the tested odds to 9e-16 on all 5,280 matches. The golden file of the what-if page was written again and the browser's port meets it. `europe_weight.py`, `europe_weight_xg.py` and `winter_pull.py` stretch v10.0's pulls: run them on commit f1d4b94.
 

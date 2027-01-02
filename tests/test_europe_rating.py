@@ -53,8 +53,8 @@ def test_the_leagues_meet_through_europe(world):
     s = rating.strengths(results, country, forms, found)
     assert s["1"] > s["2"] > s["6"] and s["1"] > s["5"]
     shown = rating.on_the_scale(s, {"5": 1700.0, "6": 1500.0})
-    assert (shown["5"], shown["6"]) == (1700.0, 1500.0)                    # the site's own, as they are
-    assert shown["1"] - shown["2"] == pytest.approx(rating.POINTS_PER_STRENGTH * (s["1"] - s["2"]))
+    assert shown["5"] + shown["6"] == pytest.approx(1700 + 1500)           # their mean is the site's, and nothing else of it
+    assert all(shown[a] - shown[b] == pytest.approx(rating.POINTS_PER_STRENGTH * (s[a] - s[b])) for a, b in ("12", "56", "15"))
 
 
 def test_a_gap_is_from_before_its_match(world):
@@ -549,12 +549,15 @@ def test_the_trees_are_read_as_they_were_taught():
         europe_odds.Trees(held | {"names": held["names"][::-1]})
 
 
-def test_the_page_shows_ours_as_the_site_does_and_every_league(data_dir):
+def test_the_page_rates_ours_as_every_other_club(data_dir):
     folder, slices = data_dir
     live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW)
     page = europe_view.ratings_payload(folder, {"5": ("Femmeren", 1711.4), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "8": ("n8", 1480.0)})
     clubs = {c[0]: c for c in page["clubs"]}
-    assert clubs["Femmeren"] == ["Femmeren", "NOR", 1711, "5", None]
+    strength = {c: v[2] for c, v in json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))["clubs"].items()}
+    points = lambda a, b: pytest.approx(rating.POINTS_PER_STRENGTH * (strength[a] - strength[b]), abs=1)
+    assert clubs["Femmeren"][:2] + clubs["Femmeren"][3:] == ["Femmeren", "NOR", "5", None]
+    assert clubs["Femmeren"][2] - clubs["n6"][2] == points("5", "6") and clubs["n1"][2] - clubs["Femmeren"][2] == points("1", "5")
     assert [c[2] for c in page["clubs"]] == sorted((c[2] for c in page["clubs"]), reverse=True) and page["clubs"][0][0] == "n1"
     assert [row[:2] + row[3:] for row in page["leagues"]] == [["AAA", "A-ligaen", 4, 0], ["NOR", "Eliteserien", 4, page["clubs"].index(clubs["Femmeren"])]]
     assert page["leagues"][1][2] == round((1711.4 + 1500 + 1490 + 1480) / 4)
@@ -585,6 +588,27 @@ def test_a_second_division_is_on_the_page_and_moves_nothing_else(data_dir):
     assert clubs["n101"][1::4] == ["AAA", 2] and clubs["Obosen"] == ["Obosen", "NOR", 1400, "20", None, 2] and len(clubs["n1"]) == 5
     assert sorted((row[0], row[1], row[3], *row[5:]) for row in page["leagues"]) == [("AAA", "A-ligaen", 4), ("AAA", "B-ligaen", 4, 2), ("NOR", "Eliteserien", 4), ("NOR", "OBOS-ligaen", 1, 2)]
     assert all(page["clubs"][row[4]][1] == row[0] for row in page["leagues"])
+
+
+def test_obos_ligaen_is_rated_as_the_second_divisions_abroad(data_dir):
+    folder, slices = data_dir
+    below = [Match(match_id=f"o{i}", date=r.day, time=None, home=f"n{r.home}", away=f"n{r.away}", home_goals=r.home_goals, away_goals=r.away_goals,
+                   played=True, home_id=r.home, away_id=r.away) for i, r in enumerate(league("NOR", ["21", "22", "23", "24"], 2024, strong="21"))]
+    live.update_ratings(folder, live.world(folder, slices, {}, {}), now=NOW)
+    before = json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))
+    live.update_ratings(folder, live.world(folder, slices, {}, {}, [(2024, below)]), now=NOW)
+    held = json.loads((folder / "europe_ratings.json").read_text(encoding="utf-8"))
+    second = held.pop("second")
+    assert held == before and second["countries"] == {"NOR": "OBOS-ligaen"} and set(second["clubs"]) == {"21", "22", "23", "24"}
+
+    # Next season: 21 is up and 8 down, 24 is gone, and 30 is up from below the two, which nobody has rated but the site.
+    ours = {"5": ("n5", 1700.0), "6": ("n6", 1500.0), "7": ("n7", 1490.0), "21": ("n21", 1480.0)}
+    page = europe_view.ratings_payload(folder, ours, {"8": ("n8", 1400.0), "22": ("n22", 1390.0), "23": ("n23", 1380.0), "30": ("n30", 1300.0)})
+    clubs = {c[0]: c for c in page["clubs"]}
+    assert [len(clubs[c]) for c in ("n21", "n8", "n22", "n30")] == [5, 6, 6, 6] and "n24" not in clubs
+    assert sum(clubs[n][2] for n, _ in ours.values()) / 4 == pytest.approx(1542.5, abs=1)
+    assert clubs["n5"][2] - clubs["n22"][2] == pytest.approx(rating.POINTS_PER_STRENGTH * (held["clubs"]["5"][2] - second["clubs"]["22"][2]), abs=1)
+    assert clubs["n30"][2] == pytest.approx(1300 + (clubs["n8"][2] + clubs["n22"][2] + clubs["n23"][2]) / 3 - 1390, abs=1)
 
 
 def test_every_country_has_its_flag() -> None:

@@ -1116,6 +1116,7 @@ const translationsNoTools = {
   'ratings.how.best': 'Hver strek er en klubb, og den høye er den beste.',
   'ratings.press': 'Trykk på en liga for å se klubbene.',
   'ratings.scale': 'Samme skala som Eliteserien.',
+  'ratings.same': 'Alle er målt på samme måte her, så norske klubber kan ha et annet tall enn i tabellen.',
   'ratings.inside': 'Plass i Europa, klubb og rating',
   'country.ALB': 'Albania',
   'country.AND': 'Andorra',

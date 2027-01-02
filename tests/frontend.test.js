@@ -3924,7 +3924,7 @@ test('Clubs of Europe: the three ways to rank a league, the search and the addre
   assertBothLanguages([
     'explore.ratings.title', 'explore.ratings.desc', 'explore.ratings.short', 'explore.ratings.seo', 'ratings.view', 'ratings.clubs', 'ratings.leagues',
     'ratings.club', 'ratings.league', 'ratings.search', 'ratings.country', 'ratings.everyCountry', 'ratings.norwegian', 'ratings.all', 'ratings.none',
-    'ratings.unavailable', 'ratings.asof', 'ratings.inside', 'ratings.press', 'ratings.scale', 'ratings.sort', 'ratings.how.clubs', 'europe.rank',
+    'ratings.unavailable', 'ratings.asof', 'ratings.inside', 'ratings.press', 'ratings.scale', 'ratings.same', 'ratings.sort', 'ratings.how.clubs', 'europe.rank',
     ...['mean', 'top', 'best'].flatMap((sort) => [`ratings.sort.${sort}`, `ratings.col.${sort}`, `ratings.how.${sort}`]),
   ]);
 });

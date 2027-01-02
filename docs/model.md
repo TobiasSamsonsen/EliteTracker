@@ -94,14 +94,17 @@ been worth in that league. Two Kalman filters: one follows each of 49 top divisi
 club against its league's mean; the other follows, from UEFA's competitions, each league's level and what a club is there beyond its
 form at home. The three together are a club's strength. It has two uses: how good the Norwegian clubs' opponents are (above), and
 the page of every club and league (`/data/europe-ratings.json`, `europe_view.ratings_payload`), where a strength is put on the site's
-own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the site's ratings have it, our clubs at their own rating, this season's as the table has it.
+own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the site's ratings have it. The Norwegian clubs are rated there as every other club
+is, so their number differs from the table's (Bodø/Glimt 1879 and 1964 in January 2027): the site's rating tells matches in Europe worse, and two methods in
+one list are not comparable (PROJECT_STATUS.md, "Europe's list, one rule for all").
 257 is what fits 7,085 European matches, so 100 points between two clubs mean the same as in Eliteserien, and the best clubs come out
 around 2100; the scale was not moved (PROJECT_STATUS.md, "v10.0"). A country without a league there (Andorra, Gibraltar, Kosovo, Malta,
 San Marino) has its clubs in Europe only.
 
-Ten second divisions are on that page too (England, Germany, Spain, Italy, France, the Netherlands, Belgium, Denmark, Switzerland, Turkey), and nowhere else:
+Eleven second divisions are on that page too (Norway, England, Germany, Spain, Italy, France, the Netherlands, Belgium, Denmark, Switzerland, Turkey), and nowhere else:
 `second_forms` runs one filter over a country's two divisions, and the clubs that go up and down tell how far apart they are, from a start of `APART` 0.7
-(about 145 points). Nothing that moves a Norwegian club's rating or makes an odds reads them (`World.second`). OBOS-ligaen stands at the site's own ratings.
+(about 145 points). Nothing that moves a Norwegian club's rating or makes an odds reads them (`World.second`). OBOS-ligaen's
+matches are the site's own; a club up from below it has the site's rating, moved as far as the rest of its division.
 See PROJECT_STATUS.md, "Second divisions".
 
 ## The European league phases

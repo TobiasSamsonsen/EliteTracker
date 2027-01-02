@@ -183,8 +183,9 @@ def rated_crests(data_dir: Path) -> dict[str, list[str]]:
 def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]], obos: dict[str, tuple[str, float]] | None = None) -> dict[str, Any] | None:
     """Every club in Europe and every league by one rating (``/data/europe-ratings.json``), from `europe_results`' strengths.
 
-    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows): shown as it is, and what places the others. ``obos``: OBOS-ligaen's,
-    the same way, which the site has on that scale already.
+    ``ours``: Eliteserien's clubs, id -> (name, the rating the site shows), and ``obos`` OBOS-ligaen's. They are rated here as every other club is,
+    so the number may differ from the site's; Eliteserien's mean is the site's, and places the scale. A club without a strength (up from below
+    the two divisions) has the site's rating, moved as far as its division's others are.
     ``clubs``: [name, country, rating, our id or null, crest or null], the best first; ``leagues``: [country, league, rating, clubs,
     the best one's place in ``clubs``], a league's rating its clubs' mean. A country without a league here has clubs and no league. A second
     division, and a club in one, has a 2 at the end."""
@@ -195,9 +196,12 @@ def ratings_payload(data_dir: Path, ours: dict[str, tuple[str, float]], obos: di
     obos, second = obos or {}, held.get("second", {"countries": {}, "clubs": {}})
     site = ours | obos
     names = {club: (name, country) for club, (name, country, _) in (second["clubs"] | held["clubs"]).items()} | {club: (name, "NOR") for club, (name, _) in site.items()}
-    abroad = {club: s for club, (_, country, s) in (second["clubs"] | held["clubs"]).items() if country != "NOR" or club in ours}
-    rated = on_the_scale(abroad, {club: r for club, (_, r) in ours.items()}) | {club: r for club, (_, r) in obos.items()}
-    below = obos.keys() | (second["clubs"].keys() - held["clubs"].keys())
+    strength = {club: s for club, (_, country, s) in (second["clubs"] | held["clubs"]).items() if country != "NOR" or club in site}
+    rated = on_the_scale(strength, {club: r for club, (_, r) in ours.items()})
+    for division in (ours, obos):
+        moved = [rated[club] - r for club, (_, r) in division.items() if club in rated]
+        rated |= {club: r + sum(moved) / max(1, len(moved)) for club, (_, r) in division.items() if club not in rated}
+    below = (obos.keys() | (second["clubs"].keys() - held["clubs"].keys())) - ours.keys()
     clubs, members = [], defaultdict(list)              # (country, whether it is the second division) -> its clubs' places in the list
     for club, rating in sorted(rated.items(), key=lambda item: (-item[1], names[item[0]][0])):
         name, country = names[club]

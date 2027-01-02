@@ -9,8 +9,9 @@ page's name its country, or UEFA's competition, and the year the season begins i
 in them. Ids are fotmob's, the Norwegian clubs' ours. The live one also has ``asked`` (country or competition -> when), ``next`` (-> its
 first kick-off without a result), ``pitchapi`` ({"leagues": {country: its id there}, "clubs": {its id there: ours}}) and ``waiting``.
 
-A country's second division is there as ``ENG2``, in the same form (ten of them, `SECOND`). The ratings that move our clubs and make the odds
-never see one: `world` holds them by themselves, for the page of Europe's clubs alone.
+A country's second division is there as ``ENG2``, in the same form (ten of them, `SECOND`); OBOS-ligaen's matches are the site's own, as
+Eliteserien's. The ratings that move our clubs and make the odds never see one: `world` holds them by themselves, for the page of Europe's
+clubs alone.
 
 PitchAPI has everything it can (`listed`, `fill`): the results of the 27 leagues it covers, a list a league at most once a day, and then
 each new match's xG and touches, two requests a match; ``waiting`` is the matches that have not got theirs yet. UEFA's league phases and
@@ -393,7 +394,7 @@ def update_proper(data_dir: Path, now: datetime) -> int:
 
 # -- the ratings -----------------------------------------------------------
 def norwegian(slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any]) -> list[rating.Result]:
-    """Eliteserien's matches, the site's own."""
+    """A Norwegian division's matches, the site's own."""
     out = []
     for season, matches in slices:
         for m in matches:
@@ -464,7 +465,9 @@ def fixtures(data_dir: Path, results: list[rating.Result], ours: dict[str, str |
             if home and away and not any(same_match(r, day) for r in have[comp, home, away])]
 
 
-def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any]) -> World | None:
+def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, Any], touches: dict[str, Any],
+          obos: list[tuple[int, list[Match]]] | None = None) -> World | None:
+    """`slices`: Eliteserien's seasons. ``obos``: OBOS-ligaen's, Norway's second division as the ten abroad are theirs."""
     history, live = _read(data_dir / HISTORY_PATH.name), _read(data_dir / RESULTS_PATH.name)
     if not history or not live:
         return None
@@ -473,12 +476,14 @@ def world(data_dir: Path, slices: list[tuple[int, list[Match]]], xg: dict[str, A
     for r in sorted([*results_of(history), *results_of(live), *norwegian(slices, xg, touches)], key=lambda r: (r.day, r.home)):
         below = r.country and r.country.endswith(SECOND)
         (second[r.country.removesuffix(SECOND)] if below else results).append(r)
+    if obos:
+        second["NOR"] = sorted(norwegian(obos, xg, touches), key=lambda r: (r.day, r.home))
     country = {c: v[1] for c, v in clubs.items() if v[1]} | {c: "NOR" for r in results if r.country == "NOR" for c in (r.home, r.away)}
-    names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in slices for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
+    names = {c: v[0] for c, v in clubs.items()} | {c: n for _, ms in [*(obos or []), *slices] for m in ms for c, n in ((str(m.home_id), m.home), (str(m.away_id), m.away))}
     forms = rating.league_forms(results)
     ours = club_of(_read(data_dir / "europe.json"), live, names)
     results = sorted([*results, *fixtures(data_dir, results, ours)], key=lambda r: (r.day, r.home))
-    return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien"},
+    return World(results, country, names, {n: v[0] for n, v in (history["countries"] | live["countries"]).items()} | {"NOR": "Eliteserien", "NOR" + SECOND: "OBOS-ligaen"},
                  forms, dict(second), rating.europe(results, country, forms, history["coefficients"]), ours)
 
 

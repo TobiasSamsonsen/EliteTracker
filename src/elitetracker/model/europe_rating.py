@@ -13,7 +13,8 @@ Two uses:
   the club itself moves; the opponent is not rated on this scale.
 - `on_the_scale`: every club's strength in the site's rating points, POINTS_PER_STRENGTH each (what fits 7,085
   European matches), with Eliteserien's mean where the site's own ratings have it. A gap means the same everywhere:
-  100 points are worth 100 in Europe's matches too.
+  100 points are worth 100 in Europe's matches too. The Norwegian clubs are rated by their strength there as all the others
+  are, and not by the site's rating, which tells their matches in Europe worse (PROJECT_STATUS.md, "Europe's list, one rule for all").
 
 The leagues' constants were chosen on 36,000 league matches of 2018/19 to 2022/23 and judged on the 41,000 after them, the touches'
 share and the noise beside xG on 27 leagues 2022-2024 and judged on 2025-2026, Europe's in the research on the Europe page's odds
@@ -369,13 +370,13 @@ def second_strengths(results: Iterable[Result], second: dict[str, list[Result]],
 
 
 def on_the_scale(strength: dict[str, float], ours: dict[str, float]) -> dict[str, float]:
-    """Every club in the site's rating points. `ours`: Eliteserien's clubs' own ratings, which the site shows as they
-    are and which place the scale: their mean here is their mean there."""
+    """Every club in the site's rating points. `ours`: Eliteserien's clubs' ratings on the site, which place the scale: their
+    mean here is their mean there."""
     known = [c for c in ours if c in strength]
     if not known:
         return {}
     zero = sum(ours[c] - POINTS_PER_STRENGTH * strength[c] for c in known) / len(known)
-    return {c: zero + POINTS_PER_STRENGTH * s for c, s in strength.items()} | {c: ours[c] for c in ours}
+    return {c: zero + POINTS_PER_STRENGTH * s for c, s in strength.items()}
 
 
 def share_of(event: EuropeanEvent) -> float:

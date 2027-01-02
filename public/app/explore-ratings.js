@@ -248,7 +248,7 @@ function ratedClubView(data, set) {
   field.addEventListener('input', draw);
   draw();
   // A phone has no lines beside the clubs, and no description over the page: the scale is said here.
-  return [bar, ratedNote('', ['is-wide', t('ratings.how.clubs')], ['is-phone', t('ratings.scale')], ['', ratedAsOf(data)]), list];
+  return [bar, ratedNote('', ['is-wide', t('ratings.how.clubs')], ['is-phone', t('ratings.scale')], ['', t('ratings.same')], ['', ratedAsOf(data)]), list];
 }
 
 /* ---------- the leagues ---------- */

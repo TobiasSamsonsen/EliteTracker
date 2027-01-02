@@ -1116,6 +1116,7 @@ const translationsEnTools = {
   'ratings.how.best': 'Each line is a club, and the tall one is the best.',
   'ratings.press': 'Press a league to see its clubs.',
   'ratings.scale': 'The same scale as Eliteserien.',
+  'ratings.same': 'Every club is measured the same way here, so Norwegian clubs can have a different number from the one in the table.',
   'ratings.inside': 'Place in Europe, club and rating',
   'country.ALB': 'Albania',
   'country.AND': 'Andorra',
