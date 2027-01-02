@@ -1022,6 +1022,7 @@ const translationsNoTools = {
   'europe.roundOf': '{n} av {of}',
   'europe.place': '{n}. plass',
   'europe.rank': 'Nr. {n} i Europa',
+  'europe.rankNow': 'Nr. {n} i Europa nå',
   'europe.state.in': 'klart',
   'europe.state.skip': 'står over',
   'europe.state.out': 'ute',

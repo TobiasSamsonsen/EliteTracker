@@ -197,6 +197,20 @@ function europeOdds(p) {
 }
 
 /* One match on a line that opens it: the clubs round the score or the time, its chances or expected goals under them. */
+/* A played match's two clubs, each with its rating after it and what the match moved it, as the league's own results have them.
+   `rated`: [home after, its change, away after, its change]. Over a tie's legs: the last one's rating, and the change over them all. */
+function europeRated(sides, rated) {
+  if (!rated) return;
+  sides.forEach((side, i) => {
+    const [after, change] = [Math.round(rated[2 * i]), Math.round(rated[2 * i + 1])];
+    const line = el('span', 'eu-match__rating', String(after));
+    if (change) line.append(el('b', `played-card__delta played-card__delta--${change > 0 ? 'up' : 'down'}`, changeText(change)));
+    const words = el('span', 'eu-match__words');
+    words.append(side.lastChild, line);
+    side.append(words);
+  });
+}
+
 function europeMatch(data, match, under = '') {
   const ours = data.clubs[match.h].id || data.clubs[match.a].id;
   const row = europeMatchLink(data.comp, match.id, `eu-match${match.score ? '' : ' is-open'}${ours ? ' is-ours' : ''}`);
@@ -211,6 +225,7 @@ function europeMatch(data, match, under = '') {
   }
   const sides = [europeClub(data, match.h, { className: 'eu-match__home' }), europeClub(data, match.a)];
   if (match.score && match.score[0] !== match.score[1]) sides[match.score[0] > match.score[1] ? 1 : 0].classList.add('is-beaten');
+  europeRated(sides, match.rated);
   row.append(sides[0], mid, sides[1]);
   if (match.p && !match.score) row.append(europeOdds(match.p));
   return row;
@@ -958,6 +973,8 @@ function europeQualiTie(data, tie) {
   mid.append(el('b', '', main), el('small', '', under));
   const sides = [europeClub(quali, tie.c[0], { className: 'eu-match__home' }), europeClub(quali, tie.c[1])];
   if (tie.won != null) sides[tie.won === tie.c[0] ? 1 : 0].classList.add('is-beaten');
+  const rated = tie.legs.filter((leg) => leg.rated).map((leg) => (leg.h === tie.c[0] ? leg.rated : [...leg.rated.slice(2), ...leg.rated.slice(0, 2)]));
+  if (rated.length) europeRated(sides, rated.reduce((sum, leg) => [leg[0], sum[1] + leg[1], leg[2], sum[3] + leg[3]]));
   row.append(sides[0], mid, sides[1]);
   const odds = !match.score && match.p;                   // the next match's, the club on the left first
   if (odds) row.append(europeOdds(match.h === tie.c[0] ? odds : [...odds].reverse()));

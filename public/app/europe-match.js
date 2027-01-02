@@ -66,7 +66,10 @@ function europeMatchHead(match) {
     node.append(europeCrest(side), el('span', `match-head__name${side.name.split(' ').some((word) => word.length > 10) ? ' is-long' : ''}`, side.name));
     if (side.rating) {
       const info = el('span', 'match-head__info');
-      info.append(el('b', '', num(side.rating)), el('span', '', t('europe.rank', { n: num(side.rank) })));
+      const now = el('span', 'match-head__rating');
+      now.append(el('b', '', String(side.rating)));
+      if (side.change) now.append(el('b', `match-head__delta is-${side.change > 0 ? 'up' : 'down'}`, `${side.change > 0 ? '▲' : '▼'}${Math.abs(side.change)}`));
+      info.append(now, el('span', '', t(played ? 'europe.rankNow' : 'europe.rank', { n: num(side.rank) })));
       node.append(info);
     }
     return node;

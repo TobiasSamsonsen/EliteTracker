@@ -304,6 +304,11 @@ tr:is([data-zone="direct"], [data-zone="playoff"]) > .eu-table__place { box-shad
 }
 .eu-match__home { flex-direction: row-reverse; justify-content: flex-start; justify-self: end; max-width: 100%; }
 .eu-match .is-beaten { color: var(--ink-muted); }
+.eu-match__words { display: grid; gap: 0.0625rem; min-width: 0; line-height: 1.25; }
+.eu-match__home .eu-match__words { justify-items: end; }
+.eu-match__words .eu-club__name { max-width: 100%; }
+.eu-match__rating { display: flex; align-items: baseline; gap: 0.375rem; color: var(--ink-muted); font-size: 0.75rem; font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.eu-match__rating .played-card__delta { font-size: inherit; }
 .eu-match__mid { display: grid; justify-items: center; line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .eu-match__mid b { font-size: 1rem; }
 .eu-match.is-open .eu-match__mid b { color: var(--ink-muted); font-size: 0.875rem; font-weight: 600; }
@@ -494,7 +499,8 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
 .eu-facts dd { margin: 0; font-weight: 600; text-align: right; }
 /* The rating over its place among Europe's clubs, whatever the width: on one line the longest places would break. */
 .eu-matchpage .match-head__info { flex-direction: column; align-items: center; gap: 0.125rem; }
-.eu-matchpage .match-head__info b { color: var(--ink); font-size: 0.9375rem; }
+.eu-matchpage .match-head__rating { display: inline-flex; align-items: baseline; gap: 0.375rem; }
+.eu-matchpage .match-head__rating b:first-child { color: var(--ink); font-size: 0.9375rem; }
 .eu-matchpage .match-side .eu-match { padding-inline: 0; font-size: 0.875rem; border-bottom: 0; }
 div.match-head__club { cursor: default; }
 div.match-head__club:hover .match-head__name { text-decoration: none; }

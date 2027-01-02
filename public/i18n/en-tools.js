@@ -1022,6 +1022,7 @@ const translationsEnTools = {
   'europe.roundOf': '{n} of {of}',
   'europe.place': 'Place {n}',
   'europe.rank': 'No. {n} in Europe',
+  'europe.rankNow': 'No. {n} in Europe now',
   'europe.state.in': 'reached',
   'europe.state.skip': 'skips it',
   'europe.state.out': 'out',
