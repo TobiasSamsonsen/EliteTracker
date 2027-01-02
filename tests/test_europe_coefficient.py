@@ -115,10 +115,8 @@ def change(folder, name, turn):
 def test_the_card_has_norway_its_neighbours_and_its_clubs(stored):
     page = coefficient.coefficient_payload(stored, runs=300)
     norway = next(row for row in page["table"] if row["code"] == "NOR")
-    assert (norway["rank"], norway["total"]) == (page["rank"], page["total"]) and len(page["table"]) == 9
-    assert all(club["id"] for club in page["ours"]) and len(page["ours"]) == page["clubs"]
-    if page["steps"][0][1] is not None:
-        assert sum(p for _, p in page["steps"]) == pytest.approx(1, abs=0.001) and all(row["ends"] >= row["total"] - 0.06 for row in page["table"])
+    assert (norway["rank"], norway["total"]) == (page["rank"], page["total"]) and len(page["table"]) == 7
+    assert all(club["id"] and club["rank"] for club in page["ours"]) and len(page["ours"]) == page["clubs"]
 
 
 def test_the_order_of_the_clubs_is_uefas_own():
@@ -126,7 +124,7 @@ def test_the_order_of_the_clubs_is_uefas_own():
     held = uefa.load_coefficients(DATA / "uefa.json")
     rows = held["clubs"]
     fifth = np.array([[held["associations"][row[1]]["total"] / 5 for row in rows]])
-    _, ranks = coefficient._club_order(np.array([[row[3] for row in rows]]), fifth, np.array([[row[4][-1] for row in rows]]), [row[4][:-1] for row in rows])
+    ranks = coefficient._club_order(np.array([[row[3] for row in rows]]), fifth, np.array([[row[4][-1] for row in rows]]), [row[4][:-1] for row in rows])
     assert ranks[0].tolist() == [row[2] for row in rows]
 
 
@@ -135,24 +133,18 @@ def test_the_forecast_has_norway_and_each_of_its_clubs(stored):
     if "finish" not in page:
         pytest.skip("the European season is over, or has no odds")
     finish = page["finish"]
-    assert max(finish["places"], key=lambda row: row[1])[0] == finish["place"] and finish["range"][0] <= finish["total"] <= finish["range"][1]
+    assert max(finish["places"], key=lambda row: row[1])[0] == finish["place"] and sum(p for _, p in finish["places"]) == pytest.approx(1, abs=0.03)
     assert len({row["place"] for row in page["table"]}) == len(page["table"])                    # a place each
-    assert all(club["more"] >= 0 for club in page["ours"])
-    for club in page["ranking"]:
-        assert club["id"] and club["places"][0] <= club["places"][1] and club["ends"] >= club["total"] - 0.06
-
-
-def page_has_no_ends(page):
-    return page["ranking"] and not any("places" in row for row in page["ranking"]) and not any("more" in club for club in page["ours"])
+    assert all(row["ends"] >= row["total"] - 0.06 for row in page["table"])
+    assert all(club["more"] >= 0 and club["places"][0] <= club["places"][1] for club in page["ours"])
 
 
 def test_without_strengths_or_an_association_there_is_no_forecast_and_still_a_card(stored):
     change(stored, "europe.json", lambda d: d["names"][next(c for c in d["names"] if c not in d["clubs"])].__setitem__(1, None))
     unknown = coefficient.coefficient_payload(stored, runs=20)
-    assert "finish" not in unknown and page_has_no_ends(unknown)
     (stored / "europe_strength.json").unlink()
     for page in (unknown, coefficient.coefficient_payload(stored, runs=20)):
-        assert [p for _, p in page["steps"]] == [None] * 4 and "ends" not in page["table"][0] and page["ours"]
+        assert "finish" not in page and "ends" not in page["table"][0] and page["ours"] and not any("more" in club or "places" in club for club in page["ours"])
     (stored / "uefa.json").unlink()
     assert coefficient.coefficient_payload(stored) is None
 

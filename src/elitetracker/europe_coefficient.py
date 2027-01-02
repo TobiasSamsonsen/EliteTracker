@@ -27,12 +27,12 @@ from elitetracker.sources.europe import matches_of
 from elitetracker.sources.uefa import UEFA_PATH, load_coefficients
 
 OURS = "NOR"
-AROUND = 4                                                     # associations shown on each side of Norway
+AROUND = 3                                                     # associations shown on each side of Norway
 ROUND = {"cl": 1.5, "el": 1.0, "ecl": 0.5}                     # for each of the last 16, the quarter-finals, the semi-finals and the final
 LEAST = {"cl": 6.0, "el": 3.0, "ecl": 2.5}                     # the fewest points a club can leave a league phase with, in the clubs' ranking
 # What the ranking decides for Norway: the last rank of each step, as `pipeline._europe_by_rank` has them, and 10th, the last whose
 # champions go straight into the Champions League's league phase.
-STEPS = (10, 12, 15, 50)
+STEPS = (10, 12, 15)
 # Clubs of the qualifying that play for another association than their league's, or that the ratings do not have.
 PLAYS_FOR = {"9824": "LIE", "750462": "ISL"}                   # Vaduz, Vestri
 
@@ -116,23 +116,23 @@ def _ranked(data: dict[str, Any], states: dict[str, dict[str, Any]], ranking: li
     return out
 
 
-def _club_order(total: np.ndarray, floor: np.ndarray, season: np.ndarray, before: list[list[float]]) -> tuple[np.ndarray, np.ndarray]:
-    """Every club's points and rank in UEFA's ranking of the clubs, in every run: its own or a fifth of its association's (`floor`),
+def _club_order(total: np.ndarray, floor: np.ndarray, season: np.ndarray, before: list[list[float]]) -> np.ndarray:
+    """Every club's rank in UEFA's ranking of the clubs, in every run: by its own points or a fifth of its association's (`floor`),
     whichever is more; level, the newest season decides, then the one before it (`before`, the oldest first)."""
-    points = np.maximum(total, np.floor(floor * 1000 + 1e-6) / 1000)
+    whole = lambda values: np.round(values * 1000).astype(np.int64)
+    points = np.maximum(whole(total), np.floor(floor * 1000 + 1e-6).astype(np.int64))
     older = np.empty(len(before), int)
     older[sorted(range(len(before)), key=lambda i: (before[i][::-1], -i))] = np.arange(len(before))
-    whole = lambda values: np.round(values * 1000).astype(np.int64)
-    order = np.argsort(-((whole(points) * 100_000 + whole(season)) * 1000 + older), axis=1, kind="stable")
+    order = np.argsort(-((points * 100_000 + whole(season)) * 1000 + older), axis=1, kind="stable")
     ranks = np.empty_like(order)
     ranks[np.arange(len(order))[:, None], order] = np.arange(1, order.shape[1] + 1)
-    return points, ranks
+    return ranks
 
 
 def _club_ranks(states: dict[str, dict[str, Any]], data: dict[str, Any], ranking: list[list[Any]], gives: dict[str, np.ndarray],
-                matches: dict[str, float], fifth: dict[str, np.ndarray], runs: int) -> dict[int, tuple[np.ndarray, np.ndarray]]:
-    """The Norwegian clubs' totals and places in the clubs' ranking when the season is over, in every run: their place in
-    `ranking` -> (totals, ranks). `gives`: what each run adds to what a club's `matches` have given; `fifth`:
+                matches: dict[str, float], fifth: dict[str, np.ndarray], runs: int) -> dict[int, np.ndarray]:
+    """The Norwegian clubs' places in the clubs' ranking when the season is over, in every run: their place in
+    `ranking` -> ranks. `gives`: what each run adds to what a club's `matches` have given; `fifth`:
     a fifth of each association's total."""
     if not (at := _ranked(data, states, ranking)):
         return {}
@@ -141,8 +141,8 @@ def _club_ranks(states: dict[str, dict[str, Any]], data: dict[str, Any], ranking
         for r in state["table"]:
             season[:, at[r["club"]]] = np.maximum(LEAST[comp], matches[r["club"]] + gives[r["club"]])
     total = season + [sum(row[4][:-1]) for row in ranking]
-    points, ranks = _club_order(total, np.stack([fifth[row[1]] for row in ranking], 1), season, [row[4][:-1] for row in ranking])
-    return {i: (points[:, i], ranks[:, i]) for i, row in enumerate(ranking) if row[1] == OURS}
+    ranks = _club_order(total, np.stack([fifth[row[1]] for row in ranking], 1), season, [row[4][:-1] for row in ranking])
+    return {i: ranks[:, i] for i, row in enumerate(ranking) if row[1] == OURS}
 
 
 def _middle(values: np.ndarray) -> list[float]:
@@ -180,55 +180,48 @@ def coefficient_payload(data_dir: Path, runs: int = sim.RUNS) -> dict[str, Any] 
     ranking = load_coefficients(data_dir / UEFA_PATH.name)
     if ranking is None:
         return None
-    listed, season = ranking["associations"], ranking["season"]
+    listed, season, ranked = ranking["associations"], ranking["season"], ranking.get("clubs", [])
     codes, mine = list(listed), listed[OURS]
-    out: dict[str, Any] = {"season": season, "updated": ranking["updated"], "rank": mine["rank"], "total": mine["total"], "clubs": mine["clubs"],
-                           "left": mine["left"], "seasons": mine["seasons"], "points": mine["points"], "history": ranking["history"]}
-    data, held = _load(data_dir)
-    states = {comp: sim.bracket(comp, matches_of(data, comp), (data.get("champion") or {}).get(comp)) for comp in COMPS if data.get("all", {}).get(comp)}
-    ahead, clubs = None, {}
-    if data["season"] == season - 1:
-        clubs = _clubs(data, held, states, data_dir)
-        names = {name: club for club, (name, _) in held["names"].items() if club in held["clubs"]}
-        out["ours"] = sorted(({"id": data["clubs"].get(club.get("pitch")) or names.get(name), "name": name, **{k: club[k] for k in ("comp", "qualifying", "matches", "bonus")}}
-                              for (country, name), club in clubs.items() if country == OURS), key=lambda c: -(c["qualifying"] + c["matches"] + c["bonus"]))
-        if len(states) == len(COMPS) and any(not s["ties"]["final"] or s["ties"]["final"][0]["winner"] is None for s in states.values()):
-            points: Counter = Counter()
-            for (country, _), club in clubs.items():
-                points[country] += club["qualifying"] + club["matches"]
-            ahead = _ahead(data, states, data_dir, codes, listed, points, runs)
+    out: dict[str, Any] = {"season": season, "rank": mine["rank"], "total": mine["total"], "clubs": max(1, mine["clubs"]), "history": ranking["history"],
+                           "steps": list(STEPS)}
     # Next season the oldest of the five no longer counts: where Norway stands then, as it is now.
     after = sorted(codes, key=lambda c: (-sum(listed[c]["seasons"][1:]), -listed[c]["seasons"][-1]))
     place = after.index(OURS)
     out["next"] = {"rank": place + 1, **({"behind": after[place - 1], "by": round(sum(listed[after[place - 1]]["seasons"][1:]) - sum(mine["seasons"][1:]), 3)} if place else {})}
     first = max(0, min(mine["rank"] - 1 - AROUND, len(codes) - 2 * AROUND - 1))
-    out["table"] = [{"code": c, **{k: listed[c][k] for k in ("name", "rank", "total", "clubs", "left", "seasons")}} for c in codes[first:first + 2 * AROUND + 1]]
-    ranking_of = ranking.get("clubs", [])
-    norwegian = {_plain(name): club for club, (name, country, _) in europe_results.load_ratings(data_dir / europe_results.RATINGS_PATH.name).get("clubs", {}).items()
-                 if country == OURS}
-    out["ranking"] = [{"id": norwegian.get(_plain(row[0])), "name": row[0], "rank": row[2], "total": max(row[3], round(mine["total"] / 5, 3))} for row in ranking_of if row[1] == OURS]
-    if ahead:
-        total, rank, added = ahead
-        by_pitch = {club["pitch"]: club for club in clubs.values() if "pitch" in club}
-        for club in out["ours"]:
-            held_club = clubs[OURS, club["name"]]
-            club["more"] = round(max(0.0, float(added[held_club["pitch"]].mean()) - club["bonus"]), 2) if "pitch" in held_club else 0
-        ends = _club_ranks(states, data, ranking_of, added, {c: club["matches"] for c, club in by_pitch.items()},
-                           {c: total[:, i] / 5 for i, c in enumerate(codes)}, runs)
-        for row, i in zip(out["ranking"], [i for i, row in enumerate(ranking_of) if row[1] == OURS]):
-            if i in ends:
-                row |= {"ends": round(float(ends[i][0].mean()), 1), "places": [int(v) for v in _middle(ends[i][1])]}
-        order = np.argsort(rank.mean(0), kind="stable").tolist()      # where each association ends on average, each its own place
-        places = rank[:, codes.index(OURS)]
-        out["finish"] = {"place": int(np.bincount(places).argmax()), "total": round(float(total[:, codes.index(OURS)].mean()), 1),
-                         "range": [round(v, 1) for v in _middle(total[:, codes.index(OURS)])],
-                         "places": [[row["rank"], round(float((places == row["rank"]).mean()), 4)] for row in out["table"]]}
-        for row in out["table"]:
-            row["place"] = order.index(codes.index(row["code"])) + 1
-            row["ends"] = round(float(total[:, codes.index(row["code"])].mean()), 1)
-        ends = rank[:, codes.index(OURS)]
-        out["steps"] = [[last, round(float(((ends > above) & (ends <= last)).mean()), 4)] for above, last in zip((0, *STEPS), STEPS)]
-        out["runs"] = runs
-    else:
-        out["steps"] = [[last, None] for last in STEPS]
+    out["table"] = [{"code": c, "rank": listed[c]["rank"], "total": listed[c]["total"]} for c in codes[first:first + 2 * AROUND + 1]]
+
+    data, held = _load(data_dir)
+    if data["season"] != season - 1:                           # July: UEFA's list is of the new season before the matches are
+        return out
+    states = {comp: sim.bracket(comp, matches_of(data, comp), (data.get("champion") or {}).get(comp)) for comp in COMPS if data.get("all", {}).get(comp)}
+    clubs = _clubs(data, held, states, data_dir)
+    names = {name: club for club, (name, _) in held["names"].items() if club in held["clubs"]}
+    places = {_plain(row[0]): i for i, row in enumerate(ranked) if row[1] == OURS}
+    ours = {name: club for (country, name), club in clubs.items() if country == OURS}
+    rows = {name: {"id": data["clubs"].get(club.get("pitch")) or names.get(name), "name": name, **{k: club[k] for k in ("qualifying", "matches", "bonus")},
+                   **({"rank": ranked[places[_plain(name)]][2]} if _plain(name) in places else {})} for name, club in ours.items()}
+    out["ours"] = sorted(rows.values(), key=lambda c: -(c["qualifying"] + c["matches"] + c["bonus"]))
+
+    over = len(states) < len(COMPS) or all(s["ties"]["final"] and s["ties"]["final"][0]["winner"] is not None for s in states.values())
+    points: Counter = Counter()
+    for (country, _), club in clubs.items():
+        points[country] += club["qualifying"] + club["matches"]
+    if over or not (ahead := _ahead(data, states, data_dir, codes, listed, points, runs)):
+        return out
+    total, rank, added = ahead
+    ends = _club_ranks(states, data, ranked, added, {club["pitch"]: club["matches"] for club in clubs.values() if "pitch" in club},
+                       {c: total[:, i] / 5 for i, c in enumerate(codes)}, runs)
+    for name, club in ours.items():
+        rows[name]["more"] = round(max(0.0, float(added[club["pitch"]].mean()) - club["bonus"]), 2) if "pitch" in club else 0
+        if (i := places.get(_plain(name))) in ends:
+            rows[name]["places"] = [int(v) for v in _middle(ends[i])]
+    order = np.argsort(rank.mean(0), kind="stable").tolist()   # where each association ends on average, each its own place
+    for row in out["table"]:
+        i = codes.index(row["code"])
+        row |= {"place": order.index(i) + 1, "ends": round(float(total[:, i].mean()), 1)}
+    i = codes.index(OURS)
+    share = np.bincount(rank[:, i]) / runs
+    out["finish"] = {"place": int(share.argmax()), "range": [round(v, 1) for v in _middle(total[:, i])],
+                     "places": [[place, round(float(p), 4)] for place, p in enumerate(share) if p >= 0.005]}
     return out
