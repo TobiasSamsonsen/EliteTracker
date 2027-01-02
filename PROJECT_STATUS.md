@@ -6427,6 +6427,27 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## Leagues' levels in Europe: faster, or further apart from the start? (2027-01-02) - tested, a small gain, nothing changed yet
+
+**Asked.** The owner, after the section below: the stronger leagues' clubs still beat the others by more than expected. Code, and the rule written before the scores: `experiments/improvements/europe_level_speed.py`. `Q_LEVEL` times 1 to 32 and
+`LEVEL_COEFFICIENT` times 1 to 3, 24 settings, every UEFA match with the qualifying. Chosen on 2016/17-2021/22 (4,184), judged on 2022/23-2026/27 (4,278). Log loss against live:
+
+| speed, start | ratings, chosen on | ratings, judged on | the odds' run, chosen on | the odds' run, judged on |
+|---|---|---|---|---|
+| x1, x2 (the odds' pick) | -0.00222 (t -2.4) | -0.00031 (t -1.1) | -0.00221 (t -2.5) | -0.00026 (t -0.9) |
+| x2, x1 | -0.00028 (t -0.8) | -0.00035 (t -0.9) | -0.00014 (t -0.4) | -0.00010 (t -0.3) |
+| **x2, x2 (the ratings' pick)** | **-0.00234 (t -2.5)** | **-0.00053 (t -1.2)** | -0.00216 (t -2.4) | -0.00025 (t -0.6) |
+| x4, x2 | -0.00173 (t -1.5) | +0.00007 (t +0.1) | -0.00135 (t -1.2) | +0.00056 (t +0.7) |
+| x8, x2 | +0.00008 (t +0.1) | +0.00165 (t +1.3) | +0.00066 (t +0.4) | +0.00232 (t +1.9) |
+
+- **Twice as fast is the most it takes;** from four times on it is no better, from eight worse.
+- **The wider start is the surer half,** and mostly about the first years: -0.0073 in 2016/17 and -0.0031 in 2017/18. The pick is better in nine of eleven seasons, 2018/19 and 2025/26 the other way.
+- **The surplus** of the 28 leagues against the others (`europe_level_surplus.py`, after the scores), goals a match: 2015-2018 +0.16 -> -0.01, 2019-2022 +0.14 -> +0.07, 2023-2026 +0.18 -> +0.13 (+-0.05 to 0.06). The early gap is gone, two
+  thirds of today's is left: that one is not the levels' speed.
+- **Today's ratings** barely move: Bodø/Glimt 1934 -> 1938, Viking 1842 -> 1846, Bayern München 2124 -> 2129, Sabah FK 1769 -> 1765. Norway's level 137 -> 143. It is the history that changes.
+- **The Norwegian odds,** 2021 on: +0.00001 (t +0.2) in Eliteserien, +0.000003 in OBOS-ligaen: the same.
+- **Verdict.** Better on the judging seasons in the ratings and in the odds' run; by the letter the Norwegian odds are a hair on the wrong side, which is nothing. Strict: not proven (t -1.2). Relaxed: may ship, MINOR. The owner's call.
+
 ## Do rating changes that are not zero-sum move the ratings over the years? (2027-01-02) - measured, nothing changed
 
 **Asked.** The owner, on v10.1, where a match moves its two clubs by different amounts (this season in Europe: 8.5 points a club on average, the two 3.5 apart; over 752 matches the changes add up to +124). Code: `experiments/improvements/rating_drift.py`,
