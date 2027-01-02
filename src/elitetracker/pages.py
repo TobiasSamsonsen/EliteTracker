@@ -119,6 +119,63 @@ def _europe_page(site_dir: Path, data_dir: Path) -> dict[str, Any] | None:
     return sh.europe_page(europe, comps, site_words(site_dir))
 
 
+def _europe_pages(site_dir: Path, data_dir: Path) -> list[tuple[str, dict[str, Any]]]:
+    """A page per competition, and one per European match of a Norwegian club. The other clubs' matches have none: the app shows them."""
+    load = lambda name: json.loads(file.read_text(encoding="utf-8")) if (file := data_dir / name).exists() else None  # noqa: E731
+    europe = load("europe.json")
+    if not europe:
+        return []
+    words, home, hub = site_words(site_dir), ("/", "EliteTracker"), (f"/{VIEWS['europe']}/", "Europa")
+    pages = []
+    for comp in COMPS:
+        path, name = sh.europe_path(comp), words(f"europe.{comp}")[0]
+        pages.append((path, sh.europe_comp_page(comp, europe, load(f"europe-{comp}.json"), words) | {
+            "card": {"kind": "page", "title": name, "line": "Tabell, kamper og odds"}, "route": {"view": "europe", "comp": comp},
+            "jsonld": [breadcrumbs([home, hub, (path, name)])]}))
+    for row in europe["matches"]:
+        match = load(f"europe-match/{row.get('id')}.json")
+        if not match:
+            continue
+        path, comp = sh.europe_match_path(match["id"]), match["comp"].removesuffix("q")
+        page = sh.europe_match_page(match, words)
+        event = _event_ld({"match_id": match["id"], "date": match["date"], "time": match.get("time"), "home": match["home"]["name"], "away": match["away"]["name"],
+                           "home_id": match["home"].get("id")}, path, page["description"])
+        trail = breadcrumbs([home, hub, (sh.europe_path(comp), words(f"europe.{comp}")[0]), (path, page["card"]["home"][1] + "–" + page["card"]["away"][1])])
+        pages.append((path, page | {"route": {"view": "europe", "match": match["id"], "comp": comp}, "jsonld": [node for node in (event, trail) if node]}))
+    return pages
+
+
+FORMER_SEASONS = 5   # seasons in the two divisions since 2015 that give a club which has left them a page
+
+
+def _former_pages(data_dir: Path, report: dict[str, Any], earlier: dict[str, Any] | None) -> list[tuple[str, dict[str, Any]]]:
+    """A page per club that is in neither division now: one that left last winter, whose address search engines know, or one with a history here."""
+    path = data_dir / "careers.json"
+    if not path.exists():
+        return []
+    here = {row["team"] for body in report.values() for row in body["table"]}
+    left = {row["team"] for body in (earlier or {}).values() for row in body["table"]}
+    pages = []
+    for team in json.loads(path.read_text(encoding="utf-8")).get("teams", []):
+        seasons = team.get("seasons") or []
+        if team["team"] in here or not seasons or (team["team"] not in left and len(seasons) < FORMER_SEASONS):
+            continue
+        name, last = short_name(team["team"]), max(seasons, key=lambda one: one["season"])
+        address = f"/klubb/{club_slug(name)}/"
+        top = sum(one["league"] == "eliteserien" for one in seasons)
+        description = (f"{name} ble nummer {last['position']} i {last['league_name']} {last['season']}, med {last['points']} poeng. "
+                       f"{len(seasons)} {'sesong' if len(seasons) == 1 else 'sesonger'} i de to øverste divisjonene siden 2015{f', {top} av dem i Eliteserien' if top else ''}: plass, poeng og rating.")
+        matches = [m for body in (earlier or {}).values() for m in body.get("results") or [] if team["team"] in (m["home"], m["away"])]
+        season = next(iter(earlier.values()))["league"]["season"] if earlier else last["season"]
+        pages.append((address, {
+            "title": f"{name}: sesonger, plasseringer og rating — EliteTracker", "description": description,
+            "card": {"kind": "page", "title": name, "line": f"{last['league_name']} {last['season']}: {last['position']}. plass"},
+            "route": {"view": "team", "team": name}, "lastmod": (team.get("points") or [[None]])[-1][0],
+            "block": sh.former_block(team, name, description, sh.in_order(matches)[-10:], season),
+            "jsonld": [{"@type": "SportsTeam", "name": name, "sport": "Soccer", "url": f"{SITE}{address}"}, breadcrumbs([("/", "EliteTracker"), (address, name)])]}))
+    return sorted(pages, key=lambda page: _nb_sort_key(page[1]["route"]["team"]))
+
+
 def _number(value: float, digits: int = 0) -> str:
     return f"{value:.{digits}f}"
 
@@ -401,6 +458,8 @@ def _referee_items(data_dir: Path, body: dict[str, Any]) -> list[str]:
         one[0] += 1
         one[1] += sum(row[11:15])
         one[2], one[3] = min(one[2], row[2]), max(one[3], row[2])
+    # Before the season's first match it is the last one's referees, as in the app.
+    season = min(season, max((one[3] for one in stats.values()), default=season))
     active = sorted((name for name, one in stats.items() if one[3] >= season), key=lambda name: (-stats[name][0], name))
     for name in active:
         matches, cards, first, _ = stats[name]
@@ -781,7 +840,17 @@ def _tool_search(item: str, body: dict[str, Any], line: str) -> tuple[str, str]:
     return line, ""
 
 
-_ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|tabell|eliteserien|obos-ligaen)/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
+def _ratings_line(rated: dict[str, Any]) -> str:
+    """What the page of Europe's clubs says in a search: who is on top, and where the best Norwegian club is."""
+    clubs = rated["clubs"]
+    ours = next(((n, club) for n, club in enumerate(clubs, 1) if club[1] == "NOR"), None)
+    if len(clubs) < 3 or not ours:
+        return ""
+    return (f"{_named([club[0] for club in clubs[:3]])} er best i Europa etter rating, og {short_name(ours[1][0])} er nr. {ours[0]} av {len(clubs)} klubber. "
+            "Alle klubbene og ligaene på samme skala som Eliteserien.")
+
+
+_ANCHOR = re.compile(r'<a (?:class="[^"]*" )?href="(/(?:klubb|kamp|terminliste|tabell|eliteserien|obos-ligaen|europa)/[^"]*)"[^>]*>(.*?)</a>', re.DOTALL)
 
 
 def live_links(block: str, known: set[str]) -> str:
@@ -898,6 +967,8 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
             tool_title = norwegian_copy(i18n_source, f"explore.{item}.seo").replace("{season}", str(REVIEW_SEASON if item == "review" else season))
         except KeyError:
             tool_title = f"{name} — {first_name} {season} — EliteTracker"
+        if item == "ratings" and (rated := data_dir / "europe-ratings.json").exists():
+            description = _ratings_line(json.loads(rated.read_text(encoding="utf-8"))) or description
         lines = _referee_items(data_dir, first) if item == "referees" else _playoff_items(first) if item == "playoff" else []
         search, more = _tool_search(item, first, description)
         put(f"/utforsk/{slug}/", card={"kind": "page", "title": name, "line": description}, title=tool_title,
@@ -918,13 +989,16 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         title=f"Sluttabell {first_name} {season}: {'slik endte sesongen' if _over(first) else 'sjansen for hver plass'} — EliteTracker", description=description,
         route={"view": "grid"}, block=sh.article(f"Sluttabell {first_name} {season}", description, sh.card("Tabell", "Table", sh.table(first))),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['grid']}/", "Sluttabell")])])
+    former = _former_pages(data_dir, report, earlier)
+    pending += former
     ranked = sorted((row for body in report.values() for row in body["table"]), key=lambda row: -row["rating"])
     top = _named([f"{short_name(row['team'])} {_number(row['rating'])}" for row in ranked[:3]])
     description = (f"Alle klubbene i Eliteserien og OBOS-ligaen {season} på én ratingskala, fra best til svakest. "
                    f"Øverst: {top}.")
     put(f"/{VIEWS['ladder']}/", card={"kind": "page", "title": "Stigen", "line": description},
         title="Rating for alle klubbene i Eliteserien og OBOS-ligaen", description=description,
-        route={"view": "ladder"}, block=sh.article(f"Rating {season}: Eliteserien og OBOS-ligaen", description, sh.card("Stigen", "The ladder", sh.ratings(ranked))),
+        route={"view": "ladder"}, block=sh.article(f"Rating {season}: Eliteserien og OBOS-ligaen", description, sh.card("Stigen", "The ladder", sh.ratings(ranked)),
+                                                   sh.card("Klubber som har vært her", "Clubs that have been here", f'<p class="static-links">{"".join(sh.link(path, page["route"]["team"]) for path, page in former)}</p>' if former else "")),
         jsonld=[breadcrumbs([home, (f"/{VIEWS['table']}/", "Tabell"), (f"/{VIEWS['ladder']}/", "Stige")])])
 
     description = (f"Sammenlign to klubber i Eliteserien og OBOS-ligaen {season}: kampodds, 6x6 resultatmatrise, "
@@ -942,6 +1016,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
                                         "line": "Ligafasen, sluttspillet og veien til finalen"},
         title=norwegian_copy(i18n_source, "meta.europe.title"), route={"view": "europe"}, **europe,
         jsonld=[breadcrumbs([home, (f"/{VIEWS['europe']}/", "Europa")])])
+    pending += _europe_pages(site_dir, data_dir)
 
     # A page per referee, under the Dommere tool in the breadcrumbs.
     referee_links: list[tuple[str, str]] = []
@@ -975,6 +1050,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         (sh.fixtures_path("obosligaen"), "Terminliste OBOS-ligaen", "footer.fixturesObos"),
         (f"/{VIEWS['compare']}/", "Sammenlign", "tab.compare"),
         (f"/{VIEWS['europe']}/", "Europa", "tab.europe"),
+        *((sh.europe_path(comp), norwegian_copy(i18n_source, f"europe.{comp}"), f"europe.{comp}") for comp in COMPS),
         ("/predict/", "Predict", "tab.predict"),
     ]
     paths = {path for path, _ in pending}
@@ -1021,6 +1097,7 @@ def build_pages(site_dir: Path, data_dir: Path) -> list[str]:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_page(template, path=path, **page), encoding="utf-8")
     urls.append(("/model.html", newest))
+    urls += [(f"/{name}", None) for name in ("kontakt.html", "personvern.html") if (site_dir / name).exists()]
     sitemap = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

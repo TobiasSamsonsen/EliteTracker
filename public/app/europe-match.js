@@ -1,6 +1,6 @@
 /* ---------- one European match, on a page of its own ------------------------------------------------- */
 
-/* /europa/?comp=cl&match=<id>, drawn from `europe-match/<id>.json` (europe_view.match_payloads): the two clubs with their
+/* /europa/kamp/<id>/ for a Norwegian club's match, /europa/champions-league/?match=<id> for another, drawn from `europe-match/<id>.json` (europe_view.match_payloads): the two clubs with their
    ratings and their form before the match, the odds or the result, the other leg, and once played the match itself (events,
    momentum, shots, stats, lineups) by the parts the Norwegian matches use (match.js, pitch-extras.js). The clubs come
    from every league in Europe, so what rests on our own ratings is not here. */
@@ -299,8 +299,19 @@ function renderEuropeMatch(root, comp, id) {
     root.replaceChildren(europeMatchPage(match));
     europeMatchBar(match);
     europeDrawn = { key: europeKey(), file: europeMatchFiles.get(id), match };
-    document.title = europeTitle = t('match.meta.title', { home: match.home.name, away: match.away.name, date: formatDate(match.date) });
-  }, () => root.replaceChildren(europeMissing()));
+    document.documentElement.dataset.static = 'off';
+    europeTitle = t('match.meta.title', { home: match.home.name, away: match.away.name, date: formatDate(match.date) });
+    // The page's own title stands while it is the one it was served with (SHIPPED_HEAD, app.js).
+    if (currentLang !== 'no' || SHIPPED_HEAD.path !== `/europa/kamp/${id}/`) document.title = europeTitle;
+    // An old link (?comp=cl&match=<id>) to a Norwegian club's match moves to the match's own page.
+    if ((match.home.id || match.away.id) && !europePaged.has(id)) {
+      europePaged.add(id);
+      render();
+    }
+  }, () => {
+    document.documentElement.dataset.static = 'off';
+    root.replaceChildren(europeMissing());
+  });
 }
 
 if (typeof module !== 'undefined') {

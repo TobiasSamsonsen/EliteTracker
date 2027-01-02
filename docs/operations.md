@@ -276,6 +276,12 @@ written by the `build_site` run:
   to the next season once this one has no matches left. A played round shows the odds
   as they stood the evening before, read from the rewound reports. `/europa/` has the Norwegian clubs, their matches and
   each competition's table from `europe.json` and `europe-<comp>.json`, which are therefore written before the pages.
+  Each competition has a page (`/europa/champions-league/`, `/europa/europaligaen/`, `/europa/conference-league/`), and so
+  has each European match of a Norwegian club this season (`/europa/kamp/<id>/`, from `europe-match/<id>.json`). Matches
+  between two foreign clubs have none, and neither have the foreign clubs: the app has no view of one, so a page would
+  hold a name and a number. A club that has left the two divisions keeps its `/klubb/<slug>/` for a year, and for good
+  with five seasons in them since 2015 (`_former_pages`); the ladder page links to them. `/kontakt.html` and
+  `/personvern.html` are in the sitemap too.
 - the pictures in `public/og/` (`share_cards.py`), one per route page, about
   50 KB each: 800 pictures and 720 match pages take some five seconds. A
   picture's address carries its content's hash, so a chat fetches a changed

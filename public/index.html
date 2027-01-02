@@ -105,7 +105,7 @@
     var tool = q.get('viz') || route.viz;
     /* Which skeleton to show while the season loads, decided before the first paint. */
     document.documentElement.dataset.bootView = view === 'table' || view === 'matches' ? 'table' : view === 'grid' ? 'grid' : 'cards';
-    var key = view === 'explore' && tool ? 'explore:' + tool : view === 'europe' && q.get('match') ? 'europe:match' : view;
+    var key = view === 'explore' && tool ? 'explore:' + tool : view === 'europe' && (q.get('match') || route.match) ? 'europe:match' : view;
     ['words:core'].concat(VIEW_CODE[key] || []).forEach(function (name) {
       var hint = document.createElement('link');
       hint.rel = 'preload';
@@ -120,7 +120,7 @@
     /* The Europe page arrives with its table (static_html.py): with the competition in too, the view takes over without a skeleton between. */
     var fav = null;
     try { fav = localStorage.getItem('elitetracker-favorite-club'); } catch (e) {}
-    var comp = /^(cl|el|ecl)$/.test(q.get('comp')) ? q.get('comp') : fav ? '' : 'cl';   /* a reader's own club picks its own */
+    var comp = /^(cl|el|ecl)$/.test(q.get('comp')) ? q.get('comp') : route.comp ? route.comp : fav ? '' : 'cl';   /* a reader's own club picks its own */
     (/^(overview|team)$/.test(key) ? ['europe'] : key === 'explore:ratings' ? ['europe-ratings'] : key === 'europe' ? ['europe'].concat(comp ? 'europe-' + comp : []) : []).forEach(function (name) {
       document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'preload', as: 'fetch', crossOrigin: '', href: '/data/' + name + '.json' }));
     });

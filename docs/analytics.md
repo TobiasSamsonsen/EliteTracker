@@ -189,6 +189,25 @@ Changes:
 Compare in 2-4 weeks: "hvem rykker opp fra obos ligaen", the `/dommer/` pages' position, CTR on `/klubb/`, impressions on the two new
 OBOS-ligaen pages, and on `/utforsk/` outside the referees and the play-off.
 
+## Europe and the pages that were missing, 2027-01-02
+
+An audit of every page the build writes (1,196) found no dead links, no doubled titles or descriptions and a canonical, one H1
+and structured data on all the route pages. What it found missing, and the changes:
+
+- `/utforsk/dommere/`, the page with the most clicks, lost its list of referees at New Year (17 words left): it listed those with a
+  match this season. It now keeps the last refereed season's until the new one has a match.
+- The three competitions were one address, `/europa/`. Each has its own now, with the table, the coming round with odds and the
+  last round's results (about 800 to 1,200 words). `?comp=` addresses lead there.
+- The Norwegian clubs' European matches (50 this season) have a page each, in search as "<club>–<club>, <date>: odds og form", with
+  event data where the ground is known. Before, they had no address a search engine could read.
+- Raufoss and Åsane went down in 2026 and their indexed pages became 404. They have their history now, and so have the three others
+  with five or more seasons since 2015: Mjøndalen, Ull/Kisa and Levanger.
+- `/utforsk/europas-klubber/`: a shorter title, a description with the three best clubs and the best Norwegian one's place, and a
+  table of the Norwegian clubs' places in Europe. The 850 or so foreign clubs get no page each: nothing to fill one with.
+- `/kontakt.html` and `/personvern.html` are in the sitemap, with a canonical.
+
+The sitemap goes from 1,193 to 1,253 addresses. Compare in 2-4 weeks: impressions on `/europa/...`, and the clicks on `/utforsk/dommere/`.
+
 ## Sesongoppsummering (Season Review)
 
 Removed on 2026-12-21 for data minimisation (GDPR Art. 5(1)(c)): `review_open`, `review_start`, `review_complete`, `review_exit`, `review_audio`, `review_interact`, and `review_share`.

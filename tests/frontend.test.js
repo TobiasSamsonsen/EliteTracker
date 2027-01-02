@@ -1739,7 +1739,8 @@ test('a referee page path reads back as its view and slug, and the slug is pages
   const slugs = appCode.match(/const EXPLORE_SLUGS = \{[\s\S]*?\};/)[0];
   const viewSlugs = appCode.match(/const VIEW_SLUGS = \{[\s\S]*?\};/)[0];
   const fn = appCode.match(/function routeOfPath\(pathname\) \{[\s\S]*?\n\}/)[0];
-  const routeOfPath = new Function(`${slugs}\n${viewSlugs}\n${fn}\nreturn routeOfPath;`)();
+  const europeSlugs = fs.readFileSync(path.join(PUBLIC_DIR, 'app', 'shared.js'), 'utf8').match(/const EUROPE_SLUGS = \{.*?\};/)[0];
+  const routeOfPath = new Function(`${slugs}\n${viewSlugs}\n${europeSlugs}\n${fn}\nreturn routeOfPath;`)();
   assert.equal(clubSlug('Marius Hansen Grøtta'), 'marius-hansen-grotta');
   assert.equal(clubSlug('Sivert Øksnes Amland'), 'sivert-oksnes-amland');
   assert.deepEqual(routeOfPath(`/dommer/${clubSlug('Marius Hansen Grøtta')}/`), { view: 'referee', ref: 'marius-hansen-grotta' });
@@ -1749,6 +1750,10 @@ test('a referee page path reads back as its view and slug, and the slug is pages
   assert.deepEqual(routeOfPath('/tabell/obos-ligaen/'), { view: 'table', league: 'obosligaen' });
   assert.deepEqual(routeOfPath('/kamper/obos-ligaen/'), { view: 'matches', league: 'obosligaen' });
   assert.deepEqual(routeOfPath('/sammenlign/'), { view: 'compare' });
+  assert.deepEqual(routeOfPath('/europa/'), { view: 'europe' });
+  assert.deepEqual(routeOfPath('/europa/champions-league/'), { view: 'europe', comp: 'cl' });
+  assert.deepEqual(routeOfPath('/europa/kamp/23c577j7/'), { view: 'europe', match: '23c577j7' });
+  assert.deepEqual(routeOfPath('/europa/annet/'), {});
   assert.deepEqual(routeOfPath('/dommer/'), {});
 });
 

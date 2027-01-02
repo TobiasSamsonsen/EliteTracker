@@ -292,7 +292,8 @@ function renderTeamSummary(teamId, row, career, report, container) {
   allTeams.sort((a, b) => b.rating - a.rating);
   const crossRank = allTeams.findIndex((t) => String(t.team_id) === String(teamId));
   const totalTeams = allTeams.length || report.table.length;
-  ratingBlock.appendChild(el('span', 'team-summary__rating-pos', t('team.rankOf', { rank: rankText(crossRank >= 0 ? crossRank + 1 : (row?.position ?? 0)), total: totalTeams })));
+  // A club that has left the two divisions has no place among them.
+  if (crossRank >= 0 || row?.position) ratingBlock.appendChild(el('span', 'team-summary__rating-pos', t('team.rankOf', { rank: rankText(crossRank >= 0 ? crossRank + 1 : row.position), total: totalTeams })));
   header.appendChild(ratingBlock);
 
   card.appendChild(header);

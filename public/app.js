@@ -437,6 +437,10 @@ function routeOfPath(pathname) {
   if (/^\/(terminliste(\/[a-z0-9-]+)?|(eliteserien|obos-ligaen)\/\d{4}\/runde-\d+)\/?$/.test(pathname)) return { view: 'page' };
   const second = /^\/(tabell|kamper)\/obos-ligaen\/?$/.exec(pathname);
   if (second) return { view: second[1] === 'tabell' ? 'table' : 'matches', league: 'obosligaen' };
+  const europe = /^\/europa\/(?:kamp\/([a-z0-9]+)|([a-z-]+))\/?$/.exec(pathname);
+  const comp = europe && Object.keys(EUROPE_SLUGS).find((key) => EUROPE_SLUGS[key] === europe[2]);
+  if (europe?.[1]) return { view: 'europe', match: europe[1] };
+  if (comp) return { view: 'europe', comp };
   const viewSlug = /^\/([a-z0-9-]+)\/?$/.exec(pathname);
   const view = viewSlug && Object.keys(VIEW_SLUGS).find((key) => VIEW_SLUGS[key] === viewSlug[1]);
   if (view) return { view };
@@ -449,13 +453,15 @@ function queryBesidePath(params, route) {
   const said = routeOfPath(route);
   for (const key of Object.keys(said)) params.delete(key);
   if (said.view) for (const key of ['view', 'team', 'viz', 'ref']) params.delete(key);
+  if (said.view === 'europe' && said.match) params.delete('comp');   // the match says which
   return params;
 }
 
 function routePath() {
   if (state.activeView === 'team' && state.teamFocusId) {
     const slug = clubSlug(String(teamNameById(state.teamFocusId)));
-    if (routeClubs.has(slug)) return `/klubb/${slug}/`;
+    // A club that has left the divisions keeps the page it was opened on (pages.py, `_former_pages`).
+    if (routeClubs.has(slug) || window.location.pathname === `/klubb/${slug}/`) return `/klubb/${slug}/`;
   } else if (state.activeView === 'referee' && state.refereeFocus) {
     const slug = clubSlug(state.refereeFocus);
     if (routeReferees.has(slug) || (!routeReferees.size && window.location.pathname === `/dommer/${slug}/`)) return `/dommer/${slug}/`;
@@ -466,6 +472,8 @@ function routePath() {
     return `/utforsk/${EXPLORE_SLUGS[state.exploreItem]}/`;
   } else if (state.activeView === 'predict') {
     return '/predict/';
+  } else if (state.activeView === 'europe') {
+    return europeRoute(state.europeComp, state.europeMatch);
   } else if (state.activeView === 'page') {
     return SHIPPED_HEAD.path;
   } else if (VIEW_SLUGS[state.activeView]) {
@@ -1222,7 +1230,11 @@ function render() {
     document.title = t(seo) !== seo ? t(seo, state.exploreItem === 'review' ? { ...meta, season: REVIEW_SEASON } : meta)
       : t('meta.tool.title', { tool: t(`explore.${state.exploreItem}.title`), league: meta.league, season: meta.season });
   }
-  if (state.activeView === 'europe') document.title = (state.europeMatch && europeTitle) || t('meta.europe.title');
+  // A match without a page is on its competition's address, and is not that page.
+  const visiting = state.activeView === 'europe' && state.europeMatch && !routePath().startsWith('/europa/kamp/');
+  if (state.activeView === 'europe') {
+    document.title = (state.europeMatch && europeTitle) || (state.europeComp ? t('meta.europe.comp', { comp: t(`europe.${state.europeComp}`) }) : t('meta.europe.title'));
+  }
   if (state.activeView === 'match' && typeof findMatch === 'function') {
     const found = state.matchId ? findMatch(state.matchId) : null;
     if (found) document.title = t('match.meta.title', { home: found.match.home, away: found.match.away, date: formatDate(found.match.date) });
@@ -1234,7 +1246,7 @@ function render() {
   if (state.activeView === 'page') {
     document.title = currentLang === 'no' ? SHIPPED_HEAD.title : OWN_PAGE.title_en;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;
-  } else if (routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
+  } else if (!visiting && routePath() === SHIPPED_HEAD.path && currentLang === 'no' && !state.asof
       && (state.activeView === 'match' ? SHIPPED_HEAD.match : report.league.season === report.league.current_season)) {
     document.title = SHIPPED_HEAD.title;
     document.querySelector('meta[name=description]').content = SHIPPED_HEAD.desc;

@@ -783,6 +783,7 @@ function overviewCardHead(title, caption, go) {
 let europeMatches = null;
 function fetchEurope() {
   europeMatches ||= fetch('/data/europe.json').then((response) => (response.ok ? response.json() : null))
+    .then((data) => { for (const match of data?.matches || []) if (match.id) europePaged.add(match.id); return data; })
     .catch(() => { europeMatches = null; return null; });
   return europeMatches;
 }
@@ -822,9 +823,17 @@ function europeLink(comp = null) {
 
 /* What the Europe view's address says: the competition, its tab and the round picked there, or one match. */
 let europeTitle = null;   // the open match's, once it is read
+/* A competition has a page of its own, and so has a match of a Norwegian club (`europePaged`, from europe.json); any other
+   match is its competition's page with the match in the query. Mirrors pages.py (a test compares the slugs). */
+const EUROPE_SLUGS = { cl: 'champions-league', el: 'europaligaen', ecl: 'conference-league' };
+const europePaged = new Set();
+function europeRoute(comp, match = null) {
+  if (match && (europePaged.has(match) || window.location.pathname === `/europa/kamp/${match}/`)) return `/europa/kamp/${match}/`;
+  return EUROPE_SLUGS[comp] ? `/europa/${EUROPE_SLUGS[comp]}/` : '/europa/';
+}
 function europeAddress(params) {
   const on = state.activeView === 'europe';
-  const own = { comp: state.europeComp && (state.europeMatch || state.europeComp !== 'cl' || getFavoriteClub()) ? state.europeComp : null,
+  const own = { comp: state.europeComp,
     tab: state.europeMatch ? null : state.europeTab, round: !state.europeMatch && state.europeTab === 'matches' ? state.europeRound : null };
   for (const [key, value] of Object.entries(own)) {
     if (on && value) params.set(key, value);
@@ -865,7 +874,8 @@ function europeMatchLink(named, id, className, from = state.activeView) {
   const comp = named.replace(/q$/, '');
   const node = el(id ? 'a' : 'div', className);
   if (!id) return node;
-  node.href = `/europa/?comp=${comp}&match=${id}`;
+  const path = europeRoute(comp, id);
+  node.href = path.startsWith('/europa/kamp/') ? path : `${path}?match=${id}`;
   node.addEventListener('click', (event) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;   // a new tab, as the reader asked
     event.preventDefault();

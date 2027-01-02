@@ -12,6 +12,7 @@ const translationsEn = {
   'europe.toPage': 'Table and knockouts →',
   'europe.toQualifying': 'The qualifying →',
   'meta.europe.title': 'Norwegian clubs in Europe: tables, matches and knockouts',
+  'meta.europe.comp': '{comp}: table, matches and odds — EliteTracker',
   'tab.explore': 'Explore',
   'tab.model': 'Model',
   'tab.predict': 'Predict',

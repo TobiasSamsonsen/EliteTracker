@@ -1417,7 +1417,9 @@ const europeKey = () => [europeComp(), state.europeTab, state.europeRound, state
 function europeKeep() {
   const params = new URLSearchParams(window.location.search);
   europeAddress(params);
-  window.history.replaceState(entryState(), '', addressWith(params));
+  const route = routePath();
+  const query = queryBesidePath(params, route).toString();
+  window.history.replaceState(entryState(), '', `${route}${query ? `?${query}` : ''}${window.location.hash}`);
   if (europeDrawn) europeDrawn.key = europeKey();
 }
 

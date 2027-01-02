@@ -210,7 +210,9 @@ def ratings(rated: dict[str, Any] | None, words: sh.Words) -> str:
         (named(_club(name) if ours else sh.esc(name), land(key)), [f"<b>{rating}</b>"]) for name, key, rating, ours, *_ in rated["clubs"][:RATED_CLUBS]))
     leagues = _rows([words("ratings.league"), words("ratings.col.mean"), words("ratings.col.top")], (
         (named(land(key), sh.esc(name)), [f"<b>{mean}</b>", f"{sum(own[:5]) / len(own[:5]):.0f}"]) for key, name, mean, _, _, *two in rated["leagues"] for own in [by_land[key, *two]]))
-    return sh.card("De beste klubbene", "The best clubs", clubs) + sh.card("Ligaene", "The leagues", leagues)
+    ours = [f'<tr><td>{place}</td><th scope="row">{_club(club[0])}</th><td><b>{club[2]}</b></td></tr>' for place, club in enumerate(rated["clubs"], 1) if club[3]]
+    norway = sh.figures([("Nr. i Europa", "No. in Europe"), words("ratings.club"), words("ratings.rating")], ours) if ours else ""
+    return sh.card("De beste klubbene", "The best clubs", clubs) + sh.card("De norske klubbene i Europa", "The Norwegian clubs in Europe", norway) + sh.card("Ligaene", "The leagues", leagues)
 
 
 def review(body: dict[str, Any]) -> str:

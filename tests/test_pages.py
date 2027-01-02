@@ -177,6 +177,8 @@ def test_referee_items_list_the_appointments_then_the_seasons_referees(tmp_path)
         "Kari Dommer: 1 kamp i Eliteserien siden 2026, 6.0 kort per kamp",
     ]
     assert pages._referee_items(tmp_path / "missing", body) == []
+    # A new season without a refereed match yet keeps the last one's referees.
+    assert pages._referee_items(tmp_path, {"league": {"season": 2027}})[0].startswith("Ola Nordmann: 2 kamper")
 
 
 def test_referee_pages_for_ten_eliteserien_matches_with_their_seasons_and_matches(tmp_path):
@@ -437,7 +439,9 @@ def test_the_europe_page_arrives_with_the_clubs_their_matches_and_the_tables(tmp
     assert "3–2" in block and "PSV Eindhoven" in block and "Onsdag 20. januar" in block
     assert block.count("static-table__zone") == 3 and "Klubb 36" in block and "−2" in block
     assert 'href="/klubb/viking/"' in block and 'href="/klubb/brann/"' not in block   # Brann has no page in this build
-    assert "?comp=" not in block                                                      # those addresses are this page again
+    assert "?comp=" not in block
+    assert 'href="/europa/champions-league/"' in block
+    assert 'href="/europa/kamp/f/"' not in block                                      # a match whose file is missing has no page
     assert "<loc>https://elitetracker.no/europa/</loc><lastmod>2026-12-09</lastmod>" in (site / "sitemap.xml").read_text(encoding="utf-8")
 
 
@@ -598,3 +602,61 @@ def test_a_club_has_no_place_before_its_first_match():
     body = {"league": {"slug": "eliteserien", "season": 2027}, "model": {"matches_remaining": 240}}
     assert pages._club_items(row, body, "Eliteserien")[0] == "Eliteserien 2027: ingen kamper spilt ennå, rating 1839"
     assert pages._club_items({**row, "played": 1, "points": 3}, body, "Eliteserien")[0].startswith("15. plass i Eliteserien 2027: 3 poeng")
+
+
+def test_each_competition_and_each_norwegian_match_in_europe_has_a_page(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    for name in ("no-tools.js", "en.js", "en-tools.js"):
+        (site / "i18n" / name).write_text((ROOT / "public" / "i18n" / name).read_text(encoding="utf-8"), encoding="utf-8")
+    (data / "report.json").write_text(json.dumps(_season(2026, [_match("a", "2026-05-09", 1, home_goals=0, away_goals=2)])), encoding="utf-8")
+    club = {"id": "viking", "name": "Viking", "comp": "cl", "place": 2, "points": 7, "played": 6, "of": 8, "by": 0, "now": "league", "stage": None}
+    row = {"comp": "cl", "time": "21:00", "home": "Viking", "home_id": "viking", "away_id": None, "crest": "europe/x"}
+    (data / "europe.json").write_text(json.dumps({"season": 2026, "clubs": [club], "matches": [
+        row | {"date": "2026-12-08", "away": "Feyenoord", "home_goals": 3, "away_goals": 2, "id": "f"},
+        row | {"date": "2027-01-20", "away": "PSV Eindhoven", "home_goals": None, "away_goals": None, "id": "p"}]}), encoding="utf-8")
+    clubs = [{"name": "Ajax", "id": None, "crest": "europe/a"}, {"name": "Viking", "id": "viking"}, {"name": "PSV Eindhoven", "id": None, "crest": "europe/x"}]
+    table = [{"place": n, "played": 6, "won": 2, "drawn": 1, "lost": 3, "gf": 8, "ga": 10, "points": 7} for n in (1, 2, 3)]
+    (data / "europe-cl.json").write_text(json.dumps({"comp": "cl", "season": 2026, "clubs": clubs, "table": table, "matches": [
+        {"r": 6, "date": "2026-12-09", "score": [1, 0], "h": 0, "a": 2, "id": "x"},
+        {"r": 7, "date": "2027-01-20", "time": "21:00", "h": 1, "a": 2, "id": "p", "p": [0.5, 0.25, 0.25]},
+        {"r": 7, "date": "2027-01-20", "time": "21:00", "h": 0, "a": 2, "id": "y", "p": [0.5, 0.25, 0.25]}]}), encoding="utf-8")
+    (data / "europe-match").mkdir()
+    viking = {"name": "Viking", "id": "viking", "rating": 1822, "rank": 80, "change": 0,
+              "form": [{"id": "f", "date": "2026-12-08", "home": True, "score": [3, 2], "other": {"name": "Feyenoord", "id": None, "crest": "europe/x"}}]}
+    other = {"id": None, "crest": "europe/x", "rating": 1900, "rank": 40, "change": -4, "form": []}
+    match = {"comp": "cl", "season": 2026, "rounds": 8, "time": "21:00", "home": viking, "p": [0.5, 0.25, 0.25]}
+    (data / "europe-match" / "f.json").write_text(json.dumps(match | {"id": "f", "r": 6, "date": "2026-12-08", "score": [3, 2], "xg": [1.5, 1.2], "away": other | {"name": "Feyenoord"}}), encoding="utf-8")
+    (data / "europe-match" / "p.json").write_text(json.dumps(match | {"id": "p", "r": 7, "date": "2027-01-20", "away": other | {"name": "PSV Eindhoven"}}), encoding="utf-8")
+
+    pages.build_pages(site, data)
+
+    read = lambda path: (site / path / "index.html").read_text(encoding="utf-8")  # noqa: E731
+    comp, done, coming, sitemap = read("europa/champions-league"), read("europa/kamp/f"), read("europa/kamp/p"), (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert "<title>Champions League 2026/27: tabell, kamper og odds" in comp and "Viking er nr. 2 av 3 i ligafasen" in comp
+    assert comp.count('href="/europa/kamp/p/"') == 2 and "/europa/kamp/y/" not in comp     # the other clubs' matches have no page
+    assert '"view": "europe", "comp": "cl"' in comp.replace("&quot;", '"')
+    assert "Viking–Feyenoord 3–2, 8. desember 2026" in done and "Uendret i kampen" in done and "−4 i kampen" in done
+    assert "Modellens odds: Viking 50 %, uavgjort 25 %, PSV Eindhoven 25 %" in coming and 'href="/europa/kamp/f/"' in coming
+    assert 'href="/europa/kamp/f/"' in read("europa")
+    for path, day in (("champions-league", "2026-12-09"), ("kamp/f", "2026-12-08")):
+        assert f"<loc>https://elitetracker.no/europa/{path}/</loc><lastmod>{day}</lastmod>" in sitemap
+    assert "/europa/europaligaen/</loc>" in sitemap and "/europa/kamp/p/</loc>" in sitemap
+    slugs = re.search(r"const EUROPE_SLUGS = \{(.*?)\};", (ROOT / "public" / "app" / "shared.js").read_text(encoding="utf-8"))[1]
+    assert dict(re.findall(r"(\w+): '([a-z-]+)'", slugs)) == pages.sh.EUROPE_SLUGS
+
+
+def test_a_club_that_has_left_the_divisions_keeps_its_page(tmp_path):
+    site, data = _site(tmp_path), tmp_path / "public" / "data"
+    (data / "report.json").write_text(json.dumps(_season(2026, [])), encoding="utf-8")
+    gone = {"team": "Borte", "team_id": "borte", "current_rating": 1275.1, "peak": ["2022-08-04", 1445.7], "points": [["2025-11-08", 1274.8, -2.4]], "seasons": [
+        {"season": year, "league": "obosligaen", "league_name": "OBOS-ligaen", "position": 16, "played": 30, "points": 20, "goal_difference": -49, "rating_end": 1272.6} for year in range(2021, 2026)]}
+    brief = gone | {"team": "Snartur", "team_id": "snartur", "seasons": gone["seasons"][:1]}
+    (data / "careers.json").write_text(json.dumps({"teams": [gone, brief]}), encoding="utf-8")
+
+    pages.build_pages(site, data)
+
+    page = (site / "klubb" / "borte" / "index.html").read_text(encoding="utf-8")
+    assert "Borte ble nummer 16 i OBOS-ligaen 2025, med 20 poeng" in page and "−49" in page and "4. august 2022</span>" in page.replace("</small>", "</span>")
+    assert "/klubb/borte/</loc><lastmod>2025-11-08</lastmod>" in (site / "sitemap.xml").read_text(encoding="utf-8")
+    assert 'href="/klubb/borte/"' in (site / "stige" / "index.html").read_text(encoding="utf-8")
+    assert not (site / "klubb" / "snartur").exists()                                       # one season here is not a page
