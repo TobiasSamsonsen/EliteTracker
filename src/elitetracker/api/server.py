@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from elitetracker.sources.europe import EUROPE_PATH
+from elitetracker.europe_coefficient import coefficient_payload
 from elitetracker.europe_view import COMPS, competition_payload, europe_payload, match_payloads, ratings_payload, with_places
 from elitetracker.model.elo import MODEL_VERSION
 from elitetracker.model.excitement import exciting_matches_payload
@@ -138,6 +139,9 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
     if name == "europe.json":
         payload = europe_payload(root.parent / EUROPE_PATH.name)
         return (with_places(payload, european_pages(root)), 200) if payload is not None else ({"error": "not found"}, 404)
+    if name == "uefa.json":
+        payload = coefficient_payload(root.parent)
+        return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name == "europe-ratings.json":
         payload = ratings_payload(root.parent, eliteserien_ratings(careers(root), root))
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)

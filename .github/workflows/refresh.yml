@@ -86,8 +86,9 @@ jobs:
           # europe_results.json, europe_ratings.json: every European league's results and the ratings of its clubs (v10.0).
           # europe_strength.json: what the odds of UEFA's matches are made of, worked out from those (v10.0).
           # europe.json, europe/ and logos/europe/: the European matches, their pages' figures and the clubs' crests.
+          # uefa.json: UEFA's ranking of the associations, for the card on the Europe page.
           # odds_norsktipping.json: Norsk Tipping's odds before kick-off of each newly played match.
-          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/raw/nifs_shots.json data/box_touches.json data/europe_results.json data/europe_ratings.json data/europe_strength.json data/europe.json data/europe_qualifying.json data/europe public/logos/europe"
+          FILES="data/normalized data/xg.json data/red_cards.json data/referees.json data/referees_upcoming.json data/squads.json data/shots.json data/match_extras.json data/lineups.json data/lineups_confirmed.json data/match_events.json data/odds_norsktipping.json data/raw/nifs_crowds.json data/raw/nifs_shots.json data/box_touches.json data/europe_results.json data/europe_ratings.json data/europe_strength.json data/europe.json data/europe_qualifying.json data/uefa.json data/europe public/logos/europe"
           push() {
             git add $FILES                  # first: a new file in a folder is no difference to git before it is added
             if git diff --cached --quiet -- $FILES; then

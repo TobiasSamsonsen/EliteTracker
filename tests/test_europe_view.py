@@ -200,24 +200,6 @@ def test_every_match_has_its_own_page(tmp_path):
     assert len(second["away"]["form"]) == 5 and second["away"]["form"][0]["score"] == [3, 0] and "p" in second
 
 
-def test_the_top_scorers_level_on_goals_go_by_assists_then_minutes(tmp_path):
-    rows = [[*r, f"m{n}"] for n, r in enumerate(season("2026-01-25", "2026-01-30"))]
-    write(tmp_path, rows)
-    folder = tmp_path / europe_details.DETAILS_DIR
-    folder.mkdir()
-    player = lambda key, minutes, goals, assists: [key, key.upper(), 9, None, None, minutes, goals, assists, None, None, None, None]
-    ours = [(n, r) for n, r in enumerate(rows) if "Bodø/Glimt" in r[1:3] and r[3] is not None][:2]
-    for n, r in ours:
-        mine, other = ("home", "away") if r[1] == "Bodø/Glimt" else ("away", "home")
-        lineups = {mine: {"starters": [player("a", 90, 1, 0), player("keeper", 90, None, None)], "subs": [player("b", 20, 1, 0)]},
-                   other: {"starters": [player(f"c{n}", 90, 1, 1)], "subs": []}}
-        (folder / f"{europe_details.match_key(f'm{n}')}.json").write_text(json.dumps({"lineups": lineups, "extras": None}), encoding="utf-8")
-    page = europe_view.competition_payload("cl", tmp_path)
-    us = next(i for i, c in enumerate(page["clubs"]) if c["id"])
-    assert page["scorers"][:2] == [["B", us, 2, 0], ["A", us, 2, 0]]                  # level: the fewest minutes first
-    assert [r[0] for r in page["scorers"][2:]] == sorted(f"C{n}" for n, _ in ours) and page["ourScorers"] == page["scorers"][:2]
-
-
 def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):
     rows = [[*r, f"m{n}"] for n, r in enumerate(season("2026-01-25", "2026-01-30"))]
     write(tmp_path, rows)

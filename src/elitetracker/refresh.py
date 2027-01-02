@@ -37,7 +37,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
-from elitetracker import europe_view
+from elitetracker import europe_coefficient, europe_view
 from elitetracker.model.benchmark import NORSK_TIPPING_PATH
 from elitetracker.normalize.fotmob import normalize_matches, normalize_playoff_matches
 from elitetracker.normalize.matches import Match, NormalizationError, dump
@@ -60,7 +60,7 @@ from elitetracker.sources.pitchapi import (
 from elitetracker.sources.europe import EUROPE_PATH, club_ids, european_season, load_europe, open_kickoffs, update_europe, update_shootouts
 from elitetracker.sources.europe_details import CREST_DIR, DETAILS_DIR, NO_DETAILS, update_details
 from elitetracker.sources.europe_qualifying import QUALIFYING_PATH, fetch_crests, in_season, load_qualifying, open_kickoffs as qualifying_kickoffs, update_qualifying
-from elitetracker.sources.uefa import fetch_rank
+from elitetracker.sources.uefa import UEFA_PATH, fetch_rank, update_coefficients
 from elitetracker.validation.matches import validate
 
 
@@ -504,7 +504,7 @@ def _refresh_tie(
 def _europe_step(data_dir: Path, step: Callable[[], int]) -> int:
     """One European step on its own: whatever goes wrong in it is said and left, so it never stops the Norwegian leagues' refresh,
     and what it stored is put back if the site's pages cannot be made of it (one such file would stop every deploy)."""
-    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name, data_dir / europe_results.STRENGTH_PATH.name)}
+    kept = {path: path.read_bytes() if path.exists() else None for path in (data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name, data_dir / europe_results.STRENGTH_PATH.name, data_dir / UEFA_PATH.name)}
     pages = data_dir / DETAILS_DIR
     before = set(pages.glob("*.json"))
     try:
@@ -515,6 +515,7 @@ def _europe_step(data_dir: Path, step: Callable[[], int]) -> int:
         changed = 0
     try:
         europe_view.check(data_dir)
+        europe_coefficient.coefficient_payload(data_dir, runs=20)
         return changed
     except Exception as exc:                            # noqa: BLE001
         print(f"::warning::Europe: put back, no pages can be made of it: {exc!r}")
@@ -538,7 +539,8 @@ def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_seas
     """The European matches (display only), each source only when it can have something new; never raises. `fotmob` False leaves it out.
 
     PitchAPI: a list a competition when a result of its own is due and at the twice-daily check, then the matches with a result and
-    no page of their own yet. fotmob: who went on after a shoot-out, and the qualifying, which PitchAPI does not have."""
+    no page of their own yet. fotmob: who went on after a shoot-out, and the qualifying, which PitchAPI does not have. UEFA: its
+    ranking of the associations, at the twice-daily check and for a day after a match."""
     now, data_dir = now or datetime.now(timezone.utc), root.parent
     check = _fixture_check_due(now)
     path, qualifying = data_dir / EUROPE_PATH.name, data_dir / QUALIFYING_PATH.name
@@ -553,12 +555,19 @@ def refresh_europe(root: Path, season: int, eliteserien: list[Match], pitch_seas
         known = {name: club for club, (name, _) in load_europe(path).get("names", {}).items()}
         return update_qualifying(qualifying, now=now, fixture_check=check, ours=ours, known=known)
 
+    def ranking() -> int:
+        begun = [datetime.fromisoformat(m[0].replace("Z", "+00:00")) for rows in load_europe(path).get("all", {}).values() for m in rows]
+        if not check and not any(timedelta(0) < now - at < timedelta(days=1) for at in begun):
+            return 0
+        return update_coefficients(data_dir / UEFA_PATH.name, european_season(now) + 1)
+
     for what, step in (
         ("match(es) new or changed", lambda: update_europe(path, key=key, now=now, fixture_check=check, ours=names(), crests=CREST_DIR,
                                                            clubs=club_ids(pitch_season or [], eliteserien))),
         ("shoot-out(s) settled", lambda: update_shootouts(path, now=now, fixture_check=check) if fotmob else 0),
         ("match(es) with their details recorded", lambda: update_details(load_europe(path), data_dir, key=key, now=now)),
         ("qualifying match(es) new or changed", lambda: rounds() if fotmob else 0),
+        ("change of UEFA's ranking", ranking),
     ):
         if count := _europe_step(data_dir, step):
             print(f"Europe: {count} {what}")

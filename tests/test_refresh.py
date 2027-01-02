@@ -687,13 +687,13 @@ class TestEuropeInTheRefresh:
         def broken(*a, **k):
             raise RuntimeError("boom")
 
-        for name in ("update_europe", "update_shootouts", "update_details", "update_qualifying"):
+        for name in ("update_europe", "update_shootouts", "update_details", "update_qualifying", "update_coefficients"):
             monkeypatch.setattr(refresh, name, broken if name == "update_europe" else lambda *a, name=name, **k: asked.append(name) or 0)
         refresh.refresh_europe(root, 2026, [], None, "k", now=self.CHECK)
-        assert asked == ["update_shootouts", "update_details", "update_qualifying"] and "boom" in capsys.readouterr().out
+        assert asked == ["update_shootouts", "update_details", "update_qualifying", "update_coefficients"] and "boom" in capsys.readouterr().out
         asked.clear()
         refresh.refresh_europe(root, 2026, [], None, "k", now=self.CHECK, fotmob=False)
-        assert asked == ["update_details"]
+        assert asked == ["update_details", "update_coefficients"]
 
     def test_fotmob_down_still_fails_the_run_but_after_europe(self, monkeypatch, tmp_path):
         asked = []

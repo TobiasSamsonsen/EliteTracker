@@ -33,8 +33,6 @@ from elitetracker.sources.europe_details import CREST_DIR, crest_key, load_detai
 COMPS = tuple(sim.ROUNDS)
 _OSLO = ZoneInfo("Europe/Oslo")
 TOP = 5             # likely clubs named for one side of a tie
-SCORERS = 5         # the competition's top scorers, and up to OURS of them from each Norwegian club
-OURS = 3
 
 
 def _round(value: float, digits: int = 4) -> float:
@@ -282,7 +280,7 @@ def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dic
            "clubs": [{"name": data["names"][c][0], "id": data["clubs"].get(c),
                       **({"short": short} if (short := SHORT_NAMES.get(data["names"][c][0])) else {}),
                       **({} if c in data["clubs"] else {"crest": f"europe/{crest_key(c)}"})} for c in clubs],
-           "table": table, "matches": league, "ties": ties, **_scorers(matches, at, ours, data_dir), **before}
+           "table": table, "matches": league, "ties": ties, **before}
     if places:
         out["runs"] = places["runs"]
     if runs:
@@ -311,23 +309,6 @@ def competition_payload(comp: str, data_dir: Path, times: int = sim.RUNS) -> dic
         out["enough"] = {str(cut): [[p, _round(v, 3)] for p, v in curve] for cut, curve in runs["enough"].items()}
         out["runs"] = runs["runs"]
     return out
-
-
-def _scorers(matches: list[dict[str, Any]], at: dict[str, int], ours: list[str], data_dir: Path) -> dict[str, Any]:
-    """The players with most goals, ``[name, club, goals, assists]``: level on goals, assists first and then the fewest
-    minutes, as UEFA has it. An own goal is nobody's."""
-    total: dict[tuple[str, int], list] = {}
-    for m in matches:
-        if m["hg"] is None or not m.get("id") or not (sides := (load_details(data_dir, m["id"]) or {}).get("lineups")):
-            continue
-        for side in ("home", "away"):
-            for player, name, *rest in sides[side]["starters"] + sides[side]["subs"]:
-                row = total.setdefault((player, at[m[side]]), [name, at[m[side]], 0, 0, 0])
-                minutes, goals, assists = rest[3:6]
-                row[2], row[3], row[4] = row[2] + (goals or 0), row[3] + (assists or 0), row[4] + (minutes or 0)
-    ranked = [row[:4] for row in sorted(total.values(), key=lambda r: (-r[2], -r[3], r[4], r[0])) if row[2]]
-    own = [row for c in ours for row in [r for r in ranked if r[1] == at[c]][:OURS]]
-    return {"scorers": ranked[:SCORERS], "ourScorers": sorted(own, key=ranked.index)} if ranked else {}
 
 
 def _goals(odds: dict[str, Any] | None, m: dict[str, Any], neutral: bool, lead: int = 0) -> tuple[float, float] | None:
