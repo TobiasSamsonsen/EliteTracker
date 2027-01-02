@@ -23,8 +23,8 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Callable, Iterable, Iterator
 
-from elitetracker.model.elo import EloConfig, era_config, model_xg, updated_pair
-from elitetracker.model.europe_rating import EUROPE_SHARE, EuropeanEvent
+from elitetracker.model.elo import EASED_FROM, EloConfig, era_config, model_xg, updated_pair
+from elitetracker.model.europe_rating import EuropeanEvent, share_of
 from elitetracker.model.initial_ratings import TeamRating, rating_for_unseeded_team
 from elitetracker.model.table import table_from_matches
 from elitetracker.normalize.matches import Match, on_pitch
@@ -100,9 +100,17 @@ def relegated_values(
 
 
 def europe_points(event: EuropeanEvent, config: EloConfig) -> float:
-    """What a match in Europe moves the club's rating (v10.0): EUROPE_SHARE of a league match's K times the result
+    """What a match in Europe moves the club's rating (v10.0): `share_of` a league match's K times the result
     beyond the one expected against that opponent."""
-    return EUROPE_SHARE * config.k_factor * event.beyond
+    return share_of(event) * config.k_factor * event.beyond
+
+
+def spared(events: Iterable[EuropeanEvent], league: str, season: int) -> set[str]:
+    """The clubs the winter before `season` leaves where they are (v10.1): Eliteserien's that had a match in UEFA's
+    competitions the year before. Those matches have measured them against the rest of Europe already."""
+    if league != "eliteserien" or season < EASED_FROM:
+        return set()
+    return {event.team_id for event in events if event.day[:4] == str(season - 1)}
 
 
 # The division whose Elo config rates a play-off match.
@@ -151,7 +159,8 @@ def replay(
     ``europe`` are the clubs' matches in UEFA's competitions (v10.0): each moves
     its own club alone (`europe_points`), before that club's next league match,
     and is not yielded; ``on_europe(event, rating_after)`` hears of it. A season
-    has the ones of its calendar year.
+    has the ones of its calendar year, and the winter after it leaves those clubs
+    alone (`spared`).
     """
     config = config or EloConfig()
     config_for = config_for or (lambda league, season: era_config(season, config))
@@ -181,17 +190,24 @@ def replay(
                     by_league.setdefault(league, []).append(team_id)
             for league, ids in by_league.items():
                 league_config = config_for(league, season)
-                regression = league_config.season_regression
+                regression = league_config.offseason(league, season)
                 if regression >= 1.0:
                     continue
                 mean = sum(ratings[team_id] for team_id in ids) / len(ids)
                 relegated = relegated_values(league, ids, previous, values.get(season - 1, {}))
+                alone = spared(europe, league, season).intersection(ids)
                 for team_id in ids:
+                    if team_id in alone:
+                        continue
                     if team_id in relegated:
                         goal = mean + league_config.relegated_value_pull * relegated[team_id]
                         ratings[team_id] = goal + league_config.relegated_regression * (ratings[team_id] - goal)
                     else:
                         ratings[team_id] = mean + regression * (ratings[team_id] - mean)
+                if alone:                       # the division's mean stands all the same
+                    lift = mean - sum(ratings[team_id] for team_id in ids) / len(ids)
+                    for team_id in ids:
+                        ratings[team_id] += lift
         previous = active
 
         extra = [match for match in playoffs.get(season, []) if match.played]

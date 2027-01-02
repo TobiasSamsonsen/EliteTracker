@@ -350,6 +350,7 @@ const translationsNoTools = {
   'versions.v.v8.1': 'Tabellpresset tilpasset sluttoddsene: 31 Elo, 72 i de to siste rundene',
   'versions.v.v9.0': 'Bekreftede lagoppstillinger flytter oddsene: borte faste spillere og svakere erstattere',
   'versions.v.v10.0': 'Skudd i OBOS-ligaen, spillet i feltene i Eliteserien og kampene i Europa teller med',
+  'versions.v.v10.1': 'Kampene i Europa teller mer, og vinteren trekker Eliteserie-klubbene mindre, de som var i Europa ikke i det hele tatt',
   'runin.empty': 'Ingen kamper igjen å spille.',
   'runin.aria': 'Hver klubbs gjenstående kamper etter dato, hver rute poengene kampen ventes å gi',
   'runin.mode': 'Hvis odds',

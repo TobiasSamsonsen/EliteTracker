@@ -372,6 +372,7 @@ const translationsEn = {
   'model.pts': 'pts',
   'model.crossRegression': 'Cross-season regression',
   'model.towardMean': 'toward mean',
+  'model.notEurope': ', not clubs in Europe',
   'model.peakDraw': 'Peak draw rate',
   'model.outcomeOdds': 'Outcome odds',
   'model.outcomeOddsValue': 'Elo × attack/defence, 25/75',

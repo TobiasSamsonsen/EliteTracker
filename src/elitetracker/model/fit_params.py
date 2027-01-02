@@ -33,7 +33,7 @@ def _evaluate(slices, reg: float, spread: float, offset: int, score_from: int):
         division_offset=offset,
     )
     seeds = {team_id: seed.rating for team_id, seed in seed_ratings(seeding=config).items()}
-    card = walk_forward(slices, seeds, EloConfig(season_regression=reg), score_from_season=score_from,
+    card = walk_forward(slices, seeds, EloConfig(season_regression=reg, eliteserien_regression=reg), score_from_season=score_from,
                         league="eliteserien", values=market_values())
     return card.log_loss, card.calibration_error()
 

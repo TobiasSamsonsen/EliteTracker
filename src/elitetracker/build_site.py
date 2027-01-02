@@ -607,7 +607,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=Path("public/data"))
     parser.add_argument("--jobs", type=int, help="worker processes (default: min(8, CPU count))")
     parser.add_argument("--regression", type=float, default=EloConfig.season_regression,
-                        help="cross-season mean reversion (1.0 = none)")
+                        help="cross-season mean reversion, OBOS-ligaen and the years before xG (1.0 = none)")
     parser.add_argument("--only-season", type=int, default=None,
                         help="rebuild just this season (default: all seasons)")
     args = parser.parse_args(argv)

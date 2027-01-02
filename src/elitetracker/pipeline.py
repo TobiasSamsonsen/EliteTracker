@@ -1008,7 +1008,7 @@ def build_report(
             "xg_alpha": era.xg_alpha,
             "draw_base": era.draw_base,
             "draw_scale": era.draw_scale,
-            "season_regression": era.season_regression,
+            "season_regression": era.offseason(slug, season),
             "finishing_regression": ad.config.finishing_regression,
             "seed_season": SEED_SEASON,
             "simulations": projection.simulations,

@@ -20,6 +20,8 @@ Added after the first scores, where no pull for the clubs in Europe was best in 
 - a share of 0.67, where the parabola is lowest.
 
     PYTHONPATH=src python experiments/improvements/europe_weight.py [after]
+
+It stretches the pulls and the share that v10.0 shipped: run it on commit f1d4b94. v10.1 changed them.
 """
 import bisect
 import sys

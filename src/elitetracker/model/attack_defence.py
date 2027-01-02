@@ -53,9 +53,9 @@ import math
 from collections import deque
 from dataclasses import dataclass, field
 
-from elitetracker.model.career import SeasonSlice, team_ids
-from elitetracker.model.elo import model_xg
-from elitetracker.model.europe_rating import EUROPE_SHARE, EuropeanEvent
+from elitetracker.model.career import SeasonSlice, spared, team_ids
+from elitetracker.model.elo import EASED_FROM, model_xg
+from elitetracker.model.europe_rating import EuropeanEvent, share_of
 from elitetracker.model.probabilities import AWAY_WIN, DRAW, HOME_WIN, MatchProbabilities
 from elitetracker.normalize.matches import Match, on_pitch
 
@@ -80,6 +80,7 @@ class ADConfig:
     base: float = 0.37           # log of the average goals per side (exp(0.37) = 1.45)
     cap: float = 4.0             # the largest surprise one match may carry, in goals
     season_regression: float = 0.88
+    eliteserien_regression: float = 0.97   # Eliteserien's from EASED_FROM on (v10.1, `EloConfig.eliteserien_regression`)
     division_gap: float = 0.25   # OBOS clubs start this far below in both ratings
     newcomer: float = 0.15       # a club with no history starts this far below its division
     rho: float = -0.05           # Dixon-Coles low-score correction
@@ -182,11 +183,11 @@ class ADConfig:
     # (t -3.0). PROJECT_STATUS.md, "v10.0". 0 is v9.1.
     shots_weight: float = 0.5
 
-    def offseason(self, league: str) -> tuple[float, float]:
+    def offseason(self, league: str, season: int) -> tuple[float, float]:
         """(season regression, value pull) for one division's offseason pull."""
         if league == "obosligaen":
             return self.obos_season_regression, self.obos_value_pull
-        return self.season_regression, self.value_pull
+        return self.eliteserien_regression if season >= EASED_FROM else self.season_regression, self.value_pull
 
 
 def man_advantage(reds: list[list[int]] | list[tuple[int, int]]) -> float:
@@ -401,16 +402,22 @@ class AttackDefence:
 
         for league, teams in active.items():
             known = [t for t in teams if t in self.attack]
-            regression, pull = cfg.offseason(league)
+            regression, pull = cfg.offseason(league, season)
             # Clubs coming down from Eliteserien keep less (elo-v15.0).
             down = {t for t in known if self.divisions.get((prev_season, t)) == "eliteserien"} \
                 if league == "obosligaen" and not first else set()
+            # Those that were in Europe are left alone, the division's mean held (v10.1).
+            alone = spared(self.europe, league, season).intersection(known)
             if known and not first and regression < 1.0:
                 for ratings in (self.attack, self.defence):
                     mean = sum(ratings[t] for t in known) / len(known)
                     for t in known:
-                        keep = cfg.relegated_regression if t in down else regression
+                        keep = 1.0 if t in alone else cfg.relegated_regression if t in down else regression
                         ratings[t] = mean + keep * (ratings[t] - mean)
+                    if alone:
+                        lift = mean - sum(ratings[t] for t in known) / len(known)
+                        for t in known:
+                            ratings[t] += lift
                 # Finishing regresses toward the division's mean finishing, so
                 # a league-wide year over or under xG carries over. Toward 0
                 # (or centred on the division) was measured worse: +0.00005 /
@@ -434,25 +441,27 @@ class AttackDefence:
                         self.defence[t] = level
                     self.finishing.setdefault(t, 0.0)
             if known and not first and pull:
-                self._pull_toward_value(season, teams, regression, pull, down)
+                self._pull_toward_value(season, teams, regression, pull, down, alone)
 
     def _pull_toward_value(self, season: int, teams: list[str], regression: float, pull: float,
-                           down: set[str] = frozenset()) -> None:
+                           down: set[str] = frozenset(), alone: set[str] = frozenset()) -> None:
         """Move the pull's target by `pull` * relative squad value (the
         division's value_pull). Each club with last season's value is shifted
         by (1 - regression) * pull * v after the pull toward the mean, which is
         the same as pulling it toward mean + pull * v in the first place; a
-        club in `down` (relegated) by (1 - relegated_regression) * pull * v."""
+        club in `down` (relegated) by (1 - relegated_regression) * pull * v, and one
+        in `alone` (`spared`) not at all, the others' shifts centred on 0 again."""
         page = self.values.get(season - 1, {})
         logs = {t: math.log(page[t]) for t in teams if page.get(t) and t in self.attack}
         if not logs:
             return
         mean = sum(logs.values()) / len(logs)
-        for t, value in logs.items():
-            keep = self.config.relegated_regression if t in down else regression
-            shift = (1.0 - keep) * pull * (value - mean)
-            self.attack[t] += shift
-            self.defence[t] += shift
+        shifts = {t: 0.0 if t in alone else (1.0 - (self.config.relegated_regression if t in down else regression)) * pull * (value - mean)
+                  for t, value in logs.items()}
+        centre = sum(shifts.values()) / len(shifts) if alone else 0.0
+        for t, shift in shifts.items():
+            self.attack[t] += shift - centre
+            self.defence[t] += shift - centre
 
     def start_season(self, season: int) -> None:
         """Apply the offseason pull and place newcomers, once, for `season`."""
@@ -474,9 +483,9 @@ class AttackDefence:
         self._abroad = max(self._abroad, upto)
 
     def abroad_step(self, event: EuropeanEvent) -> tuple[float, float]:
-        """What one match in Europe adds to the club's attack and defence: EUROPE_SHARE of a league match's step for
+        """What one match in Europe adds to the club's attack and defence: `share_of` a league match's step for
         the goals and chances beyond those expected against that opponent. No early-season boost."""
-        cfg, share = self.config, EUROPE_SHARE
+        cfg, share = self.config, share_of(event)
         seen, step = event.goals, cfg.k
         if event.xg and cfg.alpha:
             seen = tuple((1 - cfg.alpha) * goals + cfg.alpha * xg for goals, xg in zip(event.goals, event.xg))

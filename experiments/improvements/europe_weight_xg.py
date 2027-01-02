@@ -11,6 +11,8 @@ Written before any score was seen:
   Eliteserien's xG seasons. The share of 0.5 stands unless what 2022-2024 picks beats it in both.
 
     PYTHONPATH=src python experiments/improvements/europe_weight_xg.py FOLDER       # FOLDER holds data/raw/europe_*.json
+
+It stretches the pulls and the share that v10.0 shipped: run it on commit f1d4b94. v10.1 changed them.
 """
 import json
 import sys

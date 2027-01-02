@@ -9,7 +9,7 @@ expected goals of MU * exp(+-g / 2) on neutral ground.
 Two uses:
 
 - `european_events`: the Norwegian clubs' European matches move their ratings here (`career.replay`,
-  `AttackDefence`) by EUROPE_SHARE of what a league match would, from what each showed beyond the expected. Only
+  `AttackDefence`) by `share_of` what a league match would, from what each showed beyond the expected. Only
   the club itself moves; the opponent is not rated on this scale.
 - `on_the_scale`: every club's strength in the site's rating points, POINTS_PER_STRENGTH each (what fits 7,085
   European matches), with Eliteserien's mean where the site's own ratings have it. A gap means the same everywhere:
@@ -32,7 +32,10 @@ from typing import Callable, Iterable
 
 import numpy as np
 
-EUROPE_SHARE = 0.5             # what a European match counts in a club's ratings beside a league match
+# What a European match counts in a club's ratings beside a league match. v10.1 (0.5 before): the lowest point of the log loss over the xG seasons
+# of 27 leagues abroad is 0.77 (95 % 0.51 to 1.03). PROJECT_STATUS.md, "The same on the xG seasons, and on those with xT".
+EUROPE_SHARE = 0.75
+EUROPE_SHARE_BEFORE, EUROPE_SHARE_FROM = 0.5, "2020"     # v10.0's, in the years before Eliteserien had xG
 POINTS_PER_STRENGTH = 257.0
 MU = 1.38                      # goals a side in an even European match
 
@@ -373,6 +376,11 @@ def on_the_scale(strength: dict[str, float], ours: dict[str, float]) -> dict[str
         return {}
     zero = sum(ours[c] - POINTS_PER_STRENGTH * strength[c] for c in known) / len(known)
     return {c: zero + POINTS_PER_STRENGTH * s for c, s in strength.items()} | {c: ours[c] for c in ours}
+
+
+def share_of(event: EuropeanEvent) -> float:
+    """What the match counts in the club's ratings beside a league match."""
+    return EUROPE_SHARE if event.day >= EUROPE_SHARE_FROM else EUROPE_SHARE_BEFORE
 
 
 def expected(gap: float) -> tuple[float, float, float]:

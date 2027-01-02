@@ -13,7 +13,8 @@ Defaults are fitted by walk-forward backtest over every season held (see
   so K stays at 20). The full-season prediction is the more honest target.
 * SEASON_REGRESSION 0.88. At each close season every rating is pulled 12% toward
   its own division's mean, so a club does not carry one freak year into the next
-  and the Eliteserien/OBOS gap is preserved. Re-fit by walk-forward backtest on
+  and the Eliteserien/OBOS gap is preserved. Eliteserien 3% from 2021 on, its clubs
+  that were in Europe not at all (v10.1, `eliteserien_regression`). Re-fit by walk-forward backtest on
   the per-division scheme (the 0.95 figure was fit on the old combined-pool
   pull).
 * The draw model was originally set from 255 matches of a single part-season,
@@ -259,7 +260,11 @@ from dataclasses import dataclass, replace
 # PROJECT_STATUS.md, "v10.0". Part two, later the same day: touches in the box stand for half of a match's xG in
 # that rating, where they are counted (`europe_rating.seen_play`), and the odds of UEFA's matches rest on it
 # ("v10.0, part two").
-MODEL_VERSION = "v10.0"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
+#
+# v10.1: a match in Europe counts 0.75 of a league match in the ratings (0.5 before); from the winter after
+# Eliteserien's first season with xG its clubs are pulled 3 % toward the mean (12 % before), those that were in
+# Europe not at all (`eliteserien_regression`, `career.spared`, `ADConfig.eliteserien_regression`). PROJECT_STATUS.md, "v10.1".
+MODEL_VERSION = "v10.1"  # MAJOR.MINOR (AGENTS.md); before December 2026 elo-vN (PROJECT_STATUS.md maps them)
 
 # A 400-point rating gap means the stronger side is expected to score 10 times
 # as often as the weaker one; this is the constant that defines the ELO scale.
@@ -294,6 +299,10 @@ class EloConfig:
     # mean-revert. Applied per division now, so the inter-division gap is
     # preserved. Re-fit by walk-forward backtest on the per-division scheme.
     season_regression: float = 0.88
+    # Eliteserien's own, from EASED_FROM on (v10.1). Flat from 0.94 to 1.0 on its xG seasons: -0.00016 to -0.00017 log loss
+    # with the clubs in Europe spared (`career.spared`) and their matches there at 0.75 (t -0.4); abroad the same way, there
+    # with a t of -2 to -3 for the sparing. In the seasons with goals alone 0.88 was better, and stays.
+    eliteserien_regression: float = 0.97
     # A club relegated into OBOS-ligaen (elo-v15.0) is placed more by what its
     # squad is worth than by the Eliteserien rating it brings: it keeps
     # `relegated_regression` of its distance from the division's mean instead
@@ -337,6 +346,10 @@ class EloConfig:
     # c above: keeps r finite at 0.0 xG and damps the ratio of two small values.
     xg_margin_smoothing: float = 0.25
 
+    def offseason(self, league: str, season: int) -> float:
+        """What a rating keeps of its distance from the division's mean in the winter before `season`."""
+        return self.eliteserien_regression if league == "eliteserien" and season >= EASED_FROM else self.season_regression
+
 
 # Era-switch constants.  Warmup seasons use the legacy config above; from the
 # boundary season on, the modern one takes over -- in *both* divisions.  The
@@ -348,6 +361,8 @@ MODERN_K: float = 30.0
 MODERN_XG_ALPHA: float = 0.30
 MODERN_CONFIG = EloConfig(k_factor=MODERN_K, xg_alpha=MODERN_XG_ALPHA)  # xg_margin: the default
 BOUNDARY_SEASON: int = 2022
+# The winter after Eliteserien's first season with xG: its ratings are surer from then on, and pulled less (v10.1).
+EASED_FROM: int = 2021
 
 
 def era_config(

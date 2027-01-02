@@ -111,8 +111,8 @@ def main(argv: list[str] | None = None) -> int:
                         help="home_advantage_beta minimum (0.0 = constant)")
     parser.add_argument("--beta-max", type=float, default=0.5)
     parser.add_argument("--beta-step", type=float, default=0.1)
-    parser.add_argument("--regression", type=float, nargs="*", default=[EloConfig.season_regression],
-                        help="season_regression values to try (default: the current one)")
+    parser.add_argument("--regression", type=float, nargs="*", default=[EloConfig.eliteserien_regression],
+                        help="eliteserien_regression values to try (default: the current one)")
     parser.add_argument("--top", type=int, default=10, help="how many configs to show")
     # Forward-split blend sweep mode.
     parser.add_argument("--blend", action="store_true",
@@ -154,10 +154,10 @@ def main(argv: list[str] | None = None) -> int:
                     # The scored matches (Eliteserien from the boundary season) are
                     # rated with the modern config, so the sweep has to move that
                     # one; the legacy config still warms the ratings up to it.
-                    legacy = EloConfig(home_advantage=home, season_regression=reg,
+                    legacy = EloConfig(home_advantage=home, eliteserien_regression=reg,
                                        home_advantage_beta=beta)
                     modern = replace(MODERN_CONFIG, k_factor=k, home_advantage=home,
-                                     season_regression=reg, home_advantage_beta=beta)
+                                     eliteserien_regression=reg, home_advantage_beta=beta)
                     cards.append(walk_forward(slices, seeds, legacy,
                                               score_from_season=args.score_from,
                                               name=f"k={k:.0f} ha={home:.0f} reg={reg:.2f} b={beta:.2f}",

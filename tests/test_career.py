@@ -264,7 +264,7 @@ def test_a_club_relegated_into_obos_ligaen_is_placed_by_its_squad_value():
         SeasonSlice("obosligaen", "OBOS-ligaen", 2021, [match(4, "A", "D", "2021-04-01")]),
     ]
     seeds = {"A": 1600.0, "B": 1500.0, "C": 1450.0, "D": 1350.0}
-    config = EloConfig(season_regression=0.5, relegated_regression=0.25, relegated_value_pull=100.0)
+    config = EloConfig(season_regression=0.5, eliteserien_regression=0.5, relegated_regression=0.25, relegated_value_pull=100.0)
     values = {2020: {"A": 4e6, "D": 1e6}}
     opening = {}
     for season, _, ratings, _ in replay(slices, seeds, config, values=values):

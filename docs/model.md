@@ -12,12 +12,13 @@ One continuous replay of every season held, both divisions in one pool,
 seeded once from the 2014 final tables (`model/career.py`,
 `initial_ratings.py`). Each match moves the two ratings by the surprise of
 the result blended with its xG (`model/elo.py`, `xg_alpha`); each offseason
-pulls clubs toward their division (`season_regression`, and squad values for
-clubs relegated into OBOS-ligaen). From `BOUNDARY_SEASON` on the modern
+pulls clubs toward their division (`EloConfig.offseason`: 12 %, Eliteserien 3 % from
+2021 on; squad values for clubs relegated into OBOS-ligaen). Eliteserien's clubs that were in
+Europe the year before are not pulled (`career.spared`, v10.1), and the division's mean is held. From `BOUNDARY_SEASON` on the modern
 config applies (`era_config`).
 
 A club's matches in UEFA's competitions move its ratings too (v10.0), the Elo
-and the goals model's, by `EUROPE_SHARE` 0.5 of what a league match would, from
+and the goals model's, by `EUROPE_SHARE` 0.75 (0.5 before 2020) of what a league match would, from
 what the match showed beyond the expected. Only the Norwegian club moves; how
 good the opponent is comes from the rating of every club in Europe, below.
 Each match's gap is fixed once it is written (`data/europe_ratings.json`), so a
@@ -31,7 +32,8 @@ xG, with PitchAPI's expected threat (xT) as 0.3 of the shot signal for
 Eliteserien from 2021 (`xt_weight`, `pipeline.threat_table`, elo-v20.0) and
 the shots, in goals at the division's recent rate, as 0.5 of it for OBOS-ligaen from
 2023 (`shots_weight`, `pipeline.shot_count_table`, v10.0); the
-offseason pull aims at the division average shifted by squad value.
+offseason pull aims at the division average shifted by squad value (Eliteserien 3 %, its clubs in Europe
+none, OBOS-ligaen 25 %).
 Its rates make a Dixon-Coles score grid (0-8 goals a side).
 
 ## Pricing one match

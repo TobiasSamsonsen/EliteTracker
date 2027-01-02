@@ -98,7 +98,7 @@ def test_season_start_pulls_toward_the_division_and_places_newcomers():
         (2021, "eliteserien", [match("3", "2021-04-01", "A", "C", 1, 1), match("5", "2021-04-08", "B", "C", 1, 1)]),
         (2021, "obosligaen", [match("4", "2021-04-01", "D", "E", 1, 1)]),
     )
-    model = AttackDefence.from_slices(data, ADConfig(k=0.1, season_regression=0.5, newcomer=0.2, division_gap=0.3))
+    model = AttackDefence.from_slices(data, ADConfig(k=0.1, eliteserien_regression=0.5, newcomer=0.2, division_gap=0.3))
     model.replay(data[0].matches)
     before = dict(model.attack)
     model.start_season(2021)
@@ -117,8 +117,8 @@ def test_the_offseason_pull_aims_at_squad_value_from_the_season_before():
     )
     # A's squad is worth 4x C's in 2020; B's value is missing (no shift).
     values = {2020: {"A": 8e6, "C": 2e6}, 2021: {"A": 1e6, "C": 9e6}}
-    cfg = ADConfig(k=0.1, season_regression=0.5, value_pull=0.2, early_boost=0.0)
-    plain = AttackDefence.from_slices(data, ADConfig(k=0.1, season_regression=0.5, value_pull=0.0, early_boost=0.0))
+    cfg = ADConfig(k=0.1, eliteserien_regression=0.5, value_pull=0.2, early_boost=0.0)
+    plain = AttackDefence.from_slices(data, ADConfig(k=0.1, eliteserien_regression=0.5, value_pull=0.0, early_boost=0.0))
     priced = AttackDefence.from_slices(data, cfg, values=values)
     for model in (plain, priced):
         model.replay(data[0].matches)
@@ -352,9 +352,9 @@ def test_keeping_lowers_the_other_sides_rate_once_its_window_is_half_full():
 
 
 def test_each_division_has_its_own_offseason_pull():
-    cfg = ADConfig(k=0.1, season_regression=0.5, obos_season_regression=0.25,
+    cfg = ADConfig(k=0.1, eliteserien_regression=0.5, obos_season_regression=0.25,
                    value_pull=0.0, obos_value_pull=0.0, early_boost=0.0)
-    assert cfg.offseason("eliteserien") == (0.5, 0.0) and cfg.offseason("obosligaen") == (0.25, 0.0)
+    assert cfg.offseason("eliteserien", 2021) == (0.5, 0.0) and cfg.offseason("obosligaen", 2021) == (0.25, 0.0)
     data = slices(
         (2020, "eliteserien", [match("1", "2020-05-01", "A", "B", 3, 0)]),
         (2020, "obosligaen", [match("2", "2020-05-01", "C", "D", 3, 0)]),
@@ -372,7 +372,8 @@ def test_each_division_has_its_own_offseason_pull():
 def test_elo_v14_defaults():
     cfg = ADConfig()
     assert (cfg.alpha, cfg.keeping_window, cfg.keeping_weight) == (0.9, 45, 0.75)
-    assert cfg.offseason("eliteserien") == (0.88, 0.2) and cfg.offseason("obosligaen") == (0.75, 0.3)
+    assert cfg.offseason("eliteserien", 2020) == (0.88, 0.2) and cfg.offseason("obosligaen", 2027) == (0.75, 0.3)
+    assert cfg.offseason("eliteserien", 2021) == (0.97, 0.2)             # v10.1
 
 
 def test_a_club_relegated_into_obos_ligaen_keeps_less_and_leans_on_its_value():
@@ -382,7 +383,7 @@ def test_a_club_relegated_into_obos_ligaen_keeps_less_and_leans_on_its_value():
         (2021, "eliteserien", [match("3", "2021-04-01", "B", "C", 1, 1)]),
         (2021, "obosligaen", [match("4", "2021-04-01", "A", "D", 1, 1)]),
     )
-    cfg = ADConfig(k=0.1, season_regression=0.5, obos_season_regression=0.75, relegated_regression=0.25,
+    cfg = ADConfig(k=0.1, eliteserien_regression=0.5, obos_season_regression=0.75, relegated_regression=0.25,
                    value_pull=0.0, obos_value_pull=0.3, early_boost=0.0)
     model = AttackDefence.from_slices(data, cfg, values={2020: {"A": 4e6, "D": 1e6}})
     model.replay(data[0].matches + data[1].matches)

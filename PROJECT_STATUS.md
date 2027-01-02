@@ -97,6 +97,7 @@ reports and `careers.json` carry them).
 | v9.0 | 2026-12-12 | e063be1 | major | the starting XIs on the odds: once PitchAPI marks both lineups confirmed (about an hour before kick-off; `data/lineups_confirmed.json`, refresh every 15 minutes), each side's missing regulars against its usual XI (half-life 8 matches) and the career-rating gap to their stand-ins (shrunk 696 minutes), each against the club's own load (half-life 16), move the prediction through the stakes term: 7.8 Elo a regular, 12.9 a unit of gap (the closing market's weights x 1.5; `model/lineup.py`). Eliteserien from a side's 6th match. Ratings untouched. Eliteserien 2021-2026 shipped backtest -0.00250 log loss (t -2.31), Brier t -2.43, RPS t -2.47. See "v9.0: the starting XIs on the odds" |
 | v9.1 | 2026-12-19 | 88ddcec | minor | the play-off tie's first leg, once played, stands in every run that pairs its two sides (`Playoffs.first_leg`, `pipeline.playoff_first_leg`): only the second leg is simulated, on the aggregate. Ratings and match odds unchanged |
 | v10.0 | 2027-01-01 | 10724dd, part two 966328e | major | new data in three places: half of the xG the goals model learns from in OBOS-ligaen is NIFS's shots (`ADConfig.shots_weight`); the odds, the season simulation's too, read the clubs' share of the play lately, touches in the two boxes in Eliteserien and shots in OBOS-ligaen (`model.box_share`); a club's matches in Europe move its ratings by half of what a league match would, against opponents rated by one rating of every club in Europe (`model.europe_rating`), which has a page of its own. Part two, later the same day: touches in the box, read for 27 of Europe's leagues and UEFA's own matches, stand for half of a match's xG in that rating (`europe_rating.seen_play`); the odds of UEFA's matches, which the version does not count, rest on it, follow every round by themselves and cover the qualifying. See "v10.0" and "v10.0, part two" |
+| v10.1 | 2027-01-02 | COMMIT | minor | a match in Europe moves a club's ratings by 0.75 of what a league match would (0.5 before, and still for those before 2020); the winter pulls Eliteserien's clubs 3 % toward the division's mean in both models (12 % before), from the winter into 2021, and those that were in Europe the year before not at all, with the mean held (`EloConfig.eliteserien_regression`, `career.spared`). OBOS-ligaen as it was. See "v10.1" |
 
 Unbumped commits that only added output fields (`position_points`, projected
 goals, high-stakes swings, the pre-season view) or touched presentation were
@@ -143,6 +144,9 @@ from 2020 and OBOS-ligaen from 2023 -- 1.06251; Eliteserien 1.05915). The closin
 | v8.1 | 0.99842 | 6.0 % | 6.2 % | 7.6 % | -0.00037 (-1.87) |
 | v9.0 | 0.99773 | 6.1 % | 6.4 % | 7.8 % | -0.00069 (-2.34) |
 | v10.0 | 0.99620 | 6.2 % | 6.4 % | 8.1 % | -0.00153 (-3.17) |
+| v10.1 | 0.99613 | 6.2 % | 6.4 % | 8.1 % | -0.00007 (-0.64) |
+
+v10.1 is the same as v10.0 in every season before 2020. Its v10.0 run (v10.0's `src`) reproduced the stored row to the last digit.
 
 v10.0's new data starts in 2021 (box share) and 2023 (shots), so most of the 4,800 matches move only with the
 matches in Europe. The v9.1 run (main's `src`) reproduced v9.0's stored row to the last digit.
@@ -6422,7 +6426,26 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
-## The same on the xG seasons, and on those with xT (2027-01-02) - tested, nothing changed yet
+## v10.1: matches in Europe count more, and a lighter winter (2027-01-02)
+
+**Shipped** from the three tests below, on the owner's call: a match in Europe at 0.75, no winter pull for Eliteserien's clubs that were in Europe, and for the others "0 to 6 %, whatever looks best for Eliteserien". Both engines. OBOS-ligaen's pulls stand.
+
+**How large the others' pull should be.** Log loss x 100,000 against v10.0, with the other two changes in:
+
+| the others' pull | 0 | 1 % | 2 % | **3 %** | 4 % | 5 % | 6 % |
+|---|---|---|---|---|---|---|---|
+| Eliteserien 2021-2026, xG (1,440) | -17.2 | -17.2 | -17.1 | **-16.9 (t -0.4)** | -16.5 | -16.1 | -15.6 |
+| Eliteserien 2022-2025, xG + xT (960) | -19.6 | -20.0 | -20.3 | **-20.5 (t -0.4)** | -20.6 | -20.6 | -20.4 |
+| the same rule in every year: Eliteserien 2016-2020, goals alone (1,200) | +76.7 | +70.4 | +64.3 | +58.3 (t +1.2) | +52.5 | +46.9 | +41.4 |
+
+- **3 %:** the two rows pull in different directions, and it is within 0.000003 of the best in both. It is flat, so this is a choice and not a finding.
+- **Only from the winter into 2021,** the first after a season with xG (`elo.EASED_FROM`), as tested. In the years with goals alone the old 12 % is better. For the same reason the matches in Europe before 2020 stay at 0.5 (0.75 there: +0.00021, t +1.1). Every rating and every odds before 2020 is v10.0's.
+- **How sure.** The sparing rests on the leagues abroad (t -2 to -3 there); in Eliteserien alone nothing here can be told from 0. On the version table's 4,800 matches -0.00007 (t -0.6), Eliteserien 0.99106 -> 0.99093, its xG seasons 0.96501 -> 0.96478.
+- **What moves.** Bodø/Glimt 1904 -> 1964 (no. 22 in Europe), Viking 1849 -> 1893 (no. 37), Rosenborg 1744 -> 1755, Tromsø 1705 -> 1714, Brann 1651 -> 1659, Molde 1676 -> 1679, Lillestrøm 1647 -> 1643; the nine below them 8 to 16 down. OBOS-ligaen's clubs 0 to 4 down. The season's median points move by at most 2.
+
+**Checks.** The shipped code gives the tested odds to 9e-16 on all 5,280 matches. The golden file of the what-if page was written again and the browser's port meets it. `europe_weight.py`, `europe_weight_xg.py` and `winter_pull.py` stretch v10.0's pulls: run them on commit f1d4b94.
+
+## The same on the xG seasons, and on those with xT (2027-01-02) - tested, shipped in v10.1
 
 **Asked.** The owner: test it on the xG seasons only, perhaps those with xG and xT, as that is what the model works with. The section below had mostly leagues and years with goals alone. Code, and the rules written before the scores:
 `experiments/improvements/europe_weight_xg.py`. A league's year counts if nine in ten of its matches have xG, and as many the year before; the earlier years only warm the ratings up, as live. Abroad, chosen on 2022-2024 (12,775 matches, 15 leagues), judged on

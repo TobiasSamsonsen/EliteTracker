@@ -219,14 +219,15 @@ Every tunable parameter in the shipped model:
 | Home advantage | 60 pts | Rating bonus for the home team |
 | xG weight | 45 % (legacy) / 30 % (2022+) | How much xG dampens lucky wins in rating updates |
 | xG margin | 0.12 | The margin of victory in xG added to the update: 0.12 × ln(1 + \|r\|) toward the side that created more, r the log ratio of the two sides' xG (unclamped since elo-v16.0) |
-| Cross-season regression | 12% | How much ratings regress toward the mean each offseason |
+| Cross-season regression | 3% / 12% | How much ratings regress toward the division's mean each offseason (Eliteserien / OBOS-ligaen); Eliteserien's clubs that were in Europe not at all |
+| Matches in Europe | 0.75 | What one moves a club's ratings beside a league match |
 | Relegated clubs | 50% + 75 pts per log value | A club relegated into OBOS-ligaen regresses half way, toward a target set by its squad value against the division's (ELO; the goals model: half way, by its own value pull) |
 | Peak draw rate | 26% | Maximum draw probability from the draw model |
 | Outcome blend | 25/75 | ELO vs attack/defence weight for win/draw/loss odds |
 | Goals model: xG weight | 90% | How much of the attack/defence update is xG rather than goals, where there is xG |
 | Goals model: spread | 1.10 | Each side's attack - defence stretched at prediction time, since the online ratings sit too close together |
 | Goals model: early-season step | up to 1.5x | A club's first matches of a season move its attack/defence further (k × (1 + 0.5 e^(-n/3)) for its n-th match) |
-| Goals model: offseason pull | 12% / 25% | How far attack/defence regress toward the division each offseason (Eliteserien / OBOS-ligaen), aimed by squad value (0.2 / 0.3) |
+| Goals model: offseason pull | 3% / 25% | How far attack/defence regress toward the division each offseason (Eliteserien, without its clubs that were in Europe / OBOS-ligaen), aimed by squad value (0.2 / 0.3) |
 | Goals model: keeping | last 45 matches | The keeper: goals let in against the xG on target faced, against the division (x 0.75), off the other side's expected goals (Eliteserien, where there is xG on target) |
 | Scorelines | attack/defence | Source of scoreline predictions (not ELO) |
 | Simulations | 50,000 | Monte Carlo runs per league, on rewound views too |

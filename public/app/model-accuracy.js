@@ -906,7 +906,7 @@ function renderModelCard(report) {
   if (model.surface) eloRows.push([t('model.surfaceEdge'), `${model.surface.edge} ${t('model.pts')}`]);
   eloRows.push(
     [t('model.xgAlpha'), pct(model.xg_alpha, 0)],
-    [t('model.crossRegression'), `${pct(1 - model.season_regression, 0)} ${t('model.towardMean')}`],
+    [t('model.crossRegression'), `${pct(1 - model.season_regression, 0)} ${t('model.towardMean')}${report.league.slug === 'eliteserien' ? t('model.notEurope') : ''}`],
   );
 
   const goalsRows = [

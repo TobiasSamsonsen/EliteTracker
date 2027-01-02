@@ -21,6 +21,8 @@ Added after the first scores (the clubs in Europe did a little better without th
 - What a winter without the pull does to the ratings, in points, for the clubs with a match from January to March.
 
     PYTHONPATH=src python experiments/improvements/winter_pull.py
+
+It stretches the pulls and the share that v10.0 shipped: run it on commit f1d4b94. v10.1 changed them.
 """
 import bisect
 from collections import Counter, defaultdict

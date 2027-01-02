@@ -366,6 +366,7 @@ const translationsNo = {
   'model.pts': 'po',
   'model.crossRegression': 'Regresjon',
   'model.towardMean': 'mot gjennomsnitt',
+  'model.notEurope': ', ikke Europa-klubber',
   'model.peakDraw': 'Høyeste uavgjortrate',
   'model.outcomeOdds': 'Utfallsodds',
   'model.outcomeOddsValue': 'Elo × angrep/forsvar, 25/75',

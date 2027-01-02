@@ -11,7 +11,7 @@ import pytest
 from elitetracker import europe_view, pipeline, refresh
 from elitetracker.model import europe_odds, europe_rating as rating
 from elitetracker.model.attack_defence import ADConfig, AttackDefence
-from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay
+from elitetracker.model.career import SeasonRecord, SeasonSlice, TeamCareer, build_careers, europe_points, replay, spared
 from elitetracker.model.elo import era_config
 from elitetracker.model.initial_ratings import TeamRating
 from elitetracker.normalize.matches import Match, dump
@@ -605,3 +605,48 @@ def test_the_pages_crests_are_files_the_site_has() -> None:
     assert all((CREST_DIR / f"{crest.removeprefix('europe/')}.webp").exists() for crest in crests)
     ratings = [club[2] for club in payload["clubs"]]
     assert ratings == sorted(ratings, reverse=True)
+
+
+def test_the_winter_leaves_the_clubs_that_were_in_europe_alone():
+    def season(year):
+        return SeasonSlice("eliteserien", "Eliteserien", year, [match(f"{year}-04-01", "A", "B", (1, 0), f"{year}1"), match(f"{year}-04-02", "C", "D", (2, 0), f"{year}2")])
+
+    slices, seeds = [season(2024), season(2025), season(2026)], {"A": 1700.0, "B": 1500.0, "C": 1600.0, "D": 1400.0}
+    values = {2024: {"A": 4e6, "B": 1e6, "C": 2e6, "D": 1e6}, 2025: {"A": 4e6, "B": 1e6, "C": 2e6, "D": 1e6}}
+    abroad = [event("2024-08-01", "A", beyond=0.0)]
+    ends, starts, last = {}, {}, None
+    for year, _, ratings, matches in replay(slices, seeds, europe=abroad):
+        starts[year] = dict(ratings)
+        for _ in matches:
+            pass
+        ends[year] = dict(ratings)
+    mean = sum(ends[2024].values()) / 4
+    lift = -0.03 * (ends[2024]["A"] - mean) / 4                          # the pull of the other three moved the mean
+    assert starts[2025]["A"] == pytest.approx(ends[2024]["A"] + lift)
+    for club in "BCD":
+        assert starts[2025][club] == pytest.approx(mean + 0.97 * (ends[2024][club] - mean) + lift)
+    assert sum(starts[2025].values()) == pytest.approx(4 * mean)
+    assert starts[2026]["A"] == pytest.approx(mean + 0.97 * (ends[2025]["A"] - mean))      # not there in 2025: as the others
+
+    ad = AttackDefence.from_slices(slices, ADConfig(), values=values, europe=abroad)
+    ad.replay(slices[0].matches).through("2024-12-31")
+    before = dict(ad.attack)
+    ad.start_season(2025)
+    moved = {club: ad.attack[club] - before[club] for club in "ABCD"}
+    assert sum(moved.values()) == pytest.approx(0.0)
+    level = sum(before.values()) / 4
+    logs = {club: math.log(value) for club, value in values[2024].items()}
+    middle = sum(logs.values()) / 4
+    for club in "BCD":                                                   # the pull and the squad's value, beside the spared club
+        asked = 0.03 * (level + 0.2 * (logs[club] - middle) - before[club])
+        assert moved[club] - moved["A"] == pytest.approx(asked)
+
+
+def test_the_winters_before_xg_pull_every_club():
+    assert spared([event("2019-08-01", "A")], "eliteserien", 2020) == set()
+    assert spared([event("2020-09-01", "A"), event("2019-08-01", "B")], "eliteserien", 2021) == {"A"}
+    assert spared([event("2020-09-01", "A")], "obosligaen", 2021) == set()
+
+
+def test_a_match_in_europe_counts_half_before_xg_and_three_quarters_since():
+    assert (rating.share_of(event("2019-12-12", "A")), rating.share_of(event("2020-09-17", "A"))) == (0.5, 0.75)

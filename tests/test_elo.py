@@ -154,7 +154,7 @@ class TestConfig:
         assert config.season_regression == pytest.approx(0.88)
 
     def test_model_version_is_declared(self):
-        assert MODEL_VERSION == "v10.0"
+        assert MODEL_VERSION == "v10.1"
 
     def test_xg_alpha_default(self):
         config = EloConfig()
@@ -232,6 +232,11 @@ class TestCalibration:
         config = EloConfig()
         assert config.season_regression == pytest.approx(0.88)
         assert 0.0 < config.season_regression < 1.0
+
+    def test_eliteserien_is_pulled_less_once_its_ratings_are_made_of_xg(self):
+        config = EloConfig()
+        assert [config.offseason("eliteserien", year) for year in (2020, 2021, 2027)] == [0.88, 0.97, 0.97]
+        assert config.offseason("obosligaen", 2027) == 0.88
 
 
 class TestXgImpliedScore:
