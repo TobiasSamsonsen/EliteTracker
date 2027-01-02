@@ -257,10 +257,11 @@ function ratedLeagueView(data, set) {
   const { sort } = state.ratings;
   const sorts = el('div', 'rated__sort');
   sorts.append(el('span', '', t('ratings.sort')), ratedSwitch(t('ratings.sort'), RATINGS_SORTS.map((key) => [key, t(`ratings.sort.${key}`)]), sort, (key) => set({ sort: key })));
-  const figure = (key, cell = (league) => num(league[key])) => ({
-    head: ratedButton('rated-table__sort', t(`ratings.col.${key}`), `col-${key}`, () => { if (key !== sort) set({ sort: key }); }),
-    name: `figure${key === sort ? ' is-sorted' : ''}`, sort: key === sort ? 'descending' : 'none', cell,
-  });
+  const figure = (key, cell = (league) => num(league[key])) => {
+    const head = ratedButton('rated-table__sort', t(`ratings.col.${key}`), `col-${key}`, () => { if (key !== sort) set({ sort: key }); });
+    if (key === sort) head.tabIndex = -1;      // nothing to press, and a phone has it for a screen reader alone
+    return { head, name: `figure${key === sort ? ' is-sorted' : ''}`, sort: key === sort ? 'descending' : 'none', cell };
+  };
   const rows = ratedLeagues(data, sort);
   const counted = { mean: Infinity, top: RATED_TOP, best: 1 }[sort];
   const table = ratedTable(`rated-table--leagues is-by-${sort}`, [

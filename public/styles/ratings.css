@@ -34,7 +34,6 @@
 .rated-table__sort { position: relative; padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
 .rated-table__sort::before { content: ""; position: absolute; inset: -14px -8px; }
 .rated-table__sort:hover, .is-sorted > .rated-table__sort { color: var(--ink); }
-.is-sorted > .rated-table__sort::after { content: " ↓"; }
 /* Our own rows, and the one pointed at: the fill reaches past the text, which stays on the card's line. */
 .rated-table tr.is-ours { background: var(--panel-sunk); box-shadow: -8px 0 0 var(--panel-sunk), 8px 0 0 var(--panel-sunk); }
 .rated-table tr.is-link { cursor: pointer; }
@@ -108,11 +107,15 @@ button.rated-club::before { content: ""; position: absolute; inset: -10px -4px; 
   .rated-table--clubs .rated-league > span, .rated-table--clubs.is-one-land .rated-table__league { display: none; }
   .rated-table--clubs thead .rated-table__league { visibility: hidden; }
 
-  /* A league: the lines under its name and figures, and a chevron that says it opens. */
-  .rated-table--leagues { --cols: 1.75rem minmax(0, 1fr) 2.5rem 2.75rem 2.5rem; }
-  .rated-table--leagues.is-by-best { --cols: 1.75rem minmax(0, 1fr) 2.5rem 2.5rem 4rem; }
-  .rated-table--leagues:not(.is-by-best) .rated-best .team-logo { display: none; }
-  .rated-table--leagues .rated-table__lines { grid-row: 2; grid-column: 2 / -1; }
+  /* A league: the one figure picked in the switch, the lines under it, and a chevron that says it opens. The switch names the
+     figure, so the heading is the scale alone; the other headings are there for a screen reader. */
+  .rated-table--leagues { --cols: 1.75rem minmax(0, 1fr) 4.5rem; }
+  .rated-table--leagues .rated-table__figure:not(.is-sorted) { display: none; }
+  .rated-table--leagues td.rated-table__figure { font-size: 1rem; }
+  .rated-table--leagues thead tr { position: relative; min-height: 28px; }
+  .rated-table--leagues thead th:not(.rated-table__lines) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rated-table--leagues .rated-table__lines { grid-column: 2 / -1; }
+  .rated-table--leagues td.rated-table__lines { grid-row: 2; }
   .rated-table--leagues tbody tr:not(.rated-table__inside) { padding: 0.375rem 0; }
   .rated-table--leagues .rated-league { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 0.5rem; min-height: 36px; line-height: 1.3; white-space: normal; }
   .rated-table--leagues .rated-league::after { content: ""; grid-area: 1 / 2; width: 0.375rem; height: 0.375rem; border-right: 1.65px solid var(--ink-muted); border-bottom: 1.65px solid var(--ink-muted); transform: translateY(-0.12em) rotate(45deg); }
