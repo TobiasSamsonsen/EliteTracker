@@ -6422,6 +6422,44 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## What a match in Europe should count, and the pull with and without the clubs in Europe (2027-01-02) - tested, nothing changed yet
+
+**Asked.** The owner did not believe `EUROPE_SHARE` 0.5, and wanted a sweep of the pull with and without the clubs that were in Europe. The doubt was fair: 0.5 was the best of five values abroad, but in a Kalman filter where a share divides
+the noise, and was carried over to Elo's K and the goals model's step without a test. Now the live engine itself is run on 48 top divisions abroad (66,663 matches, 14,238 club matches in Europe, 1,408 close seasons after one) and on Norway.
+Code, and the rules written before the scores: `experiments/improvements/europe_weight.py`, its second part (`after`) added after the first scores. Chosen on 2018-2022, judged on 2023-2026. Negative is better.
+
+**The share: 0.5 stands.** Log loss against 0.5, abroad, matches with a club from Europe:
+
+| share | 2018-2022 | 2023-2026 | Eliteserien 2016-2026 |
+|---|---|---|---|
+| 0 | +0.00037 (t +2.3) | +0.00069 (t +3.6) | -0.00002 (t -0.1) |
+| 0.25 | +0.00012 (t +1.5) | +0.00026 (t +2.6) | -0.00003 (t -0.3) |
+| 0.75 | +0.00001 (t +0.1) | -0.00007 (t -0.8) | +0.00008 (t +0.6) |
+| 1 | +0.00014 (t +0.9) | +0.00003 (t +0.2) | +0.00021 (t +0.8) |
+| 1.5 | +0.00079 (t +2.5) | +0.00079 (t +2.0) | +0.00060 (t +1.2) |
+| 2 | +0.00195 (t +4.0) | +0.00227 (t +3.9) | +0.00118 (t +1.5) |
+
+The lowest point is 0.68 [0.46, 0.90] abroad; Norway's own matches say 0.19 [0.00, 1.21], which is to say nothing. 0.67 in place of 0.5: -0.00004 (t -0.9) abroad, +0.00005 (t +0.6) in Eliteserien. Elo alone would have a little more, the goals model is best at 0.5 to 0.75.
+
+**The pull, log loss x 100,000 against live (12 % for all), clubs from Europe across, the others down:**
+
+| | abroad 2023-2026: same | 0 % | 12 % | 25 % | Eliteserien 2016-2026: same | 0 % | 12 % | 25 % |
+|---|---|---|---|---|---|---|---|---|
+| 0 % | -51 | -51 | -24 | +51 | +18 | +18 | +25 | +44 |
+| 6 % | -39 | -51 | -16 | +65 | +5 | +2 | +10 | +30 |
+| 12 % | 0 | -42 | 0 | +86 | 0 | -9 | 0 | +21 |
+| 18 % | +61 | -25 | +23 | +114 | +3 | -15 | -6 | +15 |
+| 25 % | +155 | +3 | +58 | +155 | +14 | -17 | -7 | +14 |
+| 50 % | +660 | +176 | +250 | +364 | +125 | +20 | +31 | +54 |
+
+- **No pull for the clubs that were in Europe** is best in every row, abroad in both periods and in Eliteserien. Alone, all else as live: abroad -0.00059 (t -3.6) and -0.00042 (t -3.6), their own matches -0.00095 (t -5.5), 31 of 48 leagues;
+  Eliteserien -0.00009 (t -0.4), 7 of 11 seasons, 2023 on +0.00008 (t +0.2). Half the pull gives about two thirds of it.
+- **It is Europe and not good clubs:** clubs above their league's mean that were not there, without the pull: abroad +0.00001 and +0.00005 (t +1.4), Eliteserien +0.00005.
+- **12 % for the others stands.** Abroad less is better (0 to 6 %), in Eliteserien 6 to 18 % are within 0.00005 of it. Picked each season on those before, Eliteserien is worse: +0.00098 (t +2.0) with one pull, +0.00131 (t +2.1) with two, since 2016-2018 asked for 50 %.
+- **OBOS-ligaen:** Elo's pull does not matter (0 to 50 % within 0.0001). The goals model's would be 35 to 40 % rather than 25 %: -0.00023 (t -0.8), 2021 on -0.00053 (t -1.6), but it is the season 2021 that does it, and picked each season +0.00003 (t +0.1). No change.
+- **Against the section below,** which left the clubs in Europe as they are: Norway's 50 winters could not tell, 1,408 abroad can. **Proposed:** no pull for a club with a match in Europe since the last one, Eliteserien's mean held, in both engines; share 0.5 and every other pull as they are. A MINOR version.
+- **Limits.** Abroad the close season is the summer and the constants are Norway's. No squad values there, which in the goals model are part of the pull.
+
 ## The winter's pull again, with matches in Europe in the ratings (2027-01-02) - tested, nothing changed
 
 **Asked.** The owner: should the season regression be looked at again, now that there is one rating for all of Europe and matches there move our clubs between seasons?
