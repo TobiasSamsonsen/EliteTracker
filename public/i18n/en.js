@@ -72,7 +72,7 @@ const translationsEn = {
   'explore.best.short': 'The most entertaining matches since 2015',
   'explore.best.seo': 'Best matches in Eliteserien and OBOS-ligaen since 2015',
   'explore.ratings.title': 'Clubs of Europe',
-  'explore.ratings.desc': 'Every club and league in Europe’s top divisions, measured on the same scale as Eliteserien.',
+  'explore.ratings.desc': 'The clubs and leagues of Europe’s top divisions and eleven second divisions, measured on the same scale as Eliteserien.',
   'explore.ratings.short': 'Clubs and leagues on Eliteserien’s scale',
   'explore.ratings.seo': 'The best clubs and leagues in Europe, ranked by rating — EliteTracker',
   'explore.players.title': 'Players',

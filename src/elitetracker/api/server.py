@@ -35,7 +35,7 @@ from elitetracker.pipeline import (
     build_all_careers,
     build_report,
     careers_payload,
-    eliteserien_ratings,
+    league_ratings,
     h2h_payload,
     lineups_payload,
     match_extras_payload,
@@ -143,7 +143,7 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         payload = coefficient_payload(root.parent)
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name == "europe-ratings.json":
-        payload = ratings_payload(root.parent, eliteserien_ratings(careers(root), root))
+        payload = ratings_payload(root.parent, *(league_ratings(careers(root), league, root) for league in ("eliteserien", "obosligaen")))
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name.startswith("europe-") and name[len("europe-"):-len(".json")] in COMPS:
         payload = european_competition(root, name[len("europe-"):-len(".json")])

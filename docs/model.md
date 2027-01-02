@@ -97,6 +97,11 @@ own scale: `POINTS_PER_STRENGTH` 257 points each, Eliteserien's mean where the s
 around 2100; the scale was not moved (PROJECT_STATUS.md, "v10.0"). A country without a league there (Andorra, Gibraltar, Kosovo, Malta,
 San Marino) has its clubs in Europe only.
 
+Ten second divisions are on that page too (England, Germany, Spain, Italy, France, the Netherlands, Belgium, Denmark, Switzerland, Turkey), and nowhere else:
+`second_forms` runs one filter over a country's two divisions, and the clubs that go up and down tell how far apart they are, from a start of `APART` 0.7
+(about 145 points). Nothing that moves a Norwegian club's rating or makes an odds reads them (`World.second`). OBOS-ligaen stands at the site's own ratings.
+See PROJECT_STATUS.md, "Second divisions".
+
 ## The European league phases
 
 A model of its own (`simulation/europe.py`, `europe_view.py`), apart from everything above: the Norwegian ratings do not

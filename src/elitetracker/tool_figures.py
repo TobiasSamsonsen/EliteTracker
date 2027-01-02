@@ -202,14 +202,14 @@ def ratings(rated: dict[str, Any] | None, words: sh.Words) -> str:
     if not rated:
         return ""
     by_land: dict[str, list[int]] = {}
-    for _, land, rating, *_ in rated["clubs"]:
-        by_land.setdefault(land, []).append(rating)
+    for _, land, rating, _, _, *two in rated["clubs"]:
+        by_land.setdefault((land, *two), []).append(rating)
     named = lambda first, second: f"{first} <small>{second}</small>"  # noqa: E731
     land = lambda key: sh.bi(*words(f"country.{key}"))  # noqa: E731
     clubs = _rows([words("ratings.club"), words("ratings.rating")], (
-        (named(_club(name) if ours else sh.esc(name), land(key)), [f"<b>{rating}</b>"]) for name, key, rating, ours, _ in rated["clubs"][:RATED_CLUBS]))
+        (named(_club(name) if ours else sh.esc(name), land(key)), [f"<b>{rating}</b>"]) for name, key, rating, ours, *_ in rated["clubs"][:RATED_CLUBS]))
     leagues = _rows([words("ratings.league"), words("ratings.col.mean"), words("ratings.col.top")], (
-        (named(land(key), sh.esc(name)), [f"<b>{mean}</b>", f"{sum(by_land[key][:5]) / len(by_land[key][:5]):.0f}"]) for key, name, mean, *_ in rated["leagues"]))
+        (named(land(key), sh.esc(name)), [f"<b>{mean}</b>", f"{sum(own[:5]) / len(own[:5]):.0f}"]) for key, name, mean, _, _, *two in rated["leagues"] for own in [by_land[key, *two]]))
     return sh.card("De beste klubbene", "The best clubs", clubs) + sh.card("Ligaene", "The leagues", leagues)
 
 

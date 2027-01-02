@@ -3902,6 +3902,12 @@ test('Clubs of Europe: the three ways to rank a league, the search and the addre
   assert.deepEqual([data.low, data.high], [1000, 1800]);
   assert.deepEqual(ratedTicks(data), [1200, 1400, 1600]);
 
+  // A country's second division is a league of its own, and its clubs are not the first's.
+  const two = ratedData({ asof: '2026-12-31', clubs: [['A', 'AAA', 1700, null, null], ['B', 'AAA', 1600, null, null, 2], ['C', 'AAA', 1500, null, null]],
+    leagues: [['AAA', 'Første', 1600, 2, 0], ['AAA', 'Andre', 1600, 1, 1, 2]] });
+  assert.deepEqual(two.leagues.map((league) => [league.key, league.clubs.map((club) => club.name).join('')]), [['AAA', 'AC'], ['AAA2', 'B']]);
+  assert.deepEqual(ratedClubs(two, 'AAA', 'andre', () => 'Land').map((club) => club.name), ['B']);
+
   const country = (land) => ({ AAA: 'Østerrike', BBB: 'Belgia', CCC: 'Polen', DDD: 'Malta' }[land]);
   const found = (query, land = '') => ratedClubs(data, land, query, country).map((club) => club.name);
   assert.deepEqual(found('lodz'), ['Łódź']);
