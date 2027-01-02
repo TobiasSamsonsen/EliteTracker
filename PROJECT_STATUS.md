@@ -6440,12 +6440,21 @@ place of the site's Elo. Nothing fitted: 257 points a unit, and the site's home 
 | OBOS-ligaen 2021-2023, goals alone (shown, not counted) | 720 | +0.00183 (t +1.6) | +0.00388 (t +0.8) |
 | abroad, league matches 2024/25 on, by the gap alone | 14,691 | | -0.00547 (t -3.9), 23 of 27 leagues |
 
-- **It passes:** the published odds are the same, and the rating itself is better, in Eliteserien and abroad. The blend hides it: the goals model is the other half and knows most of the same. OBOS-ligaen leans the other way in the odds, and nothing there is sure.
+- **It passes:** the published odds are the same, and the rating itself is better, in Eliteserien and abroad. The blend hides it: the published odds are a quarter the rating and three quarters the goals model, which knows most of the same. OBOS-ligaen leans the other way in the odds, and nothing there is sure.
 - **The other form** (Eliteserien by its own filter) is the same within 0.0001 in the odds and a little worse by itself; without the clubs' own rating in Europe +0.00015 in the odds.
 - **The scale holds:** 100 points are worth 102 +-7 in Eliteserien, 121 +-13 in OBOS-ligaen, 102 +-2 abroad (the site's Elo there 86 +-1).
 - **In Europe** the whole lead costs: +0.00147 (t +2.6), or +0.00107 (t +1.6) with the levels three times as fast. The odds in Europe have their own model and can go on counting 80 %, so this is the number shown and no odds.
 - **The numbers it would give** (site / list now / one number): Bodø/Glimt 1964 / 1879 / 1919 (no. 32), Viking 1893 / 1797 / 1827, Rosenborg 1755 / 1727 / 1746, Molde 1678 / 1698 / 1711, Brann 1659 / 1685 / 1693, Tromsø 1714 / 1679 / 1691, Lillestrøm 1643 / 1601 / 1597; OBOS-ligaen's clubs 20 to 90 over the site's.
-- **Not in the test:** play-offs (the Elo reads them, the filters do not), and a relegated club's squad value (the Elo has it). **What it takes:** the rating history since 2015, the what-if page's copy of the Elo in the browser (`season-sim.js`), the model page, and v10.1's winter and share for the Elo half, which would go; the goals model keeps them.
+- **The three things the Elo reads and the filter did not** (`one_number_extras.py`, rule written first; against the filter without, with the clubs' forms from both divisions in the run that places them in Europe):
+
+| | published odds, xG seasons (2,160) | 2016 on (5,280) | 2015 (480) | the rating's own, 2016 on | taken |
+|---|---|---|---|---|---|
+| play-off matches, as OBOS-ligaen's | -0.00004 (t -1.5) | -0.00002 (t -0.8) | 0 | -0.00010 (t -1.0) | yes |
+| a start from the 2014 tables | +0.00002 (t +1.6) | -0.00011 (t -1.8) | -0.00644 (t -4.3) | -0.00041 (t -1.7) | yes |
+| a relegated club pulled to its squad's value, keeps 0.75 / 0.5 | +0.00003 / +0.00007 | +0.00002 / +0.00004 | 0 | +0.00007 / +0.00030 | no: worse in OBOS-ligaen 2021-2026 (+0.00015, +0.00034) |
+
+  With the two taken, against v10.1: +0.00002 (t 0.0) in the published odds over the xG seasons, +0.00027 (t +0.7) from 2016, -0.00001 in 2015, OBOS-ligaen 2021-2026 +0.00117 (t +1.6), Eliteserien -0.00023 (t -0.3); the rating's own odds -0.00459 (t -1.8), -0.00174 (t -1.1), -0.00578, +0.00136, -0.00645 (t -2.0).
+- **What it takes:** the rating history since 2015, the what-if page's copy of the Elo in the browser (`season-sim.js`), the model page, and v10.1's winter and share for the Elo half, which would go; the goals model keeps them.
 
 ## Europe's list, one rule for all (2027-01-02) - shipped in v10.1
 

@@ -106,21 +106,36 @@ def _surprise(gap: float, goals: float, home: float, away: float, xg: tuple[floa
     return max(-CAP, min(CAP, (margin - 2 * goals * math.sinh(gap / 2)) / spread)), noise * 2 / spread
 
 
-def seen_play(rows: list[Result]) -> list[tuple[float, float] | None]:
-    """What each match of one league (or of UEFA's competitions), in order, is worth in xG: its own, or half of it by the touches."""
-    fade, xg, touches, known, day, waiting, out = 0.5 ** (1 / TOUCH_HALF_LIFE), 0.0, 0.0, 0, "", [], []
-    for r in rows:
-        if r.day != day:
-            for w in waiting:
-                xg, touches, known = xg * fade + sum(w.xg), touches * fade + sum(w.touches), known + 1
-            waiting, day = [], r.day
+class Worth:
+    """What a league's matches are worth in xG, one after the other: a match's own xG, or half of it by the touches in the two boxes, at what a
+    touch has been worth there on the days before."""
+
+    def __init__(self) -> None:
+        self.xg, self.touches, self.known, self.day = 0.0, 0.0, 0, ""
+        self.waiting: list[Result] = []
+
+    def copy(self) -> Worth:
+        new = Worth()
+        new.xg, new.touches, new.known, new.day, new.waiting = self.xg, self.touches, self.known, self.day, list(self.waiting)
+        return new
+
+    def of(self, r: Result) -> tuple[float, float] | None:
+        if r.day != self.day:
+            fade = 0.5 ** (1 / TOUCH_HALF_LIFE)
+            for w in self.waiting:
+                self.xg, self.touches, self.known = self.xg * fade + sum(w.xg), self.touches * fade + sum(w.touches), self.known + 1
+            self.waiting, self.day = [], r.day
         if r.xg and r.touches:
-            waiting.append(r)
-            if known >= TOUCHES_KNOWN and touches:
-                out.append(tuple((1 - TOUCHES) * x + TOUCHES * t * xg / touches for x, t in zip(r.xg, r.touches)))
-                continue
-        out.append(r.xg)
-    return out
+            self.waiting.append(r)
+            if self.known >= TOUCHES_KNOWN and self.touches:
+                return tuple((1 - TOUCHES) * x + TOUCHES * t * self.xg / self.touches for x, t in zip(r.xg, r.touches))
+        return r.xg
+
+
+def seen_play(rows: list[Result]) -> list[tuple[float, float] | None]:
+    """`Worth` of each match of one league (or of UEFA's competitions), in order."""
+    worth = Worth()
+    return [worth.of(r) for r in rows]
 
 
 def _update(x: np.ndarray, P: np.ndarray, H: np.ndarray, z: np.ndarray, noise: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -283,51 +298,89 @@ def europe(results: Iterable[Result], country: dict[str, str], forms: dict[str, 
     return Europe(meetings, {c: float(x[i]) for c, i in at.items()}, {n: float(x[i]) for n, i in level.items()}, side)
 
 
+class Divisions:
+    """One filter over a country's two divisions, a day at a time: each club against the first division's mean, in log goals. A club keeps what is
+    known of it when it moves, and the clubs that move tell how far apart the two are (`x[0]`, from `APART`)."""
+
+    def __init__(self) -> None:
+        self.x, self.P = np.array([APART]), np.array([[S_APART ** 2]])        # how far apart the divisions are, and then the clubs
+        self.at: dict[str, int] = {}
+        self.tier: dict[str, int] = {}                                         # 0 the first division, 1 the second
+        self.goals, self.edge, self.clock = [1.33, 1.33], [EDGE, EDGE], ""
+        self.worth = [Worth(), Worth()]
+
+    def copy(self) -> Divisions:
+        new = Divisions()
+        new.x, new.P, new.at, new.tier = self.x.copy(), self.P.copy(), dict(self.at), dict(self.tier)
+        new.goals, new.edge, new.clock, new.worth = list(self.goals), list(self.edge), self.clock, [w.copy() for w in self.worth]
+        return new
+
+    def __contains__(self, club: str) -> bool:
+        return club in self.at
+
+    def form(self, club: str) -> float:
+        return float(self.x[self.at[club]])
+
+    def doubt(self, club: str) -> float:
+        return float(self.P[self.at[club], self.at[club]])
+
+    def winter(self) -> None:
+        """A new season: every club towards its own division's mean."""
+        x, P, n = self.x, self.P, len(self.x)
+        A = np.eye(n) * KEEP
+        A[0, 0] = 1
+        A[[self.at[c] for c, tier in self.tier.items() if tier], 0] = KEEP - 1
+        self.x, self.P = A @ x, A @ P @ A.T + np.diag([Q_APART ** 2, *[NEW_SEASON] * (n - 1)])
+
+    def enter(self, club: str, tier: int, mean: float = LOW, sd: float = S_NEW) -> None:
+        """A club is in this division from now on; one nobody has seen stands `mean` from the division's mean."""
+        if club not in self.at:
+            n = self.at[club] = len(self.x)
+            x, P = np.append(self.x, mean - tier * self.x[0]), np.pad(self.P, (0, 1))
+            P[n, :n] = P[:n, n] = -tier * P[0, :n]
+            P[n, n] = tier * P[0, 0] + sd ** 2
+            self.x, self.P = x, P
+        elif self.tier[club] != tier:
+            self.P[self.at[club], self.at[club]] += S_MOVED ** 2
+        self.tier[club] = tier
+
+    def play(self, day: str, batch: list[tuple[Result, int]]) -> None:
+        """A day's matches, each with the division it is played in."""
+        x, P, n = self.x, self.P, len(self.x)
+        P[np.arange(1, n), np.arange(1, n)] += Q * max(0, _days(self.clock or day, day)) / 7
+        self.clock = day
+        H, z, noise = np.zeros((len(batch), n)), np.zeros(len(batch)), np.zeros(len(batch))
+        for i, (r, tier) in enumerate(batch):
+            h, a = self.at[r.home], self.at[r.away]
+            H[i, h], H[i, a] = 1, -1
+            z[i], noise[i] = _surprise(x[h] - x[a] + self.edge[tier], self.goals[tier], r.home_goals, r.away_goals, self.worth[tier].of(r), (NOISE, XG, NOISE_XG))
+        self.x, self.P = _update(x, P, H, z, noise)
+        for r, tier in batch:
+            goals = self.goals[tier]
+            self.edge[tier] += 0.002 * ((r.home_goals - r.away_goals) / goals - self.edge[tier])
+            self.goals[tier] += 0.002 * ((r.home_goals + r.away_goals) / 2 - goals)
+
+
 def second_forms(first: list[Result], second: list[Result], forms: dict[str, Form]) -> dict[str, float]:
     """Each club of a country's latest second-division season against the first division's mean, as `league_forms` has the first's.
 
-    One filter over both divisions: a club keeps what is known of it when it moves, and the clubs that move tell how far apart the two
-    are. Only the page of Europe's clubs reads it. The first division's own ratings do not: what a promoted club did below foretells its
+    Abroad only the page of Europe's clubs reads it. The first division's own ratings do not: what a promoted club did below foretells its
     first season no better than LOW does (PROJECT_STATUS.md, "Second divisions")."""
-    play = [(r, xg, tier) for tier, rows in enumerate((first, second)) for r, xg in zip(rows, seen_play(rows))]
-    play.sort(key=lambda p: (p[0].day, p[0].home))
-    began, season, clock = min(r.season for r, _, _ in play), None, play[0][0].day
-    at, tier_of, goals, edge = {}, {}, [1.33, 1.33], [EDGE, EDGE]
-    x, P = np.array([APART]), np.array([[S_APART ** 2]])                     # how far apart the divisions are, and then the clubs
+    play = sorted(((r, tier) for tier, rows in enumerate((first, second)) for r in rows), key=lambda p: (p[0].day, p[0].home))
+    began, season, both = min(r.season for r, _ in play), None, Divisions()
     for day, batch in groupby(play, key=lambda p: p[0].day):
         batch = list(batch)
-        year = max(r.season for r, _, _ in batch)
-        if season is not None and year > season:                            # every club towards its own division's mean
-            A = np.eye(len(x)) * KEEP
-            A[0, 0] = 1
-            A[[at[c] for c, tier in tier_of.items() if tier], 0] = KEEP - 1
-            x, P = A @ x, A @ P @ A.T + np.diag([Q_APART ** 2, *[NEW_SEASON] * (len(x) - 1)])
+        year = max(r.season for r, _ in batch)
+        if season is not None and year > season:
+            both.winter()
         season = max(season or year, year)
-        for r, _, tier in batch:
+        for r, tier in batch:
             for club in (r.home, r.away):
-                if club not in at:
-                    mean, sd = (0.0, S_START) if r.season == began else (LOW, S_NEW)
-                    at[club], n = len(x), len(x)
-                    x, P = np.append(x, mean - tier * x[0]), np.pad(P, (0, 1))
-                    P[n, :n] = P[:n, n] = -tier * P[0, :n]
-                    P[n, n] = tier * P[0, 0] + sd ** 2
-                elif tier_of[club] != tier:
-                    P[at[club], at[club]] += S_MOVED ** 2
-                tier_of[club] = tier
-        P[np.arange(1, len(x)), np.arange(1, len(x))] += Q * max(0, _days(clock, day)) / 7
-        clock = day
-        H, z, noise = np.zeros((len(batch), len(x))), np.zeros(len(batch)), np.zeros(len(batch))
-        for i, (r, xg, tier) in enumerate(batch):
-            h, a = at[r.home], at[r.away]
-            H[i, h], H[i, a] = 1, -1
-            z[i], noise[i] = _surprise(x[h] - x[a] + edge[tier], goals[tier], r.home_goals, r.away_goals, xg, (NOISE, XG, NOISE_XG))
-        x, P = _update(x, P, H, z, noise)
-        for r, _, tier in batch:
-            edge[tier] += 0.002 * ((r.home_goals - r.away_goals) / goals[tier] - edge[tier])
-            goals[tier] += 0.002 * ((r.home_goals + r.away_goals) / 2 - goals[tier])
+                both.enter(club, tier, *((0.0, S_START) if r.season == began else ()))
+        both.play(day, batch)
     top, below = latest_clubs(first), latest_clubs(second)
-    zero = sum(forms[c][1][-1] - x[at[c]] for c in top) / len(top)          # the first's clubs stand where `league_forms` has them
-    return {c: float(x[at[c]]) + zero for c in below - top}
+    zero = sum(forms[c][1][-1] - both.form(c) for c in top) / len(top)          # the first's clubs stand where `league_forms` has them
+    return {c: both.form(c) + zero for c in below - top}
 
 
 def latest_clubs(rows: Iterable[Result]) -> set[str]:

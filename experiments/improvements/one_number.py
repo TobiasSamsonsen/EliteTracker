@@ -34,10 +34,20 @@ FORMS = ("joint", "apart")
 
 def seeing(name):
     """`league_forms` or `second_forms` with every match's gap before it noted, the home edge out of it."""
-    code, old = inspect.getsource(getattr(rt, name)), "                H[i, h], H[i, a] = 1, -1\n" if name == "league_forms" else "            H[i, h], H[i, a] = 1, -1\n"
+    if name == "second_forms":
+        space = dict(vars(rt))
+
+        class Seen(rt.Divisions):
+            def play(self, day, batch):
+                SEEN.extend((r, self.form(r.home) - self.form(r.away)) for r, _ in batch)
+                super().play(day, batch)
+        space["Divisions"] = Seen
+        exec(inspect.getsource(rt.second_forms), space)
+        return space[name]
+    code, old = inspect.getsource(rt.league_forms), "                H[i, h], H[i, a] = 1, -1\n"
     assert code.count(old) == 1
     space = dict(vars(rt), note=lambda r, x, h, a: SEEN.append((r, float(x[h] - x[a]))))
-    exec(code.replace(old, old + old[:len(old) - len(old.lstrip())] + "note(r, x, h, a)\n"), space)
+    exec(code.replace(old, old + "                note(r, x, h, a)\n"), space)
     return space[name]
 
 
@@ -78,10 +88,10 @@ def load():
     W["lead"] = {ids[k]: W["own"](k[1], k[0]) - W["own"](k[2], k[0]) for k in joint}
 
 
-def published(job):
+def published(job, since=2016):
     """(the rating's own losses, the published odds'), a match each, with the Elo's gap swapped for the form's."""
     form, own = job
-    args = dict(score_from_season=2016, shots=pl.shot_table(), values=pl.market_values(), stakes=pl.prediction_shifts(), playoffs=pl.playoff_played(), reds=pl.red_table(), threat=pl.threat_table(),
+    args = dict(score_from_season=since, shots=pl.shot_table(), values=pl.market_values(), stakes=pl.prediction_shifts(), playoffs=pl.playoff_played(), reds=pl.red_table(), threat=pl.threat_table(),
                 counts=pl.shot_count_table(), box_gaps=pl.box_gap_table(), europe=list(pl.europe_events()))
     gaps, missing = W["gaps"].get(form, {}), []
 
