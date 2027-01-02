@@ -45,11 +45,18 @@ function matchRow(match, { main, small = '', played = false, ratings }) {
   return row;
 }
 
-/* A match to come: the ratings as they stand, a dot beside one for each race the match can decide, and the odds. */
+/* A match to come: the ratings as they stand, the odds, and outside a club's name a dot for each race the match can decide for it, stacked. */
 function buildFixtureCard(fixture, stakes, report) {
   const ratings = [fixture.home_rating, fixture.away_rating].map((rating) => el('span', 'match-row__rating', num(rating)));
   const row = matchRow(fixture, { main: fixture.time || '–', ratings });
-  for (const entry of (report && stakes) || []) ratings[entry.team_id === fixture.home_id ? 0 : 1].append(stakeDot(entry, report.table.length));
+  const sides = row.querySelectorAll('.match-row__club');
+  for (const [i, id] of [fixture.home_id, fixture.away_id].entries()) {
+    const own = ((report && stakes) || []).filter((entry) => entry.team_id === id);
+    if (!own.length) continue;
+    const dots = el('span', 'stake-dots');
+    dots.append(...own.map((entry) => stakeDot(entry, report.table.length)));
+    sides[i].append(dots);
+  }
   row.append(oddsBar(fixture.home, fixture.away, fixture));
   linkToMatch(row, fixture.match_id);
   return row;

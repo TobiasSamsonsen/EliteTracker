@@ -1531,7 +1531,6 @@ section[data-section="matches"] #fixtures { display: grid; gap: var(--space-4); 
 .match-row__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .match-row .odds { grid-column: 1 / -1; justify-self: center; width: min(100%, 22rem); height: 1.125rem; }
 .match-row.is-open:has(.odds) { padding-block: 1rem; }
-.match-row .stake-dot { align-self: center; }
 .match-row.is-fav { background: var(--fav-bg); }
 .matches-card .match-row { padding-inline: 1.25rem; }
 .matches-card .match-row:last-child { border-bottom: 0; }
@@ -1540,6 +1539,10 @@ section[data-section="matches"] #fixtures { display: grid; gap: var(--space-4); 
   .match-row { grid-template-columns: minmax(0, 1fr) minmax(4rem, max-content) minmax(0, 1fr); column-gap: 0.5rem; font-size: 0.875rem; }
   .match-row :is(.match-row__club, .eu-club) .team-logo { width: 24px; height: 24px; }
   .match-row__club { gap: 0.375rem; }
+  /* Room for the longest name with its dots, which stand in the row's own margin. */
+  .match-row.is-open { grid-template-columns: minmax(0, 1fr) minmax(2.75rem, max-content) minmax(0, 1fr); column-gap: 0.375rem; }
+  .match-row__club > .stake-dots { margin-right: -0.625rem; }
+  .match-row__home > .stake-dots { margin: 0 0 0 -0.625rem; }
   .match-row .odds { width: min(100%, 17.5rem); }
   .matches-card .match-row { padding-inline: 0.75rem; }
 }
@@ -1667,6 +1670,10 @@ section[data-section="matches"] #odds-legend {
 }
 /* A finger-sized target around the 9px dot. */
 .stake-dot::after { content: ""; position: absolute; inset: -12px; }
+/* A club's dots stacked outside its name; the targets shrink to fit the stack. */
+.stake-dots { display: inline-flex; flex-direction: column; gap: 3px; flex: none; }
+.stake-dots .stake-dot + .stake-dot::after,
+.stake-dots .stake-dot:has(+ .stake-dot)::after { inset: -1px -12px; }
 
 /* Stacked diverging bar: home | draw | away, with crisp 3px gaps and subtle sheen. */
 .odds { display: flex; gap: 3px; height: 1.5rem; }
