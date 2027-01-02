@@ -492,6 +492,9 @@ b.eu-leaf__figure { color: inherit; font-size: 0.875rem; }
 .eu-facts div { display: flex; justify-content: space-between; gap: 0.75rem; }
 .eu-facts dt { color: var(--ink-muted); }
 .eu-facts dd { margin: 0; font-weight: 600; text-align: right; }
+/* The rating over its place among Europe's clubs, whatever the width: on one line the longest places would break. */
+.eu-matchpage .match-head__info { flex-direction: column; align-items: center; gap: 0.125rem; }
+.eu-matchpage .match-head__info b { color: var(--ink); font-size: 0.9375rem; }
 .eu-matchpage .match-side .eu-match { padding-inline: 0; font-size: 0.875rem; border-bottom: 0; }
 div.match-head__club { cursor: default; }
 div.match-head__club:hover .match-head__name { text-decoration: none; }

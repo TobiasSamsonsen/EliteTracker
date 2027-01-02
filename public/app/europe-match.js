@@ -1,7 +1,7 @@
 /* ---------- one European match, on a page of its own ------------------------------------------------- */
 
 /* /europa/?comp=cl&match=<id>, drawn from `europe-match/<id>.json` (europe_view.match_payloads): the two clubs with their
-   places and their form before the match, the odds or the result, the other leg, and once played the match itself (events,
+   ratings and their form before the match, the odds or the result, the other leg, and once played the match itself (events,
    momentum, shots, stats, lineups) by the parts the Norwegian matches use (match.js, pitch-extras.js). The clubs come
    from every league in Europe, so what rests on our own ratings is not here. */
 
@@ -64,7 +64,11 @@ function europeMatchHead(match) {
       node.addEventListener('click', () => openTeamView(side.id, side.name));
     }
     node.append(europeCrest(side), el('span', `match-head__name${side.name.split(' ').some((word) => word.length > 10) ? ' is-long' : ''}`, side.name));
-    if (side.played) node.append(el('span', 'match-head__info', `${t('europe.place', { n: side.place })} · ${t('europe.points', { n: side.points })}`));
+    if (side.rating) {
+      const info = el('span', 'match-head__info');
+      info.append(el('b', '', num(side.rating)), el('span', '', t('europe.rank', { n: num(side.rank) })));
+      node.append(info);
+    }
     return node;
   };
   const mid = el('div', 'match-head__mid');

@@ -536,7 +536,7 @@ def build_site(
         write_payload(out_dir / "uefa.json", ranking, root)
     for page in competitions:
         write_payload(out_dir / f"europe-{page['comp']}.json", page, root)
-        for match_id, match in match_payloads(page, root.parent).items():
+        for match_id, match in match_payloads(page, root.parent, rated).items():
             write_payload(out_dir / "europe-match" / f"{match_id}.json", match, root)
 
     # The slow ones side by side, the longest first; meanwhile this process writes the

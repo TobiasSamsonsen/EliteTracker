@@ -394,10 +394,13 @@ def _xg(details: dict[str, Any] | None) -> list[float] | None:
     return [_round(sum(s[4] or 0 for s in shots if s[1] == side and not s[7]), 1) for side in (0, 1)] if shots else None
 
 
-def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, Any]]:
+def match_payloads(page: dict[str, Any], data_dir: Path, rated: dict[str, Any] | None = None) -> dict[str, dict[str, Any]]:
     """Each match of one competition's page with a page of its own: id -> the two clubs with their places and their form
-    before it, the odds or the result, the other leg, and the match itself (`sources/europe_details.py`)."""
+    before it, the odds or the result, the other leg, and the match itself (`sources/europe_details.py`). ``rated``, the `ratings_payload`:
+    each club gets its rating and its place among all of Europe's (``rating``, ``rank``), as they are now; a club it lacks gets neither."""
     data, held = _load(data_dir)
+    # Our own clubs by their id, the others by name: both files take the names from the same clubs.
+    known = {club[3] or club[0]: {"rating": club[2], "rank": n} for n, club in enumerate((rated or {"clubs": []})["clubs"], 1)}
     listed = data.get("all", {}).get(page["comp"], [])
     pitch = {match_key(row[5]): row[5] for row in listed if len(row) > 5}
     every = page["matches"] + [leg for ties in page["ties"].values() for tie in ties for leg in tie["legs"]]
@@ -424,7 +427,11 @@ def match_payloads(page: dict[str, Any], data_dir: Path) -> dict[str, dict[str, 
             row["swing"] = swing
         row |= {k: v for k, v in (load_details(data_dir, pitch[m["id"]]) or {}).items() if v} if "score" in m else {}
         out[m["id"]] = row
-    return out | _quali_matches(page, held, quali.ties(held), _quali_odds(data_dir))
+    out |= _quali_matches(page, held, quali.ties(held), _quali_odds(data_dir))
+    for row in out.values():
+        for side in (row["home"], row["away"]):
+            side |= known.get(side["id"] or side["name"], {})
+    return out
 
 
 def _path(state: dict[str, Any], stage: str, club: str) -> int:

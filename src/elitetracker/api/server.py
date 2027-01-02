@@ -118,8 +118,14 @@ def european_pages(root: Path) -> list[dict[str, Any]]:
 
 
 @functools.cache
+def european_ratings(root: Path) -> dict[str, Any] | None:
+    return ratings_payload(root.parent, *(league_ratings(careers(root), league, root) for league in ("eliteserien", "obosligaen")))
+
+
+@functools.cache
 def european_matches(root: Path) -> dict[str, Any]:
-    return {match_id: match for page in european_pages(root) for match_id, match in match_payloads(page, root.parent).items()}
+    rated = european_ratings(root)
+    return {match_id: match for page in european_pages(root) for match_id, match in match_payloads(page, root.parent, rated).items()}
 
 
 def data_payload(root: Path, name: str) -> tuple[Any, int]:
@@ -143,7 +149,7 @@ def data_payload(root: Path, name: str) -> tuple[Any, int]:
         payload = coefficient_payload(root.parent)
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name == "europe-ratings.json":
-        payload = ratings_payload(root.parent, *(league_ratings(careers(root), league, root) for league in ("eliteserien", "obosligaen")))
+        payload = european_ratings(root)
         return (payload, 200) if payload is not None else ({"error": "not found"}, 404)
     if name.startswith("europe-") and name[len("europe-"):-len(".json")] in COMPS:
         payload = european_competition(root, name[len("europe-"):-len(".json")])

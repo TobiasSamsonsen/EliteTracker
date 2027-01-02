@@ -198,6 +198,13 @@ def test_every_match_has_its_own_page(tmp_path):
     second = next(m for m in matches.values() if m["r"] == "r16" and "score" not in m and m["away"]["id"])
     assert second["leg"]["n"] == 2 and second["leg"]["score"] == [3, 0] and not second["leg"]["home"]
     assert len(second["away"]["form"]) == 5 and second["away"]["form"][0]["score"] == [3, 0] and "p" in second
+    # The unified rating and the place in Europe: ours found by id whatever it is called there, the others by name, and one that is not rated has neither.
+    assert "rating" not in second["away"]
+    other = second["home"]["name"]
+    rated = {"clubs": [[other, "ENG", 1900, None, None], ["Glimt", "NOR", 1800, second["away"]["id"], None]]}
+    shown = europe_view.match_payloads(page, tmp_path, rated)
+    assert [(shown[second["id"]][side]["rating"], shown[second["id"]][side]["rank"]) for side in ("home", "away")] == [(1900, 1), (1800, 2)]
+    assert all("rating" not in m[side] for m in shown.values() for side in ("home", "away") if m[side]["name"] not in (other, "Bodø/Glimt"))
 
 
 def test_a_played_match_keeps_the_odds_it_had_before_kick_off(tmp_path):

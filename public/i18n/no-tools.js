@@ -1020,6 +1020,7 @@ const translationsNoTools = {
   'europe.done': 'ferdig',
   'europe.roundOf': '{n} av {of}',
   'europe.place': '{n}. plass',
+  'europe.rank': 'Nr. {n} i Europa',
   'europe.state.in': 'klart',
   'europe.state.skip': 'står over',
   'europe.state.out': 'ute',
