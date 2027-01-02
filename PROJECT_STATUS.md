@@ -6422,6 +6422,29 @@ clubs' usual starters are known in only 1,420 of the 2,307 matches. The 2025-202
 sixth of the line-ups in, before the earlier seasons; nothing was chosen on it. Even a gain would have come an hour before kick-off, too late for
 odds shown days ahead.
 
+## The winter's pull again, with matches in Europe in the ratings (2027-01-02) - tested, nothing changed
+
+**Asked.** The owner: should the season regression be looked at again, now that there is one rating for all of Europe and matches there move our clubs between seasons?
+Code and the rules written before the scores: `experiments/improvements/winter_pull.py`. A variant multiplies a club's whole winter move, in Elo and the goals model, by `s` (0 none, 1 as shipped);
+log loss of the published odds against s = 1, 2016-2026 (n 5,280). Negative is better.
+
+| no pull (s = 0) for | club-winters | all matches | 2021 on | the first six of a season, their own | s picked each season on those before, 2019-2026 |
+|---|---|---|---|---|---|
+| every club | 355 | **+0.00122 (t +2.7)** | +0.00107 (t +2.0) | +0.00349 (t +2.5) | -0.00013 (t -0.7), by picking 1.5 |
+| Eliteserien | 192 | +0.00010 (t +0.6) | -0.00008 (t -0.4) | +0.00008 (t +0.1) | +0.00025 (t +1.9) |
+| OBOS-ligaen | 163 | +0.00111 (t +2.6) | +0.00115 (t +2.4) | +0.00700 (t +2.7) | +0.00010 (t +0.6) |
+| in Europe the autumn before | 50 | -0.00004 (t -0.4) | +0.00001 (t 0.0) | -0.00139 (t -0.9) | -0.00004 (t -0.3) |
+| the same, Eliteserien's mean held | 50 | -0.00005 (t -0.5) | -0.00005 (t -0.4) | -0.00117 (t -0.7) | -0.00005 (t -0.4) |
+| a match from January to March, mean held | 10 | -0.00002 (t -0.3) | -0.00004 (t -0.5) | -0.00140 (t -0.5) | +0.00003 (t +0.6) |
+| good clubs that were not in Europe, mean held | 42 | +0.00003 (t +0.6) | -0.00010 (t -1.3) | -0.00012 (t -0.1) | +0.00013 (t +2.1) |
+
+- **The pull is needed, more clearly than before.** On the old model taking it away was worth -0.00023 (t -2.0, "Cross-season regression"); now it costs 0.0012. It is OBOS-ligaen that needs it (its move includes the one toward squad value); in Eliteserien it hardly matters.
+- **Half as much again** (s = 1.5) for everybody: -0.00016 (t -0.7), -0.00013 (t -0.7) picked each season. Too little to move a constant for.
+- **Europe does not carry a league through the winter.** 38 matches from January to March since 2016, by ten club-winters. The other clubs have none.
+- **The clubs in Europe may be pulled too hard, and it cannot be shown yet.** They do a little better without the pull in nearly every cut, and good clubs outside Europe do not; but it is 0.00005 a match. From January to March they scored
+  0.127 a match more than Europe's own rating expected, which has no pull at New Year (t +1.7, n 38; from July to December -0.017), so nothing says they fall back. The pull has taken 18 points from them on average.
+- **Verdict:** as it is. The one to try again, when the matches of January to March 2027 are in, is no pull for the clubs that were in Europe in the autumn, with Eliteserien's mean held. The good-clubs row, the held mean and the points were added after the first scores.
+
 ## v10.0, part two: touches in Europe's ratings, European odds that follow every round, and odds for the qualifying (2027-01-01)
 
 Made as v11.0, since it reads new data; the owner had it released as v10.0, where it should have been from the start. Where v10.0 is a yardstick in this section, it is v10.0 as it first went live (10724dd).
